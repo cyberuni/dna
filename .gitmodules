@@ -1,6 +1,9 @@
 [submodule "meteor/dna"]
 	path = meteor/dna
-	url = https://github.com/unional/meteor-dna.git
+	url = https://github.com/unional/meteor-dna
 [submodule "meteor/demo"]
 	path = meteor/demo
-	url = https://github.com/unional/meteor-dna-demo.git
+	url = https://github.com/unional/meteor-dna-demo
+[submodule "meteor/accounts"]
+	path = meteor/accounts
+	url = https://github.com/unional/meteor-dna-accounts

@@ -8,6 +8,20 @@ PreceivedType is the preceived type of the subject datum for some consumers. For
 
 Structure-wise, type is an attribute to the datum while preceivedType is a `relation` between two datums (or between datum and user/group).
 
+## Uniqueness
+In order to make a datum referenceable, there must be a way to define its uniqueness. There are several candidates:
+
+* Internal Ids (_id, collection, database, server names)
+* Content Ids (Content and Version): Similar to git/hg. Use the content itself to identify the datum's uniqueness. One benefit using this as uniqueness criteria is that we could have a way to update 'broken link' when the content author make changes (split and merge) datums.
+
+Currently, we will use `_id` as the only criteria for uniqueness. This will definitely change in the future.
+
+
+Here are some ideas that got rejected:
+
+* Hierarchy-based (Namespace, path, url, etc): Hierarchy is a metadata attached to a datum. It is defined with a specific view point. Datum (and its uniqueness) should not be attached to any specific view point.
+* User defined Ids (Name, Type, Context): Rejected because Name is tied to a specific view point (a particular language, at least).
+
 
 # Relation Datum
 Relation datum is a datum that describes the relationship between two or more datums. It exhibits all characteristics of datum

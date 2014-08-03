@@ -1,5 +1,5 @@
 # Datum Network Architecture
-Datum Network Architecture (DNA henceforth) is a content management methodology. It excels at storing highly connected content and view them in different ways.
+Datum Network Architecture (DNA henceforth) is a information management methodology. It excels at storing highly connected content and view them in different ways.
 
 
 
@@ -15,21 +15,6 @@ Problems to solve
 * Induce Type
 * Sharing and Versioning
 
-What creates uniqueness:
-
-* Name
-* Type
-* Context
-
-** Only User will know what is unique to them.
-
-
-# Another Acronym of DNA
-Design/Define Note Action: The three meta data of a datum.
-
-requireJS defines uniqueness by the user. User can name the modules however they want. They identify them according to certain mapping (directory structure and config).
-
-namespace is pure hierarchical way to create uniqueness. But It will break down as namespace get bigger and user have to manage more namespace with classes of the same name. It is still confusing to the user and it is troublesome for the user to identify uniquess with the namespace.
 
 I.e.:
 

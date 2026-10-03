@@ -93,6 +93,11 @@ The 2014 notes left open a concrete definition separating the two. Here it is:
 Any datum can serve as a type for other datums. "`gh.issue` is a work item" is a relation
 between two type datums.
 
+A perceived type can also be held by a relation rather than by a consumer. A role that
+holds only along one relation is a perceived type of that relation's end. The same set of
+files can specify along one relation and implement along another, so "specifies" is not
+an attribute of the files. It belongs to each relation they take part in.
+
 ## Views
 
 A hierarchy, an ordered list and an unordered group are all **views**. A group is a datum
@@ -139,6 +144,11 @@ as git subtree does.
 - [cynapse](https://github.com/cyberuni/cynapse) implements DNA for communication between
   agents. Its channels are conversations keyed by the datum they are about. See its
   ADR-0010 to ADR-0012.
+- [cyber-truss](https://github.com/cyberuni/cyber-truss) (design only) adds dynamics over a
+  DNA network. Its artifacts, artifact-sets and connections are datums, and a
+  connection's degree is metadata on the connection datum. What it adds is how change
+  propagates across the network: criteria, their join, and the controllers that settle each
+  set.
 
 ## Open questions
 

@@ -1,9 +1,9 @@
 # Datum Network Architecture
 
-DNA is an architecture for information that is highly connected. It defines how pieces of
-information (datums) are identified, related, typed and viewed. It leaves storage to the
-implementation, so one network of datums can span GitHub, Asana, Linear and a local
-database at the same time.
+DNA is an architecture for information that is highly connected. Its unit, the datum, is a
+concept: an identity, a type, and relations. DNA defines how datums are identified,
+related, typed and viewed, and leaves their materialization to stores, so one network of
+datums can span GitHub, Asana, Linear and a local database at the same time.
 
 - [`spec.md`](spec.md): the specification (draft)
 - [`archive/`](archive/): the 2014 design notes and Meteor implementation

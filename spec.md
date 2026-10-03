@@ -5,13 +5,17 @@ The sections below say where a 2014 question is now answered.
 
 ## What DNA is
 
-DNA is an architecture for information that is highly connected. It says how pieces of
-information (datums) identify themselves, relate to each other, are typed and are viewed.
-It does not say where they are stored.
+DNA is an architecture for information that is highly connected. Its unit is the
+**datum**: a structure with an identity, a type, and relations to other datums. DNA says
+how datums are identified, related, typed and viewed. It does not say where they are
+stored.
 
-Any store that can carry a datum and some metadata about it can implement DNA: a GitHub
-issue with frontmatter and labels, an Asana task with custom fields, a Linear issue, a
-SQLite row. A single network of datums can span several stores at once.
+A datum is a concept, and a store **materializes** it. A GitHub issue with frontmatter and
+labels, an Asana task with custom fields, a Linear issue and a SQLite row are all
+materializations of datums. So are a type of file in a repository, a group of such types,
+and the relation between two of them, wherever they are declared. Any store that can
+carry a datum and some metadata about it can implement DNA, and a single network of datums
+can span several stores at once.
 
 ## Principles
 
@@ -32,8 +36,9 @@ SQLite row. A single network of datums can span several stores at once.
 
 | Term | Meaning |
 | --- | --- |
-| Datum | One piece of information, held in one store. |
-| Store | A system that holds datums: GitHub, Asana, Linear, a database. |
+| Datum | The structural unit: something with an identity, a type, and relations. |
+| Materialization | A datum as one store holds it: an issue, a task, a row. |
+| Store | A system that materializes datums: GitHub, Asana, Linear, a database. |
 | Relation | A named link between datums. |
 | Type | What a datum is, as the owning store defines it. |
 | Perceived type | What a datum is to one consumer. |
@@ -42,7 +47,7 @@ SQLite row. A single network of datums can span several stores at once.
 
 ## Identity
 
-A datum is identified by its **store and the store's stable native ID**: GitHub's
+A materialized datum is identified by its **store and the store's stable native ID**: GitHub's
 `node_id`, Asana's `gid`, a Linear issue's UUID, a database's primary key. This is the
 2014 notes' `_id + collection + database`, made concrete.
 

@@ -47,9 +47,16 @@ can span several stores at once.
 
 ## Identity
 
-A materialized datum is identified by its **store and the store's stable native ID**: GitHub's
-`node_id`, Asana's `gid`, a Linear issue's UUID, a database's primary key. This is the
-2014 notes' `_id + collection + database`, made concrete.
+A materialized datum is identified by its **store and the native ID it had when it was
+first referenced**: GitHub's `node_id`, Asana's `gid`, a Linear issue's UUID, a database's
+primary key. This is the 2014 notes' `_id + collection + database`, made concrete.
+
+A native ID survives a rename but not always a move. Transferring a GitHub issue to another
+repository gives it a new `node_id`, and the old one stops resolving. Moving a GitLab issue
+creates a new issue. **A move adds an alias; the datum keeps its identity.** The new native
+ID becomes an alias of the same datum. The store records the move itself, so no relation is
+written for it. The move is noticed when an old handle is resolved and returns a native ID
+the datum doesn't have yet.
 
 A readable name is a **handle**, not an identity. `cyberuni/dna#12` changes when the issue
 is transferred to another repository, and a Linear identifier changes when its issue

@@ -34,11 +34,14 @@ adds something DNA addresses; implementation advice for DNA.
 - A2 Semantic web, knowledge representation and identifier standards (RDF, Topic Maps, Wikidata, Solid, PIDs, AT Protocol)
 - A3 Cross-tool linking and data integration without copying (OSLC, Backstage, Jira links, dataspaces, mediators, sync tools)
 - A4 Data modeling and type/role theory (ER, associative model, ORM, subject-oriented programming, roles, faceted classification)
+- A5 Second pass: two-ended links across separate stores in production (Wikipedia interlanguage links, Webmention/Pingback/Trackback, ActivityPub, Crossref/DataCite, Bugzilla)
+- A6 Second pass: relation vocabularies with paired names (RFC 8288/IANA, DataCite, Scholix, OSLC, Jira, Backstage, SKOS, schema.org)
+- A7 Second pass: gaps from the first pass (Handle/DOI/PURL, GitHub/GitLab/Linear/Jira moves, Solid, RDF named graphs, data mesh, Ink & Switch, Roam)
 
 ## Findings
 
-Per-angle detail is in `angles/hypertext.md`, `angles/semweb.md`, `angles/integration.md`
-and `angles/modeling.md`; claims are merged in `evidence.md` (E01–E51); the synthesis is in
+Per-angle detail is in `angles/` (hypertext, semweb, integration, modeling, two-ended,
+vocabulary, gaps); claims are merged in `evidence.md` (E01–E108); the synthesis is in
 `conclusion.md`.
 
 - No candidate matches DNA as a whole. Each angle reported this independently.
@@ -48,7 +51,17 @@ and `angles/modeling.md`; claims are merged in `evidence.md` (E01–E51); the sy
   store's native ID and recording moves as aliases is not.
 - D4 (both ends, separate stores, either end enough) and D8 (merge keeps the duplicate)
   have no precedent found. OSLC explicitly rejects D4.
-- D10 has no precedent found.
+- D10 has no precedent found. RDF named graphs use "context" for something else (E101).
+
+Second pass (A5–A7):
+
+- D4 still has no direct precedent. Wikipedia's interlanguage links (E52–E55) are the only
+  at-scale case of two ends in separate stores; they were centralised in 2013. Every
+  working either-end system names a home end or a coordinator (E56–E67).
+- D6's closest precedent is the Handle System's `HS_ALIAS` (E95), resolved centrally.
+  GitHub transfer changes node_id (E89, E90); Linear and Jira keep a self-minted ID (E92–E94).
+- Relation vocabularies converge on a small paired core, prefixed extensions, and a
+  declared inverse (E74–E88). OSLC's missing inverse declaration is an open issue (E79).
 
 ## Contradictions
 
@@ -60,10 +73,13 @@ and `angles/modeling.md`; claims are merged in `evidence.md` (E01–E51); the sy
 ## Open questions
 
 - Is there a production system that writes both ends natively in separate stores, without
-  a coordinator, and what drift did it see?
+  a coordinator, and what drift did it see? Second pass: none found (A5).
+- Which end of a DNA relation is the home of the fact? Every precedent names one.
+- How often does one end go missing in cynapse in practice? No external measurement exists.
 - Could OntoClean's rigidity test (E47) give DNA a test for owner type versus perceived type?
 - Do OSLC's well-known link types, Backstage's well-known relations or Jira's link types
-  suggest an answer to the spec's open question on a shared relation vocabulary?
+  suggest an answer to the spec's open question on a shared relation vocabulary? Second
+  pass: yes, see the vocabulary patterns table in `conclusion.md` (A6).
 
 ## Sources consulted
 

@@ -13,7 +13,7 @@ code, and the conventions of the owner's other tools. A plan to build. A view on
 cyber-truss should be built on DNA.
 
 Out of scope: prior art (see [dna-prior-art](../dna-prior-art/conclusion.md)), the cynapse
-hub and sync, and the dynamics cyber-truss adds over a network.
+hub and sync, and how cyber-truss's controllers and workflows settle a strain.
 
 ## Source angles
 
@@ -25,6 +25,9 @@ hub and sync, and the dynamics cyber-truss adds over a network.
   cyberfleet, cyberlegion, cyber-sdd, repobuddy.
 - A5 cyber-truss: its model documents, its schema, and cyber-truss#36.
 - A6 Prior art, taken from the dna-prior-art topic.
+- A7 Theory, in a second pass: set theory, order theory, category theory and functional
+  programming, applied to the spec and to cyber-truss's model of sets, connections and
+  the join.
 
 The owner's second brain was checked for reusable projects. It lists agent mail and
 agent issue trackers (mcp_agent_mail, beads). It lists nothing for linking work items
@@ -32,9 +35,9 @@ across tools, or for querying several services as one.
 
 ## Findings
 
-Claims are in [`evidence.md`](evidence.md) (C01 to C26). The verdict and findings F1 to
-F10 are in [`conclusion.md`](conclusion.md). The proposals P1 to P10, the steps S1 to S11
-and the questions Q1 to Q5 are in [`plan.md`](plan.md).
+Claims are in [`evidence.md`](evidence.md) (C01 to C38). The verdict and findings F1 to
+F15 are in [`conclusion.md`](conclusion.md). The proposals P1 to P16, the steps S1 to S11
+and the questions Q1 to Q8 are in [`plan.md`](plan.md).
 
 - cynapse can be built on DNA.
 - Each relation needs a named home, and the second end should be optional.
@@ -42,6 +45,10 @@ and the questions Q1 to Q5 are in [`plan.md`](plan.md).
   has one ID form.
 - "Keep no copy" should become "a copy is never a home".
 - cyber-truss does not need DNA to proceed.
+- The spec has one kind of set and needs three, with membership as its own relation.
+- A relation on a set reaches its members only through a rule the vocabulary declares.
+- Adding a relation is a join. Removing one is a decision, and should be recorded.
+- DNA should take its sets and its join from cyber-truss.
 
 ## Contradictions
 
@@ -58,6 +65,10 @@ and the questions Q1 to Q5 are in [`plan.md`](plan.md).
 - How often does a second write fail, or get skipped, in the owner's workflows? Not measured.
 - Which spelling of a reference does each store's search find reliably? Step S3.
 - Does a relation line in an issue body survive a transfer and a person's edit? Step S3.
+- Which relations on a set do readers apply to its members today? Step S3.
+- How does each store combine access for a datum in several contexts? Not checked.
+- What does a connection between two sets require of pairs of members? Left to the
+  connection's criterion.
 - With a hub, how does access to a channel follow access to its subject, when cynapse
   holds no credentials?
 

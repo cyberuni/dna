@@ -388,3 +388,184 @@ Notes:
 - Every working system that accepts either end names one end as the home, or has a party that writes the inverse.
 - OSLC stores a link once and finds the reverse by query or index. Wikipedia gave up two-ended interlanguage links for a hub in 2013.
 - A missing end is invisible unless something reads from the other side.
+
+## Sets and their algebra
+
+## Claim C27
+
+Date: 2026-12-14
+Status: supports
+Confidence: high
+Source:
+- Label: `spec.md`, sections Principles, Types, Views and Context
+- URL: ../../spec.md
+- Type: this repository, read directly
+Notes:
+- The spec already has a set by list: "A group is a datum related to its members, and the order of its members is a view over those relations."
+- It has no set whose members follow from a rule, and no set that is frozen.
+- Principle 2 says relations "are recorded explicitly, never inferred from where something happens to be stored".
+- "Each datum has one type, from its owning store", and "any number of perceived types, each from a consumer". "Any datum can serve as a type for other datums."
+- "A datum may appear in views across contexts, but it lives in exactly one."
+- The spec says nothing about what a relation on a group means for the group's members.
+
+## Claim C28
+
+Date: 2026-12-14
+Status: supports
+Confidence: high
+Source:
+- Label: cyber-truss model, "Artifact-sets"; `packages/cyber-truss/schemas/declaration.v1.json`
+- URL: https://cyberuni.github.io/cyber-truss/model/artifact-sets/
+- Type: the owner's design documents and schema, read from the repository at commit 1f16846
+Notes:
+- An artifact is a type, not an instance: "An artifact is one type of thing in a repository. Not one file, and not one line: a type." Four manifest files are "four files, one artifact".
+- In the declaration a set's `members` are globs, and "Matching nothing is valid". Membership follows from a rule over paths. No relation is recorded for any member.
+- Sets are keyed by name in one file, `.agents/truss/declaration.json`.
+- cyber-truss is a design. None of this is built.
+
+## Claim C29
+
+Date: 2026-12-14
+Status: supports
+Confidence: high
+Source:
+- Label: cyber-truss model, "Artifact-sets", section "Two axes"
+- URL: https://cyberuni.github.io/cyber-truss/model/artifact-sets/
+- Type: the owner's design documents, read from the repository
+Notes:
+- Artifacts group into sets along two axes that are "orthogonal": a unit of change (driven by a delta) and a governance target (driven by state).
+- The sets overlap: "Neither set contains the other and neither is a refinement of the other. They cross."
+- One artifact is in two sets for unrelated reasons, so sets do not partition artifacts.
+
+## Claim C30
+
+Date: 2026-12-14
+Status: supports
+Confidence: high
+Source:
+- Label: cyber-truss model, "Declaration", section "Pins"
+- URL: https://cyberuni.github.io/cyber-truss/model/declaration/
+- Type: the owner's design documents, read from the repository
+Notes:
+- A set may carry a pin: a hash "over the sorted relative paths and bytes of the set's members". A pinned set whose members no longer match is a strain.
+- A pin identifies a set by its content. This is a frozen set.
+- The hash is taken over the files, so here a set's members are the union of what its globs match.
+
+## Claim C31
+
+Date: 2026-12-14
+Status: supports
+Confidence: high
+Source:
+- Label: cyber-truss model, "Join" and "The lattice"
+- URL: https://cyberuni.github.io/cyber-truss/model/join/
+- Type: the owner's design documents, read from the repository
+Notes:
+- Criteria that reach a set by different routes combine by union: "the same whichever set arrived first, the same however several sets are grouped, and a criterion that arrives twice, by two routes, counts once."
+- The join is over criteria and not over states.
+- Replacing a criterion "is not a join". By default it needs approval: "A fix to a stated rule and a deliberate change of direction look the same from inside the set, and nothing in the run can tell them apart without judging the intent."
+- "A conflict is a join no state can meet." A recorded decision resolves it.
+- The owner has already settled, for criteria, that adding needs no order and that removing needs a decision.
+
+## Claim C32
+
+Date: 2026-12-14
+Status: supports
+Confidence: medium
+Source:
+- Label: cyber-truss model, "Connections" and "Artifact-sets"
+- URL: https://cyberuni.github.io/cyber-truss/model/connections/
+- Type: the owner's design documents, read from the repository
+Notes:
+- A connection is a relation between two sets that "must hold". It is undirected and "never a handler that fires".
+- "Lifting" raises a line diff into the vocabulary of sets. A change to a file becomes a change to the set that holds it.
+- Nonconformance is "state-driven": a set's criteria are checked against what is in it.
+- Incompleteness is a unit of change that landed in part: "Add a skill, also wire four manifests and the `files` list."
+- Reading incompleteness as "some member changed, and not every member did" is this topic's reading. cyber-truss does not word it that way.
+
+## Claim C33
+
+Date: 2026-12-14
+Status: supports
+Confidence: high
+Source:
+- Label: Hellerstein and Alvaro, "Keeping CALM: When Distributed Consistency is Easy", arXiv:1901.01930 (2019)
+- URL: https://arxiv.org/abs/1901.01930
+- Type: paper abstract (subagent)
+Notes:
+- The abstract states that "consistent, coordination-free distributed implementations are exactly the programs that can be expressed in monotonic logic."
+- Adding a relation is monotone. Removing one is not.
+- The journal version was not checked.
+
+## Claim C34
+
+Date: 2026-12-14
+Status: supports
+Confidence: medium-high
+Source:
+- Label: Preguiça, Baquero and Shapiro, "Conflict-free Replicated Data Types", arXiv:1805.06358 (2018)
+- URL: https://ar5iv.labs.arxiv.org/html/1805.06358
+- Type: survey by the authors of the original work, read directly
+Notes:
+- For replicas that exchange state, the states form "a join semilattice", and "the merge function produces the join (least upper bound) of two states".
+- A two-phase set "does not allow re-adding an element that was removed".
+- In an add-wins set, "also known as observed-remove set, OR-set", after "a concurrent add and remove of the same element, the add wins".
+- The 2011 report by Shapiro and others (INRIA RR-7506) could not be fetched. The page read does not define a grow-only set, and does not describe how an add-wins set is built.
+
+## Claim C35
+
+Date: 2026-12-14
+Status: supports
+Confidence: medium
+Source:
+- Label: nLab, "quantifier", section on quantification as adjunction; it credits Lawvere, "Adjointness in Foundations", Dialectica 23 (1969) 281-296
+- URL: https://ncatlab.org/nlab/show/quantifier
+- Type: secondary reference, read directly
+Notes:
+- For a map f, the operation that carries a property back along f has two adjoints: "If this operation has a right adjoint, then this right adjoint is the universal quantifier along f", and "if it has a left adjoint, then this is the existential quantifier along f".
+- For sets, the operation is "the preimage map between power sets".
+- Lawvere's paper was not read. Its reprint was found (Reprints in Theory and Applications of Categories 16, 2006), and its text could not be fetched.
+- These three operators are the canonical ones. They are not the only way to carry a property across a membership: a count or a sum is a fourth kind.
+
+## Claim C36
+
+Date: 2026-12-14
+Status: supports
+Confidence: medium-high
+Source:
+- Label: Stanford Encyclopedia of Philosophy, "Mereology", section 2.1
+- URL: https://plato.stanford.edu/entries/mereology/
+- Type: reference work (subagent, and read directly)
+Notes:
+- Parthood is taken as transitive: "Any part of any part of a thing is itself part of that thing."
+- The entry gives the standard objection: "my fingers are part of me and I am part of the team, yet my fingers are not part of the team". Some authors read it as showing that membership of a group is not parthood. The entry's own reply is that the example uses a narrower sense of "part".
+- That membership of a set is not transitive needs no source. The empty set is a member of {∅}, and {∅} is a member of {{∅}}, and the empty set is not a member of {{∅}}.
+
+## Claim C37
+
+Date: 2026-12-14
+Status: supports
+Confidence: medium
+Source:
+- Label: nLab, "lens (in computer science)"; it cites Foster, Greenwald, Moore, Pierce and Schmitt, "Combinators for bidirectional tree transformations: A linguistic approach to the view-update problem", ACM TOPLAS 29(3), 2007
+- URL: https://ncatlab.org/nlab/show/lens+%28in+computer+science%29
+- Type: secondary reference, read directly
+Notes:
+- A lens is a pair of functions, `get` from a source to a view and `put` from a changed view and the old source to a new source.
+- It is well-behaved when "what has just been written is read out as such" and "writing what has just been read out means no change".
+- A relation derived from two facts has no such `put`: a change to it does not say which of the two facts to change.
+- The 2007 paper was not read.
+
+## Claim C38
+
+Date: 2026-12-14
+Status: supports
+Confidence: high
+Source:
+- Label: W3C, "OWL 2 Web Ontology Language Structural Specification and Functional-Style Syntax (Second Edition)", Recommendation, 11 December 2012, sections 9.2.1 to 9.2.13
+- URL: https://www.w3.org/TR/owl2-syntax/
+- Type: standard (subagent)
+Notes:
+- A relation can be declared transitive, symmetric, functional, and the inverse of another: "TransitiveObjectProperty( OPE ) states that the object property expression OPE is transitive".
+- A chain of relations can imply another: if x "is connected by a sequence of object property expressions OPE1, ..., OPEn with an individual y", then "x is also connected with y by the object property expression OPE".
+- A standard vocabulary already declares each relation's algebra as data, and derives relations from chains.

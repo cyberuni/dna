@@ -35,3 +35,26 @@
   needs sets and a rule for crossing membership, and a removal should be recorded. P15
   refines P1.
 - Triggered by: C27 to C38.
+
+## 2026-12-14 (second review pass)
+
+- What changed: an independent review attacked the sets and algebra pass. P15 was
+  rewritten. Only an assertion at the home makes a relation present. Each assertion a tool
+  writes has an ID, carried in the written end as a stamp. A retraction names every
+  assertion its writer saw, and one it did not see stands. Relation entries go on the
+  private side's channel and are typed under `cynapse.*`, so nobody can erase them. P12
+  gives a set by rule a minted ID and says what a frozen set's hash covers. P13 limits an
+  exact roll-up to a complete member list, names the second reading of inherit, and stops
+  a relation with two chains from spreading. P14 defines a conflict and cites cyber-truss
+  as an analogy. F11, F12, F14 and F15 were corrected, with C27, C28, C30, C31, C33, C34,
+  C35, C37 and C38. Added C39 and question Q9. Step S3 now says three measurements write,
+  and its fifth reads the consumers' code. Step S1's ADR also depends on cynapse ADR-0014.
+- Why: seventeen objections. Sixteen were accepted in whole or in part. One was rejected:
+  cyber-truss's model does place the artifact between a file and a set, so the mapping of
+  an artifact-set stands. Part of another was rejected: cyber-truss keeps two crossing
+  sets apart, and that does not show a member in both escapes either set's criteria.
+- Conclusion changed materially: in part. The verdict stands. P15 could not be decided as
+  first written. "cynapse is an append-only store" was wrong, and "the owner settled that
+  removing needs a decision" overstated cyber-truss. The rewritten P15 has had no review.
+- Triggered by: the review; C39 (cynapse ADR-0014, ADR-0011, ADR-0008); the body of the
+  paper in C33; C30 and C31 reread at the source.

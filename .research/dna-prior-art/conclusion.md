@@ -62,16 +62,29 @@ The three choices with no direct precedent found, after a second, targeted pass,
    into a redirect, and Topic Maps merges topics that share an identifier automatically.
    The owl:sameAs literature argues that full identity merges are too strong and proposes
    weaker identity links, which supports DNA's "superseded by" ([E19], [E24], [E25]).
+   Measured errors back this: an estimated 2.8% to 20% of owl:sameAs links are wrong, and
+   one transitive closure put 177,794 names, Albert Einstein and whole countries among
+   them, into a single class ([E109]). DNA's aliases and "superseded by" links should not
+   be closed transitively as full identity.
    GitLab's issue move, which closes the original and opens a copy, is in effect a
    supersede ([E91]).
 
 On the spec's open question about a shared relation vocabulary, the precedents agree. Every
 system that spans independent parties ended up with three things: a small core of paired
 names, prefixed or URI-named extensions, and an inverse name declared explicitly
-([E74]–[E83]). Where the inverse had no declared home, implementers invented private
-terms. IBM ELM's `jrs:inverseLabel` fills the gap that
-[oslc-specs#593](https://github.com/oslc-op/oslc-specs/issues/593) has reported, open with no
-reply, since 2023 ([E79]).
+([E74]–[E83]). OSLC shows the pattern: its domain vocabularies publish pairs such as
+`implementsRequirement` / `implementedBy`, and Core 3.0 defines `oslc:inverseLabel`, which
+names the reverse direction without storing an inverse property ([E112]). What OSLC lacks is
+a way for tools to discover which predicates pair, through resource shapes.
+[oslc-specs#593](https://github.com/oslc-op/oslc-specs/issues/593) has reported that gap,
+open with no reply, since 2023, and IBM ELM fills it with a private `jrs:inverseLabel`
+([E79]).
+
+On the spec's open question about semantic uniqueness, the identity-link literature sorts
+duplicate detection into inconsistency-based, content-based and network-based methods. Each
+trades precision, recall or scalability against the others; one network-based method
+reached 93% recall at 40% to 73% precision ([E110]). None of it predates the duplicate
+being written, which is what the spec asks for.
 
 ## Reference material
 
@@ -113,7 +126,7 @@ not a source's.
 | Hub vocabulary over several systems | Scholix | Five core names plus a subtype ([E78]) |
 | Small core plus prefixed custom pairs | Backstage | Nearest working model to DNA ([E83]) |
 | Admin-defined types per instance | Jira | Duplicates pile up; direction exists only in the UI ([E81], [E82]) |
-| One predicate per link, inverse undeclared | OSLC | Implementers invent private inverse labels ([E79], [E80]) |
+| One predicate per link, inverse label but no declared pair | OSLC | `oslc:inverseLabel` names the reverse; pairs are not discoverable from shapes, so ELM adds private terms ([E79], [E80], [E112]) |
 
 ### Reading list, closest first
 
@@ -163,6 +176,10 @@ abstracts or search summaries, and `evidence.md` marks which.
   repeating links on both ends and "don't store the same data in two different places"
   ([E14]). This touches DNA principle 5. Every working either-end system names a home end
   ([E56]–[E60], [E65]). The DNA spec does not.
+- **Composing a view by following links needs store-specific discovery.** On Solid,
+  generic link traversal found 0% to 3% of answers or timed out; discovery written for Solid
+  reached 99% on simple queries ([E111]). OSLC's central link index lags its sources by
+  about a minute ([E113]).
 - **A missing end goes unnoticed.** DataCite and Scholexplorer studies found links that are
   "nowhere registered" on one side ([E66], [E67]). Mastodon declines to promise
   completeness ([E61]).
@@ -178,8 +195,7 @@ abstracts or search summaries, and `evidence.md` marks which.
   (Wikipedia), unverified (Trackback) or reverse lookups needing a central index (OSLC).
   None is a two-datum relation with both ends written by the same tool.
 - That any system implements D10 as an explicit principle.
-- The error rates in the owl:sameAs papers, and how many link types a real Jira instance
-  reaches. Neither was measured in what was read.
+- How many link types a real Jira instance reaches. It was not measured in what was read.
 
 ## Thin evidence
 

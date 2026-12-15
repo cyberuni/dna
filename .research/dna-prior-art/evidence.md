@@ -1149,6 +1149,7 @@ Source:
 - Type: issue thread
 Notes:
 - Open since June 2023 with no maintainer reply. No OSLC way to declare inverse pairs or inverse labels; IBM ELM uses private jrs:inverseLabel. Evidence that undeclared inverse names force private extensions.
+- Correction (third pass, fetched): OSLC Core 3.0 Vocabulary (OASIS Standard) does define `oslc:inverseLabel`, "a human-readable label for the inverse of the subject property" (§5.1, §7.1.2; example `oslc_rm:validatedBy oslc:inverseLabel "validates"`), and advises a single property with an inverse label over an inverse property. The issue's sentence "there is no OSLC vocabulary for defining such inverse labels" is contradicted by the standard. What remains open is discovering inverse pairs and labels through resource shapes. See E112.
 
 ## Claim E80
 
@@ -1552,3 +1553,109 @@ Source:
 Notes:
 - Each block has a public UID; `((uid))` references and page links give automatic backlinks; hierarchy is stored as `:block/children`, `:block/parents`, `:block/order` next to `:block/refs` (reference edges). So hierarchy and references are both edges in one store, close to D5's "hierarchy is a relation", but the hierarchy is also the page's structure.
 - Export to Obsidian: the importer rewrites `((UID))` into links by adding `^UID` anchors to source lines; block references and embeds do not survive cleanly across stores (search summary of the Obsidian importer docs). A deleted block shows its raw UID. Evidence of how an identity scheme tied to one store fails to cross stores. Roam's own documentation was not fetched.
+
+## Claim E109
+
+Angle: A8 adversarially verified pass [W-F8]
+Date: 2026-12-14
+Status: mixed
+Confidence: medium
+Source:
+- Label: Raad et al., The sameAs Problem: a survey on identity management in the Web of Data (2019), citing Halpin et al. 2010 and Beek et al., sameAs.cc (ESWC 2018)
+- URL: https://arxiv.org/pdf/1907.10528
+- Type: paper (fetched)
+Notes:
+- "In absence of a central naming authority in the Web of Data, it is unavoidable for the same real-world entity to be denoted by different names." owl:sameAs makes the names fully interchangeable, so every statement about one holds for the other.
+- Measured error: estimates of 2.8% to 20% of owl:sameAs links being wrong (studies from 2010 to 2012, still cited). In sameAs.cc's transitive closure the largest equivalence class had 177,794 members and included Albert Einstein and countries of the world.
+- Bears on D6 and D8: DNA's aliases and "superseded by" links should not be closed transitively as full identity. DNA's aliases come from the owning store's own move records, so they are less exposed than third-party sameAs assertions; applying the error rates to DNA is our inference.
+- Votes: identity-semantics part 1-1, error-cascade part 3-0.
+
+## Claim E110
+
+Angle: A8 adversarially verified pass [W-F9]
+Date: 2026-12-14
+Status: mixed
+Confidence: medium
+Source:
+- Label: Raad et al., The sameAs Problem (2019), section on detecting erroneous identity links
+- URL: https://arxiv.org/pdf/1907.10528
+- Type: paper (fetched)
+Notes:
+- Detection methods fall into three kinds: inconsistency-based, content-based and network-based. "All existing approaches made some trade-off, either less precision, less recall, or less scalable." Raad et al. 2018 (network-based) reached 93% recall at 40% to 73% precision; OAEI link-discovery tools scored 67% to 86% precision.
+- Bears on the spec's open question on semantic uniqueness (detecting a duplicate before merging). The survey targets wrong identity links; finding semantic duplicates among DNA datums is closer to entity resolution. It predates LLM-based entity resolution.
+- Vote 2-1.
+
+## Claim E111
+
+Angle: A8 adversarially verified pass [W-F6]
+Date: 2026-12-14
+Status: mixed
+Confidence: medium
+Source:
+- Label: Comunica, Link Traversal-based Query Processing research page (Taelman et al., SolidBench)
+- URL: https://comunica.dev/research/link_traversal/
+- Type: official docs (fetched)
+Notes:
+- LTQP "enables querying over an interlinked set of Linked Data documents by following links between them", discovering sources during execution with no preloaded central copy (Hartig et al., ISWC 2009, HT 2012). Precedent for D1's views composed at read time.
+- On SolidBench, generic traversal failed: cNone and cMatch 0%, cAll 3.13% with timeouts. cMatch with Solid-specific discovery (LDP containers, type index) reached 99.14%, but only on simple queries; cAll-solid reached 17.4%.
+- Lesson for DNA (our analogy): composing views across stores needs discovery written for each store. LTQP keeps a temporary query-local cache and follows one-directional links.
+- Votes 3-0 and 2-1.
+
+## Claim E112
+
+Angle: A8 adversarially verified pass [W-F3]
+Date: 2026-12-14
+Status: supports
+Confidence: high
+Source:
+- Label: OSLC Linking Profiles 1.0 and OSLC Core 3.0 Vocabulary
+- URL: https://docs.oasis-open-projects.org/oslc-op/linking-profiles/v1.0/linking-profiles-v1.0.pdf and https://docs.oasis-open-projects.org/oslc-op/core/v3.0/os/core-vocab.html
+- Type: spec (fetched)
+Notes:
+- Linking Profiles publishes paired predicates, a primary one for the owning domain and a secondary one for the target: `oslc_cm:implementsRequirement` / `oslc_rm:implementedBy`, `oslc_qm:validatesRequirement` / `oslc_rm:validatedBy`. This confirms E80's unfetched note that domain vocabularies define pairs.
+- Core 3.0 defines `oslc:inverseLabel`, which names the reverse direction without storing an inverse property, and says "it is good practice to avoid the creation of inverse properties since it creates redundant information". Corrects E79. Parallels DNA's paired names ("split into" / "split from"), but OSLC stores one end only.
+- Votes 2-0 and 3-0.
+
+## Claim E113
+
+Angle: A8 adversarially verified pass [W-F2]
+Date: 2026-12-14
+Status: contradicts
+Confidence: medium
+Source:
+- Label: SodiusWillert, Demystifying link discovery with global configuration
+- URL: https://docs.sodiuswillert.com/oslc-connect/latest/demystifying-link-discovery-with-global-configurat
+- Type: official docs (fetched)
+Notes:
+- IBM ELM's Link Index Provider (LDX) is fed by OSLC Tracked Resource Sets and "constantly polls the data sources (roughly once a minute) and updates its index accordingly." Adds detail to E28 and E29: OSLC finds the other end of a link through a central index that lags by about a minute.
+- In OSLC a link stored on one end is the intended state, not a fault. LDM detects such links but writes no missing end, so it is prior art for detecting, not repairing, the spec's one-ended relations, and it is the central derived copy D1 and D9 forbid.
+- Votes 2-1, 2-1, 3-0.
+
+## Claim E114
+
+Angle: A8 adversarially verified pass [W-F7]
+Date: 2026-12-14
+Status: mixed
+Confidence: medium
+Source:
+- Label: W3C Linked Data Notifications (Recommendation, May 2017)
+- URL: https://www.w3.org/TR/2017/CR-ldn-20170223/
+- Type: spec (fetched)
+Notes:
+- "Any resource can advertise a receiving endpoint (Inbox)"; senders "MUST deliver through a POST request to the Inbox URL". Senders, receivers and consumers can run on different stacks. A hub-free way for one end of a relation to tell the other end about it.
+- Limits for repairing D4's one-ended relations: the receiver is not required to record the relation, there is no retry or reconciliation, and GitHub or Asana offer no Inbox. The receiver stores the notification itself, so the parallel with D1 is about topology only. Verifiers judged Webmention (E56–E60), which verifies the source link, the closer analogue.
+- Votes 3-0 and 3-0.
+
+## Claim E115
+
+Angle: A8 adversarially verified pass [W-F5]
+Date: 2026-12-14
+Status: mixed
+Confidence: low
+Source:
+- Label: Solid Data Space (SDS), WWW '23 Companion
+- URL: https://dl.acm.org/doi/fullHtml/10.1145/3543873.3587616
+- Type: paper (abstract and snippets only; ACM returned 403)
+Notes:
+- Dataspaces built on Solid pods form one connected network without a new central platform; Solid "contributes a uniform interface for data access". Shares D1's lack of a central store, but every store must speak Solid/LDP/RDF, whereas DNA adapts to each store's native API and native ID.
+- A stronger claim that SDS matches D9 ("each fact has one home") was refuted 0-3.

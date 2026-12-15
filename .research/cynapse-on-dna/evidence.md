@@ -402,7 +402,8 @@ Source:
 - Type: this repository, read directly
 Notes:
 - The spec already has a set by list: "A group is a datum related to its members, and the order of its members is a view over those relations."
-- It has no set whose members follow from a rule, and no set that is frozen.
+- It defines no set whose members follow from a rule, and no set that is frozen.
+- It mentions both without defining them. Its datums include "a type of file in a repository, a group of such types", and a changeset "relates a user to a set of files". It gives no rule for how the members of either are found. Added after the second review.
 - Principle 2 says relations "are recorded explicitly, never inferred from where something happens to be stored".
 - "Each datum has one type, from its owning store", and "any number of perceived types, each from a consumer". "Any datum can serve as a type for other datums."
 - "A datum may appear in views across contexts, but it lives in exactly one."
@@ -421,6 +422,7 @@ Notes:
 - An artifact is a type, not an instance: "An artifact is one type of thing in a repository. Not one file, and not one line: a type." Four manifest files are "four files, one artifact".
 - In the declaration a set's `members` are globs, and "Matching nothing is valid". Membership follows from a rule over paths. No relation is recorded for any member.
 - Sets are keyed by name in one file, `.agents/truss/declaration.json`.
+- The schema's `artifactSet` allows `axis`, `members`, `controller`, `pin` and `description`, and no other property. A set cannot carry an ID of its own. Added after the second review.
 - cyber-truss is a design. None of this is built.
 
 ## Claim C29
@@ -447,9 +449,11 @@ Source:
 - URL: https://cyberuni.github.io/cyber-truss/model/declaration/
 - Type: the owner's design documents, read from the repository
 Notes:
-- A set may carry a pin: a hash "over the sorted relative paths and bytes of the set's members". A pinned set whose members no longer match is a strain.
-- A pin identifies a set by its content. This is a frozen set.
+- A set may carry a pin. It is a hash "over the sorted relative paths and bytes of the set's members", or a version string "when the data carries its own version". A pinned set whose members no longer match is a strain.
+- The set stays keyed by its name, and the pin does not identify it. "`truss` rewrites a pin only on an explicit command", and "Moving a pin is a team decision".
+- So a pin records what a named set held at one moment, and checks that it still does. That record is a frozen membership.
 - The hash is taken over the files, so here a set's members are the union of what its globs match.
+- Corrected after the second review. The first reading said a pin identifies a set by its content.
 
 ## Claim C31
 
@@ -465,7 +469,12 @@ Notes:
 - The join is over criteria and not over states.
 - Replacing a criterion "is not a join". By default it needs approval: "A fix to a stated rule and a deliberate change of direction look the same from inside the set, and nothing in the run can tell them apart without judging the intent."
 - "A conflict is a join no state can meet." A recorded decision resolves it.
-- The owner has already settled, for criteria, that adding needs no order and that removing needs a decision.
+- The join combines criteria that reach one set through several connections: "An artifact-set with several must meet the join of everything they bring." The page does not join what one member inherits from several sets.
+- Settled: the join, and that a replacement is distinct from a join. Not settled: that a replacement needs approval. That is a default, marked "Thesis", and "A team that finds the stop is ceremony for a set loosens that set's leash."
+- The join holds within one run. The standing specification "changes between runs, and freely. Criteria are rewritten and removed".
+- The reason given for approval is intent. It is not coordination.
+- "Holding criteria to append-only across runs would be too restrictive. What is append-only is the record of how each version, on either line, replaced the last."
+- Corrected after the second review. The first reading said the owner had settled that removing needs a decision.
 
 ## Claim C32
 
@@ -490,11 +499,14 @@ Status: supports
 Confidence: high
 Source:
 - Label: Hellerstein and Alvaro, "Keeping CALM: When Distributed Consistency is Easy", arXiv:1901.01930 (2019)
-- URL: https://arxiv.org/abs/1901.01930
-- Type: paper abstract (subagent)
+- URL: https://arxiv.org/abs/1901.01930 ; https://ar5iv.labs.arxiv.org/html/1901.01930
+- Type: paper abstract (subagent); sections 2.1.1 and 2.2 read in the second review, as excerpts a fetch tool returned
 Notes:
 - The abstract states that "consistent, coordination-free distributed implementations are exactly the programs that can be expressed in monotonic logic."
 - Adding a relation is monotone. Removing one is not.
+- Section 2.1.1 keeps a cart's deletions as a second set that only grows: "The sets of inserted and deleted items are both insert-only". It then says "while additions and deletions commute, neither operation commutes with checkout", and "monotonicity allows shopping to be coordination free, even though checkout still requires coordination".
+- Section 2.2 calls set-difference "the sole non-monotonic operator" of relational algebra, and says a monotone program may not use universal quantifiers.
+- So a record of assertions and retractions converges without coordination. Reading "present unless retracted" from it is a set difference, and acting on that reading is the checkout. An "all" roll-up is a universal quantifier.
 - The journal version was not checked.
 
 ## Claim C34
@@ -511,6 +523,7 @@ Notes:
 - A two-phase set "does not allow re-adding an element that was removed".
 - In an add-wins set, "also known as observed-remove set, OR-set", after "a concurrent add and remove of the same element, the add wins".
 - The 2011 report by Shapiro and others (INRIA RR-7506) could not be fetched. The page read does not define a grow-only set, and does not describe how an add-wins set is built.
+- "An assertion stands unless a retraction names it" (P15) gives this add-wins behaviour. A retraction can name only the assertions its writer has seen. This is the topic's reading, not the survey's wording.
 
 ## Claim C35
 
@@ -525,7 +538,8 @@ Notes:
 - For a map f, the operation that carries a property back along f has two adjoints: "If this operation has a right adjoint, then this right adjoint is the universal quantifier along f", and "if it has a left adjoint, then this is the existential quantifier along f".
 - For sets, the operation is "the preimage map between power sets".
 - Lawvere's paper was not read. Its reprint was found (Reprints in Theory and Applications of Categories 16, 2006), and its text could not be fetched.
-- These three operators are the canonical ones. They are not the only way to carry a property across a membership: a count or a sum is a fourth kind.
+- These three operators are the canonical ones along a function. They are not the only way to carry a property across a membership: a count or a sum is a fourth kind.
+- The page states both adjoints for a function f from S to T. A membership where sets overlap is a relation and not a function. Along a relation, carrying a property from the sets back to a member has two readings: some set the member is in has it, or every such set has it. The page does not cover that case. Added after the second review.
 
 ## Claim C36
 
@@ -553,7 +567,7 @@ Source:
 Notes:
 - A lens is a pair of functions, `get` from a source to a view and `put` from a changed view and the old source to a new source.
 - It is well-behaved when "what has just been written is read out as such" and "writing what has just been read out means no change".
-- A relation derived from two facts has no such `put`: a change to it does not say which of the two facts to change.
+- A relation derived from two facts has no single `put`. A change to it can be met by changing either fact, or by adding a direct relation, and nothing picks one. Making a derived relation read-only is this topic's choice. The source does not force it. Corrected after the second review. The first reading said "no such `put`".
 - The 2007 paper was not read.
 
 ## Claim C38
@@ -564,8 +578,33 @@ Confidence: high
 Source:
 - Label: W3C, "OWL 2 Web Ontology Language Structural Specification and Functional-Style Syntax (Second Edition)", Recommendation, 11 December 2012, sections 9.2.1 to 9.2.13
 - URL: https://www.w3.org/TR/owl2-syntax/
-- Type: standard (subagent)
+- Type: standard (subagent); sections 9.2.7, 11.1 and 11.2 read in the second review, as excerpts a fetch tool returned
 Notes:
 - A relation can be declared transitive, symmetric, functional, and the inverse of another: "TransitiveObjectProperty( OPE ) states that the object property expression OPE is transitive".
 - A chain of relations can imply another: if x "is connected by a sequence of object property expressions OPE1, ..., OPEn with an individual y", then "x is also connected with y by the object property expression OPE".
 - A standard vocabulary already declares each relation's algebra as data, and derives relations from chains.
+- Section 9.2.7: a functional property allows "at most one distinct individual y". Given two values, OWL 2 concludes that they "must be equal", because it "does not make the unique name assumption". It reports no conflict.
+- Section 11.2: a `FunctionalObjectProperty` axiom "contains only simple object properties". Section 11.1 makes a property composite when a chain or a transitivity axiom defines it. So OWL 2 DL does not allow "at most one" on a relation that a chain derives.
+- DNA can copy how OWL 2 declares these properties. It cannot copy what "at most one" means there.
+
+## Found by the second review
+
+## Claim C39
+
+Date: 2026-12-14
+Status: mixed
+Confidence: high
+Source:
+- Label: cynapse ADR-0003, ADR-0008, ADR-0011 and ADR-0014
+- URL: https://github.com/spikyuni/cynapse/tree/main/docs/adr
+- Type: the owner's own decision records, read from the repository at commit dab3666
+Notes:
+- ADR-0003: an entry's `id` is "a UUIDv7 minted by the writer", and "Entries are immutable." ADR-0014 restates it: "an edit or a retraction is a new entry that refers to the old one".
+- ADR-0014 (accepted, built): `deleteEntry` erases one entry. Its row stays as a tombstone, and "Its body, data, refs and tags are erased".
+- "Who may delete: anyone". "There is no permission check."
+- The delete is logged as a `cynapse.entry.deleted` entry, "naming the target and its `seq` but none of its content".
+- "Entries in the `cynapse.*` namespace are not deletable." `deleteChannel` "tombstones every entry outside `cynapse.*`".
+- "Once sync exists, a delete has to travel as its log entry so every replica erases the content."
+- So cynapse is append-only for `cynapse.*` entries and for no others. F15 and P15, as first written, called cynapse an append-only store.
+- ADR-0011: a consumer that writes back "records a `cynapse.published` entry in the channel that refers to what it wrote", and "what it wrote carries a stamp pointing back to that entry". ADR-0008: the stamp is "an HTML comment on GitHub or a trailer line on Asana".
+- So a tool-written end already has a record that cannot be erased, and a way to carry that record's ID in the written text.

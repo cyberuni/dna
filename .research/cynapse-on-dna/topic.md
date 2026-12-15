@@ -35,9 +35,9 @@ across tools, or for querying several services as one.
 
 ## Findings
 
-Claims are in [`evidence.md`](evidence.md) (C01 to C38). The verdict and findings F1 to
+Claims are in [`evidence.md`](evidence.md) (C01 to C39). The verdict and findings F1 to
 F15 are in [`conclusion.md`](conclusion.md). The proposals P1 to P16, the steps S1 to S11
-and the questions Q1 to Q8 are in [`plan.md`](plan.md).
+and the questions Q1 to Q9 are in [`plan.md`](plan.md).
 
 - cynapse can be built on DNA.
 - Each relation needs a named home, and the second end should be optional.
@@ -45,10 +45,11 @@ and the questions Q1 to Q8 are in [`plan.md`](plan.md).
   has one ID form.
 - "Keep no copy" should become "a copy is never a home".
 - cyber-truss does not need DNA to proceed.
-- The spec has one kind of set and needs three, with membership as its own relation.
+- The spec defines one kind of set and needs three, with membership as its own relation.
 - A relation on a set reaches its members only through a rule the vocabulary declares.
-- Adding a relation is a join. Removing one is a decision, and should be recorded.
-- DNA should take its sets and its join from cyber-truss.
+- Adding a relation is a join. Removing one is a decision, and should be recorded in
+  entries nobody can erase.
+- DNA can take its sets from cyber-truss, and its join by analogy.
 
 ## Contradictions
 
@@ -59,6 +60,8 @@ and the questions Q1 to Q8 are in [`plan.md`](plan.md).
   ADR-0024 already rely on it.
 - cynapse ADR-0011 rejects a cache of external metadata. cynapse keeps a handle beside each
   channel key, which is a copy of a name the store owns.
+- cynapse ADR-0003 makes entries immutable, and ADR-0014 lets anyone erase one outside
+  `cynapse.*`. A retraction record needs entries that stay (C39).
 
 ## Open questions
 
@@ -71,6 +74,8 @@ and the questions Q1 to Q8 are in [`plan.md`](plan.md).
   connection's criterion.
 - With a hub, how does access to a channel follow access to its subject, when cynapse
   holds no credentials?
+- What does a deleted channel mean for a relation whose home is there? Question Q9.
+- Does a stamp in a written end survive a person's edit and a transfer? Step S3.
 
 ## Sources consulted
 

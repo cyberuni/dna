@@ -41,16 +41,19 @@ rules about stores, IDs and moves have nothing to act on (F10).
 A second pass read the spec with set theory, order theory, category theory and functional
 programming. It adds two points.
 
-- **Add: sets.** The spec has one kind of set, and no rule for what a relation on a set
-  means for its members (F11 to F14). cyber-truss already works with three kinds of set,
-  and with a rule for combining what a member inherits. P11 to P14 and P16 bring these
-  into the spec.
+- **Add: sets.** The spec defines one kind of set, and no rule for what a relation on a set
+  means for its members (F11 to F14). cyber-truss already works with sets by rule and with
+  a pin over a set's content, and it joins the criteria that reach one set by several
+  routes. P11 to P14 and P16 bring these into the spec.
 - **Refine: removal.** Adding a relation needs no coordinator. Removing one does (F15).
-  P15 records a retraction wherever a store can keep one, which settles part of what F2
-  left open.
+  P15 records a retraction in cynapse, in entries nobody can erase. That settles part of
+  what F2 left open.
 
-So the dependency also runs the other way: DNA should take its sets and its join from
-cyber-truss.
+So the dependency also runs the other way. DNA can take its sets from cyber-truss, and its
+join by analogy.
+
+An independent review attacked the second pass. P15 could not be decided as first written,
+and P12 to P15 were rewritten (see [Confidence](#confidence)).
 
 ## Findings
 
@@ -196,12 +199,15 @@ repository. `plan.md` covers both.
 ### F11 The spec has one kind of set, and three are in use
 
 The spec's group is a set by list: "a datum related to its members" ([C27]). Two more
-kinds are in use.
+kinds are in use. The spec's own text mentions both, "a type of file in a repository" and
+a changeset over "a set of files", and defines neither.
 
-- **By rule.** A cyber-truss artifact-set names its members by globs ([C28]). No relation
-  is recorded for any member. A saved search is the same kind.
-- **Frozen.** A cyber-truss pin is a hash over a set's members ([C30]). It names the set
-  as it was. A release, and the files of one change, are the same kind.
+- **By rule.** A cyber-truss artifact is a type of file, named by a glob, and an
+  artifact-set lists such globs ([C28]). No relation is recorded for any file. A saved
+  search is the same kind.
+- **Frozen.** A cyber-truss pin records a hash over a set's files ([C30]). The set keeps
+  its name, and the pin checks that it still holds what it held. A release, and the files
+  of one change, are the same kind.
 
 A set by rule strains principle 2, which says a relation is never inferred from where
 something is stored. A glob infers membership from a path. The rule itself is recorded
@@ -226,6 +232,10 @@ group. The spec then has to say how access through two contexts combines.
 
 A type also promises what its members carry. A set by list promises nothing.
 
+Two rows fit loosely. The owner's type is one direct type: where types inherit, a datum
+also belongs to each ancestor type, and those sets nest. A perceived type that holds only
+along one relation is a role on that relation's end, and not a membership of the datum.
+
 ### F13 Membership is not transitive, and the vocabulary has only part-of
 
 A part of a part is a part ([C36]). A member of a member is not a member: an issue in a
@@ -238,7 +248,8 @@ to the same name.
 "The team met" is about the team. "The milestone is blocked" may or may not block each
 issue in it. The spec gives no rule ([C27]).
 
-Three rules are canonical ([C35]), and cyber-truss already uses each ([C32]).
+Three rules are canonical where each member is in exactly one set ([C35]), and cyber-truss
+already uses each ([C32]).
 
 | Rule | Reads as | In cyber-truss |
 | --- | --- | --- |
@@ -246,21 +257,32 @@ Three rules are canonical ([C35]), and cyber-truss already uses each ([C32]).
 | any | the set has it if some member has it | lifting a diff: a changed file is a changed set |
 | all | the set has it if every member has it | a set conforms when everything in it does |
 
-Counts and sums are a fourth kind. All four only add facts, so they can be computed in
-any order, and from parts fetched separately.
+Counts and sums are a fourth kind.
+
+The four differ in what they need. Inherit and any only add facts: a new member or a new
+relation never takes a derived fact away. All does not, and neither does a count. One more
+member can turn "all done" false ([C33]). Both can still be computed in any order, and
+from parts fetched separately, but only over the complete list of members. A reader often
+cannot have that list (F9).
+
+Memberships overlap (F12), so inherit has two readings. A member has the property when
+some set it is in has it, or only when every such set has it. The first only adds facts.
+The second does not: joining one more set can take the property away. Access through
+several contexts is the case that needs the choice (P14).
 
 Principle 1 decides where the result lives: not on the member. A member that carried its
 set's relations would hold information about something else. The result is computed when
-a view is composed. It cannot be edited as itself, because an edit would not say whether
-to change the membership or the relation on the set ([C37]).
+a view is composed. It is read-only by choice: an edit to it would not say whether to
+change the membership or the relation on the set ([C37]).
 
 A standard vocabulary already declares such rules as data ([C38]).
 
 ### F15 Adding is a join, and removing is a decision
 
-The owner settled this for cyber-truss's criteria ([C31]). Criteria combine by union, in
-any order. Replacing one "is not a join" and needs approval, because a fix and a change of
-direction "look the same from inside the set".
+cyber-truss separates the two for criteria ([C31]). Criteria combine by union, in any
+order. Replacing one "is not a join". By default it needs approval, because a fix and a
+change of direction "look the same from inside the set". That reason is about intent. The
+reason below is about coordination. The two are separate arguments for the same split.
 
 Relations behave the same way.
 
@@ -269,12 +291,28 @@ Relations behave the same way.
   cannot remove.
 - Work that only adds stays consistent without coordination. Work that removes does
   not ([C33]).
-- Two designs make removal safe. One gives each relation a single authority, which is
+- Two designs make removal definite. One gives each relation a single authority, which is
   P1's home. The other turns a removal into an addition: each removal is a new entry, and
   the record only grows. Replicated data types merge this way, by a join ([C34]).
 
-P1 took the first. The second is cheap wherever an append-only store exists, and cynapse
-is one. With a retraction on record, a backlink without a home is no longer ambiguous. So
+P1 took the first. The second needs a record that cannot lose entries. cynapse keeps one
+only for its own `cynapse.*` entries: anyone may erase any other entry, and an erased
+entry loses the references it carried ([C39]). So a retraction has to be an entry that
+cannot be erased (P15).
+
+The second design has three limits.
+
+- **The record converges, and a reading of it does not.** "Present unless retracted" is a
+  set difference, so a retraction that arrives later changes the answer ([C33]). A reader
+  that acts on "not present", by starting unblocked work or by deleting a backlink, acts
+  on what it has seen so far.
+- **A retraction names only what its writer saw.** An assertion made elsewhere at the
+  same time stands ([C34]).
+- **A retraction settles a leftover backlink only when the two can be matched.** A
+  backlink a tool wrote can carry its assertion's ID ([C39]). One a person wrote carries
+  nothing to match on.
+
+With a matching retraction on record, a backlink without a home is no longer ambiguous. So
 a removal that a tool made can be told from a loss. A removal that a person made by hand
 still cannot.
 
@@ -323,11 +361,18 @@ original rule is consistent, which F2 had denied, and that a named home has the 
 problem. F2, P1, P2, P3 and the move check changed as a result.
 
 For the second pass: high on F11 to F13, which follow from definitions and from
-cyber-truss's documents read directly. Medium on F14: the three rules are canonical, and
-only cyber-truss and access through a context show a need for them. High on the argument
-in F15 and medium on its value, because a retraction covers only the removals a tool made,
-and is visible on one machine until the hub. No independent review has read the second
-pass.
+cyber-truss's documents read directly. Medium on F14: the rules are canonical for a member
+in one set, and only cyber-truss and access through a context show a need for them. High
+on the argument in F15 and medium on its value. A retraction covers only the removals a
+tool made, is visible on one machine until the hub, and does not make a reading of the
+record final.
+
+An independent review then attacked the second pass. It raised seventeen objections, and
+sixteen were accepted in whole or in part ([`changes.md`](changes.md)). P15 could not be
+decided as first written. Its adding rule contradicted P1. A retraction could not be
+matched to a written end. And cynapse is not append-only ([C39]). P12 to P15 were
+rewritten, and F11, F12, F14 and F15 corrected. C30 and C31 had overstated what cyber-truss
+settles. The rewritten P15 has had no review of its own.
 
 ## Strongest support
 
@@ -337,9 +382,12 @@ pass.
 - [C16]: the store's own backlinks beat search on the same issue, at no extra cost.
 - [C19]: a written rule that already forbids the second end between public and private items.
 - [C26]: every working either-end system names a home.
-- [C31]: the owner already separated adding from removing in cyber-truss, for the reason
-  F15 gives.
-- [C28], [C30]: cyber-truss already uses a set by rule and a frozen set.
+- [C31]: cyber-truss already separates adding a criterion from replacing one, and keeps an
+  append-only record of each replacement. Its reason is intent, and F15's is coordination.
+- [C28], [C30]: cyber-truss already uses a set by rule, and a pin that records what a set
+  held at one moment.
+- [C39]: cynapse already gives each entry an ID, refuses to erase its own `cynapse.*`
+  entries, and has a stamp that carries an entry's ID in written text.
 
 ## Strongest counterevidence
 
@@ -361,6 +409,21 @@ home that has a backlink reads as disputed and waits for a decision, and a lost 
 no backlink is gone. It does not answer the second. That cost is real, and the spec should
 state it.
 
+These weigh against the second pass.
+
+- **cynapse erases entries** ([C39]). Anyone may erase any entry outside `cynapse.*`, and
+  an erased entry loses the references it carried. A retraction kept as an ordinary entry
+  can be erased, and its relation then stands again.
+- **A record that converges still gives a reader an answer that can change** ([C33]). The
+  paper F15 cites says so of its own example: adding and deleting need no coordination,
+  and checkout does.
+- **cyber-truss lets criteria be removed freely between runs** ([C31]). Approval for a
+  replacement is a default a team may loosen. cyber-truss shows that adding and replacing
+  differ. It does not show that every removal needs a decision.
+
+P15 answers the first by typing relation entries under `cynapse.*`. It states the second
+as a limit. The third narrows what F15 may claim from cyber-truss, and F15 now says so.
+
 ## Not supported
 
 - That the two-ended rule gives a wrong result for a pair where both ends can be written.
@@ -375,8 +438,14 @@ state it.
 - That an Asana `gid` survives every move inside a workspace ([C07]).
 - That any consumer of cynapse needs a relation on a set applied to its members today.
   None has asked. Step S3 checks.
-- That the three rules in F14 are the only ones. Counts and sums are another kind. What a
-  connection between two sets requires of pairs of members is not covered.
+- That the three rules in F14 are the only ones. Counts and sums are another kind. Inherit
+  has two readings where sets overlap. What a connection between two sets requires of
+  pairs of members is not covered.
+- That an "all" roll-up or a count is exact for a set whose member list the reader cannot
+  complete (F9).
+- That cynapse is an append-only store. It is one for `cynapse.*` entries only ([C39]).
+- That cyber-truss settled that removing a criterion needs a decision ([C31]).
+- That a retraction makes acting on a removal safe. It makes the record converge.
 - That category theory adds a capability. Here it gives names and checks: the three rules
   of F14, and that a composed view is a pure function of what was fetched.
 - That cyber-truss's sets work in practice. It is a design, and nothing is built ([C28]).
@@ -394,6 +463,12 @@ state it.
 - [C35], [C37]: secondary references. The papers they cite were not read. [C34]: a survey
   by the original authors; their 2011 report could not be fetched.
 - How Asana combines access for a task in several projects was not checked.
+- [C33], [C38]: the second review read the paper's body and three sections of the standard
+  as excerpts a fetch tool returned, not as full text.
+- The rewritten P15 has had no review. Whether cynapse's code lets a consumer write an
+  entry typed under `cynapse.*` was not checked.
+- Whether a stamp in a written end survives a person's edit and a transfer is not known.
+  Step S3 tests it.
 
 ## Recheck triggers
 
@@ -406,6 +481,8 @@ state it.
   across repositories.
 - Step S3 returns which relations on a set its readers apply to the members.
 - cyber-truss builds its sets, pins or join, and they behave differently from the design.
+- cynapse changes who may erase an entry, or adds sync, so that a delete travels between
+  machines ([C39]).
 
 [C01]: evidence.md#claim-c01
 [C02]: evidence.md#claim-c02
@@ -444,3 +521,4 @@ state it.
 [C36]: evidence.md#claim-c36
 [C37]: evidence.md#claim-c37
 [C38]: evidence.md#claim-c38
+[C39]: evidence.md#claim-c39

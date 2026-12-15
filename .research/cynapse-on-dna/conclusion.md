@@ -38,6 +38,20 @@ treated here as open to change, as its author asked.
 For cyber-truss, the answer is no for now. Its model sits in one repository, where DNA's
 rules about stores, IDs and moves have nothing to act on (F10).
 
+A second pass read the spec with set theory, order theory, category theory and functional
+programming. It adds two points.
+
+- **Add: sets.** The spec has one kind of set, and no rule for what a relation on a set
+  means for its members (F11 to F14). cyber-truss already works with three kinds of set,
+  and with a rule for combining what a member inherits. P11 to P14 and P16 bring these
+  into the spec.
+- **Refine: removal.** Adding a relation needs no coordinator. Removing one does (F15).
+  P15 records a retraction wherever a store can keep one, which settles part of what F2
+  left open.
+
+So the dependency also runs the other way: DNA should take its sets and its join from
+cyber-truss.
+
 ## Findings
 
 ### F1 The native ID is the right key, but it is not one value and it does not survive every move
@@ -179,6 +193,91 @@ have nothing to act on there. Two places do touch DNA, and both are at the edge 
 repository: a run's ledger on a cynapse channel, and a connection to a set in another
 repository. `plan.md` covers both.
 
+### F11 The spec has one kind of set, and three are in use
+
+The spec's group is a set by list: "a datum related to its members" ([C27]). Two more
+kinds are in use.
+
+- **By rule.** A cyber-truss artifact-set names its members by globs ([C28]). No relation
+  is recorded for any member. A saved search is the same kind.
+- **Frozen.** A cyber-truss pin is a hash over a set's members ([C30]). It names the set
+  as it was. A release, and the files of one change, are the same kind.
+
+A set by rule strains principle 2, which says a relation is never inferred from where
+something is stored. A glob infers membership from a path. The rule itself is recorded
+explicitly, and the spec does not say whether that is enough.
+
+### F12 Store, type, context and group are all memberships
+
+Each one groups datums. They differ in two properties.
+
+| Membership | Exactly one for each datum | Kept by |
+| --- | --- | --- |
+| Store | yes | the store |
+| The owner's type | yes | the store |
+| Context | the spec says yes; Asana allows several ([C12]) | the store |
+| Perceived type | no | the consumer |
+| Group, artifact-set | no | whoever declares it |
+
+A membership with exactly one set for each datum divides datums cleanly, and a fact
+inherited through it cannot conflict. The others overlap ([C29]), so a datum can inherit
+two answers. P8 lets a datum sit in several contexts, which moves context into the second
+group. The spec then has to say how access through two contexts combines.
+
+A type also promises what its members carry. A set by list promises nothing.
+
+### F13 Membership is not transitive, and the vocabulary has only part-of
+
+A part of a part is a part ([C36]). A member of a member is not a member: an issue in a
+milestone that a roadmap lists is not a milestone on the roadmap. P6's core names give
+`part-of` and nothing for membership. A binding would have to map a label and a sub-issue
+to the same name.
+
+### F14 A relation on a set says nothing about its members unless a rule says so
+
+"The team met" is about the team. "The milestone is blocked" may or may not block each
+issue in it. The spec gives no rule ([C27]).
+
+Three rules are canonical ([C35]), and cyber-truss already uses each ([C32]).
+
+| Rule | Reads as | In cyber-truss |
+| --- | --- | --- |
+| inherit | what holds for the set holds for each member | the criteria that govern a set apply to what is in it |
+| any | the set has it if some member has it | lifting a diff: a changed file is a changed set |
+| all | the set has it if every member has it | a set conforms when everything in it does |
+
+Counts and sums are a fourth kind. All four only add facts, so they can be computed in
+any order, and from parts fetched separately.
+
+Principle 1 decides where the result lives: not on the member. A member that carried its
+set's relations would hold information about something else. The result is computed when
+a view is composed. It cannot be edited as itself, because an edit would not say whether
+to change the membership or the relation on the set ([C37]).
+
+A standard vocabulary already declares such rules as data ([C38]).
+
+### F15 Adding is a join, and removing is a decision
+
+The owner settled this for cyber-truss's criteria ([C31]). Criteria combine by union, in
+any order. Replacing one "is not a join" and needs approval, because a fix and a change of
+direction "look the same from inside the set".
+
+Relations behave the same way.
+
+- "Either end is enough" is a union of what the two ends state. A union needs no order
+  and no coordinator. That is why the rule suits a design with no coordinator, and why it
+  cannot remove.
+- Work that only adds stays consistent without coordination. Work that removes does
+  not ([C33]).
+- Two designs make removal safe. One gives each relation a single authority, which is
+  P1's home. The other turns a removal into an addition: each removal is a new entry, and
+  the record only grows. Replicated data types merge this way, by a join ([C34]).
+
+P1 took the first. The second is cheap wherever an append-only store exists, and cynapse
+is one. With a retraction on record, a backlink without a home is no longer ambiguous. So
+a removal that a tool made can be told from a loss. A removal that a person made by hand
+still cannot.
+
 ## Reference material
 
 ### The spec's rules, one by one
@@ -186,14 +285,16 @@ repository. `plan.md` covers both.
 | Rule in `spec.md` | Verdict | Finding | Proposal |
 | --- | --- | --- | --- |
 | A datum holds only information about itself | Keep | | |
-| Relations are first-class; one that carries information is a datum | Keep | | |
+| Relations are first-class; recorded explicitly, never inferred from where something is stored | Keep; a relation may also follow from a recorded rule | F11 | P12 |
 | Hierarchy is a view | Keep | | |
-| One type from the owner, perceived types from consumers | Keep; say where a perceived type is stored | | P7 |
+| One type from the owner, perceived types from consumers | Keep; say where a perceived type is stored; describe both as memberships | F12 | P7, P16 |
 | Identity is store plus native ID; a move adds an alias | Keep; a reference also holds a handle; one ID form per store | F1 | P2, P3 |
-| A relation is recorded on both ends; either end is enough | Change: name a home; the second end becomes an optional backlink | F2 to F5 | P1 |
+| A relation is recorded on both ends; either end is enough | Change: name a home; the second end becomes an optional backlink; record removals | F2 to F5, F15 | P1, P15 |
 | Write through, keep no copy; views are never stored | Reword | F6 | P4 |
 | Where a store lacks a capability, another store holds the fact | Keep; cynapse holds relations no store can | F5 | P1 |
-| A datum lives in exactly one context | Reword | F9 | P8 |
+| A datum lives in exactly one context | Reword; say how access through several contexts combines | F9, F12 | P8, P14 |
+| A group is a datum related to its members | Extend: three kinds of set, and `member-of` beside `part-of` | F11, F13 | P11, P12 |
+| (Not in the spec) What a relation on a group means for its members | Add: chains and roll-ups, declared in the vocabulary | F14 | P13, P14 |
 | Split keeps the original; merge relates the duplicate | Keep | | |
 
 ### What each store allows
@@ -221,6 +322,13 @@ An independent review attacked a first draft of this page and the plan. It showe
 original rule is consistent, which F2 had denied, and that a named home has the mirror
 problem. F2, P1, P2, P3 and the move check changed as a result.
 
+For the second pass: high on F11 to F13, which follow from definitions and from
+cyber-truss's documents read directly. Medium on F14: the three rules are canonical, and
+only cyber-truss and access through a context show a need for them. High on the argument
+in F15 and medium on its value, because a retraction covers only the removals a tool made,
+and is visible on one machine until the hub. No independent review has read the second
+pass.
+
 ## Strongest support
 
 - [C21]: the owner already dropped two-ended keys in cyber-sdd, because one direction gets
@@ -229,6 +337,9 @@ problem. F2, P1, P2, P3 and the move check changed as a result.
 - [C16]: the store's own backlinks beat search on the same issue, at no extra cost.
 - [C19]: a written rule that already forbids the second end between public and private items.
 - [C26]: every working either-end system names a home.
+- [C31]: the owner already separated adding from removing in cyber-truss, for the reason
+  F15 gives.
+- [C28], [C30]: cyber-truss already uses a set by rule and a frozen set.
 
 ## Strongest counterevidence
 
@@ -262,6 +373,13 @@ state it.
 - That GitHub issue fields can hold a relation end. They exist in the schema; their
   availability was not verified ([C10]).
 - That an Asana `gid` survives every move inside a workspace ([C07]).
+- That any consumer of cynapse needs a relation on a set applied to its members today.
+  None has asked. Step S3 checks.
+- That the three rules in F14 are the only ones. Counts and sums are another kind. What a
+  connection between two sets requires of pairs of members is not covered.
+- That category theory adds a capability. Here it gives names and checks: the three rules
+  of F14, and that a composed view is a pure function of what was fetched.
+- That cyber-truss's sets work in practice. It is a design, and nothing is built ([C28]).
 
 ## Thin evidence
 
@@ -273,6 +391,9 @@ state it.
   whether GitHub answers "not found" for an item the reader may not see, and whether a
   backlink GitHub made outlives the text that caused it.
 - No count exists of how often a second write fails in the owner's own workflows.
+- [C35], [C37]: secondary references. The papers they cite were not read. [C34]: a survey
+  by the original authors; their 2011 report could not be fetched.
+- How Asana combines access for a task in several projects was not checked.
 
 ## Recheck triggers
 
@@ -283,6 +404,8 @@ state it.
   one machine, and access to a channel has to follow access to its datum.
 - cyber-truss needs a run replayed from the repository alone, or declares a connection
   across repositories.
+- Step S3 returns which relations on a set its readers apply to the members.
+- cyber-truss builds its sets, pins or join, and they behave differently from the design.
 
 [C01]: evidence.md#claim-c01
 [C02]: evidence.md#claim-c02
@@ -309,3 +432,15 @@ state it.
 [C24]: evidence.md#claim-c24
 [C25]: evidence.md#claim-c25
 [C26]: evidence.md#claim-c26
+[C27]: evidence.md#claim-c27
+[C28]: evidence.md#claim-c28
+[C29]: evidence.md#claim-c29
+[C30]: evidence.md#claim-c30
+[C31]: evidence.md#claim-c31
+[C32]: evidence.md#claim-c32
+[C33]: evidence.md#claim-c33
+[C34]: evidence.md#claim-c34
+[C35]: evidence.md#claim-c35
+[C36]: evidence.md#claim-c36
+[C37]: evidence.md#claim-c37
+[C38]: evidence.md#claim-c38

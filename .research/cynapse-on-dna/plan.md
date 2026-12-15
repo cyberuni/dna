@@ -1,10 +1,10 @@
 # Plan: revise DNA where it does not hold, then build cynapse on it
 
-Proposal, December 2026. Nothing here is adopted. The findings (F1 to F10) are in
-[`conclusion.md`](conclusion.md) and the evidence (C01 to C26) in
+Proposal, December 2026. Nothing here is adopted. The findings (F1 to F15) are in
+[`conclusion.md`](conclusion.md) and the evidence (C01 to C38) in
 [`evidence.md`](evidence.md).
 
-The plan has three parts: changes to the spec (P1 to P10), the shape cynapse takes on the
+The plan has three parts: changes to the spec (P1 to P16), the shape cynapse takes on the
 revised spec, and the steps (S1 to S11). Each proposal that is costly to undo says what
 would show it wrong.
 
@@ -193,6 +193,141 @@ Before creating a datum, look for one that already means the same thing. When a 
 is found later, relate it with `superseded-by`. This answers the spec's first open
 question as a practice, not as a property the system enforces. **Why:** F8.
 
+### Second pass: sets and their algebra
+
+P11 to P16 come from reading the spec with set theory, order theory, category theory and
+functional programming (F11 to F15). P15 is costly to undo. The others are wording or data.
+
+### P11 Add membership to the core vocabulary
+
+Add `member-of` / `has-member` beside `part-of` / `has-part`.
+
+Part-of is transitive: a sub-issue of a sub-issue is part of the epic. Membership is not:
+an issue in a milestone that a roadmap lists is not a milestone on the roadmap. Each
+binding maps both names. In GitHub a sub-issue is `part-of`, and a label, a milestone and
+a project item are `member-of`.
+
+Where a set needs the members of its member sets, it takes the union, and says so.
+cyber-truss does this when it pins a set over its files ([C30](evidence.md#claim-c30)).
+
+**Why:** F13.
+
+### P12 A set has one of three kinds
+
+| Kind | Membership's home | Identity |
+| --- | --- | --- |
+| By list | one relation for each member, placed by P1 and P5 | the set's own ID; it stays the same set as members come and go |
+| By rule | the rule, stated in one place; the member list is a derived copy (P4) | the place that states the rule, and the set's name there |
+| Frozen | the snapshot | a hash of the members; a change makes a new set |
+
+The spec's "a group is a datum related to its members" is a set by list. The other two
+are new to the spec.
+
+- Reword principle 2: a relation is recorded explicitly, or follows from a rule that is
+  recorded explicitly. Nothing is inferred from a location by convention alone.
+- A set by rule lives inside one context, where its rule can be found.
+- A frozen set is how a membership is kept as it was: a release, a pin, the files of one
+  change. The content IDs the 2014 notes considered fit here, and nowhere else.
+
+**Why:** F11.
+
+**Wrong if:** sets by rule spread across contexts, so that finding the sets a datum
+belongs to means reading rules in places nobody listed.
+
+### P13 The vocabulary declares each relation's algebra
+
+Each relation type carries, as data in the contract:
+
+- its inverse (P6), and whether it is symmetric, transitive, or held at most once, as
+  OWL 2 declares them ([C38](evidence.md#claim-c38));
+- its **chains**. A chain says: if a relates to b by one relation, and b to c by a second,
+  then a relates to c by a third.
+
+Three chains cover what a relation on a set can mean for a member:
+
+| Pattern | Chain | Reads as |
+| --- | --- | --- |
+| transitive | `part-of`, then `part-of`, gives `part-of` | a part of a part is a part |
+| inherit | `member-of` or `part-of`, then r, gives r | what holds for the set holds for each member |
+| any | `has-member` or `has-part`, then r, gives r | the set has it if some member has it |
+
+A **roll-up** needs every member, or counts them: "done when all are done", "three of
+five closed". It is a fold. Its operation must give the same answer in any order, so that
+parts fetched from several stores combine. A member the reader cannot reach makes an "all"
+roll-up unknown, not false.
+
+Rules for chains:
+
+- No relation has a chain unless the vocabulary gives it one. A relation on a set is
+  about the set.
+- A chain only adds relations. None removes one. So the order of evaluation does not
+  matter, and a cycle of memberships is harmless.
+- A derived relation is never written on a datum (principle 1). It is computed at read,
+  it carries the route it came by, and it is read-only. To change it, change the
+  membership or the relation on the set.
+
+"Hierarchy is a view" then has a plain meaning: a hierarchy is one transitive relation,
+followed to its end.
+
+What a connection between two sets requires of pairs of members stays with the
+connection's criterion. DNA names the relation and does not standardize the pairing.
+
+**Why:** F14.
+
+**Wrong if:** the survey in step S3 finds no relation on a set that readers apply to its
+members, apart from access. Then the vocabulary keeps inverse and transitive, and drops
+chains.
+
+### P14 Facts inherited from several sets combine by join
+
+A datum in two sets inherits from both. The results combine by union, in any order. Two
+inherited facts that contradict each other are a **conflict**, and only a recorded
+decision resolves it. These are cyber-truss's terms and its rule
+([C31](evidence.md#claim-c31)), applied to every membership.
+
+For access, this extends P8: a binding states whether a datum in several contexts is
+readable through any one of them, or only through all.
+
+**Why:** F12, F15.
+
+### P15 Adding is a join; removing is a recorded decision
+
+Refines P1. Costly to undo once cynapse writes entries in this form.
+
+- **Adding.** An assertion may be written at the home, as a backlink, or in cynapse, in
+  any order. Assertions combine by union.
+- **Removing.** A removal counts only when it is recorded. Remove the relation at its
+  home (P1). Where an append-only store is at hand, also record a **retraction** there
+  that names the assertion it removes. cynapse is such a store.
+- **Reading.** A backlink whose home no longer states the relation is disputed (P1). If a
+  retraction is on record, the dispute is settled: remove the backlink. If none is, the
+  home was lost, or a person removed it by hand.
+
+A relation whose home is in cynapse is a set of assertion and retraction entries. Its
+state depends on which entries exist, and not on their order. An assertion stands unless a
+retraction names it, so a relation removed and added again stands.
+
+**Limits.** A removal a person makes by editing text leaves no retraction. A retraction
+is visible on one machine until the hub exists.
+
+**Why:** F15, and the disputed state in P1. Work that only adds needs no coordinator
+([C33](evidence.md#claim-c33)), and a record that only grows merges by a join
+([C34](evidence.md#claim-c34)).
+
+**Wrong if:** agents remove relations so rarely that the record is never read. Then the
+retraction is a cost on every removal for nothing.
+
+### P16 Describe store, type and context as memberships
+
+Store, the owner's type, context, perceived type and group are all memberships (F12).
+They differ in two properties: whether a datum has exactly one, and who keeps it. A type
+is a membership that also promises what its members carry.
+
+The spec keeps its words. It gains one sentence for each, and one mechanism to implement.
+
+**Wrong if:** a consumer needs a type to guarantee a shape that no set could, such as a
+field every member must have. Then type stays a separate concept.
+
 ## Part 2: cynapse on the revised spec
 
 cynapse calls a datum a **subject**. This part uses cynapse's word.
@@ -235,6 +370,7 @@ binding's `Resolve` command prints it, so cynapse parses one shape for every sto
   "type": "gh.issue",
   "contexts": [{ "store": "gh", "nativeId": "R_kgDOUt7mVg", "handle": "gh:spikyuni/cynapse" }],
   "relations": [
+    { "name": "member-of", "home": "store", "to": { "store": "gh", "nativeId": "…", "handle": "…" } },
     { "name": "blocked-by", "home": "store", "to": { "store": "gh", "nativeId": "…", "handle": "…" } },
     { "name": "split-from", "home": "here", "to": { "store": "gh", "nativeId": "…", "handle": "…" } },
     { "name": "mentioned-by", "home": "there", "to": { "store": "gh", "nativeId": "…", "handle": "…" } }
@@ -313,13 +449,40 @@ A report lists what a consumer should look at: a subject that moved, a disputed 
 a channel keyed by an old ID form, two channels for one subject. cynapse lists. An agent,
 through a skill, fetches, asks, and fixes.
 
+### Sets and derived relations
+
+The second pass (P11 to P16) changes four things in cynapse.
+
+1. **The datum document carries memberships.** A binding reports `member-of` and
+   `part-of` like any other relation. For a set by rule, the consumer evaluates the rule
+   and passes the members, because cynapse calls no store and reads no files.
+2. **`compose` applies the vocabulary's chains.** The caller names which grouping
+   relations to follow, and how far. Composing an issue with `part-of` followed one step
+   then includes what its epic's channel holds: its entries, and the relations on the
+   epic that have an inherit chain. Each derived item carries its route. Nothing is copied
+   onto the issue's channel.
+3. **`compose` computes roll-ups.** A set's state is a fold over its members' states. A
+   member whose document was not passed makes an "all" roll-up unknown, and `compose`
+   lists it among the subjects still to fetch.
+4. **A relation held in cynapse is a set of entries** (P15): an assertion entry, and a
+   retraction entry that names it. cynapse entries are already immutable and carry an ID,
+   so the assertion's ID is the name a retraction uses. Two machines' entries then merge
+   by union when the hub exists, with nothing to reconcile.
+
+A set can be the subject of a channel. A set by list has a native ID and works today. A
+set by rule needs a minted key (P9): the ID of the context that states the rule, and the
+set's name there. A frozen set's key is its hash. None of this is built until a consumer
+needs a channel about a set.
+
 ### Costly to undo, cheap to revisit
 
-Costly to undo: the ID form (P3), the reference form (P2), a named home (P1), and that
-cynapse holds some relations. Channel IDs and written ends carry these.
+Costly to undo: the ID form (P3), the reference form (P2), a named home (P1), that
+cynapse holds some relations, and the form of an assertion and a retraction entry (P15).
+Channel IDs, written ends and entries carry these.
 
 Cheap to revisit: relation names, the relation line's spelling, which side holds a given
-relation, when a backlink is written, and the shape of a report.
+relation, when a backlink is written, the shape of a report, and every chain and roll-up
+in the vocabulary (P13), because they are data.
 
 ## Part 3: steps
 
@@ -327,15 +490,15 @@ Each step names what it produces. S1 and S2 come first because they are costly t
 
 | Step | What | Produces | Depends on |
 | --- | --- | --- | --- |
-| S1 | Decide P1 to P4 in a design session. | Edits to `spec.md`. A cynapse ADR that amends ADR-0010, ADR-0011 and ADR-0012 as the table above says. | |
+| S1 | Decide P1 to P4 and P15 in a design session. Decide P11 to P14 and P16 before S6. | Edits to `spec.md`. A cynapse ADR that amends ADR-0010, ADR-0011 and ADR-0012 as the table above says. | |
 | S2 | Pin the GitHub ID form (P3). Change cyberlegion's `repoSubject` to request it. On a channel already keyed by the old form, add the new form as an alias. Add the pattern check. | One channel for `unional/type-plus` from either form, and an error when a new channel is asked for with the old form. | |
-| S3 | Measure four things on scratch issues and tasks (below). | Evidence entries with numbers. | |
+| S3 | Measure five things (below). Four of them write to scratch issues and tasks. | Evidence entries with numbers. | |
 | S4 | Make a reference `{ store, nativeId, handle }` in cynapse. Create a work channel from a datum document. Add the move check. | A transferred issue opened from its new reference returns its old channel. | S1 |
 | S5 | Record perceived types on a channel, one for each consumer. Closes [cynapse#76](https://github.com/spikyuni/cynapse/issues/76). | Two consumers open one subject and each reads its own type. | S1 |
-| S6 | Publish the contract as data in this repository: JSON Schema for the datum document, the relation line's grammar, the core vocabulary, the binding interface, and fixtures. | A schema and fixtures a binding can be checked against. | S1, S3 |
-| S7 | Build `compose` in cynapse, as a library function and a CLI command. | Relation states and next fetches from fixture documents. | S6 |
+| S6 | Publish the contract as data in this repository: JSON Schema for the datum document, the relation line's grammar, the core vocabulary with each relation's algebra (P11, P13), the binding interface, and fixtures. | A schema and fixtures a binding can be checked against. | S1, S3 |
+| S7 | Build `compose` in cynapse, as a library function and a CLI command. It applies chains and computes roll-ups (P13, P14). | Relation states, derived relations with their routes, roll-ups, and next fetches, from fixture documents. | S6 |
 | S8 | Write the bindings for GitHub and Asana: `Resolve`, `Find`, `Assert`, `Retract`, `Backlink`, `Moved`. | Each binding's fixtures pass. An agent relates a GitHub issue and an Asana task, and finds the relation from both sides. | S6 |
-| S9 | Let cynapse hold a relation on a channel, with a query by target. First consumer: cyberfleet's blocking link ([C22](evidence.md#claim-c22)). | A blocking link no tracker can hold, read from both sides on one machine. | S1 |
+| S9 | Let cynapse hold a relation on a channel as assertion and retraction entries (P15), with a query by target. First consumer: cyberfleet's blocking link ([C22](evidence.md#claim-c22)). | A blocking link no tracker can hold, read from both sides on one machine. Removed and added again, it stands. | S1 |
 | S10 | Build write-back: the stamp and the `cynapse.published` entry (cynapse ADR-0008 and ADR-0011). | A posted comment and its entry point at each other. | S4 |
 | S11 | Write the report skill. | A list of moved subjects, disputed relations and split channels for one repository, each with a question for the user. | S7, S8 |
 
@@ -363,12 +526,30 @@ S3 writes to scratch repositories and tasks, so it needs the owner's go-ahead wh
    store keeps, one written end, two written ends, across stores. This shows how many
    relations need a written end at all, and how many could carry both. It is the test P1
    names under "wrong if".
+5. **Sets in use.** In the same repositories, list the sets: labels, milestones, projects,
+   epics, artifact-sets. For each, note which relations on the set its readers apply to
+   the members. It is the test P13 names under "wrong if". This one only reads.
 
 ## cyber-truss
 
 Keep cyber-truss off DNA as a dependency for now. Inside one repository it already fits
 the revised spec: each connection lives once, in one list (P1, kind 3), and the lock file
 is a derived copy (P4).
+
+With P11 to P15 its model maps onto DNA part for part.
+
+| cyber-truss | In DNA |
+| --- | --- |
+| An artifact: a type of file, named by a glob | a set by rule (P12) |
+| An artifact-set | the union of its artifacts, declared by list (P11, P12) |
+| A pin | a frozen set (P12) |
+| A connection, and what must hold across it | a relation that carries information, so a datum (the spec, unchanged) |
+| Lifting a diff; a set that conforms | the "any" pattern and an "all" roll-up (P13) |
+| The join of criteria, a conflict, a replacement | P14 and P15 |
+
+Here DNA takes from cyber-truss. cyber-truss settled the join, the conflict and the
+replacement for criteria ([C31](evidence.md#claim-c31)). P14 and P15 apply the same three
+to memberships and relations.
 
 [cyber-truss#36](https://github.com/cyberuni/cyber-truss/issues/36) makes three proposals.
 After S1 they read as follows.
@@ -377,13 +558,16 @@ After S1 they read as follows.
    issue's own "wrong if" is the common case: a consumer cannot write to a third-party
    producer. Under P1 the consumer's declaration is the home. A producer the consumer may
    write to can carry a backlink. Any other producer finds inbound connections by search,
-   or through a relation held on its address channel in cynapse.
+   or through a relation held on its address channel in cynapse. Under P15 a producer
+   may also assert the connection, and the two assertions combine. Removing it is done at
+   the home.
 2. **Keep a run's ledger on a cynapse work channel.** This does not depend on any open part
    of DNA. It needs S5, and it needs the issue's own question answered: whether a run must
    replay from the repository alone.
 3. **Give sets DNA identities.** Wait. Inside the repository the set name is the only
    reference, in one file. Give a set a minted ID (P9) when something outside the
-   repository first refers to it.
+   repository first refers to it. P12 gives its form: the repository's ID and the set's
+   name.
 
 The spec lists cyber-truss under Implementations. Until one of these is built, "design
 that maps onto DNA" is the accurate wording.
@@ -404,3 +588,10 @@ that maps onto DNA" is the accurate wording.
   Recommendation: yes for relations among things cynapse owns, and for links no tracker
   can hold. cyberfleet's ADRs already assume it ([C22](evidence.md#claim-c22)). The tracker comes first for
   anything a team must see, because cynapse's store is local to one machine until the hub.
+- **Q6** Adopt `member-of` and the declared algebra (P11, P13)? Recommendation: yes,
+  before S6 fixes the contract. Give no relation a chain until the survey in S3 shows a
+  need.
+- **Q7** Record retractions in cynapse (P15)? Recommendation: yes. It sets the form of an
+  entry in S9, and that form is costly to change later.
+- **Q8** Allow sets by rule in DNA (P12), or leave them to cyber-truss? Recommendation:
+  allow them, inside one context.

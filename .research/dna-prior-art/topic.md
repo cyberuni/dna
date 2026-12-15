@@ -37,6 +37,7 @@ adds something DNA addresses; implementation advice for DNA.
 - A5 Second pass: two-ended links across separate stores in production (Wikipedia interlanguage links, Webmention/Pingback/Trackback, ActivityPub, Crossref/DataCite, Bugzilla)
 - A6 Second pass: relation vocabularies with paired names (RFC 8288/IANA, DataCite, Scholix, OSLC, Jira, Backstage, SKOS, schema.org)
 - A7 Second pass: gaps from the first pass (Handle/DOI/PURL, GitHub/GitLab/Linear/Jira moves, Solid, RDF named graphs, data mesh, Ink & Switch, Roam)
+- A8 Third pass: a separate run in which three verifiers voted on each claim (OSLC, Solid, link traversal, Linked Data Notifications, owl:sameAs). Merged as E109–E115; it has no angle report.
 
 ## Findings
 
@@ -61,7 +62,8 @@ Second pass (A5–A7):
 - D6's closest precedent is the Handle System's `HS_ALIAS` (E95), resolved centrally.
   GitHub transfer changes node_id (E89, E90); Linear and Jira keep a self-minted ID (E92–E94).
 - Relation vocabularies converge on a small paired core, prefixed extensions, and a
-  declared inverse (E74–E88). OSLC's missing inverse declaration is an open issue (E79).
+  declared inverse (E74–E88). OSLC defines `oslc:inverseLabel`, but pairs are not
+  discoverable from shapes, an open issue (E79, E112).
 
 ## Contradictions
 

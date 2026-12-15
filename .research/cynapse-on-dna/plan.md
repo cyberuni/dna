@@ -379,8 +379,8 @@ because access to a channel will follow access to its subject once the hub exist
 and an erased entry loses the IDs it referred to ([C39](evidence.md#claim-c39)). An erased
 retraction would bring its relation back. So assertion and retraction entries are typed
 under `cynapse.*`, as `cynapse.published` already is, and cynapse refuses to erase them. A
-deleted channel keeps its `cynapse.*` entries, so the rule also has to say what a deleted
-channel means for a relation whose home is there (Q9).
+deleted channel keeps its `cynapse.*` entries, so a relation whose home channel is deleted
+reads as removed (Q9).
 
 **Limits.**
 
@@ -714,4 +714,5 @@ that maps onto DNA" is the accurate wording.
   under `cynapse.*`, and read a relation whose home channel is deleted as removed. The
   other option leaves them erasable. It reads an erased assertion as retracted, because
   the delete is logged, and an erased retraction as void. It needs no new entry type, and
-  it lets one delete bring a relation back.
+  it lets one delete bring a relation back. The owner chose the recommendation on
+  2026-12-14.

@@ -1,0 +1,63 @@
+---
+title: Views
+description: A hierarchy, an ordered list and a group are views over datums and their relations. One network gives a different tree from each starting point.
+---
+
+import { TabItem, Tabs } from '@astrojs/starlight/components'
+import DatumGraph from '../../../components/DatumGraph.astro'
+import ViewTree from '../../../components/ViewTree.astro'
+import { group, library } from '../../../lib/examples'
+
+A view is a way of looking at a set of datums: a tree, an ordered list, a rendering. A view shows datums. It does not own them.
+
+## One network, many trees
+
+A hierarchy is a view. It is what a reader sees after choosing a datum to start from and following its relations outward.
+
+The network below has two libraries, two books and one author. Choose a starting point.
+
+<Tabs>
+	<TabItem label="From a library">
+		<DatumGraph graph={library} highlight={['harbor']} />
+		<ViewTree graph={library} root="harbor" />
+	</TabItem>
+	<TabItem label="From the author">
+		<DatumGraph graph={library} highlight={['ada']} />
+		<ViewTree graph={library} root="ada" />
+	</TabItem>
+	<TabItem label="From a book">
+		<DatumGraph graph={library} highlight={['salt']} />
+		<ViewTree graph={library} root="salt" />
+	</TabItem>
+</Tabs>
+
+Three things to notice:
+
+- The network is the same in each tab. Only the starting point changes.
+- Each line of a tree names the relation from the parent's end. From the library a book is something it *has*. From the author the same book is something she is the *author of*.
+- A datum can appear more than once. *Ada Reyes* appears under both books in the first tree, because both relations exist.
+
+This is why no datum's identity derives from its place in a hierarchy. `Harbor Library/Salt Roads` and `City Library/Salt Roads` are two paths to one book.
+
+## Groups and order
+
+An ordered list and an unordered group are views too.
+
+A **group** is a datum related to its members. The order of the members is a view over those relations.
+
+<DatumGraph
+	graph={group}
+	caption="The reading list is a datum. Each membership is a relation, so a book can be in several groups."
+/>
+
+Sorting the reading list by title, or by the date each book was added, gives two views of one group. Neither changes the group.
+
+## Rendering views
+
+A **rendering view** picks how a datum is displayed. It is chosen by the datum's type or perceived type, and named by namespace, such as `note.markdown.github`.
+
+A saved view keeps its settings. A customised view can therefore become the default for a type.
+
+## In the specification
+
+[Views](https://github.com/cyberuni/dna/blob/main/spec.md#views).

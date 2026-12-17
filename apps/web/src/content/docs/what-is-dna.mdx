@@ -1,0 +1,102 @@
+---
+title: What is DNA
+description: DNA is an architecture for information that is highly connected. This page explains the problem it addresses, the datum, the store, and what DNA defines.
+---
+
+import DatumCard from '../../components/DatumCard.astro'
+import DatumGraph from '../../components/DatumGraph.astro'
+import { acrossStores, driftingCopy } from '../../lib/examples'
+
+DNA stands for Datum Network Architecture. It is an architecture for information that is highly connected.
+
+Its unit is the **datum**: a structure with an identity, a type, and relations to other datums. DNA says how datums are identified, related, typed and viewed. It does not say where they are stored.
+
+## The problem
+
+Work on one thing is often recorded in several systems. A feature can be an issue in GitHub, a design task in Asana, a customer record in a database, and a conversation in a fourth place.
+
+Each system arranges its own items in its own hierarchy: a repository, a project, a team. A connection between two systems has no place in either hierarchy. It is left out, or one system keeps a copy of the other's item.
+
+The copy is where it goes wrong. A copy can drift the moment the original is changed by someone who never sees the copy.
+
+<DatumGraph
+	graph={driftingCopy}
+	caption="The issue was copied into Asana once. It was closed in GitHub later, and the copy still says open."
+/>
+
+DNA keeps each item in the system that owns it and records the connection itself, as a named relation.
+
+## The datum
+
+A datum has three parts.
+
+<DatumCard
+	title="A datum: the issue “Add CSV export”"
+	rows={[
+		{
+			term: 'Identity',
+			values: [
+				{ text: 'github', note: 'the store' },
+				{ text: 'I_kwDOA1b2c3', note: 'the native ID in that store' },
+			],
+		},
+		{ term: 'Type', values: [{ text: 'gh.issue', note: 'decided by the owning store' }] },
+		{
+			term: 'Relations',
+			values: [
+				{ text: 'closed by', note: 'the pull request “CSV encoder”' },
+				{ text: 'split into', note: 'the Asana task “Export format”' },
+			],
+		},
+	]}
+/>
+
+A datum holds information about itself, and nothing more. Its title and its state are about the datum. Who closed it and what it was split into are about two datums, so they are relations.
+
+The [Datum](/dna/concepts/datum/) page covers this in full.
+
+## A store materializes a datum
+
+A datum is a concept. A **store** is a system that holds datums, and what a store holds is a **materialization** of the datum.
+
+| Store | A materialization |
+| --- | --- |
+| GitHub | An issue with frontmatter and labels |
+| Asana | A task with custom fields |
+| Linear | An issue |
+| SQLite | A row |
+| A git repository | A type of file, a group of such types, or the relation between two of them |
+
+Any store that can carry a datum and some metadata about it can implement DNA. A single network of datums can span several stores at once.
+
+<DatumGraph
+	graph={acrossStores}
+	caption="One network in four stores. The colour and the type prefix show the store of each datum."
+/>
+
+Read the figure one line at a time. The issue is *closed by* the pull request, and the pull request *closes* the issue. That is one relation with two names, one for each end.
+
+## What DNA defines
+
+| Part | What DNA says | Page |
+| --- | --- | --- |
+| Identity | A datum is identified by its store and its native ID. A readable name is a handle. | [Identity](/dna/concepts/identity/) |
+| Relations | A relation is named, recorded on both ends, and can cross stores. | [Relations](/dna/concepts/relations/) |
+| Types | The owning store gives one type. Each consumer can add a perceived type. | [Types](/dna/concepts/types/) |
+| Views | A hierarchy, an ordered list and a group are ways of looking at datums. | [Views](/dna/concepts/views/) |
+| Context | A datum lives in exactly one unit of access control. | [Context](/dna/concepts/context/) |
+| Change | A split keeps the original datum. A merge relates the duplicate to its replacement. | [Splitting and merging](/dna/concepts/splitting-and-merging/) |
+
+DNA leaves three things to each store: where a datum is stored, how a relation is spelled, and how access is enforced.
+
+## Where DNA came from
+
+DNA began in 2014 as design notes and a Meteor package. It followed an earlier project, AgileControl2008. The specification was rewritten in 2026 from what [cynapse](/dna/implementations/) learned while implementing it.
+
+The 2014 material is kept in the [archive](https://github.com/cyberuni/dna/tree/main/archive), and the tag [`2014`](https://github.com/cyberuni/dna/tree/2014) preserves the repository as it was before the rewrite.
+
+## Next
+
+- [DNA in ten slides](/dna/tour/) presents the same material as a short deck.
+- [Principles](/dna/principles/) gives the five rules, each with an example.
+- The [specification](https://github.com/cyberuni/dna/blob/main/spec.md) is the authority. This site explains it.

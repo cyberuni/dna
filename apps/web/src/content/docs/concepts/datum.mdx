@@ -1,0 +1,77 @@
+---
+title: Datum
+description: The datum is the unit of DNA. It has an identity, a type and relations, and a store materializes it.
+---
+
+import DatumCard from '../../../components/DatumCard.astro'
+import DatumGraph from '../../../components/DatumGraph.astro'
+import { relationDatum } from '../../../lib/examples'
+
+The datum is the structural unit of DNA. It is something with an identity, a type, and relations to other datums.
+
+<DatumCard
+	title="A datum: the issue “Add CSV export”"
+	rows={[
+		{
+			term: 'Identity',
+			values: [
+				{ text: 'github', note: 'the store' },
+				{ text: 'I_kwDOA1b2c3', note: 'the native ID in that store' },
+			],
+		},
+		{ term: 'Type', values: [{ text: 'gh.issue', note: 'decided by the owning store' }] },
+		{
+			term: 'Relations',
+			values: [
+				{ text: 'closed by', note: 'the pull request “CSV encoder”' },
+				{ text: 'split into', note: 'the Asana task “Export format”' },
+			],
+		},
+	]}
+/>
+
+Each part has its own page: [Identity](/dna/concepts/identity/), [Types](/dna/concepts/types/) and [Relations](/dna/concepts/relations/).
+
+## A datum is a concept
+
+A datum is not a record format. It is a concept, and a store **materializes** it.
+
+| Store | A materialization of a datum |
+| --- | --- |
+| GitHub | An issue with frontmatter and labels |
+| Asana | A task with custom fields |
+| Linear | An issue |
+| SQLite | A row |
+| A git repository | A type of file, a group of such types, or the relation between two of them |
+
+The last row matters. A datum does not have to be a single record. A type of file is a datum. A group of types is a datum. A relation between two of them is a datum as well, wherever it is declared.
+
+Any store that can carry a datum and some metadata about it can implement DNA.
+
+## What belongs in a datum
+
+A datum holds information about itself, and nothing more.
+
+| Information | Where it belongs |
+| --- | --- |
+| The title of an issue | In the issue |
+| The state of an issue | In the issue |
+| Which pull request closes the issue | In a relation between the issue and the pull request |
+| Why a set of files was changed | In the changeset that relates the author to the files |
+
+Information that belongs to two or more datums belongs to a relation between them. When that relation has information of its own to carry, it becomes a datum.
+
+<DatumGraph
+	graph={relationDatum}
+	caption="The changeset relates a user to a set of files and carries the reason for the change. It is a datum."
+/>
+
+## Coarse first, refined later
+
+People write coarse datums first. A note called "Travel" starts as one datum and later grows into itineraries, bookings and research.
+
+DNA allows this by design. A datum can be split or merged without breaking what points at it. See [Splitting and merging](/dna/concepts/splitting-and-merging/).
+
+## In the specification
+
+[What DNA is](https://github.com/cyberuni/dna/blob/main/spec.md#what-dna-is) and [Terms](https://github.com/cyberuni/dna/blob/main/spec.md#terms).

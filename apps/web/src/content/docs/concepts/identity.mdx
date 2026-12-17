@@ -1,0 +1,121 @@
+---
+title: Identity
+description: A datum is identified by its store and its native ID. A readable name is a handle, and a move adds an alias.
+---
+
+import DatumCard from '../../../components/DatumCard.astro'
+import Deck from '../../../components/Deck.astro'
+import Slide from '../../../components/Slide.astro'
+
+A materialized datum is identified by two things together: its **store**, and the **native ID** it had when it was first referenced.
+
+| Store | Native ID |
+| --- | --- |
+| GitHub | `node_id` |
+| Asana | `gid` |
+| Linear | The issue's UUID |
+| A database | The primary key |
+
+## A handle is not an identity
+
+A readable name such as `acme/app#12` is a **handle**. People use handles because they can be read and typed.
+
+A handle changes. An issue gets a new handle when it is transferred to another repository. A Linear identifier changes when its issue moves to another team. A reference that kept only the handle now points at the wrong place, or at nothing.
+
+The repository of cynapse is an example. The specification links it as `cyberuni/cynapse`, and it now lives at `spikyuni/cynapse`. The old handle still resolves, to the same repository.
+
+So DNA keeps both. The store and the native ID identify the datum. The handle is how a person names it, and an old handle stays as an alias.
+
+## A move adds an alias
+
+A native ID survives a rename. It does not always survive a move. The specification records two cases: a GitHub issue transferred to another repository gets a new `node_id`, and moving a GitLab issue creates a new issue.
+
+The rule for both is the same: **a move adds an alias, and the datum keeps its identity.**
+
+<Deck label="An issue is transferred to another repository">
+<Slide title="Step 1. First reference">
+
+A tool refers to the issue `acme/app#12` for the first time. It records the store and the native ID. From now on, those two identify the datum.
+
+<DatumCard
+	title="The datum at first reference"
+	rows={[
+		{
+			term: 'Identity',
+			values: [
+				{ text: 'github', note: 'the store' },
+				{ text: 'I_kwDOA1b2c3', note: 'the native ID' },
+			],
+		},
+		{ term: 'Aliases', values: [{ text: 'none' }] },
+		{ term: 'Handles', values: [{ text: 'acme/app#12' }] },
+	]}
+/>
+
+</Slide>
+<Slide title="Step 2. The issue is transferred">
+
+Someone transfers the issue to the repository `acme/export`. GitHub gives it a new native ID and a new handle. The old native ID stops resolving.
+
+Nothing in DNA has changed yet. The store records the move itself, so no relation is written for it.
+
+<DatumCard
+	title="What GitHub holds after the transfer"
+	rows={[
+		{ term: 'Native ID', values: [{ text: 'I_kwDOA1b2c3', state: 'old' }, { text: 'I_kwDOZ9y8x7', state: 'new' }] },
+		{
+			term: 'Handles',
+			values: [
+				{ text: 'acme/app#12', note: 'redirects to the new one' },
+				{ text: 'acme/export#40', state: 'new' },
+			],
+		},
+	]}
+/>
+
+</Slide>
+<Slide title="Step 3. The move is noticed">
+
+Later, a tool resolves the old handle `acme/app#12`. The store answers with a native ID that the datum does not have yet. That is how the move is noticed.
+
+The new native ID becomes an alias of the same datum. The identity does not change, so every relation to the datum still holds.
+
+<DatumCard
+	title="The datum after the move is noticed"
+	rows={[
+		{
+			term: 'Identity',
+			values: [
+				{ text: 'github', note: 'the store' },
+				{ text: 'I_kwDOA1b2c3', note: 'still the identity' },
+			],
+		},
+		{ term: 'Aliases', values: [{ text: 'I_kwDOZ9y8x7', note: 'the native ID after the transfer', state: 'new' }] },
+		{
+			term: 'Handles',
+			values: [
+				{ text: 'acme/export#40', note: 'the current handle', state: 'new' },
+				{ text: 'acme/app#12', note: 'kept as an alias' },
+			],
+		},
+	]}
+/>
+
+</Slide>
+</Deck>
+
+The names and IDs in these steps are made up. The sequence is the one the specification describes.
+
+## What DNA does not use as identity
+
+**A place in a hierarchy.** A namespace, a path and a URL each name a datum from one viewpoint. A hierarchy is a [view](/dna/concepts/views/), so an identity cannot derive from it. The 2014 notes rejected this, and the rejection stands.
+
+**A content ID.** The 2014 notes considered IDs computed from content, as git does, to repair links broken by a split or a merge. They are no longer needed. A [split](/dna/concepts/splitting-and-merging/) keeps the original datum, so nothing that points at it breaks.
+
+## Limits
+
+The research on building cynapse on DNA found two limits in this rule. GitHub can return two valid IDs for one older object. A reference that holds only an ID cannot be resolved after an issue transfer. Both are listed under [Open questions](/dna/open-questions/#changes-under-review).
+
+## In the specification
+
+[Identity](https://github.com/cyberuni/dna/blob/main/spec.md#identity).

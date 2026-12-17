@@ -1,0 +1,79 @@
+---
+/** One datum of a tree view and, below it, the datums it leads to. Used by `ViewTree.astro`. */
+import type { ViewNode } from '../lib/view-tree'
+
+interface Props {
+	node: ViewNode
+	showType: boolean
+}
+
+const { node, showType } = Astro.props
+---
+
+<li>
+	<span class="row">
+		{node.via && <span class="via">{node.via}</span>}
+		<span class="datum">
+			<span class="label">{node.label}</span>
+			{showType && node.type && <span class="type">{node.type}</span>}
+		</span>
+	</span>
+	{
+		node.children.length > 0 && (
+			<ul>
+				{node.children.map((child) => (
+					<Astro.self node={child} showType={showType} />
+				))}
+			</ul>
+		)
+	}
+</li>
+
+<style>
+	li {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	ul {
+		margin: 0 0 0 0.4rem;
+		padding: 0 0 0 0.75rem;
+		border-inline-start: 1px solid var(--sl-color-gray-5);
+	}
+
+	.row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.5rem;
+		padding: 0.2rem 0;
+	}
+
+	.via {
+		color: var(--sl-color-gray-3);
+		font-size: var(--sl-text-sm);
+		font-style: italic;
+	}
+
+	.datum {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 0.4rem;
+		padding: 0.1rem 0.55rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.4rem;
+		background: var(--sl-color-gray-6);
+	}
+
+	.label {
+		color: var(--sl-color-white);
+		font-weight: 600;
+	}
+
+	.type {
+		color: var(--sl-color-gray-3);
+		font-family: var(--sl-font-mono);
+		font-size: var(--sl-text-xs);
+	}
+</style>

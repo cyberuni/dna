@@ -1,0 +1,62 @@
+---
+title: Splitting and merging
+description: A split creates new datums and keeps the original. A merge relates a duplicate to the datum that replaces it.
+---
+
+import DatumGraph from '../../../components/DatumGraph.astro'
+import Deck from '../../../components/Deck.astro'
+import Slide from '../../../components/Slide.astro'
+import { afterSplit, beforeSplit, merged } from '../../../lib/examples'
+
+People write coarse datums first and refine them later. A "Travel" note grows into itineraries, bookings and research. A story plot splits into scenes.
+
+DNA treats both directions, splitting and merging, as adding relations. Nothing is moved and nothing is deleted.
+
+## Splitting
+
+A split creates new datums and relates them back to the original, as *split into* and *split from*. The original keeps its identity.
+
+<Deck label="Splitting a note">
+<Slide title="Before the split">
+
+One note holds everything about a trip. A budget sheet is related to it.
+
+<DatumGraph graph={beforeSplit} />
+
+</Slide>
+<Slide title="After the split">
+
+Three new datums exist. Each is related to the original note, and the note is related to each of them.
+
+<DatumGraph graph={afterSplit} />
+
+</Slide>
+<Slide title="What did not change">
+
+The note is still the same datum. The budget still points at it, and that relation was not touched.
+
+<DatumGraph graph={afterSplit} highlight={['travel', 'budget']} />
+
+</Slide>
+</Deck>
+
+Because the original stays, a split cannot break a link. This is why DNA no longer needs content IDs to repair links, as the 2014 notes proposed. See [Identity](/dna/concepts/identity/#what-dna-does-not-use-as-identity).
+
+Splitting a repository works the same way. The original still records what was split out, as git subtree does.
+
+## Merging
+
+A merge relates the duplicate to the datum that replaces it, as *superseded by*. It also marks the duplicate's state, so readers follow the relation.
+
+<DatumGraph
+	graph={merged}
+	caption="The duplicate is kept and marked. A reader that arrives at it follows the relation to the datum that replaced it."
+/>
+
+The duplicate is not deleted, so a reference to it still resolves. A reader lands on the duplicate, sees its state, and follows *superseded by*.
+
+How to detect a duplicate before it is merged is one of the [open questions](/dna/open-questions/).
+
+## In the specification
+
+[Splitting and merging](https://github.com/cyberuni/dna/blob/main/spec.md#splitting-and-merging).

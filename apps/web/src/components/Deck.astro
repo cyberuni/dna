@@ -1,0 +1,249 @@
+---
+/**
+ * A slide deck inside a page. Wrap `Slide` components in it.
+ *
+ * Without JavaScript every slide is shown, one under the other, so the page still reads
+ * and prints as a document. With it, the deck shows one slide at a time and adds controls.
+ * The state rules (which key does what, where a move lands) are in `src/lib/deck.ts`.
+ */
+interface Props {
+	/** The accessible name of the deck, such as "DNA in ten slides". */
+	label: string
+}
+
+const { label } = Astro.props
+---
+
+<section class="deck" data-deck aria-roledescription="carousel" aria-label={label} tabindex="0">
+	<div class="stage" data-deck-stage><slot /></div>
+	<div class="bar not-content" data-deck-bar hidden>
+		<button type="button" data-deck-prev>Previous</button>
+		<span class="count" data-deck-count aria-live="polite"></span>
+		<button type="button" data-deck-next>Next</button>
+		<span class="hint">Arrow keys also work.</span>
+		<button type="button" data-deck-all aria-pressed="false">Show all</button>
+		<button type="button" data-deck-full>Full screen</button>
+	</div>
+</section>
+
+<script>
+	import { hashForSlide, keyAction, move, position, slideFromHash, type DeckAction } from '../lib/deck'
+
+	/**
+	 * @param linked The deck keeps its place in the URL as `#slide-3`, so a slide can be
+	 * linked to and a reload stays on it. Only the first deck of a page does this.
+	 */
+	function setup(deck: HTMLElement, linked: boolean): void {
+		const stage = deck.querySelector<HTMLElement>('[data-deck-stage]')
+		const bar = deck.querySelector<HTMLElement>('[data-deck-bar]')
+		const count = deck.querySelector<HTMLElement>('[data-deck-count]')
+		const prev = deck.querySelector<HTMLButtonElement>('[data-deck-prev]')
+		const next = deck.querySelector<HTMLButtonElement>('[data-deck-next]')
+		const all = deck.querySelector<HTMLButtonElement>('[data-deck-all]')
+		const full = deck.querySelector<HTMLButtonElement>('[data-deck-full]')
+		const slides = [...deck.querySelectorAll<HTMLElement>('[data-slide]')]
+		if (!stage || !bar || !count || !prev || !next || !all || !full || slides.length < 2) return
+
+		let index = (linked && slideFromHash(location.hash, slides.length)) || 0
+		let paged = true
+
+		const render = (): void => {
+			deck.toggleAttribute('data-paged', paged)
+			slides.forEach((slide, i) => {
+				slide.hidden = paged && i !== index
+			})
+			count.textContent = paged ? position(index, slides.length) : `${slides.length} slides`
+			prev.disabled = !paged || index === 0
+			next.disabled = !paged || index === slides.length - 1
+			all.textContent = paged ? 'Show all' : 'One at a time'
+			all.setAttribute('aria-pressed', String(!paged))
+		}
+
+		/* Reserve the height of the tallest slide, so the page below the deck does not move
+		   when the slide changes. */
+		const measure = (): void => {
+			stage.style.minHeight = ''
+			if (paged && !document.fullscreenElement) {
+				for (const slide of slides) slide.hidden = false
+				const tallest = Math.max(...slides.map((slide) => slide.offsetHeight))
+				stage.style.minHeight = `${tallest}px`
+			}
+			render()
+		}
+
+		const go = (action: DeckAction): void => {
+			index = move(index, action, slides.length)
+			if (linked) history.replaceState(null, '', hashForSlide(index))
+			render()
+		}
+
+		if (linked) {
+			window.addEventListener('hashchange', () => {
+				const named = slideFromHash(location.hash, slides.length)
+				if (named === undefined) return
+				index = named
+				render()
+			})
+		}
+
+		prev.addEventListener('click', () => go('prev'))
+		next.addEventListener('click', () => go('next'))
+		all.addEventListener('click', () => {
+			paged = !paged
+			measure()
+		})
+
+		deck.addEventListener('keydown', (event) => {
+			if (!paged || event.altKey || event.ctrlKey || event.metaKey) return
+			const target = event.target as HTMLElement
+			/* Leave the keys alone where another control needs them. */
+			if (target.closest('[role="tablist"], input, textarea, select')) return
+			if (event.key === ' ' && target.closest('button, a')) return
+			const action = keyAction(event.key)
+			if (!action) return
+			event.preventDefault()
+			go(action)
+		})
+
+		if (document.fullscreenEnabled) {
+			full.addEventListener('click', () => {
+				if (document.fullscreenElement) void document.exitFullscreen()
+				else void deck.requestFullscreen()
+			})
+			deck.addEventListener('fullscreenchange', () => {
+				full.textContent = document.fullscreenElement === deck ? 'Exit full screen' : 'Full screen'
+				measure()
+				deck.focus()
+			})
+		} else {
+			full.hidden = true
+		}
+
+		let width = deck.offsetWidth
+		window.addEventListener('resize', () => {
+			if (deck.offsetWidth === width) return
+			width = deck.offsetWidth
+			measure()
+		})
+
+		bar.hidden = false
+		measure()
+	}
+
+	document.querySelectorAll<HTMLElement>('[data-deck]').forEach((deck, i) => {
+		setup(deck, i === 0)
+	})
+</script>
+
+<style>
+	.deck {
+		margin: 1.5rem 0;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.75rem;
+		background: var(--sl-color-bg);
+	}
+
+	.deck:focus-visible {
+		outline: 2px solid var(--sl-color-text-accent);
+		outline-offset: 2px;
+	}
+
+	.stage {
+		padding: 1.5rem;
+	}
+
+	/* With every slide shown, a rule separates one slide from the next. */
+	.deck:not([data-paged]) .stage > :global([data-slide] + [data-slide]) {
+		margin-top: 1.5rem;
+		padding-top: 1.5rem;
+		border-top: 1px solid var(--sl-color-gray-5);
+	}
+
+	.bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		margin: 0;
+		padding: 0.6rem 0.75rem;
+		border-top: 1px solid var(--sl-color-gray-5);
+		border-radius: 0 0 0.75rem 0.75rem;
+		background: var(--sl-color-bg-nav);
+		font-size: var(--sl-text-sm);
+	}
+
+	.bar[hidden] {
+		display: none;
+	}
+
+	.count {
+		min-width: 4.5rem;
+		color: var(--sl-color-white);
+		font-variant-numeric: tabular-nums;
+		text-align: center;
+	}
+
+	.hint {
+		flex: 1;
+		min-width: 0;
+		color: var(--sl-color-gray-3);
+		font-size: var(--sl-text-xs);
+	}
+
+	button {
+		padding: 0.3rem 0.75rem;
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.4rem;
+		background: var(--sl-color-bg);
+		color: var(--sl-color-white);
+		font: inherit;
+		line-height: 1.4;
+		cursor: pointer;
+	}
+
+	button:hover:not(:disabled) {
+		border-color: var(--sl-color-text-accent);
+		color: var(--sl-color-text-accent);
+	}
+
+	button:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+
+	button[hidden] {
+		display: none;
+	}
+
+	.deck:fullscreen {
+		display: flex;
+		flex-direction: column;
+		border: 0;
+		border-radius: 0;
+	}
+
+	.deck:fullscreen .stage {
+		display: grid;
+		flex: 1;
+		align-content: center;
+		width: min(100%, 64rem);
+		margin-inline: auto;
+		padding: 4vh 5vw;
+		font-size: clamp(1rem, 1.5vw, 1.4rem);
+		overflow-y: auto;
+	}
+
+	.deck:fullscreen .bar {
+		border-radius: 0;
+	}
+
+	@media (max-width: 40rem) {
+		.hint {
+			display: none;
+		}
+
+		.stage {
+			padding: 1rem;
+		}
+	}
+</style>

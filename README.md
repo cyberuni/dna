@@ -6,6 +6,7 @@ related, typed and viewed, and leaves their materialization to stores, so one ne
 datums can span GitHub, Asana, Linear and a local database at the same time.
 
 - [`spec.md`](spec.md): the specification (draft)
+- [`apps/web/`](apps/web/): the documentation site, which explains the specification with figures and a slide deck. Run it with `pnpm install` and `pnpm web dev`.
 - [`archive/`](archive/): the 2014 design notes and Meteor implementation
 
 ## Principles

@@ -1,0 +1,60 @@
+---
+title: Related work
+description: How DNA compares to OSLC, Linked Data, dataspaces, Hyper-G and Topic Maps, and how it relates to neural networks and language models.
+---
+
+This page summarises two research notes kept in the repository. Each claim here is argued there, with its sources:
+
+- [Prior art similar to DNA](https://github.com/cyberuni/dna/blob/main/.research/dna-prior-art/conclusion.md)
+- [DNA compared to neural networks and LLMs](https://github.com/cyberuni/dna/blob/main/.research/dna-vs-neural-networks/conclusion.md)
+
+## Prior art
+
+No single earlier design matches DNA as a whole. Most of its parts have precedents in four fields: hypertext, the semantic web, cross-tool integration, and data modeling theory.
+
+### Nearest relatives
+
+| Design | What it shares with DNA | Note |
+| --- | --- | --- |
+| OSLC | Artifacts stay in their own tools and are linked across tools by URI. | It chose against storing a relation on both ends. |
+| Linked Data (Berners-Lee, 2006) | Things are identified where they live, related across servers, and read from the source. | Its design note says a link must be repeated on both ends to be browsable both ways, and that this stores the same data twice. |
+| Dataspaces and mediator systems | Sources stay where they are, and views are composed at query time. | TSIMMIS fills a capability gap in the mediator, not in another store. |
+| Hyper-G (1995) | Links live outside documents, are bidirectional and first-class, and a collection can have several parents. | It kept links consistent only because every update went through its own servers. |
+| Topic Maps (ISO/IEC 13250) | Associations are first-class, each member plays a named role, and a scope says where a statement holds. | Topics that share an identifier are merged automatically. |
+
+### Three choices with no direct precedent
+
+1. **Both ends of a relation, each in its own store, with either end enough and no coordinator.** Every system that came close ended up with a home end, a central party, or a fetch at read time.
+2. **Identity borrowed from the owning store, with a move recorded as an alias.** Most systems mint a stable ID of their own or resolve centrally.
+3. **A merge that keeps the duplicate and relates it.** Wikidata collapses a merged item into a redirect.
+
+The research also records the strongest evidence against the first choice. Two-ended relations without a coordinator were given up where they were tried at scale: Wikipedia moved its interlanguage links to Wikidata in 2013. That finding is one reason the rule is [under review](/dna/open-questions/#changes-under-review).
+
+## Neural networks and language models
+
+DNA and a neural network are both networks. They do different jobs, and they are not alternatives.
+
+| | A neural network | DNA |
+| --- | --- | --- |
+| Unit | None. Knowledge is spread across weights. | The datum, with an identity fixed at first reference. |
+| Relations | Cannot be named or listed. | Named, and recorded on purpose. |
+| Strength | Inference, generalisation and language understanding. | Facts that can be checked at their source. |
+
+### Failures that DNA rules out
+
+Some measured failures of language models are things DNA's rules prevent by construction.
+
+| Failure of a language model | DNA rule |
+| --- | --- |
+| It answers a relation in one direction and fails in the reverse direction. | A relation is recorded on both ends, so the reverse question is a lookup. |
+| An edited fact does not update the facts that depend on it. | A fact has one home, and dependent facts are views composed when read. |
+| It invents identifiers such as citations. | A store plus a native ID can be checked. |
+| It reconstructs where a fact came from as text. | Every datum is read from its owning store. |
+
+### What language models add
+
+DNA has no inference. Three of its open problems are tasks that language models are measured to do well: detecting duplicates before a merge, assigning perceived types, and extracting relations from text.
+
+cynapse already combines the two. It is language-model agents communicating over a DNA network.
+
+The evidence from combined systems is mixed, and none of it tests DNA's own choice. Every system studied uses a graph that a language model extracted and copied. DNA's graph is authored, borrows each store's IDs, and is read from the source. No study compares the two.

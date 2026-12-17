@@ -1,0 +1,14 @@
+packages:
+  - "apps/*"
+
+allowBuilds:
+  esbuild: true
+  sharp: true
+
+# Supply-chain soak: no dependency is installed until it has been on the
+# registry for 24 hours. This keeps a compromised release from being pulled
+# into a build within hours of publication.
+# `minimumReleaseAgeStrict` makes the gate hard: a too-new version fails the
+# install instead of being silently excluded.
+minimumReleaseAge: 1440 # 1 day
+minimumReleaseAgeStrict: true

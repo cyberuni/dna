@@ -1,0 +1,152 @@
+---
+/**
+ * The parts of one datum, as a labelled card. Used to show what a datum consists of, and
+ * how those parts change from one step of an example to the next.
+ */
+interface Value {
+	text: string
+	/** Plain-text remark shown after the value. */
+	note?: string
+	/** `new` marks a value added in this step. `old` marks one that no longer resolves. */
+	state?: 'new' | 'old'
+}
+
+interface Row {
+	term: string
+	values: (string | Value)[]
+}
+
+interface Props {
+	/** What the card shows, such as "The datum after the transfer". */
+	title: string
+	rows: Row[]
+}
+
+const { title, rows } = Astro.props
+const normal = rows.map((row) => ({
+	term: row.term,
+	values: row.values.map((value) => (typeof value === 'string' ? { text: value } : value)),
+}))
+---
+
+<figure class="datum-card not-content">
+	<figcaption>{title}</figcaption>
+	<dl>
+		{
+			normal.map((row) => (
+				<div class="row">
+					<dt>{row.term}</dt>
+					<dd>
+						{row.values.map((value: Value) => (
+							<span class:list={['value', value.state]}>
+								<code>{value.text}</code>
+								{value.state === 'new' && <span class="badge">new</span>}
+								{value.state === 'old' && <span class="badge">no longer resolves</span>}
+								{value.note && <span class="note">{value.note}</span>}
+							</span>
+						))}
+					</dd>
+				</div>
+			))
+		}
+	</dl>
+</figure>
+
+<style>
+	.datum-card {
+		margin: 1.5rem 0;
+		border: 1.5px solid var(--sl-color-purple);
+		border-radius: 0.5rem;
+		background: color-mix(in srgb, var(--sl-color-purple-low) 30%, transparent);
+		overflow: hidden;
+	}
+
+	figcaption {
+		padding: 0.45rem 1rem;
+		border-bottom: 1px solid color-mix(in srgb, var(--sl-color-purple) 45%, transparent);
+		color: var(--sl-color-white);
+		font-size: var(--sl-text-sm);
+		font-weight: 600;
+	}
+
+	dl {
+		margin: 0;
+		padding: 0.35rem 1rem;
+	}
+
+	.row {
+		display: grid;
+		grid-template-columns: 8.5rem 1fr;
+		gap: 0.75rem;
+		padding: 0.35rem 0;
+	}
+
+	.row + .row {
+		border-top: 1px dashed var(--sl-color-gray-5);
+	}
+
+	dt {
+		color: var(--sl-color-gray-2);
+		font-size: var(--sl-text-sm);
+		font-weight: 600;
+	}
+
+	dd {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		margin: 0;
+		min-width: 0;
+	}
+
+	.value {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.5rem;
+		font-size: var(--sl-text-sm);
+	}
+
+	code {
+		padding: 0.05rem 0.35rem;
+		border-radius: 0.25rem;
+		background: var(--sl-color-bg-inline-code);
+		color: var(--sl-color-white);
+		font-family: var(--sl-font-mono);
+		font-size: var(--sl-text-xs);
+		overflow-wrap: anywhere;
+	}
+
+	.note {
+		color: var(--sl-color-gray-2);
+	}
+
+	.badge {
+		padding: 0 0.4rem;
+		border-radius: 999px;
+		font-size: 0.72rem;
+		font-weight: 600;
+		line-height: 1.5;
+	}
+
+	.new .badge {
+		background: var(--sl-color-green-low);
+		color: var(--sl-color-green-high);
+	}
+
+	.old code {
+		text-decoration: line-through;
+	}
+
+	.old .badge {
+		background: var(--sl-color-gray-5);
+		color: var(--sl-color-white);
+	}
+
+	@media (max-width: 30rem) {
+		.row {
+			grid-template-columns: 1fr;
+			gap: 0.15rem;
+		}
+	}
+</style>

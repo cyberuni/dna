@@ -1,0 +1,44 @@
+---
+/**
+ * Shows a graph as the tree a reader gets by starting from one datum. The tree is derived
+ * by `src/lib/view-tree.ts`, so the same graph gives a different tree from each root.
+ */
+import type { Graph } from '../lib/graph'
+import { treeFrom } from '../lib/view-tree'
+import ViewTreeNode from './ViewTreeNode.astro'
+
+interface Props {
+	graph: Graph
+	/** Id of the datum the view starts from. */
+	root: string
+	/** How many relations to follow outward. */
+	depth?: number
+	/** Leave out each datum's type, for a tree shown in a narrow column. */
+	compact?: boolean
+}
+
+const { graph, root, depth, compact = false } = Astro.props
+const tree = treeFrom(graph, root, depth)
+---
+
+<div class="view-tree not-content">
+	<ul aria-label={`Tree view starting from ${tree.label}`}>
+		<ViewTreeNode node={tree} showType={!compact} />
+	</ul>
+</div>
+
+<style>
+	.view-tree {
+		margin: 1rem 0;
+		padding: 0.75rem 1rem;
+		border: 1px solid var(--sl-color-hairline-light);
+		border-radius: 0.5rem;
+		line-height: 1.5;
+		overflow-x: auto;
+	}
+
+	.view-tree > ul {
+		margin: 0;
+		padding: 0;
+	}
+</style>

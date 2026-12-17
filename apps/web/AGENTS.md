@@ -1,0 +1,60 @@
+# AGENTS.md
+
+Guidance for the documentation site.
+
+## What this is
+
+`@cyberuni/web` is the Astro and Starlight site that explains DNA. It is deployed to GitHub Pages by
+`.github/workflows/deploy-docs.yml`.
+
+`base` is `/dna`, so the dev server also serves pages under that prefix
+(`http://localhost:4321/dna/`), not at the root.
+
+## Commands
+
+Run these from the repository root.
+
+```sh
+pnpm web dev        # run the site locally
+pnpm web build      # production build; also validates every internal link
+pnpm web typecheck  # astro check
+pnpm web test       # vitest over src/**/*.test.ts
+```
+
+## Where each fact lives
+
+`spec.md` at the repository root is the authority on DNA. The site explains it and links to it. Do not
+restate a rule here in a way that could drift from the specification: change `spec.md` first, then the
+page.
+
+Research findings live in `.research/`. A page may summarise a conclusion and must link to it.
+
+## Links
+
+Astro does not add `base` to links written in Markdown. Write every internal link with the base
+included, such as `/dna/concepts/datum/`. The build fails on a broken internal link or anchor.
+
+## Figures
+
+Every figure is drawn from data, by one of these components.
+
+| Component | Draws |
+| --- | --- |
+| `DatumGraph.astro` | A graph of datums and relations, as static SVG |
+| `ViewTree.astro` | The tree a reader gets by starting from one datum of a graph |
+| `DatumCard.astro` | The parts of one datum |
+| `Deck.astro`, `Slide.astro` | A slide deck inside a page |
+
+The graphs are defined once in `src/lib/examples.ts` and imported by each page that shows them. To add
+a figure, add a graph there, add it to the `graphs` record, and run the tests.
+`src/lib/examples.test.ts` checks every graph for nodes, labels and regions that overlap or leave the
+canvas, so coordinates can be placed by hand.
+
+Logic lives in `src/lib/<name>.ts` as a pure module with its own tests. A `.astro` component only
+renders. A page that embeds a component must be `.mdx`.
+
+## Starlight styles reach into components
+
+Starlight gives every element that follows a sibling inside page content a top margin. Put the class
+`not-content` on a component's root element to opt its children out, then set the spacing in the
+component's own styles.

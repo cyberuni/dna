@@ -1,0 +1,18 @@
+---
+/** Lays its children out in columns, and stacks them when the page is too narrow. */
+---
+
+<div class="side-by-side not-content"><slot /></div>
+
+<style>
+	.side-by-side {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+		gap: 1rem;
+		margin: 1rem 0;
+	}
+
+	.side-by-side > :global(*) {
+		margin: 0;
+	}
+</style>

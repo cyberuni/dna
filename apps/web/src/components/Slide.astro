@@ -1,0 +1,32 @@
+---
+/** One slide of a `Deck`. Its body is ordinary page content. */
+interface Props {
+	title: string
+}
+
+const { title } = Astro.props
+---
+
+<section class="slide" data-slide aria-roledescription="slide" aria-label={title}>
+	<h2 class="slide-title">{title}</h2>
+	<div class="slide-body"><slot /></div>
+</section>
+
+<style>
+	/* Starlight gives every element that follows a sibling a top margin. A slide sets its
+	   own spacing, because only one slide is visible at a time. */
+	.slide {
+		margin: 0;
+	}
+
+	.slide-title {
+		margin: 0 0 0.75rem;
+		color: var(--sl-color-white);
+		font-size: var(--sl-text-h3);
+		line-height: var(--sl-line-height-headings);
+	}
+
+	.slide-body > :global(:first-child) {
+		margin-top: 0;
+	}
+</style>

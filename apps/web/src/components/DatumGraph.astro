@@ -1,0 +1,297 @@
+---
+/**
+ * Draws a graph of datums as a static SVG. All geometry comes from `src/lib/graph.ts`;
+ * this file only turns it into marks.
+ *
+ * The visual language, used by every figure on the site:
+ * - a box is a datum, with its type in small text above its name
+ * - a pill is a relation that is itself a datum, a group, or a view
+ * - a line is a relation, named once near each end, as each end records it
+ * - a line with an arrowhead is a flow of data, not a relation
+ * - a tinted outline is a store or a context, and its colour marks the store
+ */
+import {
+	describeGraph,
+	type Graph,
+	layoutEdge,
+	NODE_HEIGHT,
+	NODE_WIDTH,
+	nodeBox,
+	noteAt,
+	regionLabelAt,
+	validateGraph,
+} from '../lib/graph'
+
+interface Props {
+	graph: Graph
+	caption?: string
+	/** Ids of nodes to draw with emphasis. */
+	highlight?: string[]
+}
+
+const { graph, caption, highlight = [] } = Astro.props
+validateGraph(graph)
+
+const uid = `dg-${crypto.randomUUID().slice(0, 8)}`
+const edges = graph.edges.map((edge) => layoutEdge(graph, edge))
+const nodes = graph.nodes.map((node) => ({ node, box: nodeBox(node) }))
+const regions = (graph.regions ?? []).map((region) => ({ region, label: regionLabelAt(region) }))
+---
+
+{/* `not-content` opts the figure out of Starlight's markdown spacing, which otherwise
+    puts a top margin on every element that follows a sibling. */}
+<figure class="datum-graph not-content">
+	<div class="scroll">
+		<svg
+			viewBox={`0 0 ${graph.width} ${graph.height}`}
+			width={graph.width}
+			height={graph.height}
+			role="img"
+			aria-labelledby={`${uid}-title ${uid}-desc`}
+		>
+			<title id={`${uid}-title`}>{graph.title}</title>
+			<desc id={`${uid}-desc`}>{describeGraph(graph)}</desc>
+			<defs>
+				<marker
+					id={`${uid}-arrow`}
+					viewBox="0 0 10 10"
+					refX="9"
+					refY="5"
+					markerWidth="7"
+					markerHeight="7"
+					orient="auto-start-reverse"
+				>
+					<path class="arrowhead" d="M0 0 L10 5 L0 10 z"></path>
+				</marker>
+			</defs>
+
+			{
+				regions.map(({ region, label }) => (
+					<g class:list={['region', `store-${region.store ?? 'plain'}`, `kind-${region.kind ?? 'store'}`]}>
+						<rect x={region.x} y={region.y} width={region.w} height={region.h} rx="12" />
+						<text x={label.x} y={label.y}>
+							{region.label}
+						</text>
+					</g>
+				))
+			}
+
+			{
+				edges.map(({ edge, a, b, mid, labels }) => (
+					<g class:list={['edge', { flow: edge.flow !== undefined, dashed: edge.dashed }]}>
+						{edge.recorded ? (
+							<>
+								<line
+									class:list={{ missing: edge.recorded === 'to' }}
+									x1={a.x}
+									y1={a.y}
+									x2={mid.x}
+									y2={mid.y}
+								/>
+								<line
+									class:list={{ missing: edge.recorded === 'from' }}
+									x1={mid.x}
+									y1={mid.y}
+									x2={b.x}
+									y2={b.y}
+								/>
+							</>
+						) : (
+							<line
+								x1={a.x}
+								y1={a.y}
+								x2={b.x}
+								y2={b.y}
+								marker-end={edge.flow !== undefined ? `url(#${uid}-arrow)` : undefined}
+							/>
+						)}
+						{labels.map((label) => (
+							<text class:list={['edge-label', { missing: label.missing }]} x={label.at.x} y={label.at.y}>
+								{label.text}
+							</text>
+						))}
+					</g>
+				))
+			}
+
+			{
+				nodes.map(({ node, box }) => (
+					<g
+						class:list={[
+							'node',
+							`store-${node.store ?? 'plain'}`,
+							{ pill: node.shape === 'pill', faded: node.faded, highlight: highlight.includes(node.id) },
+						]}
+					>
+						<rect
+							x={box.left}
+							y={box.top}
+							width={node.w ?? NODE_WIDTH}
+							height={node.h ?? NODE_HEIGHT}
+							rx={node.shape === 'pill' ? (node.h ?? NODE_HEIGHT) / 2 : 8}
+						/>
+						{node.type && (
+							<text class="node-type" x={node.x} y={node.y - 9}>
+								{node.type}
+							</text>
+						)}
+						<text class="node-label" x={node.x} y={node.type ? node.y + 10 : node.y}>
+							{node.label}
+						</text>
+						{node.note && (
+							<text class="node-note" x={noteAt(node).x} y={noteAt(node).y}>
+								{node.note}
+							</text>
+						)}
+					</g>
+				))
+			}
+		</svg>
+	</div>
+	{caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+	.datum-graph {
+		margin: 1.5rem 0;
+	}
+
+	/* On a narrow screen the figure scrolls sideways instead of shrinking its text. */
+	.scroll {
+		overflow-x: auto;
+	}
+
+	svg {
+		display: block;
+		width: 100%;
+		min-width: 34rem;
+		max-width: 47.5rem;
+		height: auto;
+		margin-inline: auto;
+		font-family: var(--sl-font);
+	}
+
+	figcaption {
+		margin-top: 0.5rem;
+		color: var(--sl-color-gray-3);
+		font-size: var(--sl-text-sm);
+		line-height: 1.5;
+		text-align: center;
+	}
+
+	text {
+		text-anchor: middle;
+		dominant-baseline: central;
+	}
+
+	/* One colour per store. `--c` is the outline, `--c-low` the fill, `--c-high` the text. */
+	.store-github {
+		--c: var(--sl-color-purple);
+		--c-low: var(--sl-color-purple-low);
+		--c-high: var(--sl-color-purple-high);
+	}
+	.store-asana {
+		--c: var(--sl-color-orange);
+		--c-low: var(--sl-color-orange-low);
+		--c-high: var(--sl-color-orange-high);
+	}
+	.store-linear {
+		--c: var(--sl-color-blue);
+		--c-low: var(--sl-color-blue-low);
+		--c-high: var(--sl-color-blue-high);
+	}
+	.store-cynapse {
+		--c: var(--sl-color-green);
+		--c-low: var(--sl-color-green-low);
+		--c-high: var(--sl-color-green-high);
+	}
+	.store-database {
+		--c: var(--sl-color-red);
+		--c-low: var(--sl-color-red-low);
+		--c-high: var(--sl-color-red-high);
+	}
+	.store-consumer,
+	.store-plain {
+		--c: var(--sl-color-gray-3);
+		--c-low: var(--sl-color-gray-6);
+		--c-high: var(--sl-color-gray-2);
+	}
+
+	.region rect {
+		fill: color-mix(in srgb, var(--c-low) 30%, transparent);
+		stroke: color-mix(in srgb, var(--c) 55%, transparent);
+		stroke-width: 1;
+	}
+	.region.kind-view rect {
+		fill: none;
+		stroke-dasharray: 5 4;
+	}
+	.region text {
+		fill: var(--c-high);
+		font-size: 12px;
+		font-weight: 600;
+		text-anchor: start;
+		dominant-baseline: alphabetic;
+	}
+
+	.edge line {
+		stroke: var(--sl-color-gray-3);
+		stroke-width: 1.5;
+	}
+	.edge.dashed line,
+	.edge line.missing {
+		stroke-dasharray: 4 4;
+	}
+	.edge line.missing {
+		stroke: var(--sl-color-gray-4);
+	}
+	.arrowhead {
+		fill: var(--sl-color-gray-3);
+	}
+	/* The page-coloured outline keeps a label readable where it crosses its own line. */
+	.edge-label {
+		fill: var(--sl-color-white);
+		font-size: 12px;
+		paint-order: stroke;
+		stroke: var(--sl-color-bg);
+		stroke-width: 6px;
+		stroke-linejoin: round;
+	}
+	.edge-label.missing {
+		fill: var(--sl-color-gray-3);
+		font-style: italic;
+	}
+
+	.node rect {
+		fill: var(--c-low);
+		stroke: var(--c);
+		stroke-width: 1.5;
+	}
+	.node-type {
+		fill: var(--c-high);
+		font-family: var(--sl-font-mono);
+		font-size: 11px;
+	}
+	.node-label {
+		fill: var(--sl-color-white);
+		font-size: 13px;
+		font-weight: 600;
+	}
+	.node-note {
+		fill: var(--sl-color-gray-2);
+		font-family: var(--sl-font-mono);
+		font-size: 10.5px;
+	}
+	.node.faded rect {
+		stroke-dasharray: 4 3;
+	}
+	.node.faded rect,
+	.node.faded .node-type,
+	.node.faded .node-label {
+		opacity: 0.5;
+	}
+	.node.highlight rect {
+		stroke: var(--sl-color-text-accent);
+		stroke-width: 3.5;
+	}
+</style>

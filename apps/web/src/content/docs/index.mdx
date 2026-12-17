@@ -1,0 +1,72 @@
+---
+title: Datum Network Architecture
+description: DNA is an architecture for information that is highly connected. It defines how datums are identified, related, typed and viewed, and leaves storage to each store.
+template: splash
+hero:
+  tagline: An architecture for information that is highly connected. One network of datums can span GitHub, Asana, Linear and a local database at the same time.
+  actions:
+    - text: What is DNA
+      link: /dna/what-is-dna/
+      icon: right-arrow
+    - text: DNA in ten slides
+      link: /dna/tour/
+      variant: secondary
+    - text: Specification
+      link: https://github.com/cyberuni/dna/blob/main/spec.md
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components'
+import DatumGraph from '../../components/DatumGraph.astro'
+import { acrossStores } from '../../lib/examples'
+
+<DatumGraph
+	graph={acrossStores}
+	caption="Five datums in four stores. Each box is a datum that stays in the store that owns it. Each line is one relation, named once from each end."
+/>
+
+## Five principles
+
+<CardGrid>
+	<Card title="1. A datum holds information about itself" icon="document">
+		And nothing more. Information that belongs to two or more datums belongs to a relation between them.
+	</Card>
+	<Card title="2. Relations are first-class" icon="random">
+		A relation is recorded explicitly. It is never inferred from where something is stored.
+	</Card>
+	<Card title="3. Hierarchy is a viewpoint" icon="list-format">
+		Parent and child, folder and file, epic and story are relations seen from one side. They are not identity.
+	</Card>
+	<Card title="4. Types come from the owner" icon="puzzle">
+		The owning store decides what a datum is. Each consumer records what the datum is to that consumer.
+	</Card>
+	<Card title="5. Each fact has one home" icon="approve-check-circle">
+		A fact is written in exactly one place. A copy can drift as soon as the original changes.
+	</Card>
+</CardGrid>
+
+## Start here
+
+<CardGrid>
+	<LinkCard
+		title="What is DNA"
+		description="The problem, the datum, and what DNA defines."
+		href="/dna/what-is-dna/"
+	/>
+	<LinkCard
+		title="DNA in ten slides"
+		description="The whole architecture as a short presentation."
+		href="/dna/tour/"
+	/>
+	<LinkCard
+		title="Principles"
+		description="The five rules, each with an example."
+		href="/dna/principles/"
+	/>
+	<LinkCard
+		title="Concepts"
+		description="Datum, identity, relations, types, views and context, one page each."
+		href="/dna/concepts/datum/"
+	/>
+</CardGrid>

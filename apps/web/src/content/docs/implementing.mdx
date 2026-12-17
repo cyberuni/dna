@@ -1,0 +1,66 @@
+---
+title: Implementing DNA
+description: Four rules for a tool that reads or writes datums in a store. Write through, read from the source, fill a capability gap with another store, and follow each store's spelling.
+---
+
+import DatumGraph from '../../components/DatumGraph.astro'
+import { capabilityGap, readFromSource, twoEnds } from '../../lib/examples'
+
+Any store that can carry a datum and some metadata about it can implement DNA. No store has to change for that. The rules below are for the tools that read and write datums in a store.
+
+## What a store has to offer
+
+| The store offers | DNA uses it for |
+| --- | --- |
+| An ID that it assigns to each item | [Identity](/dna/concepts/identity/) |
+| A place to write metadata on an item, such as frontmatter, a label or a custom field | One end of a [relation](/dna/concepts/relations/) |
+| A unit that it controls access by | [Context](/dna/concepts/context/) |
+
+## 1. Write through, keep no copy
+
+When a tool writes metadata into a store, that store owns the fact from then on. The tool keeps no copy of its own to compare against later.
+
+This is principle 5 applied to tools: each fact has one home.
+
+## 2. Read from the source
+
+A consumer reads a datum from its owning store. A view across stores is composed when it is read, and it is never stored.
+
+<DatumGraph
+	graph={readFromSource}
+	caption="The board is put together at the moment someone looks at it. Each arrow is a read from the store that owns the datum."
+/>
+
+The board in this figure cannot go out of date, because it holds nothing. Close the issue in GitHub, and the next read of the board shows it closed.
+
+## 3. Another store fills a capability gap
+
+Where a store lacks a capability, another store holds that fact for it.
+
+The specification gives the case of a conversation. GitHub comments can be edited and deleted, and they carry no order. An ordered, immutable conversation about an issue therefore lives in a store that guarantees order.
+
+<DatumGraph
+	graph={capabilityGap}
+	caption="The conversation lives in cynapse. A relation ties it to the issue it is about."
+/>
+
+The issue stays in GitHub and the conversation stays in the other store. Neither one copies the other. [cynapse](/dna/implementations/) is a store of this kind.
+
+## 4. Each store spells a relation its own way
+
+How a relation is spelled in each store is a convention of that store. It is a frontmatter key in a GitHub issue body, or a custom field in Asana.
+
+<DatumGraph
+	graph={twoEnds}
+	caption="The same relation, written as a frontmatter key at one end and as a custom field at the other."
+/>
+
+DNA fixes what a relation means. It does not fix the key name or the field name. Whether stores should share one vocabulary of relation names is an [open question](/dna/open-questions/#a-shared-vocabulary-of-relation-names).
+
+## Under review
+
+Research proposes to tighten rule 1. Tools already keep copies that stay correct, because each copy names its home and can be rebuilt from it. See [Open questions](/dna/open-questions/#changes-under-review).
+
+## In the specification
+
+[Implementing DNA in a store](https://github.com/cyberuni/dna/blob/main/spec.md#implementing-dna-in-a-store).

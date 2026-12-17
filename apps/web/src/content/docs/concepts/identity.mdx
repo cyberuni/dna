@@ -106,11 +106,21 @@ The new native ID becomes an alias of the same datum. The identity does not chan
 
 The names and IDs in these steps are made up. The sequence is the one the specification describes.
 
+## A part with a stable name is a datum
+
+Statement `R7` of a specification has an identity, which is its file and `R7`. It has a value, which is its text. It is materialized inside the file, and the file is a datum too.
+
+A part addressed by position, such as "the third paragraph", has no identity. Inserting a paragraph above it changes what the address points at. A reference to a part is covered under [Dependencies and change](/dna/concepts/dependencies-and-change/).
+
+## Identity stays while values change
+
+The identity names the datum, not what it holds. A correction adds a [value](/dna/concepts/values-and-change/), and the identity stays, so nothing that refers to the datum breaks.
+
 ## What DNA does not use as identity
 
 **A place in a hierarchy.** A namespace, a path and a URL each name a datum from one viewpoint. A hierarchy is a [view](/dna/concepts/views/), so an identity cannot derive from it. The 2014 notes rejected this, and the rejection stands.
 
-**A content ID.** The 2014 notes considered IDs computed from content, as git does, to repair links broken by a split or a merge. They are no longer needed. A [split](/dna/concepts/splitting-and-merging/) keeps the original datum, so nothing that points at it breaks.
+**A content ID.** The 2014 notes considered IDs computed from content, as git does, to repair links broken by a split or a merge. They are not used. A content ID changes with every edit, and a graph whose references change with every edit cannot hold a cycle. A [split](/dna/concepts/splitting-and-merging/) keeps the original datum, so nothing that points at it breaks either.
 
 ## Limits
 

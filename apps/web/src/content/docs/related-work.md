@@ -1,11 +1,12 @@
 ---
 title: Related work
-description: How DNA compares to OSLC, Linked Data, dataspaces, Hyper-G and Topic Maps, and how it relates to neural networks and language models.
+description: How DNA compares to OSLC, Linked Data, dataspaces, Hyper-G and Topic Maps, to immutable and bitemporal stores, and to neural networks and language models.
 ---
 
-This page summarises two research notes kept in the repository. Each claim here is argued there, with its sources:
+This page summarises three research notes kept in the repository. Each claim here is argued there, with its sources:
 
 - [Prior art similar to DNA](https://github.com/cyberuni/dna/blob/main/.research/dna-prior-art/conclusion.md)
+- [A pure store: what immutability buys and costs](https://github.com/cyberuni/dna/blob/main/.research/dna-pure-store/conclusion.md)
 - [DNA compared to neural networks and LLMs](https://github.com/cyberuni/dna/blob/main/.research/dna-vs-neural-networks/conclusion.md)
 
 ## Prior art
@@ -22,6 +23,10 @@ No single earlier design matches DNA as a whole. Most of its parts have preceden
 | Hyper-G (1995) | Links live outside documents, are bidirectional and first-class, and a collection can have several parents. | It kept links consistent only because every update went through its own servers. |
 | Topic Maps (ISO/IEC 13250) | Associations are first-class, each member plays a named role, and a scope says where a statement holds. | Topics that share an identifier are merged automatically. |
 
+### Events with roles
+
+Topic Maps treat an association as first-class and give each member a named role. That is the nearest standard to DNA's [events](/dna/concepts/events/) and to its roles per relation. The prior-art research lists it among the closest relatives.
+
 ### Three choices with no direct precedent
 
 1. **Both ends of a relation, each in its own store, with either end enough and no coordinator.** Every system that came close ended up with a home end, a central party, or a fetch at read time.
@@ -29,6 +34,18 @@ No single earlier design matches DNA as a whole. Most of its parts have preceden
 3. **A merge that keeps the duplicate and relates it.** Wikidata collapses a merged item into a redirect.
 
 The research also records the strongest evidence against the first choice. Two-ended relations without a coordinator were given up where they were tried at scale: Wikipedia moved its interlanguage links to Wikidata in 2013. That finding is one reason the rule is [under review](/dna/open-questions/#changes-under-review).
+
+## Immutable and bitemporal stores
+
+DNA's [values and change](/dna/concepts/values-and-change/) and [time](/dna/concepts/time/) follow stores that keep facts and never overwrite them. The [pure-store research](https://github.com/cyberuni/dna/blob/main/.research/dna-pure-store/conclusion.md) judges what that model buys and costs.
+
+- **Datomic** has run the model in production for a decade. A field edit is a new fact about one attribute, and the database can be read as of any time (F1).
+- **XTDB** is bitemporal. It stores transaction time and valid time, which are DNA's author time and world time. It keeps whole document versions, so a field edit writes a new document (F1, and E013 in the research's evidence).
+- **Concurrent edits.** Immutable facts merge by union, but what a reader sees depends on the merge function. The CALM theorem says which operations need coordination: removal, negation, "all" and counts. CRDT libraries such as Automerge solve concurrent edits to one field (F3).
+- **Erasure.** Every store that tried has an erase step outside its timeline, such as Datomic's excision and XTDB's `ERASE` (F5).
+- **Keystrokes.** No product studied keeps every keystroke as a permanent fact. Figma, Notion and Google all coalesce (F4).
+
+Purity does not decide how concurrent edits merge, does not make derived views cheap, and cannot express erasure. DNA's [rule that a value freezes when something depends on it](/dna/concepts/values-and-change/#when-a-value-freezes) answers the keystroke case. It is DNA's own rule, and the research does not test it.
 
 ## Neural networks and language models
 

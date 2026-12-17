@@ -1,9 +1,9 @@
 ---
 title: Datum Network Architecture
-description: DNA is an architecture for information that is highly connected. It defines how datums are identified, related, typed and viewed, and leaves storage to each store.
+description: DNA is a way to remember anything about the world as a network of facts. It began as a tool for writing fiction, and it leaves storage to each store.
 template: splash
 hero:
-  tagline: An architecture for information that is highly connected. One network of datums can span GitHub, Asana, Linear and a local database at the same time.
+  tagline: A way to remember anything about the world as a network of facts. It began as a tool for writing fiction.
   actions:
     - text: What is DNA
       link: /dna/what-is-dna/
@@ -21,16 +21,22 @@ import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components'
 import DatumGraph from '../../components/DatumGraph.astro'
 import { acrossStores } from '../../lib/examples'
 
+DNA began as a tool for writing fiction. Each character was one datum. Each relationship between characters was another, and so were each event and each change a character went through. A story was built by connecting them.
+
+DNA generalizes that to any information: programming, trading, social life, project work. A datum is a fact with an identity. A datum keeps its identity as its values change, and what happened in the world is kept as events with roles. A story is a set of datums, and the real world is a set that contains the stories.
+
+A store holds datums, and DNA does not say which. A GitHub issue, an Asana task and a section of a markdown file can each materialize a datum, and one network can span all of them.
+
 <DatumGraph
 	graph={acrossStores}
-	caption="Five datums in four stores. Each box is a datum that stays in the store that owns it. Each line is one relation, named once from each end."
+	caption="One application of DNA: five datums in four stores. Each box is a datum that stays in the store that owns it. Each line is one relation, named once from each end."
 />
 
-## Five principles
+## Seven principles
 
 <CardGrid>
 	<Card title="1. A datum holds information about itself" icon="document">
-		And nothing more. Information that belongs to two or more datums belongs to a relation between them.
+		And nothing more. Information that belongs to two or more datums belongs to a relation or an event between them.
 	</Card>
 	<Card title="2. Relations are first-class" icon="random">
 		A relation is recorded explicitly. It is never inferred from where something is stored.
@@ -44,6 +50,12 @@ import { acrossStores } from '../../lib/examples'
 	<Card title="5. Each fact has one home" icon="approve-check-circle">
 		A fact is written in exactly one place. A copy can drift as soon as the original changes.
 	</Card>
+	<Card title="6. A value is never modified" icon="add-document">
+		A change adds a new value to a datum. The datum keeps its identity, and every relation to it stays valid.
+	</Card>
+	<Card title="7. Facts accumulate; corrections replace" icon="pencil">
+		What happens in the world adds facts. Fixing what was recorded replaces values. DNA keeps the two apart.
+	</Card>
 </CardGrid>
 
 ## Start here
@@ -51,7 +63,7 @@ import { acrossStores } from '../../lib/examples'
 <CardGrid>
 	<LinkCard
 		title="What is DNA"
-		description="The problem, the datum, and what DNA defines."
+		description="The fiction origin, the datum, and what DNA defines."
 		href="/dna/what-is-dna/"
 	/>
 	<LinkCard
@@ -61,12 +73,12 @@ import { acrossStores } from '../../lib/examples'
 	/>
 	<LinkCard
 		title="Principles"
-		description="The five rules, each with an example."
+		description="The seven rules, each with an example."
 		href="/dna/principles/"
 	/>
 	<LinkCard
 		title="Concepts"
-		description="Datum, identity, relations, types, views and context, one page each."
+		description="Datum, identity, values, time, relations, events, sets, views and more, one page each."
 		href="/dna/concepts/datum/"
 	/>
 </CardGrid>

@@ -1,6 +1,6 @@
 ---
 title: Implementing DNA
-description: Four rules for a tool that reads or writes datums in a store. Write through, read from the source, fill a capability gap with another store, and follow each store's spelling.
+description: Five rules for a tool that reads or writes datums in a store. Write through, read from the source, fill a capability gap with another store, map the store's own split, and follow each store's spelling.
 ---
 
 import DatumGraph from '../../components/DatumGraph.astro'
@@ -22,16 +22,18 @@ When a tool writes metadata into a store, that store owns the fact from then on.
 
 This is principle 5 applied to tools: each fact has one home.
 
+A cache is not a copy if it meets four conditions. It flows one way, it names its source, it records the version stamp it read, and it can be dropped and rebuilt. See [Dependencies and change](/dna/concepts/dependencies-and-change/).
+
 ## 2. Read from the source
 
-A consumer reads a datum from its owning store. A view across stores is composed when it is read, and it is never stored.
+A consumer reads a datum from its owning store. A view across stores is composed from the sources. It is stored only as a derived datum, which records what it was derived from and can be rebuilt.
 
 <DatumGraph
 	graph={readFromSource}
 	caption="The board is put together at the moment someone looks at it. Each arrow is a read from the store that owns the datum."
 />
 
-The board in this figure cannot go out of date, because it holds nothing. Close the issue in GitHub, and the next read of the board shows it closed.
+In this figure the board holds nothing, so it cannot go out of date. Close the issue in GitHub, and the next read of the board shows it closed. If the board were stored, it would record the version stamp of each datum it read, and it would be stale once the issue's stamp changed. See [Views](/dna/concepts/views/#stored-views).
 
 ## 3. Another store fills a capability gap
 
@@ -46,7 +48,15 @@ The specification gives the case of a conversation. GitHub comments can be edite
 
 The issue stays in GitHub and the conversation stays in the other store. Neither one copies the other. [cynapse](/dna/implementations/) is a store of this kind.
 
-## 4. Each store spells a relation its own way
+A store that edits in place and keeps no history leaves its world-time events to another store in the same way.
+
+## 4. Map the store's own split
+
+GitHub and Asana already separate an editable document from a log of events. An issue body and a task's fields are the document. Timeline events and activity stories are the log.
+
+Map them onto [values and change](/dna/concepts/values-and-change/). The document holds latest values, and the log holds events.
+
+## 5. Each store spells a relation its own way
 
 How a relation is spelled in each store is a convention of that store. It is a frontmatter key in a GitHub issue body, or a custom field in Asana.
 
@@ -56,10 +66,6 @@ How a relation is spelled in each store is a convention of that store. It is a f
 />
 
 DNA fixes what a relation means. It does not fix the key name or the field name. Whether stores should share one vocabulary of relation names is an [open question](/dna/open-questions/#a-shared-vocabulary-of-relation-names).
-
-## Under review
-
-Research proposes to tighten rule 1. Tools already keep copies that stay correct, because each copy names its home and can be rebuilt from it. See [Open questions](/dna/open-questions/#changes-under-review).
 
 ## In the specification
 

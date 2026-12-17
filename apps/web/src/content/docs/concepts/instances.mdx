@@ -1,0 +1,28 @@
+---
+title: Instances
+description: An instance is a way of using DNA, a schema that one kind of application follows. It declares types, roles, kinds of change and retention.
+---
+
+An instance is a way of using DNA: a schema that one kind of application follows. A fiction writer's instance serves every story they write.
+
+An instance is not a store. One instance can span several stores.
+
+## What a schema declares
+
+| Declaration | Example in a fiction instance |
+| --- | --- |
+| Its types, and its relation and role names | `character`, `scene`; the roles *child*, *mother*, *father* |
+| For each field or relation, whether a change is an event or a correction | A character's location changes by event. A character's recorded age changes by correction. |
+| Whether superseded values are kept | Keep every revision of a chapter, or keep only the latest |
+
+The second row is the one DNA depends on. The same change, such as a new age, is an event in one schema and a correction in another. See [Values and change](/dna/concepts/values-and-change/#two-kinds-of-change).
+
+## Project work is one instance
+
+A layer over GitHub and Asana is one instance. Its types come from the stores, such as `gh.issue`. Its relations name how issues, pull requests and tasks connect. Its retention follows what each store keeps.
+
+Fiction writing, trading and a personal notebook are other instances of the same model.
+
+## In the specification
+
+[Instances](https://github.com/cyberuni/dna/blob/main/spec.md#instances).

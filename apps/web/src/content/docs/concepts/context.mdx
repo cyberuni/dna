@@ -19,11 +19,11 @@ A datum lives in exactly one context. It may appear in views across contexts.
 
 The view in this figure does not move or copy anything. It is composed when it is read, from each owning store. So a reader of the board sees a datum only if that datum's own context lets them read it.
 
-## Context is not a group
+## Context is not a scope
 
-A [group](/dna/concepts/views/#groups-and-order) organizes datums, and a datum can be in many groups. A context decides who can read and write a datum, and a datum has one.
+A [set](/dna/concepts/sets-and-scope/) organizes datums, and a datum can be in many sets. A story is a set, and so a story is not a context. A context decides who can read and write a datum, and a datum has one.
 
-The 2014 notes weighed making a context an unordered group that contains everything. The specification keeps the two apart.
+The 2014 notes weighed making a context an unordered set that contains everything. The specification keeps the two apart.
 
 ## Limits
 

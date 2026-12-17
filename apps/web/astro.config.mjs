@@ -9,7 +9,7 @@ export default defineConfig({
 		starlight({
 			title: 'DNA',
 			description:
-				'Datum Network Architecture: how connected information is identified, related, typed and viewed across stores.',
+				'Datum Network Architecture: how facts about the world are identified, changed, related, typed, grouped and viewed across stores.',
 			plugins: [starlightLinksValidator()],
 			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/cyberuni/dna' }],
 			// Listed by hand, because the order is the reading order.
@@ -22,9 +22,15 @@ export default defineConfig({
 					items: [
 						{ label: 'Datum', link: '/concepts/datum/' },
 						{ label: 'Identity', link: '/concepts/identity/' },
+						{ label: 'Values and change', link: '/concepts/values-and-change/' },
+						{ label: 'Time', link: '/concepts/time/' },
 						{ label: 'Relations', link: '/concepts/relations/' },
+						{ label: 'Events', link: '/concepts/events/' },
 						{ label: 'Types', link: '/concepts/types/' },
+						{ label: 'Instances', link: '/concepts/instances/' },
+						{ label: 'Sets and scope', link: '/concepts/sets-and-scope/' },
 						{ label: 'Views', link: '/concepts/views/' },
+						{ label: 'Dependencies and change', link: '/concepts/dependencies-and-change/' },
 						{ label: 'Context', link: '/concepts/context/' },
 						{ label: 'Splitting and merging', link: '/concepts/splitting-and-merging/' },
 					],

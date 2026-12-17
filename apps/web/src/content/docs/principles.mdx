@@ -1,6 +1,6 @@
 ---
 title: Principles
-description: The five principles of Datum Network Architecture, each with what it rules out and an example.
+description: The seven principles of Datum Network Architecture, each with what it rules out and an example.
 ---
 
 import DatumGraph from '../../components/DatumGraph.astro'
@@ -8,11 +8,11 @@ import SideBySide from '../../components/SideBySide.astro'
 import ViewTree from '../../components/ViewTree.astro'
 import { driftingCopy, library, perceivedTypes, relationDatum, twoEnds } from '../../lib/examples'
 
-DNA has five principles. Every other rule in the [specification](https://github.com/cyberuni/dna/blob/main/spec.md#principles) follows from them.
+DNA has seven principles. Every other rule in the [specification](https://github.com/cyberuni/dna/blob/main/spec.md#principles) follows from them.
 
 ## 1. A datum holds information about itself, and nothing more
 
-Information that belongs to two or more datums belongs to a relation between them.
+Information that belongs to two or more datums belongs to a relation or an event between them.
 
 A changeset shows the rule. A person changed some files, for a reason. The reason is not about the person, and it is not about the files. It belongs to the relation between them, so that relation is a datum of its own and carries the reason.
 
@@ -21,7 +21,7 @@ A changeset shows the rule. A person changed some files, for a reason. The reaso
 	caption="The pill is a relation that is itself a datum. It holds what neither end can hold."
 />
 
-More on the [Datum](/dna/concepts/datum/) page.
+More on the [Datum](/dna/concepts/datum/) and [Events](/dna/concepts/events/) pages.
 
 ## 2. Relations are first-class
 
@@ -74,3 +74,19 @@ A fact is written in exactly one place. A copy can drift the moment the original
 Under DNA the task in Asana would be a datum of its own, related to the issue. The state of the issue would be read from GitHub each time.
 
 More on the [Implementing DNA](/dna/implementing/) page.
+
+## 6. A value is never modified
+
+A change adds a new value to a datum. The datum keeps its identity, and every relation to it stays valid.
+
+A character is corrected from age 34 to age 35. The character's identity does not change, so every scene that refers to the character still resolves. The datum now has two values, and *latest* points at the second.
+
+A value may be overwritten in place until something depends on it. Then it is frozen. See [Values and change](/dna/concepts/values-and-change/).
+
+## 7. Facts accumulate; corrections replace
+
+What happens in the world adds facts. Fixing what was recorded replaces values. DNA keeps the two apart.
+
+When two characters become enemies, that is an event in world time, and it is kept. When the author decides the character was 35 all along, that is a correction in author time, and it adds a value to the corrected datum. The first is a new fact about the world. The second is a new version of what was written down.
+
+See [Time](/dna/concepts/time/).

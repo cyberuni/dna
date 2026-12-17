@@ -1,0 +1,42 @@
+---
+title: Dependencies and change
+description: A derived datum records what it was derived from and a version stamp of what it saw. A change reaches what was derived from it, at the scale of what the derived datum relies on.
+---
+
+Some datums are computed from others: a stored view, an index entry, a summary. This page covers how such a derived datum knows it is out of date, and how a change reaches it.
+
+## What a derived datum records
+
+**A derived datum records what it was derived from:** each datum it read, the part of each it used, and a version stamp of what it saw.
+
+A version stamp is compared only for equality. It can be a store's ETag, its `updated_at` used as a token, or a hash. When a source's stamp no longer matches, the derived datum is stale. The finding is dna-as-system F9, in the [DNA-as-a-system research](https://github.com/cyberuni/dna/blob/main/.research/dna-as-system/conclusion.md).
+
+## Record a dependency at the scale of what it relies on
+
+A derived datum that cites statement `R7` goes stale when `R7` changes, not when another statement in the same file does.
+
+A finer reference can wrongly stand when text around the part changes its meaning, such as a definition elsewhere. So refer to a part only when it stands alone, or when its dependence on other text is itself recorded as a relation. Otherwise refer to the whole.
+
+This is why [a part with a stable name is a datum](/dna/concepts/identity/#a-part-with-a-stable-name-is-a-datum), and why DNA says to split a part out when it changes independently of the rest. See [Splitting and merging](/dna/concepts/splitting-and-merging/).
+
+## A change reaches what was derived from it
+
+A scene that mentions a character refers to the character. It is not derived from the character's age, so correcting the age does not make the scene stale. A view of who the character is was derived from the age, so it goes stale.
+
+Referring to a datum and deriving from it are different. Only deriving carries a change.
+
+## Propagation through cycles
+
+Every change carries an ID, and every value derived from it records that ID. Propagation stops when it reaches a datum that already holds the change.
+
+Readers keep the previous consistent values until the new ones are complete. Then latest moves.
+
+## Conflicts
+
+When two changes produce different values for one datum, both values exist, each with the change it came from. The conflict is recorded as a datum relating them.
+
+Where the field has a merge rule that gives the same result in any order, such as a maximum or a set union, the conflict settles itself. Otherwise someone with authority over the datum decides. The reasoning is in the [pure-store research](https://github.com/cyberuni/dna/blob/main/.research/dna-pure-store/conclusion.md), F3.
+
+## In the specification
+
+[Dependencies and change](https://github.com/cyberuni/dna/blob/main/spec.md#dependencies-and-change).

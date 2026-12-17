@@ -39,24 +39,36 @@ Three things to notice:
 
 This is why no datum's identity derives from its place in a hierarchy. `Harbor Library/Salt Roads` and `City Library/Salt Roads` are two paths to one book.
 
-## Groups and order
+## Order
 
 An ordered list and an unordered group are views too.
 
-A **group** is a datum related to its members. The order of the members is a view over those relations.
+A [set](/dna/concepts/sets-and-scope/) is a datum related to its members. The order of the members is a view over those relations.
 
 <DatumGraph
 	graph={group}
-	caption="The reading list is a datum. Each membership is a relation, so a book can be in several groups."
+	caption="The reading list is a set. Each membership is a relation, so a book can be in several sets."
 />
 
-Sorting the reading list by title, or by the date each book was added, gives two views of one group. Neither changes the group.
+Sorting the reading list by title, or by the date each book was added, gives two views of one set. Neither changes the set.
+
+A state as of a point in [world time](/dna/concepts/time/) is a view as well. The state of a character at chapter 10 is derived from the character and its events up to that point.
 
 ## Rendering views
 
 A **rendering view** picks how a datum is displayed. It is chosen by the datum's type or perceived type, and named by namespace, such as `note.markdown.github`.
 
 A saved view keeps its settings. A customised view can therefore become the default for a type.
+
+## Stored views
+
+**A view may be stored.** A stored view is a derived datum. "Who this character is now" is the usual case. Rebuilding it from hundreds of events on every read is too slow, so the latest view is kept ready.
+
+A stored view follows the rules in [Dependencies and change](/dna/concepts/dependencies-and-change/): it records what it was derived from and goes stale when a source changes. Each view as of a point is a value that is never modified. Latest moves to the next one.
+
+## Narratives
+
+A **narrative** is a set of datums that tell events in their own order: the paragraphs or sections of a book, a report, a post-mortem. Each narrative datum is related to the events it tells. The order in which it tells them is a view, separate from world time.
 
 ## In the specification
 

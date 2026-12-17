@@ -1,0 +1,43 @@
+---
+title: Time
+description: DNA has two kinds of time. World time is when something holds in the world described. Author time is when it was recorded or corrected.
+---
+
+import DatumGraph from '../../../components/DatumGraph.astro'
+import { characterView, twoClocks } from '../../../lib/examples'
+
+DNA has two kinds of time.
+
+| | World time | Author time |
+| --- | --- | --- |
+| Question | When does this hold in the world being described? | When was this recorded or corrected? |
+| In fiction | Story time | The order in which the author wrote and revised |
+| What it holds | Events, which accumulate and are not edited | Corrections, which add values to a datum |
+
+Databases call these valid time and transaction time.
+
+<DatumGraph graph={twoClocks} />
+
+## State as of a point
+
+The state of a datum can be asked for **as of any point in world time**. "Who is this character at chapter 10?" and "who owned this task last Tuesday?" are both such questions.
+
+The answer is derived from the datum and the events related to it, up to that point. A single stored "current state" cannot answer for an earlier point. So the current state is never the home of the fact. It is a [derived datum](/dna/concepts/views/#stored-views).
+
+<DatumGraph graph={characterView} />
+
+## An example
+
+Two characters, Ana and Ben, are friends in chapter 2 and enemies from chapter 8.
+
+- The event "Ben betrays Ana" is placed at chapter 8 in world time. It is a datum, and it is kept.
+- The relationship datum is not edited. Its state as of chapter 5 is derived from the events up to chapter 5, and its state as of chapter 10 from the events up to chapter 10.
+- Later the author decides the betrayal happened in chapter 9. That is a correction in author time. The event gets a new [value](/dna/concepts/values-and-change/), and every state derived from it is stale until rebuilt.
+
+## Narrative order is separate
+
+A story tells events in an order of its own, which need not match world time. A flashback is told late and happened early. The order of telling is a [view](/dna/concepts/views/#narratives), kept apart from world time.
+
+## In the specification
+
+[Time](https://github.com/cyberuni/dna/blob/main/spec.md#time).

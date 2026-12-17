@@ -1,0 +1,35 @@
+---
+title: Events
+description: An event is a datum that several datums take part in, each in a named role. A relation between two datums is an event with two roles.
+---
+
+import DatumGraph from '../../../components/DatumGraph.astro'
+import { birthEvent } from '../../../lib/examples'
+
+**An event is a datum that several datums take part in, each in a named role.**
+
+A birth is one event. The child, the mother, the father and the place each take part in it, and each plays its own role. When the birth happened is not a participant: it is the event's place in [world time](/dna/concepts/time/).
+
+<DatumGraph graph={birthEvent} />
+
+Each participant records its end under its role.
+
+A [relation](/dna/concepts/relations/) between two datums is the case of an event with two roles. The pairs of names on the relations page, such as *written by* and *author of*, are the two roles.
+
+## What the event holds
+
+Each participant records its end of the event under its role, as for any relation. The event datum holds what belongs to the event itself, and its place in [world time](/dna/concepts/time/).
+
+This follows principle 1. A fact that belongs to a mother, a father and a child belongs to none of them alone.
+
+## A change is an event
+
+A change to a datum in world time is an event too. When two characters go from friends to enemies, the change is an event related to their relationship. The relationship as of any point is derived from those events. See [Values and change](/dna/concepts/values-and-change/) and [Time](/dna/concepts/time/).
+
+## Where it came from
+
+The 2014 notes sketched a "Born / Give Birth" relation with named roles. Topic Maps, an ISO standard, also treat an association as first-class, with each member playing a named role. See [Related work](/dna/related-work/).
+
+## In the specification
+
+[Events](https://github.com/cyberuni/dna/blob/main/spec.md#events).

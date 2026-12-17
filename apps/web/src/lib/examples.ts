@@ -364,6 +364,143 @@ export const capabilityGap: Graph = {
 	edges: [{ from: 'issue', to: 'talk', fromLabel: 'discussed in', toLabel: 'about', labelAt: [0.33, 0.67] }],
 }
 
+/** The fiction origin: characters, a relationship and events, all datums. */
+export const storyMemory: Graph = {
+	title: 'A story as a network of datums: characters, a relationship and events',
+	width: 760,
+	height: 300,
+	nodes: [
+		{ id: 'mara', type: 'character', label: 'Mara', x: 100, y: 60 },
+		{ id: 'jon', type: 'character', label: 'Jon', x: 100, y: 240 },
+		{ id: 'bond', type: 'relationship', label: 'Mara and Jon', shape: 'pill', x: 380, y: 150, w: 160 },
+		{ id: 'fallout', type: 'event', label: 'They fall out', shape: 'pill', x: 660, y: 60, w: 150 },
+		{ id: 'arm', type: 'event', label: 'Jon loses an arm', shape: 'pill', x: 660, y: 240, w: 150 },
+	],
+	edges: [
+		{ from: 'bond', to: 'mara', fromLabel: 'between', labelAt: [0.5, 0.5] },
+		{ from: 'bond', to: 'jon', fromLabel: 'between', labelAt: [0.5, 0.5] },
+		{ from: 'fallout', to: 'bond', fromLabel: 'changes', toLabel: 'changed by' },
+		{ from: 'arm', to: 'jon', fromLabel: 'changes', labelAt: [0.5, 0.5] },
+	],
+}
+
+/** A birth is one event. Each datum that takes part does so in a named role. */
+export const birthEvent: Graph = {
+	title: 'A birth is one event: four datums take part in it, each in a role, and it has a place in world time',
+	width: 760,
+	height: 330,
+	nodes: [
+		{ id: 'birth', type: 'event', label: 'Birth, year 12', shape: 'pill', x: 380, y: 165, w: 180 },
+		{ id: 'ana', type: 'character', label: 'Ana', x: 100, y: 45 },
+		{ id: 'rue', type: 'character', label: 'Rue', x: 100, y: 165 },
+		{ id: 'tom', type: 'character', label: 'Tom', x: 100, y: 285 },
+		{ id: 'place', type: 'place', label: 'Harbor town', x: 660, y: 165 },
+	],
+	edges: [
+		{ from: 'birth', to: 'ana', fromLabel: 'has child', labelAt: [0.5, 0.5] },
+		{ from: 'birth', to: 'rue', fromLabel: 'has mother', labelAt: [0.5, 0.5] },
+		{ from: 'birth', to: 'tom', fromLabel: 'has father', labelAt: [0.5, 0.5] },
+		{ from: 'birth', to: 'place', fromLabel: 'has place', labelAt: [0.5, 0.5] },
+	],
+}
+
+/** Events accumulate in world time. A correction in author time adds a value. */
+export const twoClocks: Graph = {
+	title: 'Events accumulate in world time, and a correction adds a value in author time',
+	width: 760,
+	height: 340,
+	regions: [
+		{ label: 'World time: facts accumulate', kind: 'view', x: 14, y: 14, w: 732, h: 140 },
+		{ label: 'Author time: corrections replace', kind: 'view', x: 14, y: 176, w: 732, h: 150 },
+	],
+	nodes: [
+		{ id: 'born', type: 'event', label: 'Mara is born', shape: 'pill', x: 100, y: 95, w: 150 },
+		{ id: 'meets', type: 'event', label: 'Mara meets Jon', shape: 'pill', x: 290, y: 95, w: 150 },
+		{ id: 'arm', type: 'event', label: 'Jon loses an arm', shape: 'pill', x: 480, y: 95, w: 150 },
+		{ id: 'fallout', type: 'event', label: 'They fall out', shape: 'pill', x: 670, y: 95, w: 150 },
+		{ id: 'old', type: 'value 1', label: 'Mara, age 30', faded: true, x: 220, y: 270 },
+		{ id: 'fixed', type: 'value 2, latest', label: 'Mara, age 32', x: 540, y: 270 },
+	],
+	edges: [
+		{ from: 'born', to: 'meets', flow: '' },
+		{ from: 'meets', to: 'arm', flow: '' },
+		{ from: 'arm', to: 'fallout', flow: '' },
+		{ from: 'old', to: 'fixed', flow: 'author corrects the age' },
+	],
+}
+
+/** A view is derived from events. Its latest value is stored and moves forward. */
+export const characterView: Graph = {
+	title: 'Two views of one character, each derived from the events up to a point',
+	width: 760,
+	height: 300,
+	nodes: [
+		{ id: 'born', type: 'event', label: 'Mara is born', shape: 'pill', x: 100, y: 50, w: 150 },
+		{ id: 'meets', type: 'event', label: 'Mara meets Jon', shape: 'pill', x: 100, y: 150, w: 150 },
+		{ id: 'fallout', type: 'event', label: 'They fall out', shape: 'pill', x: 100, y: 250, w: 150 },
+		{ id: 'ch10', type: 'view, as of chapter 10', label: 'Mara at chapter 10', shape: 'pill', x: 560, y: 70, w: 200 },
+		{
+			id: 'now',
+			type: 'stored view',
+			label: 'Mara now',
+			shape: 'pill',
+			x: 560,
+			y: 220,
+			w: 200,
+			note: 'latest moves to the next view',
+		},
+	],
+	edges: [
+		{ from: 'born', to: 'ch10', flow: '' },
+		{ from: 'meets', to: 'ch10', flow: '' },
+		{ from: 'born', to: 'now', flow: '' },
+		{ from: 'meets', to: 'now', flow: '' },
+		{ from: 'fallout', to: 'now', flow: '' },
+	],
+}
+
+/** Each story is a set. The real world holds the stories as members, not their facts. */
+export const storySets: Graph = {
+	title: 'Two stories inside the real world, sharing the sun, each with its own date for the implosion',
+	width: 760,
+	height: 290,
+	regions: [
+		{ label: 'Real world (a set)', kind: 'set', x: 8, y: 8, w: 744, h: 274 },
+		{ label: 'Story A (a set)', kind: 'set', x: 30, y: 50, w: 240, h: 210 },
+		{ label: 'Story B (a set)', kind: 'set', x: 490, y: 50, w: 240, h: 210 },
+	],
+	nodes: [
+		{ id: 'a', type: 'event', label: 'Sun implodes, 3000', shape: 'pill', x: 150, y: 160, w: 190 },
+		{ id: 'b', type: 'event', label: 'Sun implodes, 5000', shape: 'pill', x: 610, y: 160, w: 190 },
+		{ id: 'sun', type: 'datum, shared', label: 'The sun', x: 380, y: 160 },
+	],
+	edges: [
+		{ from: 'a', to: 'sun', fromLabel: 'about', labelAt: [0.5, 0.5] },
+		{ from: 'b', to: 'sun', fromLabel: 'about', labelAt: [0.5, 0.5] },
+	],
+}
+
+/** Two sources that disagree about one real event are two scopes. */
+export const sourceSets: Graph = {
+	title: 'Two sources that disagree about one bridge, each its own scope',
+	width: 760,
+	height: 260,
+	regions: [
+		{ label: 'Real world (a set)', kind: 'set', x: 8, y: 8, w: 744, h: 244 },
+		{ label: 'Source: newspaper', kind: 'set', x: 30, y: 50, w: 240, h: 186 },
+		{ label: 'Source: registry', kind: 'set', x: 490, y: 50, w: 240, h: 186 },
+	],
+	nodes: [
+		{ id: 'a', type: 'claim', label: 'Opened in 1998', shape: 'pill', x: 150, y: 150, w: 170 },
+		{ id: 'b', type: 'claim', label: 'Opened in 1999', shape: 'pill', x: 610, y: 150, w: 170 },
+		{ id: 'bridge', type: 'datum, shared', label: 'Harbor bridge', x: 380, y: 150 },
+	],
+	edges: [
+		{ from: 'a', to: 'bridge', fromLabel: 'about', labelAt: [0.5, 0.5] },
+		{ from: 'b', to: 'bridge', fromLabel: 'about', labelAt: [0.5, 0.5] },
+	],
+}
+
 /** Every graph, by name, for the layout tests. */
 export const graphs: Record<string, Graph> = {
 	acrossStores,
@@ -382,4 +519,10 @@ export const graphs: Record<string, Graph> = {
 	merged,
 	readFromSource,
 	capabilityGap,
+	storyMemory,
+	birthEvent,
+	twoClocks,
+	characterView,
+	storySets,
+	sourceSets,
 }

@@ -9,6 +9,7 @@
  * - a line is a relation, named once near each end, as each end records it
  * - a line with an arrowhead is a flow of data, not a relation
  * - a tinted outline is a store or a context, and its colour marks the store
+ * - a heavier outline is a set, such as a story, and sets may sit inside one another
  */
 import {
 	describeGraph,
@@ -225,6 +226,11 @@ const regions = (graph.regions ?? []).map((region) => ({ region, label: regionLa
 	.region.kind-view rect {
 		fill: none;
 		stroke-dasharray: 5 4;
+	}
+	.region.kind-set rect {
+		fill: color-mix(in srgb, var(--c-low) 18%, transparent);
+		stroke: var(--c);
+		stroke-width: 2;
 	}
 	.region text {
 		fill: var(--c-high);

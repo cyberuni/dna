@@ -57,8 +57,8 @@ export interface GraphEdge {
 export interface GraphRegion {
 	label: string
 	store?: Store
-	/** A store or a context is a solid outline. A view is a dashed one. */
-	kind?: 'store' | 'context' | 'view'
+	/** A store or a context is a solid outline. A view is a dashed one. A set is a heavier one. */
+	kind?: 'store' | 'context' | 'view' | 'set'
 	/** Top-left corner. */
 	x: number
 	y: number

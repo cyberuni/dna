@@ -8,7 +8,7 @@ import { acrossStores, oneEnd, relationDatum, twoEnds } from '../../../lib/examp
 
 A relation is a named link between datums. It is recorded explicitly, and it is never inferred from where a datum is stored.
 
-DNA has five rules for relations.
+DNA has five rules for relations, and a relation with more than two ends is an [event](/dna/concepts/events/).
 
 ## 1. A relation is recorded on both ends
 
@@ -66,6 +66,10 @@ A GitHub issue can be split into an Asana task. Each end is written in its own s
 />
 
 How a store spells a relation is that store's convention. See [Implementing DNA](/dna/implementing/).
+
+## Events
+
+An event is a datum that several datums take part in, each in a named role, and a relation between two datums is the case with two roles. See [Events](/dna/concepts/events/).
 
 ## Under review
 

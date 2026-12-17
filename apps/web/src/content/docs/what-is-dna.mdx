@@ -1,34 +1,29 @@
 ---
 title: What is DNA
-description: DNA is an architecture for information that is highly connected. This page explains the problem it addresses, the datum, the store, and what DNA defines.
+description: DNA is a way to remember anything about the world as a network of facts. This page explains where it started, the datum, the store, and what DNA defines.
 ---
 
 import DatumCard from '../../components/DatumCard.astro'
 import DatumGraph from '../../components/DatumGraph.astro'
 import { acrossStores, driftingCopy } from '../../lib/examples'
 
-DNA stands for Datum Network Architecture. It is an architecture for information that is highly connected.
+DNA stands for Datum Network Architecture. It is a way to remember anything about the world as a network of facts.
 
-Its unit is the **datum**: a structure with an identity, a type, and relations to other datums. DNA says how datums are identified, related, typed and viewed. It does not say where they are stored.
+## It started with fiction
 
-## The problem
+DNA began as a tool for writing fiction. Each character was one datum. Each relationship between characters was another, and so was each event and each change a character went through. A story was built by connecting them. The owner's account is in [`vision.md`](https://github.com/cyberuni/dna/blob/main/vision.md).
 
-Work on one thing is often recorded in several systems. A feature can be an issue in GitHub, a design task in Asana, a customer record in a database, and a conversation in a fourth place.
+The same shape fits any information. A task is a datum, a trade is an event, and a friendship is a relation that changes over time. DNA generalizes the fiction tool to programming, trading, social life and project work.
 
-Each system arranges its own items in its own hierarchy: a repository, a project, a team. A connection between two systems has no place in either hierarchy. It is left out, or one system keeps a copy of the other's item.
+A story shows what the generalization has to handle.
 
-The copy is where it goes wrong. A copy can drift the moment the original is changed by someone who never sees the copy.
-
-<DatumGraph
-	graph={driftingCopy}
-	caption="The issue was copied into Asana once. It was closed in GitHub later, and the copy still says open."
-/>
-
-DNA keeps each item in the system that owns it and records the connection itself, as a named relation.
+- **A character changes, and the story still needs the earlier character.** Who a character is at chapter 10 differs from who they are at chapter 30. DNA keeps each [value](/dna/concepts/values-and-change/) and answers for any point in [world time](/dna/concepts/time/).
+- **One happening involves many datums.** A birth involves a child, a mother, a father and a place, each in a role. DNA calls it an [event](/dna/concepts/events/).
+- **Two stories disagree.** The sun implodes in the year 3000 in one story and in 5000 in another. Each story is a [set](/dna/concepts/sets-and-scope/), and each claim holds in its set.
 
 ## The datum
 
-A datum has three parts.
+Its unit is the **datum**: a structure with an identity, a series of values, a type, and relations to other datums. DNA says how datums are identified, how they change, how they are related, typed, grouped and viewed, and how a change reaches what depends on it. It does not say where they are stored.
 
 <DatumCard
 	title="A datum: the issue “Add CSV export”"
@@ -40,6 +35,7 @@ A datum has three parts.
 				{ text: 'I_kwDOA1b2c3', note: 'the native ID in that store' },
 			],
 		},
+		{ term: 'Values', values: [{ text: 'title, body and state', note: 'each change adds a value' }] },
 		{ term: 'Type', values: [{ text: 'gh.issue', note: 'decided by the owning store' }] },
 		{
 			term: 'Relations',
@@ -65,7 +61,8 @@ A datum is a concept. A **store** is a system that holds datums, and what a stor
 | Asana | A task with custom fields |
 | Linear | An issue |
 | SQLite | A row |
-| A git repository | A type of file, a group of such types, or the relation between two of them |
+| A markdown file | A section with a stable name |
+| A manuscript | A scene |
 
 Any store that can carry a datum and some metadata about it can implement DNA. A single network of datums can span several stores at once.
 
@@ -76,27 +73,46 @@ Any store that can carry a datum and some metadata about it can implement DNA. A
 
 Read the figure one line at a time. The issue is *closed by* the pull request, and the pull request *closes* the issue. That is one relation with two names, one for each end.
 
+## One application: project work
+
+Project work is one use of DNA. Work on one thing is often recorded in several systems. A feature can be an issue in GitHub, a design task in Asana, a customer record in a database, and a conversation in a fourth place.
+
+Each system arranges its own items in its own hierarchy: a repository, a project, a team. A connection between two systems has no place in either hierarchy. It is left out, or one system keeps a copy of the other's item. A copy can drift the moment the original is changed by someone who never sees the copy.
+
+<DatumGraph
+	graph={driftingCopy}
+	caption="The issue was copied into Asana once. It was closed in GitHub later, and the copy still says open."
+/>
+
+DNA keeps each item in the system that owns it and records the connection itself, as a named relation. DNA is being built as a system for this, with [cynapse](/dna/implementations/) as an application on it.
+
 ## What DNA defines
 
 | Part | What DNA says | Page |
 | --- | --- | --- |
 | Identity | A datum is identified by its store and its native ID. A readable name is a handle. | [Identity](/dna/concepts/identity/) |
+| Values | A value is never modified. A change adds a value, or records an event. | [Values and change](/dna/concepts/values-and-change/) |
+| Time | World time and author time are kept apart. State can be asked for as of any point in world time. | [Time](/dna/concepts/time/) |
 | Relations | A relation is named, recorded on both ends, and can cross stores. | [Relations](/dna/concepts/relations/) |
+| Events | An event is a datum that several datums take part in, each in a role. | [Events](/dna/concepts/events/) |
 | Types | The owning store gives one type. Each consumer can add a perceived type. | [Types](/dna/concepts/types/) |
-| Views | A hierarchy, an ordered list and a group are ways of looking at datums. | [Views](/dna/concepts/views/) |
+| Instances | A schema for one kind of application, such as fiction writing. | [Instances](/dna/concepts/instances/) |
+| Sets and scope | A set is a datum related to its members. A claim holds in a scope. | [Sets and scope](/dna/concepts/sets-and-scope/) |
+| Views | A hierarchy, an ordered list and a state as of a point in time are views, and a view may be stored. | [Views](/dna/concepts/views/) |
+| Dependencies | A derived datum records what it was derived from, and goes stale when that changes. | [Dependencies and change](/dna/concepts/dependencies-and-change/) |
 | Context | A datum lives in exactly one unit of access control. | [Context](/dna/concepts/context/) |
-| Change | A split keeps the original datum. A merge relates the duplicate to its replacement. | [Splitting and merging](/dna/concepts/splitting-and-merging/) |
+| Change of shape | A split keeps the original datum. A merge relates the duplicate to its replacement. | [Splitting and merging](/dna/concepts/splitting-and-merging/) |
 
 DNA leaves three things to each store: where a datum is stored, how a relation is spelled, and how access is enforced.
 
 ## Where DNA came from
 
-DNA began in 2014 as design notes and a Meteor package. It followed an earlier project, AgileControl2008. The specification was rewritten in 2026 from what [cynapse](/dna/implementations/) learned while implementing it.
+DNA started as a fiction-writing tool, and it follows an earlier project, AgileControl2008. In 2014 it became design notes and a Meteor package. The specification was rewritten in 2026. The first rewrite framed DNA as a layer over GitHub and Asana, using what [cynapse](/dna/implementations/) learned while implementing it. A second revision restored the origin: events with roles, two kinds of time, immutable values and sets.
 
 The 2014 material is kept in the [archive](https://github.com/cyberuni/dna/tree/main/archive), and the tag [`2014`](https://github.com/cyberuni/dna/tree/2014) preserves the repository as it was before the rewrite.
 
 ## Next
 
 - [DNA in ten slides](/dna/tour/) presents the same material as a short deck.
-- [Principles](/dna/principles/) gives the five rules, each with an example.
+- [Principles](/dna/principles/) gives the seven rules, each with an example.
 - The [specification](https://github.com/cyberuni/dna/blob/main/spec.md) is the authority. This site explains it.

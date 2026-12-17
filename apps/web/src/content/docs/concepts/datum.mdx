@@ -1,13 +1,13 @@
 ---
 title: Datum
-description: The datum is the unit of DNA. It has an identity, a type and relations, and a store materializes it.
+description: The datum is the unit of DNA. It has an identity, a series of values, a type and relations, and a store materializes it.
 ---
 
 import DatumCard from '../../../components/DatumCard.astro'
 import DatumGraph from '../../../components/DatumGraph.astro'
 import { relationDatum } from '../../../lib/examples'
 
-The datum is the structural unit of DNA. It is something with an identity, a type, and relations to other datums.
+The datum is the structural unit of DNA. It is something with an identity, a series of values, a type, and relations to other datums. In the fiction DNA began with, a character is a datum, and so is each event in the story.
 
 <DatumCard
 	title="A datum: the issue “Add CSV export”"
@@ -19,6 +19,7 @@ The datum is the structural unit of DNA. It is something with an identity, a typ
 				{ text: 'I_kwDOA1b2c3', note: 'the native ID in that store' },
 			],
 		},
+		{ term: 'Values', values: [{ text: 'title, body and state', note: 'each change adds a value' }] },
 		{ term: 'Type', values: [{ text: 'gh.issue', note: 'decided by the owning store' }] },
 		{
 			term: 'Relations',
@@ -30,7 +31,7 @@ The datum is the structural unit of DNA. It is something with an identity, a typ
 	]}
 />
 
-Each part has its own page: [Identity](/dna/concepts/identity/), [Types](/dna/concepts/types/) and [Relations](/dna/concepts/relations/).
+Each part has its own page: [Identity](/dna/concepts/identity/), [Values and change](/dna/concepts/values-and-change/), [Types](/dna/concepts/types/) and [Relations](/dna/concepts/relations/).
 
 ## A datum is a concept
 
@@ -42,9 +43,11 @@ A datum is not a record format. It is a concept, and a store **materializes** it
 | Asana | A task with custom fields |
 | Linear | An issue |
 | SQLite | A row |
+| A markdown file | A section with a stable name |
+| A manuscript | A scene |
 | A git repository | A type of file, a group of such types, or the relation between two of them |
 
-The last row matters. A datum does not have to be a single record. A type of file is a datum. A group of types is a datum. A relation between two of them is a datum as well, wherever it is declared.
+A datum does not have to be a single record. A type of file is a datum. A group of types is a datum. A relation between two of them is a datum as well, wherever it is declared. So is an [event](/dna/concepts/events/), and so is a [set](/dna/concepts/sets-and-scope/).
 
 Any store that can carry a datum and some metadata about it can implement DNA.
 
@@ -59,12 +62,16 @@ A datum holds information about itself, and nothing more.
 | Which pull request closes the issue | In a relation between the issue and the pull request |
 | Why a set of files was changed | In the changeset that relates the author to the files |
 
-Information that belongs to two or more datums belongs to a relation between them. When that relation has information of its own to carry, it becomes a datum.
+Information that belongs to two or more datums belongs to a relation or an [event](/dna/concepts/events/) between them. When that relation has information of its own to carry, it becomes a datum.
 
 <DatumGraph
 	graph={relationDatum}
 	caption="The changeset relates a user to a set of files and carries the reason for the change. It is a datum."
 />
+
+## A datum can be derived
+
+A datum can be computed from others. A stored view, an index entry and a summary are derived datums. A derived datum records what it was derived from, so it can be found stale when a source changes. See [Dependencies and change](/dna/concepts/dependencies-and-change/).
 
 ## Coarse first, refined later
 

@@ -1,21 +1,20 @@
 ---
 title: DNA in ten slides
-description: A short presentation of Datum Network Architecture, from the problem to the five principles, with one figure on each slide.
+description: A short presentation of Datum Network Architecture, from a story that needs a memory to remembering anything about the world, with one figure on each slide.
 ---
 
 import DatumCard from '../../components/DatumCard.astro'
 import DatumGraph from '../../components/DatumGraph.astro'
 import Deck from '../../components/Deck.astro'
 import Slide from '../../components/Slide.astro'
-import SideBySide from '../../components/SideBySide.astro'
-import ViewTree from '../../components/ViewTree.astro'
 import {
 	acrossStores,
-	driftingCopy,
-	library,
-	perceivedTypes,
-	readFromSource,
-	twoEnds,
+	birthEvent,
+	characterView,
+	sourceSets,
+	storyMemory,
+	storySets,
+	twoClocks,
 } from '../../lib/examples'
 
 This deck presents DNA in ten slides. Select the deck and use the arrow keys, or use the buttons under it. **Full screen** turns it into a presentation, and **Show all** lays the slides out as one page.
@@ -23,139 +22,154 @@ This deck presents DNA in ten slides. Select the deck and use the arrow keys, or
 <Deck label="DNA in ten slides">
 <Slide title="Datum Network Architecture">
 
-An architecture for information that is highly connected.
+A way to remember anything about the world as a network of facts.
 
-DNA defines how pieces of information are **identified**, **related**, **typed** and **viewed**. It does not define where they are stored.
+DNA began as a tool for writing fiction. It was then generalized to any information: programming, trading, social life, project work.
 
-The next nine slides cover the problem, the datum, the store, relations, views, types, identity, and the rule that each fact has one home.
+The next nine slides follow that path, from a story to the world.
 
 </Slide>
-<Slide title="1. The problem: copies drift">
+<Slide title="1. A story needs a memory">
 
-Work on one thing is recorded in several systems. Each system has its own hierarchy, and a connection between two systems has no place in either.
+A writer must remember who each character is, how characters relate, what happened, and how each of them changed.
 
-So one system keeps a copy of the other's item. The copy drifts when the original changes.
+In DNA each character is a datum. So is each relationship, each event, and each change. A story is built by connecting them.
 
 <DatumGraph
-	graph={driftingCopy}
-	caption="Copied once, closed in GitHub later. The copy still says open."
+	graph={storyMemory}
+	caption="Two characters, their relationship, and two events that change them. Each is one datum."
 />
 
-</Slide>
-<Slide title="2. The unit is the datum">
+Read [Datum](/dna/concepts/datum/).
 
-A datum has an identity, a type, and relations to other datums. It holds information about itself, and nothing more.
+</Slide>
+<Slide title="2. One datum: an identity and its values">
+
+A datum is an identity with a series of values. A value is never modified. A change adds a new value.
+
+**Latest** is a reference that moves from one value to the next, as a git branch moves from one commit to the next.
 
 <DatumCard
-	title="A datum: the issue “Add CSV export”"
+	title="The datum “Mara” after the author corrects her age"
 	rows={[
+		{ term: 'Identity', values: [{ text: 'mara', note: 'stays the same, so every relation to it holds' }] },
 		{
-			term: 'Identity',
+			term: 'Values',
 			values: [
-				{ text: 'github', note: 'the store' },
-				{ text: 'I_kwDOA1b2c3', note: 'the native ID in that store' },
+				{ text: 'v1: age 30', note: 'never modified' },
+				{ text: 'v2: age 32', note: 'added by the correction', state: 'new' },
 			],
 		},
-		{ term: 'Type', values: [{ text: 'gh.issue', note: 'decided by the owning store' }] },
-		{
-			term: 'Relations',
-			values: [
-				{ text: 'closed by', note: 'the pull request “CSV encoder”' },
-				{ text: 'split into', note: 'the Asana task “Export format”' },
-			],
-		},
+		{ term: 'Latest', values: [{ text: 'v2', note: 'moved from v1' }] },
 	]}
 />
 
-</Slide>
-<Slide title="3. A store materializes a datum">
+A value freezes when something first depends on it. Until then it may be overwritten in place, so typing does not create a value per keystroke.
 
-A datum is a concept. An issue, a task and a database row are materializations of datums. One network can span several stores.
+Read [Values and change](/dna/concepts/values-and-change/) and [Identity](/dna/concepts/identity/).
+
+</Slide>
+<Slide title="3. Events join datums in roles">
+
+An event is a datum that several datums take part in, each in a named role.
+
+A birth is one event. The child, the mother, the father and the place each take part in it. When it happened is its place in world time.
+
+<DatumGraph
+	graph={birthEvent}
+	caption="One event, five roles. A relation between two datums is an event with two roles."
+/>
+
+Read [Events](/dna/concepts/events/) and [Relations](/dna/concepts/relations/).
+
+</Slide>
+<Slide title="4. Two kinds of time">
+
+**World time** is when something holds in the world being described. Events are placed in it, and facts accumulate.
+
+**Author time** is when something was recorded or corrected. A correction adds a value to the datum it fixes.
+
+<DatumGraph
+	graph={twoClocks}
+	caption="Four events in world time. One correction in author time."
+/>
+
+Read [Time](/dna/concepts/time/).
+
+</Slide>
+<Slide title="5. Views answer “as of”">
+
+"Who is this character at chapter 10?" has an answer derived from the events up to that point.
+
+Rebuilding it on every read is slow, so a view may be stored. A stored view is a derived datum. Its latest value moves forward as events are added.
+
+<DatumGraph
+	graph={characterView}
+	caption="Each view reads the events it needs. Arrows show what each view was derived from."
+/>
+
+Read [Views](/dna/concepts/views/).
+
+</Slide>
+<Slide title="6. Sets and scope">
+
+A set is a datum related to its members. Each story is a set. A claim holds in a scope: the set it belongs to.
+
+In one story the sun implodes in 3000. In another, in 5000. The real world contains the stories as members, not the union of their facts. Looking from outside, a reader finds both answers, each with its story.
+
+<DatumGraph
+	graph={storySets}
+	caption="The sun is one datum shared by both stories. Each implosion stays in its own story."
+/>
+
+Read [Sets and scope](/dna/concepts/sets-and-scope/). A scope is not a [context](/dna/concepts/context/).
+
+</Slide>
+<Slide title="7. From fiction to anything">
+
+Sources that disagree about a real event are scopes in the same way.
+
+<DatumGraph
+	graph={sourceSets}
+	caption="Two sources, two dates, one bridge. Neither claim is dropped."
+/>
+
+A datum derived from others records what it read, the part it used, and a version stamp of what it saw. It goes stale when the part it relied on changes.
+
+<DatumCard
+	title="A summary derived from statement R7 of a specification"
+	rows={[
+		{ term: 'Derived from', values: [{ text: 'R7', note: 'the part it used, not the whole file' }] },
+		{ term: 'Version stamp', values: [{ text: '"a41f"', note: 'compared for equality only' }] },
+		{ term: 'Stale when', values: [{ text: 'R7 changes' }] },
+		{ term: 'Not stale when', values: [{ text: 'another statement in the file changes' }] },
+	]}
+/>
+
+Read [Dependencies and change](/dna/concepts/dependencies-and-change/).
+
+</Slide>
+<Slide title="8. Stores">
+
+A store materializes a datum. A GitHub issue, an Asana task, a database row and a section of a file are materializations of datums.
+
+DNA does not say where datums are stored. One network can span several stores. Each fact has one home.
 
 <DatumGraph
 	graph={acrossStores}
 	caption="Five datums in four stores. Nothing is copied from one store to another."
 />
 
-</Slide>
-<Slide title="4. Relations are first-class">
+[cynapse](/dna/implementations/) is an application on DNA, for communication between agents.
 
-A relation is recorded on purpose, on both ends, each end in its own store. Each end names the relation from its own side.
-
-<DatumGraph
-	graph={twoEnds}
-	caption="One relation, two names. Each store spells its end in its own way."
-/>
-
-- Either end is enough for a reader to treat the relation as present.
-- A relation that carries information, such as a changeset, is itself a datum.
-
-</Slide>
-<Slide title="5. Hierarchy is a viewpoint">
-
-A tree is what you see when you start from one datum and follow its relations. Start from another datum and the same network gives another tree.
-
-<SideBySide>
-	<ViewTree graph={library} root="harbor" compact />
-	<ViewTree graph={library} root="ada" compact />
-</SideBySide>
-
-Both trees show the same five datums. Neither one is the identity of a book.
-
-</Slide>
-<Slide title="6. Two kinds of type">
-
-The owning store decides what a datum **is**. Each consumer records what the datum is **to that consumer**. That second kind is a perceived type.
-
-<DatumGraph
-	graph={perceivedTypes}
-	caption="One type, gh.issue, from GitHub. Two perceived types, each kept by the consumer that holds it."
-/>
-
-</Slide>
-<Slide title="7. Identity survives a move">
-
-A datum is identified by its store and the native ID it had when it was first referenced. A readable name such as `acme/app#12` is a handle, not an identity.
-
-<DatumCard
-	title="The same datum after its issue is transferred to another repository"
-	rows={[
-		{
-			term: 'Identity',
-			values: [
-				{ text: 'github', note: 'the store' },
-				{ text: 'I_kwDOA1b2c3', note: 'the native ID at first reference' },
-			],
-		},
-		{ term: 'Alias', values: [{ text: 'I_kwDOZ9y8x7', note: 'the native ID after the transfer', state: 'new' }] },
-		{
-			term: 'Handles',
-			values: [
-				{ text: 'acme/export#40', note: 'the current handle', state: 'new' },
-				{ text: 'acme/app#12', note: 'kept as an alias' },
-			],
-		},
-	]}
-/>
-
-A move adds an alias. The datum keeps its identity, so every relation to it still holds.
-
-</Slide>
-<Slide title="8. Each fact has one home">
-
-A tool that writes metadata into a store hands that fact to the store. A consumer reads each datum from its owning store. A view across stores is composed when it is read, and it is never stored.
-
-<DatumGraph
-	graph={readFromSource}
-	caption="Three reads and one view. The view has no copy that could drift."
-/>
+Read [Types](/dna/concepts/types/) and [Instances](/dna/concepts/instances/).
 
 </Slide>
 <Slide title="9. Where DNA stands">
 
-- The [specification](https://github.com/cyberuni/dna/blob/main/spec.md) is a draft from October 2026.
-- [cynapse](/dna/implementations/) implements DNA for communication between agents.
-- Three questions are [still open](/dna/open-questions/): semantic uniqueness, a shared vocabulary of relation names, and how to repair a relation recorded on one end only.
+- The [specification](https://github.com/cyberuni/dna/blob/main/spec.md) is a draft from December 2026.
+- [vision.md](https://github.com/cyberuni/dna/blob/main/vision.md) records the owner's account of why DNA exists.
+- Some questions are [still open](/dna/open-questions/): semantic uniqueness, a shared vocabulary of relation names, repairing a one-ended relation, erasure, history detail, and membership versus assertion.
 
 Read [What is DNA](/dna/what-is-dna/) for the same material as prose, or go to the [principles](/dna/principles/).
 

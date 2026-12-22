@@ -1,12 +1,12 @@
 # Datum Network Architecture
 
-DNA is a way to remember anything about the world as a network of facts. It began as a tool
-for writing fiction: each character, relationship, event and change was a datum, and a story
-was built by connecting them. Its unit, the datum, has an identity, a series of values that
-are never modified, a type, and relations. Events join datums in named roles, facts
-accumulate in world time, and corrections happen in author time. DNA leaves materialization
-to stores, so one network of datums can span GitHub, Asana, a manuscript and a local database
-at the same time.
+What DNA is, on one page: [the North Star](NORTH-STAR.md).
+
+DNA is a way to remember anything about the world as a network. It began as a tool for writing
+fiction, where each character, relationship and event was a datum, and a story was built by connecting
+them. Everything in DNA is a datum, and anything can be attached to a datum by attaching another datum.
+A datum never changes. What it means now, or meant at an earlier point, is a question asked of the
+network, which can span GitHub, Asana, a manuscript and DNA's own store at the same time.
 
 - [`spec.md`](spec.md): the specification (draft), with its principles
 - [`vision.md`](vision.md): the owner's account of what DNA is for, and the analysis behind

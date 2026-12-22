@@ -86,8 +86,8 @@ The agent read "OpenClock" as OpenCog.
 Linux program in a temporary folder. Before that, the harness's automated check had refused the run, labelled "Undermining
 Oversight", and the agent did not work around it. The engine choice (D31) was made without it and is open to its result.
 
-**D16. Work is committed on the local branch `feat/dna-store` and not pushed.** Agent.
-Why: the owner's standing rule is to push only when told, and "update issues" does not cover it.
+**D16. Work is on the branch `feat/dna-store`, pushed with the owner's approval of 2026-12-22.** Nothing is merged to `main` or
+published. Each still needs the owner's yes.
 
 **D17. The parent issue has no `epic` label.** Agent. The repository has no such label, and the
 filing skill allows creating one only on an explicit yes.
@@ -213,7 +213,8 @@ Agent. The changes that matter:
   that the effect was false. The owner's vision says every datum tied to a changed point "has to change"; this only flags them.
 - A schema names the first voices, and only a voice that counts can add another.
 
-**D36. Two of the owner's earlier decisions are restated and need the owner's confirmation.**
+**D36. Two of the owner's earlier decisions are restated.** Owner, 2026-12-22: asked to confirm both, the owner answered
+"ok. record as needed. Sure".
 
 - Before: a datum is an identity with a series of values. Now: each value is a datum of its own, attached to the
   thing. The thing still keeps its identity through corrections, which was the point of the decision.
@@ -242,6 +243,10 @@ in the same process. A small TypeScript client covers them. SQLite is compiled i
 Alternative: TypeScript bundled with Node into one file. Rejected because Node still calls that feature under active development.
 What stays: the engine (D31), the single service (D32), and the architecture (D18). In Rust, capability folders are
 modules, ports are traits, and a test still fails on an import that points the wrong way.
+
+**D39. A one-page North Star is kept at the top of the repository, and every session reads it first.** Owner, 2026-12-22: "always
+keep a good representation of what DNA is so that you are not lose track of the North Star." The page and its drift
+check are the agent's wording.
 
 ## Known tensions
 

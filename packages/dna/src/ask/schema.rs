@@ -1,6 +1,9 @@
 //! What an instance says of itself. Each part is a datum attached to the instance.
 
-use super::{reader::correctors, Network, Refusal};
+use super::{
+    reader::{attached, correctors},
+    Network, Refusal,
+};
 use crate::datum::{vocabulary as v, Datum, Id};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -29,7 +32,7 @@ impl Schema {
         let mut corrections: HashMap<Id, Vec<Id>> = HashMap::new();
         let mut open: Vec<Id> = parts.keys().copied().collect();
         while let Some(id) = open.pop() {
-            let found = correctors(network, id)?;
+            let found = correctors(|to, role| attached(network, to, role), id)?;
             for by in &found {
                 if !parts.contains_key(by) {
                     parts.extend(network.find(*by)?.map(|datum| (*by, datum)));

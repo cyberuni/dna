@@ -52,13 +52,8 @@ pub fn plan_drop<N: Network + ?Sized>(
     let mut dropped = BTreeSet::new();
     for field in &reader.schema().may_drop {
         for (_, id) in network.attached(*field, Some(v::FIELD))? {
-            let attached = network.attached(id, None)?;
-            let replaced = attached.iter().any(|(role, _)| *role == v::REPLACES);
-            let free = attached
-                .iter()
-                .all(|(role, _)| *role == v::REPLACES || *role == v::RECORDED);
-            if !replaced
-                || !free
+            // Replaced, and connected in no other way.
+            if network.roles(id)? != [v::REPLACES]
                 || network
                     .find(id)?
                     .is_none_or(|fact| fact.is_dropped() || !fact.is_fact())

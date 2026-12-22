@@ -108,6 +108,13 @@ impl Datum {
         self.all(role).next()
     }
 
+    /// Whether it connects this datum in this role, or in any when none is given.
+    pub fn connects(&self, role: Option<Id>, to: Id) -> bool {
+        self.links
+            .iter()
+            .any(|link| link.to == to && role.is_none_or(|role| role == link.role))
+    }
+
     /// A fact gives one field of a thing. This is a way of using a datum, not a kind of datum.
     pub fn is_fact(&self) -> bool {
         self.one(vocabulary::SUBJECT).is_some() && self.one(vocabulary::FIELD).is_some()

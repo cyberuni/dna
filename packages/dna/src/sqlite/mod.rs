@@ -10,7 +10,7 @@ use crate::{
     forget::{plan_drop, plan_erasure, DropRefusal, Dropped, EraseRefusal, Erased, Erasure, Request},
     store::Store,
 };
-use rusqlite::{ffi::ErrorCode, params, Connection, OpenFlags, OptionalExtension, Row};
+use rusqlite::{ffi::ErrorCode, params, params_from_iter, Connection, OpenFlags, OptionalExtension, Row};
 use std::{fs::File, io::Read, path::Path, time::Duration};
 
 /// The form of the file. A store written in a later form is refused and left alone (R10).
@@ -18,12 +18,17 @@ const FORM: i64 = 1;
 
 const TABLES: &str = "
 create table datum (id integer primary key, kind integer not null, content, links blob not null);
-create table attached (target integer, role integer, datum integer, primary key (target, role, datum)) without rowid;
+create table attached (target integer, role integer, field integer, datum integer, primary key (target, role, field, datum)) without rowid;
 create table recording (id integer primary key, first integer not null, at integer not null unique, by integer not null, source integer, why integer);
 create table handle (text text, datum integer, primary key (text, datum)) without rowid;
 create table erasing (datum integer primary key);
 create table mark (mark text not null);
 ";
+
+/// `attached.field` is the field that the pointing datum names, so one field of a thing with many facts is found at
+/// once. A datum that names several is looked at itself.
+const NO_FIELD: i64 = 0;
+const SEVERAL_FIELDS: i64 = -1;
 
 const MARKS: &[u8; 32] = b"0123456789abcdefghjkmnpqrstvwxyz";
 
@@ -72,8 +77,16 @@ impl Sqlite {
         if !is_new {
             let short = whole(path).err();
             // Look before opening to write, so a store of a later form is not touched.
-            let file = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-            let form: i64 = file.pragma_query_value(None, "user_version", |row| row.get(0))?;
+            let mut file = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+            let form = |file: &Connection| file.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0));
+            let form = match form(&file) {
+                // A process that stopped while it made the store left a change half done. SQLite must undo it first.
+                Err(error) if error.sqlite_error_code() == Some(ErrorCode::ReadOnly) => {
+                    file = Connection::open(path)?;
+                    form(&file)?
+                }
+                form => form?,
+            };
             if form > FORM {
                 return Err(OpenRefusal::Newer);
             }
@@ -148,10 +161,16 @@ impl Sqlite {
         let mut keep = self.file.prepare_cached("insert into datum values (?, ?, ?, ?)")?;
         let mut attach = self
             .file
-            .prepare_cached("insert or ignore into attached values (?, ?, ?)")?;
+            .prepare_cached("insert or ignore into attached values (?, ?, ?, ?)")?;
         for datum in &written.datums {
+            let mut fields = datum.all(v::FIELD);
+            let field = match (fields.next(), fields.next()) {
+                (None, _) => NO_FIELD,
+                (Some(field), None) => field.0 as i64,
+                _ => SEVERAL_FIELDS,
+            };
             for link in datum.links.iter().filter(|link| link.role != v::RECORDED) {
-                attach.execute(params![link.to.0 as i64, link.role.0 as i64, datum.id.0 as i64])?;
+                attach.execute(params![link.to.0 as i64, link.role.0 as i64, field, datum.id.0 as i64])?;
             }
             // The recording is kept in its own table, and read back as the datum it is.
             if datum.id == *id {
@@ -228,6 +247,28 @@ impl Sqlite {
         Ok(found.collect::<Result<_, _>>()?)
     }
 
+    /// The shortest of some lists. Each is counted only a little further than the shortest one is long.
+    fn fewest<'e>(&self, entries: &'e [Entries]) -> Result<Option<&'e Entries>, Refusal> {
+        if entries.len() < 2 {
+            return Ok(entries.first());
+        }
+        let mut most = 100;
+        loop {
+            for one in entries {
+                let (sql, mut values) = one.select("1");
+                values.push(most);
+                let mut count = self
+                    .file
+                    .prepare_cached(&format!("select count(*) from ({sql} limit ?)"))?;
+                let count: i64 = count.query_row(params_from_iter(values), |row| row.get(0))?;
+                if count < most {
+                    return Ok(Some(one));
+                }
+            }
+            most *= 10;
+        }
+    }
+
     fn capture_each(&self, captures: &[Capture], now: i64) -> Result<Vec<Result<Written, CaptureRefusal>>, Refusal> {
         self.change(|| {
             let mut results = Vec::with_capacity(captures.len());
@@ -243,32 +284,61 @@ impl Sqlite {
     }
 }
 
+/// The entries of `attached` for one datum: all of them, or those in one role, or those in one role and one field.
+struct Entries {
+    to: Id,
+    role: Option<Id>,
+    field: Option<Id>,
+}
+
+impl Entries {
+    /// The columns are named one after another as the index has them, so only the entries wanted are read.
+    fn select(&self, what: &str) -> (String, Vec<i64>) {
+        let mut sql = format!("select {what} from attached where target = ?");
+        let mut values = vec![self.to.0 as i64];
+        if let Some(role) = self.role {
+            sql += " and role = ?";
+            values.push(role.0 as i64);
+            if let Some(field) = self.field {
+                sql += " and field in (?, ?)";
+                values.extend([field.0 as i64, SEVERAL_FIELDS]);
+            }
+        }
+        (sql, values)
+    }
+}
+
 fn number(row: &Row<'_>, at: usize) -> rusqlite::Result<Id> {
     row.get::<_, i64>(at).map(|id| Id(id as u64))
 }
 
 /// A file that lost its end is found here, before anything is captured into it (R9).
+///
+/// It reads through SQLite, which looks at the file alone and not at its log. It must not open the file by itself. A
+/// process loses all its locks on a file when it closes that file anywhere, also those of the connections it already
+/// has. Another program could then delete the log while DNA still writes to it, and lose captures that were confirmed.
 fn whole(path: &Path) -> Result<(), OpenRefusal> {
-    let mut head = [0; 100];
-    let mut file = File::open(path).map_err(|error| OpenRefusal::Trouble(error.to_string()))?;
-    let length = file
-        .metadata()
-        .map_err(|error| OpenRefusal::Trouble(error.to_string()))?
-        .len();
-    if file.read_exact(&mut head).is_err() || &head[..16] != b"SQLite format 3\0" {
-        return Err(OpenRefusal::Damaged("the file is not a store".into()));
+    let mut name = String::from("file:");
+    for byte in path.as_os_str().as_encoded_bytes() {
+        match byte {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'/' | b'.' | b'-' | b'_' => name.push(*byte as char),
+            _ => name += &format!("%{byte:02x}"),
+        }
     }
-    let size = match u16::from_be_bytes([head[16], head[17]]) {
-        1 => 65_536,
-        size => u64::from(size),
-    };
-    let pages = u64::from(u32::from_be_bytes([head[28], head[29], head[30], head[31]]));
-    if length < pages * size {
-        return Err(OpenRefusal::Damaged(format!(
-            "{length} bytes are left of {}",
-            pages * size
-        )));
-    }
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI;
+    let file = Connection::open_with_flags(name + "?immutable=1", flags)?;
+    file.query_row("select count(*) from sqlite_schema", [], |_| Ok(()))?;
+    Ok(())
+}
+
+/// Reads the whole file once, so that the system holds it in memory. A question that goes to a disk for each of thousands
+/// of datums takes most of a second, and reading 10 million datums in order takes less than that.
+pub fn read_ahead(path: &Path) -> std::io::Result<()> {
+    let mut file = File::open(path)?;
+    let mut part = vec![0; 1 << 20];
+    while file.read(&mut part)? > 0 {}
+    // It stays open for as long as the process runs, because closing it would drop the locks of the store (see `whole`).
+    std::mem::forget(file);
     Ok(())
 }
 
@@ -328,6 +398,66 @@ impl Network for Sqlite {
         }
         found.sort_unstable_by_key(|(role, id)| (*id, *role));
         Ok(found)
+    }
+
+    /// Goes from one role to the next in the index, so a datum that millions connect takes no longer.
+    fn roles(&self, to: Id) -> Result<Vec<Id>, Refusal> {
+        let mut next = self
+            .file
+            .prepare_cached("select role from attached where target = ? and role > ? order by role limit 1")?;
+        let mut roles: Vec<Id> = vec![];
+        loop {
+            let after = roles.last().map_or(0, |role| role.0 as i64);
+            match next.query_row([to.0 as i64, after], |row| number(row, 0)).optional()? {
+                Some(role) => roles.push(role),
+                None => return Ok(roles),
+            }
+        }
+    }
+
+    fn together(&self, named: &[(Option<Id>, Id)]) -> Result<Vec<Id>, Refusal> {
+        let field = named
+            .iter()
+            .find(|(role, _)| *role == Some(v::FIELD))
+            .map(|(_, to)| *to);
+        let entries: Vec<Entries> = named
+            .iter()
+            .map(|(role, to)| Entries {
+                to: *to,
+                role: *role,
+                field: field.filter(|_| *role != Some(v::FIELD) && *role != Some(v::RECORDED)),
+            })
+            .collect();
+        let narrow = |entries: &&Entries| entries.role.is_some() && entries.field.is_some();
+        let first = match entries.iter().find(narrow) {
+            Some(first) if entries.len() == 2 => first,
+            _ => match self.fewest(&entries)? {
+                Some(first) => first,
+                None => return Ok(vec![]),
+            },
+        };
+        // Each with whether the index already shows that it connects them all.
+        let mut found: Vec<(Id, bool)> = if narrow(&first) {
+            let (sql, values) = first.select(&format!("datum, field <> {SEVERAL_FIELDS}"));
+            let mut find = self.file.prepare_cached(&sql)?;
+            let found = find.query_map(params_from_iter(values), |row| {
+                Ok((number(row, 0)?, row.get::<_, bool>(1)? && named.len() == 2))
+            })?;
+            found.collect::<Result<_, _>>()?
+        } else {
+            let found = self.attached(first.to, first.role)?;
+            found.into_iter().map(|(_, id)| (id, named.len() == 1)).collect()
+        };
+        found.sort_unstable();
+        found.dedup();
+        let mut fitting = Vec::with_capacity(found.len());
+        for (id, shown) in found {
+            let fits = |datum: Datum| named.iter().all(|(role, to)| datum.connects(*role, *to));
+            if shown || self.find(id)?.is_some_and(fits) {
+                fitting.push(id);
+            }
+        }
+        Ok(fitting)
     }
 
     fn recording(&self, id: Id) -> Result<Option<Recording>, Refusal> {

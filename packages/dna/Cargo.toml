@@ -24,3 +24,8 @@ tempfile = "3"
 
 [lints.rust]
 unsafe_code = "forbid"
+
+# Run it by hand: `cargo bench --bench scale`. `cargo test` neither builds nor runs it.
+[[bench]]
+name = "scale"
+harness = false

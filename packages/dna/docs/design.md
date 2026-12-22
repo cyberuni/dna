@@ -43,6 +43,7 @@ An identity is the **store's own random ID and a number that only goes up**. The
   datums this took about a third less space, and following connections was about 3 times faster, than a separate table.
 - **`attached`**: for each connection, what it points at, the role, the field, and the datum that points. This index answers "what is
   attached to this?"
+  The field is the one that the pointing datum names. So one field of a thing is found without reading its other facts.
 - **`recording`**: who, when, from where and why, for a run of datums. The change feed is this table in order (D49).
 - A recording covers a run of numbers, because a capture is written in one go. It is read back as connected to each of them.
 
@@ -60,14 +61,37 @@ the real disk (SQLite through rusqlite 0.44, random data, one run each, other wo
 
 At 16 million datums (1 GB), everything about a thing took 0.03 ms (p99 0.08), and three steps out took 0.26 ms (p99 0.8), reaching
 23 things on average. So an import uses large batches. Everyday captures are small and far below these rates. Not measured yet: 100
-million datums, a file larger than memory, and things with thousands of connections.
+million datums, and a file larger than memory.
+
+## Speed of questions
+
+Measured on 2026-12-22 with `benches/scale.rs`, on a Ryzen 9 5900XT under WSL2 with other work running: 10 million datums (0.67 GB) with a few very popular
+things, one person who recorded everything, and one field used by 1.3 million facts. 300 questions of each kind, p99 in ms:
+
+| Question | First questions, from disk | After reading ahead |
+| --- | --- | --- |
+| A thing with 100 facts (R230) | 57 | 1.4 |
+| A thread of 100 messages (R251) | 57 | 2.6 |
+| Three steps out, reaching 1,000 (R268) | 401 | 15 |
+| One field of a thing with 100,000 facts | 112 | 4.3 |
+| What connects that person, or that field, and a thing | 4.3 | 0.2 |
+| Two steps out from any thing | 411 | 158 |
+
+- **A question that finds its datums on the disk misses the goal of 50 ms.** Each datum is on a page of its own, and three steps
+  need thousands of pages. So the service reads the whole file once when it starts, which took 0.3 s, and the system keeps it in memory. A file larger
+  than memory would meet the disk again.
+- **A walk through a very popular thing is slow,** because every datum it connects is looked at before the nearest can be told.
+- **A question runs inside one view of the store,** as the service does it. Without that, SQLite takes and gives back its locks for each datum, and three
+  steps took about 4 times as long.
+- **Captures:** at this size, 300 a second for 60 seconds were all confirmed in time (R4), with 1, 8 or 32 in each flush. With nothing to wait for, the store
+  confirmed 537, 3,525 and 9,664 a second.
 
 ## Tests
 
 - Every criterion runs against both adapters.
 - Random networks and random questions are answered by the indexed path, the plain scan and the in-memory adapter. All must agree.
 - The five uses each have a test that reads as the use does.
-- Crash tests stop the process during a capture, and then check that each is held whole or not at all.
+- Crash tests stop the process during a capture, and then check that each is held whole or not at all. They do not test a loss of power.
 
 ## Ways in
 

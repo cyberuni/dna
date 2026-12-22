@@ -23,6 +23,7 @@ pub struct Reader<'n, N: Network + ?Sized> {
     recordings: Seen<Id, Option<Recording>>,
     corrected: Seen<Id, bool>,
     taken: Seen<Id, Rc<Taken>>,
+    roles: Seen<Id, Vec<Id>>,
     lines: Seen<Id, Option<Rc<HashMap<Id, i64>>>>,
     pub(super) current: Seen<(Id, Id, Option<Id>), Rc<HashSet<Id>>>,
 }
@@ -87,6 +88,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             recordings: Seen::default(),
             corrected: Seen::default(),
             taken: Seen::default(),
+            roles: Seen::default(),
             lines: Seen::default(),
             current: Seen::default(),
         };
@@ -150,7 +152,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
 
     /// Everything that corrects a datum, whoever wrote it. A replacement also corrects what the replaced one corrected.
     pub(super) fn correctors(&self, id: Id) -> Result<Vec<Id>, Refusal> {
-        correctors(self.network, id)
+        correctors(|to, role| self.attached(to, role), id)
     }
 
     /// K24: some counted correction of it is not itself corrected.
@@ -337,12 +339,34 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     }
 
     pub(super) fn attached(&self, to: Id, role: Id) -> Result<Vec<Id>, Refusal> {
-        Ok(self
-            .network
-            .attached(to, Some(role))?
-            .into_iter()
-            .map(|(_, id)| id)
-            .collect())
+        if role != v::RECORDED && !self.has_role(to, role)? {
+            return Ok(vec![]);
+        }
+        attached(self.network, to, role)
+    }
+
+    /// Whether some datum connects this one in this role. Asked of each datum many times, and mostly it is not.
+    fn has_role(&self, to: Id, role: Id) -> Result<bool, Refusal> {
+        if let Some(roles) = self.roles.borrow().get(&to) {
+            return Ok(roles.contains(&role));
+        }
+        let roles = self.network.roles(to)?;
+        let has = roles.contains(&role);
+        self.roles.borrow_mut().insert(to, roles);
+        Ok(has)
+    }
+
+    /// The facts of one field that connect a datum in a role, such as its subject or its value.
+    pub(super) fn facts(&self, to: Id, role: Id, field: Id) -> Result<Vec<Id>, Refusal> {
+        let mut found = vec![];
+        if self.has_role(to, role)? {
+            for id in self.network.together(&[(Some(role), to), (Some(v::FIELD), field)])? {
+                if self.held(id)?.one(v::FIELD) == Some(field) {
+                    found.push(id);
+                }
+            }
+        }
+        Ok(found)
     }
 
     /// Counted, not corrected, in the scope, and holding at the chosen world time.
@@ -400,14 +424,20 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     }
 }
 
-pub(super) fn correctors<N: Network + ?Sized>(network: &N, id: Id) -> Result<Vec<Id>, Refusal> {
+pub(super) fn attached<N: Network + ?Sized>(network: &N, to: Id, role: Id) -> Result<Vec<Id>, Refusal> {
+    let found = network.attached(to, Some(role))?;
+    Ok(found.into_iter().map(|(_, id)| id).collect())
+}
+
+/// Reads through `attached`, so that one question can remember what it already asked.
+pub(super) fn correctors(attached: impl Fn(Id, Id) -> Result<Vec<Id>, Refusal>, id: Id) -> Result<Vec<Id>, Refusal> {
     let mut found = vec![];
     for role in [v::WITHDRAWS, v::REPLACES] {
-        found.extend(network.attached(id, Some(role))?.into_iter().map(|(_, id)| id));
+        found.extend(attached(id, role)?);
     }
     let mut next = 0;
     while next < found.len() {
-        for (_, replacement) in network.attached(found[next], Some(v::REPLACES))? {
+        for replacement in attached(found[next], v::REPLACES)? {
             if !found.contains(&replacement) {
                 found.push(replacement);
             }

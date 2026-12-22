@@ -132,8 +132,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     fn left(&self, thing: Id, field: Id, scope: Option<Id>) -> Result<Left, Refusal> {
         let mut ids = BTreeSet::new();
         for thing in self.merged(thing)? {
-            for id in self.attached(thing, v::SUBJECT)? {
-                if self.held(id)?.one(v::FIELD) == Some(field) && self.stands(id)? && self.in_scope(id, scope)? {
+            for id in self.facts(thing, v::SUBJECT, field)? {
+                if self.stands(id)? && self.in_scope(id, scope)? {
                     ids.insert(id);
                 }
             }

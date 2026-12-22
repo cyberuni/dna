@@ -13,7 +13,7 @@ pub use schema::Schema;
 pub use sets::{Member, Members};
 pub use state::{FieldState, Reading, Standing};
 
-use crate::datum::{Datum, Id, Recording};
+use crate::datum::{vocabulary as v, Datum, Id, Recording};
 
 /// What asking needs from a store. A store only finds datums. It never decides whether one counts.
 pub trait Network {
@@ -21,6 +21,30 @@ pub trait Network {
     fn find(&self, id: Id) -> Result<Option<Datum>, Refusal>;
     /// Each datum that connects `to`, with the role it does so in, by datum and then by role.
     fn attached(&self, to: Id, role: Option<Id>) -> Result<Vec<(Id, Id)>, Refusal>;
+    /// Every role in which some datum connects `to`. It leaves out `recorded`, which the recording itself tells.
+    /// Most datums are connected by nothing else, so this one question saves asking for each role.
+    fn roles(&self, to: Id) -> Result<Vec<Id>, Refusal> {
+        let mut roles: Vec<Id> = self.attached(to, None)?.into_iter().map(|(role, _)| role).collect();
+        roles.retain(|role| *role != v::RECORDED);
+        roles.sort_unstable();
+        roles.dedup();
+        Ok(roles)
+    }
+    /// Each datum that connects all the named ones, in the role given or in any, by datum. A store can begin
+    /// with whichever of them the fewest datums connect.
+    fn together(&self, named: &[(Option<Id>, Id)]) -> Result<Vec<Id>, Refusal> {
+        let Some(((role, to), others)) = named.split_first() else {
+            return Ok(vec![]);
+        };
+        let mut found = vec![];
+        for (_, id) in self.attached(*to, *role)? {
+            let fits = |datum: Datum| others.iter().all(|(role, to)| datum.connects(*role, *to));
+            if found.last() != Some(&id) && self.find(id)?.is_some_and(fits) {
+                found.push(id);
+            }
+        }
+        Ok(found)
+    }
     /// The recording of a datum. A recording is its own. The starting vocabulary has none.
     fn recording(&self, id: Id) -> Result<Option<Recording>, Refusal>;
     /// The newest recording, or `None` in a new store.

@@ -1,10 +1,14 @@
 //! Everything is a datum, and anything can be attached to a datum by attaching another datum.
 
+pub mod agents;
+pub mod api;
 pub mod ask;
 pub mod capture;
+pub mod cli;
 pub mod datum;
 pub mod follow;
 pub mod forget;
 pub mod memory;
+pub mod service;
 pub mod sqlite;
 pub mod store;

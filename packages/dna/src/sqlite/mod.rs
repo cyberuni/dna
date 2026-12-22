@@ -22,12 +22,15 @@ create table attached (target integer, role integer, field integer, datum intege
 create table recording (id integer primary key, first integer not null, at integer not null unique, by integer not null, source integer, why integer);
 create table handle (text text, datum integer, primary key (text, datum)) without rowid;
 create table erasing (datum integer primary key);
+create table mark (mark text not null);
 ";
 
 /// `attached.field` is the field that the pointing datum names, so one field of a thing with many facts is found at
 /// once. A datum that names several is looked at itself.
 const NO_FIELD: i64 = 0;
 const SEVERAL_FIELDS: i64 = -1;
+
+const MARKS: &[u8; 32] = b"0123456789abcdefghjkmnpqrstvwxyz";
 
 const HELD_EMPTY: i64 = 0;
 const TEXT: i64 = 1;
@@ -72,12 +75,20 @@ impl Sqlite {
     pub fn open(path: &Path) -> Result<Self, OpenRefusal> {
         let is_new = std::fs::metadata(path).map_or(true, |file| file.len() == 0);
         if !is_new {
-            whole(path)?;
+            let short = whole(path).err();
             // Look before opening to write, so a store of a later form is not touched.
             let file = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
             let form: i64 = file.pragma_query_value(None, "user_version", |row| row.get(0))?;
             if form > FORM {
                 return Err(OpenRefusal::Newer);
+            }
+            // A process that stopped while it folded the log into the file leaves the file short, and loses nothing.
+            // SQLite reads both, so it can tell that from a file that was cut.
+            if let Some(short) = short {
+                let found: String = file.query_row("pragma quick_check(1)", [], |row| row.get(0))?;
+                if found != "ok" {
+                    return Err(short);
+                }
             }
         }
         let file = Connection::open(path)?;
@@ -99,10 +110,25 @@ impl Sqlite {
                     params![id.0 as i64, TEXT, name],
                 )?;
             }
+            let random: Vec<u8> = file.query_row("select randomblob(8)", [], |row| row.get(0))?;
+            // 40 random bits, in letters and digits that are not mistaken for each other.
+            let mark: String = random
+                .iter()
+                .map(|byte| MARKS[usize::from(byte % 32)] as char)
+                .collect();
+            file.execute("insert into mark values (?)", [mark])?;
             file.pragma_update(None, "user_version", FORM)?;
         }
         file.execute_batch("commit")?;
         Ok(Sqlite { file })
+    }
+
+    /// Runs a question against one unchanging view of the store, whatever is captured meanwhile.
+    pub fn at_one_moment<T>(&self, ask: impl FnOnce(&Self) -> T) -> Result<T, Refusal> {
+        self.file.execute_batch("begin")?;
+        let answer = ask(self);
+        self.file.execute_batch("commit")?;
+        Ok(answer)
     }
 
     fn next(&self) -> Result<Id, Refusal> {
@@ -454,6 +480,10 @@ impl Network for Sqlite {
 }
 
 impl Store for Sqlite {
+    fn mark(&self) -> Result<String, Refusal> {
+        Ok(self.file.query_row("select mark from mark", [], |row| row.get(0))?)
+    }
+
     fn capture_all(&mut self, captures: &[Capture], now: i64) -> Vec<Result<Written, CaptureRefusal>> {
         match self.capture_each(captures, now) {
             Ok(results) => results,

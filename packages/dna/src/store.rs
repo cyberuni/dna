@@ -9,6 +9,9 @@ use crate::{
 };
 
 pub trait Store: Network {
+    /// The random name this store got when it was made. It is the first part of every identity the store mints.
+    fn mark(&self) -> Result<String, Refusal>;
+
     /// Each capture is all or none. When this returns, what it accepted is held for good.
     fn capture_all(&mut self, captures: &[Capture], now: i64) -> Vec<Result<Written, CaptureRefusal>>;
 

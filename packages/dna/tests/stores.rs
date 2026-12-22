@@ -688,3 +688,37 @@ fn a_question_by_time_takes_in_the_moment_itself() {
     assert_eq!(store.last_until(recording.at).unwrap().unwrap(), recording);
     assert_ne!(store.last_until(recording.at - 1).unwrap().unwrap(), recording);
 }
+
+#[test]
+fn a_store_whose_log_was_half_folded_in_is_not_damaged() {
+    let (folder, copy) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let path = folder.path().join("dna.db");
+    let mut store = Sqlite::open(&path).unwrap();
+    let cast = set_up(&mut store);
+    let texts = (0..500)
+        .map(|at| NewDatum::saying(format!("{at} {}", "x".repeat(200)).as_str()))
+        .collect();
+    let capture = Capture {
+        datums: texts,
+        by: Some(cast.people[0].into()),
+        ..Default::default()
+    };
+    let last = store.capture(&capture, NOW).unwrap().recording;
+    let beside = |folder: &std::path::Path| folder.join("dna.db-wal");
+    let (mut file, log) = (fs::read(&path).unwrap(), fs::read(beside(folder.path())).unwrap());
+    drop(store);
+    // The first page of the finished file is in place, and the rest is still only in the log.
+    let finished = fs::read(&path).unwrap();
+    assert!(file.len() < finished.len());
+    file.resize(file.len().max(4096), 0);
+    file[..4096].copy_from_slice(&finished[..4096]);
+    let place = copy.path().join("dna.db");
+    fs::write(&place, &file).unwrap();
+    fs::write(beside(copy.path()), &log).unwrap();
+    assert_eq!(Sqlite::open(&place).unwrap().last().unwrap(), Some(last));
+    // Without its log, the same file has lost something.
+    let cut = tempfile::tempdir().unwrap();
+    let place = cut.path().join("dna.db");
+    fs::write(&place, &file).unwrap();
+    assert!(matches!(Sqlite::open(&place).err(), Some(OpenRefusal::Damaged(_))));
+}

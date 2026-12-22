@@ -25,11 +25,12 @@ same three triggers as the repair worker (F9).
 Two results narrow the design. First, the tools closest to DNA mirror content: beads and
 Vercel Board copy it both ways, so each fact gets a second home (F4). The owner's answer
 is that DNA caches instead. A cache flows one way, names its source, and can be dropped.
-No tool studied does exactly that, so it is what DNA must prove. Second, DNA's data is
-mostly immutable and only added to, so it merges by union and needs no merge engine. An
-append-only log in git, with a local SQLite index, is the best fit found. Dolt is the
-fallback if mutable rows ever need merging (F5, F10). F10 is under revision: the owner
-says DNA's data is edited continuously, not mostly added to.
+No tool studied does exactly that, so it is what DNA must prove. Second, each change
+to DNA's data is a new fact, but the state those facts describe is edited all the time.
+The facts merge by union, and each field needs a merge rule for its state. Content must stay erasable, so it does
+not belong in a log in git: once pushed, it cannot be taken back. A log in git still fits
+relation entries that hold no content. The native store needs an engine that can delete,
+and which one is left to the store-fit research (F5, F10).
 
 The owner's sense that DNA relates to new agent version control holds in a narrow form
 (F8). Anthropic's Scion and OpenAI's Pando are storage for code. Both identify content by
@@ -133,41 +134,58 @@ entries committed to git. That is the baseline. Dolt is worth its cost only if D
 SQL queries over the log's history, or cell-level merge of rows that change. F10 compares
 the other options.
 
-### F10 DNA's data is a set that only grows, so storage needs no merge engine
+### F10 Changes merge as facts, state is edited, and content must stay erasable
 
-**Under revision (2026-12-17).** The owner says the premise is wrong: DNA is not mostly
-read-only, cynapse messages can be edited, and editing is continuous (a task saves as it is
-typed and gains fields when it joins a project). cynapse's own research also records that
-beads removed its JSONL-in-git sync and moved to Dolt (cynapse claims PR03 to PR05, in its
-`.research/agent-messaging-architecture/`). Beads' JSONL was an export of mutable rows, and
-beads never gave its reason. Treat the storage recommendation below as open until a
-follow-up topic on purity and immutability in a store reports. The relation-log argument
-for entries that are only added still stands.
+An earlier version of this finding said DNA's data is a set that only grows, so storage
+needs no merge engine. The owner corrected that premise: cynapse messages can be edited,
+and editing is continuous (a task saves as it is typed, and gains fields when it joins a
+project). The replacement comes from
+[dna-pure-store F8](../dna-pure-store/conclusion.md#f8-what-this-changes-in-dna-as-system-f10):
 
-Relation entries and retractions are immutable, carry unique IDs, and combine by union
-(plan P15). cynapse messages are immutable too. An immutable entry has no versions, so it
-needs a stable ID, replication and a way to erase it, not version control. A set that only
-grows merges without conflicts, and git already syncs files. Merge engines such as Dolt's
-cell-level merge or the CRDT libraries (Automerge, Loro) solve concurrent edits to one
-record, which DNA's design avoids on purpose.
+- **The facts merge by union.** A change is a fact with a unique ID. Relation entries and
+  retractions (plan P15) already have this shape, and so can a field edit.
+- **The state needs a merge rule for each field.** Last writer wins, with the losing values
+  kept, needs no coordination. Text that two writers type into at once needs a sequence
+  CRDT (Q20). Removal, "all" and counts need one party to set the order (dna-pure-store
+  F3).
+- **The log does not grow without bound.** Coalescing, thinning older history and erasure
+  all remove facts (dna-pure-store F2, F4, F5).
+- **A log in git cannot erase pushed content.** Clones, forks and cached views keep it.
+  Content stays out of git, or is encrypted per datum so that destroying the key erases it
+  (dna-pure-store F5).
 
-The best fit found is the beads_rust design ([E106](evidence.md#claim-e106)): an
-append-only log in git, with a local SQLite index built from it.
+What this leaves of the storage recommendation:
 
-- **Relation log:** one immutable file per entry, or one file per writer per day. A
-  single shared file conflicts when two machines append to it. Shard directories:
-  GitHub recommends at most 3,000 entries in one directory, and at most 10 GB per
-  repository ([E107](evidence.md#claim-e107)). No source gives the object count where git
-  itself slows down.
-- **Native store, cache, indexes and change feed:** local SQLite, which can really delete
-  and is never synced. `node:sqlite` removes the native addon, but it is stable only from
-  Node v27. Node v26 still marks it a release candidate ([E108](evidence.md#claim-e108)).
-  If messages must be shared across machines, this choice reopens.
-- **Fallback:** Dolt, if mutable rows ever need merging (F5).
+- **Relation log:** the beads_rust design still fits ([E106](evidence.md#claim-e106)), an
+  append-only log in git with a local SQLite index built from it, as long as an entry holds
+  identities and a relation type and no content. Write one immutable file per entry, or one
+  file per writer per day. A single shared file conflicts when two machines append to it.
+  Shard directories: GitHub recommends at most 3,000 entries in one directory, and at most
+  10 GB per repository ([E107](evidence.md#claim-e107)). No source gives the object count
+  where git itself slows down.
+- **Native store:** an engine that can really delete, outside git. Local SQLite is the
+  simplest candidate, along with the cache, the indexes and the change feed. `node:sqlite`
+  removes the native addon, but it is stable only from Node v27. Node v26 still marks it a
+  release candidate ([E108](evidence.md#claim-e108)). Whether local is enough depends on
+  whether several machines edit the same datum (Q18).
+- **Dolt:** no longer only a fallback. Its cell-level merge (F5) is one of the ways to merge
+  edited state (O21). Its running costs in F5 still apply, and one of them bears on erasure:
+  removing old history means rewriting it, and every other clone must then clone again.
+
+One precedent counts against a log in git for edited rows. beads removed its JSONL-in-git
+sync and moved to Dolt (cynapse claims PR03 to PR05, in cynapse's
+`.research/agent-messaging-architecture/`). Its JSONL was an export of mutable rows, not a
+log of facts, and beads never gave its reason, so the precedent is weak.
+
+The engine is not chosen here. The store's requirements come first, then research that
+scores engines against them.
 
 Watch: Turso's Rust rewrite of SQLite is pre-1.0, and its sync needs Turso Cloud and
 settles conflicts by "last push wins" ([E109](evidence.md#claim-e109)). iroh-docs has the
 right set-union model but no current Node package ([E116](evidence.md#claim-e116)).
+The CRDT libraries ([E115](evidence.md#claim-e115)) are needed only if two writers type
+into the same text at once (Q20, O22).
+
 Rejected:
 
 - No recent release: cr-sqlite, whose last release is from January 2024
@@ -177,8 +195,6 @@ Rejected:
   ([E112](evidence.md#claim-e112)).
 - They need a server: TerminusDB ([E114](evidence.md#claim-e114)), ElectricSQL and
   PowerSync.
-- More than an insert-only set needs: the CRDT libraries
-  ([E115](evidence.md#claim-e115)).
 - No Node binding found: redb and fjall (the comparison table in
   [`angles/a6-storage-options.md`](angles/a6-storage-options.md)).
 
@@ -310,14 +326,14 @@ The ADR decides this. The table states what the evidence supports.
 | Stated relations, their home, retractions | Owns the record and the rules | Writes through DNA | Holds the home when it is a store link or an end | F3, plan P1, P15 |
 | Associations | Owns storage and indexes | Computes them | None | checkpoint Q10 |
 | Content of a datum with another home | Caches it one way, under P4; never mirrors it | Reads through DNA or from the store | Owns | F4 |
-| Content of a datum with no other home (messages, notes) | Native store; entries immutable, erasable, not versioned | Defines the message types | None | F1, F10 |
+| Content of a datum with no other home (messages, notes) | Native store, as facts per change; editable and erasable; how much history is kept is set per instance | Defines the message types | None | F1, F10 |
 | Cache, retrieval indexes, backlinks | Owns; stored apart from versioned data | Reads | None | F5, F6 |
 | Repair worker | Owns; level-triggered, three triggers, one serialization point per entry | None | Sends events, which can be lost | F6 |
 | Version stamps, derivation records, reverse index, change feed, staleness API | Owns | Registers what it derives | Gives `updated_at` or an ETag where it can | F9 |
 | What a context slice is, what to do when it goes stale, prompt layout | None | Owns | None | F9 |
 | Settling a disputed relation | Reports it | A person or an agent decides | None | F7, plan P1 |
 | Orchestration: routing, assignment, claims | None | Owns | None | F1 |
-| Storage engine | Relation log: append-only files in git. Native store, cache, indexes: local SQLite. Dolt as fallback | None | None | F5, F10 |
+| Storage engine | Relation log without content: append-only files in git. Native store: an engine that can delete, not chosen. Cache, indexes: local SQLite | None | None | F5, F10 |
 
 ### Repair and invalidation triggers
 
@@ -334,8 +350,8 @@ Medium-high overall.
 - High: the layering (F1), the identity lessons (F2), the lossy webhooks and the need for
   a scheduled pass (F6), and the facts about Scion, Pando and Board (F8). The main session
   reread these at the source.
-- Medium: the storage shortlist (F10). The fit argument is from the data's shape. No
-  engine was run, and the only benchmark found is one engine author's own.
+- Medium: the storage shortlist (F10). The fit argument is from the data's shape, and its
+  first version got that shape wrong. No engine was run, and the only benchmark found is one engine author's own.
 - Medium: Dolt's fit and costs (F5). The model claims come from Dolt's own docs. The costs
   come from beads, one heavy user. There are no published numbers for a git remote.
 - Medium: invalidation (F9). The build-system theory is well established, but the
@@ -397,6 +413,7 @@ Medium-high overall.
 - Anthropic or OpenAI release Scion, Pando or Code Storage to users.
 - Dolt publishes figures for git remotes, or embedding beyond Go.
 - A store DNA targets changes its webhook delivery guarantee.
-- A prototype of the relation log measures growth over a real month of use.
+- A prototype measures the growth of the relation log over a real month of use, and of the
+  fact log under edits at save rate.
 - Messages must be shared across machines, which reopens the native store's engine (F10).
 - Node v27 reaches LTS, or Turso's database reaches 1.0 with sync that needs no cloud.

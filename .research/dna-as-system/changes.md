@@ -38,3 +38,15 @@
   the rewrite.
 - Trigger: the owner's answers in the session; cynapse claims PR03 to PR05 (beads moved
   from JSONL in git to Dolt), read in the cynapse repository.
+
+## 2026-12-22, F10 rewritten
+
+- Changed: rewrote F10 and the verdict, ownership table and confidence lines that rested on
+  it. Added Q17 to Q20 and options O20 to O27 to `topic.md`, and recorded O28 as rejected.
+  No new sources were read.
+- Why: F10's premise, that DNA's data is a set that only grows, was wrong. dna-pure-store
+  F8 supplies the replacement.
+- Material conclusion change: yes. A log in git is recommended only for relation entries
+  that hold no content. The native store's engine is open and must be able to delete. Dolt
+  is a candidate for merging edited state, not only a fallback.
+- Trigger: dna-pure-store merged, and the owner's answers of 2026-12-16 and 2026-12-19.

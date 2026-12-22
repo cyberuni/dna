@@ -3,7 +3,7 @@
 mod packed;
 
 use crate::{
-    ask::{Network, Refusal},
+    ask::{Network, Place, Refusal, Toward},
     capture::{as_datum, prepare, Capture, CaptureRefusal, Written},
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording, FIRST_MINTED},
     follow::{Change, BEGINNING},
@@ -19,6 +19,7 @@ const FORM: i64 = 1;
 const TABLES: &str = "
 create table datum (id integer primary key, kind integer not null, content, links blob not null);
 create table attached (target integer, role integer, field integer, datum integer, primary key (target, role, field, datum)) without rowid;
+create table place (target integer, unplaced integer, position real, datum integer, primary key (target, unplaced, position, datum)) without rowid;
 create table recording (id integer primary key, first integer not null, at integer not null unique, by integer not null, source integer, why integer);
 create table handle (text text, datum integer, primary key (text, datum)) without rowid;
 create table erasing (datum integer primary key);
@@ -176,6 +177,10 @@ impl Sqlite {
             if datum.id == *id {
                 continue;
             }
+            // A new datum has no place yet, and most are no membership.
+            if datum.all(v::SET).next().is_some() {
+                self.place(datum)?;
+            }
             let links = packed::pack(&datum.links);
             let id = datum.id.0 as i64;
             match datum.content() {
@@ -226,6 +231,9 @@ impl Sqlite {
                 params![left, id],
             )?;
             self.file.execute("insert or ignore into erasing values (?)", [id])?;
+            if let Some(datum) = self.find(Id(id as u64))? {
+                self.place(&datum)?;
+            }
         }
         Ok(())
     }
@@ -245,6 +253,45 @@ impl Sqlite {
             Ok((recording, number(row, 1)?))
         })?;
         Ok(found.collect::<Result<_, _>>()?)
+    }
+
+    fn is_point(&self, point: Id) -> Result<(), Refusal> {
+        let given = point == BEGINNING || self.recording(point)?.is_some_and(|recording| recording.id == point);
+        given.then_some(()).ok_or(Refusal::NotHeld(point))
+    }
+
+    fn whole_changes(&self, found: Vec<(Recording, Id)>) -> Result<Vec<Change>, Refusal> {
+        let mut changes = Vec::with_capacity(found.len());
+        for (recording, first) in found {
+            let mut datums = vec![];
+            for id in first.0..recording.id.0 {
+                datums.extend(self.find(Id(id))?);
+            }
+            changes.push(Change::new(recording, datums));
+        }
+        Ok(changes)
+    }
+
+    /// Notes where a membership puts its members, or that it says no place any more.
+    fn place(&self, membership: &Datum) -> Result<(), Refusal> {
+        let Place {
+            position,
+            membership: id,
+        } = Place::of(membership);
+        for set in membership.all(v::SET) {
+            let mut forget = self
+                .file
+                .prepare_cached("delete from place where target = ? and datum = ?")?;
+            forget.execute([set.0 as i64, id.0 as i64])?;
+            let mut keep = self.file.prepare_cached("insert into place values (?, ?, ?, ?)")?;
+            keep.execute(params![
+                set.0 as i64,
+                position.is_none(),
+                position.unwrap_or(0.0),
+                id.0 as i64
+            ])?;
+        }
+        Ok(())
     }
 
     /// The shortest of some lists. Each is counted only a little further than the shortest one is long.
@@ -415,6 +462,86 @@ impl Network for Sqlite {
         }
     }
 
+    /// The entries for one datum lie in runs by role and field, each run by datum. So a part of the whole is found
+    /// among the first few of each run, however long the runs are.
+    fn together_part(
+        &self,
+        named: &[(Option<Id>, Id)],
+        after: Option<Id>,
+        way: Toward,
+        most: usize,
+    ) -> Result<Vec<Id>, Refusal> {
+        let [(role, to)] = named else {
+            let mut found = self.together(named)?;
+            return way.part(std::mem::take(&mut found), after, most, Id::cmp);
+        };
+        let mut found = vec![];
+        if role.is_none_or(|role| role == v::RECORDED) {
+            let by = self.recording(*to)?.filter(|recording| recording.id != *to);
+            found.extend(by.map(|recording| recording.id));
+        }
+        let (sql, from) = match way {
+            Toward::End => ("datum > ? order by datum", after.map_or(-1, |id| id.0 as i64)),
+            Toward::Start => (
+                "datum < ? order by datum desc",
+                after.map_or(i64::MAX, |id| id.0 as i64),
+            ),
+        };
+        let sql = format!("select datum from attached where target = ? and role = ? and field = ? and {sql} limit ?");
+        let mut find = self.file.prepare_cached(&sql)?;
+        let mut next = self.file.prepare_cached(
+            "select role, field from attached where target = ? and (role, field) > (?, ?) order by role, field limit 1",
+        )?;
+        let limit = i64::try_from(most).unwrap_or(i64::MAX);
+        let to = to.0 as i64;
+        let mut run = (role.map_or(-1, |role| role.0 as i64), i64::MIN);
+        while let Some(at) = next
+            .query_row([to, run.0, run.1], |row| Ok((row.get(0)?, row.get(1)?)))
+            .optional()?
+        {
+            run = at;
+            if role.is_some_and(|role| role.0 as i64 != run.0) {
+                break;
+            }
+            for id in find.query_map([to, run.0, run.1, from, limit], |row| number(row, 0))? {
+                found.push(id?);
+            }
+        }
+        found.sort_unstable();
+        found.dedup();
+        way.part(found, after, most, Id::cmp)
+    }
+
+    fn placed(&self, set: Id, after: Option<Place>, way: Toward, most: usize) -> Result<Vec<Place>, Refusal> {
+        let (compare, order) = match way {
+            Toward::End => (">", ""),
+            Toward::Start => ("<", " desc"),
+        };
+        let from = match (after, way) {
+            (Some(Place { position, membership }), _) => (
+                i64::from(position.is_none()),
+                position.unwrap_or(0.0),
+                membership.0 as i64,
+            ),
+            (None, Toward::End) => (-1, 0.0, 0),
+            (None, Toward::Start) => (2, 0.0, 0),
+        };
+        let sql = format!(
+            "select unplaced, position, datum from place where target = ? and (unplaced, position, datum) {compare} (?, ?, ?)
+             order by unplaced{order}, position{order}, datum{order} limit ?"
+        );
+        let most = i64::try_from(most).unwrap_or(i64::MAX);
+        let mut find = self.file.prepare_cached(&sql)?;
+        let found = find.query_map(params![set.0 as i64, from.0, from.1, from.2, most], |row| {
+            let position = (!row.get::<_, bool>(0)?).then(|| row.get(1)).transpose()?;
+            Ok(Place {
+                position,
+                membership: number(row, 2)?,
+            })
+        })?;
+        Ok(found.collect::<Result<_, _>>()?)
+    }
+
     fn together(&self, named: &[(Option<Id>, Id)]) -> Result<Vec<Id>, Refusal> {
         let field = named
             .iter()
@@ -506,23 +633,18 @@ impl Store for Sqlite {
     }
 
     fn changes(&self, after: Id, most: usize) -> Result<Vec<Change>, Refusal> {
-        if after != BEGINNING && self.recording(after)?.is_none_or(|recording| recording.id != after) {
-            return Err(Refusal::NotHeld(after));
-        }
+        self.is_point(after)?;
         let most = i64::try_from(most).unwrap_or(i64::MAX);
-        let found = self.recordings(
-            "select * from recording where id > ? order by id limit ?",
-            [after.0 as i64, most],
-        )?;
-        let mut changes = Vec::with_capacity(found.len());
-        for (recording, first) in found {
-            let mut datums = vec![];
-            for id in first.0..recording.id.0 {
-                datums.extend(self.find(Id(id))?);
-            }
-            changes.push(Change::new(recording, datums));
-        }
-        Ok(changes)
+        let after = [after.0 as i64, most];
+        self.whole_changes(self.recordings("select * from recording where id > ? order by id limit ?", after)?)
+    }
+
+    fn changes_before(&self, before: Option<Id>, most: usize) -> Result<Vec<Change>, Refusal> {
+        before.map(|before| self.is_point(before)).transpose()?;
+        let most = i64::try_from(most).unwrap_or(i64::MAX);
+        let before = [before.map_or(i64::MAX, |before| before.0 as i64), most];
+        let found = self.recordings("select * from recording where id < ? order by id desc limit ?", before)?;
+        self.whole_changes(found)
     }
 
     fn erase(&mut self, request: &Request, now: i64) -> Result<Erased, EraseRefusal> {

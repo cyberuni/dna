@@ -125,6 +125,10 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             .ok_or_else(|| Refusal::Trouble(format!("datum {} is connected, and missing", id.0)))
     }
 
+    pub fn network(&self) -> &N {
+        self.network
+    }
+
     pub fn recording(&self, id: Id) -> Result<Option<Recording>, Refusal> {
         if let Some(recording) = self.recordings.borrow().get(&id) {
             return Ok(recording.clone());

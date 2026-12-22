@@ -21,6 +21,8 @@ pub trait Store: Network {
 
     /// The changes after a point, oldest first.
     fn changes(&self, after: Id, most: usize) -> Result<Vec<Change>, Refusal>;
+    /// The changes before a point, or the newest ones, the latest first.
+    fn changes_before(&self, before: Option<Id>, most: usize) -> Result<Vec<Change>, Refusal>;
 
     fn erase(&mut self, request: &Request, now: i64) -> Result<Erased, EraseRefusal>;
     fn erasure(&self, id: Id) -> Result<Option<Erasure>, Refusal>;

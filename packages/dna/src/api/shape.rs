@@ -2,8 +2,8 @@
 
 use super::{names::Names, Failure};
 use crate::{
-    ask::{moment, FieldState, Reading},
-    datum::{Body, Content, Datum, Recording},
+    ask::{moment, FieldState, Member, Network, Reader, Reading},
+    datum::{Body, Content, Datum, Id, Recording},
     follow::{Change, Kind},
 };
 use serde_json::{json, Map, Value};
@@ -53,6 +53,38 @@ pub fn datum(names: &Names<'_>, datum: &Datum) -> Value {
         Body::Held(_) => {}
     }
     shown
+}
+
+/// A member as it was captured, with the state of some of its fields.
+pub fn member<N: Network + ?Sized>(
+    names: &Names<'_>,
+    reader: &Reader<'_, N>,
+    member: &Member,
+    scope: Option<Id>,
+    fields: &[Id],
+) -> Result<Value, Failure> {
+    let network = reader.network();
+    let held = network
+        .find(member.datum)?
+        .ok_or_else(|| Failure::not_held(member.datum))?;
+    let mut shown = datum(names, &held);
+    shown["membership"] = names.text(member.membership).into();
+    let by = network.recording(member.datum)?;
+    shown["recording"] = by.map(|by| recording(names, &by)).into();
+    if !fields.is_empty() {
+        let mut states = vec![];
+        for asked in fields {
+            let found = reader.field(member.datum, *asked)?;
+            states.extend(
+                found
+                    .iter()
+                    .filter(|state| state.scope == scope)
+                    .map(|state| field(names, state)),
+            );
+        }
+        shown["state"] = states.into();
+    }
+    Ok(shown)
 }
 
 pub fn recording(names: &Names<'_>, recording: &Recording) -> Value {

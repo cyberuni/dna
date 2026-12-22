@@ -7,13 +7,82 @@ mod schema;
 mod sets;
 mod state;
 
-pub use connect::{Match, Matches, Reached, Steps, Way};
+pub use connect::{Match, Matches, MatchesPart, Reached, Steps, Way};
 pub use reader::Reader;
 pub use schema::Schema;
-pub use sets::{Member, Members};
+pub use sets::{Member, Members, MembersPart};
 pub use state::{FieldState, Reading, Standing};
 
-use crate::datum::{vocabulary as v, Datum, Id, Recording};
+use crate::datum::{vocabulary as v, Content, Datum, Id, Recording};
+use std::cmp::Ordering;
+
+/// The direction in which a part of a long list is read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Toward {
+    /// From the first one on.
+    End,
+    /// From the last one back.
+    Start,
+}
+
+impl Toward {
+    pub(crate) fn part<T>(
+        self,
+        mut sorted: Vec<T>,
+        after: Option<T>,
+        most: usize,
+        order: fn(&T, &T) -> Ordering,
+    ) -> Result<Vec<T>, Refusal> {
+        if self == Toward::Start {
+            sorted.reverse();
+        }
+        let ahead = if self == Toward::End {
+            Ordering::Greater
+        } else {
+            Ordering::Less
+        };
+        if let Some(after) = after {
+            sorted.retain(|one| order(one, &after) == ahead);
+        }
+        sorted.truncate(most);
+        Ok(sorted)
+    }
+}
+
+/// Where a membership puts its members in a set.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Place {
+    /// `None` when it says no number. Those come last.
+    pub position: Option<f64>,
+    pub membership: Id,
+}
+
+impl Place {
+    pub fn of(membership: &Datum) -> Self {
+        let position = match membership.content() {
+            Some(Content::Whole(number)) => Some(*number as f64),
+            Some(Content::Fraction(number)) if !number.is_nan() => Some(*number),
+            _ => None,
+        };
+        // Both zeros are one place.
+        let position = position.map(|position| position + 0.0);
+        Place {
+            position,
+            membership: membership.id,
+        }
+    }
+
+    /// By position, lowest first, and then in recorded order.
+    pub fn order(&self, other: &Self) -> Ordering {
+        let by_position = match (self.position, other.position) {
+            (Some(one), Some(other)) => one.total_cmp(&other),
+            (Some(_), None) => Ordering::Less,
+            (None, Some(_)) => Ordering::Greater,
+            (None, None) => Ordering::Equal,
+        };
+        by_position.then(self.membership.cmp(&other.membership))
+    }
+}
 
 /// What asking needs from a store. A store only finds datums. It never decides whether one counts.
 pub trait Network {
@@ -44,6 +113,27 @@ pub trait Network {
             }
         }
         Ok(found)
+    }
+    /// A part of what `together` gives, in the order of `way`, beginning after a datum.
+    fn together_part(
+        &self,
+        named: &[(Option<Id>, Id)],
+        after: Option<Id>,
+        way: Toward,
+        most: usize,
+    ) -> Result<Vec<Id>, Refusal> {
+        let mut found = self.together(named)?;
+        found.sort_unstable();
+        way.part(found, after, most, Id::cmp)
+    }
+    /// A part of the memberships of a set, in the order of the set or in reverse, beginning after a place.
+    fn placed(&self, set: Id, after: Option<Place>, way: Toward, most: usize) -> Result<Vec<Place>, Refusal> {
+        let mut found = vec![];
+        for (_, id) in self.attached(set, Some(v::SET))? {
+            found.extend(self.find(id)?.map(|datum| Place::of(&datum)));
+        }
+        found.sort_by(Place::order);
+        way.part(found, after, most, Place::order)
     }
     /// The recording of a datum. A recording is its own. The starting vocabulary has none.
     fn recording(&self, id: Id) -> Result<Option<Recording>, Refusal>;

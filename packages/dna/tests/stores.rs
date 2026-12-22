@@ -300,6 +300,9 @@ fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
                 for thing in &cast.things {
                     answers.push(format!("{:?}", reader.state(*thing)));
                     answers.push(format!("{:?}", reader.members(*thing)));
+                    if *voices == Voices::Schema {
+                        in_parts(&reader, *thing, cast.story);
+                    }
                     answers.push(format!("{:?}", reader.connecting(&[(None, *thing)], true)));
                     let both = [(None, *thing), (Some(v::FIELD), cast.fields[0])];
                     answers.push(format!("{:?}", reader.connecting(&both, true)));
@@ -314,6 +317,63 @@ fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
         }
     }
     answers
+}
+
+/// Read part by part from either end, a long answer is the same as at once (R269 to R272).
+fn in_parts<N: dna::ask::Network + ?Sized>(reader: &Reader<'_, N>, thing: Id, story: Id) {
+    for (at, scope) in [None, Some(story)].into_iter().enumerate() {
+        let whole = reader.members(thing).map(|all| all[at].members.clone());
+        let named = [(None, thing)];
+        let matches = reader.connecting(&named, true).map(|all| all[at].clone());
+        for (way, most) in [
+            (Toward::End, 1),
+            (Toward::Start, 1),
+            (Toward::End, 3),
+            (Toward::Start, 2),
+        ] {
+            let mut read = vec![];
+            let mut after = None;
+            let done = loop {
+                match reader.members_part(thing, scope, after, way, most) {
+                    Ok(part) => {
+                        assert!(part.members.len() == most || !part.more);
+                        after = part.members.last().map(|(place, member)| (*place, member.datum));
+                        read.extend(part.members.into_iter().map(|(_, member)| member));
+                        if !part.more {
+                            break Ok(());
+                        }
+                    }
+                    Err(refusal) => break Err(refusal),
+                }
+            };
+            if way == Toward::Start {
+                read.reverse();
+            }
+            assert_eq!(done.map(|()| read), whole, "{way:?} {most}");
+
+            let (mut read, mut dropped, mut after) = (vec![], false, None);
+            let done = loop {
+                match reader.connecting_part(&named, true, scope, after, way, most) {
+                    Ok(part) => {
+                        after = part.matches.last().map(|one| one.datum);
+                        dropped |= part.history_dropped;
+                        read.push(part.matches);
+                        if !part.more {
+                            break Ok(());
+                        }
+                    }
+                    Err(refusal) => break Err(refusal),
+                }
+            };
+            read.iter_mut()
+                .for_each(|part| part.sort_by_key(|one| (one.datum, one.roles.clone())));
+            if way == Toward::Start {
+                read.reverse();
+            }
+            let whole = matches.clone().map(|whole| (whole.matches, whole.history_dropped));
+            assert_eq!(done.map(|()| (read.concat(), dropped)), whole, "{way:?} {most}");
+        }
+    }
 }
 
 /// What an adapter finds in its own way must be what a plain scan finds.
@@ -402,6 +462,21 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
     prop_assert_eq!(&answers(&file, &cast, &points), &told);
     prop_assert_eq!(found(&file, &cast, &all), found(&memory, &cast, &all));
     prop_assert_eq!(file.changes(BEGINNING, 9999), memory.changes(BEGINNING, 9999));
+    let mut whole = file.changes(BEGINNING, 9999).unwrap();
+    whole.reverse();
+    // Read back part by part, it is the same list the other way round (R314 to R317).
+    for store in [&file as &dyn Store, &memory] {
+        let (mut read, mut before) = (vec![], None);
+        loop {
+            let part = store.changes_before(before, 2).unwrap();
+            let Some(last) = part.last() else { break };
+            before = Some(last.point());
+            read.extend(part);
+        }
+        prop_assert_eq!(&read, &whole);
+        prop_assert_eq!(store.changes_before(Some(BEGINNING), 2), Ok(vec![]));
+        prop_assert_eq!(store.changes_before(Some(Id(7)), 2), Err(Refusal::NotHeld(Id(7))));
+    }
     drop(file);
     let file = Sqlite::open(path).unwrap();
     prop_assert_eq!(&answers(&file, &cast, &points), &told, "after opening the file again");

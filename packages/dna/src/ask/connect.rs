@@ -1,6 +1,6 @@
 //! What connects a datum, and what lies several steps away.
 
-use super::{Network, Reader, Refusal};
+use super::{Network, Reader, Refusal, Toward};
 use crate::datum::{vocabulary as v, Id, Link};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -17,6 +17,15 @@ pub struct Matches {
     pub scope: Option<Id>,
     pub matches: Vec<Match>,
     /// A fact that was dropped would have been among them.
+    pub history_dropped: bool,
+}
+
+/// Some of the matches in recorded order. A datum that connects in several roles is one of them, with a match for each.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MatchesPart {
+    pub scope: Option<Id>,
+    pub matches: Vec<Match>,
+    pub more: bool,
     pub history_dropped: bool,
 }
 
@@ -72,42 +81,96 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             matches: vec![],
             history_dropped: false,
         };
-        let Some(((role, to), others)) = named.split_first() else {
-            return Ok(found);
-        };
         for id in self.network.together(named)? {
-            if !self.counted(id)? {
-                continue;
-            }
-            let corrected = self.is_corrected(id)?;
-            if (corrected && !corrected_too) || !self.is_about(id, scope)? {
-                continue;
-            }
-            let datum = self.held(id)?;
-            let fitting = |(role, to): &(Option<Id>, Id)| {
-                let fits = |link: &&Link| link.to == *to && role.is_none_or(|role| role == link.role);
-                datum.links.iter().find(fits).map(|link| link.role)
-            };
-            let Some(others) = others.iter().map(fitting).collect::<Option<Vec<Id>>>() else {
-                continue;
-            };
-            if !corrected && !self.holds_in_time(id, scope)? {
-                continue;
-            }
-            if datum.is_dropped() {
-                found.history_dropped = true;
-                continue;
-            }
-            // It may connect the first of them in more than one role. Each is a match.
-            let fits = |link: &&Link| link.to == *to && role.is_none_or(|role| role == link.role);
-            let roles: BTreeSet<Id> = datum.links.iter().filter(fits).map(|link| link.role).collect();
-            found.matches.extend(roles.into_iter().map(|role| Match {
-                datum: id,
-                roles: [vec![role], others.clone()].concat(),
-                corrected,
-            }));
+            found.history_dropped |= self.matches_of(id, named, corrected_too, scope, &mut found.matches)?;
         }
         Ok(found)
+    }
+
+    /// Adds each role in which one datum connects the named ones, when it counts. Says whether it was dropped.
+    fn matches_of(
+        &self,
+        id: Id,
+        named: &[(Option<Id>, Id)],
+        corrected_too: bool,
+        scope: Option<Id>,
+        found: &mut Vec<Match>,
+    ) -> Result<bool, Refusal> {
+        let Some(((role, to), others)) = named.split_first() else {
+            return Ok(false);
+        };
+        if !self.counted(id)? {
+            return Ok(false);
+        }
+        let corrected = self.is_corrected(id)?;
+        if (corrected && !corrected_too) || !self.is_about(id, scope)? {
+            return Ok(false);
+        }
+        let datum = self.held(id)?;
+        let fitting = |(role, to): &(Option<Id>, Id)| {
+            let fits = |link: &&Link| link.to == *to && role.is_none_or(|role| role == link.role);
+            datum.links.iter().find(fits).map(|link| link.role)
+        };
+        let Some(others) = others.iter().map(fitting).collect::<Option<Vec<Id>>>() else {
+            return Ok(false);
+        };
+        if !corrected && !self.holds_in_time(id, scope)? {
+            return Ok(false);
+        }
+        if datum.is_dropped() {
+            return Ok(true);
+        }
+        // It may connect the first of them in more than one role. Each is a match.
+        let fits = |link: &&Link| link.to == *to && role.is_none_or(|role| role == link.role);
+        let roles: BTreeSet<Id> = datum.links.iter().filter(fits).map(|link| link.role).collect();
+        found.extend(roles.into_iter().map(|role| Match {
+            datum: id,
+            roles: [vec![role], others.clone()].concat(),
+            corrected,
+        }));
+        Ok(false)
+    }
+
+    /// A part of what connects all the named datums in one scope, beginning after one that was given before.
+    pub fn connecting_part(
+        &self,
+        named: &[(Option<Id>, Id)],
+        corrected_too: bool,
+        scope: Option<Id>,
+        after: Option<Id>,
+        way: Toward,
+        most: usize,
+    ) -> Result<MatchesPart, Refusal> {
+        for (role, to) in named {
+            self.named(*to)?;
+            role.map(|role| self.named(role)).transpose()?;
+        }
+        let mut part = MatchesPart {
+            scope,
+            matches: vec![],
+            more: false,
+            history_dropped: false,
+        };
+        let (mut given, mut from) = (0, after);
+        loop {
+            // One more than is missing shows whether there is more.
+            let ids = self
+                .network
+                .together_part(named, from, way, (most - given + 1).max(16))?;
+            let Some(last) = ids.last() else { return Ok(part) };
+            from = Some(*last);
+            for id in ids {
+                let mut matches = vec![];
+                let dropped = self.matches_of(id, named, corrected_too, scope, &mut matches)?;
+                if given == most && !matches.is_empty() {
+                    part.more = true;
+                    return Ok(part);
+                }
+                part.history_dropped |= dropped;
+                given += usize::from(!matches.is_empty());
+                part.matches.extend(matches);
+            }
+        }
     }
 
     /// Everything within some steps, the nearest first. `steps: None` goes as far as the network does.

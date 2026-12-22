@@ -2,6 +2,7 @@
 
 use super::Failure;
 use crate::{
+    ask::{Network, Reader, Reading},
     capture::instances,
     datum::{vocabulary as v, Content, Id},
     store::Store,
@@ -10,6 +11,22 @@ use serde_json::{Map, Value};
 
 /// The longest text shown as the name of a datum.
 const LONGEST_NAME: usize = 80;
+
+/// What holds for the name of a datum, when it is one text (D56).
+fn name_of<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Option<String> {
+    // A name that cannot be read, such as at a point outside a story, leaves the datum to its own content.
+    let states = reader.field(id, v::NAME).ok()?;
+    states.iter().find_map(|state| match &state.reading {
+        Reading::Facts(facts) => match facts.as_slice() {
+            [one] => match one.fact.content() {
+                Some(Content::Text(name)) => Some(name.clone()),
+                _ => None,
+            },
+            _ => None,
+        },
+        _ => None,
+    })
+}
 
 pub struct Names<'s> {
     store: &'s dyn Store,
@@ -79,14 +96,20 @@ impl<'s> Names<'s> {
     }
 
     /// Adds the short texts of the datums an answer mentions, so a reader need not ask for each one.
-    pub fn with_names(&self, mut answer: Value) -> Result<Value, Failure> {
+    pub fn with_names<N: Network + ?Sized>(
+        &self,
+        mut answer: Value,
+        reader: Option<&Reader<'_, N>>,
+    ) -> Result<Value, Failure> {
         let mut mentioned = vec![];
         self.mentioned(&answer, &mut mentioned);
         mentioned.sort_unstable();
         mentioned.dedup();
         let mut names = Map::new();
         for id in mentioned {
-            if let Some(said) = self.said(id)?.filter(|said| said.chars().count() <= LONGEST_NAME) {
+            let named = reader.and_then(|reader| name_of(reader, id));
+            let said = named.map_or_else(|| self.said(id), |name| Ok(Some(name)))?;
+            if let Some(said) = said.filter(|said| said.chars().count() <= LONGEST_NAME) {
                 names.insert(self.text(id), said.into());
             }
         }

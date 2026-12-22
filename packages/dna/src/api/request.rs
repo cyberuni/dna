@@ -16,6 +16,8 @@ pub enum Request {
     /// Datums as they were captured.
     Get {
         ids: Vec<String>,
+        /// The instance to read names in.
+        instance: Option<String>,
     },
     /// What holds for a thing.
     State {
@@ -29,6 +31,7 @@ pub enum Request {
         /// Fields to give the state of, for each member.
         #[serde(default)]
         fields: Vec<String>,
+        part: Option<AskedPart>,
         #[serde(default)]
         asked: Asked,
     },
@@ -41,6 +44,7 @@ pub enum Request {
         connects: Vec<Connects>,
         #[serde(default)]
         corrected_too: bool,
+        part: Option<AskedPart>,
         #[serde(default)]
         asked: Asked,
     },
@@ -52,9 +56,16 @@ pub enum Request {
         #[serde(default)]
         asked: Asked,
     },
+    /// The newest changes first, or those before a point.
+    Recent {
+        before: Option<String>,
+        most: Option<usize>,
+        instance: Option<String>,
+    },
     Changes {
         after: Option<String>,
         most: Option<usize>,
+        instance: Option<String>,
     },
     Erase(AskedErase),
     Drop(AskedDrop),
@@ -72,6 +83,15 @@ impl Request {
 pub enum OneOrMany {
     One(String),
     Many(Vec<String>),
+}
+
+/// Which part of a long list to give. Without it, the whole list is given.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedPart {
+    /// `"first"`, `"last"`, or the `next` of the part before.
+    pub from: Option<String>,
+    pub most: Option<usize>,
 }
 
 /// The instance in use, and the settings of a question. What is left out has its default.

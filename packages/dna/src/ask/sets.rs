@@ -1,7 +1,7 @@
 //! The members of a set by list, and the datums a handle leads to.
 
-use super::{Network, Reader, Refusal};
-use crate::datum::{vocabulary as v, Content, Id};
+use super::{Network, Place, Reader, Refusal, Toward};
+use crate::datum::{vocabulary as v, Id};
 use std::{cmp::Ordering, collections::HashSet};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -14,6 +14,14 @@ pub struct Member {
 pub struct Members {
     pub scope: Option<Id>,
     pub members: Vec<Member>,
+}
+
+/// Some members, each with the place that the next part goes on from.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MembersPart {
+    pub scope: Option<Id>,
+    pub members: Vec<(Place, Member)>,
+    pub more: bool,
 }
 
 impl<N: Network + ?Sized> Reader<'_, N> {
@@ -38,35 +46,107 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             .collect()
     }
 
-    /// By position, lowest first. Those with no number for a position come last. Ties are in recorded order.
-    pub(super) fn in_order(&self, mut memberships: Vec<Id>) -> Result<Vec<Member>, Refusal> {
-        memberships.sort_unstable();
-        let mut placed = vec![];
-        for membership in memberships {
-            let datum = self.held(membership)?;
-            let position = match datum.content() {
-                Some(Content::Whole(number)) => Some(*number as f64),
-                Some(Content::Fraction(number)) if !number.is_nan() => Some(*number),
-                _ => None,
+    /// A part of the members of a set in one scope, beginning after a member that was given before.
+    pub fn members_part(
+        &self,
+        set: Id,
+        scope: Option<Id>,
+        after: Option<(Place, Id)>,
+        way: Toward,
+        most: usize,
+    ) -> Result<MembersPart, Refusal> {
+        self.named(set)?;
+        // The place where the last part ended may hold more members, so reading begins just before it.
+        let mut from = after.map(|(place, _)| place);
+        let mut waiting = match after {
+            Some((place, last)) if self.network.find(place.membership)?.is_some() => {
+                let here = self.members_at(set, place, scope, way)?;
+                let passed = here.iter().position(|(_, member)| member.datum == last);
+                here.into_iter().skip(passed.map_or(0, |passed| passed + 1)).collect()
+            }
+            _ => vec![],
+        };
+        let mut members = vec![];
+        loop {
+            for one in waiting.drain(..) {
+                if members.len() == most {
+                    return Ok(MembersPart {
+                        scope,
+                        members,
+                        more: true,
+                    });
+                }
+                members.push(one);
+            }
+            // One more than is missing shows whether there is more.
+            let places = self
+                .network
+                .placed(set, from, way, (most - members.len() + 1).max(16))?;
+            let Some(last) = places.last() else {
+                return Ok(MembersPart {
+                    scope,
+                    members,
+                    more: false,
+                });
             };
-            placed.extend(
-                datum
-                    .all(v::MEMBER)
-                    .map(|datum| (position, Member { datum, membership })),
-            );
+            from = Some(*last);
+            for place in &places {
+                waiting.extend(self.members_at(set, *place, scope, way)?);
+            }
         }
-        placed.sort_by(|(a, _), (b, _)| match (a, b) {
-            (Some(a), Some(b)) => a.partial_cmp(b).unwrap_or(Ordering::Equal),
-            (Some(_), None) => Ordering::Less,
-            (None, Some(_)) => Ordering::Greater,
-            (None, None) => Ordering::Equal,
-        });
-        let mut seen = HashSet::new();
-        Ok(placed
-            .into_iter()
-            .map(|(_, member)| member)
-            .filter(|member| seen.insert(member.datum))
-            .collect())
+    }
+
+    /// The members that one membership gives, without those that an earlier one gives already.
+    fn members_at(
+        &self,
+        set: Id,
+        place: Place,
+        scope: Option<Id>,
+        way: Toward,
+    ) -> Result<Vec<(Place, Member)>, Refusal> {
+        let membership = place.membership;
+        if !self.holds(membership, scope)? {
+            return Ok(vec![]);
+        }
+        let mut found: Vec<(Place, Member)> = vec![];
+        for datum in self.held(membership)?.all(v::MEMBER) {
+            let mut first = !found.iter().any(|(_, member)| member.datum == datum);
+            if first {
+                for other in self
+                    .network
+                    .together(&[(Some(v::MEMBER), datum), (Some(v::SET), set)])?
+                {
+                    if other != membership && self.holds(other, scope)? {
+                        first &= place.order(&Place::of(&*self.held(other)?)) == Ordering::Less;
+                    }
+                }
+            }
+            if first {
+                found.push((place, Member { datum, membership }));
+            }
+        }
+        if way == Toward::Start {
+            found.reverse();
+        }
+        Ok(found)
+    }
+
+    /// By position, lowest first. Those with no number for a position come last. Ties are in recorded order.
+    pub(super) fn in_order(&self, memberships: Vec<Id>) -> Result<Vec<Member>, Refusal> {
+        let mut places = vec![];
+        for membership in memberships {
+            places.push(Place::of(&*self.held(membership)?));
+        }
+        places.sort_by(Place::order);
+        let (mut seen, mut members) = (HashSet::new(), vec![]);
+        for Place { membership, .. } in places {
+            for datum in self.held(membership)?.all(v::MEMBER) {
+                if seen.insert(datum) {
+                    members.push(Member { datum, membership });
+                }
+            }
+        }
+        Ok(members)
     }
 
     /// Every datum that a handle, such as `cyberuni/dna#12`, leads to.

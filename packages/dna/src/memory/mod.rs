@@ -97,6 +97,19 @@ impl Store for Memory {
         Ok(changes)
     }
 
+    fn changes_before(&self, before: Option<Id>, most: usize) -> Result<Vec<Change>, Refusal> {
+        let mut changes = self.changes(BEGINNING, usize::MAX)?;
+        if let Some(before) = before {
+            if before != BEGINNING && !self.recordings.contains_key(&before) {
+                return Err(Refusal::NotHeld(before));
+            }
+            changes.retain(|change| change.point() < before);
+        }
+        changes.reverse();
+        changes.truncate(most);
+        Ok(changes)
+    }
+
     fn erase(&mut self, request: &Request, now: i64) -> Result<Erased, EraseRefusal> {
         let (erased, written) = plan_erasure(self, self.next(), now, request)?;
         self.empty(&erased.erased, Body::Erased);

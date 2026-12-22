@@ -146,3 +146,105 @@ fn each_refusal_has_its_own_cause() {
         "a misspelled setting is never ignored"
     );
 }
+
+#[test]
+fn a_long_thread_is_read_in_parts_from_its_end() {
+    let store = &mut Memory::default();
+    let me = ok(
+        store,
+        json!({ "do": "set-up", "name": "x", "by": "me", "voices": ["me"] }),
+    )["by"]
+        .clone();
+    let mut datums = vec![
+        json!({ "key": "thread" }),
+        json!({ "content": "launch", "connects": { "subject": "#thread", "field": "name" } }),
+    ];
+    for at in 0..7 {
+        datums.push(json!({ "key": format!("m{at}") }));
+        datums.push(
+            json!({ "content": format!("text {at}"), "connects": { "subject": format!("#m{at}"), "field": "text" } }),
+        );
+        datums.push(json!({ "content": at, "connects": { "member": format!("#m{at}"), "set": "#thread" } }));
+    }
+    let made = ok(store, json!({ "do": "capture", "by": me, "datums": datums }));
+    let thread = made["keys"]["thread"].clone();
+    let ask = |from: &str| {
+        json!({ "do": "members", "set": thread, "fields": ["text"],
+        "part": { "from": from, "most": 3 }, "asked": { "instance": "x" } })
+    };
+    let texts = |answer: &Value| -> Vec<String> {
+        let members = answer["sets"][0]["members"].as_array().unwrap().iter();
+        members
+            .map(|member| member["state"][0]["facts"][0]["content"].as_str().unwrap().into())
+            .collect()
+    };
+    let last = ok(store, ask("last"));
+    assert_eq!(texts(&last), ["text 6", "text 5", "text 4"]);
+    let next = last["sets"][0]["next"].as_str().unwrap().to_owned();
+    let middle = ok(store, ask(&next));
+    assert_eq!(texts(&middle), ["text 3", "text 2", "text 1"]);
+    let first = ok(store, ask(middle["sets"][0]["next"].as_str().unwrap()));
+    assert_eq!(
+        (texts(&first), &first["sets"][0]["more"]),
+        (vec!["text 0".into()], &json!(false))
+    );
+
+    // A part goes on only from its own question.
+    let mut other = ask(&next);
+    other["asked"]["voices"] = "every".into();
+    assert_eq!(ask_cause(store, other), "another-question");
+    let mut other = ask(&next);
+    other["set"] = me.clone();
+    assert_eq!(ask_cause(store, other), "another-question");
+    assert_eq!(ask_cause(store, ask("e...1.1.1")), "another-question");
+    assert_eq!(ask_cause(store, ask("rubbish")), "another-question");
+
+    let connecting = json!({ "do": "connecting", "connects": [{ "to": thread, "role": "set" }],
+        "part": { "from": "last", "most": 2 }, "asked": { "instance": "x" } });
+    let answer = ok(store, connecting);
+    assert_eq!(answer["answers"][0]["datums"].as_array().unwrap().len(), 2);
+    assert_eq!(answer["names"][thread.as_str().unwrap()], "launch", "a name is a fact");
+}
+
+fn ask_cause(store: &mut Memory, request: Value) -> String {
+    ask(store, request).unwrap_err()
+}
+
+#[test]
+fn the_newest_changes_come_first() {
+    let store = &mut Memory::default();
+    assert_eq!(
+        ok(store, json!({ "do": "recent" })),
+        json!({ "changes": [], "point": null, "more": false, "names": {} })
+    );
+    let me = ok(
+        store,
+        json!({ "do": "set-up", "name": "x", "by": "me", "voices": ["me"] }),
+    )["by"]
+        .clone();
+    for at in 0..3 {
+        ok(
+            store,
+            json!({ "do": "capture", "by": me, "datums": [{ "content": at }] }),
+        );
+    }
+    let said = |answer: &Value| -> Vec<Value> {
+        answer["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|change| change["datums"][0]["content"].clone())
+            .collect()
+    };
+    let newest = ok(store, json!({ "do": "recent", "most": 2 }));
+    assert_eq!(
+        (said(&newest), &newest["more"]),
+        (vec![json!(2), json!(1)], &json!(true))
+    );
+    let rest = ok(store, json!({ "do": "recent", "most": 2, "before": newest["point"] }));
+    assert_eq!((said(&rest)[0].clone(), &rest["more"]), (json!(0), &json!(false)));
+    assert_eq!(
+        ask(store, json!({ "do": "recent", "before": "memory/5" })),
+        Err("not-held".into())
+    );
+}

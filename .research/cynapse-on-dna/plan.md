@@ -26,10 +26,10 @@ specification answers it differently, and "open" means nobody has decided.
 | P2 | changed | DNA's identity is the reference. Handles are attached as aliases. |
 | P3 | open | One ID form for each store is still needed, now in DNA. |
 | P4 | settled | Rule 6: each fact has one home. |
-| P5 | open | A datum in DNA needs no end to write on. Who may read it is not decided. |
+| P5 | changed | A datum in DNA needs no end to write on. Reading it takes access to everything it connects. |
 | P6 | changed | Two roles on one datum replace a pair of inverse names. |
 | P7 | settled | Any reader attaches a type. |
-| P8 | open | The specification says one context, which an Asana task breaks. |
+| P8 | settled | A datum lives in at least one context. |
 | P9 | changed | DNA mints the identity. Finding it again from a file is open. |
 | P10 | open | Merging is settled. Noticing a duplicate is not. |
 | P11 | settled | A member of a member is not a member. |
@@ -53,10 +53,8 @@ hierarchy is a view, one type from the owner, and the rules for splitting and me
 has one home and no second end. That replaces kind 3 below: the neutral store is DNA, not a cynapse channel. For a
 connection kept in another store, the specification keeps "either end is enough", so the home does not decide and a
 missing end is not a fault. "Confirmed", "claimed" and "disputed" are not in the specification.
-One gap is left. When a removal reaches only one end, the other end still makes the connection present, and each new
-observation of that end says so again. A withdrawal names earlier datums only, so it does not cover the next
-observation. Recommendation: treat a new observation of an unchanged end as the same claim, so that one withdrawal
-holds until the end itself changes.
+One gap was found here and is closed (D43). A removal that reached only one end would have been undone by the next look at the
+other end. Seeing an unchanged end again is now the same claim, so one withdrawal holds until that end changes.
 
 Changes "a relation is recorded on both ends" and "either end is enough". Costly to undo.
 
@@ -202,10 +200,10 @@ a visible mark, or the copy has to go.
 
 ### P5 A relation's home goes where it may be written and read
 
-**Now:** open. A connection held in DNA needs no permission to write on either datum, so points 1, 3 and 4 matter only for
-an end written in another store. Point 2 still matters, and it moves: who may read a DNA datum that
-connects a private datum to a public one? The specification does not say. Recommendation: only a reader who may
-read everything it connects (framing ADR, Q3).
+**Now:** changed. A connection held in DNA needs no permission to write on either datum, so points 1, 3 and 4 matter only for
+an end written in another store. Point 2 becomes a rule about reading: a connection between a private datum and a public
+one is readable only by someone who may read both (the owner, 2026-12-22; framing ADR, Q3). An end written on the
+public datum would still reveal the private one, so point 2 also stands for writing.
 
 1. The asserter must be able to write there.
 2. When one datum is private and the other public, the home is on the private side.
@@ -249,9 +247,8 @@ In cynapse the home is the datum's channel: one record for each consumer.
 
 ### P8 A context is whatever the store controls access by
 
-**Now:** open, and it contradicts the specification, which says "a datum lives in one context". An Asana task can be in
-several projects. The specification stands until its owner changes it. Recommendation: change the sentence to
-"at least one", and decide P14's access rule with it.
+**Now:** settled (D43). The specification now says that a datum lives in at least one context, because an Asana task can be
+in several projects. Whether it is readable through any one of them, or only through all, is still open (P14).
 
 Drop "a datum lives in exactly one". An Asana task can sit in several projects (F9).
 
@@ -442,8 +439,8 @@ access away.
 **Now:** changed. An assertion is a datum and a retraction is a withdrawal, both in DNA. An assertion the
 withdrawal does not name still stands, so add wins, as below. Three things differ. A withdrawal can itself be withdrawn. It
 counts only for a reader who counts its author. And erasing removes content but not connections, so an erased
-withdrawal still withdraws, and nothing has to be typed `cynapse.*` to protect it. That last point removes the
-reason for the owner's answer to Q9, so Q9 goes back to the owner.
+withdrawal still withdraws, and nothing has to be typed `cynapse.*` to protect it. The owner agreed
+on 2026-12-22 that this replaces the earlier answer to Q9.
 The limit "visible on one machine until the hub exists" remains, because one local service owns the store (D32).
 
 Refines P1. Costly to undo once cynapse writes entries in this form.
@@ -534,7 +531,7 @@ field every member must have. Then type stays a separate concept.
 - **Moves to DNA:** the datum document, opening a subject and its move check, `compose`, relation entries, perceived types and
   roll-ups. "cynapse holds the relations no store can" no longer holds.
 - **Stays in cynapse:** threads, message types, addressing people and agents, and what to report to whom. It keeps no
-  credentials. Whether DNA does is open (framing ADR, Q2).
+  credentials, and DNA uses the access of the person running it (framing ADR, Q2).
 - **The accepted ADRs differ more than the table below says.** These are cynapse's to decide.
   - ADR-0003 makes an edit a new entry. In DNA an edit replaces the message's text, and the message keeps its identity (D21).
   - ADR-0010's two-ended relation still holds for other stores. For relations DNA holds, it gives way to one datum.
@@ -822,9 +819,9 @@ that maps onto DNA" is the accurate wording.
 - **Q2 and Q4** stay open and belong to DNA's connection to GitHub.
 - **Q3** is answered in part: the contract is in this repository, and DNA is now code as well as data (D9).
 - **Q6** is answered for membership (P11) and open for the algebra (P13).
-- **Q9** should be asked again. The owner answered it on 2026-12-14 to stop an erased retraction from bringing a relation back. In
-  the new model that cannot happen. The owner's answer also reads a relation as removed when its home channel is
-  deleted, and the specification says erasing removes nothing attached. Recommendation: follow the specification.
+- **Q9** is answered again. On 2026-12-14 the owner chose to protect relation entries from erasure, and to read a relation as
+  removed when its home channel is deleted. In the new model an erased removal cannot bring a relation back. On 2026-12-22 the
+  owner agreed that the specification wins: erasing something removes nothing attached to it.
 
 The original questions:
 

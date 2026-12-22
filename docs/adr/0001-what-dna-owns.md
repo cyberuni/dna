@@ -2,8 +2,8 @@
 
 ## Status
 
-Working position, adopted by the agent on 2026-12-22 (D41, D42). The owner was away and asked for decisions to be made.
-The owner has not read it.
+Working position, adopted by the agent on 2026-12-22 (D41, D42). The same day the owner accepted the recommendations on
+Q1 to Q5 below, from a summary of each. The owner has not read the full record.
 
 [`spec.md`](../../spec.md) and the [decision log](../../packages/dna/docs/decisions.md) win wherever this
 record disagrees with them. Decisions are cited as "D31".
@@ -59,27 +59,23 @@ If only one of them needs it, it belongs to the application.
 - It does not close the network. A schema guides, and a datum it never mentioned can still be attached.
 - It does not have a separate kind of record for relations, messages, caches or logs. All of them are datums.
 
-### Left open
+### Questions the owner answered
 
-Neither the specification nor the decision log settles these. Each has a recommendation.
+The specification and the decision log did not settle these. On 2026-12-22 the owner was given a one-line summary of each
+question with its recommendation, and answered "yes to all your recommendations". The details are the agent's.
 
-- **Q1. Does DNA refresh observations itself?** The owner asked for a self-healing repair worker on 2026-12-16. The draft
-  requirements recommend that DNA only reports staleness for now. *Recommendation:* DNA owns the refresh, as a
-  capability of its own that is built after reading works. It needs a scheduled full pass as well as events, because the
-  webhooks of GitHub, Asana and Linear lose events (dna-as-system F6). It never settles a disagreement.
-- **Q2. Who holds the credentials for other stores?** Refreshing and writing back (D10, tentative) both need them, and
-  cynapse holds none by design. *Recommendation:* use the access the person running DNA already has, such as `gh`'s login,
-  and store no token in DNA.
-- **Q3. Who may read a connection between a private datum and a public one?** The specification says a context is about who may
-  read, and doesn't say how DNA applies that to a datum it holds. *Recommendation:* a datum in DNA is readable
-  only by someone who may read everything it connects.
-- **Q4. Where do computed associations fit,** such as "these two look related"? *Recommendation:* a program that
-  proposes one is a voice, and its proposal is a kept answer. It counts only for a reader who counts that voice. No new
-  concept is needed.
-- **Q5. Is DNA shared between machines?** One local service owns the file (D32), and that store assigns author time. Two stores
-  that later merge would each have their own order. The draft requirements recommend that the meta-store be the same everywhere, and the
-  current design does not provide that yet. *Recommendation:* say plainly that a store is one machine's for now, and design
-  sharing before anyone relies on two stores.
+- **Q1. Does DNA refresh observations itself?** Yes, as a capability of its own that is built after reading works. Until
+  then DNA reports staleness. It needs a scheduled full pass as well as events, because the webhooks of GitHub, Asana and
+  Linear lose events (dna-as-system F6). It never settles a disagreement.
+- **Q2. Who holds the credentials for other stores?** DNA uses the access the person running it already has, such as `gh`'s
+  login, and stores no token.
+- **Q3. Who may read a connection between a private datum and a public one?** Only someone who may read both, and in
+  general everything the datum connects.
+- **Q4. Where do computed associations fit,** such as "these two look related"? A program that proposes one is a
+  voice, and its proposal is a kept answer. It counts only for a reader who counts that voice.
+- **Q5. Is DNA shared between machines?** Not for now. A store is one machine's, because one local service owns the file (D32)
+  and that store assigns author time. Sharing is designed before anyone relies on two stores. The draft requirements (Q13)
+  still recommend that the meta-store be the same everywhere, and need to follow this answer.
 
 ## Considered options
 
@@ -100,7 +96,7 @@ Neither the specification nor the decision log settles these. Each has a recomme
   (D21). Those are cynapse's to decide. The [revised plan](../../.research/cynapse-on-dna/plan.md) lists them.
 - Applications depend on a running local service. It must start itself (D32).
 - DNA can report only what it saw. A change made and undone in GitHub between two observations is lost.
-- If the owner accepts this record, the decision log needs an entry for it.
+- The decision log records this as D42.
 
 ## Related
 

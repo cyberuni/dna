@@ -110,6 +110,9 @@ things, one person who recorded everything, and one field used by 1.3 million fa
   steps took about 4 times as long.
 - **Through the service and the TypeScript client,** a question at this size took 0.6 to 2 ms at the median, and at most 8.5 ms at p99. The site's page on
   speed has the figures, measured again on 2026-12-22.
+- **As a store grows** from 2 to 30 million datums (2.1 GB), the median of a thing with 100 facts went from 0.7 to 1.2 ms, a thread of 100
+  messages from 1.4 to 1.9, and three steps from 9.5 to 12.3. The most popular thing took 0.9 s at 30 million, and over 15 s
+  from the disk. Loading 30 million took 251 s, so large batches slow down too: 120,000 a second on average.
 - **Captures:** at this size, 300 a second for 60 seconds were all confirmed in time (R4), from 32 agent endpoints through the service (p50 3.4 ms, p99 8.7 ms), and
   straight to the store with 1, 8 or 32 in each flush. With nothing to wait for, the store
   confirmed 537, 3,525 and 9,664 a second.

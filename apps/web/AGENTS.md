@@ -44,6 +44,7 @@ Every figure is drawn from data, by one of these components.
 | `ViewTree.astro` | The tree a reader gets by starting from one datum of a graph |
 | `DatumCard.astro` | The parts of one datum |
 | `Deck.astro`, `Slide.astro` | A slide deck inside a page |
+| `LineChart.astro`, `RangeChart.astro`, `BarChart.astro` | Measurements, with their numbers as a table |
 
 The graphs are defined once in `src/lib/examples.ts` and imported by each page that shows them. To add
 a figure, add a graph there, add it to the `graphs` record, and run the tests.
@@ -52,6 +53,8 @@ canvas, so coordinates can be placed by hand.
 
 Logic lives in `src/lib/<name>.ts` as a pure module with its own tests. A `.astro` component only
 renders. A page that embeds a component must be `.mdx`.
+
+The measurements are in `src/lib/performance.ts`, each with how it was made. Never draw a number that was not measured.
 
 ## The icon
 

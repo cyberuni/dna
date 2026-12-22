@@ -1,0 +1,163 @@
+---
+/** Lines over the same positions, such as the time of several questions at each size of a store. Three lines at most. */
+import { cleanTop, figure, type Series, ticks } from '../lib/chart'
+import ChartFrame from './ChartFrame.astro'
+
+interface Props {
+	title: string
+	subtitle: string
+	/** What the horizontal axis shows. */
+	across: string
+	/** Where each position lies, from 0 to 1. */
+	places: number[]
+	/** The name of each position. */
+	names: string[]
+	unit: string
+	series: Series[]
+}
+
+const { title, subtitle, across, places, names, unit, series } = Astro.props
+if (series.length > 3) throw new Error('more than three lines cannot be told apart')
+
+const [WIDTH, HEIGHT] = [680, 260]
+const [LEFT, RIGHT, TOP, BOTTOM] = [44, 170, 12, 44]
+const top = cleanTop(Math.max(...series.flatMap((one) => one.values)))
+const x = (at: number) => LEFT + places[at] * (WIDTH - LEFT - RIGHT)
+const y = (value: number) => HEIGHT - BOTTOM - (value / top) * (HEIGHT - TOP - BOTTOM)
+const last = places.length - 1
+
+/* Labels at the ends of lines that lie close together are set apart, and a thin line leads to each. */
+const ends = series
+	.map((one, at) => ({ name: one.name, at, from: y(one.values[last]), to: y(one.values[last]) }))
+	.sort((a, b) => a.from - b.from)
+ends.forEach((end, at) => {
+	if (at > 0) end.to = Math.max(end.to, ends[at - 1].to + 18)
+})
+const over = Math.max(0, ends[ends.length - 1].to - (HEIGHT - BOTTOM))
+for (const end of ends) end.to -= over
+const half = (at: number) => [
+	at === 0 ? x(0) - 20 : (x(at - 1) + x(at)) / 2,
+	at === last ? x(last) + 12 : (x(at) + x(at + 1)) / 2,
+]
+---
+
+<ChartFrame
+	{title}
+	{subtitle}
+	columns={[across, ...series.map((one) => `${one.name} (${unit})`)]}
+	rows={names.map((name, at) => [name, ...series.map((one) => figure(one.values[at]))])}
+>
+	<ul class="legend" slot="legend">
+		{series.map((one, at) => <li><i class={`key s${at + 1}`} />{one.name}</li>)}
+	</ul>
+	<div class="scroll">
+		<svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="group" aria-label={`${title}. ${subtitle}`}>
+			{ticks(top).map((tick) => (
+				<g>
+					<line class={tick === 0 ? 'axis' : 'grid'} x1={LEFT} x2={WIDTH - RIGHT + 12} y1={y(tick)} y2={y(tick)} />
+					<text class="tick" x={LEFT - 8} y={y(tick)} text-anchor="end" dominant-baseline="middle">{figure(tick)}</text>
+				</g>
+			))}
+			{names.map((name, at) => (
+				<text class="tick" x={x(at)} y={HEIGHT - BOTTOM + 18} text-anchor="middle">{name}</text>
+			))}
+			<text x={LEFT + (WIDTH - LEFT - RIGHT) / 2} y={HEIGHT - 6} text-anchor="middle">{across}</text>
+			{series.map((one, at) => (
+				<g class={`s${at + 1}`}>
+					<polyline points={one.values.map((value, to) => `${x(to)},${y(value)}`).join(' ')} />
+					{one.values.map((value, to) => <circle cx={x(to)} cy={y(value)} r="4.5" />)}
+				</g>
+			))}
+			{ends.map((end) => (
+				<g>
+					<line class="axis" x1={x(last) + 8} x2={x(last) + 20} y1={end.from} y2={end.to} />
+					<text x={x(last) + 24} y={end.to} dominant-baseline="middle">{end.name}</text>
+				</g>
+			))}
+			{names.map((name, at) => (
+				<g class="column" tabindex="0" role="img"
+					aria-label={`${name}: ${series.map((one) => `${one.name} ${figure(one.values[at])} ${unit}`).join(', ')}`}
+					data-tip={[name, ...series.map((one) => `${figure(one.values[at])} ${unit}  ${one.name}`)].join('\n')}
+				>
+					<line class="cross" x1={x(at)} x2={x(at)} y1={TOP} y2={HEIGHT - BOTTOM} />
+					<rect x={half(at)[0]} y={TOP} width={half(at)[1] - half(at)[0]} height={HEIGHT - TOP - BOTTOM} />
+				</g>
+			))}
+		</svg>
+	</div>
+</ChartFrame>
+
+<style>
+	svg {
+		display: block;
+		width: 100%;
+		min-width: 34rem;
+	}
+
+	text {
+		fill: var(--chart-ink-2);
+		font-size: 12px;
+	}
+
+	.tick {
+		font-variant-numeric: tabular-nums;
+	}
+
+	.grid {
+		stroke: var(--chart-grid);
+	}
+
+	.axis {
+		stroke: var(--chart-axis);
+	}
+
+	.s1 { --series: var(--chart-1); }
+	.s2 { --series: var(--chart-2); }
+	.s3 { --series: var(--chart-3); }
+
+	polyline {
+		fill: none;
+		stroke: var(--series);
+		stroke-width: 2;
+		stroke-linejoin: round;
+		stroke-linecap: round;
+	}
+
+	circle {
+		fill: var(--series);
+		stroke: var(--chart-surface);
+		stroke-width: 2;
+	}
+
+	.column rect {
+		fill: transparent;
+	}
+
+	.cross {
+		stroke: var(--chart-ink-2);
+		opacity: 0;
+	}
+
+	.column:hover .cross,
+	.column:focus .cross {
+		opacity: 1;
+	}
+
+	.legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 1rem;
+		margin: 0 0 0.5rem;
+		padding: 0;
+		list-style: none;
+	}
+
+	.key {
+		display: inline-block;
+		width: 14px;
+		height: 2px;
+		margin-inline-end: 0.4rem;
+		background: var(--series);
+		vertical-align: middle;
+	}
+</style>

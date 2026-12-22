@@ -1,0 +1,188 @@
+---
+/** For each row, from the typical time to the slow one. Each step on the axis is ten times the one before. */
+import { decades, figure, onLog, type Range } from '../lib/chart'
+import ChartFrame from './ChartFrame.astro'
+
+interface Props {
+	title: string
+	subtitle: string
+	unit: string
+	rows: Range[]
+	goal: number
+}
+
+const { title, subtitle, unit, rows, goal } = Astro.props
+const marks = decades(Math.min(...rows.map((row) => row.typical)), Math.max(goal, ...rows.map((row) => row.slow)))
+const at = (value: number) => `${(100 * onLog(value, marks[0], marks[marks.length - 1])).toFixed(2)}%`
+const goalText = `Goal: ${figure(goal)} ${unit}`
+---
+
+<ChartFrame
+	{title}
+	{subtitle}
+	columns={['Question', `Half within (${unit})`, `99 of 100 within (${unit})`]}
+	rows={[...rows.map((row) => [row.name, figure(row.typical), figure(row.slow)]), ['Goal', '', figure(goal)]]}
+>
+	<ul class="legend" slot="legend">
+		<li><i class="dot typical"></i>Half of the questions within</li>
+		<li><i class="dot slow"></i>99 of 100 within</li>
+	</ul>
+	<div class="rows">
+		<div class="lines" aria-hidden="true">
+			{marks.map((mark) => <i style={`left:${at(mark)}`} />)}
+			<i class="goal" style={`left:${at(goal)}`}><span>{goalText}</span></i>
+		</div>
+		{rows.map((row) => (
+			<div class="row">
+				<span class="name">{row.name}</span>
+				<div class="track">
+					<div class="range" tabindex="0" role="img"
+						style={`left:${at(row.typical)};right:calc(100% - ${at(row.slow)})`}
+						aria-label={`${row.name}: half within ${figure(row.typical)} ${unit}, 99 of 100 within ${figure(row.slow)} ${unit}`}
+						data-tip={`${figure(row.typical)} to ${figure(row.slow)} ${unit}\n${row.name}\nHalf within ${figure(row.typical)}, 99 of 100 within ${figure(row.slow)}`}
+					>
+						<i class="dot typical"></i><i class="dot slow"></i>
+					</div>
+				</div>
+			</div>
+		))}
+		<div class="row axis" aria-hidden="true">
+			<span class="name"></span>
+			<div class="track">{marks.map((mark) => <span style={`left:${at(mark)}`}>{figure(mark)}</span>)}</div>
+		</div>
+	</div>
+</ChartFrame>
+
+<style>
+	.rows {
+		--names: 15rem;
+		position: relative;
+		padding-top: 1.4rem;
+	}
+
+	.row {
+		display: grid;
+		grid-template-columns: var(--names) 1fr;
+		align-items: center;
+		min-height: 2.75rem;
+	}
+
+	.name {
+		padding-inline-end: 1rem;
+		color: var(--chart-ink);
+	}
+
+	.track {
+		position: relative;
+		height: 100%;
+		margin-inline-end: 1.25rem;
+	}
+
+	.lines {
+		position: absolute;
+		inset: 1.4rem 1.25rem 2.4rem var(--names);
+	}
+
+	.lines i {
+		position: absolute;
+		inset-block: 0;
+		width: 1px;
+		background: var(--chart-grid);
+	}
+
+	.lines .goal {
+		width: 0;
+		border-inline-start: 1.5px dashed var(--chart-ink-2);
+		background: none;
+	}
+
+	.goal span {
+		position: absolute;
+		bottom: 100%;
+		left: 50%;
+		transform: translateX(-50%);
+		font-style: normal;
+		white-space: nowrap;
+	}
+
+	.range {
+		position: absolute;
+		top: 50%;
+		height: 24px;
+		min-width: 1px;
+		transform: translateY(-50%);
+	}
+
+	/* The part that hears the pointer is larger than the marks. */
+	.range::after {
+		position: absolute;
+		inset: 0 -12px;
+		content: '';
+	}
+
+	.range::before {
+		position: absolute;
+		inset: 11px 0;
+		background: var(--chart-1);
+		content: '';
+		opacity: 0.45;
+	}
+
+	.dot {
+		display: inline-block;
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
+		background: var(--chart-1);
+	}
+
+	.dot.slow {
+		border: 2px solid var(--chart-1);
+		background: var(--chart-surface);
+	}
+
+	.range .dot {
+		position: absolute;
+		top: 7px;
+		transform: translateX(-50%);
+	}
+
+	.range .typical { left: 0; }
+	.range .slow { left: 100%; }
+
+	.range:hover::before,
+	.range:focus::before {
+		opacity: 1;
+	}
+
+	.axis .track {
+		height: 1.2rem;
+	}
+
+	.axis .track span {
+		position: absolute;
+		transform: translateX(-50%);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 1rem;
+		margin: 0 0 0.5rem;
+		padding: 0;
+		list-style: none;
+	}
+
+	.legend .dot {
+		margin-inline-end: 0.4rem;
+		vertical-align: -1px;
+	}
+
+	@media (max-width: 40rem) {
+		.rows { --names: 0rem; }
+		.row { grid-template-columns: 1fr; padding-top: 0.4rem; }
+		.name { position: relative; justify-self: start; padding: 0 0.25rem 0 0; background: var(--chart-surface); }
+		.track { height: 1.6rem; margin-inline: 0 1.25rem; }
+	}
+</style>

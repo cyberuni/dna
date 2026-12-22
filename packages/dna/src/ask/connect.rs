@@ -2,7 +2,7 @@
 
 use super::{Network, Reader, Refusal};
 use crate::datum::{vocabulary as v, Id, Link};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Match {
@@ -75,7 +75,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let Some(((role, to), others)) = named.split_first() else {
             return Ok(found);
         };
-        for (role, id) in self.network.attached(*to, *role)? {
+        for id in self.network.together(named)? {
             if !self.counted(id)? {
                 continue;
             }
@@ -98,11 +98,14 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 found.history_dropped = true;
                 continue;
             }
-            found.matches.push(Match {
+            // It may connect the first of them in more than one role. Each is a match.
+            let fits = |link: &&Link| link.to == *to && role.is_none_or(|role| role == link.role);
+            let roles: BTreeSet<Id> = datum.links.iter().filter(fits).map(|link| link.role).collect();
+            found.matches.extend(roles.into_iter().map(|role| Match {
                 datum: id,
-                roles: [vec![role], others].concat(),
+                roles: [vec![role], others.clone()].concat(),
                 corrected,
-            });
+            }));
         }
         Ok(found)
     }
@@ -198,11 +201,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 }
                 Way::Field(field) => {
                     for (here, there) in [(v::SUBJECT, v::VALUE), (v::VALUE, v::SUBJECT)] {
-                        for fact in self.attached(id, here)? {
-                            let datum = self.held(fact)?;
-                            if datum.one(v::FIELD) == Some(*field) {
-                                found.extend(datum.all(there).map(|to| (Some(fact), to)));
-                            }
+                        for fact in self.facts(id, here, *field)? {
+                            found.extend(self.held(fact)?.all(there).map(|to| (Some(fact), to)));
                         }
                     }
                 }

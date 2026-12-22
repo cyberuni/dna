@@ -61,6 +61,12 @@ enum Step {
         by: usize,
         who: usize,
     },
+    /// A datum that names two fields and two things. Nothing forbids it.
+    Several {
+        by: usize,
+        things: (usize, usize),
+        fields: (usize, usize),
+    },
     Erase {
         by: usize,
         what: usize,
@@ -81,6 +87,8 @@ fn step() -> impl Strategy<Value = Step> {
         2 => (0..3usize, 0..4usize, 0..4usize, prop::option::of(0..5i64)).prop_map(|(by, thing, set, at)| Step::Join { by, thing, set, at }),
         1 => (0..3usize, 0..4usize, 0..4usize).prop_map(|(by, one, other)| Step::Merge { by, one, other }),
         1 => (0..3usize, 0..3usize).prop_map(|(by, who)| Step::Voice { by, who }),
+        1 => (0..3usize, (0..4usize, 0..4usize), (0..4usize, 0..4usize))
+            .prop_map(|(by, things, fields)| Step::Several { by, things, fields }),
         1 => (0..3usize, n).prop_map(|(by, what)| Step::Erase { by, what }),
         4 => Just(Step::Drop),
     ]
@@ -237,6 +245,13 @@ fn act(step: &Step, cast: &Cast, store: &Memory, facts: &[Id], all: &[Id]) -> Ac
                 .link(v::DUPLICATE, cast.things[*one])
                 .link(v::OF, cast.things[*other]),
         ),
+        Step::Several { by, things, fields } => capture(
+            *by,
+            NewDatum::fact(cast.things[things.0], cast.fields[fields.0])
+                .link(v::FIELD, cast.fields[fields.1])
+                .link(v::SUBJECT, cast.things[things.1])
+                .link(v::VALUE, cast.things[things.0]),
+        ),
         Step::Voice { by, who } => capture(
             *by,
             NewDatum::new()
@@ -286,13 +301,40 @@ fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
                     answers.push(format!("{:?}", reader.state(*thing)));
                     answers.push(format!("{:?}", reader.members(*thing)));
                     answers.push(format!("{:?}", reader.connecting(&[(None, *thing)], true)));
-                    let ways = [Way::Pair(v::MEMBER, v::SET), Way::Role(v::SUBJECT)];
+                    let both = [(None, *thing), (Some(v::FIELD), cast.fields[0])];
+                    answers.push(format!("{:?}", reader.connecting(&both, true)));
+                    let ways = [
+                        Way::Pair(v::MEMBER, v::SET),
+                        Way::Role(v::SUBJECT),
+                        Way::Field(cast.fields[1]),
+                    ];
                     answers.push(format!("{:?}", reader.follow(*thing, &ways, Some(3), 20)));
                 }
             }
         }
     }
     answers
+}
+
+/// What an adapter finds in its own way must be what a plain scan finds.
+fn found(store: &dyn Store, cast: &Cast, all: &[Id]) -> Vec<String> {
+    let mut found = vec![];
+    for id in all.iter().chain(&cast.things).chain(&cast.fields).chain(&cast.people) {
+        found.push(format!("{:?} {:?}", store.roles(*id), store.together(&[(None, *id)])));
+    }
+    let mut named: Vec<(Option<Id>, Id)> = vec![(None, cast.people[0]), (Some(v::BY), cast.people[1])];
+    for (thing, field) in cast.things.iter().zip(&cast.fields) {
+        named.extend([(None, *thing), (Some(v::SUBJECT), *thing), (Some(v::VALUE), *thing)]);
+        named.extend([(None, *field), (Some(v::FIELD), *field)]);
+    }
+    named.extend(all.iter().take(3).map(|id| (Some(v::RECORDED), *id)));
+    for one in &named {
+        for other in &named {
+            found.push(format!("{:?}", store.together(&[*one, *other])));
+            found.push(format!("{:?}", store.together(&[*one, named[3], *other])));
+        }
+    }
+    found
 }
 
 fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
@@ -358,6 +400,7 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
         );
     }
     prop_assert_eq!(&answers(&file, &cast, &points), &told);
+    prop_assert_eq!(found(&file, &cast, &all), found(&memory, &cast, &all));
     prop_assert_eq!(file.changes(BEGINNING, 9999), memory.changes(BEGINNING, 9999));
     drop(file);
     let file = Sqlite::open(path).unwrap();
@@ -379,6 +422,34 @@ proptest! {
     fn both_stores_give_every_answer_alike(steps in prop::collection::vec(step(), 1..40)) {
         let folder = tempfile::tempdir().unwrap();
         both(&steps, &folder.path().join("dna.db"))?;
+    }
+}
+
+#[test]
+fn a_thing_with_many_facts_is_found_alike() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut memory = Memory::default();
+    let mut file = Sqlite::open(&folder.path().join("dna.db")).unwrap();
+    let cast = set_up(&mut memory);
+    set_up(&mut file);
+    let facts = (0..700).map(|at: usize| {
+        let fact = NewDatum::fact(cast.things[at % 8 / 5], cast.fields[at % 3]).with(at as i64);
+        fact.link(v::VALUE, cast.things[2 + at % 2])
+    });
+    let capture = Capture {
+        datums: facts.collect(),
+        by: Some(cast.people[0].into()),
+        ..Default::default()
+    };
+    let written = memory.capture(&capture, NOW).unwrap();
+    assert_eq!(file.capture(&capture, NOW).as_ref(), Ok(&written));
+    let some = &written.ids()[..5];
+    assert_eq!(found(&file, &cast, some), found(&memory, &cast, some));
+    for thing in &cast.things[..2] {
+        for field in &cast.fields[..3] {
+            let named = [(Some(v::SUBJECT), *thing), (Some(v::FIELD), *field)];
+            assert!(file.together(&named).unwrap().len() > 50);
+        }
     }
 }
 

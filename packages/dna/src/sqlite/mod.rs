@@ -10,7 +10,7 @@ use crate::{
     forget::{plan_drop, plan_erasure, DropRefusal, Dropped, EraseRefusal, Erased, Erasure, Request},
     store::Store,
 };
-use rusqlite::{ffi::ErrorCode, params, Connection, OpenFlags, OptionalExtension, Row};
+use rusqlite::{ffi::ErrorCode, params, params_from_iter, Connection, OpenFlags, OptionalExtension, Row};
 use std::{fs::File, io::Read, path::Path, time::Duration};
 
 /// The form of the file. A store written in a later form is refused and left alone (R10).
@@ -18,11 +18,16 @@ const FORM: i64 = 1;
 
 const TABLES: &str = "
 create table datum (id integer primary key, kind integer not null, content, links blob not null);
-create table attached (target integer, role integer, datum integer, primary key (target, role, datum)) without rowid;
+create table attached (target integer, role integer, field integer, datum integer, primary key (target, role, field, datum)) without rowid;
 create table recording (id integer primary key, first integer not null, at integer not null unique, by integer not null, source integer, why integer);
 create table handle (text text, datum integer, primary key (text, datum)) without rowid;
 create table erasing (datum integer primary key);
 ";
+
+/// `attached.field` is the field that the pointing datum names, so one field of a thing with many facts is found at
+/// once. A datum that names several is looked at itself.
+const NO_FIELD: i64 = 0;
+const SEVERAL_FIELDS: i64 = -1;
 
 const HELD_EMPTY: i64 = 0;
 const TEXT: i64 = 1;
@@ -122,10 +127,16 @@ impl Sqlite {
         let mut keep = self.file.prepare_cached("insert into datum values (?, ?, ?, ?)")?;
         let mut attach = self
             .file
-            .prepare_cached("insert or ignore into attached values (?, ?, ?)")?;
+            .prepare_cached("insert or ignore into attached values (?, ?, ?, ?)")?;
         for datum in &written.datums {
+            let mut fields = datum.all(v::FIELD);
+            let field = match (fields.next(), fields.next()) {
+                (None, _) => NO_FIELD,
+                (Some(field), None) => field.0 as i64,
+                _ => SEVERAL_FIELDS,
+            };
             for link in datum.links.iter().filter(|link| link.role != v::RECORDED) {
-                attach.execute(params![link.to.0 as i64, link.role.0 as i64, datum.id.0 as i64])?;
+                attach.execute(params![link.to.0 as i64, link.role.0 as i64, field, datum.id.0 as i64])?;
             }
             // The recording is kept in its own table, and read back as the datum it is.
             if datum.id == *id {
@@ -202,6 +213,28 @@ impl Sqlite {
         Ok(found.collect::<Result<_, _>>()?)
     }
 
+    /// The shortest of some lists. Each is counted only a little further than the shortest one is long.
+    fn fewest<'e>(&self, entries: &'e [Entries]) -> Result<Option<&'e Entries>, Refusal> {
+        if entries.len() < 2 {
+            return Ok(entries.first());
+        }
+        let mut most = 100;
+        loop {
+            for one in entries {
+                let (sql, mut values) = one.select("1");
+                values.push(most);
+                let mut count = self
+                    .file
+                    .prepare_cached(&format!("select count(*) from ({sql} limit ?)"))?;
+                let count: i64 = count.query_row(params_from_iter(values), |row| row.get(0))?;
+                if count < most {
+                    return Ok(Some(one));
+                }
+            }
+            most *= 10;
+        }
+    }
+
     fn capture_each(&self, captures: &[Capture], now: i64) -> Result<Vec<Result<Written, CaptureRefusal>>, Refusal> {
         self.change(|| {
             let mut results = Vec::with_capacity(captures.len());
@@ -214,6 +247,30 @@ impl Sqlite {
             }
             Ok(results)
         })
+    }
+}
+
+/// The entries of `attached` for one datum: all of them, or those in one role, or those in one role and one field.
+struct Entries {
+    to: Id,
+    role: Option<Id>,
+    field: Option<Id>,
+}
+
+impl Entries {
+    /// The columns are named one after another as the index has them, so only the entries wanted are read.
+    fn select(&self, what: &str) -> (String, Vec<i64>) {
+        let mut sql = format!("select {what} from attached where target = ?");
+        let mut values = vec![self.to.0 as i64];
+        if let Some(role) = self.role {
+            sql += " and role = ?";
+            values.push(role.0 as i64);
+            if let Some(field) = self.field {
+                sql += " and field in (?, ?)";
+                values.extend([field.0 as i64, SEVERAL_FIELDS]);
+            }
+        }
+        (sql, values)
     }
 }
 
@@ -302,6 +359,66 @@ impl Network for Sqlite {
         }
         found.sort_unstable_by_key(|(role, id)| (*id, *role));
         Ok(found)
+    }
+
+    /// Goes from one role to the next in the index, so a datum that millions connect takes no longer.
+    fn roles(&self, to: Id) -> Result<Vec<Id>, Refusal> {
+        let mut next = self
+            .file
+            .prepare_cached("select role from attached where target = ? and role > ? order by role limit 1")?;
+        let mut roles: Vec<Id> = vec![];
+        loop {
+            let after = roles.last().map_or(0, |role| role.0 as i64);
+            match next.query_row([to.0 as i64, after], |row| number(row, 0)).optional()? {
+                Some(role) => roles.push(role),
+                None => return Ok(roles),
+            }
+        }
+    }
+
+    fn together(&self, named: &[(Option<Id>, Id)]) -> Result<Vec<Id>, Refusal> {
+        let field = named
+            .iter()
+            .find(|(role, _)| *role == Some(v::FIELD))
+            .map(|(_, to)| *to);
+        let entries: Vec<Entries> = named
+            .iter()
+            .map(|(role, to)| Entries {
+                to: *to,
+                role: *role,
+                field: field.filter(|_| *role != Some(v::FIELD) && *role != Some(v::RECORDED)),
+            })
+            .collect();
+        let narrow = |entries: &&Entries| entries.role.is_some() && entries.field.is_some();
+        let first = match entries.iter().find(narrow) {
+            Some(first) if entries.len() == 2 => first,
+            _ => match self.fewest(&entries)? {
+                Some(first) => first,
+                None => return Ok(vec![]),
+            },
+        };
+        // Each with whether the index already shows that it connects them all.
+        let mut found: Vec<(Id, bool)> = if narrow(&first) {
+            let (sql, values) = first.select(&format!("datum, field <> {SEVERAL_FIELDS}"));
+            let mut find = self.file.prepare_cached(&sql)?;
+            let found = find.query_map(params_from_iter(values), |row| {
+                Ok((number(row, 0)?, row.get::<_, bool>(1)? && named.len() == 2))
+            })?;
+            found.collect::<Result<_, _>>()?
+        } else {
+            let found = self.attached(first.to, first.role)?;
+            found.into_iter().map(|(_, id)| (id, named.len() == 1)).collect()
+        };
+        found.sort_unstable();
+        found.dedup();
+        let mut fitting = Vec::with_capacity(found.len());
+        for (id, shown) in found {
+            let fits = |datum: Datum| named.iter().all(|(role, to)| datum.connects(*role, *to));
+            if shown || self.find(id)?.is_some_and(fits) {
+                fitting.push(id);
+            }
+        }
+        Ok(fitting)
     }
 
     fn recording(&self, id: Id) -> Result<Option<Recording>, Refusal> {

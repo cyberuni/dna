@@ -12,7 +12,9 @@ Which general database or embedded engine should DNA sit on, scored against S1 t
 
 **Build DNA on SQLite, version 3.51.3 or later, pinned by DNA.** It is the only candidate that passed every hard requirement, has full-text search and recursive queries built in, and was shown here to erase content fully. No engine studied gives DNA's model ready-made. On all of them, datums, roles and time are tables and queries that DNA writes (F1, F2).
 
-**Write it in TypeScript with better-sqlite3.** This is a judgement, not a measured result: nothing measured here needs Rust. The model is still changing, and a SQLite file can be read from either language, so a later move to Rust would replace code and not data. Rust wins clearly on shipping one file with no Node (F9).
+**Write it in Rust with rusqlite.** On 2026-12-22 the owner answered the question that this research left open: DNA must run on machines without Node (D38 in the [decision log](../../packages/dna/docs/decisions.md)). Rust wins clearly on that, because it ships one file (F9). Speed did not decide it.
+
+This replaces the first verdict of the same day, TypeScript with better-sqlite3. That was a judgement that a changing model is cheaper to change in TypeScript, and it said to choose Rust if users without Node matter. DNA is now built in Rust, with SQLite 3.55.0 compiled in. Programs in TypeScript use it through its service and a small client.
 
 Five rules come with the choice:
 
@@ -174,13 +176,13 @@ None of this was tested. Ready-made SQLite sync tools need a vendor's cloud or a
 
 Evidence: [E001](evidence.md#claim-e001), [E008](evidence.md#claim-e008), [E022](evidence.md#claim-e022). Do not use `node:sqlite` for the product yet. Its SQLite version follows the user's Node, and some Node 24 releases carry the corrupting bug ([E020](evidence.md#claim-e020)).
 
-Choose Rust now if users without Node matter, or if one downloaded binary is a requirement of the first release.
+Users without Node matter to the owner, so the choice is Rust (D38). What it costs: npm needs one package per platform, and changing the model may be slower.
 
 ## Confidence
 
 - **High:** the screening of single-process engines, SQLite's erasure steps, the PostgreSQL feed trap, and the SQLite version floor.
 - **Medium:** SQLite as the choice. Speed and process tests passed, but in memory, on Linux only, and for seconds, not days.
-- **Medium to low:** TypeScript over Rust. It rests on a judgement about how fast the model will change.
+- **High:** Rust over TypeScript, now that running without Node is a requirement. On speed of change alone, TypeScript is still the judgement.
 
 ## Strongest support
 
@@ -211,4 +213,5 @@ Choose Rust now if users without Node matter, or if one downloaded binary is a r
 - Turso Database reaches 1.0 with multi-process access that is not experimental.
 - Node 27 becomes the long-term release, which makes `node:sqlite` worth another look.
 - A cause is found for the corruption reports on SQLite 3.53 and later.
-- DNA must be shared across machines, or must ship as one file.
+- DNA must be shared across machines.
+- Running without Node stops being a requirement.

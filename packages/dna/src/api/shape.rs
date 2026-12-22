@@ -108,12 +108,16 @@ pub fn field<N: Network + ?Sized>(names: &Names<'_>, reader: &Reader<'_, N>, sta
             let fact = |standing: &crate::ask::Standing| {
                 let mut shown = datum(names, &standing.fact);
                 shown["recording"] = recording(names, &standing.recording);
+                shown["source"] = names.text(standing.source).into();
                 shown["in_doubt"] = standing.in_doubt.into();
                 shown
             };
             shown["facts"] = facts.iter().map(fact).collect::<Vec<_>>().into();
         }
-        Reading::Total(total) => shown["total"] = content(Some(total)),
+        Reading::Total(total) => {
+            shown["total"] = content(Some(total));
+            shown["total_in_doubt_because_of"] = names.texts(&state.total_in_doubt).into();
+        }
         Reading::NoTotal(facts) => shown["no_total_because_of"] = names.texts(facts).into(),
     }
     shown["rule_unusable"] = state.rule_unusable.into();

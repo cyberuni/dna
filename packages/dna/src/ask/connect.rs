@@ -208,7 +208,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                             && match passes.get(&id) {
                                 Some(pass) => *pass,
                                 None => {
-                                    let mut pass = self.holds(id, scope)?;
+                                    let mut pass = self.can_be_reached(id, scope)?;
                                     if pass && self.held(id)?.is_dropped() {
                                         history_dropped = true;
                                         pass = false;
@@ -254,6 +254,14 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     }
 
     /// Each datum one step away, with the datum between the two when there is one.
+    /// A datum that connects nothing, such as a person, makes no claim, so no scope keeps it out (R264).
+    fn can_be_reached(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+        Ok(self.counted(id)?
+            && !self.is_corrected(id)?
+            && (self.held(id)?.links.is_empty() || self.is_about(id, scope)?)
+            && self.holds_in_time(id, scope)?)
+    }
+
     fn joined(&self, id: Id, ways: &[Way]) -> Result<Vec<(Option<Id>, Id)>, Refusal> {
         let mut found = vec![];
         for way in ways {

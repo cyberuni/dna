@@ -206,12 +206,13 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             let own = |role| datum.all(role).collect::<Vec<_>>();
             let old = before.take().unwrap_or_default();
             let or = |own: Vec<Id>, old: &Vec<Id>| if own.is_empty() { old.clone() } else { own };
-            let source = match old.source {
-                Some(source) => Some(source),
-                None => self
-                    .recording(chain[at])?
-                    .map(|recording| recording.from.unwrap_or(recording.by)),
-            };
+            // A replacement keeps the source of what it replaced, unless its own recording says one (K19).
+            let recording = self.recording(chain[at])?;
+            let source = recording
+                .as_ref()
+                .and_then(|recording| recording.from)
+                .or(old.source)
+                .or(recording.map(|recording| recording.by));
             before = Some(Rc::new(Taken {
                 scopes: or(own(v::CLAIMED_IN), &old.scopes),
                 starts: datum.one(v::STARTS_AT).or(old.starts),
@@ -418,7 +419,9 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         if let (Some(thing), Some(field)) = (datum.one(v::SUBJECT), datum.one(v::FIELD)) {
             return match self.schema.rule(field).0 {
                 v::CURRENT => Ok(!self.is_corrected(id)? && self.currently(thing, field, scope)?.contains(&id)),
-                _ => Ok(true),
+                // Nothing else ends a fact of a sum.
+                v::SUM => Ok(true),
+                _ => Ok(self.ended_by_follower(id, scope, at)?.is_none()),
             };
         }
         Ok(self.ended_by_follower(id, scope, at)?.is_none())

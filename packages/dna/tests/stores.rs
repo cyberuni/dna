@@ -320,7 +320,7 @@ fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
     answers
 }
 
-/// Read part by part from either end, a long answer is the same as at once (R269 to R272).
+/// Read part by part from either end, a long answer is the same as at once (R269, R270, R271, R272).
 fn in_parts<N: dna::ask::Network + ?Sized>(reader: &Reader<'_, N>, thing: Id, story: Id) {
     for (at, scope) in [None, Some(story)].into_iter().enumerate() {
         let whole = reader.members(thing).map(|all| all[at].members.clone());
@@ -789,7 +789,7 @@ fn a_question_by_time_takes_in_the_moment_itself() {
         ..Default::default()
     };
     let recording = store.capture(&capture, NOW).unwrap().recording;
-    assert_eq!(store.last_until(recording.at).unwrap().unwrap(), recording);
+    assert_eq!(store.last_until(recording.at).unwrap().unwrap(), recording, "R292");
     assert_ne!(store.last_until(recording.at - 1).unwrap().unwrap(), recording);
 }
 

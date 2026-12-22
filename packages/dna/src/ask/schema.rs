@@ -18,7 +18,7 @@ pub struct Schema {
 
 impl Schema {
     /// The schema as recorded up to `cut`. A change has effect only when its author was a voice when it was
-    /// recorded, so nobody can admit themselves (R18, R242).
+    /// recorded, so nobody can admit themselves (R18).
     pub fn read<N: Network + ?Sized>(network: &N, instance: Id, cut: Id) -> Result<Schema, Refusal> {
         let set_up = match network.recording(instance)? {
             Some(recording) if recording.id <= cut => recording.id,

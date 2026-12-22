@@ -99,6 +99,8 @@ export interface Datum {
 
 export interface Fact extends Datum {
   recording: Recording
+  /** What it is from, or its author. A replacement has that of the fact it replaced, unless it says its own. */
+  source: Id
   /** Its cause was corrected later. */
   in_doubt: boolean
 }
@@ -111,6 +113,8 @@ export interface FieldState {
   /** The field is to have one value, and several hold. */
   disagree?: boolean
   total?: number
+  /** Facts in the total whose cause was corrected later. */
+  total_in_doubt_because_of?: Id[]
   no_total_because_of?: Id[]
   rule_unusable: boolean
   unplaced: Id[]

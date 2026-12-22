@@ -119,7 +119,8 @@ DNA has no built-in clock. Two kinds of time are connected, like anything else.
 A fact with no start holds from the beginning of its scope's timeline. A fact holds until the `ends at` it was captured
 with, or until the fact that follows it starts. For a field read as "current", a later fact from the same source also ends the
 earlier one, with or without `follows`. Later means that it starts later, or, when both start together, that it was recorded later. The source is what the recording says it is `from`, or its author when it says nothing.
-A later fact from another source that follows nothing does not end it: the two disagree.
+A later fact from another source that follows nothing does not end it: the two disagree. So do two replacements of one same fact,
+whatever their starts, because both claim its place.
 
 An event is placed at a point. Its effects are facts that start there and name the event through `because`. "Ann
 lost an arm in the battle" is a battle, and the fact that she has one arm from then on. When a cause

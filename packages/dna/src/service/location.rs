@@ -38,7 +38,7 @@ pub fn checked(store: &Path) -> Result<PathBuf, Failure> {
         return Err(refused(&full, "it is on a network drive"));
     }
     if let Ok(mounts) = std::fs::read_to_string("/proc/self/mountinfo") {
-        if let Some(kind) = kind_of(&mounts, &full).filter(|kind| SHARED.contains(&kind.as_str())) {
+        if let Some(kind) = shared(&mounts, &full) {
             return Err(refused(&full, &format!("it is on a shared or network drive ({kind})")));
         }
     }
@@ -59,6 +59,11 @@ fn existing(folder: &Path) -> PathBuf {
         (_, Some(parent), Some(name)) => existing(parent).join(name),
         _ => folder.to_path_buf(),
     }
+}
+
+/// The kind of the drive that holds a path, when others may use it too.
+fn shared(mounts: &str, path: &Path) -> Option<String> {
+    kind_of(mounts, path).filter(|kind| SHARED.contains(&kind.as_str()))
 }
 
 /// The kind of the file system that holds a path: the longest mount point above it, and the last one mounted there.
@@ -97,5 +102,11 @@ mod tests {
         assert_eq!(kind("/mnt/c/Users/store.dna"), "9p");
         assert_eq!(kind("/mnt/cd/store.dna"), "ext4");
         assert_eq!(kind("/home/me/my share/store.dna"), "nfs4");
+        let is_shared = |path| shared(mounts, Path::new(path)).is_some();
+        assert!(
+            is_shared("/mnt/c/store.dna") && is_shared("/home/me/my share/a.dna"),
+            "R7"
+        );
+        assert!(!is_shared("/home/me/store.dna"), "R7");
     }
 }

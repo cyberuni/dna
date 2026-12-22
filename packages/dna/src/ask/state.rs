@@ -12,6 +12,8 @@ use std::{
 pub struct Standing {
     pub fact: Datum,
     pub recording: Recording,
+    /// What its recording, or that of the fact it replaced, says it is from, or else the author (K19).
+    pub source: Id,
     /// Its cause was corrected, and nobody has confirmed it since.
     pub in_doubt: bool,
 }
@@ -32,6 +34,8 @@ pub struct FieldState {
     pub reading: Reading,
     /// The schema gave a rule that could not be used, so the field was read as "current".
     pub rule_unusable: bool,
+    /// The facts of a total whose cause was corrected (R287). Listed facts say it themselves.
+    pub total_in_doubt: Vec<Id>,
     /// Facts whose start or end is not on the timeline of the scope.
     pub unplaced: Vec<Id>,
     /// The answer would have used a fact that was dropped.
@@ -107,13 +111,17 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             }
             let recording = self.recording(id)?.ok_or(Refusal::NotHeld(id))?;
             let in_doubt = self.in_doubt(id, &recording)?;
+            let source = self.taken(id)?.source.unwrap_or(recording.by);
             standing.push(Standing {
                 fact: (*fact).clone(),
                 recording,
+                source,
                 in_doubt,
             });
         }
+        let mut total_in_doubt = vec![];
         let reading = if rule == v::SUM && !standing.is_empty() {
+            total_in_doubt.extend(standing.iter().filter(|one| one.in_doubt).map(|one| one.fact.id));
             self.total(&standing)?
         } else {
             Reading::Facts(standing)
@@ -123,6 +131,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             scope,
             reading,
             rule_unusable,
+            total_in_doubt,
             unplaced: left.unplaced,
             history_dropped,
         })
@@ -179,9 +188,11 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                     .iter()
                     .take_while(|later| later.order > earlier.order)
                     .find(|later| {
-                        later.captures[0] != earlier.captures[0]
-                            && later.captures[1] != earlier.captures[1]
-                            && later.chain.is_disjoint(&earlier.chain)
+                        // One capture gives no order in time to facts that start together.
+                        let starts_later = later.order.0 > earlier.order.0;
+                        let is_apart =
+                            later.captures[0] != earlier.captures[0] && later.captures[1] != earlier.captures[1];
+                        (starts_later || is_apart) && later.chain.is_disjoint(&earlier.chain)
                     });
                 if let Some(later) = later {
                     ended_by_later.insert(earlier.id, later.id);

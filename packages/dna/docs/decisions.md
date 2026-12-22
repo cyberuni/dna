@@ -357,12 +357,29 @@ says how to reach it. So the rules for starting, for versions and for unsafe pla
 over HTTP itself, and it has no dependency. The secret passes through a pipe that only the two processes have. Alternative: write those rules again
 in TypeScript. Rejected, because two copies drift apart. The types are written by hand, and a test compares them with real answers.
 
+**D66. Facts of one capture end each other when one starts later.** Agent. R213 said that they never do, which `spec.md` does not say. A trial with a real
+agent showed the harm: told that Maria was 41 and turned 42 in March, it captured both at once, and DNA called her age a dispute. The
+exception stays for facts that start together, because one capture gives those no order in time.
+
+**D67. Two replacements of one same fact always disagree.** Agent. A replacement keeps the source of what it replaced, so the rule for later facts
+would let the one that starts later win. Two people who fix the same fact differently would then never see that they disagree.
+Alternative: let the later start win. Rejected, because it hides a conflict.
+
+**D68. A question with no number has a stated one.** Agent. A part gives 100, and following connections gives 1,000, and both say when there is more. The
+program already did this, and no criterion said so. A question for all members, not for a part, still gives all. Alternative: refuse a question without a number.
+Rejected, because a first try should work.
+
+**D69. A total names the facts in it that are in doubt.** Agent. A field read as a sum gives the number and not its facts, so nobody
+saw that one of them rested on a cause that was corrected later. `spec.md` says such effects are reported as in doubt. The total is
+still given, because the fact itself is not corrected. Alternatives: leave the fact out, or give no total. Both rejected, because
+the store would then decide what only a person can.
+
 ## Known tensions
 
 - T1. The dna-as-system research recommended a log in git. Its rewrite,
   [dna#9](https://github.com/cyberuni/dna/pull/9), withdraws that for content, because git cannot
   erase. The engine choice should follow the rewrite.
-- T2. The pages on the documentation site still describe the older model. The proof stage rewrites them.
+- T2. (Settled.) The pages on the documentation site described the older model. They were rewritten on 2026-12-22, in 692cc60.
 
 **T3. (Settled.) An owner's earlier answer differed from the specification.** On 2026-12-14 the owner said that a relation whose home
 channel is deleted reads as removed (plan Q9). On 2026-12-22 the owner agreed that the specification wins: erasing removes

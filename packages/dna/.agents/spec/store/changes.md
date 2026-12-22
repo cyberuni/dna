@@ -102,6 +102,8 @@ Record before 2026-12-22: (induced, 90048fd, the 2026-10 draft of the specificat
 
 Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
 
+On 2026-12-22 the handle and the alias were told apart, as `spec.md` has them. The alias is the datum that connects the two.
+
 ## K6
 
 Record before 2026-12-22: (induced, 90048fd, the 2026-10 draft of the specification "Implementing DNA in a store", checkpoint dna-store-requirements store requirements draft 6)
@@ -318,6 +320,8 @@ Needed to say how far a question follows connections.
 
 D36: asked to confirm that each value is now a datum of its own, the owner answered on 2026-12-22 "ok. record as needed. Sure". It restates the earlier decision that a datum is an identity with a series of values.
 
+On 2026-12-22 the agent named the datum that D36 means, the fact, in the terms of `spec.md`. What the owner confirmed is unchanged.
+
 ## K24
 
 The specification, "Capturing", and step 3 of state. The last part is not in the specification: by its letter, replacing a replacement would bring the first fact back. It follows from "a replacement stands in the place of what it replaced". Reported as a flaw of the specification.
@@ -329,6 +333,8 @@ The specification orders recordings. Datums of one capture share a recording, so
 ## K26
 
 Council 2026-12-22: "yes to all your recommendations", on the five open questions of ADR-0001, answered from one-line summaries (D42). Relayed by the coordinating session, which checked it in the log of the session it was said in.
+
+It stays a definition: a suggesting program is a voice, so R239 to R241 already say when its connections count. No use case is about one yet.
 
 ## N17
 
@@ -458,6 +464,8 @@ D26 rejects an index built later, because a reader could miss a fact just writte
 
 Finding of the cold judge, second round, 2026-12-22. It covers every change, and not only a capture. Updated through the command: text.
 
+On 2026-12-22 it was made to say that a question about an earlier point is no exception to it. Read strictly, it contradicted R231.
+
 ## R4
 
 The brief's estimate is "bursts of hundreds per second", not the owner's number. 300, 60, and the one second of slack are agent choices. Every process gets its share, because D32 measured one writer of eight taking nearly all commits. Asked in Q17.
@@ -474,6 +482,8 @@ D32: nobody has to manage the service.
 
 Store-fit conclusion, rule 3.
 
+On 2026-12-22 the drives shared with a host or a virtual machine were added. The research names them, and the program already refused them.
+
 ## R8
 
 From the graph.
@@ -482,9 +492,15 @@ From the graph.
 
 D31: DNA checks integrity. The example makes the case testable.
 
+On 2026-12-22 "part of a store is lost" was narrowed to what is tested. A trial showed that DNA does not notice a deleted `-wal` file (Q41).
+
+The other kinds of damage are Q41.
+
 ## R10
 
 From the graph.
+
+On 2026-12-22 it was made to say that it is about the DNA that opens the store. An older client of a newer service is another case: that service answers it (E501, R507).
 
 ## R11
 
@@ -493,6 +509,8 @@ Council 2026-12-22, on the scale of 10 million datums: "yes, and could be more."
 ## R12
 
 The specification, "Asking", voices.
+
+On 2026-12-22, after a judge: it did not say what a question about the past counts. Updated through the command: text.
 
 ## R13
 
@@ -538,6 +556,10 @@ Council 2026-12-22: asked "Must DNA run on machines without Node?", the owner an
 
 Requirement S13 of the brief, which is the agent's. Nothing was run on Windows or macOS in the research.
 
+On 2026-12-22: no check has run on macOS or Windows yet. This stays a known gap, listed in `docs/design.md`, and no claim is made that it holds there.
+
+Narrowed to Linux on 2026-12-22, because nothing shows that it holds elsewhere. The other systems are Q40.
+
 ## R23
 
 What a program needs of any entry point. How each outcome is spelled is left to a lower rung.
@@ -581,3 +603,21 @@ D32 puts a service on the machine that others could try to reach.
 ## K32
 
 Needed by the parts of D57. It is not a point (K14), which is a place in the change feed.
+
+## R25
+
+Added on 2026-12-22. The program did this and no criterion said it. An identity of another store was taken for a name, which is fixed.
+
+## K33
+
+Added on 2026-12-22, from the text of R258, because R261 and R264 rest on it too.
+
+It was also made to say what a question about no scope asks for.
+
+## K34
+
+Added on 2026-12-22, from the text of R252, because R253 and R254 rest on it too.
+
+## N22
+
+Added on 2026-12-22. The specification says that a schema lists them, and UC2 has no way to. It matters most to an agent that is new to an instance and looks for its fields.

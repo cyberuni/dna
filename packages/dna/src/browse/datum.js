@@ -91,7 +91,7 @@ function head(view, datum) {
 
 function holds(view, states) {
   const key = (state) => `${state.scope} ${state.field}`
-  const said = (state) => JSON.stringify([state.facts?.map((fact) => fact.id), state.total, state.no_total_because_of])
+  const said = (state) => JSON.stringify([state.facts?.map((fact) => fact.id), state.total, state.total_in_doubt_because_of, state.no_total_because_of])
   const before = view.before && new Map(view.before.map((state) => [key(state), said(state)]))
   const now = new Set(states.map(key))
   const gone = (view.before ?? []).filter((state) => !now.has(key(state)))
@@ -120,7 +120,8 @@ function field(state) {
   return [
     state.disagree && tag('disagreement', 'warn'),
     facts.map(value),
-    state.total !== undefined && el('div', {}, text(String(state.total)), ' ', quiet('the sum')),
+    state.total !== undefined && el('div', {}, text(String(state.total)), ' ', quiet('the sum'),
+      state.total_in_doubt_because_of?.length > 0 && [' ', tag('in doubt', 'warn'), ' because of: ', state.total_in_doubt_because_of.map((id) => [link(id), ' '])]),
     state.no_total_because_of && el('div', {}, tag('no total', 'warn'), ' because these are no numbers: ', state.no_total_because_of.map((id) => [link(id), ' '])),
     state.unplaced.length > 0 && el('div', {}, tag('unplaced', 'warn'), ' not on the timeline: ', state.unplaced.map((id) => [link(id), ' '])),
     state.rule_unusable && el('div', {}, tag('rule not usable', 'warn'), ' the instance names no single rule that can read this field'),

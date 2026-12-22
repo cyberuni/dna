@@ -249,7 +249,7 @@ fn only_voices_count_and_nobody_admits_themselves() {
     let instance = w.instance;
     let admit = NewDatum::new().link(v::INSTANCE, instance).link(v::VOICE, eve);
     w.by(eve, vec![admit.clone()]);
-    assert_eq!(one(&w.ask(), ann, age), [fact], "R208, R242");
+    assert_eq!(one(&w.ask(), ann, age), [fact], "R208, R18");
     let every = w.with(|s| s.voices = Voices::Every).unwrap();
     assert_eq!(one(&every, ann, age), [lie], "R240");
     let only = w.with(|s| s.voices = Voices::Only(vec![eve])).unwrap();
@@ -257,7 +257,7 @@ fn only_voices_count_and_nobody_admits_themselves() {
     let voice = w.put(admit);
     assert_eq!(one(&w.ask(), ann, age), [lie], "R241: her earlier datums count too");
     let before = w.with(|s| s.recorded_by = Some(RecordedBy::Datum(lie))).unwrap();
-    assert_eq!(one(&before, ann, age), [fact], "R231");
+    assert_eq!(one(&before, ann, age), [fact], "R231, R286: she was no voice then");
     w.put(NewDatum::new().link(v::WITHDRAWS, voice));
     assert_eq!(one(&w.ask(), ann, age), [fact], "R241");
 }
@@ -274,6 +274,13 @@ fn fields_are_read_by_their_rule() {
     w.put(NewDatum::fact(acme, trades).with(100));
     w.put(NewDatum::fact(acme, trades).with(-30));
     assert_eq!(read(&w, trades).reading, Reading::Total(Content::Whole(70)), "R218");
+    let ahead = w.named("2900-01-01");
+    w.put(NewDatum::fact(acme, trades).with("later").link(v::STARTS_AT, ahead));
+    assert_eq!(
+        read(&w, trades).reading,
+        Reading::Total(Content::Whole(70)),
+        "R219: not yet"
+    );
     let word = w.put(NewDatum::fact(acme, trades).with("many"));
     assert_eq!(read(&w, trades).reading, Reading::NoTotal(vec![word]), "R219");
     let entries: Vec<_> = ["a", "b"]
@@ -288,6 +295,16 @@ fn fields_are_read_by_their_rule() {
         "R220"
     );
     assert_eq!(w.ask().state(acme).unwrap().len(), 3, "R201");
+    // A total says which of its facts rest on a corrected cause.
+    let (stock, order) = (w.named("stock"), w.named("order"));
+    w.part(NewDatum::new().link(v::READS, stock).link(v::BY_RULE, v::SUM));
+    let bought = w.put(NewDatum::fact(acme, stock).with(5).link(v::BECAUSE, order));
+    w.put(NewDatum::fact(acme, stock).with(2));
+    assert!(read(&w, stock).total_in_doubt.is_empty(), "R287");
+    w.put(NewDatum::new().link(v::WITHDRAWS, order));
+    let total = read(&w, stock);
+    assert_eq!(total.reading, Reading::Total(Content::Whole(7)), "R287");
+    assert_eq!(total.total_in_doubt, [bought], "R287");
 }
 
 /// U1: a thread keeps its order when a message is edited.
@@ -381,7 +398,7 @@ fn connections_and_steps() {
     let ids = |steps: &Steps| steps.reached.iter().map(|r| r.datum).collect::<Vec<_>>();
     assert_eq!(ids(&far(&w, Some(1), 99)), [people[1], people[2]], "R263");
     let all = far(&w, None, 99);
-    assert_eq!((ids(&all), all.more), (people[1..].to_vec(), false), "R265");
+    assert_eq!((ids(&all), all.more), (people[1..].to_vec(), false), "R265, R284");
     assert_eq!(
         all.reached[3].way,
         [people[0], joins[2], people[2], joins[3], people[3], joins[4], people[4]]
@@ -478,4 +495,717 @@ fn time_only_goes_forward() {
     let (a, b) = (w.named("a"), w.named("b"));
     let at = |id| w.store.recording(id).unwrap().unwrap().at;
     assert!(NOW < at(a) && at(a) < at(b), "R110: also when the clock was set back");
+}
+
+#[test]
+fn a_life_told_in_one_capture_has_its_order_from_the_starts() {
+    let mut w = World::new();
+    let (ann, age, y1) = (w.named("ann"), w.named("age"), w.named("2020-01-01"));
+    // "She was 41, and turned 42 then", as an agent says it: at once, and the first with no start.
+    let me = w.me;
+    let told = w.by(
+        me,
+        vec![
+            NewDatum::fact(ann, age).with(41),
+            NewDatum::fact(ann, age).with(42).link(v::STARTS_AT, y1),
+        ],
+    );
+    assert_eq!(one(&w.ask(), ann, age), [told[1]], "R213");
+    let before = w
+        .with(|s| s.world_time = Some(WorldTime::Time(moment::parse("2019-01-01").unwrap())))
+        .unwrap();
+    assert_eq!(one(&before, ann, age), [told[0]]);
+    // Two that start together contradict each other, whichever is written first.
+    let home = w.named("home");
+    let both = w.by(
+        me,
+        vec![
+            NewDatum::fact(ann, home).with("Oslo"),
+            NewDatum::fact(ann, home).with("Rome"),
+        ],
+    );
+    assert_eq!(one(&w.ask(), ann, home), both);
+}
+
+fn time(text: &str) -> Option<WorldTime> {
+    Some(WorldTime::Time(moment::parse(text).unwrap()))
+}
+
+#[test]
+fn a_replacement_stands_in_the_place_of_what_it_replaced() {
+    let mut w = World::new();
+    let (story, chapters) = w.story("a", 9);
+    let (other, _) = w.story("b", 2);
+    let (ann, job, battle) = (w.named("ann"), w.named("job"), w.named("battle"));
+    let smith = w.put(NewDatum::fact(ann, job).with("smith").link(v::CLAIMED_IN, story));
+    let told = NewDatum::fact(ann, job)
+        .with("captain")
+        .link(v::CLAIMED_IN, story)
+        .link(v::STARTS_AT, chapters[2])
+        .link(v::ENDS_AT, chapters[6])
+        .link(v::BECAUSE, battle)
+        .link(v::FOLLOWS, smith);
+    let captain = w.put(told);
+    let fix = |fact: Id, said: &str| NewDatum::fact(ann, job).with(said).link(v::REPLACES, fact);
+    // Someone else fixes it, and says nothing but the new value.
+    let bob = w.named("bob");
+    w.part(NewDatum::new().link(v::VOICE, bob));
+    let major = w.by(bob, vec![fix(captain, "major")])[0];
+    let at = |w: &World, scope: Id, chapter: Option<usize>| {
+        let time = chapter.map(|chapter| WorldTime::Point(chapters[chapter - 1]));
+        let reader = w
+            .with(|s| (s.scopes, s.world_time) = (vec![Some(scope)], time))
+            .unwrap();
+        one(&reader, ann, job)
+    };
+    assert_eq!(at(&w, story, Some(2)), [smith], "R209: its start");
+    assert_eq!(at(&w, story, Some(3)), [major], "R209: its scope and what it follows");
+    assert_eq!(
+        at(&w, story, Some(8)),
+        [],
+        "R209: its end. R214: what it ended does not come back"
+    );
+    w.put(NewDatum::new().link(v::WITHDRAWS, battle));
+    let reader = w
+        .with(|s| (s.scopes, s.world_time) = (vec![Some(story)], Some(WorldTime::Point(chapters[3]))))
+        .unwrap();
+    let Reading::Facts(standing) = &reader.field(ann, job).unwrap()[0].reading else {
+        panic!()
+    };
+    assert!(standing[0].in_doubt, "R209: its cause");
+    // Its source is still mine, so a later fact of mine ends it.
+    let later = w.put(
+        NewDatum::fact(ann, job)
+            .with("cook")
+            .link(v::CLAIMED_IN, story)
+            .link(v::STARTS_AT, chapters[4]),
+    );
+    assert_eq!(at(&w, story, Some(5)), [later], "R209: its source");
+
+    let moved = w.put(
+        fix(later, "cook")
+            .link(v::CLAIMED_IN, other)
+            .link(v::STARTS_AT, v::NAME),
+    );
+    assert_eq!(at(&w, story, Some(5)), [major], "R210");
+    let reader = w.with(|s| s.scopes = vec![Some(other)]).unwrap();
+    assert_eq!(reader.field(ann, job).unwrap()[0].unplaced, [moved], "R210");
+}
+
+#[test]
+fn what_follows_a_fact_ends_it() {
+    let mut w = World::new();
+    let (ann, home, bob) = (w.named("ann"), w.named("home"), w.named("bob"));
+    let (y1, y2) = (w.named("2020-01-01"), w.named("2022-01-01"));
+    w.part(NewDatum::new().link(v::VOICE, bob));
+    let oslo = w.put(NewDatum::fact(ann, home).with("Oslo"));
+    let rome = NewDatum::fact(ann, home).with("Rome").link(v::STARTS_AT, y1);
+    let rome = w.by(bob, vec![rome.link(v::FOLLOWS, oslo).link(v::ENDS_AT, y2)])[0];
+    let on = |w: &World, day: &str| one(&w.with(|s| s.world_time = time(day)).unwrap(), ann, home);
+    assert_eq!(
+        (on(&w, "2019-05-05"), on(&w, "2021-05-05")),
+        (vec![oslo], vec![rome]),
+        "R211"
+    );
+    assert_eq!(on(&w, "2023-05-05"), [], "R214");
+    let gone = w.put(NewDatum::fact(bob, home).with("Bonn"));
+    w.put(NewDatum::new().link(v::WITHDRAWS, gone));
+    assert_eq!(one(&w.ask(), bob, home), [], "R205");
+    let bergen = w
+        .edit(Edit::of(oslo, w.me).to("Bergen").meaning(Meaning::RecordedWrongly))
+        .unwrap();
+    assert_eq!(
+        (on(&w, "2019-05-05"), on(&w, "2021-05-05")),
+        (vec![bergen], vec![rome]),
+        "R212"
+    );
+
+    // Inside one capture, `follows` gives the order that equal starts do not (R211, R213).
+    let me = w.me;
+    let pet = w.named("pet");
+    let cat = w.by(me, vec![NewDatum::fact(ann, pet).with("cat")])[0];
+    let dog = NewDatum::fact(ann, pet)
+        .with("dog")
+        .link(v::STARTS_AT, y1)
+        .link(v::FOLLOWS, cat);
+    let fox = NewDatum::fact(ann, pet)
+        .with("fox")
+        .link(v::STARTS_AT, y1)
+        .link(v::FOLLOWS, Ref::New(0));
+    let both = w.by(me, vec![dog, fox]);
+    assert_eq!(one(&w.ask(), ann, pet), [both[1]], "R211, R213");
+
+    // Two fixes of one fact are rivals for its place, whatever their starts (D67).
+    let fix = |said: &str| NewDatum::fact(ann, pet).with(said).link(v::REPLACES, both[1]);
+    let early = w.put(fix("owl").link(v::STARTS_AT, y1));
+    let late = w.put(fix("eel").link(v::STARTS_AT, y2));
+    assert_eq!(one(&w.ask(), ann, pet), [early, late], "R213");
+}
+
+#[test]
+fn the_settings_choose_scope_and_time() {
+    let mut w = World::new();
+    let ((a, in_a), (b, in_b)) = (w.story("a", 3), w.story("b", 3));
+    let (sun, fate, past, ahead) = (
+        w.named("sun"),
+        w.named("fate"),
+        w.named("1900-01-01"),
+        w.named("2900-01-01"),
+    );
+    let real = w.put(NewDatum::fact(sun, fate).with("shines"));
+    let state = w.ask().field(sun, fate).unwrap();
+    assert_eq!(
+        (facts(&state[0]), state[0].rule_unusable),
+        (vec![real], false),
+        "R200, R216"
+    );
+    let bright = w.put(NewDatum::fact(a, fate).with("is told").link(v::STARTS_AT, past));
+    w.put(NewDatum::fact(a, fate).with("is forgotten").link(v::STARTS_AT, ahead));
+    assert_eq!(one(&w.ask(), a, fate), [bright], "R229: the present");
+    assert_eq!(
+        one(
+            &w.with(|s| s.world_time = Some(WorldTime::Time(i64::MIN))).unwrap(),
+            sun,
+            fate
+        ),
+        [real],
+        "R233"
+    );
+
+    let claim = |said: &str, scope: Id, at: Id| {
+        NewDatum::fact(sun, fate)
+            .with(said)
+            .link(v::CLAIMED_IN, scope)
+            .link(v::STARTS_AT, at)
+    };
+    // Captured against the order of the story on purpose.
+    let end_a = w.put(claim("implodes", a, in_a[2]));
+    let mid_a = w.put(claim("dims", a, in_a[1]));
+    let end_b = w.put(claim("grows", b, in_b[0]));
+    let of = |scopes: Vec<Option<Id>>, at: Option<WorldTime>| {
+        let reader = w.with(|s| (s.scopes, s.world_time) = (scopes, at)).unwrap();
+        let states = reader.field(sun, fate).unwrap();
+        states
+            .iter()
+            .map(|state| (state.scope, facts(state)))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        of(vec![Some(a)], None),
+        [(Some(a), vec![end_a])],
+        "R227, and R229: the last point"
+    );
+    assert_eq!(
+        of(vec![Some(a)], Some(WorldTime::Point(in_a[1]))),
+        [(Some(a), vec![mid_a])],
+        "R234"
+    );
+    assert_eq!(
+        of(vec![Some(a), None], None),
+        [(Some(a), vec![end_a]), (None, vec![real])],
+        "R227, R228"
+    );
+    assert_eq!(
+        of(vec![Some(a), Some(b)], None),
+        [(Some(a), vec![end_a]), (Some(b), vec![end_b])],
+        "R228"
+    );
+}
+
+#[test]
+fn members_once_and_only_of_this_set() {
+    let mut w = World::new();
+    let (all, some, x, y) = (w.named("all"), w.named("some"), w.named("x"), w.named("y"));
+    let join = |member: Id, set: Id, at: i64| NewDatum::saying(at).link(v::MEMBER, member).link(v::SET, set);
+    for (member, set, at) in [(x, all, 1), (some, all, 2), (x, all, 3), (y, some, 1)] {
+        w.put(join(member, set, at));
+    }
+    let of = |w: &World, set: Id| {
+        let members = w.ask().members(set).unwrap();
+        members[0].members.iter().map(|member| member.datum).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        of(&w, all),
+        [x, some],
+        "R244: y is a member of a member. R248: x is there once"
+    );
+    // R276, R277: a question is about the datum it names.
+    let merge = w.put(NewDatum::new().link(v::DUPLICATE, some).link(v::OF, all));
+    assert_eq!((of(&w, all), of(&w, some)), (vec![x, some], vec![y]), "R276");
+    let connecting = |w: &World, id: Id| {
+        let found = w.ask().connecting(&[(None, id)], false).unwrap();
+        found[0]
+            .matches
+            .iter()
+            .map(|one| (one.datum, one.roles[0]))
+            .collect::<Vec<_>>()
+    };
+    let steps = w
+        .ask()
+        .follow(some, &[Way::Pair(v::SET, v::MEMBER)], Some(1), 9)
+        .unwrap()[0]
+        .clone();
+    assert_eq!(
+        steps.reached.iter().map(|one| one.datum).collect::<Vec<_>>(),
+        [all, y],
+        "R276: and not x, which is a member of what it was merged into"
+    );
+    assert!(connecting(&w, some).contains(&(merge, v::DUPLICATE)), "R277");
+    assert!(connecting(&w, all).contains(&(merge, v::OF)), "R277");
+    assert!(
+        !connecting(&w, all).iter().any(|(_, role)| *role == v::DUPLICATE),
+        "R276"
+    );
+    w.put(NewDatum::new().link(v::WITHDRAWS, merge));
+    assert!(!connecting(&w, some).contains(&(merge, v::DUPLICATE)), "R277");
+}
+
+#[test]
+fn one_handle_of_several_and_merges_in_a_chain() {
+    let mut w = World::new();
+    let [a, b, c, field] = ["a", "b", "c", "field"].map(|name| w.named(name));
+    for of in [a, b] {
+        let alias = NewDatum::new().link(v::ALIAS, Ref::New(0)).link(v::OF, of);
+        w.by(w.me, vec![NewDatum::saying("both"), alias]);
+    }
+    assert_eq!(w.ask().by_handle("both").unwrap(), [a, b], "R254");
+    for (duplicate, of) in [(a, b), (b, c)] {
+        w.put(NewDatum::new().link(v::DUPLICATE, duplicate).link(v::OF, of));
+    }
+    let every = w.put(
+        NewDatum::new()
+            .link(v::READS, field)
+            .link(v::BY_RULE, v::EVERY)
+            .link(v::INSTANCE, w.instance),
+    );
+    assert!(w.store.find(every).unwrap().is_some());
+    let said: Vec<Id> = [a, b, c]
+        .iter()
+        .map(|thing| w.put(NewDatum::fact(*thing, field).with(1)))
+        .collect();
+    for thing in [a, b, c] {
+        assert_eq!(one(&w.ask(), thing, field), said, "R256");
+    }
+}
+
+#[test]
+fn what_connects_a_datum_now() {
+    let mut w = World::new();
+    let (ann, rome, home) = (w.named("ann"), w.named("rome"), w.named("home"));
+    let (y1, y2) = (w.named("2020-01-01"), w.named("2021-01-01"));
+    let lives = |from: Id| NewDatum::fact(ann, home).link(v::VALUE, rome).link(v::STARTS_AT, from);
+    let first = w.put(lives(y1));
+    let second = w.put(lives(y2));
+    let ended = w.put(NewDatum::new().link(home, rome).link(v::ENDS_AT, y1));
+    let always = w.put(NewDatum::new().link(v::VALUE, rome).link(v::OF, rome));
+    let found = |w: &World, role: Option<Id>, corrected_too: bool| {
+        let found = w.ask().connecting(&[(role, rome)], corrected_too).unwrap();
+        found[0]
+            .matches
+            .iter()
+            .map(|one| (one.datum, one.roles[0]))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        found(&w, Some(v::VALUE), false),
+        [(second, v::VALUE), (always, v::VALUE)],
+        "R258: {first:?} ended"
+    );
+    assert_eq!(found(&w, Some(home), false), [], "R258: {ended:?} is over");
+    let (value, of) = (v::VALUE, v::OF);
+    let recording = w.store.recording(rome).unwrap().unwrap().id;
+    assert_eq!(
+        found(&w, None, false),
+        [(recording, v::RECORDED), (second, value), (always, value), (always, of)],
+        "R259"
+    );
+    // A corrected one comes at whatever time it held.
+    w.put(NewDatum::new().link(v::WITHDRAWS, ended));
+    assert_eq!(found(&w, Some(home), true), [(ended, home)], "R261");
+    assert_eq!(found(&w, Some(home), false), [], "R261");
+    let nowhere = w.ask().follow(rome, &[Way::Field(rome)], None, 9).unwrap()[0].clone();
+    assert_eq!((nowhere.reached, nowhere.more), (vec![], false), "R267");
+}
+
+#[test]
+fn parts_go_on_while_others_capture() {
+    let mut w = World::new();
+    let set = w.named("set");
+    let join = |w: &mut World, at: i64| {
+        let member = w.named("member");
+        w.put(NewDatum::saying(at).link(v::MEMBER, member).link(v::SET, set));
+        member
+    };
+    let before: Vec<Id> = [10, 20, 30, 40].map(|at| join(&mut w, at)).into();
+    let part = |w: &World, after| w.ask().members_part(set, None, after, Toward::End, 2).unwrap();
+    let ids = |part: &MembersPart| part.members.iter().map(|(_, member)| member.datum).collect::<Vec<_>>();
+    let first = part(&w, None);
+    let (_, ahead) = (join(&mut w, 5), join(&mut w, 25));
+    let (place, last) = *first.members.last().unwrap();
+    let second = part(&w, Some((place, last.datum)));
+    let (place, last) = *second.members.last().unwrap();
+    let third = part(&w, Some((place, last.datum)));
+    let given = [ids(&first), ids(&second), ids(&third)].concat();
+    assert_eq!(given, [before[0], before[1], ahead, before[2], before[3]], "R273");
+    assert!(!third.more);
+}
+
+#[test]
+fn one_capture_has_no_order_in_time() {
+    let mut w = World::new();
+    let (ann, arms, battle, me) = (w.named("ann"), w.named("arms"), w.named("battle"), w.me);
+    let lost = w.put(NewDatum::fact(ann, arms).with(1).link(v::BECAUSE, battle));
+    let doubt = |w: &World| {
+        let reader = w.ask();
+        let Reading::Facts(standing) = &reader.field(ann, arms).unwrap()[0].reading else {
+            panic!()
+        };
+        standing[0].in_doubt
+    };
+    let both = vec![
+        NewDatum::new().link(v::CONFIRMS, lost),
+        NewDatum::new().link(v::WITHDRAWS, battle),
+    ];
+    w.by(me, both);
+    assert!(!doubt(&w), "R225: confirmed together with the correction");
+    w.put(NewDatum::new().link(v::WITHDRAWS, battle));
+    assert!(doubt(&w), "R224");
+
+    // A fix of an old fact, captured with a new fact: neither ends the other.
+    let home = w.named("home");
+    let old = w.put(NewDatum::fact(ann, home).with("Olso"));
+    let pair = vec![
+        NewDatum::fact(ann, home).with("Oslo").link(v::REPLACES, old),
+        NewDatum::fact(ann, home).with("Rome"),
+    ];
+    let pair = w.by(me, pair);
+    assert_eq!(one(&w.ask(), ann, home), pair, "R213");
+}
+
+#[test]
+fn a_scope_gives_only_its_own_connections() {
+    let mut w = World::new();
+    let (ann, story, job) = (w.named("ann"), w.named("story"), w.named("job"));
+    let claims: Vec<Id> = (0..3)
+        .map(|at| {
+            let field = w.named(&format!("field {at}"));
+            w.put(NewDatum::fact(ann, field).with(at).link(v::CLAIMED_IN, story))
+        })
+        .collect();
+    let real = w.put(NewDatum::fact(ann, job).with("nurse"));
+    let alias = w.by(
+        w.me,
+        vec![
+            NewDatum::saying("people/ann"),
+            NewDatum::new().link(v::ALIAS, Ref::New(0)).link(v::OF, ann),
+        ],
+    )[1];
+    let gone = w.put(NewDatum::new().link(v::WITHDRAWS, ann));
+    w.put(NewDatum::new().link(v::WITHDRAWS, gone));
+    let recording = w.store.recording(ann).unwrap().unwrap().id;
+    let reader = w.with(|s| s.scopes = vec![Some(story), None]).unwrap();
+    let ids = |matches: &[Match]| matches.iter().map(|one| one.datum).collect::<Vec<_>>();
+    let found = reader.connecting(&[(None, ann)], false).unwrap();
+    assert_eq!(ids(&found[0].matches), claims, "R258: the story");
+    assert_eq!(ids(&found[1].matches), [recording, real, alias], "R258: no scope");
+    let found = reader.connecting(&[(None, ann)], true).unwrap();
+    assert!(
+        ids(&found[0].matches).contains(&gone),
+        "R261: a correction is of every scope"
+    );
+    assert!(ids(&found[1].matches).contains(&gone), "R261");
+    // R269, R270, R271: the number is for each scope.
+    for (scope, all) in [(Some(story), 3), (None, 3)] {
+        let part = reader
+            .connecting_part(&[(None, ann)], false, scope, None, Toward::End, 2)
+            .unwrap();
+        assert_eq!((part.matches.len(), part.more), (2, all > 2), "R270, R271");
+    }
+}
+
+#[test]
+fn steps_inside_a_story_reach_its_people() {
+    let mut w = World::new();
+    let (story, knows) = (w.named("story"), w.named("knows"));
+    let [ann, bob, eve] = ["ann", "bob", "eve"].map(|name| w.named(name));
+    let joins = |a: Id, b: Id| NewDatum::fact(a, knows).link(v::VALUE, b);
+    w.put(joins(ann, bob).link(v::CLAIMED_IN, story));
+    w.put(joins(ann, eve));
+    let reached = |scope: Option<Id>| {
+        let reader = w.with(|s| s.scopes = vec![scope]).unwrap();
+        let found = reader.follow(ann, &[Way::Field(knows)], None, 9).unwrap()[0].clone();
+        found.reached.iter().map(|one| one.datum).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        reached(Some(story)),
+        [bob],
+        "R264: the fact is of the story, and Bob need not be"
+    );
+    assert_eq!(reached(None), [eve], "R264");
+}
+
+#[test]
+fn a_replacement_may_name_its_own_source() {
+    let mut w = World::new();
+    let (ann, age) = (w.named("ann"), w.named("age"));
+    let [paper, registry] = ["paper", "registry"].map(|name| w.named(name));
+    let from = |w: &mut World, source: Id, datum: NewDatum| {
+        let capture = Capture {
+            datums: vec![datum],
+            by: Some(w.me.into()),
+            from: Some(source.into()),
+            ..Default::default()
+        };
+        w.store.capture(&capture, w.now).unwrap().ids()[0]
+    };
+    let old = from(&mut w, paper, NewDatum::fact(ann, age).with(30));
+    let fixed = from(
+        &mut w,
+        registry,
+        NewDatum::fact(ann, age).with(31).link(v::REPLACES, old),
+    );
+    // A later fact of the paper is another source now, and one of the registry is the same.
+    let paper_says = from(&mut w, paper, NewDatum::fact(ann, age).with(40));
+    assert_eq!(one(&w.ask(), ann, age), [fixed, paper_says], "R209");
+    let registry_says = from(&mut w, registry, NewDatum::fact(ann, age).with(41));
+    assert_eq!(one(&w.ask(), ann, age), [paper_says, registry_says], "R209");
+    // A correction that names no source has that of what it corrected, whoever made it.
+    let (home, bob) = (w.named("home"), w.named("bob"));
+    let said = from(&mut w, paper, NewDatum::fact(ann, home).with("Olso"));
+    w.part(NewDatum::new().link(v::VOICE, bob));
+    w.by(
+        bob,
+        vec![NewDatum::fact(ann, home).with("Oslo").link(v::REPLACES, said)],
+    );
+    let source = |w: &World, field| match &w.ask().field(ann, field).unwrap()[0].reading {
+        Reading::Facts(facts) => facts.iter().map(|one| (one.recording.by, one.source)).collect(),
+        _ => vec![],
+    };
+    assert_eq!(source(&w, home), [(bob, paper)], "R282");
+    assert_eq!(source(&w, age), [(w.me, paper), (w.me, registry)], "R282");
+}
+
+#[test]
+fn each_instance_reads_with_its_own_schema() {
+    let mut w = World::new();
+    let (ann, job, bob) = (w.named("ann"), w.named("job"), w.named("bob"));
+    let other = NewInstance {
+        name: "log".into(),
+        by: Some(Who::Held(w.me)),
+        voices: vec![Who::Held(w.me), Who::Named("eve".into()), Who::Named("eve".into())],
+        reads: vec![(job, v::EVERY)],
+        ..Default::default()
+    };
+    let other = other.capture(&w.store).unwrap();
+    let written = w.store.capture(&other, w.now).unwrap();
+    let log = written.ids()[0];
+    let eves = written.ids().into_iter().filter(|id| {
+        let datum = w.store.find(*id).unwrap().unwrap();
+        datum.content() == Some(&Content::Text("eve".into()))
+    });
+    assert_eq!(eves.count(), 1, "R25: one name is one person");
+    // No schema mentions "job" here, and it can be captured and asked about.
+    let jobs = ["smith", "captain"].map(|job_is| w.put(NewDatum::fact(ann, job).with(job_is)));
+    assert_eq!(one(&w.ask(), ann, job), [jobs[1]], "R13, R17");
+    let in_log = w.with(|s| s.instance = Some(log)).unwrap();
+    assert_eq!(one(&in_log, ann, job), jobs, "R13");
+    // Bob is no voice, so his change of the schema is kept and has no effect.
+    let change = NewDatum::new().link(v::READS, job).link(v::BY_RULE, v::EVERY);
+    let change = change.link(v::INSTANCE, w.instance);
+    let kept = w.by(bob, vec![change.clone()])[0];
+    assert!(w.store.find(kept).unwrap().is_some(), "R18");
+    assert_eq!(one(&w.ask(), ann, job), [jobs[1]], "R18");
+    w.put(change);
+    assert_eq!(one(&w.ask(), ann, job), jobs, "R18");
+    // Every part of a schema is a datum with its recording.
+    let parts = w.store.attached(log, Some(v::INSTANCE)).unwrap();
+    assert_eq!(parts.len(), 4, "R19: three voices and a rule");
+    for (_, part) in parts {
+        assert_eq!(w.store.recording(part).unwrap().unwrap().by, w.me, "R19");
+    }
+    w.part(NewDatum::new().link(v::VOICE, bob));
+    let his = w.by(bob, vec![NewDatum::fact(ann, job).with("king")])[0];
+    assert_eq!(
+        one(&w.ask(), ann, job),
+        [jobs[0], jobs[1], his],
+        "R12: a voice added since"
+    );
+}
+
+#[test]
+fn a_membership_off_the_timeline_of_its_story_does_not_hold() {
+    let mut w = World::new();
+    let (story, chapters) = w.story("a", 3);
+    let (guild, ann, bob, off) = (w.named("guild"), w.named("ann"), w.named("bob"), w.named("off"));
+    let joins = |who: Id| {
+        let one = NewDatum::new().link(v::MEMBER, who).link(v::SET, guild);
+        one.link(v::CLAIMED_IN, story).link(v::STARTS_AT, chapters[0])
+    };
+    w.put(joins(ann).link(v::ENDS_AT, off));
+    w.put(joins(bob));
+    let time = Some(WorldTime::Point(chapters[1]));
+    let reader = w
+        .with(|s| (s.scopes, s.world_time) = (vec![Some(story)], time))
+        .unwrap();
+    let found = reader.members(guild).unwrap()[0].members.clone();
+    assert_eq!(found.iter().map(|one| one.datum).collect::<Vec<_>>(), [bob], "R223");
+    let ways = [Way::Pair(v::SET, v::MEMBER)];
+    let near = reader.follow(guild, &ways, Some(1), 9).unwrap()[0].clone();
+    assert_eq!(
+        near.reached.iter().map(|one| one.datum).collect::<Vec<_>>(),
+        [bob],
+        "R223"
+    );
+}
+
+#[test]
+fn an_alias_leads_only_while_it_holds() {
+    let mut w = World::new();
+    let (issue, story, end) = (w.named("issue"), w.named("story"), w.named("2020-01-01"));
+    let alias = NewDatum::new().link(v::ALIAS, Ref::New(0)).link(v::OF, issue);
+    let me = w.me;
+    w.by(me, vec![NewDatum::saying("old/1"), alias.clone().link(v::ENDS_AT, end)]);
+    w.by(me, vec![NewDatum::saying("told/1"), alias.link(v::CLAIMED_IN, story)]);
+    assert_eq!(w.ask().by_handle("old/1").unwrap(), [], "R252, R253: ended");
+    let then = time("2019-01-01");
+    let before = w.with(|s| s.world_time = then).unwrap();
+    assert_eq!(before.by_handle("old/1").unwrap(), [issue], "R252");
+    assert_eq!(
+        w.ask().by_handle("told/1").unwrap(),
+        [issue],
+        "R252: whatever its scope"
+    );
+    let (tale, chapters) = w.story("tale", 2);
+    let inside = w.with(|s| (s.scopes, s.world_time) = (vec![Some(tale)], Some(WorldTime::Point(chapters[0]))));
+    let refused = inside.unwrap().by_handle("told/1");
+    assert_eq!(refused, Err(Refusal::NotOnTimeline(Some(chapters[0]))), "R281");
+    let in_tale = w.with(|s| s.scopes = vec![Some(tale)]).unwrap();
+    assert_eq!(in_tale.by_handle("told/1").unwrap(), [issue], "R281: at the present");
+    assert_eq!(in_tale.by_handle("old/1").unwrap(), [], "R281: at the present");
+    let dated = w.with(|s| (s.scopes, s.world_time) = (vec![Some(tale)], then));
+    assert_eq!(dated.err(), Some(Refusal::NotOnTimeline(None)), "R236, R281");
+}
+
+#[test]
+fn a_withdrawn_merge_leaves_the_others() {
+    let mut w = World::new();
+    let field = w.named("note");
+    let [a, b, c] = ["a", "b", "c"].map(|name| w.named(name));
+    w.part(NewDatum::new().link(v::READS, field).link(v::BY_RULE, v::EVERY));
+    let [on_a, on_b, on_c] = [a, b, c].map(|thing| w.put(NewDatum::fact(thing, field).with("x")));
+    let merge = |x: Id, y: Id| NewDatum::new().link(v::DUPLICATE, x).link(v::OF, y);
+    w.put(merge(a, b));
+    let second = w.put(merge(b, c));
+    assert_eq!(one(&w.ask(), a, field), [on_a, on_b, on_c], "R256");
+    w.put(NewDatum::new().link(v::WITHDRAWS, second));
+    assert_eq!(one(&w.ask(), b, field), [on_a, on_b], "R257: still joined to a");
+    assert_eq!(one(&w.ask(), c, field), [on_c], "R257");
+}
+
+#[test]
+fn a_followed_fact_connects_no_longer() {
+    let mut w = World::new();
+    let [ann, acme, initech] = ["ann", "acme", "initech"].map(|name| w.named(name));
+    for (rule, still) in [(v::CURRENT, false), (v::EVERY, false), (v::SUM, true)] {
+        let field = w.named("field");
+        w.part(NewDatum::new().link(v::READS, field).link(v::BY_RULE, rule));
+        let first = w.put(NewDatum::fact(ann, field).link(v::VALUE, acme));
+        w.put(
+            NewDatum::fact(ann, field)
+                .link(v::VALUE, initech)
+                .link(v::FOLLOWS, first),
+        );
+        let named = [(Some(v::VALUE), acme), (Some(v::FIELD), field)];
+        let found = w.ask().connecting(&named, false).unwrap()[0].matches.len();
+        assert_eq!(found, usize::from(still), "R258: {rule:?}");
+    }
+}
+
+#[test]
+fn what_a_question_says_of_odd_facts() {
+    let mut w = World::new();
+    let (story, _) = w.story("a", 2);
+    let [ann, job, acme, off] = ["ann", "job", "acme", "off"].map(|name| w.named(name));
+    // A field whose only fact is off the timeline is still told of.
+    let lost = NewDatum::fact(ann, job)
+        .link(v::STARTS_AT, off)
+        .link(v::CLAIMED_IN, story);
+    let lost = w.put(lost);
+    let state = w.with(|s| s.scopes = vec![Some(story)]).unwrap().state(ann).unwrap();
+    assert_eq!((state.len(), &state[0].unplaced), (1, &vec![lost]), "R201, R223");
+    let inside = w.with(|s| s.scopes = vec![Some(story)]).unwrap();
+    let matches = inside.connecting(&[(Some(v::SUBJECT), ann)], false).unwrap()[0]
+        .matches
+        .len();
+    assert_eq!(matches, 0, "R223");
+    // A withdrawn follower ends nothing, also in a field that is read as "every".
+    w.part(NewDatum::new().link(v::READS, job).link(v::BY_RULE, v::EVERY));
+    let first = w.put(NewDatum::fact(ann, job).link(v::VALUE, acme));
+    let next = w.put(NewDatum::fact(ann, job).with("none").link(v::FOLLOWS, first));
+    let found = |w: &World| {
+        let any_role = [(None, ann), (Some(v::VALUE), acme)];
+        let found = w.ask().connecting(&any_role, false).unwrap();
+        found[0].matches.iter().map(|one| one.datum).collect::<Vec<_>>()
+    };
+    assert_eq!(found(&w), [], "R258");
+    w.put(NewDatum::new().link(v::WITHDRAWS, next));
+    assert_eq!(found(&w), [first], "R258, R260");
+}
+
+#[test]
+fn what_a_question_leaves_out() {
+    let mut w = World::new();
+    let [ann, age, project, next_year] = ["ann", "age", "project", "2900-01-01"].map(|name| w.named(name));
+    let now = w.put(NewDatum::fact(ann, age).with(31).link(v::CLAIMED_IN, project));
+    let later = NewDatum::fact(ann, age).with(32).link(v::CLAIMED_IN, project);
+    let later = w.put(later.link(v::STARTS_AT, next_year));
+    let at = |date: &str| {
+        let reader = w.with(|s| (s.scopes, s.world_time) = (vec![Some(project)], time(date)));
+        one(&reader.unwrap(), ann, age)
+    };
+    assert_eq!((at("2899-01-01"), at("2901-01-01")), (vec![now], vec![later]), "R288");
+    let never = Id(999_999);
+    let refused = w.with(|s| s.recorded_by = Some(RecordedBy::Datum(never))).err();
+    assert_eq!(refused, Some(Refusal::NotHeld(never)), "R289");
+    assert!(w.ask().connecting(&[], false).unwrap()[0].matches.is_empty(), "R290");
+    assert!(w.ask().follow(ann, &[], None, 9).unwrap()[0].reached.is_empty(), "R291");
+    let early = w.named("early");
+    let new = NewInstance {
+        name: "new".into(),
+        by: Some(Who::Held(w.me)),
+        voices: vec![Who::Held(w.me)],
+        ..Default::default()
+    };
+    let new = new.capture(&w.store).unwrap();
+    let new = w.store.capture(&new, w.now).unwrap().ids()[0];
+    let refused = w.with(|s| (s.instance, s.recorded_by) = (Some(new), Some(RecordedBy::Datum(early))));
+    assert_eq!(refused.err(), Some(Refusal::NotYetAnInstance(new)), "R293");
+    let refused = w.with(|s| s.instance = Some(early));
+    assert_eq!(refused.err(), Some(Refusal::NotAnInstance(early)), "R293");
+}
+
+#[test]
+fn what_followed_a_replaced_fact_ends_its_replacement_under_every_rule() {
+    let mut w = World::new();
+    let [ann, friend, bob, cat, dan] = ["ann", "friend", "bob", "cat", "dan"].map(|name| w.named(name));
+    w.part(NewDatum::new().link(v::READS, friend).link(v::BY_RULE, v::EVERY));
+    let first = w.put(NewDatum::fact(ann, friend).link(v::VALUE, bob));
+    let second = w.put(NewDatum::fact(ann, friend).link(v::VALUE, cat).link(v::FOLLOWS, first));
+    let replacement = w.put(NewDatum::fact(ann, friend).link(v::VALUE, dan).link(v::REPLACES, first));
+    let leads = |w: &World, to| {
+        w.ask().connecting(&[(Some(v::VALUE), to)], false).unwrap()[0]
+            .matches
+            .clone()
+    };
+    assert!(leads(&w, dan).is_empty(), "R212: it was followed");
+    assert_eq!(leads(&w, cat).len(), 1, "R212");
+    // A point takes in its own change, and nothing after it.
+    let corrected = |by| {
+        let reader = w.with(|s| s.recorded_by = Some(RecordedBy::Datum(by))).unwrap();
+        let answer = reader.connecting(&[(Some(v::SUBJECT), ann)], true).unwrap();
+        let seen = answer[0].matches.iter().map(|one| (one.datum, one.corrected));
+        seen.collect::<Vec<_>>()
+    };
+    assert_eq!(corrected(first), [(first, false)], "R292");
+    assert_eq!(corrected(replacement), [(first, true), (second, false)], "R292");
 }

@@ -62,6 +62,44 @@ test('a datum is shown whole, and everything on it leads on (R608 to R617, R664)
   await page.until(has('part of the starting vocabulary'))
 })
 
+test('what an answer is unsure of is said beside its field, each in its own words (R615)', async () => {
+  const { told, page, visit } = await opened(({ shop }) => datum(shop), ({ ask }) => {
+    const { by, instance } = ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
+    const rule = (field, rule) => ({ connects: { instance, reads: field, 'by rule': rule } })
+    const about = (field, content, more) => ({ content, connects: { subject: '#shop', field, ...more } })
+    const told = ask({
+      do: 'capture',
+      by,
+      datums: [
+        ...['shop', 'order', 'stock', 'weight', 'owner', 'colour', 'place', 'tale'].map((key) => ({ key, content: key })),
+        rule('#stock', 'sum'),
+        rule('#weight', 'sum'),
+        rule('#colour', 'sum'),
+        rule('#colour', 'every'),
+        { ...about('#stock', 5, { because: '#order' }), key: 'bought' },
+        about('#stock', 2),
+        { ...about('#weight', 'heavy'), key: 'heavy' },
+        { ...about('#owner', 'Ann', { because: '#order' }), key: 'ann' },
+        about('#colour', 'red'),
+        { ...about('#place', 'Oslo', { 'starts at': '#tale' }), key: 'nowhere' },
+      ],
+    }).keys
+    ask({ do: 'capture', by, datums: [{ connects: { withdraws: told.order } }] })
+    return told
+  })
+  await page.until(has('the sum'))
+  const shown = await page.run(main)
+  for (const words of ['7 the sum', 'no total', 'these are no numbers', 'unplaced', 'not on the timeline', 'rule not usable']) assert.ok(shown.includes(words), `${words}\n${shown}`)
+  assert.equal(shown.split('in doubt').length - 1, 2, 'the total and the owner')
+  for (const cause of [told.bought, told.heavy, told.nowhere]) {
+    await visit(datum(told.shop))
+    await page.until(has('the sum'))
+    await page.run(`[...document.querySelectorAll('main a')].find((one) => one.hash.includes(${JSON.stringify(encodeURIComponent(cause.split('/')[1]))})).click()`)
+    await page.until(`location.hash.includes(${JSON.stringify(encodeURIComponent(cause.split('/')[1]))})`)
+  }
+  assert.deepEqual(page.errors, [])
+})
+
 test('a handle and an identity lead to a datum, and a wrong one is told apart (R608, R622)', async () => {
   const { told, page } = await opened()
   const find = async (words) => {

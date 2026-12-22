@@ -84,6 +84,8 @@ The goals:
   <!-- ail sdd.decided-by: Council 2026-12-22, decisions#D42 -->
 - **N21** (assumed) Editing, correcting, erasing, dropping, and setting up an instance in the dashboard. A person reads and posts there, and does the rest at another entry point.
   <!-- ail -->
+- **N22** (assumed) Listing in a schema which types, fields, and roles the instance uses. The specification has it, and it comes as a later capability. Until then a schema holds what UC2 names, a field in it only by its rule, its edits, or its dropping, and anything else can be captured without being listed (R17).
+  <!-- ail sdd.from: dna-spec -->
 
 ## Key terms
 
@@ -95,7 +97,7 @@ The goals:
   <!-- ail sdd.from: 90048fd -->
 - **K4** (induced) External datum: a datum that lives in another store, such as GitHub, Asana, or Linear. DNA holds only its identity, aliases, connections, and observations.
   <!-- ail sdd.from: 90048fd -->
-- **K5** (induced) Alias: a handle attached to a datum that leads to it, such as a transferred issue's old native ID or its readable name.
+- **K5** (induced) Alias: a datum that connects a handle to another datum, so that the handle leads to it. A handle is a text, such as a transferred issue's old native ID or its readable name.
   <!-- ail sdd.from: 90048fd -->
 - **K6** (induced) Version stamp: the version of the original that an observation names, so DNA can report the observation fresh, stale, or unknown.
   <!-- ail sdd.from: 90048fd -->
@@ -129,7 +131,7 @@ The goals:
   <!-- ail sdd.decided-by: Council 2026-12-22 -->
 - **K22** (assumed) Step: going between two datums that are joined, in either direction. A question names each way of being joined that it may use: a role, in which one datum connects the other; a field, whose fact joins its thing and its value; or a pair of roles, in which a third datum, such as an event or a membership, connects the two.
   <!-- ail sdd.from: dna-spec -->
-- **K23** (directed) Value: what a fact says of its field. Each value is a datum of its own, attached to a thing, and the thing keeps its identity when a value is corrected.
+- **K23** (directed) Value: what a fact says of its field, as its content or as the datum it connects in the role `value`. Each value is given by a datum of its own, the fact, attached to a thing, and the thing keeps its identity when a value is corrected.
   <!-- ail sdd.decided-by: decisions#D36 -->
 - **K24** (assumed) Corrected: a datum is corrected, for a question, when a counted correction of it is not itself corrected. A correction names what it corrects, and a replacement also corrects everything that the fact it replaces corrected.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D35, D37} -->
@@ -149,6 +151,10 @@ The goals:
   <!-- ail sdd.from: dna-spec, A5.5 -->
 - **K32** (assumed) Continuation: what a part of an answer gives so that the next part goes on where it ended.
   <!-- ail sdd.decided-by: decisions#D57 -->
+- **K33** (assumed) Of a scope: a datum is of each scope that it names, and a replacement that names none is of the scopes of what it replaced. A correction that is no fact is of every scope. Any other datum that names no scope is of none, such as an alias or a recording. A question about no scope asks for the datums that are of none, and for those corrections.
+  <!-- ail sdd.from: dna-spec -->
+- **K34** (assumed) Attached handle: a handle is attached to a datum while a counted, uncorrected alias connects the two and holds at the chosen world time, read on the timeline of dates. The scope that the alias names does not matter.
+  <!-- ail sdd.from: dna-spec -->
 
 ## Actors and goals
 
@@ -270,9 +276,9 @@ Later work, with no criteria here. Each becomes a child spec of its own before i
   - **UC1.3** (induced) The location is one that processes cannot share safely, or cannot be written: the request is
     refused (E2).
     <!-- ail sdd.from: store-fit -->
-  - **UC1.4** (assumed) The store is damaged: the process is told so, and nothing more is captured (E3).
+  - **UC1.4** (assumed) The store is damaged in a way that DNA must notice (R9): the process is told so, and nothing more is captured (E3).
     <!-- ail -->
-  - **UC1.5** (assumed) A newer DNA wrote the store in a form this one cannot read: the request is refused (E4).
+  - **UC1.5** (assumed) The DNA that would open the store is older than the form a newer one wrote it in, and cannot read it: the request is refused (E4).
     <!-- ail -->
 
 ### **UC2** (induced) — Set up an instance (A5.1, A10.1)
@@ -281,13 +287,13 @@ Later work, with no criteria here. Each becomes a child spec of its own before i
 - **Trigger:** an application or a person starts to use DNA in a new way.
 - **Entry node:** `I` to set one up, and `U` to use it.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** a name, the author, the first voices, and any of these: the reading rule of a field, whether an ordinary edit of a field
+- **Inputs:** a name, the author, the first voices, each a datum that the store holds or a new one by name, and any of these: the reading rule of a field, whether an ordinary edit of a field
   means that something happened or that something was recorded wrongly, the fields whose replaced facts may be dropped,
-  and who else may erase.
+  and who else may erase, named in the same way as a voice.
 - **Success:** a question, an edit, a drop, or an erasure that names the instance uses its schema. The schema is changed later by capturing and correcting
   its datums (UC3, UC4).
 - **Extensions:**
-  - **UC2.1** (assumed) The schema names no voice, or the request names no author: refused (E7).
+  - **UC2.1** (assumed) The schema names no voice, the request names no author, or either names an identity that the store does not hold: refused (E7).
     <!-- ail -->
   - **UC2.2** (assumed) The store already has an instance of that name: refused (E8).
     <!-- ail -->
@@ -301,14 +307,14 @@ flowchart TD
   S([A request to a store])
   S -->|E1: the store can be used| ok[Answered from the one shared store]
   S -->|E2: the location cannot be shared safely, or cannot be written| loc[Refused, naming the location]
-  S -->|E3: the store is damaged| dmg[Reported as damaged, and nothing captured]
-  S -->|E4: a newer DNA wrote it in a form this one cannot read| newer[Refused, and the store unchanged]
+  S -->|E3: the store is damaged in a way DNA must notice| dmg[Reported as damaged, and nothing captured]
+  S -->|E4: no service runs, and the DNA that would open it cannot read the form a newer one wrote| newer[Refused, and the store unchanged]
   S -->|E5: DNA stops before it answers| stop[Told that the result is not known]
   I([Set up an instance])
   I -->|E6: a new name, an author, and at least one voice| made[The instance can be used]
-  I -->|E7: no voice, or no author| novoice[Refused]
+  I -->|E7: no voice, no author, or one not held| novoice[Refused]
   I -->|E8: a name in use| taken[Refused, and the instance that has it unchanged]
-  U([A request that names an instance])
+  U([A request that needs or names an instance])
   U -->|E9: the store holds the instance| by[Its schema is used]
   U -->|E10: the store holds no such instance, or none is named| unk[Refused, naming what is missing]
 ```
@@ -321,7 +327,7 @@ flowchart TD
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D32 -->
 - **R2** (assumed) When 32 processes send the first request to a new store at the same moment, each of them can then read what every other one captured (E1).
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D32 -->
-- **R3** (induced) Every question asked after a change was confirmed, by any process that uses the store, takes that change into account. A change is a capture or an edit that DNA said is kept, an erasure that it accepted, or a drop that it did (E1).
+- **R3** (induced) Every question asked after a change was confirmed, by any process that uses the store, takes that change into account, as far as its settings count it: a question about an earlier point still leaves out what was captured after it. A change is a capture or an edit that DNA said is kept, an erasure that it accepted, or a drop that it did (E1).
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#{D26, D30} -->
 - **R4** (assumed) On the reference machine (K13) at the expected scale (K12), a burst of 300 captures of one datum each per second for 60 seconds, spread evenly over the 32 processes, is confirmed in full within 61 seconds of its start (E1).
   <!-- ail sdd.from: UC1, store-fit; sdd.decided-by: decisions#{D13, D32} -->
@@ -329,20 +335,20 @@ flowchart TD
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D33 -->
 - **R6** (assumed) After DNA stops unexpectedly, the next request from any process is answered without a person acting (E1).
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D32 -->
-- **R7** (induced) A request to a store on a network drive, or from WSL to a store on a Windows drive, is refused, naming the location, and nothing is written there (E2).
+- **R7** (induced) A request to a store on a network drive, on a drive that a machine shares with its host or with a virtual machine, or from WSL to a store on a Windows drive, is refused, naming the location, and nothing is written there (E2).
   <!-- ail sdd.from: UC1, store-fit -->
 - **R8** (assumed) A request to a store at a location the process may not write to is refused, naming the location (E2).
   <!-- ail sdd.from: UC1 -->
-- **R9** (assumed) After part of a store is lost on disk, such as its file cut to half its length, every request after DNA starts is told that the store is damaged, and no capture to that store is confirmed (E3).
+- **R9** (assumed) After the file of a store that was closed is cut to half its length, every request after DNA starts is told that the store is damaged, and no capture to that store is confirmed (E3).
   <!-- ail sdd.from: UC1, store-fit; sdd.decided-by: decisions#D31 -->
-- **R10** (assumed) A request made with an older DNA to a store that a newer DNA wrote in a form the older one cannot read is refused, naming the cause, and the store is unchanged (E4).
+- **R10** (assumed) When no service runs, and the DNA that a request would start is too old to read the form in which a newer DNA wrote the store, the request is refused, naming the cause, and the store is unchanged (E4).
   <!-- ail sdd.from: UC1 -->
 - **R11** (directed) A store that holds 10 million datums takes further captures (E1).
   <!-- ail sdd.from: UC1, K21; sdd.decided-by: Council 2026-12-22 -->
 
 ### UC2
 
-- **R12** (induced) A question that names an instance and no voices counts the voices the schema of that instance names, with the voices added and removed since (E6, E9).
+- **R12** (induced) A question that names an instance and no voices counts the voices the schema of that instance names, with the voices added and removed up to the point or moment the question is recorded by, which is now by default (ask#R286) (E6, E9).
   <!-- ail sdd.from: UC2, dna-spec; sdd.decided-by: decisions#{D19, D35} -->
 - **R13** (induced) Two instances in one store whose schemas give a field different reading rules each get the answer their own schema gives, from the same datums (E9).
   <!-- ail sdd.from: UC2, dna-spec; sdd.decided-by: decisions#D23 -->
@@ -360,12 +366,14 @@ flowchart TD
   <!-- ail sdd.from: UC2, dna-spec; sdd.decided-by: decisions#D23 -->
 - **R20** (assumed) The author that set up the first instance in a store is the runner of that store, and stays so when others set up more (E6).
   <!-- ail sdd.from: UC2, K20 -->
+- **R25** (assumed) In setting up an instance, the author, a voice, and who else may erase are each a datum that the store holds or a new one by name. A name used more than once in the request is one datum. An identity that the store does not hold is refused, naming it (E6, E7).
+  <!-- ail sdd.from: UC2 -->
 
 ### UC*: every entry point
 
 - **R21** (directed) DNA runs on a machine that has no Node installed.
   <!-- ail sdd.from: UC*; sdd.decided-by: Council 2026-12-22, decisions#D38 -->
-- **R22** (assumed) DNA runs on Linux, on macOS, and on Windows.
+- **R22** (assumed) DNA runs on Linux, on its own and under WSL2: every criterion of these specs holds there.
   <!-- ail sdd.from: UC*; sdd.decided-by: decisions#D13 -->
 - **R23** (assumed) Through every entry point, each outcome that a use case names can be told apart from every other one, by cause, and stays so from one release to the next.
   <!-- ail sdd.from: UC* -->
@@ -397,10 +405,12 @@ Each question asks the owner to confirm a choice the specs already make.
 - Q23: Is an edit refused when neither the actor nor the schema says whether something happened or was recorded wrongly (R128)? It is assumed.
 - Q25: Are cynapse, cyber-truss, project-tracker, cyberfleet, and the command center the applications the owner named for DNA (A1 to A5)? The record holds a summary of the owner's words and not the words. It is assumed.
 - Q26: Are `reach` and `browse` splits by capability, as N2 and N7 ask? `reach` covers the service, the command line, the endpoint for agents, and the client for TypeScript in one spec, by what an actor wants from them, and `browse` covers the dashboard. It is assumed.
-- Q27: Are these numbers right: 60 minutes until an unused service stops (R503), 64 MiB for a request (R513), 5 seconds for an endpoint to end (R538), 60 seconds for a wait (R546), 20 seconds to say that a service cannot be reached (R549), 5 minutes for an address that opens the dashboard once (R601), 10 seconds to say that DNA stopped (R606), 100 datums, changes, or messages in a part (R620, R320, R644), 10,000 characters of a text (R619), 20 datums of a capture (R639), 1 second for a view (R621), 2 seconds for a change to show (R635, R640), and 50 ms for a part of the changes (R320) and for a part of a set of 1 million members (R275)? It is assumed.
+- Q27: Are these numbers right: 60 minutes until an unused service stops (R503), 64 MiB for a request (R513), 5 seconds for an endpoint to end (R538), 60 seconds for a wait (R546), 20 seconds to say that a service cannot be reached (R549), 5 minutes for an address that opens the dashboard once (R601), 10 seconds to say that DNA stopped (R606), 100 datums, changes, or messages in a part (R620, R320, R644, R285), 1,000 datums when following connections (R283), 10,000 characters of a text (R619), 20 datums of a capture (R639), 1 second for a view (R621), 2 seconds for a change to show (R635, R640), and 50 ms for a part of the changes (R320) and for a part of a set of 1 million members (R275)? It is assumed.
 - Q28: Does a newer DNA take the place of the service of an older one by itself (R506)? Otherwise an update has no effect until the service stops. It is assumed.
 - Q29: Does the dashboard only read and post (N21), while an agent can ask for everything, a drop included, which DNA then allows only to the runner (R532, R427)? It is assumed.
 - Q30: Is a thread any set that keeps gaining members (R642), and is a direction a message with a type (K31, R652)? cynapse still decides for its own threads. It is assumed.
+- Q40: Is Linux enough for now (R22)? The program is written for macOS and Windows too, and nothing has run there. It is assumed.
+- Q41: Is it enough that DNA promises to notice a store cut to half its length (R9), and no other damage? Damage inside a file that can still be read, and the loss of the newest captures when a part of the store is deleted or not copied, may go unnoticed. It is assumed.
 
 ## References
 

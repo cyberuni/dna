@@ -100,6 +100,7 @@ fn cause(told: Result<Value, Value>) -> String {
     told.unwrap_err()["cause"].as_str().unwrap().into()
 }
 
+/// R1, R2.
 #[test]
 fn commands_that_race_to_start_the_service_reach_the_same_one() {
     let place = Place::new();
@@ -109,8 +110,29 @@ fn commands_that_race_to_start_the_service_reach_the_same_one() {
         .map(|one| told(&one.wait_with_output().unwrap()).unwrap()["store"].to_string())
         .collect();
     assert_eq!(stores.len(), 1);
+
+    let place = Place::new();
+    let names: BTreeSet<String> = (0..32).map(|at| format!("work {at}")).collect();
+    let running: Vec<Child> = names
+        .iter()
+        .map(|name| place.command(&["set-up", name, "--by", "me"]).spawn().unwrap())
+        .collect();
+    for one in running {
+        told(&one.wait_with_output().unwrap()).unwrap();
+    }
+    assert!(names.is_subset(&place.texts().into_iter().collect()), "R2");
 }
 
+/// R21: with no other program to be found, Node included. R22: this whole suite is what runs on Linux.
+#[cfg(target_os = "linux")]
+#[test]
+fn dna_needs_no_other_program() {
+    let place = Place::new();
+    let output = place.command(&["about"]).env_clear().output().unwrap();
+    told(&output).unwrap();
+}
+
+/// R3. At the scale of R4 and R11, which takes minutes, `burst` and `load` of `benches/scale.rs` check it by hand.
 #[test]
 fn captures_of_many_processes_are_all_kept_in_one_order() {
     let place = Place::new();
@@ -130,6 +152,7 @@ fn captures_of_many_processes_are_all_kept_in_one_order() {
     assert!(texts.is_subset(&held.into_iter().collect()));
 }
 
+/// R5, R6.
 #[test]
 fn a_killed_service_loses_nothing_it_confirmed() {
     let place = Place::new();
@@ -260,7 +283,15 @@ fn what_cannot_be_a_store_is_refused_and_left_alone() {
         .arg("about")
         .output()
         .unwrap();
-    assert_eq!(cause(told(&output)), "bad-location");
+    assert_eq!(cause(told(&output)), "bad-location", "R8");
+    let closed = Place::new();
+    let mut access = fs::metadata(closed.folder.path()).unwrap().permissions();
+    std::os::unix::fs::PermissionsExt::set_mode(&mut access, 0o555);
+    fs::set_permissions(closed.folder.path(), access).unwrap();
+    let refused = closed.dna(&["about"]).unwrap_err();
+    assert_eq!(refused["cause"], "bad-location", "R8");
+    let place = closed.folder.path().to_str().unwrap();
+    assert!(refused["message"].as_str().unwrap().contains(place), "R8: {refused}");
 }
 
 #[test]
@@ -324,6 +355,7 @@ impl Agent {
     }
 }
 
+/// R24.
 #[test]
 fn an_agent_uses_the_store_as_itself() {
     let place = Place::new();
@@ -338,6 +370,10 @@ fn an_agent_uses_the_store_as_itself() {
 
     let datums = json!([{ "key": "thing" }, { "key": "field" },
         { "content": "plan", "connects": { "subject": "#thing", "field": "#field" } }]);
+    let missing = json!({ "thing": format!("{}/999999", me.split('/').next().unwrap()) });
+    let to_agent = agent.call("dna_state", &missing)["structuredContent"].clone();
+    let typed = place.dna(&["state", missing["thing"].as_str().unwrap(), "-i", "chat"]);
+    assert_eq!(to_agent["cause"], cause(typed), "R24: the same through both");
     // The agent cannot pass for someone else.
     let captured = agent.call("dna_capture", &json!({ "datums": datums, "by": "subject" }));
     assert_eq!(captured["isError"], false, "{captured}");

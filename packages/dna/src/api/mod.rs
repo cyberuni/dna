@@ -109,14 +109,18 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             let capture = {
                 let names = Names::of(store)?;
                 // A person is named by identity, or by a name that makes a new datum.
-                let who = |text: &String| names.id(text).map_or_else(|_| Who::Named(text.clone()), Who::Held);
+                let who = |text: &String| match names.id(text) {
+                    Ok(id) => Ok(Who::Held(id)),
+                    Err(failure) if failure.cause == "not-an-identity" => Ok(Who::Named(text.clone())),
+                    Err(failure) => Err(failure),
+                };
                 let mut new = NewInstance {
                     name: asked.name.clone(),
-                    by: asked.by.as_ref().map(who),
+                    by: asked.by.as_ref().map(who).transpose()?,
                     ..Default::default()
                 };
-                new.voices = asked.voices.iter().map(who).collect();
-                new.may_erase = asked.may_erase.iter().map(who).collect();
+                new.voices = asked.voices.iter().map(who).collect::<Result<_, _>>()?;
+                new.may_erase = asked.may_erase.iter().map(who).collect::<Result<_, _>>()?;
                 for (field, rule) in &asked.reads {
                     new.reads.push((names.id(field)?, names.id(rule)?));
                 }

@@ -194,7 +194,7 @@ Why: DNA holds the only copy of its native datums. Grouping keeps this affordabl
 Alternative: SQLite's faster setting. It was over 30 times faster for single writes, but a power cut can lose the
 last confirmed writes.
 
-**D34. DNA is written in TypeScript.** Agent. A judgement, not a measured result.
+**D34. (Replaced by D38.) DNA is written in TypeScript.** Agent. A judgement, not a measured result.
 Why: the owner's other tools and architecture tests are TypeScript, the model is still changing, and nothing measured
 needs Rust. The file can be read from either language, so a later move would replace code, not data.
 Alternative: Rust. It ships as one file without Node, starts in about 1 ms against 29 ms, and loaded data 1.7 times faster.
@@ -231,6 +231,16 @@ Agent. The changes that matter:
 - A replacement takes over the place of what it replaced, including what followed it.
 
 Not reviewed a third time. The core's tests check these rules directly.
+
+**D38. DNA is written in Rust and ships as one file that needs no Node.** Owner, 2026-12-22, for the
+requirement: asked whether DNA must run on machines without Node, the owner said yes. The agent had said Rust follows from that.
+It replaces D34 before any product code was written.
+What it also brings: commands start in about 1 ms, and loading was 1.7 times faster in the research's test.
+What it costs: the owner's other tools are TypeScript, so they reach DNA through its service, not as a library
+in the same process. A small TypeScript client covers them. SQLite is compiled in, which pins its version as D31 asks.
+Alternative: TypeScript bundled with Node into one file. Rejected because Node still calls that feature under active development.
+What stays: the engine (D31), the single service (D32), and the architecture (D18). In Rust, capability folders are
+modules, ports are traits, and a test still fails on an import that points the wrong way.
 
 ## Known tensions
 

@@ -36,6 +36,12 @@ pub enum Request {
         #[serde(default)]
         asked: Asked,
     },
+    /// The points of the timeline that a scope has of its own, in order.
+    Timeline {
+        scope: String,
+        #[serde(default)]
+        asked: Asked,
+    },
     /// The sets that gained a member, the one with the newest first.
     Threads {
         most: Option<usize>,
@@ -67,11 +73,15 @@ pub enum Request {
     Recent {
         before: Option<String>,
         most: Option<usize>,
+        /// At most this many datums of each change. `count` tells how many it has.
+        within: Option<usize>,
         instance: Option<String>,
     },
     Changes {
         after: Option<String>,
         most: Option<usize>,
+        /// At most this many datums of each change. `count` tells how many it has.
+        within: Option<usize>,
         instance: Option<String>,
     },
     Erase(AskedErase),

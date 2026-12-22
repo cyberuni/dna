@@ -512,20 +512,24 @@ impl Network for Sqlite {
         };
         let sql = format!("select datum from attached where target = ? and role = ? and field = ? and {sql} limit ?");
         let mut find = self.file.prepare_cached(&sql)?;
-        let mut next = self.file.prepare_cached(
-            "select role, field from attached where target = ? and (role, field) > (?, ?) order by role, field limit 1",
+        // Two questions, because SQLite goes through the whole run when both columns are compared as one.
+        let mut next_field = self.file.prepare_cached(
+            "select role, field from attached where target = ? and role = ? and field > ? order by field limit 1",
+        )?;
+        let mut next_role = self.file.prepare_cached(
+            "select role, field from attached where target = ? and role > ? order by role, field limit 1",
         )?;
         let limit = i64::try_from(most).unwrap_or(i64::MAX);
         let to = to.0 as i64;
-        let mut run = (role.map_or(-1, |role| role.0 as i64), i64::MIN);
-        while let Some(at) = next
-            .query_row([to, run.0, run.1], |row| Ok((row.get(0)?, row.get(1)?)))
-            .optional()?
-        {
-            run = at;
-            if role.is_some_and(|role| role.0 as i64 != run.0) {
-                break;
+        let at = |row: &Row<'_>| Ok((row.get(0)?, row.get(1)?));
+        let mut run: (i64, i64) = (role.map_or(-1, |role| role.0 as i64), i64::MIN);
+        loop {
+            let mut found_run = next_field.query_row([to, run.0, run.1], at).optional()?;
+            if found_run.is_none() && role.is_none() {
+                found_run = next_role.query_row([to, run.0], at).optional()?;
             }
+            let Some(at) = found_run else { break };
+            run = at;
             for id in find.query_map([to, run.0, run.1, from, limit], |row| number(row, 0))? {
                 found.push(id?);
             }

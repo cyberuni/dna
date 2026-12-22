@@ -343,6 +343,15 @@ same reason as in D56.
 last place and then captures can be overtaken by another one, so the thread that writes finds the place. Agents get the same request, and
 need not count. A message after one that has no place gets none either, because those come last, in recorded order.
 
+**D63. The dashboard is plain HTML, CSS and JavaScript inside the program.** Agent. It has no framework, no build step and no package, so
+`cargo build` makes the whole product, nothing has to be updated for safety, and the page works with no network. Its tests drive a real browser,
+also without a package. Alternative: Astro or React, as the documentation site uses. Rejected, because the page is small and DNA must be one
+file. What would change it: a dashboard that others extend with views of their own.
+
+**D64. What the browser remembers of a person is in a cookie.** Agent. Each start of DNA has another port, and a browser keeps the
+storage of a page for each port apart, while cookies are shared. So the author and the choice of light or dark stay. The cookie holds
+a name and an identity, and nothing secret.
+
 ## Known tensions
 
 - T1. The dna-as-system research recommended a log in git. Its rewrite,

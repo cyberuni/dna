@@ -15,30 +15,28 @@ pub const CLOSED: File = File {
     text: include_str!("closed.html"),
 };
 
-const FILES: &[(&str, File)] = &[
-    (
-        "/",
-        File {
-            kind: HTML,
-            text: include_str!("page.html"),
-        },
-    ),
-    (
-        "/page.css",
-        File {
-            kind: CSS,
-            text: include_str!("page.css"),
-        },
-    ),
-    (
-        "/page.js",
-        File {
-            kind: JS,
-            text: include_str!("page.js"),
-        },
-    ),
-];
+macro_rules! scripts {
+    ($($name:literal)*) => {
+        &[$((concat!("/", $name), File { kind: JS, text: include_str!($name) })),*]
+    };
+}
+
+const PAGE: File = File {
+    kind: HTML,
+    text: include_str!("page.html"),
+};
+const STYLE: File = File {
+    kind: CSS,
+    text: include_str!("page.css"),
+};
+const SCRIPTS: &[(&str, File)] = scripts! {
+    "address.js" "ask.js" "changes.js" "datum.js" "instance.js" "page.js" "person.js" "settings.js" "show.js" "thread.js" "threads.js"
+};
 
 pub fn file(path: &str) -> Option<&'static File> {
-    FILES.iter().find(|(known, _)| *known == path).map(|(_, file)| file)
+    match path {
+        "/" => Some(&PAGE),
+        "/page.css" => Some(&STYLE),
+        _ => SCRIPTS.iter().find(|(known, _)| *known == path).map(|(_, file)| file),
+    }
 }

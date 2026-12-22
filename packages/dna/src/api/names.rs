@@ -9,23 +9,35 @@ use crate::{
 };
 use serde_json::{Map, Value};
 
-/// The longest text shown as the name of a datum.
+/// The most of a text that is shown as the name of a datum.
 const LONGEST_NAME: usize = 80;
 
-/// What holds for the name of a datum, when it is one text (D56).
+/// What holds for the name of a datum (D56). When several do, all of them.
 fn name_of<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Option<String> {
     // A name that cannot be read, such as at a point outside a story, leaves the datum to its own content.
     let states = reader.field(id, v::NAME).ok()?;
-    states.iter().find_map(|state| match &state.reading {
-        Reading::Facts(facts) => match facts.as_slice() {
-            [one] => match one.fact.content() {
-                Some(Content::Text(name)) => Some(name.clone()),
-                _ => None,
-            },
-            _ => None,
-        },
-        _ => None,
-    })
+    let facts = states.iter().flat_map(|state| match &state.reading {
+        Reading::Facts(facts) => facts.as_slice(),
+        _ => &[],
+    });
+    let mut names: Vec<String> = facts.filter_map(|one| as_text(one.fact.content()?)).collect();
+    names.dedup();
+    (!names.is_empty()).then(|| names.join(" / "))
+}
+
+/// Content as a name: whole when it is short.
+fn as_text(content: &Content) -> Option<String> {
+    let text = match content {
+        Content::Text(text) => text.trim().to_owned(),
+        Content::Whole(number) => number.to_string(),
+        Content::Fraction(number) => number.to_string(),
+        Content::Truth(truth) => truth.to_string(),
+    };
+    let mut short: String = text.chars().take(LONGEST_NAME).collect();
+    if short.len() < text.len() {
+        short.push('…');
+    }
+    (!short.is_empty()).then_some(short)
 }
 
 pub struct Names<'s> {
@@ -107,10 +119,10 @@ impl<'s> Names<'s> {
         mentioned.dedup();
         let mut names = Map::new();
         for id in mentioned {
+            let own = || Ok::<_, Failure>(self.store.find(id)?.and_then(|datum| as_text(datum.content()?)));
             let named = reader.and_then(|reader| name_of(reader, id));
-            let said = named.map_or_else(|| self.said(id), |name| Ok(Some(name)))?;
-            if let Some(said) = said.filter(|said| said.chars().count() <= LONGEST_NAME) {
-                names.insert(self.text(id), said.into());
+            if let Some(name) = named.map_or_else(own, |name| Ok(Some(name)))? {
+                names.insert(self.text(id), name.into());
             }
         }
         answer["names"] = names.into();

@@ -3,7 +3,7 @@
 use super::{names::Names, Failure};
 use crate::{
     ask::{moment, FieldState, Member, Network, Reader, Reading},
-    datum::{Body, Content, Datum, Id, Recording},
+    datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
     follow::{Change, Kind},
 };
 use serde_json::{json, Map, Value};
@@ -80,7 +80,7 @@ pub fn member<N: Network + ?Sized>(
                 found
                     .iter()
                     .filter(|state| state.scope == scope)
-                    .map(|state| field(names, state)),
+                    .map(|state| field(names, reader, state)),
             );
         }
         shown["state"] = states.into();
@@ -98,10 +98,13 @@ pub fn recording(names: &Names<'_>, recording: &Recording) -> Value {
     })
 }
 
-pub fn field(names: &Names<'_>, state: &FieldState) -> Value {
+pub fn field<N: Network + ?Sized>(names: &Names<'_>, reader: &Reader<'_, N>, state: &FieldState) -> Value {
     let mut shown = json!({ "field": names.text(state.field), "scope": state.scope.map(|id| names.text(id)) });
     match &state.reading {
         Reading::Facts(facts) => {
+            // A field read as "every" has several facts, and they do not contradict each other.
+            let is_current = reader.schema().rule(state.field).0 == v::CURRENT;
+            shown["disagree"] = (is_current && facts.len() > 1).into();
             let fact = |standing: &crate::ask::Standing| {
                 let mut shown = datum(names, &standing.fact);
                 shown["recording"] = recording(names, &standing.recording);
@@ -119,7 +122,8 @@ pub fn field(names: &Names<'_>, state: &FieldState) -> Value {
     shown
 }
 
-pub fn change(names: &Names<'_>, change: &Change) -> Value {
+pub fn change(names: &Names<'_>, change: &Change, within: Option<usize>) -> Value {
+    let shown = change.datums.iter().take(within.unwrap_or(usize::MAX));
     let kind = match change.kind {
         Kind::Captured => "captured",
         Kind::Erased => "erased",
@@ -130,6 +134,7 @@ pub fn change(names: &Names<'_>, change: &Change) -> Value {
         "point": names.text(change.point()),
         "recording": recording(names, &change.recording),
         "gone": names.texts(&change.gone()),
-        "datums": change.datums.iter().map(|one| datum(names, one)).collect::<Vec<_>>(),
+        "count": change.datums.len(),
+        "datums": shown.map(|one| datum(names, one)).collect::<Vec<_>>(),
     })
 }

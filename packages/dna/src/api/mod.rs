@@ -10,7 +10,7 @@ pub use failure::Failure;
 pub use request::Request;
 
 use crate::{
-    ask::{moment, Match, Member, Place, Reader, Settings, Toward, Voices, Way, WorldTime},
+    ask::{moment, Match, Member, Place, Reader, Schema, Settings, Toward, Voices, Way, WorldTime},
     capture::{instances, Capture, Edit, Meaning, NewDatum, NewInstance, Ref, Start, Who, Written},
     datum::{vocabulary as v, Id, Link},
     follow::BEGINNING,
@@ -185,7 +185,10 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
         Request::Instances => {
             let mut found = vec![];
             for id in instances(store)? {
-                found.push(json!({ "id": names.text(id), "name": names.said(id)? }));
+                let now = store.last()?.map_or(id, |last| last.id);
+                let mut voices: Vec<Id> = Schema::read(store, id, now)?.voices.into_iter().collect();
+                voices.sort_unstable();
+                found.push(json!({ "id": names.text(id), "name": names.said(id)?, "voices": names.texts(&voices) }));
             }
             json!({ "instances": found })
         }
@@ -197,6 +200,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 let datum = store.find(id)?.ok_or_else(|| Failure::not_held(id))?;
                 let mut shown = shape::datum(&names, &datum);
                 shown["recording"] = store.recording(id)?.map(|by| shape::recording(&names, &by)).into();
+                shown["connected_as"] = names.texts(&store.roles(id)?).into();
                 shown["erasure"] = match store.erasure(id)? {
                     Some(Erasure::Pending) => "pending".into(),
                     Some(Erasure::Finished) => "finished".into(),
@@ -206,7 +210,12 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             }
             json!({ "datums": found })
         }
-        Request::Recent { before, most, instance } => {
+        Request::Recent {
+            before,
+            most,
+            within,
+            instance,
+        } => {
             used = names_in(store, &names, instance.as_deref(), now)?;
             let before = match before.as_deref() {
                 None => None,
@@ -219,10 +228,18 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             let more = changes.len() > most;
             changes.truncate(most);
             let point = changes.last().map(|change| names.text(change.point()));
-            let changes: Vec<_> = changes.iter().map(|change| shape::change(&names, change)).collect();
+            let changes: Vec<_> = changes
+                .iter()
+                .map(|change| shape::change(&names, change, *within))
+                .collect();
             json!({ "changes": changes, "point": point, "more": more })
         }
-        Request::Changes { after, most, instance } => {
+        Request::Changes {
+            after,
+            most,
+            within,
+            instance,
+        } => {
             used = names_in(store, &names, instance.as_deref(), now)?;
             let after = match after.as_deref() {
                 None | Some("beginning") => BEGINNING,
@@ -236,7 +253,10 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             } else {
                 names.text(point)
             };
-            let changes: Vec<_> = changes.iter().map(|change| shape::change(&names, change)).collect();
+            let changes: Vec<_> = changes
+                .iter()
+                .map(|change| shape::change(&names, change, *within))
+                .collect();
             json!({ "changes": changes, "point": point })
         }
         Request::State { thing, field, asked } => {
@@ -246,7 +266,8 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 Some(field) => reader.field(thing, names.id(field)?)?,
                 None => reader.state(thing)?,
             };
-            let told = json!({ "state": states.iter().map(|state| shape::field(&names, state)).collect::<Vec<_>>() });
+            let told =
+                json!({ "state": states.iter().map(|state| shape::field(&names, &reader, state)).collect::<Vec<_>>() });
             used = Some(reader);
             told
         }
@@ -298,6 +319,13 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             used = Some(reader);
             json!({ "sets": sets })
         }
+        Request::Timeline { scope, asked } => {
+            let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
+            let points = reader.points(names.id(scope)?)?;
+            let told = json!({ "points": points.map(|points| names.texts(&points)) });
+            used = Some(reader);
+            told
+        }
         Request::Threads { most, asked } => {
             let settings = to_settings(&names, asked, now)?;
             let reader = Reader::new(store, &settings)?;
@@ -345,6 +373,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     let mut datum = shape::datum(&names, &datum);
                     datum["roles"] = names.texts(&one.roles).into();
                     datum["corrected"] = one.corrected.into();
+                    datum["corrected_by"] = names.texts(&reader.corrected_by(one.datum)?).into();
                     let by = store.recording(one.datum)?;
                     datum["recording"] = by.map(|by| shape::recording(&names, &by)).into();
                     shown.push(datum);

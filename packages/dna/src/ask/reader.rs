@@ -160,6 +160,17 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     }
 
     /// K24: some counted correction of it is not itself corrected.
+    /// The corrections that make a datum corrected.
+    pub fn corrected_by(&self, id: Id) -> Result<Vec<Id>, Refusal> {
+        let mut by = vec![];
+        for one in self.correctors(id)? {
+            if self.stands(one)? {
+                by.push(one);
+            }
+        }
+        Ok(by)
+    }
+
     pub fn is_corrected(&self, id: Id) -> Result<bool, Refusal> {
         if let Some(corrected) = self.corrected.borrow().get(&id) {
             return Ok(*corrected);
@@ -271,6 +282,15 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         };
         self.lines.borrow_mut().insert(scope, line.clone());
         Ok(line)
+    }
+
+    /// The points of the timeline that a scope has of its own, in order.
+    pub fn points(&self, scope: Id) -> Result<Option<Vec<Id>>, Refusal> {
+        Ok(self.line(Some(scope))?.map(|line| {
+            let mut points: Vec<(i64, Id)> = line.iter().map(|(id, place)| (*place, *id)).collect();
+            points.sort_unstable();
+            points.into_iter().map(|(_, id)| id).collect()
+        }))
     }
 
     pub fn has_own_timeline(&self, scope: Id) -> Result<bool, Refusal> {

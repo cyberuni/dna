@@ -158,6 +158,8 @@ pub enum Refusal {
     NotOnTimeline(Option<Id>),
     NoInstance,
     NotAnInstance(Id),
+    /// It was set up later than the moment that is asked about.
+    NotYetAnInstance(Id),
     /// The disk is full.
     Full,
     /// Part of the store is lost or unreadable.

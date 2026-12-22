@@ -22,7 +22,16 @@ impl Schema {
     pub fn read<N: Network + ?Sized>(network: &N, instance: Id, cut: Id) -> Result<Schema, Refusal> {
         let set_up = match network.recording(instance)? {
             Some(recording) if recording.id <= cut => recording.id,
-            _ => return Err(Refusal::NotAnInstance(instance)),
+            Some(_) => {
+                let is_one = Schema::read(network, instance, Id(u64::MAX)).is_ok();
+                let refusal = if is_one {
+                    Refusal::NotYetAnInstance
+                } else {
+                    Refusal::NotAnInstance
+                };
+                return Err(refusal(instance));
+            }
+            None => return Err(Refusal::NotAnInstance(instance)),
         };
         let mut parts: BTreeMap<Id, Datum> = BTreeMap::new();
         for (_, id) in network.attached(instance, Some(v::INSTANCE))? {

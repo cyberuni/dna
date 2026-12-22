@@ -1,0 +1,93 @@
+//! The starting vocabulary: ordinary datums with the same identity in every store.
+//! A number here is part of every store ever written. Add to the list, and never change or reuse one.
+
+use super::Id;
+
+macro_rules! vocabulary {
+    ($($name:ident = $number:literal, $text:literal;)*) => {
+        $(pub const $name: Id = Id($number);)*
+        /// Every datum of the starting vocabulary, with its name.
+        pub const ALL: &[(Id, &str)] = &[$((Id($number), $text)),*];
+    };
+}
+
+vocabulary! {
+    SUBJECT = 1, "subject";
+    FIELD = 2, "field";
+    VALUE = 3, "value";
+    BECAUSE = 4, "because";
+
+    RECORDED = 10, "recorded";
+    BY = 11, "by";
+    FROM = 12, "from";
+    WHY = 13, "why";
+
+    STARTS_AT = 20, "starts at";
+    ENDS_AT = 21, "ends at";
+    FOLLOWS = 22, "follows";
+    TIMELINE = 23, "timeline";
+
+    REPLACES = 30, "replaces";
+    WITHDRAWS = 31, "withdraws";
+    CONFIRMS = 32, "confirms";
+
+    MEMBER = 40, "member";
+    SET = 41, "set";
+    CLAIMED_IN = 42, "claimed in";
+
+    ALIAS = 50, "alias";
+    DUPLICATE = 51, "duplicate";
+    OF = 52, "of";
+
+    READS = 60, "reads";
+    BY_RULE = 61, "by rule";
+    VOICE = 62, "voice";
+
+    INSTANCE = 70, "instance";
+    EDITS_AS = 71, "edits as";
+    MAY_DROP = 72, "may drop";
+    MAY_ERASE = 73, "may erase";
+
+    OBSERVED = 80, "observed";
+    VERSION = 81, "version";
+    SEEN_AT = 82, "seen at";
+
+    ERASED = 90, "erased";
+    DROPPED = 91, "dropped";
+
+    DERIVED_FROM = 100, "derived from";
+    PART = 101, "part";
+    ANSWERS = 102, "answers";
+
+    TYPED = 110, "typed";
+    TYPE = 111, "type";
+
+    CURRENT = 200, "current";
+    EVERY = 201, "every";
+    SUM = 202, "sum";
+    NEWEST_FROM_OWNER = 203, "newest from its owner";
+
+    HAPPENED = 210, "happened";
+    RECORDED_WRONGLY = 211, "recorded wrongly";
+}
+
+pub fn named(text: &str) -> Option<Id> {
+    ALL.iter()
+        .find(|(_, name)| *name == text)
+        .map(|(id, _)| *id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn each_identity_and_name_is_used_once_and_is_reserved() {
+        let ids: HashSet<_> = ALL.iter().map(|(id, _)| id).collect();
+        let names: HashSet<_> = ALL.iter().map(|(_, name)| name).collect();
+        assert_eq!((ids.len(), names.len()), (ALL.len(), ALL.len()));
+        assert!(ALL.iter().all(|(id, _)| id.is_vocabulary()));
+        assert_eq!(named("claimed in"), Some(CLAIMED_IN));
+    }
+}

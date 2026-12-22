@@ -169,6 +169,37 @@ research, F6. It strengthens D26.
 Why: classic AtomSpace writes them separately, so a crash could hide a link from lookup for good. That is
 the researcher's reading of its code; it was not reproduced. The proof stage tests DNA for it.
 
+**D31. DNA is its own layer on SQLite.** Agent, from
+[the research](../../../.research/dna-store-fit/conclusion.md). Made without TypeDB (D15).
+Why: it was the only candidate to pass every hard requirement. It embeds, needs no administrator, has full-text
+search, and answered lookups in under 1 ms at 10 million datums.
+Alternatives: PostgreSQL bundled inside DNA (truly concurrent, but a hidden server to manage); redb (Rust only, with
+many-process writing seven weeks old); LMDB (no queries or text search).
+Strongest case against: in 2026 at least four tools with many agents on one file reported corruption, some with no
+proven cause. D32 is the main defence. DNA also pins its SQLite version, checks integrity, and never
+copies or replaces a live file.
+Would change it: TypeDB research showing it can embed, or corruption in DNA's own crash tests.
+
+**D32. One local service owns the file. The CLI, agents and dashboard go through it.** Agent.
+Why: measured on this machine's disk, each flushed commit takes about 3 ms, so separate writers share only about 200
+commits a second, and one of eight took nearly all of them. A single writer can group everyone's writes; 100 datums
+per commit reached about 16,000 a second. It also keeps Windows and WSL off one shared file, and
+reduces the corruption risk in D31.
+Alternative: every process opens the file. Simpler with nothing to start, but slower, unfair and riskier.
+Cost: the service must start itself when first needed, so nobody has to manage it. The library can still open
+a store directly when it is the only user, as in tests.
+
+**D33. A write is confirmed only once it is flushed to disk.** Agent.
+Why: DNA holds the only copy of its native datums. Grouping keeps this affordable.
+Alternative: SQLite's faster setting. It was over 30 times faster for single writes, but a power cut can lose the
+last confirmed writes.
+
+**D34. DNA is written in TypeScript.** Agent. A judgement, not a measured result.
+Why: the owner's other tools and architecture tests are TypeScript, the model is still changing, and nothing measured
+needs Rust. The file can be read from either language, so a later move would replace code, not data.
+Alternative: Rust. It ships as one file without Node, starts in about 1 ms against 29 ms, and loaded data 1.7 times faster.
+Would change it: the owner needing DNA to run where Node is not installed.
+
 ## Known tensions
 
 - T1. The dna-as-system research recommended a log in git. Its rewrite,

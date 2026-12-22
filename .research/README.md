@@ -11,3 +11,4 @@
 | [dna-vs-neural-networks](dna-vs-neural-networks/conclusion.md) | How does DNA compare to neural networks and LLMs: as representations, against known LLM failure modes, and in combination? |
 | [hypergraphdb](hypergraphdb/conclusion.md) | Can DNA be built on HyperGraphDB, and if not, what should DNA's own store learn from it? |
 | [atomspace](atomspace/conclusion.md) | Can DNA be built on OpenCog's AtomSpace, classic or Hyperon, and if not, what should it learn from it? |
+| [dna-store-fit](dna-store-fit/conclusion.md) | Which general database should DNA sit on, and should it be written in TypeScript or Rust? |

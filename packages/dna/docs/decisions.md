@@ -321,6 +321,13 @@ because almost every use needs them. What would change it: a use where one thing
 
 **D57. Lists of members and of connections come in pages.** Agent. A thread can hold a million messages, and the dashboard must open it.
 
+**D58. A merge gathers facts, and nothing else.** Agent. A state gathers the facts of merged datums. Members, connections and steps answer for
+the datum that was named, and the merge is among its connections, so a reader can go on to the other one. Gathering those too would make
+one page of a long list depend on several datums. What would change it: a use where people keep missing what is attached to a duplicate.
+
+**D59. A moment that is not on one of the timelines asked about refuses the whole question.** Agent. "Chapter 5" means nothing for facts
+outside the story. An answer for only some of the scopes could be taken for the whole.
+
 ## Known tensions
 
 - T1. The dna-as-system research recommended a log in git. Its rewrite,

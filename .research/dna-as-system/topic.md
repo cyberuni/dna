@@ -74,8 +74,9 @@ The verdict and findings F1 to F10 are in [`conclusion.md`](conclusion.md).
   overlap (F8).
 - Dependency-driven invalidation is P4 with version stamps, and shares the repair worker's
   triggers (F9).
-- DNA's data is a set that only grows, so it needs no merge engine: an append-only log in
-  git, with local SQLite for everything else (F10).
+- Each change is a new fact, but the state the facts describe is edited and its content
+  must stay erasable. A log in git fits relation entries without content. The native store
+  needs an engine that can delete, not yet chosen (F10).
 
 ## Contradictions
 
@@ -85,6 +86,8 @@ The verdict and findings F1 to F10 are in [`conclusion.md`](conclusion.md).
 - beads says concurrent edits to different fields of one issue conflict. Dolt's docs say
   different columns of one row merge cleanly ([E040](evidence.md#claim-e040),
   [E036](evidence.md#claim-e036)). The cause was not found.
+- F10 first said DNA's data only grows. The owner says it is edited continuously. Resolved
+  by dna-pure-store F8: each change adds a fact, and the state changes.
 - Build systems mostly verify on demand. Concord mostly pushes changes. Both modes are
   needed ([E100](evidence.md#claim-e100)).
 
@@ -108,7 +111,9 @@ The owner answered on 2026-12-16. Each answer is exploratory, not a decision.
 - Q13: Which storage engine? Owner: open, Dolt a good candidate, and asked for Rust or
   better-fitted options and fast reads and writes. Angle A6 answered: F10.
 - Q14: Does every message get versioned history? Owner: open to ideas. The research
-  suggests not, because immutable entries have no versions (F10).
+  suggested not, because immutable entries have no versions. That reason fell with F10's
+  first version, since messages can be edited. The owner has since decided that history is
+  kept or not per instance (`vision.md`, "Author edits and their history").
 - Q15: Where does the cache end and a forbidden copy begin? Owner: open to ideas, and
   prefers "cache" to "copy" (F4). F4 gives a line.
 - Q16: Should DNA compute associations, and with what? The main session suggested, from
@@ -124,6 +129,32 @@ The owner answered on 2026-12-16. Each answer is exploratory, not a decision.
   The order suggested is O16, then O17, then O18 once associations show value. A next
   pass (angle A7) would check the claims behind it: CPU embedding speed, the "gzip beats
   BERT" evaluation flaw, and text recovered from embeddings (vec2text).
+- Q17: Which language builds DNA? The owner said it may not be TypeScript. Rust fits
+  beads_rust, redb, fjall, Turso, iroh and Loro. Go fits an embedded Dolt. Open, for the
+  store design.
+- Q18: Will people or agents on different machines edit the same datum, and how soon? The
+  answer decides between two paths. Open.
+  - O26: SQLite now, with sync added later, as cynapse ADR-0007 plans.
+  - O27: Dolt from the start.
+- Q19: Is DNA a self-contained store, or only glue between stores?
+  - O24: self-contained. It works with nothing else installed, and external stores are
+    optional links through adapters.
+  - O25: only glue between stores.
+
+  The owner answered in substance on 2026-12-19: DNA has two stores. A meta-store holds
+  identity, aliases, relations and cached content for datums in other stores. A native
+  store holds what an application keeps in DNA itself.
+- Q20: Must two writers be able to type in the same text at once? If yes, that text needs
+  a sequence CRDT (O22). If no, a field merges as one value. Open.
+
+  How concurrent edits could merge:
+  - O20: Markdown files in git, with git's own merge.
+  - O21: Dolt's cell-level merge.
+  - O22: a CRDT library such as Loro.
+  - O23: keep both values and report a dispute.
+- O28, rejected by the owner on 2026-12-16: split storage into immutable entries and
+  mutable objects made of fields. It breaks "everything is a datum". Do not propose a
+  split by kind again.
 - Not yet read: beads' Graph Preview 2 specs and its pluggable-storage proposal
   ([E031](evidence.md#claim-e031)).
 

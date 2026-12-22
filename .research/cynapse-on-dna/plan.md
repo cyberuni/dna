@@ -8,12 +8,55 @@ The plan has three parts: changes to the spec (P1 to P16), the shape cynapse tak
 revised spec, and the steps (S1 to S11). Each proposal that is costly to undo says what
 would show it wrong.
 
+## Where the plan stands (2026-12-22)
+
+The plan was written against an older model, in which DNA was only a specification, a relation was recorded on two ends,
+and cynapse held whatever no store could. Since then DNA became a system with its own two stores, and
+[`spec.md`](../../spec.md) was rewritten around one kind of datum. The [framing
+ADR](../../docs/adr/0001-what-dna-owns.md) (proposed) says what DNA owns. Decisions are cited from the
+[decision log](../../packages/dna/docs/decisions.md) as "D21".
+
+Each proposal below now opens with a **Now** note. The text under it is the original, kept for its evidence. Where the two
+differ, the note is current. "Settled" means the specification answers it, "changed" means the
+specification answers it differently, and "open" means nobody has decided.
+
+| Proposal | Now | In short |
+| --- | --- | --- |
+| P1 | changed | A connection is a datum. In another store, either end is enough. |
+| P2 | changed | DNA's identity is the reference. Handles are attached as aliases. |
+| P3 | open | One ID form for each store is still needed, now in DNA. |
+| P4 | settled | Rule 6: each fact has one home. |
+| P5 | open | A datum in DNA needs no end to write on. Who may read it is not decided. |
+| P6 | changed | Two roles on one datum replace a pair of inverse names. |
+| P7 | settled | Any reader attaches a type. |
+| P8 | open | The specification says one context, which an Asana task breaks. |
+| P9 | changed | DNA mints the identity. Finding it again from a file is open. |
+| P10 | open | Merging is settled. Noticing a duplicate is not. |
+| P11 | settled | A member of a member is not a member. |
+| P12 | changed | By list and by rule are settled. A hash is never an identity. |
+| P13 | open | No algebra for connections is specified. |
+| P14 | changed | Disagreements are shown. A correction settles one. |
+| P15 | changed | A withdrawal is a datum in DNA, and needs no protection from erasure. |
+| P16 | changed | Type, scope and context are three separate things. |
+
+What moves from cynapse to DNA: holding relations and their removals (P1, P15), aliases (P2), perceived types (P7), and
+composing an answer from several stores (Part 2). cynapse keeps threads, message types, and who should read what.
+
 ## Part 1: proposed changes to the spec
 
 Unchanged: a datum holds only information about itself, relations are first-class,
 hierarchy is a view, one type from the owner, and the rules for splitting and merging.
 
 ### P1 Name a home for each relation, and stop requiring the second end
+
+**Now:** changed. A connection DNA holds is a datum with its own identity, in the native store or the meta-store, so it
+has one home and no second end. That replaces kind 3 below: the neutral store is DNA, not a cynapse channel. For a
+connection kept in another store, the specification keeps "either end is enough", so the home does not decide and a
+missing end is not a fault. "Confirmed", "claimed" and "disputed" are not in the specification.
+One gap is left. When a removal reaches only one end, the other end still makes the connection present, and each new
+observation of that end says so again. A withdrawal names earlier datums only, so it does not cover the next
+observation. Recommendation: treat a new observation of an unchanged end as the same claim, so that one withdrawal
+holds until the end itself changes.
 
 Changes "a relation is recorded on both ends" and "either end is enough". Costly to undo.
 
@@ -80,6 +123,11 @@ those relations belong in a neutral store (kind 3).
 
 ### P2 A reference holds an ID and a handle
 
+**Now:** changed. A reference inside DNA is the datum's identity: the store and the native ID it had when first
+referenced. A handle is an alias, attached as a datum, and so is a new native ID after a move. The table of stores and the
+four outcomes still describe what a connection to each store must detect. A reused handle is an alias that
+stopped holding, so an alias needs a time like any other fact.
+
 Costly to undo, because cynapse channels and written ends will carry the form.
 
 A reference to a datum is `{ store, nativeId, handle }`. The ID answers "is this the same
@@ -110,6 +158,10 @@ into the datum's own text survives a move, and DNA has to mint its own.
 
 ### P3 Each store has one ID form, and cynapse refuses any other when it creates a channel
 
+**Now:** open. The specification takes the native ID as given and doesn't mention that GitHub has two forms. If two
+applications first refer to one repository by different forms, DNA mints two datums. Recommendation: keep this proposal, and
+move the check from cynapse to DNA's connection to GitHub.
+
 Costly to undo. For GitHub the form is the new global ID, requested with
 `X-Github-Next-Global-ID: 1`.
 
@@ -132,6 +184,10 @@ by default, and the aliases run the other way.
 
 ### P4 A copy is never a home
 
+**Now:** settled by rule 6 of the specification: each fact has one home, and a copy names its source and can be rebuilt.
+One wording to watch: an observation of a value GitHub has since overwritten cannot be rebuilt. It is not a copy. It is a
+fact about what DNA saw, and DNA is its home.
+
 Replaces "keep no copy" and "never stored".
 
 Each fact has one home. Any other place that states the fact is a **derived copy**. A
@@ -145,6 +201,11 @@ cache are all derived copies.
 a visible mark, or the copy has to go.
 
 ### P5 A relation's home goes where it may be written and read
+
+**Now:** open. A connection held in DNA needs no permission to write on either datum, so points 1, 3 and 4 matter only for
+an end written in another store. Point 2 still matters, and it moves: who may read a DNA datum that
+connects a private datum to a public one? The specification does not say. Recommendation: only a reader who may
+read everything it connects (framing ADR, Q3).
 
 1. The asserter must be able to write there.
 2. When one datum is private and the other public, the home is on the private side.
@@ -161,6 +222,12 @@ another writer's edit, and reading it back afterwards does not catch a later ove
 
 ### P6 A small core vocabulary with declared inverses
 
+**Now:** changed. A connection names a role for each datum, such as `child` and `mother`, so it reads from every side and needs
+no inverse name. Roles are datums, so a store's own name for a role is connected to DNA's. The
+starting vocabulary covers DNA's own needs and has none of the work relations below. How far applications share names
+beyond it is an open question in the specification. Recommendation: agree on roles for blocking, closing, splitting and
+part-of when the first connection to GitHub is built, and not before.
+
 - A core of paired names: `part-of` / `has-part`, `blocked-by` / `blocks`, `closes` /
   `closed-by`, `split-from` / `split-into`, `superseded-by` / `supersedes`, `mentions` /
   `mentioned-by`, and `relates-to`.
@@ -174,20 +241,35 @@ revisit. **Why:** F8, and the vocabulary patterns in
 
 ### P7 A perceived type is stored by the consumer
 
+**Now:** settled. A type is attached by any reader, and removing one reader's type affects no one else. It is kept in DNA, not
+on a cynapse channel.
+
 A perceived type's home is in a store the consumer writes. Nothing is written on the datum.
 In cynapse the home is the datum's channel: one record for each consumer.
 
 ### P8 A context is whatever the store controls access by
 
+**Now:** open, and it contradicts the specification, which says "a datum lives in one context". An Asana task can be in
+several projects. The specification stands until its owner changes it. Recommendation: change the sentence to
+"at least one", and decide P14's access rule with it.
+
 Drop "a datum lives in exactly one". An Asana task can sit in several projects (F9).
 
 ### P9 A store with no native ID gets one
+
+**Now:** changed. DNA mints an identity for any datum it writes, so a store with no native ID is no obstacle. "A path is not
+an identity" still leaves the question of how DNA recognizes a file after it is renamed. Recommendation: keep
+the minted ID in the file where its format has a place for one, and otherwise treat the path as an alias.
 
 Either the datum carries a minted ID in its own text (frontmatter in a Markdown file), or
 a store that owns addressing registers one. cynapse already registers an address for a
 folder.
 
 ### P10 Semantic uniqueness is a step
+
+**Now:** open. The relation is settled: a merge connects a duplicate to the datum that stands for both, and it can be
+withdrawn. How a duplicate is noticed is an open question in the specification. D28 allows a fingerprint of the
+content as one aid. Recommendation: keep the step below, search before creating, as a practice.
 
 Before creating a datum, look for one that already means the same thing. When a duplicate
 is found later, relate it with `superseded-by`. This answers the spec's first open
@@ -204,6 +286,9 @@ An independent review attacked this pass. P12 to P15 below carry what held up
 
 ### P11 Add membership to the core vocabulary
 
+**Now:** settled for membership: it is a datum that connects a member and a set, and "a member of a member is not a member".
+Part-of is not in the starting vocabulary, so it falls under P6.
+
 Add `member-of` / `has-member` beside `part-of` / `has-part`.
 
 Part-of is transitive: a sub-issue of a sub-issue is part of the epic. Membership is not:
@@ -217,6 +302,12 @@ cyber-truss does this when it pins a set over its files ([C30](evidence.md#claim
 **Why:** F13.
 
 ### P12 A set has one of three kinds
+
+**Now:** changed. A set by list and a set by rule are both in the specification, and both keep an identity of their own. A
+rule that reaches itself through "not" or a count is refused (D40). A frozen set does not get a hash as its
+identity, because identity is never derived from content (D7). A membership as it was is the same question asked as of
+a past point, and a pin is a datum that connects the set and that point. A fingerprint may still be kept to compare two.
+The limit to one context is not in the specification.
 
 | Kind | Membership's home | Identity |
 | --- | --- | --- |
@@ -255,6 +346,11 @@ the other two and defines neither ([C27](evidence.md#claim-c27)).
 belongs to means reading rules in places nobody listed.
 
 ### P13 The vocabulary declares each relation's algebra
+
+**Now:** open. The specification has no algebra for connections. A question may follow connections, and a rule can be
+kept as a datum, so each chain below can be written as a rule, under the same limit on "not" and counts. Roll-ups are
+questions too, but the specification does not say what "all" means when a member cannot be read. Recommendation:
+report such an answer as incomplete, and add no chain until a use needs one.
 
 Each relation type carries, as data in the contract:
 
@@ -318,6 +414,10 @@ chains.
 
 ### P14 Facts inherited from several sets combine by join
 
+**Now:** changed. DNA returns every fact that still holds, with its recordings, and calls that an answer, not an error. The
+"recorded decision" below is a correction, and it counts only for readers who count its author. There is no "held at most
+once" in the specification. The access question, readable through any context or only through all, is open with P8.
+
 A datum in two sets inherits from both. The results combine by union, in any order.
 
 Two inherited facts are a **conflict** when a relation the vocabulary declares "held at
@@ -338,6 +438,13 @@ access away.
 **Why:** F12, F15.
 
 ### P15 Adding is a join; removing is a recorded decision
+
+**Now:** changed. An assertion is a datum and a retraction is a withdrawal, both in DNA. An assertion the
+withdrawal does not name still stands, so add wins, as below. Three things differ. A withdrawal can itself be withdrawn. It
+counts only for a reader who counts its author. And erasing removes content but not connections, so an erased
+withdrawal still withdraws, and nothing has to be typed `cynapse.*` to protect it. That last point removes the
+reason for the owner's answer to Q9, so Q9 goes back to the owner.
+The limit "visible on one machine until the hub exists" remains, because one local service owns the store (D32).
 
 Refines P1. Costly to undo once cynapse writes entries in this form.
 
@@ -402,6 +509,10 @@ only for a relation whose home is in cynapse.
 
 ### P16 Describe store, type and context as memberships
 
+**Now:** changed. The specification keeps the three apart. A type is attached through its own roles and is not a membership. A
+scope is a set that claims hold in. A context is who may read, and "is not a scope". The proposal is not adopted, and nothing
+found here argues for reopening it.
+
 Store, the owner's type, context, perceived type and group are all memberships (F12).
 They differ in two properties: whether a datum has exactly one, and who keeps it. A type
 is a membership that also promises what its members carry.
@@ -417,6 +528,20 @@ the store.
 field every member must have. Then type stays a separate concept.
 
 ## Part 2: cynapse on the revised spec
+
+**Now (2026-12-22):** much of this part moves into DNA. What follows is the original.
+
+- **Moves to DNA:** the datum document, opening a subject and its move check, `compose`, relation entries, perceived types and
+  roll-ups. "cynapse holds the relations no store can" no longer holds.
+- **Stays in cynapse:** threads, message types, addressing people and agents, and what to report to whom. It keeps no
+  credentials. Whether DNA does is open (framing ADR, Q2).
+- **The accepted ADRs differ more than the table below says.** These are cynapse's to decide.
+  - ADR-0003 makes an edit a new entry. In DNA an edit replaces the message's text, and the message keeps its identity (D21).
+  - ADR-0010's two-ended relation still holds for other stores. For relations DNA holds, it gives way to one datum.
+  - ADR-0011 keeps relations in the subjects' own stores and records nothing from outside. DNA holds
+    connections and keeps observations.
+  - ADR-0012's aliases and keys become DNA identity. The rule of one channel for each subject stays cynapse's.
+  - ADR-0014 lets anyone erase an entry. In DNA the author and the person who runs the store may, and an instance may allow others.
 
 cynapse calls a datum a **subject**. This part uses cynapse's word.
 
@@ -589,6 +714,10 @@ in the vocabulary (P13), because they are data.
 
 ## Part 3: steps
 
+**Now (2026-12-22):** the steps are not rescheduled here. The [build plan](../../packages/dna/docs/plan.md) says what is built and
+when. Its rewrite of the specification overtook the first half of S1. The mechanisms of S4, S5, S7, S9 and the contract in S6
+now belong to DNA. S2 and S3 still ask real questions about GitHub and Asana, for whoever builds those connections.
+
 Each step names what it produces. S1 and S2 come first because they are costly to undo.
 
 | Step | What | Produces | Depends on |
@@ -685,6 +814,19 @@ The spec lists cyber-truss under Implementations. Until one of these is built, "
 that maps onto DNA" is the accurate wording.
 
 ## Questions for the owner
+
+**Now (2026-12-22):**
+
+- **Q1, Q7 and Q8** are answered by the specification: see P1, P15 and P12.
+- **Q5** no longer applies. DNA holds such relations, not cynapse.
+- **Q2 and Q4** stay open and belong to DNA's connection to GitHub.
+- **Q3** is answered in part: the contract is in this repository, and DNA is now code as well as data (D9).
+- **Q6** is answered for membership (P11) and open for the algebra (P13).
+- **Q9** should be asked again. The owner answered it on 2026-12-14 to stop an erased retraction from bringing a relation back. In
+  the new model that cannot happen. The owner's answer also reads a relation as removed when its home channel is
+  deleted, and the specification says erasing removes nothing attached. Recommendation: follow the specification.
+
+The original questions:
 
 - **Q1** Do you accept P1: a named home for each relation, with the second end optional as
   a backlink? It changes the Relations section of the spec and the second decision of

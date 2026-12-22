@@ -76,7 +76,7 @@ pub enum OneOrMany {
 
 /// The instance in use, and the settings of a question. What is left out has its default.
 #[derive(Clone, Debug, Default, Deserialize)]
-#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 pub struct Asked {
     /// The name or the identity of an instance.
     pub instance: Option<String>,
@@ -103,9 +103,9 @@ pub struct SetUp {
     /// Field to what an ordinary edit of it means.
     #[serde(default)]
     pub edits: BTreeMap<String, String>,
-    #[serde(default, rename = "may-drop")]
+    #[serde(default)]
     pub may_drop: Vec<String>,
-    #[serde(default, rename = "may-erase")]
+    #[serde(default)]
     pub may_erase: Vec<String>,
 }
 

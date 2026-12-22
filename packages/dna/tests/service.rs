@@ -291,3 +291,103 @@ fn a_door_that_leads_to_another_store_is_not_believed() {
     assert_eq!(place.dna(&["about"]).unwrap()["store"], stores[0]);
     assert_ne!(stores[0], stores[1]);
 }
+
+struct Agent {
+    process: Child,
+    lines: std::io::Lines<BufReader<std::process::ChildStdout>>,
+}
+
+impl Agent {
+    fn new(place: &Place, typed: &[&str]) -> Self {
+        let mut process = place.command(&[&["mcp"], typed].concat()).spawn().unwrap();
+        let lines = BufReader::new(process.stdout.take().unwrap()).lines();
+        Agent { process, lines }
+    }
+
+    fn send(&mut self, message: &Value) {
+        writeln!(self.process.stdin.as_mut().unwrap(), "{message}").unwrap();
+    }
+
+    fn hear(&mut self) -> Value {
+        serde_json::from_str(&self.lines.next().unwrap().unwrap()).unwrap()
+    }
+
+    fn ask(&mut self, method: &str, params: &Value) -> Value {
+        self.send(&json!({ "jsonrpc": "2.0", "id": method, "method": method, "params": params }));
+        let heard = self.hear();
+        assert_eq!(heard["id"], method);
+        heard
+    }
+
+    fn call(&mut self, tool: &str, arguments: &Value) -> Value {
+        self.ask("tools/call", &json!({ "name": tool, "arguments": arguments }))["result"].clone()
+    }
+}
+
+#[test]
+fn an_agent_uses_the_store_as_itself() {
+    let place = Place::new();
+    let me = place.me();
+    let mut agent = Agent::new(&place, &["--by", &me, "--instance", "chat"]);
+    let modern = json!({ "_meta": { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } });
+    let found = agent.ask("server/discover", &modern)["result"].clone();
+    assert_eq!(found["supportedVersions"], json!(["2026-07-28"]));
+    assert!(found["instructions"].as_str().unwrap().contains(&me));
+    let listed = agent.ask("tools/list", &modern);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 13);
+
+    let datums = json!([{ "key": "thing" }, { "key": "field" },
+        { "content": "plan", "connects": { "subject": "#thing", "field": "#field" } }]);
+    // The agent cannot pass for someone else.
+    let captured = agent.call("dna_capture", &json!({ "datums": datums, "by": "subject" }));
+    assert_eq!(captured["isError"], false, "{captured}");
+    let thing = &captured["structuredContent"]["keys"]["thing"];
+    let state = agent.call("dna_state", &json!({ "thing": thing }))["structuredContent"].clone();
+    let fact = &state["state"][0]["facts"][0];
+    assert_eq!(
+        (&fact["content"], &fact["recording"]["by"]),
+        (&json!("plan"), &json!(me))
+    );
+
+    let refused = agent.call("dna_edit", &json!({ "fact": fact["id"], "content": "x" }));
+    assert_eq!(
+        (&refused["isError"], &refused["structuredContent"]["cause"]),
+        (&json!(true), &json!("which-meaning"))
+    );
+    assert_eq!(
+        agent.ask("tools/call", &json!({ "name": "dna_drop" }))["error"]["code"],
+        -32602
+    );
+    assert_eq!(agent.ask("prompts/list", &modern)["error"]["code"], -32601);
+    let old = json!({ "_meta": { "io.modelcontextprotocol/protocolVersion": "1900-01-01" } });
+    assert_eq!(agent.ask("tools/list", &old)["error"]["code"], -32022);
+
+    drop(agent.process.stdin.take());
+    assert!(agent.process.wait().unwrap().success());
+}
+
+#[test]
+fn an_agent_of_the_older_protocol_waits_without_holding_up_its_other_calls() {
+    let place = Place::new();
+    let me = place.me();
+    let mut agent = Agent::new(&place, &[]);
+    let hello = agent.ask(
+        "initialize",
+        &json!({ "protocolVersion": "2025-06-18", "capabilities": {} }),
+    );
+    assert_eq!(hello["result"]["protocolVersion"], "2025-06-18");
+    agent.send(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
+    let wait = json!({ "name": "dna_changes", "arguments": { "after": "now", "wait_seconds": 30 } });
+    agent.send(&json!({ "jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": wait }));
+    thread::sleep(Duration::from_millis(300));
+    assert_eq!(agent.ask("ping", &json!({}))["id"], "ping");
+    place.dna(&["add", "news", "--by", &me]).unwrap();
+    let heard = agent.hear();
+    assert_eq!(heard["id"], 7);
+    assert_eq!(
+        heard["result"]["structuredContent"]["changes"][0]["datums"][0]["content"],
+        "news"
+    );
+    agent.process.kill().unwrap();
+    agent.process.wait().unwrap();
+}

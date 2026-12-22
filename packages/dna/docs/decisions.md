@@ -296,6 +296,20 @@ feed is the list of recordings in order and needs no table of its own. design.md
 source, so later answers stay right, and an answer that needed the dropped fact can say so. The cost is that dropping frees
 only the content. Alternative: remove it whole, and copy what the replacement took over. Rejected because a datum never changes.
 
+**D51. The endpoint for agents is written by hand.** Agent. DNA needs five methods of MCP, over standard input and output.
+The official Rust library asks for fourteen more packages. The endpoint speaks the protocol of 2026-07-28 and the older ones,
+because many agents still open with `initialize`. If DNA needs MCP over the network, or tasks, take the library.
+
+**D52. An agent cannot say who it is.** Agent. `dna mcp --by` fixes the author when the agent is set up, and a call
+that claims another one is recorded under the agent's own identity. Without it, agents could speak as the Council. This guards
+against mistakes, not attacks: a process of the same user can read the key and ask the service itself.
+
+**D53. In JSON, names of keys use underscores, and causes and requests use hyphens.** Agent. Keys are then easy to use from
+TypeScript. Roles keep their own names, such as `starts at`, because they are datums.
+
+**D54. A file that is shorter than its header says is checked by SQLite before it is called damaged.** Agent. A test found that a
+process which stops while SQLite folds its log into the file leaves such a file, with nothing lost.
+
 ## Known tensions
 
 - T1. The dna-as-system research recommended a log in git. Its rewrite,

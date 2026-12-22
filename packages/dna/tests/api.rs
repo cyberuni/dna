@@ -36,6 +36,7 @@ fn a_thread_from_start_to_erasure() {
     let said = |answer: &Value| answer["sets"][0]["members"][0]["state"][0]["facts"][0]["content"].clone();
     let answer = ok(store, thread.clone());
     assert_eq!(said(&answer), "shall we?");
+    assert_eq!(answer["sets"][0]["members"][0]["id"], key("message"));
     assert_eq!(answer["names"][me.as_str().unwrap()], "council");
 
     let edit = json!({ "do": "edit", "fact": key("says"), "content": "Shall we?", "by": me, "instance": "chat" });
@@ -45,7 +46,7 @@ fn a_thread_from_start_to_erasure() {
     let edited = ok(store, edit);
     assert_eq!(said(&ok(store, thread.clone())), "Shall we?");
     let mut before = thread.clone();
-    before["asked"]["recorded-by"] = posted["point"].clone();
+    before["asked"]["recorded_by"] = posted["point"].clone();
     assert_eq!(said(&ok(store, before)), "shall we?");
 
     ok(store, json!({ "do": "erase", "datums": [edited["fact"]], "by": me }));
@@ -126,7 +127,7 @@ fn each_refusal_has_its_own_cause() {
             "not-held",
         ),
         (
-            json!({ "do": "state", "thing": me, "asked": { "instance": "x", "recorded-by": "9000" } }),
+            json!({ "do": "state", "thing": me, "asked": { "instance": "x", "recorded_by": "9000" } }),
             "later-than-now",
         ),
         (

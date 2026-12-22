@@ -72,17 +72,17 @@ pub fn field(names: &Names<'_>, state: &FieldState) -> Value {
             let fact = |standing: &crate::ask::Standing| {
                 let mut shown = datum(names, &standing.fact);
                 shown["recording"] = recording(names, &standing.recording);
-                shown["in doubt"] = standing.in_doubt.into();
+                shown["in_doubt"] = standing.in_doubt.into();
                 shown
             };
             shown["facts"] = facts.iter().map(fact).collect::<Vec<_>>().into();
         }
         Reading::Total(total) => shown["total"] = content(Some(total)),
-        Reading::NoTotal(facts) => shown["no total because of"] = names.texts(facts).into(),
+        Reading::NoTotal(facts) => shown["no_total_because_of"] = names.texts(facts).into(),
     }
-    shown["rule unusable"] = state.rule_unusable.into();
+    shown["rule_unusable"] = state.rule_unusable.into();
     shown["unplaced"] = names.texts(&state.unplaced).into();
-    shown["history dropped"] = state.history_dropped.into();
+    shown["history_dropped"] = state.history_dropped.into();
     shown
 }
 

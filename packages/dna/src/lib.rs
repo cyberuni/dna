@@ -1,5 +1,6 @@
 //! Everything is a datum, and anything can be attached to a datum by attaching another datum.
 
+pub mod agents;
 pub mod api;
 pub mod ask;
 pub mod capture;

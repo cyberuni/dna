@@ -120,8 +120,8 @@ pub fn run(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             let names = Names::of(store)?;
             Ok(json!({
                 "erased": names.texts(&erased.erased),
-                "already erased": names.texts(&erased.already_erased),
-                "already dropped": names.texts(&erased.already_dropped),
+                "already_erased": names.texts(&erased.already_erased),
+                "already_dropped": names.texts(&erased.already_dropped),
                 "record": erased.record.map(|id| names.text(id)),
                 "pending": erased.pending,
             }))
@@ -207,8 +207,11 @@ pub fn read(store: &dyn Store, request: &Request, now: i64) -> Answer {
             for found in reader.members(names.id(set)?)? {
                 let mut members = vec![];
                 for member in &found.members {
-                    let mut shown =
-                        json!({ "datum": names.text(member.datum), "membership": names.text(member.membership) });
+                    let held = store
+                        .find(member.datum)?
+                        .ok_or_else(|| Failure::not_held(&names.text(member.datum)))?;
+                    let mut shown = shape::datum(&names, &held);
+                    shown["membership"] = names.text(member.membership).into();
                     if !fields.is_empty() {
                         let mut states = vec![];
                         for field in &fields {
@@ -258,7 +261,7 @@ pub fn read(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     matches.push(shown);
                 }
                 let scope = found.scope.map(|id| names.text(id));
-                answers.push(json!({ "scope": scope, "datums": matches, "history dropped": found.history_dropped }));
+                answers.push(json!({ "scope": scope, "datums": matches, "history_dropped": found.history_dropped }));
             }
             json!({ "answers": answers })
         }
@@ -282,7 +285,7 @@ pub fn read(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     "scope": found.scope.map(|id| names.text(id)),
                     "reached": found.reached.iter().map(reached).collect::<Vec<_>>(),
                     "more": found.more,
-                    "history dropped": found.history_dropped,
+                    "history_dropped": found.history_dropped,
                 }));
             }
             json!({ "answers": answers })

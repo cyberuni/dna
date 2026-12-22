@@ -1,6 +1,9 @@
 //! The `dna` command. It turns what is typed into a request, and prints the answer.
 
-use crate::service::{serve, usual_place, Client};
+use crate::{
+    agents,
+    service::{serve, usual_place, Client},
+};
 use clap::{Args, Parser, Subcommand};
 use serde_json::{json, Map, Value};
 use std::{
@@ -132,6 +135,15 @@ enum What {
         #[arg(default_value = "-")]
         json: String,
     },
+    /// Give an agent this store, over MCP on standard input and output
+    Mcp {
+        /// Who the agent is. Everything it captures is recorded as said by this one
+        #[arg(long, env = "DNA_BY")]
+        by: Option<String>,
+        /// The instance it uses when it names none
+        #[arg(long, short, env = "DNA_INSTANCE")]
+        instance: Option<String>,
+    },
     /// Run the service of the store. Any other command starts it when needed
     Serve {
         /// Stop after this many minutes without a request
@@ -164,7 +176,7 @@ impl Asked {
         let mut asked = Map::new();
         let mut put = |name: &str, value: Value| drop(asked.insert(name.into(), value));
         put("instance", json!(self.instance));
-        put("recorded-by", json!(self.recorded_by));
+        put("recorded_by", json!(self.recorded_by));
         put("at", json!(self.at));
         if !self.scopes.is_empty() {
             let scopes: Vec<_> = self
@@ -234,6 +246,16 @@ fn act(typed: &Typed) -> Result<(), Value> {
     };
     let request = match &typed.what {
         What::Serve { idle_minutes } => return serve(&store, Duration::from_secs(idle_minutes * 60)).map_err(as_json),
+        What::Mcp { by, instance } => {
+            agents::attend(
+                &Client::of(&store)?,
+                &agents::Agent {
+                    by: by.clone(),
+                    instance: instance.clone(),
+                },
+            );
+            return Ok(());
+        }
         What::Changes { after, follow: true } => return follow(&Client::of(&store)?, after),
         What::Changes { after, .. } => json!({ "do": "changes", "after": after }),
         What::About => json!({ "do": "about" }),

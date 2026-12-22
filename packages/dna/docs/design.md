@@ -68,3 +68,20 @@ million datums, a file larger than memory, and things with thousands of connecti
 - Random networks and random questions are answered by the indexed path, the plain scan and the in-memory adapter. All must agree.
 - The five uses each have a test that reads as the use does.
 - Crash tests stop the process during a capture, and then check that each is held whole or not at all.
+
+## Ways in
+
+There is one set of requests, `api/`, and every way in carries it: the service, the command line and the endpoint for agents. So the same
+request gives the same outcome everywhere (R24), and each refusal has a fixed name that programs can test for (R23).
+
+- **The service** is `dna serve`, and any command starts it when it is not running. It holds a lock beside the store file, so there is only ever
+  one. It listens on this machine only, on a port the system picks. It writes the port and a random key into a file that only
+  the same user can read. A request without the key is refused, so a web page cannot reach the store through the browser.
+- **One thread writes.** It takes every capture that is waiting, writes them together, and confirms them after one flush. Other
+  threads answer questions from their own connection, each from one unchanging view of the store.
+- **The command line** starts the service if needed, sends one request, and prints the answer.
+- **The endpoint for agents** is `dna mcp`. It speaks MCP over standard input and output, and passes requests to the service.
+- **The dashboard** is served by the service. It uses the same requests as everyone else.
+
+In a request, a datum is named by its identity, such as `7f3k9m2q/1042`. The starting vocabulary is named by its words, such as `subject`.
+A datum made in the same capture is named by a key the caller chooses, such as `#message`.

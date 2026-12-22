@@ -22,7 +22,10 @@ create table attached (target integer, role integer, datum integer, primary key 
 create table recording (id integer primary key, first integer not null, at integer not null unique, by integer not null, source integer, why integer);
 create table handle (text text, datum integer, primary key (text, datum)) without rowid;
 create table erasing (datum integer primary key);
+create table mark (mark text not null);
 ";
+
+const MARKS: &[u8; 32] = b"0123456789abcdefghjkmnpqrstvwxyz";
 
 const HELD_EMPTY: i64 = 0;
 const TEXT: i64 = 1;
@@ -94,6 +97,13 @@ impl Sqlite {
                     params![id.0 as i64, TEXT, name],
                 )?;
             }
+            let random: Vec<u8> = file.query_row("select randomblob(8)", [], |row| row.get(0))?;
+            // 40 random bits, in letters and digits that are not mistaken for each other.
+            let mark: String = random
+                .iter()
+                .map(|byte| MARKS[usize::from(byte % 32)] as char)
+                .collect();
+            file.execute("insert into mark values (?)", [mark])?;
             file.pragma_update(None, "user_version", FORM)?;
         }
         file.execute_batch("commit")?;
@@ -337,6 +347,10 @@ impl Network for Sqlite {
 }
 
 impl Store for Sqlite {
+    fn mark(&self) -> Result<String, Refusal> {
+        Ok(self.file.query_row("select mark from mark", [], |row| row.get(0))?)
+    }
+
     fn capture_all(&mut self, captures: &[Capture], now: i64) -> Vec<Result<Written, CaptureRefusal>> {
         match self.capture_each(captures, now) {
             Ok(results) => results,

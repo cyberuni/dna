@@ -1,0 +1,185 @@
+//! The requests, as they are written in JSON.
+
+use serde::Deserialize;
+use serde_json::Value;
+use std::collections::BTreeMap;
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(tag = "do", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum Request {
+    /// What this store is.
+    About,
+    Instances,
+    SetUp(SetUp),
+    Capture(NewCapture),
+    Edit(AskedEdit),
+    /// Datums as they were captured.
+    Get {
+        ids: Vec<String>,
+    },
+    /// What holds for a thing.
+    State {
+        thing: String,
+        field: Option<String>,
+        #[serde(default)]
+        asked: Asked,
+    },
+    Members {
+        set: String,
+        /// Fields to give the state of, for each member.
+        #[serde(default)]
+        fields: Vec<String>,
+        #[serde(default)]
+        asked: Asked,
+    },
+    Handle {
+        handle: String,
+        #[serde(default)]
+        asked: Asked,
+    },
+    Connecting {
+        connects: Vec<Connects>,
+        #[serde(default)]
+        corrected_too: bool,
+        #[serde(default)]
+        asked: Asked,
+    },
+    Steps {
+        from: String,
+        ways: Vec<AskedWay>,
+        steps: Option<usize>,
+        most: Option<usize>,
+        #[serde(default)]
+        asked: Asked,
+    },
+    Changes {
+        after: Option<String>,
+        most: Option<usize>,
+    },
+    Erase(AskedErase),
+    Drop(AskedDrop),
+}
+
+impl Request {
+    pub fn changes_the_store(&self) -> bool {
+        use Request::{Capture, Drop, Edit, Erase, SetUp};
+        matches!(self, SetUp(_) | Capture(_) | Edit(_) | Erase(_) | Drop(_))
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(untagged)]
+pub enum OneOrMany {
+    One(String),
+    Many(Vec<String>),
+}
+
+/// The instance in use, and the settings of a question. What is left out has its default.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub struct Asked {
+    /// The name or the identity of an instance.
+    pub instance: Option<String>,
+    /// A time, or the identity of a recording.
+    pub recorded_by: Option<String>,
+    /// A date, or the identity of a point on a timeline.
+    pub at: Option<String>,
+    /// `null` in the list stands for the facts that belong to no scope.
+    pub scopes: Option<Vec<Option<String>>>,
+    /// `"every"`, or the identities of the voices to count.
+    pub voices: Option<OneOrMany>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SetUp {
+    pub name: String,
+    pub by: Option<String>,
+    #[serde(default)]
+    pub voices: Vec<String>,
+    /// Field to reading rule.
+    #[serde(default)]
+    pub reads: BTreeMap<String, String>,
+    /// Field to what an ordinary edit of it means.
+    #[serde(default)]
+    pub edits: BTreeMap<String, String>,
+    #[serde(default, rename = "may-drop")]
+    pub may_drop: Vec<String>,
+    #[serde(default, rename = "may-erase")]
+    pub may_erase: Vec<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewCapture {
+    #[serde(default)]
+    pub datums: Vec<AskedDatum>,
+    pub by: Option<String>,
+    pub from: Option<String>,
+    pub why: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedDatum {
+    /// A name for this datum inside the capture. Others refer to it as `#key`.
+    pub key: Option<String>,
+    #[serde(default)]
+    pub content: Value,
+    /// Role to one datum or several, in the order they are written.
+    #[serde(default, deserialize_with = "in_order")]
+    pub connects: Vec<(String, OneOrMany)>,
+}
+
+fn in_order<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<(String, OneOrMany)>, D::Error> {
+    let connects = serde_json::Map::<String, Value>::deserialize(from)?;
+    let one = |(role, to)| Ok((role, OneOrMany::deserialize(to).map_err(serde::de::Error::custom)?));
+    connects.into_iter().map(one).collect()
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedEdit {
+    pub fact: String,
+    pub content: Option<Value>,
+    pub value: Option<String>,
+    /// `"happened"` or `"recorded wrongly"`.
+    pub meaning: Option<String>,
+    /// A date, or the identity of a point on a timeline.
+    pub starts: Option<String>,
+    pub instance: Option<String>,
+    pub by: Option<String>,
+    pub from: Option<String>,
+    pub why: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Connects {
+    pub role: Option<String>,
+    pub to: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AskedWay {
+    Role(String),
+    Field(String),
+    Pair(String, String),
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedErase {
+    pub datums: Vec<String>,
+    pub by: Option<String>,
+    pub why: Option<String>,
+    pub instance: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedDrop {
+    pub instance: Option<String>,
+    pub by: Option<String>,
+}

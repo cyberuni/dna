@@ -11,8 +11,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// The longest an actor waits to hear that the service cannot be reached (R549).
-const PATIENCE: Duration = Duration::from_secs(18);
+/// How long to try before saying that the service cannot be reached. The actor hears it within 20 seconds (R549), also
+/// when the machine is so busy that this process itself is held up.
+const PATIENCE: Duration = Duration::from_secs(15);
 
 #[derive(Clone)]
 pub struct Client {

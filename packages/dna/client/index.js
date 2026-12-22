@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process'
 import { request } from 'node:http'
 
 /** The longest a request waits to hear that it cannot be taken. */
-const PATIENCE = 18_000
+const PATIENCE = 15_000
 
 export class DnaError extends Error {
   constructor(cause, message) {

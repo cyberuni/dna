@@ -82,6 +82,8 @@ The goals:
   <!-- ail sdd.decided-by: Council 2026-12-22, decisions#D42 -->
 - **N20** (directed) Deciding who may read a connection. When contexts come with outside stores, a connection is readable only by someone who may read everything it connects.
   <!-- ail sdd.decided-by: Council 2026-12-22, decisions#D42 -->
+- **N21** (assumed) Editing, correcting, erasing, dropping, and setting up an instance in the dashboard. A person reads and posts there, and does the rest at another entry point.
+  <!-- ail -->
 
 ## Key terms
 
@@ -99,9 +101,7 @@ The goals:
   <!-- ail sdd.from: 90048fd -->
 - **K7** (induced) Change feed: every capture, erasure, and drop in the order DNA recorded them, which an application reads from a point it names.
   <!-- ail sdd.from: 90048fd -->
-- **K8** (induced) Connection layer: identity, aliases, connections, and observations of external datums. These are the specification's words for what K9 calls relations and version-stamped cached content.
-  <!-- ail sdd.from: 90048fd -->
-- **K9** (directed) Meta-store: the store that holds identity, aliases, relations, and version-stamped cached content for external datums. It is the connection layer (K8).
+- **K9** (directed) Meta-store: the store that holds identity, aliases, relations, and version-stamped cached content for external datums. The specification calls relations connections, and this cached content observations.
   <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
 - **K10** (directed) Native store: the store where an application keeps its own information as native datums (K3) that follow the DNA model.
   <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
@@ -111,7 +111,7 @@ The goals:
   <!-- ail sdd.from: store-fit; sdd.decided-by: decisions#D13 -->
 - **K13** (assumed) Reference machine: the machine the store-fit research measured on, a Ryzen 9 5900XT under WSL2, with the store on its local disk and nothing else running.
   <!-- ail sdd.from: store-fit -->
-- **K14** (assumed) Point: a place in the change feed, after which an application follows on.
+- **K14** (assumed) Point: a place in the change feed (K7): that of one change, or the beginning, before the first one. Following from a point gives what was recorded after it, and reading back from it gives what was recorded before it. Neither gives the change at the point.
   <!-- ail -->
 - **K15** (assumed) Instance in use: the instance an actor names in a question, an edit, a drop, or an erasure. Its schema gives a question its default settings, and says what an edit means, what may be dropped, and who else may erase.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D23 -->
@@ -121,7 +121,7 @@ The goals:
   <!-- ail sdd.from: dna-spec -->
 - **K18** (induced) Counted: a datum is counted by a question when it was recorded by the point in author time that the question chose, and its author is among the voices the question chose. A fact, an event, or a membership must also be in a scope the question chose, except that a correction counts, as a correction, whatever its scope.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D19, D20} -->
-- **K19** (assumed) Source of a fact: what its recording says it is from, or its author when the recording does not say. A replacement has the source of the fact it replaced.
+- **K19** (induced) Source of a fact: what its recording says it is from, or its author when the recording does not say. A replacement has the source of the fact it replaced, unless its own recording says what it is from.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D35, D37} -->
 - **K20** (assumed) Runner: the author that DNA takes for the person who runs the store (A9). UC2 says how DNA learns it.
   <!-- ail sdd.from: dna-spec -->
@@ -137,6 +137,18 @@ The goals:
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D37 -->
 - **K26** (directed) Suggesting program: a program that suggests connections. It is a voice, so its connections count only in a question that counts it.
   <!-- ail sdd.decided-by: Council 2026-12-22, decisions#D42 -->
+- **K27** (induced) Service: the one process on a machine that has the files of a store open and answers every request to it.
+  <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D32 -->
+- **K28** (assumed) Key: a secret that a service makes when it starts, and that a request must carry to be answered.
+  <!-- ail sdd.decided-by: decisions#D32 -->
+- **K29** (assumed) View: a page of the dashboard, with everything that decides what it shows: the datum or the list, the instance in use, and the four settings of a question.
+  <!-- ail sdd.from: dna-spec -->
+- **K30** (assumed) Thread: a set by list whose members are read in order, as messages.
+  <!-- ail sdd.from: dna-spec -->
+- **K31** (assumed) Direction: a message to which its author attached a type that says agents are to act on it.
+  <!-- ail sdd.from: dna-spec, A5.5 -->
+- **K32** (assumed) Continuation: what a part of an answer gives so that the next part goes on where it ended.
+  <!-- ail sdd.decided-by: decisions#D57 -->
 
 ## Actors and goals
 
@@ -203,6 +215,8 @@ The goals:
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D25 -->
 - **A9.3** (induced) Keep replaced facts from piling up.
   <!-- ail sdd.from: dna-spec -->
+- **A9.4** (assumed) Keep other users of the machine, other machines, and web pages out of the store.
+  <!-- ail sdd.decided-by: decisions#D32 -->
 
 - **A10.1** (induced) Keep characters, relationships, and events for many stories, and ask who a character is at a point in one of them.
   <!-- ail sdd.from: plan; sdd.decided-by: decisions#D11 -->
@@ -224,8 +238,10 @@ The goals:
 | --- | --- | --- |
 | [capture](capture/README.md) | Whatever an actor captures stays in DNA as it was captured. | UC3 to UC5 |
 | [ask](ask/README.md) | An actor learns what holds, as of any moment it names. | UC6 to UC11, UC15 |
-| [follow](follow/README.md) | An application sees every change to the store once, in order. | UC12 |
+| [follow](follow/README.md) | An application sees every change to the store once, in order. | UC12, UC16 |
 | [forget](forget/README.md) | What must go leaves DNA without a silent gap. | UC13, UC14 |
+| [reach](reach/README.md) | The programs and people of one user, and only they, reach a store that nobody has to look after. | UC17 to UC22 |
+| [browse](browse/README.md) | People work with what a store holds without writing requests. | UC23 to UC28 |
 
 Later work, with no criteria here. Each becomes a child spec of its own before it is built.
 
@@ -234,6 +250,7 @@ Later work, with no criteria here. Each becomes a child spec of its own before i
 | Sets by rule, frozen sets, and kept questions | Members picked by a question, a set fixed as it was, and a question that can be named, shared, and asked again. | A2.1 |
 | Kept answers and staleness | An answer that need not be worked out again, and is reported fresh, stale, or unknown. | G3, A2.2 |
 | Outside stores | Datums that live in GitHub, Asana, or Linear under one identity, their observations read "newest from its owner" and refreshed by DNA, contexts that say who may read, and changes written back. | G2, G5, A2.2, A3.1, A7.1 |
+| Finding by words | The datums whose text holds the words an actor gives (N14). | A6.1, A11.2 |
 
 ### **UC1** (induced) — Use one store from several processes at once (A1.1, A5.1, A9.1)
 <!-- ail sdd.serves: A1.1, A5.1, A9.1; sdd.decided-by: decisions#D32 -->
@@ -304,7 +321,7 @@ flowchart TD
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D32 -->
 - **R2** (assumed) When 32 processes send the first request to a new store at the same moment, each of them can then read what every other one captured (E1).
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D32 -->
-- **R3** (induced) Every question asked after a capture was confirmed, by any process that uses the store, takes that capture into account (E1).
+- **R3** (induced) Every question asked after a change was confirmed, by any process that uses the store, takes that change into account. A change is a capture or an edit that DNA said is kept, an erasure that it accepted, or a drop that it did (E1).
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#{D26, D30} -->
 - **R4** (assumed) On the reference machine (K13) at the expected scale (K12), a burst of 300 captures of one datum each per second for 60 seconds, spread evenly over the 32 processes, is confirmed in full within 61 seconds of its start (E1).
   <!-- ail sdd.from: UC1, store-fit; sdd.decided-by: decisions#{D13, D32} -->
@@ -329,11 +346,11 @@ flowchart TD
   <!-- ail sdd.from: UC2, dna-spec; sdd.decided-by: decisions#{D19, D35} -->
 - **R13** (induced) Two instances in one store whose schemas give a field different reading rules each get the answer their own schema gives, from the same datums (E9).
   <!-- ail sdd.from: UC2, dna-spec; sdd.decided-by: decisions#D23 -->
-- **R14** (assumed) Setting up an instance is refused when its schema names no voice or the request names no author, naming what is missing (E7).
+- **R14** (assumed) Setting up an instance is refused when its schema names no voice or the request names no author, naming what is missing. An author fixed for the way into DNA (R24) counts as named (E7).
   <!-- ail sdd.from: UC2; sdd.decided-by: decisions#D35 -->
 - **R15** (assumed) Setting up an instance under a name the store already uses is refused, and the instance that has the name keeps its schema (E8).
   <!-- ail sdd.from: UC2 -->
-- **R16** (assumed) A question, an edit, or a drop that names no instance is refused, and so is any request that names an instance the store does not hold, naming what is missing (E10).
+- **R16** (assumed) A question, an edit, or a drop that names no instance is refused, and so is any request that names an instance the store does not hold, naming what is missing. An instance fixed for the way into DNA (R24) counts as named (E10).
   <!-- ail sdd.from: UC2 -->
 - **R17** (induced) A field, a role, or a type that no schema mentions can be captured and asked about (E9).
   <!-- ail sdd.from: UC2, dna-spec -->
@@ -352,8 +369,8 @@ flowchart TD
   <!-- ail sdd.from: UC*; sdd.decided-by: decisions#D13 -->
 - **R23** (assumed) Through every entry point, each outcome that a use case names can be told apart from every other one, by cause, and stays so from one release to the next.
   <!-- ail sdd.from: UC* -->
-- **R24** (assumed) The same request gives the same outcome through every entry point.
-  <!-- ail sdd.from: UC*; sdd.decided-by: decisions#D9 -->
+- **R24** (assumed) The same request gives the same outcome through every entry point, with one exception. Where the way of a program into DNA was set up with a fixed author or a fixed instance, the author is always that one, whatever the request names, and the instance is that one when the request names none.
+  <!-- ail sdd.from: UC*; sdd.decided-by: decisions#{D9, D52} -->
 
 ## Open questions
 
@@ -378,8 +395,12 @@ Each question asks the owner to confirm a choice the specs already make.
 - Q21: Are replaced facts dropped only when the runner asks, and never by DNA itself (R427, R429)? It is assumed.
 - Q22: Are finding by words, files as content, and backups rightly left out (N14, N15, N16)? It is assumed.
 - Q23: Is an edit refused when neither the actor nor the schema says whether something happened or was recorded wrongly (R128)? It is assumed.
-- Q24: Does a replacement also take over the source of the fact it replaced, and correct everything that fact corrected (K19, K24, R203)? The specification does not say so, and by its letter a second edit would bring the first text back. It is assumed.
 - Q25: Are cynapse, cyber-truss, project-tracker, cyberfleet, and the command center the applications the owner named for DNA (A1 to A5)? The record holds a summary of the owner's words and not the words. It is assumed.
+- Q26: Are `reach` and `browse` splits by capability, as N2 and N7 ask? `reach` covers the service, the command line, the endpoint for agents, and the client for TypeScript in one spec, by what an actor wants from them, and `browse` covers the dashboard. It is assumed.
+- Q27: Are these numbers right: 60 minutes until an unused service stops (R503), 64 MiB for a request (R513), 5 seconds for an endpoint to end (R538), 60 seconds for a wait (R546), 20 seconds to say that a service cannot be reached (R549), 5 minutes for an address that opens the dashboard once (R601), 10 seconds to say that DNA stopped (R606), 100 datums, changes, or messages in a part (R620, R320, R644), 10,000 characters of a text (R619), 20 datums of a capture (R639), 1 second for a view (R621), 2 seconds for a change to show (R635, R640), and 50 ms for a part of the changes (R320) and for a part of a set of 1 million members (R275)? It is assumed.
+- Q28: Does a newer DNA take the place of the service of an older one by itself (R506)? Otherwise an update has no effect until the service stops. It is assumed.
+- Q29: Does the dashboard only read and post (N21), while an agent can ask for everything, a drop included, which DNA then allows only to the runner (R532, R427)? It is assumed.
+- Q30: Is a thread any set that keeps gaining members (R642), and is a direction a message with a type (K31, R652)? cynapse still decides for its own threads. It is assumed.
 
 ## References
 
@@ -392,6 +413,7 @@ Each question asks the owner to confirm a choice the specs already make.
 - [Model findings](../../../docs/model-findings.md): F32 to F36, what the prototype broke.
 - Research: [dna-store-fit](../../../../../.research/dna-store-fit/conclusion.md) covers feasibility and speed, and its
   [brief](../../../../../.research/dna-store-fit/brief.md) the requirements and the expected scale.
+- Research: [mcp-protocol](../../../../../.research/mcp-protocol/conclusion.md) covers what each revision of MCP asks of DNA.
 - Research on the idea and prior art: [dna-prior-art](../../../../../.research/dna-prior-art/conclusion.md),
   [dna-as-system](../../../../../.research/dna-as-system/conclusion.md),
   [dna-pure-store](../../../../../.research/dna-pure-store/conclusion.md),

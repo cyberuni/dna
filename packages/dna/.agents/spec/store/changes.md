@@ -114,15 +114,13 @@ Record before 2026-12-22: (induced, 90048fd, dna-as-system finding 9)
 
 Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
 
-## K8
-
-Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Goal")
-
-Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
-
 ## K9
 
 Record before 2026-12-22: (directed, 90048fd, owner 2026-12-19 session "There are two stores in DNA. one is the meta-store")
+
+Finding of the cold judge, 2026-12-22. The sentence "It is the connection layer (K8)" was dropped with K8. It pointed to a term of an agent, induced from the checkpoint, and is not among the quoted words of the owner. The rest is unchanged. The specification says connections for relations, and observations for version-stamped cached content. Updated through the command: text.
+
+Finding of the cold judge, second round, 2026-12-22. The second sentence is of the agent and not of the owner. It ties the words of the owner to those of the specification. Updated through the command: text.
 
 ## K10
 
@@ -280,6 +278,8 @@ A time in a criterion needs a machine to be measured on.
 
 Named for the follow spec.
 
+Finding of the cold judge, 2026-12-22. One point serves both directions, for UC12 and UC16 of Follow. Updated through the command: text.
+
 ## K15
 
 The specification says a schema gives defaults, and does not say how a question knows which schema. Naming the instance is the smallest reading that decides it.
@@ -299,6 +299,8 @@ The specification, "Asking", settings and steps 1 to 3 of state.
 ## K19
 
 The specification, "Time". Its list of what a replacement takes over does not name the source. Without it, a correction by someone else would bring back the older fact that the corrected one had ended. Reported as a gap of the specification.
+
+Finding of the cold judge, 2026-12-22. The specification now says that a replacement takes over the source, except what it states itself, so the gap reported above is closed. Updated through the command: state assumed to induced; text.
 
 ## K20
 
@@ -454,6 +456,8 @@ D32: the service must start itself when first needed.
 
 D26 rejects an index built later, because a reader could miss a fact just written.
 
+Finding of the cold judge, second round, 2026-12-22. It covers every change, and not only a capture. Updated through the command: text.
+
 ## R4
 
 The brief's estimate is "bursts of hundreds per second", not the owner's number. 300, 60, and the one second of slack are agent choices. Every process gets its share, because D32 measured one writer of eight taking nearly all commits. Asked in Q17.
@@ -498,6 +502,8 @@ The specification, "Instances", and D23.
 
 See UC2.1.
 
+Finding of the cold judge, second round, 2026-12-22. It agrees with R24. Updated through the command: text.
+
 ## R15
 
 See UC2.2.
@@ -505,6 +511,8 @@ See UC2.2.
 ## R16
 
 See UC2.3 and K15.
+
+Finding of the cold judge, second round, 2026-12-22. It agrees with R24. Updated through the command: text.
 
 ## R17
 
@@ -537,3 +545,39 @@ What a program needs of any entry point. How each outcome is spelled is left to 
 ## R24
 
 D9: the entry points are ways into one package.
+
+Finding of the second cold judge, 2026-12-22. The exception of D52. Updated through the command: text; added sdd.decided-by decisions#D52.
+
+Finding of the cold judge, second round, 2026-12-22. It states the whole exception once, for the author and the instance. A fixed author that is not a datum of the store is refused as any author that the store does not hold is (R107 of Capture). Updated through the command: text.
+
+## N21
+
+Issue 18 names four uses, and none of these is among them. Asked in Q29.
+
+## K27
+
+D32.
+
+## K28
+
+design.md, "Ways in": the port and a random key are in a file that only the same user can read.
+
+## K29
+
+Agent wording. The four settings are those of the specification, "Asking".
+
+## K30
+
+The specification, "Sets and scope": a thread is a set in order.
+
+## K31
+
+A5.5 tells directions from messages and does not say how. A type is how the specification says what a datum is. Asked in Q30. Accepted under D41 by the agent that asked for these specs, on 2026-12-22. It is not the word of the owner, so it stays assumed.
+
+## A9.4
+
+D32 puts a service on the machine that others could try to reach.
+
+## K32
+
+Needed by the parts of D57. It is not a point (K14), which is a place in the change feed.

@@ -77,6 +77,8 @@ request gives the same outcome everywhere (R24), and each refusal has a fixed na
 - **The service** is `dna serve`, and any command starts it when it is not running. It holds a lock beside the store file, so there is only ever
   one. It listens on this machine only, on a port the system picks. It writes the port and a random key into a file that only
   the same user can read. A request without the key is refused, so a web page cannot reach the store through the browser.
+  Only this process has the files of the store open. Each start makes a new key of 256 random bits. The key travels in a header, never in
+  a request line, where logs and other programs could see it.
 - **One thread writes.** It takes every capture that is waiting, writes them together, and confirms them after one flush. Other
   threads answer questions from their own connection, each from one unchanging view of the store.
 - **The command line** starts the service if needed, sends one request, and prints the answer.

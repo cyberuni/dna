@@ -26,6 +26,8 @@ From the decision graph: a path that does not reach the goal, which the sources 
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
 
+Finding of the cold judge, 2026-12-22. A field with no rule is no failure (R216). Updated through the command: text.
+
 ## UC6.5
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
@@ -49,6 +51,8 @@ From the decision graph: a path that does not reach the goal, which the sources 
 ## UC7.2
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+Finding of the cold judge, 2026-12-22. See R236. Updated through the command: text.
 
 ## UC8
 
@@ -85,6 +89,8 @@ Induced from the source it names.
 ## UC11
 
 Induced from the specification, "Asking": a question picks datums by what they are connected to.
+
+Finding of the cold judge, 2026-12-22. A person who inspects what was stored wants corrected datums too (R261). Updated through the command: added sdd.serves store#A6.1.
 
 ## UC11.1
 
@@ -146,6 +152,8 @@ D37: a merge or a later fact counts only when its author does.
 
 The specification, "Capturing": a replacement stands in the place of what it replaced.
 
+Finding of the cold judge, 2026-12-22. The old words could be read as holding only when none of them is stated, and left out the source. Updated through the command: text; added sdd.from store#K19.
+
 ## R210
 
 The specification: a claim put in the wrong story is moved by replacing it.
@@ -173,6 +181,8 @@ Step 4 of state.
 ## R216
 
 The specification, "Asking".
+
+Finding of the cold judge, 2026-12-22. Told apart from R220. Updated through the command: text.
 
 ## R217
 
@@ -253,6 +263,8 @@ Its answer could still change, against the rule that an answer as of a point doe
 ## R236
 
 See UC7.2.
+
+Finding of the cold judge, 2026-12-22. D59: an answer for only some of the scopes could be taken for the whole. Updated through the command: text; added sdd.decided-by decisions#D59.
 
 ## R237
 
@@ -342,6 +354,8 @@ The specification, "Splitting and merging": a new fact keeps the identity its wr
 
 The specification, "Asking". Requirement S3 of the brief.
 
+Finding of the cold judge, second round, 2026-12-22. R261 covers the question that asks for corrected datums too. Updated through the command: text.
+
 ## R259
 
 "Everything attached to X", requirement S3 of the brief.
@@ -381,3 +395,61 @@ See UC15.3.
 ## R268
 
 The research walked 1,000 replies in 1.5 ms at the 99th percentile at 10 million datums, without scope, voices, or corrections. Three steps and 1,000 datums are agent choices. Results at 20 and 100 million datums are awaited. Asked in the parent, Q17.
+
+## UC9.3
+
+From the decision graph, for the parts of D57.
+
+## UC9.4
+
+From the decision graph, for the parts of D57.
+
+Finding of the cold judge, 2026-12-22. See R274. Updated through the command: text.
+
+## UC11.2
+
+From the decision graph, for the parts of D57.
+
+## UC11.3
+
+From the decision graph, for the parts of D57.
+
+Finding of the cold judge, 2026-12-22. See R274. Updated through the command: text.
+
+## R269
+
+D57. A thread is read from its newest message, a story from its first.
+
+## R270
+
+D57. R258 fixes no order, and parts need one.
+
+## R271
+
+Without it an actor would take a part for the whole.
+
+## R272
+
+A fixed recorded by and world time make it one question (R231). World time is named too, because the present moves, and a membership can start or end between two parts.
+
+## R273
+
+An open thread grows while a person reads back, and that must not repeat or hide a message.
+
+## R274
+
+It would mix two answers into one.
+
+Finding of the cold judge, 2026-12-22. It adds a continuation that this store never gave, and another instance. Updated through the command: text.
+
+## R275
+
+D57, and the time of R251. The size of the set is an agent choice. Asked in the parent, Q27.
+
+## R276
+
+D58: a merge gathers facts, and nothing else. Gathering lists too would make one part of a long list depend on several datums.
+
+## R277
+
+D58: a reader can go on from either datum to the other one.

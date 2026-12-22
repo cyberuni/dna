@@ -658,3 +658,30 @@ fn a_batch_is_answered_as_one_and_a_cancelled_call_is_not() {
     assert!(agent.process.wait().unwrap().success());
     assert!(closed.elapsed() < Duration::from_secs(5));
 }
+
+#[test]
+fn a_service_does_not_stop_before_an_erasure_is_finished() {
+    let place = Place::new();
+    let me = place.me();
+    let secret = place.dna(&["add", "secret", "--by", &me]).unwrap()["ids"][0]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    // Another program that reads the file holds up the erasure.
+    let reader = rusqlite::Connection::open(place.store()).unwrap();
+    reader.execute_batch("begin; select count(*) from datum").unwrap();
+    assert_eq!(place.dna(&["erase", &secret, "--by", &me]).unwrap()["pending"], true);
+    place.kill();
+    let mut service = place.command(&["serve", "--idle-minutes", "0"]).spawn().unwrap();
+    thread::sleep(Duration::from_secs(1));
+    assert!(service.try_wait().unwrap().is_none(), "it still has something to erase");
+    reader.execute_batch("commit").unwrap();
+    drop(reader);
+    let since = Instant::now();
+    assert!(service.wait().unwrap().success());
+    assert!(since.elapsed() < Duration::from_secs(12));
+    assert_eq!(
+        place.dna(&["get", &secret]).unwrap()["datums"][0]["erasure"],
+        "finished"
+    );
+}

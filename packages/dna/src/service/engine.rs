@@ -11,6 +11,7 @@ use std::{
     panic::{catch_unwind, AssertUnwindSafe},
     path::Path,
     sync::{
+        atomic::{AtomicBool, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, Sender},
         Arc, Mutex, PoisonError,
     },
@@ -38,6 +39,8 @@ pub struct Engine {
     reads: Sender<Job>,
     /// Counts what was written, so that those who follow know when to look.
     pub written: watch::Receiver<u64>,
+    /// An erasure is not finished yet.
+    pub erasing: Arc<AtomicBool>,
 }
 
 impl From<OpenRefusal> for Failure {
@@ -59,7 +62,9 @@ impl Engine {
         let (reads, to_read) = mpsc::channel();
         let (count, written) = watch::channel(0);
         let mut writer = Sqlite::open(store)?;
-        thread::spawn(move || write(&mut writer, &to_write, &count));
+        let erasing = Arc::new(AtomicBool::new(true));
+        let pending = erasing.clone();
+        thread::spawn(move || write(&mut writer, &to_write, &count, &pending));
         // Questions can be asked meanwhile. When this fails, they are only slower.
         let place = store.to_owned();
         thread::spawn(move || read_ahead(&place));
@@ -68,7 +73,12 @@ impl Engine {
             let (reader, to_read) = (Sqlite::open(store)?, to_read.clone());
             thread::spawn(move || read(&reader, &to_read));
         }
-        Ok(Engine { writes, reads, written })
+        Ok(Engine {
+            writes,
+            reads,
+            written,
+            erasing,
+        })
     }
 
     pub async fn ask(&self, request: Request) -> Answer {
@@ -98,9 +108,10 @@ fn read(store: &Sqlite, jobs: &Mutex<Receiver<Job>>) {
     }
 }
 
-fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>) {
-    let mut pending = true;
+fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, erasing: &AtomicBool) {
+    let mut pending = store.finish_erasing().unwrap_or(true);
     loop {
+        erasing.store(pending, Ordering::SeqCst);
         let first = match jobs.recv_timeout(TRY_AGAIN) {
             Ok(job) => job,
             Err(RecvTimeoutError::Disconnected) => return,
@@ -122,6 +133,8 @@ fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>) {
             }
             capture(store, std::mem::take(&mut captures));
             pending |= matches!(job.request, Request::Erase(_) | Request::Drop(_));
+            // Known before the actor is told, so the service does not stop in between.
+            erasing.store(pending, Ordering::SeqCst);
             let answer = guarded(|| api::run(store, &job.request, now()));
             let _ = job.answer.send(answer);
         }

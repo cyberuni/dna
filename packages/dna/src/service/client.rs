@@ -85,7 +85,11 @@ impl Client {
             }
             match service.as_mut().map(Child::try_wait) {
                 Some(Ok(Some(status))) if status.success() => service = None,
-                Some(Ok(Some(_))) => return Err(why_it_failed(service.take())),
+                Some(Ok(Some(_))) => {
+                    if let Some(why) = why_it_failed(service.take()) {
+                        return Err(why);
+                    }
+                }
                 Some(_) => {}
                 // It leaves without complaint when another process still has the store. That one either puts up a
                 // door, or is stopping, and then it is tried again.
@@ -121,13 +125,14 @@ impl Client {
     }
 }
 
-fn why_it_failed(service: Option<Child>) -> Refused {
+/// What a service said before it ended. One that was killed said nothing, and another can be started.
+fn why_it_failed(service: Option<Child>) -> Option<Refused> {
     let mut said = String::new();
     if let Some(mut errors) = service.and_then(|service| service.stderr) {
         let _ = errors.read_to_string(&mut said);
     }
-    let last = said.lines().last().unwrap_or_default();
-    serde_json::from_str(last).unwrap_or_else(|_| refused("trouble", said.trim()))
+    let last = said.lines().last()?;
+    Some(serde_json::from_str(last).unwrap_or_else(|_| refused("trouble", said.trim())))
 }
 
 /// Sends the head, and the body only once the service says that it takes the request. Until then, nothing was done.

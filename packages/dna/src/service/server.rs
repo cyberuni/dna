@@ -19,7 +19,10 @@ use serde_json::{json, Value};
 use std::{
     net::Ipv4Addr,
     path::Path,
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex, MutexGuard, PoisonError,
+    },
     time::{Duration, Instant},
 };
 use tokio::sync::watch;
@@ -120,6 +123,7 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
             use_of: Mutex::new(used),
             leaving: watch::channel(false).0,
         });
+        let erasing = engine.erasing.clone();
         let service = Service {
             engine,
             key: key.as_str().into(),
@@ -132,7 +136,7 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
         Door::new(port, key).put_up(&store)?;
         let place = store.clone();
         let until_unused = async move {
-            unused(&life, idle).await;
+            unused(&life, &erasing, idle).await;
             Door::take_down(&place);
             tokio::time::sleep(GRACE).await;
         };
@@ -143,8 +147,8 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
     })
 }
 
-/// Waits until the service was unused for so long, or until it is told to leave.
-async fn unused(life: &Life, idle: Duration) {
+/// Waits until the service was unused for so long with no erasure left to finish, or until it is told to leave.
+async fn unused(life: &Life, erasing: &AtomicBool, idle: Duration) {
     let mut leaving = life.leaving.subscribe();
     loop {
         let left = idle.saturating_sub(life.now().last.elapsed()).max(LOOK_AGAIN);
@@ -154,7 +158,8 @@ async fn unused(life: &Life, idle: Duration) {
         {
             return;
         }
-        life.leave(|used| used.taken == 0 && used.last.elapsed() >= idle);
+        let is_erasing = erasing.load(Ordering::SeqCst);
+        life.leave(|used| used.taken == 0 && used.last.elapsed() >= idle && !is_erasing);
     }
 }
 

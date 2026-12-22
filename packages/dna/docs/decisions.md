@@ -310,6 +310,10 @@ TypeScript. Roles keep their own names, such as `starts at`, because they are da
 **D54. A file that is shorter than its header says is checked by SQLite before it is called damaged.** Agent. A test found that a
 process which stops while SQLite folds its log into the file leaves such a file, with nothing lost.
 
+**D55. The ways in were built before they were specified, and their spec comes now.** Agent. This broke the rule in `AGENTS.md`.
+Only the shared rules, R23 and R24, stood in a ready spec. The spec is written from what the behavior should be, the code is then
+checked against it, and the dashboard waits for its own spec.
+
 ## Known tensions
 
 - T1. The dna-as-system research recommended a log in git. Its rewrite,

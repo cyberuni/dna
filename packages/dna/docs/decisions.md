@@ -420,6 +420,10 @@ requests, where it went on before, because what it confirmed then would be lost.
 **D78. The command line stops trying after 15 seconds, not 18.** Agent. The promise is 20 seconds (R549), and on a busy machine the time to
 start and end the process took more than the 2 seconds that were left.
 
+**D79. The icon is two strands of datums that meet in a datum.** Agent, because the owner asked for an icon on 2026-12-22. It reads as a
+twist of DNA, and it shows the key point of the model: a connection is a datum too. It was the clearest of three at 16 pixels.
+The others were a small network of three datums, and a longer helix. The owner can choose another.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

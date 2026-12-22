@@ -53,6 +53,11 @@ canvas, so coordinates can be placed by hand.
 Logic lives in `src/lib/<name>.ts` as a pure module with its own tests. A `.astro` component only
 renders. A page that embeds a component must be `.mdx`.
 
+## The icon
+
+`public/favicon.svg` is the one drawing. `packages/dna/src/browse/icon.svg` is the same file, for the dashboard, and a test
+compares them. `public/apple-touch-icon.png` and `public/social.png` are pictures of it: make them again when it changes.
+
 ## Starlight styles reach into components
 
 Starlight gives every element that follows a sibling inside page content a top margin. Put the class

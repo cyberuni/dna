@@ -1,6 +1,7 @@
 // The dashboard in a real browser, against its criteria. Run it with `node --test tests/browse/dashboard.test.mjs` after `cargo build`.
 
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { after, before, test } from 'node:test'
 import { launch } from './browser.mjs'
 import { store, story } from './story.mjs'
@@ -45,6 +46,14 @@ test('it opens without a key in sight, once, and asks nobody else (R600 to R605)
   await page.sees('This page is not open')
   assert.ok(!(await page.run('document.body.innerText')).includes('Release plan'))
   assert.deepEqual(page.errors.filter((one) => !one.includes('403')), [])
+})
+
+test('it wears the same icon as the site', async () => {
+  const { page } = await opened()
+  await page.until(`document.querySelector('.brand img').naturalWidth > 0`)
+  const worn = await page.run(`fetch('/icon.svg').then((one) => one.text())`)
+  assert.equal(worn, readFileSync(new URL('../../../../apps/web/public/favicon.svg', import.meta.url), 'utf8'))
+  assert.deepEqual(page.errors, [])
 })
 
 test('a datum is shown whole, and everything on it leads on (R608 to R617, R664)', async () => {

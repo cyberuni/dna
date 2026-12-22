@@ -1,3 +1,5 @@
+<img src="apps/web/public/favicon.svg" alt="" width="96" height="96">
+
 # Datum Network Architecture
 
 What DNA is, on one page: [the North Star](NORTH-STAR.md).

@@ -110,6 +110,26 @@ Alternative: folders by layer (`domain/`, `infrastructure/`). Rejected because i
 Risk: a port that is too generic hides what the engine is good at. Ports are named for questions DNA
 asks, such as "what is attached to this datum in this role", not for tables.
 
+**D19. A query says whose datums count.** Agent, from F32 in [model findings](model-findings.md).
+Why: openness without this lets anyone change any answer.
+Alternative: let only a datum's owner attach corrections. Rejected because it ends openness, and because a
+rejected correction is still worth recording.
+
+**D20. What limits a fact is captured with it, all or nothing, and a plain query leaves out facts scoped
+elsewhere.** Agent, from F33.
+Alternative: return everything and let the reader filter. Rejected because a story's facts would read as real.
+
+**D21. An edit replaces a fact about a thing, never the thing.** Agent, from F34.
+Alternative: a new entry that refers to the old one, as cynapse ADR-0003 does. Rejected for DNA because order
+and replies attach to the wrong entry.
+
+**D22. A stored answer records its question as well as what it read.** Agent, from F35.
+Alternative: record only what was read. Cheaper, but it misses new datums that should change the answer.
+Cost: matching new datums against stored questions. How to keep that cheap is open.
+
+**D23. How a field is read is a datum attached to the field.** Agent, from F36.
+Alternative: fixed rules in code. Simpler, but each application needs different ones.
+
 ## Known tensions
 
 - T1. The dna-as-system research recommended a log in git. Its rewrite,

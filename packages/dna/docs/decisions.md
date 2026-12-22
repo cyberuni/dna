@@ -289,6 +289,13 @@ recordings; a fact is dropped only when every instance counts it as corrected. T
 **D48. The five requirement specs are ready, and the core is built from them.** Agent. They passed the readiness check after three
 rounds by an independent judge. They ask the owner to confirm 21 assumptions, and the build follows each assumption until the owner answers.
 
+**D49. A change is a recording, and a point in the change feed is one too.** Agent. An erasure and a drop are recorded as datums, so the
+feed is the list of recordings in order and needs no table of its own. design.md first planned one.
+
+**D50. A dropped fact leaves its connections behind, without its content.** Agent. Its replacement still takes over its scope, times and
+source, so later answers stay right, and an answer that needed the dropped fact can say so. The cost is that dropping frees
+only the content. Alternative: remove it whole, and copy what the replacement took over. Rejected because a datum never changes.
+
 ## Known tensions
 
 - T1. The dna-as-system research recommended a log in git. Its rewrite,

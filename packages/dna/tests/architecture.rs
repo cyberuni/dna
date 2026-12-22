@@ -8,9 +8,9 @@ const MAY_USE: &[(&str, &[&str])] = &[
     ("ask", &["datum"]),
     ("capture", &["datum", "ask"]),
     ("follow", &["datum"]),
-    ("forget", &["datum", "ask"]),
-    ("memory", &["datum", "ask", "capture", "follow", "forget"]),
-    ("sqlite", &["datum", "ask", "capture", "follow", "forget"]),
+    ("forget", &["datum", "ask", "capture"]),
+    ("memory", &["datum", "ask", "capture", "follow", "forget", "store"]),
+    ("sqlite", &["datum", "ask", "capture", "follow", "forget", "store"]),
 ];
 
 /// The first name after each `crate::`, also inside `crate::{one::A, two::{B, C}}`.
@@ -99,10 +99,7 @@ fn an_import_that_points_outward_is_caught() {
     assert_eq!(forbidden("datum", "use crate::ask::Question;"), ["ask"]);
     assert_eq!(forbidden("ask", "use crate::sqlite::File;"), ["sqlite"]);
     assert_eq!(
-        forbidden(
-            "ask",
-            "use crate::{\n    datum::{Id, Link},\n    memory::Memory,\n};"
-        ),
+        forbidden("ask", "use crate::{\n    datum::{Id, Link},\n    memory::Memory,\n};"),
         ["memory"]
     );
     assert!(forbidden("ask", "use crate::{datum::{Id, Link}};").is_empty());

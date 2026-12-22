@@ -1,0 +1,420 @@
+//! A store in one SQLite file. It finds and keeps datums, and decides nothing about what they mean.
+
+mod packed;
+
+use crate::{
+    ask::{Network, Refusal},
+    capture::{as_datum, prepare, Capture, CaptureRefusal, Written},
+    datum::{vocabulary as v, Body, Content, Datum, Id, Recording, FIRST_MINTED},
+    follow::{Change, BEGINNING},
+    forget::{plan_drop, plan_erasure, DropRefusal, Dropped, EraseRefusal, Erased, Erasure, Request},
+    store::Store,
+};
+use rusqlite::{ffi::ErrorCode, params, Connection, OpenFlags, OptionalExtension, Row};
+use std::{fs::File, io::Read, path::Path, time::Duration};
+
+/// The form of the file. A store written in a later form is refused and left alone (R10).
+const FORM: i64 = 1;
+
+const TABLES: &str = "
+create table datum (id integer primary key, kind integer not null, content, links blob not null);
+create table attached (target integer, role integer, datum integer, primary key (target, role, datum)) without rowid;
+create table recording (id integer primary key, first integer not null, at integer not null unique, by integer not null, source integer, why integer);
+create table handle (text text, datum integer, primary key (text, datum)) without rowid;
+create table erasing (datum integer primary key);
+";
+
+const HELD_EMPTY: i64 = 0;
+const TEXT: i64 = 1;
+const WHOLE: i64 = 2;
+const FRACTION: i64 = 3;
+const TRUTH: i64 = 4;
+const ERASED: i64 = 5;
+const DROPPED: i64 = 6;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum OpenRefusal {
+    /// A newer DNA wrote this store.
+    Newer,
+    Damaged(String),
+    Trouble(String),
+}
+
+pub struct Sqlite {
+    file: Connection,
+}
+
+impl From<rusqlite::Error> for Refusal {
+    fn from(error: rusqlite::Error) -> Self {
+        match error.sqlite_error_code() {
+            Some(ErrorCode::DiskFull) => Refusal::Full,
+            Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase) => Refusal::Damaged(error.to_string()),
+            _ => Refusal::Trouble(error.to_string()),
+        }
+    }
+}
+
+impl From<rusqlite::Error> for OpenRefusal {
+    fn from(error: rusqlite::Error) -> Self {
+        match Refusal::from(error) {
+            Refusal::Damaged(why) => OpenRefusal::Damaged(why),
+            other => OpenRefusal::Trouble(format!("{other:?}")),
+        }
+    }
+}
+
+impl Sqlite {
+    pub fn open(path: &Path) -> Result<Self, OpenRefusal> {
+        let is_new = std::fs::metadata(path).map_or(true, |file| file.len() == 0);
+        if !is_new {
+            whole(path)?;
+            // Look before opening to write, so a store of a later form is not touched.
+            let file = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+            let form: i64 = file.pragma_query_value(None, "user_version", |row| row.get(0))?;
+            if form > FORM {
+                return Err(OpenRefusal::Newer);
+            }
+        }
+        let file = Connection::open(path)?;
+        file.busy_timeout(Duration::from_secs(5))?;
+        file.set_prepared_statement_cache_capacity(64);
+        file.pragma_update(None, "journal_mode", "wal")?;
+        // A capture is confirmed only when it is safe on disk (D31).
+        file.pragma_update(None, "synchronous", "full")?;
+        file.pragma_update(None, "secure_delete", "on")?;
+        file.pragma_update(None, "temp_store", "memory")?;
+        file.pragma_update(None, "cache_size", -262_144)?;
+        file.execute_batch("begin immediate")?;
+        let form: i64 = file.pragma_query_value(None, "user_version", |row| row.get(0))?;
+        if form == 0 {
+            file.execute_batch(TABLES)?;
+            for (id, name) in v::ALL {
+                file.execute(
+                    "insert into datum values (?, ?, ?, x'')",
+                    params![id.0 as i64, TEXT, name],
+                )?;
+            }
+            file.pragma_update(None, "user_version", FORM)?;
+        }
+        file.execute_batch("commit")?;
+        Ok(Sqlite { file })
+    }
+
+    fn next(&self) -> Result<Id, Refusal> {
+        Ok(self.last()?.map_or(Id(FIRST_MINTED), |last| Id(last.id.0 + 1)))
+    }
+
+    /// Runs one change to the file, all or none.
+    fn change<T, E: From<Refusal>>(&self, change: impl FnOnce() -> Result<T, E>) -> Result<T, E> {
+        let run = |sql| self.file.execute_batch(sql).map_err(|error| E::from(error.into()));
+        run("begin immediate")?;
+        let done = change().and_then(|done| run("commit").map(|()| done));
+        if done.is_err() && !self.file.is_autocommit() {
+            run("rollback")?;
+        }
+        done
+    }
+
+    fn write(&self, written: &Written) -> Result<(), Refusal> {
+        let Recording { id, at, by, from, why } = &written.recording;
+        let first = written.datums.first().map_or(*id, |datum| datum.id);
+        let number = |id: &Option<Id>| id.map(|id| id.0 as i64);
+        let mut keep = self.file.prepare_cached("insert into datum values (?, ?, ?, ?)")?;
+        let mut attach = self
+            .file
+            .prepare_cached("insert or ignore into attached values (?, ?, ?)")?;
+        for datum in &written.datums {
+            for link in datum.links.iter().filter(|link| link.role != v::RECORDED) {
+                attach.execute(params![link.to.0 as i64, link.role.0 as i64, datum.id.0 as i64])?;
+            }
+            // The recording is kept in its own table, and read back as the datum it is.
+            if datum.id == *id {
+                continue;
+            }
+            let links = packed::pack(&datum.links);
+            let id = datum.id.0 as i64;
+            match datum.content() {
+                None => keep.execute(params![id, HELD_EMPTY, None::<i64>, links])?,
+                Some(Content::Text(text)) => keep.execute(params![id, TEXT, text, links])?,
+                Some(Content::Whole(number)) => keep.execute(params![id, WHOLE, number, links])?,
+                Some(Content::Fraction(number)) => keep.execute(params![id, FRACTION, number.to_be_bytes(), links])?,
+                Some(Content::Truth(truth)) => keep.execute(params![id, TRUTH, truth, links])?,
+            };
+        }
+        self.file
+            .prepare_cached("insert into recording values (?, ?, ?, ?, ?, ?)")?
+            .execute(params![
+                id.0 as i64,
+                first.0 as i64,
+                at,
+                by.0 as i64,
+                number(from),
+                number(why)
+            ])?;
+        for handle in written.datums.iter().flat_map(|datum| datum.all(v::ALIAS)) {
+            if let Some(Content::Text(text)) = self.find(handle)?.and_then(|datum| datum.content().cloned()) {
+                let mut keep = self.file.prepare_cached("insert or ignore into handle values (?, ?)")?;
+                keep.execute(params![text, handle.0 as i64])?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Removes content. `secure_delete` writes zeros over it, and `finish_erasing` clears the log.
+    fn empty(&self, ids: &[Id], left: i64) -> Result<(), Refusal> {
+        for id in ids {
+            let id = id.0 as i64;
+            let text: Option<String> = self
+                .file
+                .query_row(
+                    "select content from datum where id = ? and kind = ?",
+                    params![id, TEXT],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if let Some(text) = text {
+                self.file
+                    .execute("delete from handle where text = ? and datum = ?", params![text, id])?;
+            }
+            self.file.execute(
+                "update datum set kind = ?, content = null where id = ?",
+                params![left, id],
+            )?;
+            self.file.execute("insert or ignore into erasing values (?)", [id])?;
+        }
+        Ok(())
+    }
+
+    fn recordings(&self, sql: &str, values: impl rusqlite::Params) -> Result<Vec<(Recording, Id)>, Refusal> {
+        let mut find = self.file.prepare_cached(sql)?;
+        let found = find.query_map(values, |row| {
+            let id = |at| row.get::<_, Option<i64>>(at).map(|id| id.map(|id| Id(id as u64)));
+            let (from, why) = (id(4)?, id(5)?);
+            let recording = Recording {
+                id: number(row, 0)?,
+                at: row.get(2)?,
+                by: number(row, 3)?,
+                from,
+                why,
+            };
+            Ok((recording, number(row, 1)?))
+        })?;
+        Ok(found.collect::<Result<_, _>>()?)
+    }
+
+    fn capture_each(&self, captures: &[Capture], now: i64) -> Result<Vec<Result<Written, CaptureRefusal>>, Refusal> {
+        self.change(|| {
+            let mut results = Vec::with_capacity(captures.len());
+            for capture in captures {
+                let written = prepare(self, self.next()?, now, capture);
+                if let Ok(written) = &written {
+                    self.write(written)?;
+                }
+                results.push(written);
+            }
+            Ok(results)
+        })
+    }
+}
+
+fn number(row: &Row<'_>, at: usize) -> rusqlite::Result<Id> {
+    row.get::<_, i64>(at).map(|id| Id(id as u64))
+}
+
+/// A file that lost its end is found here, before anything is captured into it (R9).
+fn whole(path: &Path) -> Result<(), OpenRefusal> {
+    let mut head = [0; 100];
+    let mut file = File::open(path).map_err(|error| OpenRefusal::Trouble(error.to_string()))?;
+    let length = file
+        .metadata()
+        .map_err(|error| OpenRefusal::Trouble(error.to_string()))?
+        .len();
+    if file.read_exact(&mut head).is_err() || &head[..16] != b"SQLite format 3\0" {
+        return Err(OpenRefusal::Damaged("the file is not a store".into()));
+    }
+    let size = match u16::from_be_bytes([head[16], head[17]]) {
+        1 => 65_536,
+        size => u64::from(size),
+    };
+    let pages = u64::from(u32::from_be_bytes([head[28], head[29], head[30], head[31]]));
+    if length < pages * size {
+        return Err(OpenRefusal::Damaged(format!(
+            "{length} bytes are left of {}",
+            pages * size
+        )));
+    }
+    Ok(())
+}
+
+impl Network for Sqlite {
+    fn find(&self, id: Id) -> Result<Option<Datum>, Refusal> {
+        let mut find = self
+            .file
+            .prepare_cached("select kind, content, links from datum where id = ?")?;
+        let found = find
+            .query_row([id.0 as i64], |row| {
+                let body = match row.get(0)? {
+                    TEXT => Body::Held(Some(Content::Text(row.get(1)?))),
+                    WHOLE => Body::Held(Some(Content::Whole(row.get(1)?))),
+                    FRACTION => Body::Held(Some(Content::Fraction(f64::from_be_bytes(row.get(1)?)))),
+                    TRUTH => Body::Held(Some(Content::Truth(row.get(1)?))),
+                    ERASED => Body::Erased,
+                    DROPPED => Body::Dropped,
+                    _ => Body::Held(None),
+                };
+                Ok((body, row.get::<_, Vec<u8>>(2)?))
+            })
+            .optional()?;
+        if let Some((body, links)) = found {
+            let links =
+                packed::unpack(&links).ok_or_else(|| Refusal::Damaged(format!("datum {} cannot be read", id.0)))?;
+            return Ok(Some(Datum { id, body, links }));
+        }
+        let own = self.recordings("select * from recording where id = ?", [id.0 as i64])?;
+        Ok(own
+            .first()
+            .map(|(recording, first)| as_datum(recording, (first.0..id.0).map(Id))))
+    }
+
+    fn attached(&self, to: Id, role: Option<Id>) -> Result<Vec<(Id, Id)>, Refusal> {
+        let mut found: Vec<(Id, Id)> = vec![];
+        if let Some(role) = role {
+            let mut find = self
+                .file
+                .prepare_cached("select datum from attached where target = ? and role = ?")?;
+            for id in find.query_map([to.0 as i64, role.0 as i64], |row| number(row, 0))? {
+                found.push((role, id?));
+            }
+        } else {
+            let mut find = self
+                .file
+                .prepare_cached("select role, datum from attached where target = ?")?;
+            for link in find.query_map([to.0 as i64], |row| Ok((number(row, 0)?, number(row, 1)?)))? {
+                found.push(link?);
+            }
+        }
+        if role.is_none_or(|role| role == v::RECORDED) {
+            found.extend(
+                self.recording(to)?
+                    .filter(|recording| recording.id != to)
+                    .map(|recording| (v::RECORDED, recording.id)),
+            );
+        }
+        found.sort_unstable_by_key(|(role, id)| (*id, *role));
+        Ok(found)
+    }
+
+    fn recording(&self, id: Id) -> Result<Option<Recording>, Refusal> {
+        if id.is_vocabulary() {
+            return Ok(None);
+        }
+        let found = self.recordings(
+            "select * from recording where id >= ? order by id limit 1",
+            [id.0 as i64],
+        )?;
+        Ok(found.into_iter().next().map(|(recording, _)| recording))
+    }
+
+    fn last(&self) -> Result<Option<Recording>, Refusal> {
+        let found = self.recordings("select * from recording order by id desc limit 1", [])?;
+        Ok(found.into_iter().next().map(|(recording, _)| recording))
+    }
+
+    fn last_until(&self, at: i64) -> Result<Option<Recording>, Refusal> {
+        let found = self.recordings("select * from recording where at <= ? order by at desc limit 1", [at])?;
+        Ok(found.into_iter().next().map(|(recording, _)| recording))
+    }
+
+    fn handles(&self, text: &str) -> Result<Vec<Id>, Refusal> {
+        let mut find = self
+            .file
+            .prepare_cached("select datum from handle where text = ? order by datum")?;
+        let found = find
+            .query_map([text], |row| number(row, 0))?
+            .collect::<Result<_, _>>()?;
+        Ok(found)
+    }
+}
+
+impl Store for Sqlite {
+    fn capture_all(&mut self, captures: &[Capture], now: i64) -> Vec<Result<Written, CaptureRefusal>> {
+        match self.capture_each(captures, now) {
+            Ok(results) => results,
+            // Nothing was kept, not even a capture that was fine by itself.
+            Err(refusal) => captures.iter().map(|_| Err(refusal.clone().into())).collect(),
+        }
+    }
+
+    fn changes(&self, after: Id, most: usize) -> Result<Vec<Change>, Refusal> {
+        if after != BEGINNING && self.recording(after)?.is_none_or(|recording| recording.id != after) {
+            return Err(Refusal::NotHeld(after));
+        }
+        let most = i64::try_from(most).unwrap_or(i64::MAX);
+        let found = self.recordings(
+            "select * from recording where id > ? order by id limit ?",
+            [after.0 as i64, most],
+        )?;
+        let mut changes = Vec::with_capacity(found.len());
+        for (recording, first) in found {
+            let mut datums = vec![];
+            for id in first.0..recording.id.0 {
+                datums.extend(self.find(Id(id))?);
+            }
+            changes.push(Change::new(recording, datums));
+        }
+        Ok(changes)
+    }
+
+    fn erase(&mut self, request: &Request, now: i64) -> Result<Erased, EraseRefusal> {
+        let mut erased = self.change(|| {
+            let (erased, written) = plan_erasure(self, self.next()?, now, request)?;
+            self.empty(&erased.erased, ERASED)?;
+            written.iter().try_for_each(|written| self.write(written))?;
+            Ok::<_, EraseRefusal>(erased)
+        })?;
+        // The erasure is accepted. A failure to finish it now leaves it pending, and is not a refusal.
+        let _ = self.finish_erasing();
+        for id in erased.erased.iter().chain(&erased.already_erased) {
+            erased.pending |= self.erasure(*id)? == Some(Erasure::Pending);
+        }
+        Ok(erased)
+    }
+
+    fn erasure(&self, id: Id) -> Result<Option<Erasure>, Refusal> {
+        if !self.find(id)?.is_some_and(|datum| datum.is_erased()) {
+            return Ok(None);
+        }
+        let mut find = self.file.prepare_cached("select 1 from erasing where datum = ?")?;
+        Ok(Some(if find.exists([id.0 as i64])? {
+            Erasure::Pending
+        } else {
+            Erasure::Finished
+        }))
+    }
+
+    fn finish_erasing(&mut self) -> Result<bool, Refusal> {
+        let pending = "select exists (select 1 from erasing)";
+        if !self.file.query_row(pending, [], |row| row.get::<_, bool>(0))? {
+            return Ok(false);
+        }
+        // The log still holds the content until it is emptied, which another reader of the file can hold up.
+        let busy: i64 = self
+            .file
+            .query_row("pragma wal_checkpoint(truncate)", [], |row| row.get(0))?;
+        if busy == 0 {
+            self.file.execute("delete from erasing", [])?;
+        }
+        Ok(busy != 0)
+    }
+
+    fn drop_replaced(&mut self, instance: Option<Id>, by: Id, now: i64) -> Result<Dropped, DropRefusal> {
+        let dropped = self.change(|| {
+            let (dropped, written) = plan_drop(self, self.next()?, now, instance, by)?;
+            self.empty(&dropped.dropped, DROPPED)?;
+            written.iter().try_for_each(|written| self.write(written))?;
+            Ok::<_, DropRefusal>(dropped)
+        })?;
+        let _ = self.finish_erasing();
+        Ok(dropped)
+    }
+}

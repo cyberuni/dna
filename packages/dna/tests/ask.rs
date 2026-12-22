@@ -5,6 +5,7 @@ use dna::{
     capture::*,
     datum::{vocabulary as v, *},
     memory::Memory,
+    store::Store,
 };
 
 const NOW: i64 = 1_800_000_000_000_000;
@@ -78,19 +79,11 @@ impl World {
     /// A story whose timeline is chapters 1 to `count`.
     fn story(&mut self, name: &str, count: i64) -> (Id, Vec<Id>) {
         let (story, line) = (self.named(name), self.named("chapters"));
-        self.put(
-            NewDatum::new()
-                .link(v::SUBJECT, story)
-                .link(v::TIMELINE, line),
-        );
+        self.put(NewDatum::new().link(v::SUBJECT, story).link(v::TIMELINE, line));
         let chapters = (1..=count)
             .map(|at| {
                 let chapter = self.named(&format!("chapter-{at}"));
-                self.put(
-                    NewDatum::saying(at)
-                        .link(v::MEMBER, chapter)
-                        .link(v::SET, line),
-                );
+                self.put(NewDatum::saying(at).link(v::MEMBER, chapter).link(v::SET, line));
                 chapter
             })
             .collect();
@@ -126,20 +119,12 @@ fn ann_at_a_chapter() {
 
     let at = |w: &World, chapter: Option<usize>| {
         let reader = w.with(|s| {
-            (s.scopes, s.world_time) = (
-                vec![Some(story)],
-                chapter.map(|c| WorldTime::Point(chapters[c - 1])),
-            )
+            (s.scopes, s.world_time) = (vec![Some(story)], chapter.map(|c| WorldTime::Point(chapters[c - 1])))
         });
         one(&reader.unwrap(), ann, arms)
     };
     assert_eq!(
-        (
-            at(&w, Some(4)),
-            at(&w, Some(5)),
-            at(&w, Some(10)),
-            at(&w, None)
-        ),
+        (at(&w, Some(4)), at(&w, Some(5)), at(&w, Some(10)), at(&w, None)),
         (vec![two], vec![lost], vec![lost], vec![lost])
     );
     assert_eq!(
@@ -168,8 +153,7 @@ fn ann_at_a_chapter() {
         Err(CaptureRefusal::When)
     );
     let real = w.named("2026-01-01");
-    let wrong =
-        w.with(|s| (s.scopes, s.world_time) = (vec![Some(story)], Some(WorldTime::Point(real))));
+    let wrong = w.with(|s| (s.scopes, s.world_time) = (vec![Some(story)], Some(WorldTime::Point(real))));
     assert_eq!(wrong.err(), Some(Refusal::NotOnTimeline(Some(real))));
 }
 
@@ -244,9 +228,7 @@ fn a_later_fact_ends_an_earlier_one_from_the_same_source() {
     assert_eq!(one(&w.ask(), ann, age), [fixed, claim]);
 
     // R126: with no start given, it starts when it was recorded.
-    let birthday = w
-        .edit(Edit::of(fixed, w.me).to(33).meaning(Meaning::Happened))
-        .unwrap();
+    let birthday = w.edit(Edit::of(fixed, w.me).to(33).meaning(Meaning::Happened)).unwrap();
     assert_eq!(one(&w.ask(), ann, age), [claim, birthday]);
     let bad = w.put(NewDatum::fact(ann, age).with(1).link(v::STARTS_AT, ann));
     assert_eq!(w.ask().field(ann, age).unwrap()[0].unplaced, [bad], "R223");
@@ -265,9 +247,7 @@ fn only_voices_count_and_nobody_admits_themselves() {
         ],
     )[0];
     let instance = w.instance;
-    let admit = NewDatum::new()
-        .link(v::INSTANCE, instance)
-        .link(v::VOICE, eve);
+    let admit = NewDatum::new().link(v::INSTANCE, instance).link(v::VOICE, eve);
     w.by(eve, vec![admit.clone()]);
     assert_eq!(one(&w.ask(), ann, age), [fact], "R208, R242");
     let every = w.with(|s| s.voices = Voices::Every).unwrap();
@@ -275,14 +255,8 @@ fn only_voices_count_and_nobody_admits_themselves() {
     let only = w.with(|s| s.voices = Voices::Only(vec![eve])).unwrap();
     assert_eq!(one(&only, ann, age), [lie], "R239");
     let voice = w.put(admit);
-    assert_eq!(
-        one(&w.ask(), ann, age),
-        [lie],
-        "R241: her earlier datums count too"
-    );
-    let before = w
-        .with(|s| s.recorded_by = Some(RecordedBy::Datum(lie)))
-        .unwrap();
+    assert_eq!(one(&w.ask(), ann, age), [lie], "R241: her earlier datums count too");
+    let before = w.with(|s| s.recorded_by = Some(RecordedBy::Datum(lie))).unwrap();
     assert_eq!(one(&before, ann, age), [fact], "R231");
     w.put(NewDatum::new().link(v::WITHDRAWS, voice));
     assert_eq!(one(&w.ask(), ann, age), [fact], "R241");
@@ -291,38 +265,17 @@ fn only_voices_count_and_nobody_admits_themselves() {
 #[test]
 fn fields_are_read_by_their_rule() {
     let mut w = World::new();
-    let (acme, trades, log, odd) = (
-        w.named("acme"),
-        w.named("trades"),
-        w.named("log"),
-        w.named("odd"),
-    );
-    w.part(
-        NewDatum::new()
-            .link(v::READS, trades)
-            .link(v::BY_RULE, v::SUM),
-    );
-    w.part(
-        NewDatum::new()
-            .link(v::READS, log)
-            .link(v::BY_RULE, v::EVERY),
-    );
+    let (acme, trades, log, odd) = (w.named("acme"), w.named("trades"), w.named("log"), w.named("odd"));
+    w.part(NewDatum::new().link(v::READS, trades).link(v::BY_RULE, v::SUM));
+    w.part(NewDatum::new().link(v::READS, log).link(v::BY_RULE, v::EVERY));
     w.part(NewDatum::new().link(v::READS, odd).link(v::BY_RULE, acme));
     let read = |w: &World, field| w.ask().field(acme, field).unwrap()[0].clone();
     assert_eq!(read(&w, trades).reading, Reading::Facts(vec![]), "R221");
     w.put(NewDatum::fact(acme, trades).with(100));
     w.put(NewDatum::fact(acme, trades).with(-30));
-    assert_eq!(
-        read(&w, trades).reading,
-        Reading::Total(Content::Whole(70)),
-        "R218"
-    );
+    assert_eq!(read(&w, trades).reading, Reading::Total(Content::Whole(70)), "R218");
     let word = w.put(NewDatum::fact(acme, trades).with("many"));
-    assert_eq!(
-        read(&w, trades).reading,
-        Reading::NoTotal(vec![word]),
-        "R219"
-    );
+    assert_eq!(read(&w, trades).reading, Reading::NoTotal(vec![word]), "R219");
     let entries: Vec<_> = ["a", "b"]
         .map(|entry| w.put(NewDatum::fact(acme, log).with(entry)))
         .into();
@@ -342,29 +295,17 @@ fn fields_are_read_by_their_rule() {
 fn a_thread() {
     let mut w = World::new();
     let (thread, text) = (w.named("thread"), w.named("text"));
-    assert!(
-        w.ask().members(thread).unwrap()[0].members.is_empty(),
-        "R250"
-    );
+    assert!(w.ask().members(thread).unwrap()[0].members.is_empty(), "R250");
     let post = |w: &mut World, said: &str, at: Option<f64>| {
-        let mut place = NewDatum::new()
-            .link(v::MEMBER, Ref::New(0))
-            .link(v::SET, thread);
+        let mut place = NewDatum::new().link(v::MEMBER, Ref::New(0)).link(v::SET, thread);
         place.content = at.map(Content::Fraction);
         w.by(
             w.me,
-            vec![
-                NewDatum::new(),
-                NewDatum::fact(Ref::New(0), text).with(said),
-                place,
-            ],
+            vec![NewDatum::new(), NewDatum::fact(Ref::New(0), text).with(said), place],
         )
     };
     let last = post(&mut w, "no place", None);
-    let (two, one_) = (
-        post(&mut w, "second", Some(2.0)),
-        post(&mut w, "first", Some(1.0)),
-    );
+    let (two, one_) = (post(&mut w, "second", Some(2.0)), post(&mut w, "first", Some(1.0)));
     let order = |w: &World| {
         w.ask().members(thread).unwrap()[0]
             .members
@@ -374,22 +315,14 @@ fn a_thread() {
     };
     assert_eq!(order(&w), [one_[0], two[0], last[0]], "R246, R247");
     let edited = w
-        .edit(
-            Edit::of(one_[1], w.me)
-                .to("First!")
-                .meaning(Meaning::RecordedWrongly),
-        )
+        .edit(Edit::of(one_[1], w.me).to("First!").meaning(Meaning::RecordedWrongly))
         .unwrap();
     assert_eq!(
         (order(&w)[0], one(&w.ask(), one_[0], text)),
         (one_[0], vec![edited]),
         "R249"
     );
-    let itself = w.put(
-        NewDatum::saying(9)
-            .link(v::MEMBER, thread)
-            .link(v::SET, thread),
-    );
+    let itself = w.put(NewDatum::saying(9).link(v::MEMBER, thread).link(v::SET, thread));
     assert!(order(&w).contains(&thread), "R245");
     w.put(NewDatum::new().link(v::WITHDRAWS, itself));
     assert!(!order(&w).contains(&thread), "R243");
@@ -405,17 +338,11 @@ fn handles_and_merges() {
             w.me,
             vec![
                 NewDatum::saying(handle),
-                NewDatum::new()
-                    .link(v::ALIAS, Ref::New(0))
-                    .link(v::OF, issue),
+                NewDatum::new().link(v::ALIAS, Ref::New(0)).link(v::OF, issue),
             ],
         );
     }
-    assert_eq!(
-        w.ask().by_handle("cyberuni/dna#12").unwrap(),
-        [issue],
-        "R252"
-    );
+    assert_eq!(w.ask().by_handle("cyberuni/dna#12").unwrap(), [issue], "R252");
     assert_eq!(w.ask().by_handle("nothing").unwrap(), [], "R253");
     let bob = w.named("bob");
     w.part(NewDatum::new().link(v::VOICE, bob));
@@ -443,13 +370,7 @@ fn connections_and_steps() {
     let mut joins = vec![];
     for (a, b) in [(0, 1), (1, 2), (2, 0), (2, 3), (3, 4)] {
         // Each source says one thing about each person, so give the second friend of p2 a follow-free pair.
-        joins.push(
-            w.put(
-                NewDatum::new()
-                    .link(v::MEMBER, people[a])
-                    .link(v::SET, people[b]),
-            ),
-        );
+        joins.push(w.put(NewDatum::new().link(v::MEMBER, people[a]).link(v::SET, people[b])));
     }
     let far = |w: &World, steps, most| {
         w.ask()
@@ -466,25 +387,19 @@ fn connections_and_steps() {
         [people[0], joins[2], people[2], joins[3], people[3], joins[4], people[4]]
     );
     let some = far(&w, None, 3);
-    assert_eq!(
-        (ids(&some), some.more),
-        (people[1..4].to_vec(), true),
-        "R266"
-    );
+    assert_eq!((ids(&some), some.more), (people[1..4].to_vec(), true), "R266");
     w.put(NewDatum::new().link(v::WITHDRAWS, joins[3]));
     assert_eq!(ids(&far(&w, None, 99)).len(), 2, "R264");
 
     let friend = w.put(NewDatum::fact(people[0], knows).link(v::VALUE, people[4]));
-    let by_field = w
-        .ask()
-        .follow(people[4], &[Way::Field(knows)], None, 9)
-        .unwrap()[0]
-        .clone();
+    let by_field = w.ask().follow(people[4], &[Way::Field(knows)], None, 9).unwrap()[0].clone();
     assert_eq!(by_field.reached[0].way, [people[4], friend, people[0]]);
     let found = w
         .ask()
         .connecting(&[(Some(v::SUBJECT), people[0]), (None, people[4])], false)
-        .unwrap();
+        .unwrap()[0]
+        .matches
+        .clone();
     assert_eq!(
         (found.len(), found[0].datum, found[0].roles.clone()),
         (1, friend, vec![v::SUBJECT, v::VALUE]),
@@ -492,12 +407,9 @@ fn connections_and_steps() {
     );
     w.put(NewDatum::new().link(v::WITHDRAWS, friend));
     let named = [(Some(v::SUBJECT), people[0])];
+    assert!(w.ask().connecting(&named, false).unwrap()[0].matches.is_empty(), "R262");
     assert!(
-        w.ask().connecting(&named, false).unwrap().is_empty(),
-        "R262"
-    );
-    assert!(
-        w.ask().connecting(&named, true).unwrap()[0].corrected,
+        w.ask().connecting(&named, true).unwrap()[0].matches[0].corrected,
         "R261"
     );
 }
@@ -507,14 +419,9 @@ fn what_is_refused() {
     let mut w = World::new();
     let never = Id(999_999);
     assert_eq!(w.ask().state(never), Err(Refusal::NotHeld(never)), "R222");
+    assert_eq!(w.with(|s| s.instance = None).err(), Some(Refusal::NoInstance), "R16");
     assert_eq!(
-        w.with(|s| s.instance = None).err(),
-        Some(Refusal::NoInstance),
-        "R16"
-    );
-    assert_eq!(
-        w.with(|s| s.recorded_by = Some(RecordedBy::Time(i64::MAX)))
-            .err(),
+        w.with(|s| s.recorded_by = Some(RecordedBy::Time(i64::MAX))).err(),
         Some(Refusal::LaterThanNow),
         "R235"
     );
@@ -532,11 +439,7 @@ fn what_is_refused() {
             .unwrap_err()
     };
     assert_eq!(refused(vec![], me), CaptureRefusal::NoDatum, "R114");
-    assert_eq!(
-        refused(vec![NewDatum::new()], None),
-        CaptureRefusal::NoAuthor,
-        "R115"
-    );
+    assert_eq!(refused(vec![NewDatum::new()], None), CaptureRefusal::NoAuthor, "R115");
     let missing = refused(vec![NewDatum::new().link(v::VALUE, never)], me);
     assert_eq!(
         missing,
@@ -548,10 +451,7 @@ fn what_is_refused() {
         "R116"
     );
     let own = refused(
-        vec![
-            NewDatum::new(),
-            NewDatum::new().link(v::REPLACES, Ref::New(0)),
-        ],
+        vec![NewDatum::new(), NewDatum::new().link(v::REPLACES, Ref::New(0))],
         me,
     );
     assert_eq!(own, CaptureRefusal::CorrectsItsOwnCapture(1), "R120");
@@ -577,8 +477,5 @@ fn time_only_goes_forward() {
     w.now = NOW - 1_000_000_000;
     let (a, b) = (w.named("a"), w.named("b"));
     let at = |id| w.store.recording(id).unwrap().unwrap().at;
-    assert!(
-        NOW < at(a) && at(a) < at(b),
-        "R110: also when the clock was set back"
-    );
+    assert!(NOW < at(a) && at(a) < at(b), "R110: also when the clock was set back");
 }

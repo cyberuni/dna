@@ -33,17 +33,12 @@ impl NewInstance {
         }
         for instance in instances(network)? {
             let datum = network.find(instance)?;
-            if datum.is_some_and(|datum| datum.content() == Some(&Content::Text(self.name.clone())))
-            {
+            if datum.is_some_and(|datum| datum.content() == Some(&Content::Text(self.name.clone()))) {
                 return Err(CaptureRefusal::NameInUse(instance));
             }
         }
         let mut datums = vec![NewDatum::saying(self.name.as_str())];
-        datums.push(
-            NewDatum::new()
-                .link(v::TYPED, Ref::New(0))
-                .link(v::TYPE, v::INSTANCE),
-        );
+        datums.push(NewDatum::new().link(v::TYPED, Ref::New(0)).link(v::TYPE, v::INSTANCE));
         let mut named: Vec<(String, Ref)> = vec![];
         let mut who = |who: &Who, datums: &mut Vec<NewDatum>| match who {
             Who::Held(id) => Ref::Held(*id),

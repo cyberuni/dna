@@ -61,9 +61,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     pub fn new(network: &'n N, settings: &Settings) -> Result<Self, Refusal> {
         let instance = settings.instance.ok_or(Refusal::NoInstance)?;
         let last = network.last()?;
-        let present = last
-            .as_ref()
-            .map_or(settings.now, |last| last.at.max(settings.now));
+        let present = last.as_ref().map_or(settings.now, |last| last.at.max(settings.now));
         let newest = last.map_or(Id(0), |last| last.id);
         let cut = match settings.recorded_by {
             None => newest,
@@ -156,7 +154,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     }
 
     /// K24: some counted correction of it is not itself corrected.
-    pub(super) fn is_corrected(&self, id: Id) -> Result<bool, Refusal> {
+    pub fn is_corrected(&self, id: Id) -> Result<bool, Refusal> {
         if let Some(corrected) = self.corrected.borrow().get(&id) {
             return Ok(*corrected);
         }
@@ -293,8 +291,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             (Some(WorldTime::Time(_)), Some(_)) => Err(Refusal::NotOnTimeline(None)),
             (Some(WorldTime::Point(point)), _) => {
                 self.named(point)?;
-                self.place(point, scope)?
-                    .ok_or(Refusal::NotOnTimeline(Some(point)))
+                self.place(point, scope)?.ok_or(Refusal::NotOnTimeline(Some(point)))
             }
         }
     }
@@ -314,12 +311,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     }
 
     /// The datum that follows this one, or what it replaced, and has started. It ends this one (R211, R212).
-    pub(super) fn ended_by_follower(
-        &self,
-        id: Id,
-        scope: Option<Id>,
-        at: i64,
-    ) -> Result<Option<Id>, Refusal> {
+    pub(super) fn ended_by_follower(&self, id: Id, scope: Option<Id>, at: i64) -> Result<Option<Id>, Refusal> {
         for earlier in &self.taken(id)?.chain {
             let mut followers: Vec<Id> = self.attached(*earlier, v::FOLLOWS)?;
             let mut next = 0;
@@ -335,9 +327,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
                     && self.stands(follower)?
                     && self.in_scope(follower, scope)?
                     && self.taken(follower)?.follows.contains(earlier)
-                    && self
-                        .span(follower, scope)?
-                        .is_some_and(|span| span.started(at))
+                    && self.span(follower, scope)?.is_some_and(|span| span.started(at))
                 {
                     return Ok(Some(follower));
                 }
@@ -365,8 +355,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
 
     /// A correction counts whatever scope it is in (K18).
     pub(super) fn is_about(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
-        Ok(self.in_scope(id, scope)?
-            || (self.held(id)?.is_correction() && !self.held(id)?.is_fact()))
+        Ok(self.in_scope(id, scope)? || (self.held(id)?.is_correction() && !self.held(id)?.is_fact()))
     }
 
     pub(super) fn holds_in_time(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
@@ -380,10 +369,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         }
         if let (Some(thing), Some(field)) = (datum.one(v::SUBJECT), datum.one(v::FIELD)) {
             return match self.schema.rule(field).0 {
-                v::CURRENT => {
-                    Ok(!self.is_corrected(id)?
-                        && self.currently(thing, field, scope)?.contains(&id))
-                }
+                v::CURRENT => Ok(!self.is_corrected(id)? && self.currently(thing, field, scope)?.contains(&id)),
                 _ => Ok(true),
             };
         }
@@ -417,12 +403,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
 pub(super) fn correctors<N: Network + ?Sized>(network: &N, id: Id) -> Result<Vec<Id>, Refusal> {
     let mut found = vec![];
     for role in [v::WITHDRAWS, v::REPLACES] {
-        found.extend(
-            network
-                .attached(id, Some(role))?
-                .into_iter()
-                .map(|(_, id)| id),
-        );
+        found.extend(network.attached(id, Some(role))?.into_iter().map(|(_, id)| id));
     }
     let mut next = 0;
     while next < found.len() {

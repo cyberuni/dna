@@ -16,11 +16,7 @@ pub struct Schema {
 impl Schema {
     /// The schema as recorded up to `cut`. A change has effect only when its author was a voice when it was
     /// recorded, so nobody can admit themselves (R18, R242).
-    pub fn read<N: Network + ?Sized>(
-        network: &N,
-        instance: Id,
-        cut: Id,
-    ) -> Result<Schema, Refusal> {
+    pub fn read<N: Network + ?Sized>(network: &N, instance: Id, cut: Id) -> Result<Schema, Refusal> {
         let set_up = match network.recording(instance)? {
             Some(recording) if recording.id <= cut => recording.id,
             _ => return Err(Refusal::NotAnInstance(instance)),
@@ -89,18 +85,10 @@ impl Schema {
             schema.may_drop.extend(part.all(v::MAY_DROP));
             schema.may_erase.extend(part.all(v::MAY_ERASE));
             for field in part.all(v::READS) {
-                schema
-                    .rules
-                    .entry(field)
-                    .or_default()
-                    .extend(part.all(v::BY_RULE));
+                schema.rules.entry(field).or_default().extend(part.all(v::BY_RULE));
             }
             for field in part.all(v::FIELD) {
-                schema
-                    .edits
-                    .entry(field)
-                    .or_default()
-                    .extend(part.all(v::EDITS_AS));
+                schema.edits.entry(field).or_default().extend(part.all(v::EDITS_AS));
             }
         }
         schema
@@ -123,10 +111,6 @@ impl Schema {
     /// What an ordinary edit of a field means, when the schema says one thing.
     pub fn edit_means(&self, field: Id) -> Option<Id> {
         let meanings = self.edits.get(&field)?;
-        meanings
-            .iter()
-            .copied()
-            .next()
-            .filter(|_| meanings.len() == 1)
+        meanings.iter().copied().next().filter(|_| meanings.len() == 1)
     }
 }

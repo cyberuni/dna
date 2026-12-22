@@ -63,18 +63,12 @@ impl Edit {
     }
 
     /// The capture that this edit is. The new fact is its first datum.
-    pub fn capture<N: Network + ?Sized>(
-        &self,
-        network: &N,
-        settings: &Settings,
-    ) -> Result<Capture, CaptureRefusal> {
+    pub fn capture<N: Network + ?Sized>(&self, network: &N, settings: &Settings) -> Result<Capture, CaptureRefusal> {
         let by = self.by.ok_or(CaptureRefusal::NoAuthor)?;
         let reader = Reader::new(network, settings)?;
         let fact = match reader.named(self.fact) {
             Ok(fact) => fact,
-            Err(Refusal::NotHeld(id) | Refusal::Dropped(id)) => {
-                return Err(CaptureRefusal::NotAFact(id))
-            }
+            Err(Refusal::NotHeld(id) | Refusal::Dropped(id)) => return Err(CaptureRefusal::NotAFact(id)),
             Err(refusal) => return Err(refusal.into()),
         };
         let (Some(thing), Some(field)) = (fact.one(v::SUBJECT), fact.one(v::FIELD)) else {

@@ -68,10 +68,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         for scope in &self.scopes {
             for field in &fields {
                 let state = self.field_in(thing, *field, *scope)?;
-                if state.reading != Reading::Facts(vec![])
-                    || !state.unplaced.is_empty()
-                    || state.history_dropped
-                {
+                if state.reading != Reading::Facts(vec![]) || !state.unplaced.is_empty() || state.history_dropped {
                     states.push(state);
                 }
             }
@@ -136,10 +133,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let mut ids = BTreeSet::new();
         for thing in self.merged(thing)? {
             for id in self.attached(thing, v::SUBJECT)? {
-                if self.held(id)?.one(v::FIELD) == Some(field)
-                    && self.stands(id)?
-                    && self.in_scope(id, scope)?
-                {
+                if self.held(id)?.one(v::FIELD) == Some(field) && self.stands(id)? && self.in_scope(id, scope)? {
                     ids.insert(id);
                 }
             }
@@ -158,12 +152,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     }
 
     /// Step 4 for "current": each fact that has started and not reached its own end, with the fact that ended it.
-    fn sift(
-        &self,
-        placed: &[(Id, Span)],
-        scope: Option<Id>,
-        at: i64,
-    ) -> Result<Vec<(Id, Option<Id>)>, Refusal> {
+    fn sift(&self, placed: &[(Id, Span)], scope: Option<Id>, at: i64) -> Result<Vec<(Id, Option<Id>)>, Refusal> {
         struct Place {
             id: Id,
             chain: HashSet<Id>,
@@ -174,8 +163,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         for (id, span) in placed.iter().filter(|(_, span)| span.started(at)) {
             let taken = self.taken(*id)?;
             let first = *taken.chain.last().unwrap_or(id);
-            let capture =
-                |id| Ok::<_, Refusal>(self.recording(id)?.map_or(id, |recording| recording.id));
+            let capture = |id| Ok::<_, Refusal>(self.recording(id)?.map_or(id, |recording| recording.id));
             sources.entry(taken.source).or_default().push(Place {
                 id: *id,
                 chain: taken.chain.iter().copied().collect(),
@@ -201,10 +189,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             }
         }
         let mut sifted = vec![];
-        for (id, _) in placed
-            .iter()
-            .filter(|(_, span)| span.started(at) && !span.over(at))
-        {
+        for (id, _) in placed.iter().filter(|(_, span)| span.started(at) && !span.over(at)) {
             let by = match ended_by_later.get(id) {
                 Some(by) => Some(*by),
                 None => self.ended_by_follower(*id, scope, at)?,
@@ -215,12 +200,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     }
 
     /// The facts that currently hold for a field, as "what connects this?" needs them.
-    pub(super) fn currently(
-        &self,
-        thing: Id,
-        field: Id,
-        scope: Option<Id>,
-    ) -> Result<Rc<HashSet<Id>>, Refusal> {
+    pub(super) fn currently(&self, thing: Id, field: Id, scope: Option<Id>) -> Result<Rc<HashSet<Id>>, Refusal> {
         let key = (thing, field, scope);
         if let Some(ids) = self.current.borrow().get(&key) {
             return Ok(ids.clone());

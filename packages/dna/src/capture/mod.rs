@@ -135,19 +135,18 @@ pub fn prepare<N: Network + ?Sized>(
     let by = capture.by.ok_or(CaptureRefusal::NoAuthor)?;
     let count = capture.datums.len();
     let recording = Id(next.0 + count as u64);
-    let resolve =
-        |datum: Option<usize>, role: Ref, named: Ref, to: Ref| -> Result<Id, CaptureRefusal> {
-            let missing = CaptureRefusal::Missing { datum, role, to };
-            match named {
-                Ref::New(at) if at < count => Ok(Id(next.0 + at as u64)),
-                Ref::New(_) => Err(missing),
-                Ref::Recording => Ok(recording),
-                Ref::Held(id) => match network.find(id)? {
-                    Some(datum) if !datum.is_dropped() => Ok(id),
-                    _ => Err(missing),
-                },
-            }
-        };
+    let resolve = |datum: Option<usize>, role: Ref, named: Ref, to: Ref| -> Result<Id, CaptureRefusal> {
+        let missing = CaptureRefusal::Missing { datum, role, to };
+        match named {
+            Ref::New(at) if at < count => Ok(Id(next.0 + at as u64)),
+            Ref::New(_) => Err(missing),
+            Ref::Recording => Ok(recording),
+            Ref::Held(id) => match network.find(id)? {
+                Some(datum) if !datum.is_dropped() => Ok(id),
+                _ => Err(missing),
+            },
+        }
+    };
     let mut datums = Vec::with_capacity(count + 1);
     for (at, datum) in capture.datums.iter().enumerate() {
         let mut links = Vec::with_capacity(datum.links.len());
@@ -190,10 +189,7 @@ pub fn as_datum(recording: &Recording, recorded: impl Iterator<Item = Id>) -> Da
     }];
     links.extend(recording.from.map(|to| Link { role: v::FROM, to }));
     links.extend(recording.why.map(|to| Link { role: v::WHY, to }));
-    links.extend(recorded.map(|to| Link {
-        role: v::RECORDED,
-        to,
-    }));
+    links.extend(recorded.map(|to| Link { role: v::RECORDED, to }));
     Datum {
         id: recording.id,
         body: Body::Held(Some(Content::Text(moment::format(recording.at)))),

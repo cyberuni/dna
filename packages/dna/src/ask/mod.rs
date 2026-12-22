@@ -7,7 +7,7 @@ mod schema;
 mod sets;
 mod state;
 
-pub use connect::{Match, Reached, Steps, Way};
+pub use connect::{Match, Matches, Reached, Steps, Way};
 pub use reader::Reader;
 pub use schema::Schema;
 pub use sets::{Member, Members};
@@ -19,7 +19,7 @@ use crate::datum::{Datum, Id, Recording};
 pub trait Network {
     /// The datum, also when its content was erased or dropped. `None` means the store never held it.
     fn find(&self, id: Id) -> Result<Option<Datum>, Refusal>;
-    /// Each datum that connects `to`, with the role it does so in, in recorded order.
+    /// Each datum that connects `to`, with the role it does so in, by datum and then by role.
     fn attached(&self, to: Id, role: Option<Id>) -> Result<Vec<(Id, Id)>, Refusal>;
     /// The recording of a datum. A recording is its own. The starting vocabulary has none.
     fn recording(&self, id: Id) -> Result<Option<Recording>, Refusal>;
@@ -42,6 +42,10 @@ pub enum Refusal {
     NotOnTimeline(Option<Id>),
     NoInstance,
     NotAnInstance(Id),
+    /// The disk is full.
+    Full,
+    /// Part of the store is lost or unreadable.
+    Damaged(String),
     /// The store itself failed.
     Trouble(String),
 }

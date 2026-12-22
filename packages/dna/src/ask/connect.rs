@@ -1,7 +1,7 @@
 //! What connects a datum, and what lies several steps away.
 
 use super::{Network, Reader, Refusal};
-use crate::datum::{vocabulary as v, Id};
+use crate::datum::{vocabulary as v, Id, Link};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -9,8 +9,15 @@ pub struct Match {
     pub datum: Id,
     /// The role in which it connects each datum the question named, in the same order.
     pub roles: Vec<Id>,
-    pub scope: Option<Id>,
     pub corrected: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Matches {
+    pub scope: Option<Id>,
+    pub matches: Vec<Match>,
+    /// A fact that was dropped would have been among them.
+    pub history_dropped: bool,
 }
 
 /// One way for two datums to be joined (K22). A step goes in either direction.
@@ -37,67 +44,71 @@ pub struct Steps {
     pub reached: Vec<Reached>,
     /// More could be reached than was asked for.
     pub more: bool,
+    /// A fact that was dropped would have been on the way.
+    pub history_dropped: bool,
 }
 
 impl<N: Network + ?Sized> Reader<'_, N> {
     /// Every datum that connects all the named ones, each in the role given, or in any.
-    pub fn connecting(
-        &self,
-        named: &[(Option<Id>, Id)],
-        corrected_too: bool,
-    ) -> Result<Vec<Match>, Refusal> {
+    pub fn connecting(&self, named: &[(Option<Id>, Id)], corrected_too: bool) -> Result<Vec<Matches>, Refusal> {
         for (role, to) in named {
             self.named(*to)?;
             role.map(|role| self.named(role)).transpose()?;
         }
-        let Some(((role, to), others)) = named.split_first() else {
-            return Ok(vec![]);
+        self.scopes
+            .iter()
+            .map(|scope| self.connecting_in(named, corrected_too, *scope))
+            .collect()
+    }
+
+    fn connecting_in(
+        &self,
+        named: &[(Option<Id>, Id)],
+        corrected_too: bool,
+        scope: Option<Id>,
+    ) -> Result<Matches, Refusal> {
+        let mut found = Matches {
+            scope,
+            matches: vec![],
+            history_dropped: false,
         };
-        let mut found = vec![];
-        for scope in &self.scopes {
-            for (role, id) in self.network.attached(*to, *role)? {
-                let corrected = self.is_corrected(id)?;
-                if !self.counted(id)?
-                    || (corrected && !corrected_too)
-                    || !self.is_about(id, *scope)?
-                {
-                    continue;
-                }
-                if self.held(id)?.is_dropped() || !(corrected || self.holds_in_time(id, *scope)?) {
-                    continue;
-                }
-                let datum = self.held(id)?;
-                let roles: Option<Vec<Id>> = others
-                    .iter()
-                    .map(|(role, to)| {
-                        let fits = |link: &&crate::datum::Link| {
-                            link.to == *to && role.is_none_or(|role| role == link.role)
-                        };
-                        datum.links.iter().find(fits).map(|link| link.role)
-                    })
-                    .collect();
-                if let Some(others) = roles {
-                    let roles = [vec![role], others].concat();
-                    found.push(Match {
-                        datum: id,
-                        roles,
-                        scope: *scope,
-                        corrected,
-                    });
-                }
+        let Some(((role, to), others)) = named.split_first() else {
+            return Ok(found);
+        };
+        for (role, id) in self.network.attached(*to, *role)? {
+            if !self.counted(id)? {
+                continue;
             }
+            let corrected = self.is_corrected(id)?;
+            if (corrected && !corrected_too) || !self.is_about(id, scope)? {
+                continue;
+            }
+            let datum = self.held(id)?;
+            let fitting = |(role, to): &(Option<Id>, Id)| {
+                let fits = |link: &&Link| link.to == *to && role.is_none_or(|role| role == link.role);
+                datum.links.iter().find(fits).map(|link| link.role)
+            };
+            let Some(others) = others.iter().map(fitting).collect::<Option<Vec<Id>>>() else {
+                continue;
+            };
+            if !corrected && !self.holds_in_time(id, scope)? {
+                continue;
+            }
+            if datum.is_dropped() {
+                found.history_dropped = true;
+                continue;
+            }
+            found.matches.push(Match {
+                datum: id,
+                roles: [vec![role], others].concat(),
+                corrected,
+            });
         }
         Ok(found)
     }
 
     /// Everything within some steps, the nearest first. `steps: None` goes as far as the network does.
-    pub fn follow(
-        &self,
-        from: Id,
-        ways: &[Way],
-        steps: Option<usize>,
-        most: usize,
-    ) -> Result<Vec<Steps>, Refusal> {
+    pub fn follow(&self, from: Id, ways: &[Way], steps: Option<usize>, most: usize) -> Result<Vec<Steps>, Refusal> {
         self.named(from)?;
         self.scopes
             .iter()
@@ -116,6 +127,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let mut came_from: HashMap<Id, (Id, Option<Id>)> = HashMap::new();
         let mut passes: HashMap<Id, bool> = HashMap::new();
         let mut seen = HashSet::from([from]);
+        let mut history_dropped = false;
         let (mut near, mut reached, mut taken) = (vec![from], vec![], 0);
         while !near.is_empty() && steps.is_none_or(|steps| taken < steps) && reached.len() <= most {
             let mut next = BTreeMap::new();
@@ -130,8 +142,11 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                             && match passes.get(&id) {
                                 Some(pass) => *pass,
                                 None => {
-                                    let pass =
-                                        !self.held(id)?.is_dropped() && self.holds(id, scope)?;
+                                    let mut pass = self.holds(id, scope)?;
+                                    if pass && self.held(id)?.is_dropped() {
+                                        history_dropped = true;
+                                        pass = false;
+                                    }
                                     passes.insert(id, pass);
                                     pass
                                 }
@@ -162,15 +177,13 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         };
         let reached = reached
             .into_iter()
-            .map(|datum| Reached {
-                datum,
-                way: way(datum),
-            })
+            .map(|datum| Reached { datum, way: way(datum) })
             .collect();
         Ok(Steps {
             scope,
             reached,
             more,
+            history_dropped,
         })
     }
 
@@ -197,11 +210,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                     let both = [(one, other), (other, one)];
                     for (here, there) in both.into_iter().take(if one == other { 1 } else { 2 }) {
                         for between in self.attached(id, *here)? {
-                            found.extend(
-                                self.held(between)?
-                                    .all(*there)
-                                    .map(|to| (Some(between), to)),
-                            );
+                            found.extend(self.held(between)?.all(*there).map(|to| (Some(between), to)));
                         }
                     }
                 }

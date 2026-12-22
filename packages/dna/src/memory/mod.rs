@@ -4,6 +4,9 @@ use crate::{
     ask::{Network, Refusal},
     capture::{prepare, Capture, CaptureRefusal, Written},
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording, FIRST_MINTED},
+    follow::{Change, BEGINNING},
+    forget::{plan_drop, plan_erasure, DropRefusal, Dropped, EraseRefusal, Erased, Erasure, Request},
+    store::Store,
 };
 use std::collections::BTreeMap;
 
@@ -33,17 +36,87 @@ impl Default for Memory {
 }
 
 impl Memory {
-    pub fn capture(&mut self, capture: &Capture, now: i64) -> Result<Written, CaptureRefusal> {
-        let next = self
-            .recordings
+    fn next(&self) -> Id {
+        self.recordings
             .last_key_value()
-            .map_or(Id(FIRST_MINTED), |(last, _)| Id(last.0 + 1));
-        let written = prepare(self, next, now, capture)?;
+            .map_or(Id(FIRST_MINTED), |(last, _)| Id(last.0 + 1))
+    }
+
+    fn write(&mut self, written: &Written) {
         self.datums
             .extend(written.datums.iter().map(|datum| (datum.id, datum.clone())));
-        self.recordings
-            .insert(written.recording.id, written.recording.clone());
-        Ok(written)
+        self.recordings.insert(written.recording.id, written.recording.clone());
+    }
+
+    fn empty(&mut self, ids: &[Id], left: Body) {
+        for id in ids {
+            if let Some(datum) = self.datums.get_mut(id) {
+                datum.body = left.clone();
+            }
+        }
+    }
+}
+
+impl Store for Memory {
+    fn capture_all(&mut self, captures: &[Capture], now: i64) -> Vec<Result<Written, CaptureRefusal>> {
+        let mut results = vec![];
+        for capture in captures {
+            let written = prepare(self, self.next(), now, capture);
+            if let Ok(written) = &written {
+                self.write(written);
+            }
+            results.push(written);
+        }
+        results
+    }
+
+    fn changes(&self, after: Id, most: usize) -> Result<Vec<Change>, Refusal> {
+        if after != BEGINNING && !self.recordings.contains_key(&after) {
+            return Err(Refusal::NotHeld(after));
+        }
+        let mut before = after.max(Id(FIRST_MINTED - 1));
+        let mut changes = vec![];
+        for recording in self
+            .recordings
+            .values()
+            .filter(|recording| recording.id > after)
+            .take(most)
+        {
+            let datums = self
+                .datums
+                .range(Id(before.0 + 1)..recording.id)
+                .map(|(_, datum)| datum.clone())
+                .collect();
+            changes.push(Change::new(recording.clone(), datums));
+            before = recording.id;
+        }
+        Ok(changes)
+    }
+
+    fn erase(&mut self, request: &Request, now: i64) -> Result<Erased, EraseRefusal> {
+        let (erased, written) = plan_erasure(self, self.next(), now, request)?;
+        self.empty(&erased.erased, Body::Erased);
+        written.iter().for_each(|written| self.write(written));
+        Ok(erased)
+    }
+
+    fn erasure(&self, id: Id) -> Result<Option<Erasure>, Refusal> {
+        Ok(self
+            .datums
+            .get(&id)
+            .filter(|datum| datum.is_erased())
+            .map(|_| Erasure::Finished))
+    }
+
+    fn finish_erasing(&mut self) -> Result<bool, Refusal> {
+        Ok(false)
+    }
+
+    fn drop_replaced(&mut self, instance: Option<Id>, by: Id, now: i64) -> Result<Dropped, DropRefusal> {
+        let (dropped, written) = plan_drop(self, self.next(), now, instance, by)?;
+        self.empty(&dropped.dropped, Body::Dropped);
+        written.iter().for_each(|written| self.write(written));
+        Ok(dropped)
     }
 }
 
@@ -60,11 +133,11 @@ impl Network for Memory {
                 .iter()
                 .filter(|link| link.to == to && role.is_none_or(|role| role == link.role))
             {
-                if !found.contains(&(link.role, datum.id)) {
-                    found.push((link.role, datum.id));
-                }
+                found.push((link.role, datum.id));
             }
         }
+        found.sort_by_key(|(role, id)| (*id, *role));
+        found.dedup();
         Ok(found)
     }
 
@@ -81,10 +154,7 @@ impl Network for Memory {
     }
 
     fn last(&self) -> Result<Option<Recording>, Refusal> {
-        Ok(self
-            .recordings
-            .last_key_value()
-            .map(|(_, recording)| recording.clone()))
+        Ok(self.recordings.last_key_value().map(|(_, recording)| recording.clone()))
     }
 
     fn last_until(&self, at: i64) -> Result<Option<Recording>, Refusal> {
@@ -97,8 +167,7 @@ impl Network for Memory {
     }
 
     fn handles(&self, text: &str) -> Result<Vec<Id>, Refusal> {
-        let says =
-            |datum: &&Datum| matches!(datum.content(), Some(Content::Text(said)) if said == text);
+        let says = |datum: &&Datum| matches!(datum.content(), Some(Content::Text(said)) if said == text);
         let mut found = vec![];
         for datum in self.datums.values().filter(says) {
             if !self.attached(datum.id, Some(v::ALIAS))?.is_empty() {

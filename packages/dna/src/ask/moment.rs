@@ -17,8 +17,7 @@ pub fn parse(text: &str) -> Option<i64> {
     let year = digits(year)? * if negative { -1 } else { 1 };
     let month = parts.next().map_or(Some(1), two)?;
     let day = parts.next().map_or(Some(1), two)?;
-    if parts.next().is_some() || !(1..=12).contains(&month) || day < 1 || day > days_in(year, month)
-    {
+    if parts.next().is_some() || !(1..=12).contains(&month) || day < 1 || day > days_in(year, month) {
         return None;
     }
     let mut at = days(year, month, day).checked_mul(DAY)?;
@@ -120,11 +119,7 @@ fn civil(days: i64) -> (i64, i64, i64) {
     let of_year = of_era - (365 * year + year / 4 - year / 100);
     let shifted = (5 * of_year + 2) / 153;
     let day = of_year - (153 * shifted + 2) / 5 + 1;
-    let month = if shifted < 10 {
-        shifted + 3
-    } else {
-        shifted - 9
-    };
+    let month = if shifted < 10 { shifted + 3 } else { shifted - 9 };
     (year + era * 400 + i64::from(month <= 2), month, day)
 }
 

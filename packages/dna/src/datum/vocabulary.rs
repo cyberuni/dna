@@ -72,9 +72,7 @@ vocabulary! {
 }
 
 pub fn named(text: &str) -> Option<Id> {
-    ALL.iter()
-        .find(|(_, name)| *name == text)
-        .map(|(id, _)| *id)
+    ALL.iter().find(|(_, name)| *name == text).map(|(id, _)| *id)
 }
 
 #[cfg(test)]

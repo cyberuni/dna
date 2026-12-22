@@ -43,7 +43,7 @@ An identity is the **store's own random ID and a number that only goes up**. The
   datums this took about a third less space, and following connections was about 3 times faster, than a separate table.
 - **`attached`**: for each connection, what it points at, the role, the field, and the datum that points. This index answers "what is
   attached to this?"
-- **`change`**: one row for each capture, erasure and drop, in order. A follower's point is a place in it.
+- **`recording`**: who, when, from where and why, for a run of datums. The change feed is this table in order (D49).
 - A recording covers a run of numbers, because a capture is written in one go. It is read back as connected to each of them.
 
 One process, the service, owns the file (D32). It gathers waiting captures into one flush, and confirms each only after it (D31).

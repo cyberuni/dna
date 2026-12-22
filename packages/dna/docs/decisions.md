@@ -352,6 +352,11 @@ file. What would change it: a dashboard that others extend with views of their o
 storage of a page for each port apart, while cookies are shared. So the author and the choice of light or dark stay. The cookie holds
 a name and an identity, and nothing secret.
 
+**D65. The TypeScript client lets the program find and start the service.** Agent. It runs `dna door`, which starts the service when none runs and
+says how to reach it. So the rules for starting, for versions and for unsafe places stay in one program. The client sends its requests
+over HTTP itself, and it has no dependency. The secret passes through a pipe that only the two processes have. Alternative: write those rules again
+in TypeScript. Rejected, because two copies drift apart. The types are written by hand, and a test compares them with real answers.
+
 ## Known tensions
 
 - T1. The dna-as-system research recommended a log in git. Its rewrite,

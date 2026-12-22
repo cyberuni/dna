@@ -47,6 +47,12 @@ impl Client {
         self.send(&format!("/do?wait={}", wait.as_millis()), request)
     }
 
+    /// The door of the service, which is started when none runs. Programs in other languages come in through it.
+    pub fn door(&self) -> Result<Door, Refused> {
+        self.ask(&json!({ "do": "about" }), Duration::ZERO)?;
+        Door::find(&self.store).ok_or_else(|| refused("not-reached", "the service stopped"))
+    }
+
     /// An address that opens the dashboard once, within some minutes.
     pub fn address(&self) -> Result<String, Refused> {
         let told = self.send("/open", &json!({}))?;

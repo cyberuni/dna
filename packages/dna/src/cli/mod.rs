@@ -172,6 +172,9 @@ enum What {
         #[arg(long)]
         no_browser: bool,
     },
+    /// Start the service when none runs, and tell a client library how to reach it. The answer holds a secret
+    #[command(hide = true)]
+    Door,
     /// Show the newest changes first
     Recent {
         /// Only those before this point, such as the `point` of the last answer
@@ -391,6 +394,11 @@ fn act(typed: &Typed) -> Result<(), Value> {
             "answers": answers, "claimed_in": claimed_in,
         }),
         What::Open { view, no_browser } => return open(&Client::of(&store)?, view.as_deref(), *no_browser),
+        What::Door => {
+            let door = Client::of(&store)?.door()?;
+            say(&serde_json::to_string(&door).unwrap_or_default());
+            return Ok(());
+        }
         What::Recent { before, most, instance } => {
             json!({ "do": "recent", "before": before, "most": most, "instance": instance })
         }

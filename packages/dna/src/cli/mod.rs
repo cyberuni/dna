@@ -89,7 +89,8 @@ enum What {
         /// When it happened: a date, or a point on a timeline
         #[arg(long)]
         starts: Option<String>,
-        #[arg(long)]
+        /// The instance in use, by name or identity
+        #[arg(long, short, env = "DNA_INSTANCE")]
         instance: Option<String>,
     },
     /// Show datums as they were captured
@@ -184,7 +185,7 @@ enum What {
         #[arg(long)]
         most: Option<usize>,
         /// Read the names of datums as this instance does
-        #[arg(long)]
+        #[arg(long, short, env = "DNA_INSTANCE")]
         instance: Option<String>,
     },
     /// Erase the content of datums for good
@@ -193,14 +194,16 @@ enum What {
         ids: Vec<String>,
         #[arg(long)]
         by: String,
-        #[arg(long)]
+        /// The instance in use, by name or identity
+        #[arg(long, short, env = "DNA_INSTANCE")]
         instance: Option<String>,
     },
     /// Drop replaced facts that nothing depends on
     Drop {
         #[arg(long)]
         by: String,
-        #[arg(long)]
+        /// It has no default, because dropping cannot be undone
+        #[arg(long, short)]
         instance: String,
     },
     /// Send any request, written as JSON

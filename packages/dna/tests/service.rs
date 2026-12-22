@@ -828,3 +828,28 @@ fn opening_uses_the_browser_and_says_when_there_is_none() {
     assert!(String::from_utf8_lossy(&opened.stderr).contains("No browser"));
     assert!(String::from_utf8_lossy(&opened.stdout).starts_with("http://127.0.0.1:"));
 }
+
+#[test]
+fn a_command_takes_its_instance_from_the_environment() {
+    let place = Place::new();
+    let me = place.me();
+    let capture = json!({ "by": me, "datums": [
+        { "key": "ann" },
+        { "key": "fact", "content": "Ann", "connects": { "subject": "#ann", "field": "name" } },
+    ] });
+    let made = place.dna(&["capture", &capture.to_string()]).unwrap();
+    let id = |key: &str| made["keys"][key].as_str().unwrap().to_owned();
+    let (ann, fact) = (id("ann"), id("fact"));
+    let in_chat = |typed: &[&str]| told(&place.command(typed).env("DNA_INSTANCE", "chat").output().unwrap());
+    in_chat(&["edit", &fact, "Anna", "--by", &me, "--meaning", "recorded-wrongly"]).unwrap();
+    let state = in_chat(&["state", &ann]).unwrap();
+    assert_eq!(state["state"][0]["facts"][0]["content"], "Anna");
+    let recent = in_chat(&["recent"]).unwrap();
+    assert_eq!(recent["names"][&ann], "Anna");
+    // Dropping cannot be undone, so it wants the instance named.
+    let dropped = place
+        .command(&["drop", "--by", &me])
+        .env("DNA_INSTANCE", "chat")
+        .output();
+    assert!(!dropped.unwrap().status.success());
+}

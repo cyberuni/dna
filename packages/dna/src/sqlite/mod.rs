@@ -70,12 +70,20 @@ impl Sqlite {
     pub fn open(path: &Path) -> Result<Self, OpenRefusal> {
         let is_new = std::fs::metadata(path).map_or(true, |file| file.len() == 0);
         if !is_new {
-            whole(path)?;
+            let short = whole(path).err();
             // Look before opening to write, so a store of a later form is not touched.
             let file = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
             let form: i64 = file.pragma_query_value(None, "user_version", |row| row.get(0))?;
             if form > FORM {
                 return Err(OpenRefusal::Newer);
+            }
+            // A process that stopped while it folded the log into the file leaves the file short, and loses nothing.
+            // SQLite reads both, so it can tell that from a file that was cut.
+            if let Some(short) = short {
+                let found: String = file.query_row("pragma quick_check(1)", [], |row| row.get(0))?;
+                if found != "ok" {
+                    return Err(short);
+                }
             }
         }
         let file = Connection::open(path)?;

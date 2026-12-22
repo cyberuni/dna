@@ -110,6 +110,14 @@ impl Sqlite {
         Ok(Sqlite { file })
     }
 
+    /// Runs a question against one unchanging view of the store, whatever is captured meanwhile.
+    pub fn at_one_moment<T>(&self, ask: impl FnOnce(&Self) -> T) -> Result<T, Refusal> {
+        self.file.execute_batch("begin")?;
+        let answer = ask(self);
+        self.file.execute_batch("commit")?;
+        Ok(answer)
+    }
+
     fn next(&self) -> Result<Id, Refusal> {
         Ok(self.last()?.map_or(Id(FIRST_MINTED), |last| Id(last.id.0 + 1)))
     }

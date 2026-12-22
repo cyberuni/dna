@@ -1,0 +1,293 @@
+//! The `dna` command as people and programs use it: many processes, one store.
+
+use serde_json::{json, Value};
+use std::{
+    collections::BTreeSet,
+    fs,
+    io::{BufRead, BufReader, Read, Write},
+    net::TcpStream,
+    path::PathBuf,
+    process::{Child, Command, Output, Stdio},
+    thread,
+    time::{Duration, Instant},
+};
+
+struct Place {
+    folder: tempfile::TempDir,
+}
+
+impl Place {
+    fn new() -> Self {
+        Place {
+            folder: tempfile::tempdir().unwrap(),
+        }
+    }
+
+    fn store(&self) -> PathBuf {
+        self.folder.path().join("a.dna")
+    }
+
+    fn command(&self, typed: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
+        command
+            .env_remove("DNA_INSTANCE")
+            .arg("--store")
+            .arg(self.store())
+            .args(typed);
+        command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        command
+    }
+
+    fn dna(&self, typed: &[&str]) -> Result<Value, Value> {
+        told(&self.command(typed).output().unwrap())
+    }
+
+    /// Sets up an instance, and gives the identity of the person who did.
+    fn me(&self) -> String {
+        self.dna(&["set-up", "chat", "--by", "me"]).unwrap()["by"]
+            .as_str()
+            .unwrap()
+            .into()
+    }
+
+    fn door(&self) -> Value {
+        serde_json::from_slice(&fs::read(self.folder.path().join("a.dna.door")).unwrap()).unwrap()
+    }
+
+    /// Stops the service this test started, as abruptly as a crash.
+    fn kill(&self) {
+        let process = self.door()["process"].to_string();
+        assert!(Command::new("kill").args(["-9", &process]).status().unwrap().success());
+    }
+
+    fn texts(&self) -> Vec<String> {
+        let changes = self.dna(&["changes"]).unwrap();
+        let datums = changes["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|one| one["datums"].as_array().unwrap());
+        datums
+            .filter_map(|datum| datum["content"].as_str().map(String::from))
+            .collect()
+    }
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        if self.folder.path().join("a.dna.door").exists() {
+            let _ = Command::new("kill")
+                .args(["-9", &self.door()["process"].to_string()])
+                .stderr(Stdio::null())
+                .status();
+        }
+    }
+}
+
+fn told(output: &Output) -> Result<Value, Value> {
+    let read = |bytes: &[u8]| serde_json::from_slice(bytes).unwrap_or_else(|_| panic!("{output:?}"));
+    if output.status.success() {
+        Ok(read(&output.stdout))
+    } else {
+        Err(read(&output.stderr))
+    }
+}
+
+fn cause(told: Result<Value, Value>) -> String {
+    told.unwrap_err()["cause"].as_str().unwrap().into()
+}
+
+#[test]
+fn commands_that_race_to_start_the_service_reach_the_same_one() {
+    let place = Place::new();
+    let running: Vec<Child> = (0..12).map(|_| place.command(&["about"]).spawn().unwrap()).collect();
+    let stores: BTreeSet<String> = running
+        .into_iter()
+        .map(|one| told(&one.wait_with_output().unwrap()).unwrap()["store"].to_string())
+        .collect();
+    assert_eq!(stores.len(), 1);
+}
+
+#[test]
+fn captures_of_many_processes_are_all_kept_in_one_order() {
+    let place = Place::new();
+    let me = place.me();
+    let texts: BTreeSet<String> = (0..40).map(|at| format!("note {at}")).collect();
+    let running: Vec<Child> = texts
+        .iter()
+        .map(|text| place.command(&["add", text, "--by", &me]).spawn().unwrap())
+        .collect();
+    let points: BTreeSet<String> = running
+        .into_iter()
+        .map(|one| told(&one.wait_with_output().unwrap()).unwrap()["point"].to_string())
+        .collect();
+    assert_eq!(points.len(), 40);
+    let held = place.texts();
+    assert_eq!(held.iter().filter(|text| text.starts_with("note")).count(), 40);
+    assert!(texts.is_subset(&held.into_iter().collect()));
+}
+
+#[test]
+fn a_killed_service_loses_nothing_it_confirmed() {
+    let place = Place::new();
+    let me = place.me();
+    for round in 0..5 {
+        let work = |writer: usize| {
+            let (place, me) = (&place, &me);
+            move || {
+                let mut confirmed = vec![];
+                for at in 0..200 {
+                    let text = format!("{round}.{writer}.{at}");
+                    match place.dna(&["add", &text, "--by", me]) {
+                        Ok(_) => confirmed.push(text),
+                        // It may or may not be held: the command says so, and does not send it again.
+                        Err(refused) => {
+                            assert_eq!(refused["cause"], "result-not-known");
+                            break;
+                        }
+                    }
+                    if at == 40 {
+                        break;
+                    }
+                }
+                confirmed
+            }
+        };
+        let confirmed: Vec<String> = thread::scope(|scope| {
+            let writers: Vec<_> = (0..4).map(|writer| scope.spawn(work(writer))).collect();
+            thread::sleep(Duration::from_millis(40 + 25 * round));
+            place.kill();
+            writers.into_iter().flat_map(|writer| writer.join().unwrap()).collect()
+        });
+        let held = place.texts();
+        for text in confirmed {
+            assert_eq!(held.iter().filter(|one| **one == text).count(), 1, "{text}");
+        }
+    }
+}
+
+#[test]
+fn a_follower_hears_a_change_at_once() {
+    let place = Place::new();
+    let me = place.me();
+    let mut follower = place
+        .command(&["changes", "--after", "now", "--follow"])
+        .spawn()
+        .unwrap();
+    let mut lines = BufReader::new(follower.stdout.take().unwrap()).lines();
+    thread::sleep(Duration::from_millis(300));
+    for text in ["one", "two"] {
+        let said = Instant::now();
+        place.dna(&["add", text, "--by", &me]).unwrap();
+        let heard: Value = serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+        assert_eq!(heard["datums"][0]["content"], text);
+        assert!(said.elapsed() < Duration::from_secs(2), "{:?}", said.elapsed());
+    }
+    follower.kill().unwrap();
+    follower.wait().unwrap();
+}
+
+#[test]
+fn a_request_without_the_key_is_refused() {
+    let place = Place::new();
+    place.dna(&["about"]).unwrap();
+    let port = u16::try_from(place.door()["port"].as_u64().unwrap()).unwrap();
+    for key in ["", "Authorization: Bearer 00\r\n"] {
+        let mut line = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        let body = r#"{"do":"about"}"#;
+        write!(
+            line,
+            "POST /do HTTP/1.1\r\nHost: x\r\n{key}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+        .unwrap();
+        let mut answer = String::new();
+        line.read_to_string(&mut answer).unwrap();
+        assert!(
+            answer.starts_with("HTTP/1.1 401") && answer.contains("no-key"),
+            "{answer}"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn only_its_user_can_read_a_store() {
+    use std::os::unix::fs::PermissionsExt;
+    let place = Place::new();
+    place.me();
+    let mut seen = 0;
+    for file in fs::read_dir(place.folder.path()).unwrap() {
+        let file = file.unwrap();
+        assert_eq!(
+            file.metadata().unwrap().permissions().mode() & 0o077,
+            0,
+            "{:?}",
+            file.path()
+        );
+        seen += 1;
+    }
+    assert!(seen >= 3, "the store, its lock and its door");
+}
+
+#[test]
+fn an_unused_service_stops_and_the_next_command_starts_it() {
+    let place = Place::new();
+    let mut service = place.command(&["serve", "--idle-minutes", "0"]).spawn().unwrap();
+    assert!(service.wait().unwrap().success());
+    let me = place.me();
+    place.dna(&["add", "still here", "--by", &me]).unwrap();
+    assert!(place.texts().contains(&"still here".into()));
+}
+
+#[test]
+fn what_cannot_be_a_store_is_refused_and_left_alone() {
+    let place = Place::new();
+    fs::write(place.store(), "this is a letter, not a store").unwrap();
+    assert_eq!(cause(place.dna(&["about"])), "damaged");
+    assert_eq!(
+        fs::read_to_string(place.store()).unwrap(),
+        "this is a letter, not a store"
+    );
+    let nowhere = Place::new();
+    let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
+    let output = command
+        .arg("--store")
+        .arg(nowhere.folder.path().join("no/such/a.dna"))
+        .arg("about")
+        .output()
+        .unwrap();
+    assert_eq!(cause(told(&output)), "bad-location");
+}
+
+#[test]
+fn a_request_can_be_piped_in() {
+    let place = Place::new();
+    let me = place.me();
+    let mut command = place.command(&["capture"]).spawn().unwrap();
+    let capture = json!({ "by": me, "datums": [{ "key": "a", "content": "é\n\"" }] });
+    command
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(capture.to_string().as_bytes())
+        .unwrap();
+    let captured = told(&command.wait_with_output().unwrap()).unwrap();
+    let id = captured["keys"]["a"].as_str().unwrap();
+    assert_eq!(place.dna(&["get", id]).unwrap()["datums"][0]["content"], "é\n\"");
+}
+
+#[test]
+fn a_door_that_leads_to_another_store_is_not_believed() {
+    let (place, other) = (Place::new(), Place::new());
+    let stores = [&place, &other].map(|place| place.dna(&["about"]).unwrap()["store"].clone());
+    place.kill();
+    let mut door = place.door();
+    door["port"] = other.door()["port"].clone();
+    fs::write(place.folder.path().join("a.dna.door"), door.to_string()).unwrap();
+    assert_eq!(place.dna(&["about"]).unwrap()["store"], stores[0]);
+    assert_ne!(stores[0], stores[1]);
+}

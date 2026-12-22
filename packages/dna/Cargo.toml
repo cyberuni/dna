@@ -5,10 +5,18 @@ edition = "2021"
 description = "DNA: everything is a datum, and anything can be attached to a datum by attaching another datum."
 publish = false
 
+[[bin]]
+name = "dna"
+path = "src/main.rs"
+
 [dependencies]
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio", "query"] }
+clap = { version = "4.6.10", features = ["derive", "env"] }
+getrandom = "0.4.4"
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
+tokio = { version = "1.55.0", features = ["rt-multi-thread", "net", "sync", "time", "macros", "signal"] }
 
 [dev-dependencies]
 proptest = "1.12"

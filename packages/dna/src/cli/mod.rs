@@ -1,0 +1,325 @@
+//! The `dna` command. It turns what is typed into a request, and prints the answer.
+
+use crate::service::{serve, usual_place, Client};
+use clap::{Args, Parser, Subcommand};
+use serde_json::{json, Map, Value};
+use std::{
+    io::{Read, Write},
+    path::PathBuf,
+    process::ExitCode,
+    time::Duration,
+};
+
+/// Remember anything as datums, connect them, and ask what holds.
+#[derive(Parser)]
+#[command(name = "dna", version)]
+struct Typed {
+    /// The file of the store. Without it, your own store is used.
+    #[arg(long, global = true, env = "DNA_STORE")]
+    store: Option<PathBuf>,
+    #[command(subcommand)]
+    what: What,
+}
+
+#[derive(Subcommand)]
+enum What {
+    /// Show what this store is
+    About,
+    /// List the instances of the store
+    Instances,
+    /// Set up an instance: a way of using DNA
+    SetUp {
+        name: String,
+        /// Who sets it up: an identity, or a name for a new person
+        #[arg(long)]
+        by: String,
+        /// Whose datums count. Without it, only the one who sets it up
+        #[arg(long = "voice")]
+        voices: Vec<String>,
+    },
+    /// Capture datums, written as JSON, all or none
+    Capture {
+        /// The capture, or `-` to read it from standard input
+        #[arg(default_value = "-")]
+        json: String,
+    },
+    /// Capture one datum with some text
+    Add {
+        text: String,
+        #[arg(long)]
+        by: String,
+        /// Connect a datum, as `role=identity`
+        #[arg(long = "connect", value_parser = pair)]
+        connects: Vec<(String, String)>,
+    },
+    /// Give a fact a new value
+    Edit {
+        fact: String,
+        content: String,
+        #[arg(long)]
+        by: String,
+        /// `happened` or `recorded-wrongly`. Without it, the schema decides
+        #[arg(long)]
+        meaning: Option<String>,
+        /// When it happened: a date, or a point on a timeline
+        #[arg(long)]
+        starts: Option<String>,
+        #[arg(long)]
+        instance: Option<String>,
+    },
+    /// Show datums as they were captured
+    Get { ids: Vec<String> },
+    /// Ask what holds for a thing
+    State {
+        thing: String,
+        #[arg(long)]
+        field: Option<String>,
+        #[command(flatten)]
+        asked: Asked,
+    },
+    /// List the members of a set, in order
+    Members {
+        set: String,
+        /// Show this field of each member
+        #[arg(long = "field")]
+        fields: Vec<String>,
+        #[command(flatten)]
+        asked: Asked,
+    },
+    /// Find a datum by a handle, such as `cyberuni/dna#12`
+    Handle {
+        handle: String,
+        #[command(flatten)]
+        asked: Asked,
+    },
+    /// Find what connects a datum
+    Connecting {
+        to: String,
+        #[arg(long)]
+        role: Option<String>,
+        #[arg(long)]
+        corrected_too: bool,
+        #[command(flatten)]
+        asked: Asked,
+    },
+    /// Show what changed since a point
+    Changes {
+        /// A point from an earlier answer, `beginning`, or `now`
+        #[arg(long, default_value = "beginning")]
+        after: String,
+        /// Keep going, one change for each line
+        #[arg(long)]
+        follow: bool,
+    },
+    /// Erase the content of datums for good
+    Erase {
+        #[arg(required = true)]
+        ids: Vec<String>,
+        #[arg(long)]
+        by: String,
+        #[arg(long)]
+        instance: Option<String>,
+    },
+    /// Drop replaced facts that nothing depends on
+    Drop {
+        #[arg(long)]
+        by: String,
+        #[arg(long)]
+        instance: String,
+    },
+    /// Send any request, written as JSON
+    Do {
+        #[arg(default_value = "-")]
+        json: String,
+    },
+    /// Run the service of the store. Any other command starts it when needed
+    Serve {
+        /// Stop after this many minutes without a request
+        #[arg(long, default_value_t = 60)]
+        idle_minutes: u64,
+    },
+}
+
+#[derive(Args)]
+struct Asked {
+    /// The instance in use, by name or identity
+    #[arg(long, short, env = "DNA_INSTANCE")]
+    instance: Option<String>,
+    /// As recorded by a time, or by a point
+    #[arg(long)]
+    recorded_by: Option<String>,
+    /// As it was in the world at a date, or at a point on a timeline
+    #[arg(long)]
+    at: Option<String>,
+    /// Ask in this scope, such as a story. `none` stands for facts in no scope
+    #[arg(long = "scope")]
+    scopes: Vec<String>,
+    /// Count only these voices, or `every` one
+    #[arg(long = "voice")]
+    voices: Vec<String>,
+}
+
+impl Asked {
+    fn json(&self) -> Value {
+        let mut asked = Map::new();
+        let mut put = |name: &str, value: Value| drop(asked.insert(name.into(), value));
+        put("instance", json!(self.instance));
+        put("recorded-by", json!(self.recorded_by));
+        put("at", json!(self.at));
+        if !self.scopes.is_empty() {
+            let scopes: Vec<_> = self
+                .scopes
+                .iter()
+                .map(|scope| (scope != "none").then_some(scope))
+                .collect();
+            put("scopes", json!(scopes));
+        }
+        match self.voices.as_slice() {
+            [] => {}
+            [every] if every == "every" => put("voices", json!("every")),
+            voices => put("voices", json!(voices)),
+        }
+        asked.into()
+    }
+}
+
+fn pair(text: &str) -> Result<(String, String), String> {
+    let (role, to) = text.split_once('=').ok_or("write it as role=identity")?;
+    Ok((role.into(), to.into()))
+}
+
+fn from_input(json: &str) -> Result<Value, Value> {
+    let mut text = json.to_owned();
+    if json == "-" {
+        text.clear();
+        std::io::stdin()
+            .read_to_string(&mut text)
+            .map_err(|error| not_understood(&error.to_string()))?;
+    }
+    serde_json::from_str(&text).map_err(|error| not_understood(&error.to_string()))
+}
+
+fn not_understood(why: &str) -> Value {
+    json!({ "cause": "not-understood", "message": why })
+}
+
+/// A number or a truth when it reads as one. Quote it twice, as in `'"12"'`, to keep it as text.
+fn content(text: &str) -> Value {
+    match serde_json::from_str(text) {
+        Ok(value @ (Value::Number(_) | Value::Bool(_) | Value::String(_))) => value,
+        _ => text.into(),
+    }
+}
+
+pub fn run() -> ExitCode {
+    let typed = Typed::parse();
+    match act(&typed) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(refused) => {
+            eprintln!("{refused}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn act(typed: &Typed) -> Result<(), Value> {
+    let as_json = |failure| serde_json::to_value::<crate::service::Failure>(failure).unwrap_or_default();
+    let store = match &typed.store {
+        Some(store) => store.clone(),
+        None => {
+            let store = usual_place().map_err(as_json)?;
+            store.parent().map(std::fs::create_dir_all);
+            store
+        }
+    };
+    let request = match &typed.what {
+        What::Serve { idle_minutes } => return serve(&store, Duration::from_secs(idle_minutes * 60)).map_err(as_json),
+        What::Changes { after, follow: true } => return follow(&Client::of(&store)?, after),
+        What::Changes { after, .. } => json!({ "do": "changes", "after": after }),
+        What::About => json!({ "do": "about" }),
+        What::Instances => json!({ "do": "instances" }),
+        What::SetUp { name, by, voices } => {
+            let voices = if voices.is_empty() {
+                std::slice::from_ref(by)
+            } else {
+                voices
+            };
+            json!({ "do": "set-up", "name": name, "by": by, "voices": voices })
+        }
+        What::Capture { json } => {
+            let mut capture = from_input(json)?;
+            if !capture.is_object() {
+                return Err(not_understood("a capture is an object with datums"));
+            }
+            capture["do"] = "capture".into();
+            capture
+        }
+        What::Add { text, by, connects } => {
+            let mut all = Map::new();
+            for (role, to) in connects {
+                if let Value::Array(already) = all.entry(role.clone()).or_insert_with(|| json!([])) {
+                    already.push(to.as_str().into());
+                }
+            }
+            json!({ "do": "capture", "by": by, "datums": [{ "content": content(text), "connects": all }] })
+        }
+        What::Edit {
+            fact,
+            content: new,
+            by,
+            meaning,
+            starts,
+            instance,
+        } => json!({
+            "do": "edit", "fact": fact, "content": content(new), "by": by,
+            "meaning": meaning, "starts": starts, "instance": instance,
+        }),
+        What::Get { ids } => json!({ "do": "get", "ids": ids }),
+        What::State { thing, field, asked } => {
+            json!({ "do": "state", "thing": thing, "field": field, "asked": asked.json() })
+        }
+        What::Members { set, fields, asked } => {
+            json!({ "do": "members", "set": set, "fields": fields, "asked": asked.json() })
+        }
+        What::Handle { handle, asked } => json!({ "do": "handle", "handle": handle, "asked": asked.json() }),
+        What::Connecting {
+            to,
+            role,
+            corrected_too,
+            asked,
+        } => json!({
+            "do": "connecting", "connects": [{ "role": role, "to": to }],
+            "corrected_too": corrected_too, "asked": asked.json(),
+        }),
+        What::Erase { ids, by, instance } => json!({ "do": "erase", "datums": ids, "by": by, "instance": instance }),
+        What::Drop { by, instance } => json!({ "do": "drop", "by": by, "instance": instance }),
+        What::Do { json } => from_input(json)?,
+    };
+    let answer = Client::of(&store)?.ask(&request, Duration::ZERO)?;
+    say(&serde_json::to_string_pretty(&answer).unwrap_or_default());
+    Ok(())
+}
+
+/// Prints a line. A reader that stopped, such as `head`, is not a failure.
+fn say(line: &str) -> bool {
+    let mut out = std::io::stdout().lock();
+    writeln!(out, "{line}").and_then(|()| out.flush()).is_ok()
+}
+
+fn follow(client: &Client, after: &str) -> Result<(), Value> {
+    let mut after: Value = after.into();
+    loop {
+        let request = json!({ "do": "changes", "after": after });
+        let answer = match client.ask(&request, Duration::from_secs(30)) {
+            // Asking for changes changes nothing, so it is safe to ask again.
+            Err(refused) if refused["cause"] == "result-not-known" => continue,
+            answer => answer?,
+        };
+        for change in answer["changes"].as_array().into_iter().flatten() {
+            if !say(&change.to_string()) {
+                return Ok(());
+            }
+        }
+        after = answer["point"].clone();
+    }
+}

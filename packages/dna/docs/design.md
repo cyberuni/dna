@@ -85,7 +85,8 @@ things, one person who recorded everything, and one field used by 1.3 million fa
   steps took about 4 times as long.
 - **Through the service and the TypeScript client,** a question at this size took 0.6 to 2 ms at the median, and at most 8.5 ms at p99. The site's page on
   speed has the figures, measured again on 2026-12-22.
-- **Captures:** at this size, 300 a second for 60 seconds were all confirmed in time (R4), with 1, 8 or 32 in each flush. With nothing to wait for, the store
+- **Captures:** at this size, 300 a second for 60 seconds were all confirmed in time (R4), from 32 agent endpoints through the service (p50 3.4 ms, p99 8.7 ms), and
+  straight to the store with 1, 8 or 32 in each flush. With nothing to wait for, the store
   confirmed 537, 3,525 and 9,664 a second.
 
 ## Tests
@@ -94,6 +95,8 @@ things, one person who recorded everything, and one field used by 1.3 million fa
 - Random networks and random questions are answered by the indexed path, the plain scan and the in-memory adapter. All must agree.
 - The five uses each have a test that reads as the use does.
 - Crash tests stop the process during a capture, and then check that each is held whole or not at all. They do not test a loss of power.
+- **Nothing has run on macOS or Windows yet** (Q40). The program is written for them, and only Linux is tested.
+- **A deleted `-wal` file is not noticed** (Q41). It holds the newest captures until SQLite folds them into the store.
 
 ## Ways in
 

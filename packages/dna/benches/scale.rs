@@ -4,6 +4,7 @@
 //! cargo bench --bench scale -- load <folder> [datums]
 //! cargo bench --bench scale -- ask <folder>
 //! cargo bench --bench scale -- capture <folder> <group> [seconds]
+//! cargo bench --bench scale -- burst <folder> [seconds]
 //! ```
 
 use dna::{
@@ -16,9 +17,10 @@ use dna::{
 use std::{
     collections::HashMap,
     fs,
+    io::{BufRead, BufReader, Write},
     path::{Path, PathBuf},
-    process::Command,
-    thread::sleep,
+    process::{Command, Stdio},
+    thread::{self, sleep},
     time::{Duration, Instant},
 };
 
@@ -48,7 +50,10 @@ fn main() {
         ["load", folder, ..] => load(Path::new(folder), number(2, 10_000_000)),
         ["ask", folder] => ask(Path::new(folder)),
         ["capture", folder, ..] => capture(Path::new(folder), number(2, 1), number(3, 60)),
-        _ => eprintln!("load <folder> [datums] | ask <folder> | capture <folder> <group> [seconds]"),
+        ["burst", folder, ..] => burst(Path::new(folder), number(2, 60)),
+        _ => eprintln!(
+            "load <folder> [datums] | ask <folder> | capture <folder> <group> [seconds] | burst <folder> [seconds]"
+        ),
     }
 }
 
@@ -162,6 +167,7 @@ enum Piece {
     Step(usize, usize, usize),
 }
 
+/// R11: a store goes on taking captures up to 10 million datums, and past it.
 fn load(folder: &Path, count: usize) {
     fs::create_dir_all(folder).unwrap();
     assert!(!file(folder).exists(), "there is a store already");
@@ -600,7 +606,7 @@ fn connecting(reader: &Reader<'_, Sqlite>, named: [(Option<Id>, Id); 2]) -> usiz
     reader.connecting(&named, false).unwrap()[0].matches.len()
 }
 
-/// R4: 300 captures a second arrive, and each group is confirmed after one flush. Then the same without waiting.
+/// 300 captures a second arrive, and each group is confirmed after one flush. Then the same without waiting.
 fn capture(folder: &Path, group: usize, seconds: usize) {
     const RATE: usize = 300;
     let names = kept(folder);
@@ -643,4 +649,91 @@ fn capture(folder: &Path, group: usize, seconds: usize) {
         "groups of {group}: {:.0} a second when none has to wait to arrive",
         done as f64 / begun.elapsed().as_secs_f64()
     );
+}
+
+/// R4: 32 processes capture through the service, as agents do, 300 times a second between them.
+fn burst(folder: &Path, seconds: usize) {
+    const RATE: usize = 300;
+    let names = kept(folder);
+    let (me, field, things) = (names["fixed"][1], names["fixed"][2], &names["things"]);
+    let mark = Sqlite::open(&file(folder)).unwrap().mark().unwrap();
+    let text = |id: Id| format!("{mark}/{}", id.0);
+    let agent = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
+        command
+            .arg("--store")
+            .arg(file(folder))
+            .args(["mcp", "--by", &text(me)]);
+        command.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap()
+    };
+    let mut agents: Vec<_> = (0..AGENTS).map(|_| agent()).collect();
+    let capture = |agent: usize, at: usize| {
+        let connects = format!(
+            r#"{{"subject":"{}","field":"{}"}}"#,
+            text(things[(agent + at) % things.len()]),
+            text(field)
+        );
+        let datums = format!(r#"[{{"content":"burst {agent}.{at}","connects":{connects}}}]"#);
+        let params = format!(r#"{{"name":"dna_capture","arguments":{{"datums":{datums}}}}}"#);
+        format!(r#"{{"jsonrpc":"2.0","id":{at},"method":"tools/call","params":{params}}}"#)
+    };
+    // Each process has started and reached the service before the burst begins.
+    let mut ways: Vec<_> = agents
+        .iter_mut()
+        .map(|agent| {
+            (
+                agent.stdin.take().unwrap(),
+                BufReader::new(agent.stdout.take().unwrap()),
+            )
+        })
+        .collect();
+    let send = |way: &mut (_, BufReader<_>), line: String| {
+        let (to, from): (&mut std::process::ChildStdin, &mut BufReader<std::process::ChildStdout>) =
+            (&mut way.0, &mut way.1);
+        writeln!(to, "{line}").unwrap();
+        let mut heard = String::new();
+        from.read_line(&mut heard).unwrap();
+        assert!(heard.contains(r#""isError":false"#), "{heard}");
+    };
+    for (agent, way) in ways.iter_mut().enumerate() {
+        send(way, capture(agent, 0));
+    }
+    let all = RATE * seconds;
+    let begun = Instant::now();
+    let mut waits: Vec<Duration> = thread::scope(|scope| {
+        let working: Vec<_> = ways
+            .iter_mut()
+            .enumerate()
+            .map(|(agent, way)| {
+                let (send, capture) = (&send, &capture);
+                scope.spawn(move || {
+                    let mut waits = vec![];
+                    for at in (agent..all).step_by(AGENTS) {
+                        let due = Duration::from_secs_f64(at as f64 / RATE as f64);
+                        sleep(due.saturating_sub(begun.elapsed()));
+                        send(way, capture(agent, at + 1));
+                        waits.push(begun.elapsed().saturating_sub(due));
+                    }
+                    waits
+                })
+            })
+            .collect();
+        working.into_iter().flat_map(|one| one.join().unwrap()).collect()
+    });
+    let took = begun.elapsed();
+    waits.sort_unstable();
+    drop(ways);
+    for mut agent in agents {
+        agent.wait().unwrap();
+    }
+    assert_eq!(waits.len(), all);
+    let shown = |at: usize| waits[at].as_secs_f64() * 1000.0;
+    println!(
+        "{all} captures of {AGENTS} processes at {RATE} a second, confirmed in {:.2} s; p50 {:.1} ms, p99 {:.1} ms, most {:.1} ms",
+        took.as_secs_f64(),
+        shown(all / 2),
+        shown(all * 99 / 100),
+        shown(all - 1)
+    );
+    assert!(took <= Duration::from_secs(seconds as u64 + 1), "R4");
 }

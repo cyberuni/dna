@@ -28,7 +28,7 @@ These were measured inside the store, without the service, after the file was re
 ## Writing
 
 - One import wrote about 180,000 datums a second, 10 million in 55 seconds. Import in large captures: small ones slow down as the store grows.
-- 300 captures a second for a minute, as from many agents at once, were each confirmed in time.
+- 32 processes, as agents run, captured 300 times a second between them for a minute, on the same store. All 18,000 captures were confirmed in time: half within 3.4 ms, 99 of 100 within 9 ms, and the slowest in 81 ms.
 
 ## Known limits
 
@@ -36,6 +36,8 @@ These were measured inside the store, without the service, after the file was re
 - **Going through very popular things is slow,** because everything they connect is looked at.
 - **The first questions after a start read from the disk,** and can take 50 ms to half a second. The service reads the file ahead when it starts, which takes less than a second at this size.
 - **A store larger than memory has not been measured.** The largest one measured held 16 million datums.
+- **A store is more than one file.** The newest captures may be in the file ending in `-wal` beside the store. To copy or move a store, close what uses it, wait for the service to stop (it does so after an hour without use), then take every file whose name starts with the name of the store. If the `-wal` file is lost, what it held is lost, and DNA does not notice.
+- **Linux only, so far.** DNA has not been tried on macOS or Windows.
 - **One machine.** A store cannot be shared between machines yet.
 
 ## Measure it yourself
@@ -46,4 +48,5 @@ The machine was a Ryzen 9 5900XT with 32 GB of memory, under WSL2, with other wo
 cd packages/dna
 cargo bench --bench scale -- load /path/to/empty-folder 10000000
 cargo bench --bench scale -- ask /path/to/empty-folder
+cargo bench --bench scale -- burst /path/to/empty-folder
 ```

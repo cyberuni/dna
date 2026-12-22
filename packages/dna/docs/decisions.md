@@ -147,6 +147,28 @@ attached is the history.
 target, role and type.** Agent, from the same research, F1 and F4. Provisional until the engine is chosen.
 Alternative: build the index later in the background. Rejected because a reader could miss a fact just written.
 
+**D27. DNA is not built on AtomSpace: not the classic version, Hyperon, MORK or the Distributed
+AtomSpace.** Agent, from [the research](../../../.research/atomspace/conclusion.md).
+Why: all four treat two equal links as one, the opposite of D7. Each also has a practical blocker. Classic lets
+one process open a database and needs a source build. Hyperon keeps nothing on disk. MORK has no licence
+file on its main branch. The distributed one needs several servers.
+Checked by the agent: Hyperon 0.2.10 answered a reverse lookup over 400 datums and aborted at 700. The
+classic, MORK and distributed verdicts rest on the researcher's reading of the source.
+Alternative: put a minted ID inside each atom. It works, and was tested, but every datum and query gains a
+level, and the practical blockers remain.
+
+**D28. A content hash may be an index for finding duplicates, never an identity.** Agent, from the same
+research, F1. This refines D7: it keeps the useful part of OpenCog's design.
+
+**D29. An inline field is still a datum, and is searchable like one.** Agent, from the same research, F3.
+Why: AtomSpace split fast-changing values out of its atoms, and they lost both search and history. This is the
+risk named in D4, seen in a real system.
+
+**D30. A datum and all its index entries are saved in one transaction, or not at all.** Agent, from the same
+research, F6. It strengthens D26.
+Why: classic AtomSpace writes them separately, so a crash could hide a link from lookup for good. That is
+the researcher's reading of its code; it was not reproduced. The proof stage tests DNA for it.
+
 ## Known tensions
 
 - T1. The dna-as-system research recommended a log in git. Its rewrite,

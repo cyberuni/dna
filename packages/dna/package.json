@@ -1,0 +1,7 @@
+{
+	"name": "@cyberuni/dna",
+	"version": "0.0.0",
+	"private": true,
+	"description": "DNA: the store, CLI and service for the DNA model. Provisional stub; the language and build are chosen after the store-fit research.",
+	"type": "module"
+}

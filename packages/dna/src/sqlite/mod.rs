@@ -20,6 +20,8 @@ const TABLES: &str = "
 create table datum (id integer primary key, kind integer not null, content, links blob not null);
 create table attached (target integer, role integer, field integer, datum integer, primary key (target, role, field, datum)) without rowid;
 create table place (target integer, unplaced integer, position real, datum integer, primary key (target, unplaced, position, datum)) without rowid;
+create table newest (target integer primary key, membership integer not null);
+create index newest_first on newest (membership, target);
 create table recording (id integer primary key, first integer not null, at integer not null unique, by integer not null, source integer, why integer);
 create table handle (text text, datum integer, primary key (text, datum)) without rowid;
 create table erasing (datum integer primary key);
@@ -177,9 +179,17 @@ impl Sqlite {
             if datum.id == *id {
                 continue;
             }
-            // A new datum has no place yet, and most are no membership.
+            // Most are no membership.
             if datum.all(v::SET).next().is_some() {
                 self.place(datum)?;
+                if datum.one(v::MEMBER).is_some() {
+                    let mut newest = self
+                        .file
+                        .prepare_cached("insert or replace into newest values (?, ?)")?;
+                    for set in datum.all(v::SET) {
+                        newest.execute([set.0 as i64, datum.id.0 as i64])?;
+                    }
+                }
             }
             let links = packed::pack(&datum.links);
             let id = datum.id.0 as i64;
@@ -225,6 +235,9 @@ impl Sqlite {
             if let Some(text) = text {
                 self.file
                     .execute("delete from handle where text = ? and datum = ?", params![text, id])?;
+            }
+            if let Some(was) = self.find(Id(id as u64))? {
+                self.unplace(&was)?;
             }
             self.file.execute(
                 "update datum set kind = ?, content = null where id = ?",
@@ -272,24 +285,24 @@ impl Sqlite {
         Ok(changes)
     }
 
-    /// Notes where a membership puts its members, or that it says no place any more.
+    /// Notes where a new membership puts its members.
     fn place(&self, membership: &Datum) -> Result<(), Refusal> {
-        let Place {
-            position,
-            membership: id,
-        } = Place::of(membership);
+        let mut keep = self
+            .file
+            .prepare_cached("insert or ignore into place values (?, ?, ?, ?)")?;
         for set in membership.all(v::SET) {
-            let mut forget = self
-                .file
-                .prepare_cached("delete from place where target = ? and datum = ?")?;
-            forget.execute([set.0 as i64, id.0 as i64])?;
-            let mut keep = self.file.prepare_cached("insert into place values (?, ?, ?, ?)")?;
-            keep.execute(params![
-                set.0 as i64,
-                position.is_none(),
-                position.unwrap_or(0.0),
-                id.0 as i64
-            ])?;
+            keep.execute(place_key(set, &Place::of(membership)))?;
+        }
+        Ok(())
+    }
+
+    /// Forgets that place. It is named whole, because a set can have a million others.
+    fn unplace(&self, membership: &Datum) -> Result<(), Refusal> {
+        let mut forget = self
+            .file
+            .prepare_cached("delete from place where target = ? and unplaced = ? and position = ? and datum = ?")?;
+        for set in membership.all(v::SET) {
+            forget.execute(place_key(set, &Place::of(membership)))?;
         }
         Ok(())
     }
@@ -329,6 +342,16 @@ impl Sqlite {
             Ok(results)
         })
     }
+}
+
+fn place_key(set: Id, place: &Place) -> (i64, bool, f64, i64) {
+    let position = place.position;
+    (
+        set.0 as i64,
+        position.is_none(),
+        position.unwrap_or(0.0),
+        place.membership.0 as i64,
+    )
 }
 
 /// The entries of `attached` for one datum: all of them, or those in one role, or those in one role and one field.
@@ -510,6 +533,17 @@ impl Network for Sqlite {
         found.sort_unstable();
         found.dedup();
         way.part(found, after, most, Id::cmp)
+    }
+
+    fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal> {
+        let mut find = self.file.prepare_cached(
+            "select membership, target from newest where (membership, target) < (?, ?)
+             order by membership desc, target desc limit ?",
+        )?;
+        let after = after.map_or((i64::MAX, 0), |(membership, set)| (membership.0 as i64, set.0 as i64));
+        let most = i64::try_from(most).unwrap_or(i64::MAX);
+        let found = find.query_map([after.0, after.1, most], |row| Ok((number(row, 0)?, number(row, 1)?)))?;
+        Ok(found.collect::<Result<_, _>>()?)
     }
 
     fn placed(&self, set: Id, after: Option<Place>, way: Toward, most: usize) -> Result<Vec<Place>, Refusal> {

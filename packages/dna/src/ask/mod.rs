@@ -10,7 +10,7 @@ mod state;
 pub use connect::{Match, Matches, MatchesPart, Reached, Steps, Way};
 pub use reader::Reader;
 pub use schema::Schema;
-pub use sets::{Member, Members, MembersPart};
+pub use sets::{Gained, Member, Members, MembersPart};
 pub use state::{FieldState, Reading, Standing};
 
 use crate::datum::{vocabulary as v, Content, Datum, Id, Recording};
@@ -135,6 +135,8 @@ pub trait Network {
         found.sort_by(Place::order);
         way.part(found, after, most, Place::order)
     }
+    /// Sets with their newest membership, the newest first, beginning after one that was given before.
+    fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal>;
     /// The recording of a datum. A recording is its own. The starting vocabulary has none.
     fn recording(&self, id: Id) -> Result<Option<Recording>, Refusal>;
     /// The newest recording, or `None` in a new store.

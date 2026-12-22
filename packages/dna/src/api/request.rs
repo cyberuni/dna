@@ -12,6 +12,7 @@ pub enum Request {
     Instances,
     SetUp(SetUp),
     Capture(NewCapture),
+    Post(NewPost),
     Edit(AskedEdit),
     /// Datums as they were captured.
     Get {
@@ -32,6 +33,12 @@ pub enum Request {
         #[serde(default)]
         fields: Vec<String>,
         part: Option<AskedPart>,
+        #[serde(default)]
+        asked: Asked,
+    },
+    /// The sets that gained a member, the one with the newest first.
+    Threads {
+        most: Option<usize>,
         #[serde(default)]
         asked: Asked,
     },
@@ -73,8 +80,8 @@ pub enum Request {
 
 impl Request {
     pub fn changes_the_store(&self) -> bool {
-        use Request::{Capture, Drop, Edit, Erase, SetUp};
-        matches!(self, SetUp(_) | Capture(_) | Edit(_) | Erase(_) | Drop(_))
+        use Request::{Capture, Drop, Edit, Erase, Post, SetUp};
+        matches!(self, SetUp(_) | Capture(_) | Post(_) | Edit(_) | Erase(_) | Drop(_))
     }
 }
 
@@ -134,6 +141,24 @@ pub struct SetUp {
 pub struct NewCapture {
     #[serde(default)]
     pub datums: Vec<AskedDatum>,
+    pub by: Option<String>,
+    pub from: Option<String>,
+    pub why: Option<String>,
+}
+
+/// A message at the end of a thread.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewPost {
+    pub thread: String,
+    pub text: String,
+    /// Agents are to act on it.
+    #[serde(default)]
+    pub direction: bool,
+    /// The message it answers.
+    pub answers: Option<String>,
+    pub claimed_in: Option<String>,
+    /// An identity, or the name of a new person.
     pub by: Option<String>,
     pub from: Option<String>,
     pub why: Option<String>,

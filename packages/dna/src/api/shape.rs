@@ -71,6 +71,7 @@ pub fn member<N: Network + ?Sized>(
     shown["membership"] = names.text(member.membership).into();
     let by = network.recording(member.datum)?;
     shown["recording"] = by.map(|by| recording(names, &by)).into();
+    shown["types"] = names.texts(&reader.types(member.datum, scope)?).into();
     if !fields.is_empty() {
         let mut states = vec![];
         for asked in fields {

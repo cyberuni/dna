@@ -334,7 +334,7 @@ fn an_agent_uses_the_store_as_itself() {
     assert_eq!(found["supportedVersions"], json!(["2026-07-28"]));
     assert!(found["instructions"].as_str().unwrap().contains(&me));
     let listed = agent.ask("tools/list", &modern);
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 15);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 17);
 
     let datums = json!([{ "key": "thing" }, { "key": "field" },
         { "content": "plan", "connects": { "subject": "#thing", "field": "#field" } }]);
@@ -727,4 +727,104 @@ fn a_command_reads_the_end_of_a_long_list() {
         (newest["changes"][0]["datums"][0]["content"].as_i64(), &newest["more"]),
         (Some(3), &Value::Bool(true))
     );
+}
+
+/// Sends a request as a browser does, and gives the status, the head and the body.
+fn browse(port: u16, line: &str, head: &[(&str, &str)], body: &str) -> (u16, String, String) {
+    let mut to = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+    let mut request = format!(
+        "{line} HTTP/1.1\r\nconnection: close\r\ncontent-length: {}\r\n",
+        body.len()
+    );
+    for (name, value) in head {
+        request += &format!("{name}: {value}\r\n");
+    }
+    to.write_all(format!("{request}\r\n{body}").as_bytes()).unwrap();
+    let mut told = String::new();
+    to.read_to_string(&mut told).unwrap();
+    let (head, body) = told.split_once("\r\n\r\n").unwrap();
+    (head[9..12].parse().unwrap(), head.to_lowercase(), body.into())
+}
+
+#[test]
+fn only_a_browser_that_was_let_in_sees_the_store() {
+    let place = Place::new();
+    place.me();
+    let opened = place
+        .command(&["open", "--no-browser", "http://127.0.0.1:1/#/changes?at=2026"])
+        .output()
+        .unwrap();
+    let address = String::from_utf8(opened.stdout).unwrap().trim().to_owned();
+    let (path, view) = address.split_once('#').unwrap();
+    assert_eq!(view, "/changes?at=2026", "it leads back to the view (R630)");
+    let door = place.door();
+    let port = u16::try_from(door["port"].as_u64().unwrap()).unwrap();
+    let (here, origin) = (format!("127.0.0.1:{port}"), format!("http://127.0.0.1:{port}"));
+    let path = path.strip_prefix(&origin).unwrap();
+    let key = door["key"].as_str().unwrap();
+    let host = ("host", here.as_str());
+
+    // A name that leads to this machine belongs to another web page. It does not use up the address.
+    assert_eq!(
+        browse(port, &format!("GET {path}"), &[("host", "evil.example")], "").0,
+        403
+    );
+    let (status, head, _) = browse(port, &format!("GET {path}"), &[host], "");
+    assert_eq!(status, 303);
+    assert!(
+        head.contains("httponly") && head.contains("samesite=strict") && !head.contains(key),
+        "{head}"
+    );
+    let cookie = head.lines().find_map(|line| line.strip_prefix("set-cookie: ")).unwrap();
+    let cookie = cookie.split(';').next().unwrap().to_owned();
+    assert_eq!(
+        browse(port, &format!("GET {path}"), &[host], "").0,
+        403,
+        "it opens once (R601)"
+    );
+
+    let me = ("cookie", cookie.as_str());
+    let (status, head, page) = browse(port, "GET /", &[host, me], "");
+    assert_eq!(status, 200);
+    assert!(head.contains("frame-ancestors 'none'") && !page.contains(key) && !head.contains(key));
+    let (status, _, closed) = browse(port, "GET /", &[host], "");
+    assert!(status == 403 && closed.contains("dna open"), "{closed}");
+    assert_eq!(browse(port, "GET /", &[("host", "evil.example"), me], "").0, 403);
+
+    let ask = |head: &[(&str, &str)]| browse(port, "POST /do", head, r#"{ "do": "about" }"#).0;
+    assert_eq!(ask(&[host, me, ("origin", &origin)]), 200);
+    assert_eq!(ask(&[host, me]), 401, "a request that does not say where it comes from");
+    assert_eq!(
+        ask(&[host, me, ("origin", "http://127.0.0.1:1")]),
+        401,
+        "another page of this machine"
+    );
+    assert_eq!(ask(&[host, ("origin", &origin)]), 401);
+    assert_eq!(ask(&[("host", "evil.example"), me, ("origin", &origin)]), 401);
+    // The session of a browser cannot let others in, or stop the service.
+    assert_eq!(
+        browse(port, "POST /open", &[host, me, ("origin", &origin)], "{}").0,
+        401
+    );
+    assert_eq!(
+        browse(port, "POST /leave", &[host, me, ("origin", &origin)], "{}").0,
+        401
+    );
+}
+
+#[test]
+fn opening_uses_the_browser_and_says_when_there_is_none() {
+    let place = Place::new();
+    place.me();
+    let opened = place.command(&["open"]).env("BROWSER", "true").output().unwrap();
+    assert!(opened.status.success() && !String::from_utf8_lossy(&opened.stdout).contains("127.0.0.1"));
+    let opened = place
+        .command(&["open"])
+        .env("BROWSER", "false")
+        .env("PATH", "")
+        .output()
+        .unwrap();
+    assert!(opened.status.success());
+    assert!(String::from_utf8_lossy(&opened.stderr).contains("No browser"));
+    assert!(String::from_utf8_lossy(&opened.stdout).starts_with("http://127.0.0.1:"));
 }

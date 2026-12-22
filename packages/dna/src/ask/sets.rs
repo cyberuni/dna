@@ -2,7 +2,10 @@
 
 use super::{Network, Place, Reader, Refusal, Toward};
 use crate::datum::{vocabulary as v, Id};
-use std::{cmp::Ordering, collections::HashSet};
+use std::{
+    cmp::Ordering,
+    collections::{BinaryHeap, HashSet},
+};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Member {
@@ -14,6 +17,13 @@ pub struct Member {
 pub struct Members {
     pub scope: Option<Id>,
     pub members: Vec<Member>,
+}
+
+/// A set, and its newest membership that counts.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Gained {
+    pub set: Id,
+    pub membership: Id,
 }
 
 /// Some members, each with the place that the next part goes on from.
@@ -94,6 +104,63 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 waiting.extend(self.members_at(set, *place, scope, way)?);
             }
         }
+    }
+
+    /// The sets that gained a member in one scope, the one with the newest first, and whether there are more.
+    pub fn gained(&self, scope: Option<Id>, most: usize) -> Result<(Vec<Gained>, bool), Refusal> {
+        // The newest membership of a set may not count, so its true place can be further back.
+        let mut waiting: BinaryHeap<(Id, Id)> = BinaryHeap::new();
+        let (mut found, mut after, mut ended) = (vec![], None, false);
+        while found.len() <= most {
+            // What was not read yet comes after the last one read.
+            let is_next = waiting
+                .peek()
+                .zip(after.as_ref())
+                .is_some_and(|(first, after)| first >= after);
+            if is_next || ended {
+                let Some((membership, set)) = waiting.pop() else { break };
+                found.push(Gained { set, membership });
+                continue;
+            }
+            let part = self.network.newest_memberships(after, 32)?;
+            after = part.last().copied().or(after);
+            ended = part.is_empty();
+            for (_, set) in part {
+                if let Some(membership) = self.newest_member(set, scope)? {
+                    waiting.push((membership, set));
+                }
+            }
+        }
+        let more = found.len() > most;
+        found.truncate(most);
+        Ok((found, more))
+    }
+
+    fn newest_member(&self, set: Id, scope: Option<Id>) -> Result<Option<Id>, Refusal> {
+        let mut after = Some(Id(self.cut.0.saturating_add(1)));
+        loop {
+            let part = self
+                .network
+                .together_part(&[(Some(v::SET), set)], after, Toward::Start, 16)?;
+            let Some(last) = part.last() else { return Ok(None) };
+            after = Some(*last);
+            for id in part {
+                if self.held(id)?.one(v::MEMBER).is_some() && self.holds(id, scope)? {
+                    return Ok(Some(id));
+                }
+            }
+        }
+    }
+
+    /// The types attached to a datum, in recorded order.
+    pub fn types(&self, id: Id, scope: Option<Id>) -> Result<Vec<Id>, Refusal> {
+        let mut types = vec![];
+        for typing in self.attached(id, v::TYPED)? {
+            if self.holds(typing, scope)? {
+                types.extend(self.held(typing)?.all(v::TYPE));
+            }
+        }
+        Ok(types)
     }
 
     /// The members that one membership gives, without those that an earlier one gives already.

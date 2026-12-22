@@ -77,6 +77,11 @@ impl Door {
     }
 }
 
+/// Compares every byte, so the time taken tells nothing about the key.
+pub fn same(one: &[u8], other: &[u8]) -> bool {
+    one.len() == other.len() && one.iter().zip(other).fold(0, |differ, (a, b)| differ | (a ^ b)) == 0
+}
+
 /// Makes this process the only owner of a store, until the file is closed. `None` when another one is.
 pub fn own(store: &Path) -> Result<Option<File>, Failure> {
     let place = beside(store, ".lock");

@@ -159,6 +159,18 @@ impl Network for Memory {
     }
 
     /// A recording comes right after the datums it records.
+    fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal> {
+        let mut newest: BTreeMap<Id, Id> = BTreeMap::new();
+        for datum in self.datums.values().filter(|datum| datum.one(v::MEMBER).is_some()) {
+            newest.extend(datum.all(v::SET).map(|set| (set, datum.id)));
+        }
+        let mut newest: Vec<(Id, Id)> = newest.into_iter().map(|(set, membership)| (membership, set)).collect();
+        newest.sort_unstable();
+        newest.reverse();
+        let newest = newest.into_iter().filter(|one| after.is_none_or(|after| *one < after));
+        Ok(newest.take(most).collect())
+    }
+
     fn recording(&self, id: Id) -> Result<Option<Recording>, Refusal> {
         if id.is_vocabulary() {
             return Ok(None);

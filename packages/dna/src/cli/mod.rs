@@ -1,5 +1,7 @@
 //! The `dna` command. It turns what is typed into a request, and prints the answer.
 
+mod browser;
+
 use crate::{
     agents,
     service::{serve, usual_place, Client},
@@ -137,6 +139,38 @@ enum What {
         /// Keep going, one change for each line
         #[arg(long)]
         follow: bool,
+    },
+    /// List the threads, the one with the newest message first
+    Threads {
+        #[arg(long)]
+        most: Option<usize>,
+        #[command(flatten)]
+        asked: Asked,
+    },
+    /// Post a message at the end of a thread
+    Post {
+        thread: String,
+        text: String,
+        /// Who says it: an identity, or the name of a new person
+        #[arg(long)]
+        by: String,
+        /// Agents are to act on it
+        #[arg(long)]
+        direction: bool,
+        /// The message it answers
+        #[arg(long)]
+        answers: Option<String>,
+        /// The story or supposition it belongs to
+        #[arg(long)]
+        claimed_in: Option<String>,
+    },
+    /// Open the dashboard in the browser
+    Open {
+        /// The address of a view, to come back to it
+        view: Option<String>,
+        /// Only print the address, which opens the dashboard once
+        #[arg(long)]
+        no_browser: bool,
     },
     /// Show the newest changes first
     Recent {
@@ -344,6 +378,19 @@ fn act(typed: &Typed) -> Result<(), Value> {
         } => json!({
             "do": "members", "set": set, "fields": fields, "part": part.json(), "asked": asked.json(),
         }),
+        What::Threads { most, asked } => json!({ "do": "threads", "most": most, "asked": asked.json() }),
+        What::Post {
+            thread,
+            text,
+            by,
+            direction,
+            answers,
+            claimed_in,
+        } => json!({
+            "do": "post", "thread": thread, "text": text, "by": by, "direction": direction,
+            "answers": answers, "claimed_in": claimed_in,
+        }),
+        What::Open { view, no_browser } => return open(&Client::of(&store)?, view.as_deref(), *no_browser),
         What::Recent { before, most, instance } => {
             json!({ "do": "recent", "before": before, "most": most, "instance": instance })
         }
@@ -371,6 +418,30 @@ fn act(typed: &Typed) -> Result<(), Value> {
 fn say(line: &str) -> bool {
     let mut out = std::io::stdout().lock();
     writeln!(out, "{line}").and_then(|()| out.flush()).is_ok()
+}
+
+/// Opens the dashboard, at a view when its address is given. Only the part after `#` names the view.
+fn open(client: &Client, view: Option<&str>, no_browser: bool) -> Result<(), Value> {
+    let view = match view {
+        None => "",
+        Some(view) => {
+            let at = view
+                .find('#')
+                .ok_or_else(|| not_understood("the address of a view has a # in it"))?;
+            &view[at..]
+        }
+    };
+    let address = format!("{}{view}", client.address()?);
+    if !no_browser && browser::open(&address) {
+        say("The dashboard opens in the browser.");
+        return Ok(());
+    }
+    if !no_browser {
+        eprintln!("No browser could be started here.");
+    }
+    eprintln!("This address opens the dashboard once, within 5 minutes:");
+    say(&address);
+    Ok(())
 }
 
 fn follow(client: &Client, after: &str) -> Result<(), Value> {

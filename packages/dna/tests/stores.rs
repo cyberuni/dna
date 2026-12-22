@@ -297,6 +297,7 @@ fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
                         continue;
                     }
                 };
+                gained(&reader, &cast.things, cast.story);
                 for thing in &cast.things {
                     answers.push(format!("{:?}", reader.state(*thing)));
                     answers.push(format!("{:?}", reader.members(*thing)));
@@ -373,6 +374,34 @@ fn in_parts<N: dna::ask::Network + ?Sized>(reader: &Reader<'_, N>, thing: Id, st
             let whole = matches.clone().map(|whole| (whole.matches, whole.history_dropped));
             assert_eq!(done.map(|()| (read.concat(), dropped)), whole, "{way:?} {most}");
         }
+    }
+}
+
+/// The sets by their newest member are what a look at every set finds (R642).
+fn gained<N: dna::ask::Network + ?Sized>(reader: &Reader<'_, N>, sets: &[Id], story: Id) {
+    for (at, scope) in [None, Some(story)].into_iter().enumerate() {
+        let Ok((found, more)) = reader.gained(scope, 100) else {
+            continue;
+        };
+        assert!(!more);
+        let mut newest: Vec<(Id, Id)> = vec![];
+        for set in sets {
+            let memberships = reader.connecting(&[(Some(v::SET), *set)], false).unwrap()[at]
+                .matches
+                .clone();
+            let all = memberships.iter().map(|one| one.datum);
+            let member = |id: &Id| reader.network().find(*id).unwrap().unwrap().one(v::MEMBER).is_some();
+            newest.extend(all.filter(member).max().map(|membership| (membership, *set)));
+        }
+        newest.sort_unstable();
+        newest.reverse();
+        let known = found
+            .iter()
+            .map(|one| (one.membership, one.set))
+            .filter(|(_, set)| sets.contains(set));
+        assert_eq!(known.collect::<Vec<_>>(), newest);
+        let (first, more) = reader.gained(scope, 1).unwrap();
+        assert_eq!((&first[..], more), (&found[..found.len().min(1)], found.len() > 1));
     }
 }
 

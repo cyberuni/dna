@@ -10,7 +10,7 @@ pub use failure::Failure;
 pub use request::Request;
 
 use crate::{
-    ask::{moment, Match, Member, Place, Reader, Settings, Voices, Way, WorldTime},
+    ask::{moment, Match, Member, Place, Reader, Settings, Toward, Voices, Way, WorldTime},
     capture::{instances, Capture, Edit, Meaning, NewDatum, NewInstance, Ref, Start, Who, Written},
     datum::{vocabulary as v, Id, Link},
     follow::BEGINNING,
@@ -53,6 +53,17 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             let capture = to_capture(store, asked)?;
             let written = store.capture(&capture, now)?;
             captured(store, asked, &written)
+        }
+        Request::Post(asked) => {
+            let capture = to_post(store, asked)?;
+            let written = store.capture(&capture, now)?;
+            let names = Names::of(store)?;
+            Ok(json!({
+                "message": names.text(written.ids()[0]),
+                "by": names.text(written.recording.by),
+                "point": names.text(written.recording.id),
+                "at": moment::format(written.recording.at),
+            }))
         }
         Request::Edit(asked) => {
             let (edit, settings) = {
@@ -287,6 +298,26 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             used = Some(reader);
             json!({ "sets": sets })
         }
+        Request::Threads { most, asked } => {
+            let settings = to_settings(&names, asked, now)?;
+            let reader = Reader::new(store, &settings)?;
+            let mut answers = vec![];
+            for scope in &settings.scopes {
+                let (gained, more) = reader.gained(*scope, most.unwrap_or(MOST_RECENT).max(1))?;
+                let mut sets = vec![];
+                for one in gained {
+                    let by = store.recording(one.membership)?;
+                    sets.push(json!({
+                        "id": names.text(one.set),
+                        "membership": names.text(one.membership),
+                        "recording": by.map(|by| shape::recording(&names, &by)),
+                    }));
+                }
+                answers.push(json!({ "scope": scope.map(|id| names.text(id)), "threads": sets, "more": more }));
+            }
+            used = Some(reader);
+            json!({ "answers": answers })
+        }
         Request::Handle { handle, asked } => {
             let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
             let told = json!({ "datums": names.texts(&reader.by_handle(handle)?) });
@@ -381,6 +412,64 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
         _ => return Err(Failure::new("needs-writing", "this request changes the store")),
     };
     names.with_names(told, used.as_ref())
+}
+
+/// A message, its text, and its place after every message the thread holds now.
+fn to_post(store: &dyn Store, asked: &request::NewPost) -> Result<Capture, Failure> {
+    let names = Names::of(store)?;
+    let thread = names.id(&asked.thread)?;
+    if asked.text.trim().is_empty() {
+        return Err(Failure::new("no-text", "a message needs a text"));
+    }
+    let scope = asked.claimed_in.as_deref().map(|scope| names.id(scope)).transpose()?;
+    let mut message = NewDatum::new();
+    if let Some(answers) = &asked.answers {
+        message = message.link(v::ANSWERS, names.id(answers)?);
+    }
+    let last = store.placed(thread, None, Toward::Start, 1)?;
+    let place = last
+        .first()
+        .map_or(Some(0.0), |last| last.position)
+        .map(|last| last.floor() + 1.0);
+    let membership = match place {
+        // Those without a place come last, in recorded order. So does this one, after them.
+        None => NewDatum::new(),
+        Some(place) if place.abs() < 9e15 => NewDatum::saying(place as i64),
+        Some(_) => NewDatum::new(),
+    };
+    let mut datums = vec![
+        message,
+        NewDatum::fact(Ref::New(0), v::TEXT).with(asked.text.as_str()),
+        membership.link(v::MEMBER, Ref::New(0)).link(v::SET, thread),
+    ];
+    if asked.direction {
+        datums.push(NewDatum::new().link(v::TYPED, Ref::New(0)).link(v::TYPE, v::DIRECTION));
+    }
+    if let Some(scope) = scope {
+        datums = datums
+            .into_iter()
+            .map(|datum| datum.link(v::CLAIMED_IN, scope))
+            .collect();
+    }
+    let by = match asked.by.as_deref() {
+        None => return Err(Failure::no_author()),
+        Some(by) => match names.id(by) {
+            Ok(id) => Ref::Held(id),
+            // What looks like an identity is never taken for a name.
+            Err(failure) if by.contains('/') || by.trim().is_empty() => return Err(failure),
+            Err(_) => {
+                datums.push(NewDatum::saying(by));
+                Ref::New(datums.len() - 1)
+            }
+        },
+    };
+    let held = |text: &Option<String>| text.as_deref().map(|id| names.id(id).map(Ref::Held)).transpose();
+    Ok(Capture {
+        datums,
+        by: Some(by),
+        from: held(&asked.from)?,
+        why: held(&asked.why)?,
+    })
 }
 
 /// The capture a request describes. A datum may be named by the key another one of the capture has.

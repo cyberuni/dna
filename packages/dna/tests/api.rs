@@ -248,3 +248,70 @@ fn the_newest_changes_come_first() {
         Err("not-held".into())
     );
 }
+
+#[test]
+fn a_post_comes_last_and_threads_come_newest_first() {
+    let store = &mut Memory::default();
+    let me = ok(
+        store,
+        json!({ "do": "set-up", "name": "x", "by": "me", "voices": ["me"] }),
+    )["by"]
+        .clone();
+    let made = ok(
+        store,
+        json!({ "do": "capture", "by": me, "datums": [{ "key": "a" }, { "key": "b" }, { "key": "old" },
+        { "content": 41.5, "connects": { "member": "#old", "set": "#a" } }] }),
+    );
+    let (a, b) = (made["keys"]["a"].clone(), made["keys"]["b"].clone());
+    let first = ok(
+        store,
+        json!({ "do": "post", "thread": a, "text": "do it", "by": me, "direction": true }),
+    );
+    ok(store, json!({ "do": "post", "thread": b, "text": "hello", "by": me }));
+    let listed = |store: &mut Memory| -> Vec<Value> {
+        let answer = ok(store, json!({ "do": "threads", "asked": { "instance": "x" } }));
+        answer["answers"][0]["threads"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|one| one["id"].clone())
+            .collect()
+    };
+    assert_eq!(listed(store), [b.clone(), a.clone()]);
+    // The instance does not count this new person, so the order of the threads stays.
+    let guest = ok(
+        store,
+        json!({ "do": "post", "thread": a, "text": "hi", "by": "guest", "answers": first["message"] }),
+    );
+    assert_ne!(guest["by"], me);
+    assert_eq!(listed(store), [b, a.clone()]);
+
+    let read = |voices: Value| json!({ "do": "members", "set": a, "fields": ["text"], "asked": { "instance": "x", "voices": voices } });
+    let all = ok(store, read("every".into()));
+    let members = all["sets"][0]["members"].as_array().unwrap();
+    assert_eq!(
+        (&members[1]["id"], &members[2]["id"]),
+        (&first["message"], &guest["message"])
+    );
+    assert_eq!(
+        (&members[1]["types"], &members[2]["types"]),
+        (&json!(["direction"]), &json!([]))
+    );
+    assert_eq!(members[1]["state"][0]["facts"][0]["content"], "do it");
+
+    assert_eq!(
+        ask_cause(store, json!({ "do": "post", "thread": a, "text": " ", "by": me })),
+        "no-text"
+    );
+    assert_eq!(
+        ask_cause(store, json!({ "do": "post", "thread": a, "text": "x" })),
+        "no-author"
+    );
+    assert_eq!(
+        ask_cause(
+            store,
+            json!({ "do": "post", "thread": a, "text": "x", "by": "memory/99999" })
+        ),
+        "missing"
+    );
+}

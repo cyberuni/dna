@@ -6,7 +6,8 @@ use std::{fs, path::Path};
 const MAY_USE: &[(&str, &[&str])] = &[
     ("api", &["datum", "ask", "capture", "follow", "forget", "store"]),
     ("datum", &[]),
-    ("service", &["api", "sqlite", "store"]),
+    ("browse", &[]),
+    ("service", &["api", "browse", "sqlite", "store"]),
     ("agents", &["service"]),
     ("cli", &["agents", "service"]),
     ("ask", &["datum"]),

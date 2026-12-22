@@ -1,17 +1,22 @@
 //! The service on this machine's own address. It carries requests and holds no rules.
 
 use super::{
-    door::{keep_private, make_private, own, Door},
+    door::{keep_private, make_private, own, same, Door},
     engine::Engine,
-    location, LARGEST, LONGEST_WAIT,
+    location,
+    visits::Visits,
+    LARGEST, LONGEST_WAIT,
 };
-use crate::api::{Failure, Request};
+use crate::{
+    api::{Failure, Request},
+    browse,
+};
 use axum::{
     body::{to_bytes, Body},
-    extract::{Query, State},
-    http::{header, HeaderMap, StatusCode},
+    extract::{Path as InPath, Query, State},
+    http::{header, HeaderMap, StatusCode, Uri},
     response::{IntoResponse, Response},
-    routing::post,
+    routing::{get, post},
     Json, Router,
 };
 use serde::Deserialize;
@@ -36,6 +41,8 @@ struct Service {
     engine: Engine,
     key: Arc<str>,
     life: Arc<Life>,
+    port: u16,
+    visits: Arc<Visits>,
 }
 
 /// Knows when nobody needs the service any more.
@@ -111,9 +118,7 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
         let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
             .await
             .map_err(trouble)?;
-        let mut random = [0u8; 32];
-        getrandom::fill(&mut random).map_err(|error| Failure::new("trouble", error.to_string()))?;
-        let key: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
+        let key = random().map_err(|error| Failure::new("trouble", error.to_string()))?;
         let port = listener.local_addr().map_err(trouble)?.port();
         let used = Use {
             last: Instant::now(),
@@ -128,10 +133,15 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
             engine,
             key: key.as_str().into(),
             life: life.clone(),
+            port,
+            visits: Arc::default(),
         };
         let app = Router::new()
             .route("/do", post(answer))
             .route("/leave", post(leave))
+            .route("/open", post(open))
+            .route("/open/{ticket}", get(enter))
+            .fallback(get(page))
             .with_state(service);
         Door::new(port, key).put_up(&store)?;
         let place = store.clone();
@@ -163,11 +173,6 @@ async fn unused(life: &Life, erasing: &AtomicBool, idle: Duration) {
     }
 }
 
-/// Compares every byte, so the time taken tells nothing about the key.
-fn same(one: &[u8], other: &[u8]) -> bool {
-    one.len() == other.len() && one.iter().zip(other).fold(0, |differ, (a, b)| differ | (a ^ b)) == 0
-}
-
 impl Service {
     fn admits(&self, headers: &HeaderMap) -> Result<(), Response> {
         let key = headers.get(header::AUTHORIZATION).map(|key| key.as_bytes());
@@ -176,6 +181,115 @@ impl Service {
         }
         let failure = Failure::new("no-key", "the request does not carry the key of the store");
         Err(refuse(StatusCode::UNAUTHORIZED, &failure))
+    }
+
+    /// The browser asked for this address by its number. A name that leads here belongs to another web page.
+    fn is_asked_here(&self, headers: &HeaderMap) -> bool {
+        let here = format!("127.0.0.1:{}", self.port);
+        headers
+            .get(header::HOST)
+            .is_some_and(|host| host.as_bytes() == here.as_bytes())
+    }
+
+    fn cookie(&self) -> String {
+        // Every port of a machine shares its cookies, so the name tells the services apart.
+        format!("dna-{}", self.port)
+    }
+
+    fn is_visited(&self, headers: &HeaderMap) -> bool {
+        let name = self.cookie();
+        let cookies = headers
+            .get_all(header::COOKIE)
+            .iter()
+            .filter_map(|all| all.to_str().ok());
+        let mut pairs = cookies
+            .flat_map(|all| all.split(';'))
+            .filter_map(|one| one.trim().split_once('='));
+        self.is_asked_here(headers) && pairs.any(|(known, session)| known == name && self.visits.has(session))
+    }
+
+    /// A page of the dashboard sends the origin it came from, and another page on this machine cannot claim it.
+    fn is_the_dashboard(&self, headers: &HeaderMap) -> bool {
+        let here = format!("http://127.0.0.1:{}", self.port);
+        let from_here = headers
+            .get(header::ORIGIN)
+            .is_some_and(|origin| origin.as_bytes() == here.as_bytes());
+        from_here && self.is_visited(headers)
+    }
+}
+
+/// A new secret of 256 bits.
+pub(super) fn random() -> Result<String, getrandom::Error> {
+    let mut random = [0u8; 32];
+    getrandom::fill(&mut random)?;
+    Ok(random.iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
+/// Gives an address that opens the dashboard once.
+async fn open(State(service): State<Service>, headers: HeaderMap) -> Response {
+    if let Err(refusal) = service.admits(&headers) {
+        return refusal;
+    }
+    match service.visits.ticket() {
+        Ok(ticket) => {
+            // Someone is about to come, so the service does not stop now.
+            drop(service.life.take());
+            Json(json!({ "address": format!("http://127.0.0.1:{}/open/{ticket}", service.port) })).into_response()
+        }
+        Err(error) => refuse(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            &Failure::new("trouble", error.to_string()),
+        ),
+    }
+}
+
+async fn enter(State(service): State<Service>, InPath(ticket): InPath<String>, headers: HeaderMap) -> Response {
+    let session = service
+        .is_asked_here(&headers)
+        .then(|| service.visits.enter(&ticket))
+        .flatten();
+    let Some(session) = session else {
+        return shown(StatusCode::FORBIDDEN, &browse::CLOSED);
+    };
+    let cookie = format!("{}={session}; Path=/; HttpOnly; SameSite=Strict", service.cookie());
+    let mut to = (
+        StatusCode::SEE_OTHER,
+        [(header::LOCATION, "/".to_owned()), (header::SET_COOKIE, cookie)],
+    )
+        .into_response();
+    guard(&mut to);
+    to
+}
+
+async fn page(State(service): State<Service>, uri: Uri, headers: HeaderMap) -> Response {
+    if !service.is_visited(&headers) {
+        return shown(StatusCode::FORBIDDEN, &browse::CLOSED);
+    }
+    match browse::file(uri.path()) {
+        Some(file) => shown(StatusCode::OK, file),
+        None => shown(StatusCode::NOT_FOUND, &browse::CLOSED),
+    }
+}
+
+fn shown(status: StatusCode, file: &browse::File) -> Response {
+    let mut shown = (status, [(header::CONTENT_TYPE, file.kind)], file.text).into_response();
+    guard(&mut shown);
+    shown
+}
+
+/// Nothing but the dashboard's own files runs, nothing leaves this machine, and no other page can hold it.
+fn guard(response: &mut Response) {
+    const RULES: &str = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; \
+         base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+    let headers = response.headers_mut();
+    for (name, value) in [
+        (header::CONTENT_SECURITY_POLICY, RULES),
+        (header::X_FRAME_OPTIONS, "DENY"),
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        (header::REFERRER_POLICY, "no-referrer"),
+        (header::CACHE_CONTROL, "no-store"),
+    ] {
+        headers.insert(name, header::HeaderValue::from_static(value));
     }
 }
 
@@ -195,8 +309,10 @@ async fn answer(
     headers: HeaderMap,
     body: Body,
 ) -> Response {
-    if let Err(refusal) = service.admits(&headers) {
-        return refusal;
+    if !service.is_the_dashboard(&headers) {
+        if let Err(refusal) = service.admits(&headers) {
+            return refusal;
+        }
     }
     let length = headers
         .get(header::CONTENT_LENGTH)

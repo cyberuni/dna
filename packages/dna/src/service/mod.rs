@@ -5,6 +5,7 @@ mod door;
 mod engine;
 mod location;
 mod server;
+mod visits;
 
 pub use client::Client;
 pub use door::Door;

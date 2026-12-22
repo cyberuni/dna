@@ -328,6 +328,21 @@ one page of a long list depend on several datums. What would change it: a use wh
 **D59. A moment that is not on one of the timelines asked about refuses the whole question.** Agent. "Chapter 5" means nothing for facts
 outside the story. An answer for only some of the scopes could be taken for the whole.
 
+**D60. A browser gets its own session, and never the key of the store.** Agent. `dna open` asks the service for an address that works once,
+for 5 minutes. The first use gives the browser a cookie that scripts cannot read, and the address is spent. A request from the
+page counts only with that cookie, with the origin of the page, and with the number of this machine as its host. So another web page, or a
+name that leads to this machine, cannot use the session. A session cannot let others in or stop the service. Known limit: another user of
+the machine who lists processes in the moment the browser starts could use the address first. The person then sees that it was used.
+Alternative: put the key in the address. Rejected, because browsers keep addresses in their history.
+
+**D61. `direction` is a type of the starting vocabulary.** Agent. Every reader must be able to tell a direction from an ordinary message
+(R652), also one that knows nothing of the application that posted it. Alternative: let each application name its own type. Rejected for the
+same reason as in D56.
+
+**D62. Posting is a request of its own.** Agent. A message must come after every message the thread holds (R649). A page that reads the
+last place and then captures can be overtaken by another one, so the thread that writes finds the place. Agents get the same request, and
+need not count. A message after one that has no place gets none either, because those come last, in recorded order.
+
 ## Known tensions
 
 - T1. The dna-as-system research recommended a log in git. Its rewrite,

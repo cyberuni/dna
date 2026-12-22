@@ -44,6 +44,16 @@ impl Client {
 
     /// Sends one request. With `wait`, a request for changes waits that long for the next one.
     pub fn ask(&self, request: &Value, wait: Duration) -> Result<Value, Refused> {
+        self.send(&format!("/do?wait={}", wait.as_millis()), request)
+    }
+
+    /// An address that opens the dashboard once, within some minutes.
+    pub fn address(&self) -> Result<String, Refused> {
+        let told = self.send("/open", &json!({}))?;
+        Ok(told["address"].as_str().unwrap_or_default().to_owned())
+    }
+
+    fn send(&self, path: &str, request: &Value) -> Result<Value, Refused> {
         let body = request.to_string();
         if body.len() > LARGEST {
             return Err(as_refused(&Failure::too_large(LARGEST)));
@@ -53,13 +63,9 @@ impl Client {
         while Instant::now() < until {
             let (door, line) = self.connect(left.as_ref(), until)?;
             let is_older = door.is_older();
-            let path = if is_older {
-                "/leave".into()
-            } else {
-                format!("/do?wait={}", wait.as_millis())
-            };
+            let path = if is_older { "/leave" } else { path };
             let body = if is_older { "{}" } else { &body };
-            match send(&door, line, &path, body, until)? {
+            match send(&door, line, path, body, until)? {
                 Heard::Answer(200, told) if !is_older => return Ok(told),
                 // The service of this store is gone or going, or another store got its port. It did nothing.
                 Heard::Answer(200 | 401 | 503, _) => left = Some(door),

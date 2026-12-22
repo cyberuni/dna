@@ -20,6 +20,8 @@ const ACTIONS: &[&str] = &[
     "instances",
     "set-up",
     "capture",
+    "post",
+    "threads",
     "edit",
     "get",
     "state",
@@ -34,12 +36,12 @@ const ACTIONS: &[&str] = &[
 ];
 
 pub fn has_author(action: &str) -> bool {
-    matches!(action, "capture" | "edit" | "erase" | "set-up" | "drop")
+    matches!(action, "capture" | "post" | "edit" | "erase" | "set-up" | "drop")
 }
 
 pub fn place_of_instance(action: &str) -> Place {
     match action {
-        "state" | "members" | "handle" | "connecting" | "steps" => Place::Settings,
+        "state" | "members" | "threads" | "handle" | "connecting" | "steps" => Place::Settings,
         "edit" | "drop" | "get" | "changes" | "recent" => Place::Request,
         _ => Place::None,
     }
@@ -157,6 +159,31 @@ pub fn all() -> Vec<Value> {
                 "why": text("Why it is captured: the identity of what led to it")
             }),
             adds(),
+        ),
+        tool(
+            "dna_post",
+            "Post a message",
+            "Post a message at the end of a thread. A thread is any set, such as a datum you captured for it.",
+            &["thread", "text"],
+            json!({
+                "thread": text("The identity of the thread"),
+                "text": text("What the message says"),
+                "direction": { "type": "boolean", "description": "Say true when agents are to act on it" },
+                "answers": text("The identity of the message it answers"),
+                "claimed_in": text("The story or supposition it belongs to"),
+                "by": by(),
+                "from": text("Where it comes from: an identity"),
+                "why": text("Why it is posted: the identity of what led to it")
+            }),
+            adds(),
+        ),
+        tool(
+            "dna_threads",
+            "List threads",
+            "List the threads, the one with the newest message first.",
+            &[],
+            json!({ "most": { "type": "integer", "minimum": 1, "description": "At most this many. 100 by default" }, "asked": asked() }),
+            reads(),
         ),
         tool(
             "dna_edit",

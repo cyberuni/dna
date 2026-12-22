@@ -65,6 +65,8 @@ vocabulary! {
     NAME = 120, "name";
     TEXT = 121, "text";
 
+    DIRECTION = 130, "direction";
+
     CURRENT = 200, "current";
     EVERY = 201, "every";
     SUM = 202, "sum";

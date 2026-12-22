@@ -1,8 +1,9 @@
 // The client against a real store. Run it after `cargo build`.
 
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -116,7 +117,7 @@ test('it goes on when the service stopped, and nothing is done twice (R540)', as
   assert.deepEqual(said.toSorted((a, b) => a - b), Array.from({ length: 15 }, (_, at) => at))
 })
 
-test('it follows changes from now, each once, also when the service is killed', async () => {
+test('it follows changes from now, each once, also when the service is killed (R547)', async () => {
   const { ask, follow, stop } = opened()
   const { by } = await ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
   const ending = new AbortController()
@@ -129,7 +130,8 @@ test('it follows changes from now, each once, also when the service is killed', 
   })()
   await new Promise((soon) => setTimeout(soon, 500))
   for (let at = 0; at < 6; at++) {
-    if (at === 3) stop()
+    // Killed once before it was given anything, and once after.
+    if (at === 0 || at === 3) stop()
     await ask({ do: 'capture', by, datums: [{ content: at }] })
   }
   await following
@@ -147,4 +149,111 @@ test('a wait can be given up', async () => {
 test('it installs nothing else (R541)', () => {
   const about = JSON.parse(readFileSync(join(here, '../package.json'), 'utf8'))
   assert.deepEqual([about.dependencies, about.peerDependencies, about.optionalDependencies], [undefined, undefined, undefined])
+})
+
+test('a change whose answer is lost is not known, and is not sent again (R508, R509)', async () => {
+  // A stand-in for the service: it answers the program that looks for it, and loses every other answer.
+  let taken = 0
+  const service = createServer((request, answer) => {
+    let body = ''
+    request.on('data', (part) => (body += part))
+    request.on('end', () => {
+      if (JSON.parse(body).do === 'about') return answer.end('{}')
+      taken++
+      request.socket.destroy()
+    })
+  })
+  await new Promise((listening) => service.listen(0, '127.0.0.1', listening))
+  const store = join(folder, 'stand-in.dna')
+  // No process can have this number, and no DNA this version, so nothing takes its place.
+  writeFileSync(`${store}.door`, JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0' }))
+  const { ask } = dna({ store, program })
+  try {
+    for (const request of [
+      { do: 'edit', fact: 'a/1', content: 1, by: 'a/1' },
+      { do: 'set-up', name: 'x', by: 'me', voices: ['me'] },
+      { do: 'erase', datums: ['a/1'], by: 'a/1' },
+      { do: 'drop', by: 'a/1', instance: 'x' },
+      { do: 'capture', by: 'a/1', datums: [] },
+    ]) {
+      taken = 0
+      await assert.rejects(ask(request), { cause: 'result-not-known' }, `R508: ${request.do}`)
+      await new Promise((soon) => setTimeout(soon, 200))
+      assert.equal(taken, 1, `R509: ${request.do}`)
+    }
+  } finally {
+    service.close()
+  }
+})
+
+test('an application is told in time when the service stops taking requests (R549)', async () => {
+  let asked = 0
+  const service = createServer()
+  // It answers the program that looks for it, and takes nothing after that.
+  service.on('checkContinue', (request, answer) => {
+    if (asked++ > 0) return
+    answer.writeContinue()
+    request.resume().on('end', () => answer.end('{}'))
+  })
+  await new Promise((listening) => service.listen(0, '127.0.0.1', listening))
+  const store = join(folder, 'silent.dna')
+  writeFileSync(`${store}.door`, JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0' }))
+  const since = Date.now()
+  try {
+    await assert.rejects(dna({ store, program }).ask({ do: 'about' }), { cause: 'not-reached' })
+    assert.ok(Date.now() - since < 20_000)
+  } finally {
+    service.closeAllConnections()
+    service.close()
+  }
+})
+
+test('a wait that is cut off is not known, and gives every change when sent again (R550)', async () => {
+  const { ask, stop } = opened()
+  const { by, point } = await ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
+  const cut = assert.rejects(ask({ do: 'changes', after: point }, { wait: 30_000 }), { cause: 'result-not-known' })
+  await new Promise((soon) => setTimeout(soon, 500))
+  stop()
+  await cut
+  for (const content of [1, 2]) await ask({ do: 'capture', by, datums: [{ content }] })
+  const { changes } = await ask({ do: 'changes', after: point }, { wait: 30_000 })
+  assert.deepEqual(changes.map((change) => change.datums[0].content), [1, 2])
+})
+
+test('with no store named, every way in uses the own store of the person (R522)', async () => {
+  const [mine, theirs, here, there] = ['mine', 'theirs', 'here', 'there'].map((name) => mkdtempSync(join(folder, `${name}-`)))
+  const own = (home) => join(home, '.local/share/dna/store.dna')
+  const before = { ...process.env }
+  const from = process.cwd()
+  const as = (home) => {
+    delete process.env.DNA_STORE
+    delete process.env.XDG_DATA_HOME
+    Object.assign(process.env, { HOME: home, LOCALAPPDATA: join(home, '.local/share') })
+  }
+  try {
+    as(mine)
+    assert.equal(existsSync(own(mine)), false)
+    process.chdir(here)
+    const { store } = await dna({ program }).ask({ do: 'about' })
+    assert.ok(existsSync(own(mine)), 'it is made on first use')
+    process.chdir(there)
+    const typed = JSON.parse(execFileSync(program, ['about'], { encoding: 'utf8' }))
+    assert.equal(typed.store, store)
+    const call = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'dna_about' } }
+    const agent = spawnSync(program, ['mcp'], { input: `${JSON.stringify(call)}\n`, encoding: 'utf8' })
+    assert.equal(JSON.parse(agent.stdout).result.structuredContent.store, store)
+    as(theirs)
+    assert.notEqual((await dna({ program }).ask({ do: 'about' })).store, store)
+  } finally {
+    process.chdir(from)
+    for (const name of ['HOME', 'LOCALAPPDATA', 'XDG_DATA_HOME', 'DNA_STORE']) {
+      if (before[name] === undefined) delete process.env[name]
+      else process.env[name] = before[name]
+    }
+    for (const home of [mine, theirs]) {
+      try {
+        process.kill(JSON.parse(readFileSync(`${own(home)}.door`, 'utf8')).process)
+      } catch {}
+    }
+  }
 })

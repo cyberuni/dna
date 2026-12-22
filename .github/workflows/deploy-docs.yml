@@ -1,10 +1,7 @@
 name: deploy-docs
+# Manual only while this repository is private: GitHub Pages needs a public repository on the free plan.
+# To publish on every change again, add a push trigger for main on apps/web/**.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'apps/web/**'
-      - '.github/workflows/deploy-docs.yml'
   workflow_dispatch:
 
 permissions:

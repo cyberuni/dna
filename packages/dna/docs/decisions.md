@@ -279,6 +279,9 @@ between stores. The weakness and the alternative are in [design.md](design.md).
 **D45. Asking is a pure function over a small port.** Agent. Adapters find datums and never decide whether one counts. Alternative: write
 the rules as SQL. Rejected because the rules would then exist once for each adapter and could not be checked against a plain scan.
 
+**D46. The documentation site stays local for now.** Owner, 2026-12-22: "keep the page local for now". The repository is private, and
+GitHub Pages needs a public one on the free plan. The deploy workflow now runs only by hand. Run the site with `pnpm web dev`.
+
 ## Known tensions
 
 - T1. The dna-as-system research recommended a log in git. Its rewrite,

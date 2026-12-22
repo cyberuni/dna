@@ -405,6 +405,11 @@ needs, and agreed to the agent's proposal to add this to the plan. The shape is 
 question, and summaries name what they came from. Alternative: forget what is rarely used, as a brain does. Rejected by the agent, because
 what is rarely asked for can still be true and needed.
 
+**D76. Serving cynapse comes first.** Owner, 2026-12-22: "focus on serving the needs of cynapse first". The agent had proposed finding by words next,
+then a test of DNA as memory for agents. Both now come after what cynapse needs. The agent keeps copying a store at the front, because
+it is specified already and a store of messages needs a backup. The steps are in `plan.md`. The owner's idea of looking up phrases in the
+network is recorded there as an idea to test, not as a decision.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

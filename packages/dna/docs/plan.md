@@ -44,6 +44,34 @@ example that reads GitHub exists.
 8. **Proof.** Benchmarks at the expected scale, crash and concurrent-writer tests, a tutorial and
    reference on the docs site.
 
+## Next: what cynapse needs
+
+The owner decided on 2026-12-22 that serving cynapse comes first (D76). In order:
+
+1. **Copying a store.** It is specified already, and cynapse has no way to back up its store either.
+2. **cynapse's goals, tried on DNA.** Go through each goal in the use cases of cynapse's own specification, and do it with DNA as it is. Each gets
+   one of three marks: works, works but is awkward, or missing. Look hardest at what is unread for each reader, waiting for a
+   reply, posting only if nobody has yet, claims that run out, and open questions. Moving cynapse itself is a change to
+   that repository, and is decided there.
+3. **What that shows to be missing,** each with its spec first.
+
+After that, memory for agents (U5): finding things, then a fair test against an agent that searches plain files, with facts that change and
+sources that disagree.
+
+## Idea to test: from words to the network
+
+The owner's idea, 2026-12-22, who is not sure whether it is right. Nothing is decided. Pick keywords or phrases out of
+the text an agent is reading, and look them up in a table that leads into the DNA network.
+
+- **What exists.** A handle is a text that leads to a datum, so the table has a start. What is missing is finding the handles inside a longer
+  text, and phrases that are not handles.
+- **How it could fit the model.** A phrase that leads to a datum is itself an attached datum, with who said so and when. The table is only an
+  index, and can be rebuilt.
+- **What could go wrong.** One phrase means several things. Common words match everywhere. Nobody wrote down the phrase that is used.
+  Unasked-for matches fill an agent's context.
+- **Cheapest test.** Take real cynapse messages, mark by hand which datums each is about, and compare three ways: exact handles and
+  names, SQLite's word search, and phrases proposed by a language model. Count what each finds, and what it finds wrongly.
+
 ## Later: attention and consolidation
 
 Agreed by the owner on 2026-12-22 (D75). Not designed yet, and it gets a spec before any code.

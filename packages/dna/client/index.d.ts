@@ -218,6 +218,7 @@ export type Cause =
   | 'no-text'
   | 'no-voice'
   | 'not-a-fact'
+  | 'not-a-store'
   | 'not-allowed'
   | 'not-an-identity'
   | 'not-an-instance'

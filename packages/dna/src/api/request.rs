@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 #[serde(tag = "do", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Request {
     /// What this store is.
-    About,
-    Instances,
+    About {},
+    Instances {},
     SetUp(SetUp),
     Capture(NewCapture),
     Post(NewPost),
@@ -216,11 +216,33 @@ pub struct Connects {
 }
 
 #[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "kebab-case")]
+#[serde(try_from = "WrittenWay")]
 pub enum AskedWay {
     Role(String),
     Field(String),
     Pair(String, String),
+}
+
+/// A way as it is written, so that a part that is not known is named.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WrittenWay {
+    role: Option<String>,
+    field: Option<String>,
+    pair: Option<(String, String)>,
+}
+
+impl TryFrom<WrittenWay> for AskedWay {
+    type Error = &'static str;
+
+    fn try_from(way: WrittenWay) -> Result<Self, Self::Error> {
+        match (way.role, way.field, way.pair) {
+            (Some(role), None, None) => Ok(AskedWay::Role(role)),
+            (None, Some(field), None) => Ok(AskedWay::Field(field)),
+            (None, None, Some((one, other))) => Ok(AskedWay::Pair(one, other)),
+            _ => Err("each of `ways` has one of `role`, `field` and `pair`"),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]

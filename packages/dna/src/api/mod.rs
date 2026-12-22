@@ -181,12 +181,12 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
     // With an instance, the names are read as facts too.
     let mut used = None;
     let told = match request {
-        Request::About => json!({
+        Request::About {} => json!({
             "store": names.mark(),
             "last": store.last()?.map(|recording| shape::recording(&names, &recording)),
             "runner": crate::capture::runner(store)?.map(|id| names.text(id)),
         }),
-        Request::Instances => {
+        Request::Instances {} => {
             let mut found = vec![];
             for id in instances(store)? {
                 let now = store.last()?.map_or(id, |last| last.id);

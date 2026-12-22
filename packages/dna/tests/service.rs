@@ -281,11 +281,33 @@ fn an_unused_service_stops_and_the_next_command_starts_it() {
 fn what_cannot_be_a_store_is_refused_and_left_alone() {
     let place = Place::new();
     fs::write(place.store(), "this is a letter, not a store").unwrap();
-    assert_eq!(cause(place.dna(&["about"])), "damaged");
+    let refused = place.dna(&["about"]).unwrap_err();
+    assert_eq!(refused["cause"], "not-a-store", "R510");
+    let named = refused["message"]
+        .as_str()
+        .unwrap()
+        .contains(place.store().to_str().unwrap());
+    assert!(named, "R510: {refused}");
     assert_eq!(
         fs::read_to_string(place.store()).unwrap(),
         "this is a letter, not a store"
     );
+    // Another program may keep its own data in the same kind of file, also with a number that DNA uses for its form.
+    for form in [0, 1, 99] {
+        let other = Place::new();
+        let made = rusqlite::Connection::open(other.store()).unwrap();
+        made.execute_batch(&format!(
+            "create table notes (x); insert into notes values (1); pragma user_version = {form}"
+        ))
+        .unwrap();
+        drop(made);
+        let held = fs::read(other.store()).unwrap();
+        assert_eq!(cause(other.dna(&["about"])), "not-a-store", "R510: {form}");
+        assert!(
+            fs::read(other.store()).unwrap() == held,
+            "R510: {form}: it is left as it was"
+        );
+    }
     let nowhere = Place::new();
     let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
     let output = command
@@ -618,7 +640,7 @@ fn a_store_that_others_could_read_is_closed_and_what_is_no_store_is_left() {
     let letter = Place::new();
     fs::write(letter.store(), "a letter").unwrap();
     open(&letter);
-    assert_eq!(cause(letter.dna(&["about"])), "damaged");
+    assert_eq!(cause(letter.dna(&["about"])), "not-a-store");
     assert_eq!(mode(&letter), 0o644);
 }
 
@@ -698,18 +720,78 @@ fn an_agent_that_calls_wrongly_is_told_what_is_wrong() {
 fn an_agent_whose_fixed_author_is_unknown_records_nothing() {
     let place = Place::new();
     let me = place.me();
+    let new = json!({ "do": "set-up", "name": "x", "by": me, "voices": [me], "may_drop": ["text"] });
+    place.dna(&["do", &new.to_string()]).unwrap();
+    let thread = place.dna(&["add", "a thread", "--by", &me]).unwrap()["ids"][0].clone();
+    let fact = json!({ "content": "a", "connects": { "subject": thread, "field": "text" } });
+    let fact = json!({ "do": "capture", "by": me, "datums": [fact] });
+    let fact = place.dna(&["do", &fact.to_string()]).unwrap()["ids"][0].clone();
+    let held = place.dna(&["changes"]).unwrap();
     let nobody = me.replace(me.split('/').nth(1).unwrap(), "99999");
     let mut agent = Agent::new(&place, &["--by", &nobody]);
-    let refused = agent.call("dna_capture", &json!({ "by": me, "datums": [{ "content": "x" }] }));
-    assert_eq!(refused["isError"], true);
-    assert!(
-        refused["structuredContent"]["message"]
-            .as_str()
-            .unwrap()
-            .contains(&nobody),
-        "{refused}"
-    );
-    assert!(!place.texts().contains(&"x".into()));
+    for (tool, arguments) in [
+        ("dna_capture", json!({ "by": me, "datums": [{ "content": "x" }] })),
+        ("dna_post", json!({ "thread": thread, "text": "x" })),
+        (
+            "dna_edit",
+            json!({ "fact": fact, "content": "x", "meaning": "recorded wrongly", "instance": "x" }),
+        ),
+        ("dna_set_up", json!({ "name": "y", "voices": [me] })),
+        ("dna_erase", json!({ "datums": [fact] })),
+        ("dna_drop", json!({ "instance": "x" })),
+    ] {
+        let refused = agent.call(tool, &arguments);
+        assert_eq!(refused["isError"], true, "R529: {tool}");
+        let message = refused["structuredContent"]["message"].as_str().unwrap();
+        assert!(message.contains(&nobody), "R529: {tool}: {message}");
+    }
+    assert_eq!(place.dna(&["changes"]).unwrap(), held, "R529");
+    agent.process.kill().unwrap();
+    agent.process.wait().unwrap();
+}
+
+#[test]
+fn a_part_that_is_not_known_is_named() {
+    let place = Place::new();
+    let me = place.me();
+    let held = place.dna(&["changes"]).unwrap();
+    let ways = |way: Value| json!({ "do": "steps", "from": me, "ways": [way] });
+    for request in [
+        json!({ "do": "zzz" }),
+        json!({ "do": "about", "zzz": 1 }),
+        json!({ "do": "instances", "zzz": 1 }),
+        json!({ "do": "state", "thing": me, "asked": { "zzz": 1 } }),
+        json!({ "do": "members", "set": me, "part": { "zzz": 1 } }),
+        json!({ "do": "connecting", "connects": [{ "to": me, "zzz": 1 }] }),
+        json!({ "do": "capture", "by": me, "datums": [{ "content": "x", "zzz": 1 }] }),
+        json!({ "do": "capture", "by": me, "datums": [{ "content": "x" }], "zzz": 1 }),
+        json!({ "do": "post", "thread": me, "text": "x", "by": me, "zzz": 1 }),
+        json!({ "do": "drop", "by": me, "zzz": 1 }),
+        ways(json!({ "role": "subject", "zzz": 1 })),
+    ] {
+        let refused = place.dna(&["do", &request.to_string()]).unwrap_err();
+        assert_eq!(refused["cause"], "not-understood", "R514: {request}");
+        assert!(
+            refused["message"].as_str().unwrap().contains("zzz"),
+            "R514: {request}: {refused}"
+        );
+    }
+    for way in [json!({}), json!({ "role": "subject", "field": "name" })] {
+        let refused = place.dna(&["do", &ways(way).to_string()]).unwrap_err();
+        assert!(refused["message"].as_str().unwrap().contains("`ways`"), "{refused}");
+    }
+    let mut agent = Agent::new(&place, &[]);
+    for (way, named) in [
+        (json!({ "role": 5 }), "ways[0].role"),
+        (json!({ "zzz": "x" }), "ways[0].zzz"),
+        (json!({ "pair": ["member", 5] }), "ways[0].pair[1]"),
+    ] {
+        let refused = agent.call("dna_steps", &json!({ "from": me, "ways": [way] }));
+        let refused = &refused["structuredContent"];
+        assert_eq!(refused["cause"], "not-understood", "R535");
+        assert!(refused["message"].as_str().unwrap().contains(named), "R535: {refused}");
+    }
+    assert_eq!(place.dna(&["changes"]).unwrap(), held, "R514, R535");
     agent.process.kill().unwrap();
     agent.process.wait().unwrap();
 }

@@ -47,6 +47,8 @@ const DROPPED: i64 = 6;
 pub enum OpenRefusal {
     /// A newer DNA wrote this store.
     Newer,
+    /// Some other file is there.
+    NotAStore,
     Damaged(String),
     Trouble(String),
 }
@@ -67,6 +69,9 @@ impl From<rusqlite::Error> for Refusal {
 
 impl From<rusqlite::Error> for OpenRefusal {
     fn from(error: rusqlite::Error) -> Self {
+        if error.sqlite_error_code() == Some(ErrorCode::NotADatabase) {
+            return OpenRefusal::NotAStore;
+        }
         match Refusal::from(error) {
             Refusal::Damaged(why) => OpenRefusal::Damaged(why),
             other => OpenRefusal::Trouble(format!("{other:?}")),
@@ -90,6 +95,12 @@ impl Sqlite {
                 }
                 form => form?,
             };
+            // SQLite holds the files of many programs. One with no table yet is a store that was not finished.
+            let tables = "select count(*), count(*) filter (where name = 'mark') from sqlite_schema";
+            let (tables, marked): (i64, i64) = file.query_row(tables, [], |row| Ok((row.get(0)?, row.get(1)?)))?;
+            if marked == 0 && (tables > 0 || form != 0) {
+                return Err(OpenRefusal::NotAStore);
+            }
             if form > FORM {
                 return Err(OpenRefusal::Newer);
             }

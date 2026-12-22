@@ -43,16 +43,17 @@ pub struct Engine {
     pub erasing: Arc<AtomicBool>,
 }
 
-impl From<OpenRefusal> for Failure {
-    fn from(refusal: OpenRefusal) -> Self {
-        match refusal {
-            OpenRefusal::Newer => Failure::new(
-                "newer-store",
-                "a newer DNA wrote this store, and this one cannot read it",
-            ),
-            OpenRefusal::Damaged(why) => Failure::new("damaged", format!("the store is damaged: {why}")),
-            OpenRefusal::Trouble(why) => Failure::new("trouble", format!("the store cannot be opened: {why}")),
-        }
+/// Says why the store at this place was not opened.
+fn not_opened(store: &Path, refusal: OpenRefusal) -> Failure {
+    let store = store.display();
+    match refusal {
+        OpenRefusal::Newer => Failure::new(
+            "newer-store",
+            format!("a newer DNA wrote the store at {store}, and this one cannot read it"),
+        ),
+        OpenRefusal::NotAStore => Failure::new("not-a-store", format!("the file at {store} is not a store of DNA")),
+        OpenRefusal::Damaged(why) => Failure::new("damaged", format!("the store at {store} is damaged: {why}")),
+        OpenRefusal::Trouble(why) => Failure::new("trouble", format!("the store at {store} cannot be opened: {why}")),
     }
 }
 
@@ -61,7 +62,8 @@ impl Engine {
         let (writes, to_write) = mpsc::channel();
         let (reads, to_read) = mpsc::channel();
         let (count, written) = watch::channel(0);
-        let mut writer = Sqlite::open(store)?;
+        let open = || Sqlite::open(store).map_err(|refusal| not_opened(store, refusal));
+        let mut writer = open()?;
         let erasing = Arc::new(AtomicBool::new(true));
         let pending = erasing.clone();
         thread::spawn(move || write(&mut writer, &to_write, &count, &pending));
@@ -70,7 +72,7 @@ impl Engine {
         thread::spawn(move || read_ahead(&place));
         let to_read = Arc::new(Mutex::new(to_read));
         for _ in 0..READERS {
-            let (reader, to_read) = (Sqlite::open(store)?, to_read.clone());
+            let (reader, to_read) = (open()?, to_read.clone());
             thread::spawn(move || read(&reader, &to_read));
         }
         Ok(Engine {

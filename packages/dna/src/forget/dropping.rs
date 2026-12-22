@@ -38,6 +38,9 @@ pub fn plan_drop<N: Network + ?Sized>(
 ) -> Result<(Dropped, Option<Written>), DropRefusal> {
     let instance = instance.ok_or(Refusal::NoInstance)?;
     let reader = Reader::new(network, &Settings::of(instance, now))?;
+    if network.find(by)?.is_none() {
+        return Err(Refusal::NotHeld(by).into());
+    }
     if runner(network)? != Some(by) {
         return Err(DropRefusal::NotTheRunner);
     }

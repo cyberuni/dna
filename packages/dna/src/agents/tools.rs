@@ -261,7 +261,15 @@ pub fn all() -> Vec<Value> {
                     "type": "array",
                     "minItems": 1,
                     "description": "Ways to go: {\"role\": R} to what a datum connects as R, {\"field\": F} to the value of F, {\"pair\": [A, B]} from A to B through a datum that connects both, such as [\"member\", \"set\"]",
-                    "items": { "type": "object" }
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                            "role": { "type": "string" },
+                            "field": { "type": "string" },
+                            "pair": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 2 }
+                        }
+                    }
                 },
                 "steps": { "type": "integer", "minimum": 1, "description": "At most this many steps" },
                 "most": { "type": "integer", "minimum": 1, "description": "At most this many datums" },

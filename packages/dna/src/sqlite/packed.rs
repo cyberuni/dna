@@ -28,7 +28,9 @@ pub fn unpack(packed: &[u8]) -> Option<Vec<Link>> {
     let whole = shift == 0 && numbers.len() % 2 == 0;
     whole.then(|| {
         numbers
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|pair| Link {
                 role: pair[0],
                 to: pair[1],

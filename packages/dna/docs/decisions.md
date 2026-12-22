@@ -1,0 +1,119 @@
+# DNA decision log
+
+Why DNA is the way it is. Each entry says who decided, why, what else was considered, and what
+would change it. Labels are local to this file and never reused. **Owner** means the owner said
+it. **Agent** means Claude chose it under the owner's 2026-12-22 request to research and create
+DNA; the owner may overturn any of these.
+
+## What DNA is
+
+**D1. Everything is a datum, and anything can be attached to a datum by attaching another.**
+Owner, 2026-12-22; wording by the agent.
+Why: the owner named it the essence of DNA. Metadata, connections, time, type and corrections
+all follow from it.
+Alternatives: two clocks as the core (they turn out to be two kinds of attached information);
+record plus query as the core (true, but it follows from this).
+
+**D2. Reading is separate from capturing. State is a query.** Owner, 2026-12-22.
+Why: the same record can answer "now", "at chapter 10" and "as we believed last week".
+Limit: a query cannot recover a difference that was not captured. A birthday and a typo fix both
+take an age from 30 to 31, so an event and a correction must differ at capture.
+
+**D3. The smallest thing captured is a datum such as "Ann's age is 31", not a whole object.** Agent.
+Why: two edits to different fields never collide, and each fact can carry its own source and time.
+Alternative: a whole value per change, as `spec.md` says today. Simpler to store, but a change to
+one field then rewrites all of them.
+Would change it: fact-per-field reads proving too slow at the expected scale.
+
+**D4. A plain field is an attached datum in the model, and a store may keep it inline.** Agent.
+Why: the model keeps one kind of thing, and storage stays cheap.
+Alternative: fields as content inside the datum. Rejected because it brings back two kinds of
+information, which is close to O28, which the owner rejected.
+Risk: inline and attached forms must give the same answers. Tests must hold this.
+
+**D5. A datum's connections are fixed when it is created.** Agent.
+Why: "never changes" then has no exception. A father learned later is a new datum attached to the birth.
+Alternative: let events gain participants. Easier to read, but it makes connections mutable.
+Would change it: gathering later additions making everyday queries slow or hard to write.
+
+**D6. A role name is itself a datum.** Agent.
+Why: it can then be described, translated, and matched to another store's name for the same role.
+Alternative: plain text names. Simpler, but two spellings of a role can never be related.
+
+**D7. Identity is minted, or is the native ID of the owning store. It is never a hash of content.**
+Agent, from `spec.md` "Identity".
+Why: two equal statements by two people must stay two datums.
+Alternative: identity by content, as OpenCog does. It removes duplicates for free but merges
+things that only look the same.
+
+**D8. Two stores: a meta-store for datums that live elsewhere, and a native store for datums with
+no other home.** Owner, 2026-12-19.
+Example from the owner: cynapse keeps its agents' messages in the native store, and the command
+center shows them as threads.
+
+## The product
+
+**D9. One package, `packages/dna`.** Owner, 2026-12-19. The CLI, service and agent endpoint are
+ways into it. The owner's list of ways in was hedged ("I'm imagining"), so it can still change.
+Alternatives: a separate `store` package, or a package per way in.
+
+**D10. Writing back to GitHub, Asana and Linear is in scope.** Owner, tentative ("I think that is
+feasible"), 2026-12-19. This replaced an earlier non-goal. It comes after reading works, because
+a wrong write lands in someone's real tracker.
+
+**D11. Five uses are the acceptance tests:** agents talking, writing fiction, work across tools,
+what went stale, and memory. Agent.
+Why: they come from the owner's own consumers and the original purpose of DNA. Fiction is included
+because it tests time and scope hardest.
+
+## How the work is done
+
+**D12. Research, then model, then requirements, then build.** Owner agreed to the order on
+2026-12-17. The agent put the model before the requirements on 2026-12-22, because the model
+changes what the store must hold. The sdd requirements draft is paused with its questions open.
+
+**D13. Every candidate database is scored on the same 16 requirements.** Agent.
+Why: separate reports would otherwise not compare.
+Weakness: the scale in the brief (10 million datums, 50 ms reads) is the agent's estimate, not the owner's.
+
+**D14. HyperGraphDB, AtomSpace and about 20 databases are studied in parallel.** The owner named the
+first two; the agent added the rest so that "build our own" is compared with real options.
+The agent read "OpenClock" as OpenCog.
+
+**D15. TypeDB is not being researched yet.** The harness's automated check refused to start that
+run, labelled "Undermining Oversight", with no detail. The agent did not work around it. It waits for the
+owner's yes. Until then, conclusions about reuse are incomplete, because TypeDB is the closest
+living database with named roles.
+
+**D16. Work is committed on the local branch `feat/dna-store` and not pushed.** Agent.
+Why: the owner's standing rule is to push only when told, and "update issues" does not cover it.
+
+**D17. The parent issue has no `epic` label.** Agent. The repository has no such label, and the
+filing skill allows creating one only on an explicit yes.
+
+**D18. Screaming architecture outside, clean architecture inside, built with SDD v2.** Owner,
+2026-12-22; the shape is the agent's, taken from cyber-asana's `AGENTS.md`.
+Folders are named for what DNA does, never for a layer:
+
+- **Capability folders**, such as `datums/`, `queries/`, `sets/`, `staleness/`, `changes/`, `erasure/` and
+  `sources/` (GitHub, Asana, Linear). Names are provisional until the model settles. Each holds its use
+  cases, the port it needs from storage, and its own CLI and MCP bindings.
+- **The model at the center** knows nothing about storage, files, the network or MCP.
+- **The database is an adapter behind a port.** An in-memory adapter and the real one pass the same
+  acceptance tests, so the engine can be replaced. This also lowers the risk in D14 and D15.
+- **One composition root** wires them, and a test fails on a forbidden import.
+- **The dashboard and the examples use only the public interface.**
+
+Each capability gets its own design spec under `packages/dna/.agents/spec/`, and no code is built
+before its spec is ready.
+Alternative: folders by layer (`domain/`, `infrastructure/`). Rejected because it hides what DNA does.
+Risk: a port that is too generic hides what the engine is good at. Ports are named for questions DNA
+asks, such as "what is attached to this datum in this role", not for tables.
+
+## Known tensions
+
+- T1. The dna-as-system research recommended a log in git. Its rewrite,
+  [dna#9](https://github.com/cyberuni/dna/pull/9), withdraws that for content, because git cannot
+  erase. The engine choice should follow the rewrite.
+- T2. `spec.md` still describes the older model. Until stage 2 rewrites it, the shared brief in
+  `.research/dna-store-fit/brief.md` is ahead of it.

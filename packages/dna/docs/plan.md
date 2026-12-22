@@ -1,0 +1,50 @@
+# Building DNA: the plan
+
+The goal is a working DNA that people and agents use every day, and that other applications
+are built on. The model being built is in
+[the shared brief](../../../.research/dna-store-fit/brief.md).
+
+## Who it must be useful to
+
+DNA succeeds if these work well, so each is also an acceptance test.
+
+- U1 **Agents talking (cynapse).** Agents post to a thread. The owner watches ongoing threads,
+  posts messages and gives directions. This is the first real application.
+- U2 **Writing fiction.** The use DNA was invented for. Characters, relationships and events, and
+  "who is Ann at chapter 10?" It tests world time, author corrections and scope best.
+- U3 **Work across tools (project-tracker).** A GitHub issue, an Asana task and a Linear ticket
+  about one piece of work, related and found from any side.
+- U4 **What went stale (cyber-truss, cyber-sdd).** A source changes, and DNA names what was
+  derived from it.
+- U5 **Memory for agents and people.** Record a fact, who said it and why, then ask what is
+  believed now, what was believed last week, and what disagrees.
+
+## Stages
+
+Each stage ends with something that can be checked.
+
+1. **Research.** HyperGraphDB, AtomSpace, and the databases DNA could sit on, all scored
+   against S1 to S16. TypeDB is waiting on the owner's permission. Done when each has a verdict and
+   the engine is chosen on evidence.
+2. **Model.** Rewrite `spec.md` around "everything is a datum, and anything can be attached to
+   a datum by attaching another". Work U1 to U5 through it by hand first. Done when all five can be
+   written down with no special case.
+3. **Requirements.** Finish the sdd spec in `packages/dna/.agents/spec/`, judged and ready.
+4. **Core.** Built as decision D18 says: capability folders, with the engine behind a port. Datums, connections, queries, as of, sets, staleness, change feed, erasure. Done
+   when property tests hold the model's laws and U1 to U5 pass as tests.
+5. **Ways in.** A library, a CLI, a local service, and an MCP endpoint for agents.
+6. **Dashboard.** Browse any datum and everything attached to it, move through time, watch the
+   change feed, and read and post to threads.
+7. **Applications.** A cynapse thread view and a small fiction example, both on public
+   interfaces only. The GitHub connection follows.
+8. **Proof.** Benchmarks at the expected scale, crash and concurrent-writer tests, a tutorial and
+   reference on the docs site.
+
+## Laws the tests must hold
+
+- A datum never changes after it is written, except by erasure, which leaves a record.
+- The same query over the same record gives the same answer.
+- Attaching to a datum never changes that datum.
+- Any datum can be attached to, including connections, types, roles and recordings.
+- Rebuilding every index and stored answer from the record gives the same results.
+- An answer as of a past point does not change when later datums arrive, unless content was erased.

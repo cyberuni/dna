@@ -200,10 +200,41 @@ needs Rust. The file can be read from either language, so a later move would rep
 Alternative: Rust. It ships as one file without Node, starts in about 1 ms against 29 ms, and loaded data 1.7 times faster.
 Would change it: the owner needing DNA to run where Node is not installed.
 
+**D35. The specification was tested by a reader who built it from the text alone, and 19 findings were fixed.**
+Agent. The changes that matter:
+
+- A fact's scope and time are connections of the fact itself, not datums attached to it. This is simpler and closes
+  the gap D20 worried about. It narrows "nothing attached is special" to "nothing connected is special".
+- A correction can be corrected, and may name only earlier datums, so the chain always ends.
+- A later fact by someone else ends an earlier one only when it says it follows it. Otherwise the two disagree.
+  Alternative: the later one always wins. Rejected because it hides disagreements.
+- When a cause is withdrawn, its effects are marked in doubt. Alternative: withdraw them too. Rejected because DNA cannot know
+  that the effect was false. The owner's vision says every datum tied to a changed point "has to change"; this only flags them.
+- A schema names the first voices, and only a voice that counts can add another.
+
+**D36. Two of the owner's earlier decisions are restated and need the owner's confirmation.**
+
+- Before: a datum is an identity with a series of values. Now: each value is a datum of its own, attached to the
+  thing. The thing still keeps its identity through corrections, which was the point of the decision.
+- Before: a value may be overwritten until something depends on it. Now: drafts are not captured, and a captured
+  fact that was replaced may be dropped when nothing depends on it. The effect for a person typing is the same.
+- "Latest" as a movable reference is kept: it is the answer with every setting at its default.
+
+**D37. Six rules were settled in a second review, before building.** Agent.
+
+- A new fact names what it replaces, so withdrawing it restores the earlier value. Alternative: a separate correction datum.
+  Rejected because undoing an edit could leave the field empty.
+- "Current" returns everything that still holds, never just the newest, so disagreements show.
+- A scope names its own timeline.
+- A merge or a later fact counts only when its author does.
+- The store assigns author time, always increasing. Otherwise a back-dated recording would change past answers.
+- A replacement takes over the place of what it replaced, including what followed it.
+
+Not reviewed a third time. The core's tests check these rules directly.
+
 ## Known tensions
 
 - T1. The dna-as-system research recommended a log in git. Its rewrite,
   [dna#9](https://github.com/cyberuni/dna/pull/9), withdraws that for content, because git cannot
   erase. The engine choice should follow the rewrite.
-- T2. `spec.md` still describes the older model. Until stage 2 rewrites it, the shared brief in
-  `.research/dna-store-fit/brief.md` is ahead of it.
+- T2. The pages on the documentation site still describe the older model. The proof stage rewrites them.

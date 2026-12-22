@@ -72,7 +72,7 @@ The goals:
   <!-- ail sdd.from: dna-spec -->
 - **N15** (assumed) Keeping files, such as images, as content.
   <!-- ail -->
-- **N16** (assumed) Backing up a store, and removing erased content from copies DNA did not make, such as disk snapshots.
+- **N16** (assumed) Removing erased content from copies (K35), and from copies DNA did not make, such as disk snapshots. An erasure names the copies that the store asked has a record of (forget#R430), and the person erases there.
   <!-- ail sdd.from: store-fit -->
 - **N17** (directed) Keeping drafts. What is typed is not in DNA until it is captured, and an application chooses that moment.
   <!-- ail sdd.decided-by: decisions#D36 -->
@@ -86,6 +86,10 @@ The goals:
   <!-- ail -->
 - **N22** (assumed) Listing in a schema which types, fields, and roles the instance uses. The specification has it, and it comes as a later capability. Until then a schema holds what UC2 names, a field in it only by its rule, its edits, or its dropping, and anything else can be captured without being listed (R17).
   <!-- ail sdd.from: dna-spec -->
+- **N23** (assumed) Making a copy (K35) through the endpoint for agents or the dashboard, making copies that nobody asked for, and bringing what was captured in a copy back into the store it was made from.
+  <!-- ail sdd.decided-by: decisions#{D70, D72} -->
+- **N24** (assumed) Keeping identities apart when someone duplicates by hand the files of a store, or of a copy to which a request was already sent. Making a copy (K35) is the way that keeps them apart.
+  <!-- ail sdd.decided-by: decisions#D70 -->
 
 ## Key terms
 
@@ -101,7 +105,7 @@ The goals:
   <!-- ail sdd.from: 90048fd -->
 - **K6** (induced) Version stamp: the version of the original that an observation names, so DNA can report the observation fresh, stale, or unknown.
   <!-- ail sdd.from: 90048fd -->
-- **K7** (induced) Change feed: every capture, erasure, and drop in the order DNA recorded them, which an application reads from a point it names.
+- **K7** (induced) Change feed: every capture, erasure, and drop in the order DNA recorded them, which an application reads from a point it names. The record that DNA makes of a copy (K35), and the withdrawal of that record, are captures too.
   <!-- ail sdd.from: 90048fd -->
 - **K9** (directed) Meta-store: the store that holds identity, aliases, relations, and version-stamped cached content for external datums. The specification calls relations connections, and this cached content observations.
   <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
@@ -155,6 +159,8 @@ The goals:
   <!-- ail sdd.from: dna-spec -->
 - **K34** (assumed) Attached handle: a handle is attached to a datum while a counted, uncorrected alias connects the two and holds at the chosen world time, read on the timeline of dates. The scope that the alias names does not matter.
   <!-- ail sdd.from: dna-spec -->
+- **K35** (assumed) Copy: a file that DNA made from a store when an actor asked for it, with everything that was recorded in the store up to the record of that copy, and nothing later. It is a store itself. A copy is finished at the moment it is at its place, which happens in one step. Until then DNA controls the file it writes for it. From then on, or while the disk with an unfinished one cannot be reached, it is not a file that DNA controls for the store it was made from.
+  <!-- ail sdd.decided-by: decisions#{D70, D71} -->
 
 ## Actors and goals
 
@@ -223,6 +229,8 @@ The goals:
   <!-- ail sdd.from: dna-spec -->
 - **A9.4** (assumed) Keep other users of the machine, other machines, and web pages out of the store.
   <!-- ail sdd.decided-by: decisions#D32 -->
+- **A9.5** (assumed) Have what the store held after its files are lost or damaged, or after a mistake.
+  <!-- ail sdd.decided-by: decisions#D70 -->
 
 - **A10.1** (induced) Keep characters, relationships, and events for many stories, and ask who a character is at a point in one of them.
   <!-- ail sdd.from: plan; sdd.decided-by: decisions#D11 -->
@@ -248,6 +256,7 @@ The goals:
 | [forget](forget/README.md) | What must go leaves DNA without a silent gap. | UC13, UC14 |
 | [reach](reach/README.md) | The programs and people of one user, and only they, reach a store that nobody has to look after. | UC17 to UC22 |
 | [browse](browse/README.md) | People work with what a store holds without writing requests. | UC23 to UC28 |
+| [copy](copy/README.md) | What a store holds outlives its files, in a copy that is itself a store. | UC29, UC30 |
 
 Later work, with no criteria here. Each becomes a child spec of its own before it is built.
 
@@ -401,7 +410,7 @@ Each question asks the owner to confirm a choice the specs already make.
 - Q19: When a cause is corrected, are its effects only marked in doubt (R224, D35)? The vision says every datum tied to the changed point has to change. It is assumed.
 - Q20: Is the author that set up the first instance the one who runs the store, and so may erase anything in it (R20, R409)? It is assumed.
 - Q21: Are replaced facts dropped only when the runner asks, and never by DNA itself (R427, R429)? It is assumed.
-- Q22: Are finding by words, files as content, and backups rightly left out (N14, N15, N16)? It is assumed.
+- Q22: Are finding by words and files as content rightly left out (N14, N15)? It is assumed.
 - Q23: Is an edit refused when neither the actor nor the schema says whether something happened or was recorded wrongly (R128)? It is assumed.
 - Q25: Are cynapse, cyber-truss, project-tracker, cyberfleet, and the command center the applications the owner named for DNA (A1 to A5)? The record holds a summary of the owner's words and not the words. It is assumed.
 - Q26: Are `reach` and `browse` splits by capability, as N2 and N7 ask? `reach` covers the service, the command line, the endpoint for agents, and the client for TypeScript in one spec, by what an actor wants from them, and `browse` covers the dashboard. It is assumed.
@@ -411,6 +420,7 @@ Each question asks the owner to confirm a choice the specs already make.
 - Q30: Is a thread any set that keeps gaining members (R642), and is a direction a message with a type (K31, R652)? cynapse still decides for its own threads. It is assumed.
 - Q40: Is Linux enough for now (R22)? The program is written for macOS and Windows too, and nothing has run there. It is assumed.
 - Q41: Is it enough that DNA promises to notice a store cut to half its length (R9), and no other damage? Damage inside a file that can still be read, and the loss of the newest captures when a part of the store is deleted or not copied, may go unnoticed. It is assumed.
+- Q42: Is it enough that an erasure names the copies that may still hold the content, and leaves erasing there to the person (N16, forget#R430)? It is assumed.
 
 ## References
 

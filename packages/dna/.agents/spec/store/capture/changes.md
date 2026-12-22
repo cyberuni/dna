@@ -130,6 +130,8 @@ The specification does not say. A connection that leads nowhere could never be r
 
 Otherwise anyone could attach a second recording to a datum of someone else, and so change its author or its time in every answer. The specification does not say this.
 
+First judge round, 2026-12-22. Updated through the command: text.
+
 ## R118
 
 All or none.
@@ -145,6 +147,8 @@ The specification: a correction may name only datums from an earlier capture.
 ## R121
 
 Anyone may attach to these datums. If a correction of one counted, it would undo what only DNA may write.
+
+First judge round, 2026-12-22. Updated through the command: text.
 
 ## R122
 

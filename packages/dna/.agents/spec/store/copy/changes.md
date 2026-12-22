@@ -1,0 +1,199 @@
+# Changes
+
+The record of the statements of `README.md`.
+
+## Section: Copy
+
+Agent wording of the outcome, from D70.
+
+## UC29
+
+Written for the capability of copying a store, D70 to D72.
+
+## UC30
+
+Written for the capability of copying a store, D70 to D72.
+
+## UC29.1
+
+Written for the capability of copying a store, D70 to D72.
+
+## UC29.2
+
+Written for the capability of copying a store, D70 to D72.
+
+## UC29.3
+
+Written for the capability of copying a store, D70 to D72.
+
+## UC29.4
+
+Written for the capability of copying a store, D70 to D72.
+
+## UC29.5
+
+Written for the capability of copying a store, D70 to D72.
+
+## UC30.1
+
+Written for the capability of copying a store, D70 to D72.
+
+## UC30.2
+
+Written for the capability of copying a store, D70 to D72.
+
+## UC30.3
+
+Written for the capability of copying a store, D70 to D72.
+
+## R700
+
+Written for the capability of copying a store, D70 to D72.
+
+Renumbered through the command from R1 to R700.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+## R701
+
+Written for the capability of copying a store, D70 to D72.
+
+## R702
+
+Written for the capability of copying a store, D70 to D72.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+## R703
+
+Written for the capability of copying a store, D70 to D72.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+Second judge round, 2026-12-22. Updated through the command: text.
+
+## R704
+
+Written for the capability of copying a store, D70 to D72.
+
+Second judge round, 2026-12-22. Updated through the command: text.
+
+## R705
+
+Written for the capability of copying a store, D70 to D72.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+Second judge round, 2026-12-22. Updated through the command: text.
+
+## R706
+
+Written for the capability of copying a store, D70 to D72.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+## R707
+
+Written for the capability of copying a store, D70 to D72.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+## R708
+
+Written for the capability of copying a store, D70 to D72.
+
+## R709
+
+Written for the capability of copying a store, D70 to D72.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+Second judge round, 2026-12-22. Updated through the command: text.
+
+## R710
+
+Written for the capability of copying a store, D70 to D72.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+## R711
+
+Written for the capability of copying a store, D70 to D72.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+Second judge round, 2026-12-22. Updated through the command: text.
+
+Second judge round, 2026-12-22: the author of the withdrawal. Updated through the command: text.
+
+## R712
+
+Written for the capability of copying a store, D70 to D72.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+Second judge round, 2026-12-22. Updated through the command: text.
+
+## R713
+
+Written for the capability of copying a store, D70 to D72.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+Second judge round, 2026-12-22. Updated through the command: text.
+
+## R714
+
+Written for the capability of copying a store, D70 to D72.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+## R715
+
+Written for the capability of copying a store, D70 to D72.
+
+## R716
+
+Written for the capability of copying a store, D70 to D72.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+## R717
+
+Written for the capability of copying a store, D70 to D72.
+
+## R718
+
+Written for the capability of copying a store, D70 to D72.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+## R719
+
+Written for the capability of copying a store, D70 to D72.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+## R720
+
+Written for the capability of copying a store, D70 to D72.
+
+## R721
+
+Written for the capability of copying a store, D70 to D72.
+
+## R722
+
+Written for the capability of copying a store, D70 to D72.
+
+## UC30.4
+
+Written for the capability of copying a store, D70 to D72.
+
+## R723
+
+Written for the capability of copying a store, D70 to D72.
+
+## R724
+
+Written for the capability of copying a store, D70 to D72.

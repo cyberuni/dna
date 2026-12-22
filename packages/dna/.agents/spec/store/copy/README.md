@@ -1,0 +1,140 @@
+---
+imports:
+  dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
+  store: ../README.md
+sources:
+  decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
+metadata:
+  ail: "1.0"
+---
+
+# Copy
+
+(assumed) What a store holds outlives its files, in a copy that is itself a store.
+  <!-- ail -->
+
+The terms, actors, and non-goals of the parent design spec, [DNA store](../README.md), hold here.
+
+## Use cases
+
+### **UC29** (assumed) — Make a copy of a store (A9.5)
+<!-- ail sdd.decided-by: decisions#D70; sdd.serves: store#A9.5 -->
+
+- **Trigger:** the person who runs a store wants to keep what it holds safe, such as on another disk, or before a risky change.
+- **Entry node:** `C` for the request, and `M` once the copy is begun.
+- **Entry points:** the command line (primary); the local service.
+- **Inputs:** the store; the place for the copy; who asks; and, when known, why.
+- **Success:** a copy (K35) is at that place, and the store went on being used meanwhile.
+- **Extensions:**
+  - **UC29.1** (assumed) Something is at the place already: refused (E701).
+    <!-- ail -->
+  - **UC29.2** (assumed) A store cannot be kept at the place: refused (E702).
+    <!-- ail sdd.from: store#UC1.3 -->
+  - **UC29.3** (assumed) The request names no author, or one that the store does not hold: refused (E703).
+    <!-- ail -->
+  - **UC29.4** (assumed) The copy cannot be finished, such as when the disk is full: the actor is told why, and nothing is at the place (E705).
+    <!-- ail -->
+  - **UC29.5** (assumed) DNA stops before the copy is finished: nothing is at the place, and nobody has to clear up (E706).
+    <!-- ail -->
+
+### **UC30** (assumed) — Go on from a copy (A9.5)
+<!-- ail sdd.decided-by: decisions#D70; sdd.serves: store#A9.5 -->
+
+- **Trigger:** the store is lost, damaged, or holds a mistake, or the person wants to try something without touching the store.
+- **Entry node:** `G`
+- **Entry points:** every way into DNA that takes the location of a store: the local service (primary); the command line; the endpoint for agents.
+- **Inputs:** the location of the copy, and any request to a store.
+- **Success:** the copy answers with everything the store held when the copy was made, and takes captures, with nothing to convert or to bring back first.
+- **Extensions:**
+  - **UC30.1** (assumed) The copy and the store are both captured to: each keeps its own, and no identity stands for two datums (E708).
+    <!-- ail -->
+  - **UC30.2** (assumed) A request to one names a datum or a point that only the other recorded: refused (E709).
+    <!-- ail -->
+  - **UC30.3** (assumed) What both hold is erased in one: the other keeps it until it is erased there too (E710).
+    <!-- ail -->
+  - **UC30.4** (assumed) The copy is put where a lost or damaged store was, and files of that store are left beside it: they are never mixed (E707, E712).
+    <!-- ail -->
+
+## Decision graph
+
+```mermaid
+flowchart TD
+  C([A request to copy a store])
+  C -->|E700: none of the other three| c1[The copy is recorded, and begun]
+  C -->|E701: something is at the place, or a copy is being made there| c2[Refused, naming it, and what is there unchanged]
+  C -->|E702: a store cannot be kept at the place| c3[Refused, naming it]
+  C -->|E703: no author, or one the store does not hold| c4[Refused, naming what is missing]
+  M([A copy that is begun])
+  M -->|E704: it is finished| m1[The copy is at the place, and the actor, when still there, is told so]
+  M -->|E705: it cannot be finished| m2[No copy is at the place, and the actor is told why]
+  M -->|E706: DNA stops before it is finished| m3[No copy is at the place, and DNA cleans up when it next runs]
+  G([A request to a copy, or to a store that was copied])
+  G -->|E707: it asks about, or follows, what was recorded before the copy was made| g1[Both answer alike]
+  G -->|E711: it asks about, or follows, anything later| g5[Answered from what that one holds]
+  G -->|E708: it captures, and names only what is held there| g2[Kept there, under an identity that no other copy gives]
+  G -->|E709: it names a datum or a point that only the other one recorded| g3[Refused]
+  G -->|E710: it erases what both hold| g4[Erased there, and the other one keeps it]
+  G -->|E712: what is left of an earlier store there, its files or its service, keeps the copy from being read safely| g6[Refused, naming it]
+```
+
+## Criteria
+
+### UC29
+
+- **R700** (assumed) A copy holds every change (R3 of the parent) recorded in the store up to and with the record of the copy, each with the identities, content, connections, and recording it has in the store, and nothing recorded later. So it holds every change that was confirmed before the copy was asked for (E704).
+  <!-- ail sdd.from: UC29; sdd.decided-by: decisions#D70 -->
+- **R701** (assumed) When DNA says that a copy is made, the copy is safe on the disk: it is whole after the machine loses power at that moment (E704).
+  <!-- ail sdd.from: UC29; sdd.decided-by: decisions#D70 -->
+- **R702** (assumed) A copy is one file. Moved or renamed by itself before the first request to it, it still holds all that R700 names (E704).
+  <!-- ail sdd.from: UC29; sdd.decided-by: decisions#D70 -->
+- **R703** (assumed) On the reference machine (K13) at the expected scale (K12), in a store of facts whose content is at most 100 characters, and with one capture of one datum and one question for the state of a thing with 100 facts sent every 100 milliseconds, a copy to a place on the same disk as the store is finished within 60 seconds, and each of those requests is answered within 1 second (E704).
+  <!-- ail sdd.from: UC29; sdd.decided-by: decisions#D70 -->
+- **R704** (assumed) No other user of the machine, apart from its administrator, can read or write a copy or what DNA has written of it, also while it is being written (E704).
+  <!-- ail sdd.from: UC29, store#A9.4; sdd.decided-by: decisions#D70 -->
+- **R705** (assumed) A request to copy to a place where a file or a folder is, or for which a copy is being made, or beside which files are left that DNA would read as part of a store at that place, is refused, naming the place and what is there, which stays as it was. Of several requests for the same free place at the same moment, exactly one is not refused for this (E701).
+  <!-- ail sdd.from: UC29; sdd.decided-by: decisions#D70 -->
+- **R706** (assumed) A request to copy is refused, naming the place, and no file is left there, when the parent refuses a store at the place (R7, R8 of the parent), when its folder does not exist, when a file there cannot be kept from other users of the machine, as on many removable disks, or when the local service is given a place that is no full path (E702).
+  <!-- ail sdd.from: UC29, store#{R7, R8}; sdd.decided-by: decisions#D72 -->
+- **R707** (assumed) A request to copy that names no author, or one the store does not hold, is refused, naming what is missing, and nothing is written. When several causes to refuse hold, this one is given first, then that of E702, then that of E701 (E703).
+  <!-- ail sdd.from: UC29; sdd.decided-by: decisions#D71 -->
+- **R708** (assumed) A place given to the command line without its full path is taken from the folder in which the command was given (E700).
+  <!-- ail sdd.from: UC29; sdd.decided-by: decisions#D70 -->
+- **R709** (assumed) Each copy that is begun is recorded in the store as a datum, before any content is written to the copy: who asked, when, the place, and why when the actor said so. The record is a capture by the one who asked, and is in the change feed as any other (E700).
+  <!-- ail sdd.from: UC29, dna-spec; sdd.decided-by: decisions#D71 -->
+- **R710** (assumed) A copy that is begun goes on when the actor who asked for it is gone, and its record stays (E704).
+  <!-- ail sdd.from: UC29; sdd.decided-by: decisions#D71 -->
+- **R711** (assumed) When a copy cannot be finished, the actor is told the cause, no copy is at the place, and DNA removes what it wrote of the copy and withdraws the record of it, as a capture by the one who asked for the copy. Where the disk of the place cannot be reached, or it or the store cannot be written then, DNA does both by the time it answers the first request to the store that is sent after they can be written again, and until then the record stays (E705).
+  <!-- ail sdd.from: UC29; sdd.decided-by: decisions#{D70, D71} -->
+- **R712** (assumed) When DNA stops before a copy is finished, no copy is at the place, and DNA cleans up as R711 says when it next answers a request to the store. When it stops after the copy is finished, the copy and its record stay, also when the actor was not told and so knows only that the result is not known. Cleaning up removes nothing that DNA did not write for that copy (E704, E706).
+  <!-- ail sdd.from: UC29; sdd.decided-by: decisions#{D70, D71} -->
+- **R713** (assumed) The file of a copy holds neither the content of a datum whose erasure was accepted, or whose drop was done, before the record of the copy, nor a fingerprint of it, nor anything else made from it, also when that erasure is still pending. The same text captured in another datum is there (E704).
+  <!-- ail sdd.from: UC29, store#A12.1; sdd.decided-by: decisions#D71 -->
+- **R723** (assumed) A copy never replaces a file or a folder that appeared at its place after it was begun. It cannot be finished then, and what appeared is unchanged (E705).
+  <!-- ail sdd.from: UC29; sdd.decided-by: decisions#D70 -->
+
+### UC30
+
+- **R714** (assumed) A question asked as recorded by a point that a copy and the store it was made from both hold, with every setting given, gets the same answer from both, apart from what an erasure or a drop done in only one of them changes in the answer (E707).
+  <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D70 -->
+- **R715** (assumed) A copy has the instances of the store it was made from, with their schemas, and the same runner (K20) (E707).
+  <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D70 -->
+- **R716** (assumed) No two datums ever recorded in a store, in copies of it, and in copies of those have the same identity, also when one copy was duplicated by hand before the first request to it and each duplicate was then captured to (E708).
+  <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D70 -->
+- **R717** (assumed) A change to a copy changes nothing in the store it was made from, and a change to that store changes nothing in the copy (E708).
+  <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D70 -->
+- **R718** (assumed) A request to a copy, or to the store it was made from, that names a datum or a point which only another one recorded is refused, naming it, however much the one asked has recorded since (E709).
+  <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D70 -->
+- **R719** (assumed) Following a copy from a point it holds gives every later change in the copy, those it had from the start and those captured to it (E707, E711).
+  <!-- ail sdd.from: UC30, store#K14; sdd.decided-by: decisions#D70 -->
+- **R720** (assumed) A datum that a copy and the store both hold can be erased in each by the same identity, and erasing it in one leaves it readable in the other (E710).
+  <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D71 -->
+- **R721** (assumed) A copy never cleans up, and never withdraws a record, for a copy that was begun in the store it was made from, its own included (E707).
+  <!-- ail sdd.from: UC30; sdd.decided-by: decisions#{D70, D71} -->
+- **R722** (assumed) When a copy is put where files are left that belonged beside an earlier store, a request to it is either answered with what the copy holds and nothing of the earlier store, or refused, naming those files, with the copy and those files unchanged (E707, E712).
+  <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D70 -->
+- **R724** (assumed) When a copy is put at the location of a store whose earlier file was removed or replaced, while the service of the earlier store still runs, each request sent after that is answered from the copy, or refused, naming why. None is answered from the earlier store, and no capture is confirmed that the copy will not hold (E707, E708, E712).
+  <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D70 -->
+
+## Open questions
+
+None open. The questions about this capability are in the parent, so the owner finds them in one place.

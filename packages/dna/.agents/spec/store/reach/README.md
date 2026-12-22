@@ -188,11 +188,11 @@ flowchart TD
   <!-- ail sdd.from: UC17 -->
 - **R505** (assumed) A request sent while the service is stopping for lack of use is answered as any other request is, and is not reported as not known (E503).
   <!-- ail sdd.from: UC17 -->
-- **R506** (assumed) A request sent with a newer DNA than the one that runs the service is answered by the newer one. Before that, the older service ends its waits for a change at once, each answered as a wait whose time is over, and answers every other request it had taken (E504).
+- **R506** (assumed) A request sent with a newer DNA than the one that runs the service is answered by the newer one. Before that, the older service ends its waits for a change at once, each answered as a wait whose time is over, ends a copy it is making as one that cannot be finished (copy#R711), and answers every other request it had taken (E504).
   <!-- ail sdd.from: UC17 -->
 - **R507** (assumed) A request sent with an older DNA than the one that runs the service does not stop or replace that service (E501).
   <!-- ail sdd.from: UC17 -->
-- **R508** (induced) A process whose edit, set-up of an instance, erasure, or drop was cut short because DNA stopped is told that it is not known whether it was done (E505).
+- **R508** (induced) A process whose edit, set-up of an instance, erasure, drop, or copy (K35 of the parent) was cut short because DNA stopped is told that it is not known whether it was done (E505).
   <!-- ail sdd.from: UC17, store#UC1.2; sdd.decided-by: decisions#D33 -->
 - **R509** (assumed) DNA does a request that can change a store at most once, also when its answer was lost. Only the actor sends it again (E505).
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D33 -->
@@ -263,6 +263,8 @@ flowchart TD
   <!-- ail sdd.from: UC20, mcp -->
 - **R548** (assumed) When no author was fixed at set-up, a call that records something is recorded as said by the author it names, and is refused when it names none (E520, E521).
   <!-- ail sdd.from: UC20; sdd.decided-by: decisions#D52 -->
+- **R551** (assumed) The endpoint for agents offers no tool that makes a copy of a store (K35 of the parent), and a call there that asks for one is refused and writes no file (E522).
+  <!-- ail sdd.from: UC20, store#N23; sdd.decided-by: decisions#D72 -->
 
 ### UC21
 

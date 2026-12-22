@@ -374,6 +374,24 @@ saw that one of them rested on a cause that was corrected later. `spec.md` says 
 still given, because the fact itself is not corrected. Alternatives: leave the fact out, or give no total. Both rejected, because
 the store would then decide what only a person can.
 
+**D70. A copy is a store, and never gives an identity that another copy gives.** Agent. The person asks for a copy with one command and names its
+place. The copy is one file, and opens like any store, so going back to it needs no second command. Everything it holds keeps its identity.
+When it is first opened, it draws a mark of its own for whatever it records from then on, so a copy put in several places is safe too.
+Measured on 2026-12-22: SQLite wrote a whole copy of a 754 MB file in 3 seconds while 174 captures went on, and the slowest waited 0.35 s.
+Alternatives: copy the files by hand, which loses the newest captures when the log beside the file is missed; or a separate form for backups with a
+command to restore it. The second was rejected, because it is one more thing to learn at the worst moment. What would change it: sharing a
+store between machines (D42), which needs copies that can be brought together again.
+
+**D71. An erasure names the copies that may still hold the content.** Agent. DNA records each copy it makes as a datum, before it starts to
+write it, and the copy holds nothing recorded after that. An erasure then says which copies were begun while the store held the content, and the person erases there too, by the same identity.
+DNA does not reach into copies by itself, because a copy may be on a disk that is not there, or was moved. Alternatives: say nothing, which
+leaves a person sure that a pasted secret is gone when it is not; or refuse to copy. Both rejected. Nobody but
+DNA can write, withdraw or erase such a record, or a copy could be hidden from an erasure.
+
+**D72. Agents and the dashboard cannot make a copy.** Agent. A copy writes a file at a place that the request names. An agent can be misled by
+what it reads, and could be made to write everything a store holds to a folder that others see. The person has the command line.
+A place where a store cannot be kept, such as a network drive, or a disk that cannot keep a file from other users, is refused too. The finished copy is one file, so the person can move it there.
+
 ## Known tensions
 
 - T1. The dna-as-system research recommended a log in git. Its rewrite,

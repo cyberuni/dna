@@ -150,6 +150,8 @@ Without it, an update of DNA would have no effect until the service happens to s
 
 Finding of the cold judge, second round, 2026-12-22. Without it, one waiting agent could hold up the newer DNA for a minute. Updated through the command: text.
 
+Second judge round, 2026-12-22. Updated through the command: text.
+
 ## R507
 
 Otherwise two versions in use on one machine would keep replacing each other.
@@ -157,6 +159,8 @@ Otherwise two versions in use on one machine would keep replacing each other.
 ## R508
 
 R5 of the parent asks this for a capture. The same holds for every request that can change a store.
+
+Second judge round, 2026-12-22. Updated through the command: text.
 
 ## R509
 
@@ -357,3 +361,7 @@ Finding of the second cold judge, 2026-12-22. Told apart from an actor that foll
 ## R550
 
 Finding of the second cold judge, 2026-12-22. Asking again is safe, because it changes nothing.
+
+## R551
+
+Written for the capability of copying a store, D70 to D72.

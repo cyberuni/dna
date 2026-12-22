@@ -30,6 +30,8 @@ From the decision graph: a path that does not reach the goal, which the sources 
 
 Induced from the source it names.
 
+First judge round, 2026-12-22. Updated through the command: text.
+
 ## UC14
 
 Induced from the specification, "Forgetting", dropping.
@@ -45,6 +47,8 @@ Induced from the source it names.
 ## R400
 
 The specification, "Forgetting". Store-fit finding F5 checked it by searching the bytes of the files.
+
+First judge round, 2026-12-22. Updated through the command: text.
 
 ## R401
 
@@ -82,6 +86,8 @@ No source gives a number. 1 minute is an agent choice. Asked in the parent, Q17.
 
 The specification, "Forgetting". Who the runner is, is assumed; asked in the parent, Q20.
 
+First judge round, 2026-12-22. Updated through the command: text.
+
 ## R410
 
 The specification, "Forgetting".
@@ -101,6 +107,8 @@ See UC13.3.
 ## R414
 
 Without them no question could say whether the datums it covers count.
+
+First judge round, 2026-12-22. Updated through the command: text.
 
 ## R415
 
@@ -161,3 +169,11 @@ A contended state. Otherwise a connection would lead nowhere.
 ## R429
 
 See the parent, Q21.
+
+## R430
+
+Written for the capability of copying a store, D70 to D72.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+Second judge round, 2026-12-22. Updated through the command: text.

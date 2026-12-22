@@ -75,7 +75,7 @@ first referenced**, such as GitHub's `node_id` or Asana's `gid`.
 
 **Capturing** writes one or more datums together, all or none. A **recording** is a datum attached to
 everything captured together. It says when and by whom, and may say from where and why. A recording has
-no recording of its own. Only DNA writes recordings and the records of erasing and dropping, so nobody can change who said
+no recording of its own. Only DNA writes recordings and the records of erasing, dropping and copying, so nobody can change who said
 something. It counts by the time and author it states, so "who posted this?" has an answer.
 
 **What limits a fact is part of the fact.** "The sun implodes in 3000" is true in one story. A fact names its
@@ -234,7 +234,7 @@ dropped, or its world time was "the present".
   correction, and nothing was derived from them. Earlier questions that would have used them then say that history was dropped.
 - **Erasing.** Erasing removes a datum's content for good, such as a pasted secret. The identity, its connections and
   a record of the erasure stay. Nothing attached is removed. Everything derived from it goes stale. Erasure is
-  finished only when no copy that DNA controls still holds the content, fingerprints and kept answers included. The datum's
+  finished only when no copy that DNA controls still holds the content, fingerprints and kept answers included. A copy of the store that a person asked for is a store of its own, and the erasure names it. The datum's
   author and the person who runs the store may erase. An instance may allow others.
 
 ## Instances
@@ -294,6 +294,7 @@ datum that stands for both.
 | Schema | instance, edits as, may drop, may erase |
 | Other stores | observed, version, seen at |
 | Forgetting | erased, dropped |
+| Copies | copied |
 | Derivation | derived from, part, answers |
 | Type | typed, type |
 | Common fields | name, text |

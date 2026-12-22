@@ -116,6 +116,8 @@ Record before 2026-12-22: (induced, 90048fd, dna-as-system finding 9)
 
 Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
 
+Second judge round, 2026-12-22. Updated through the command: text.
+
 ## K9
 
 Record before 2026-12-22: (directed, 90048fd, owner 2026-12-19 session "There are two stores in DNA. one is the meta-store")
@@ -263,6 +265,10 @@ Agent choice, to bound what content is (K17). Asked in Q22.
 ## N16
 
 Store-fit finding F5: backups, disk snapshots, and freed blocks are out of reach. Asked in Q22.
+
+Copying a store became a capability (D70), so only this part stays out. Updated through the command: text.
+
+Second judge round, 2026-12-22. Updated through the command: text.
 
 ## K11
 
@@ -621,3 +627,23 @@ Added on 2026-12-22, from the text of R252, because R253 and R254 rest on it too
 ## N22
 
 Added on 2026-12-22. The specification says that a schema lists them, and UC2 has no way to. It matters most to an agent that is new to an instance and looks for its fields.
+
+## A9.5
+
+Written for the capability of copying a store, D70 to D72.
+
+## K35
+
+Written for the capability of copying a store, D70 to D72.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+Second judge round, 2026-12-22. Updated through the command: text.
+
+## N23
+
+Written for the capability of copying a store, D70 to D72.
+
+## N24
+
+Written for the capability of copying a store, D70 to D72.

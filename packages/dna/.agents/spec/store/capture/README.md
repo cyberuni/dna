@@ -76,7 +76,7 @@ flowchart TD
   C -->|E101: it has no datum, or no author| empty[Refused, naming what is missing]
   C -->|E102: a connection names a datum that is neither held nor in the capture| missing[Refused, naming that connection]
   C -->|E103: a correction names a datum of the same capture| same[Refused, naming that datum]
-  C -->|E104: it holds a recording, or a record of an erasure or a drop| own[Refused, naming that datum]
+  C -->|E104: it holds a recording, or a record of an erasure, a drop, or a copy| own[Refused, naming that datum]
   C -->|E105: the store cannot take it| full[Refused, and none of it held]
   C -->|E106: DNA or the machine stops before confirming| cut[Kept whole or not at all]
   X([An edit of a fact])
@@ -125,7 +125,7 @@ flowchart TD
   <!-- ail sdd.from: UC3, dna-spec -->
 - **R116** (assumed) A capture is refused when a connection names, as its role or as what it connects, a datum that the store does not hold and that is not in the capture, naming that connection (E102).
   <!-- ail sdd.from: UC3 -->
-- **R117** (assumed) A capture that holds a recording, a record of an erasure, or a record of a drop is refused. Only DNA makes these (E104).
+- **R117** (assumed) A capture that holds a recording, or a record of an erasure, a drop, or a copy (K35), is refused. Only DNA makes these (E104).
   <!-- ail sdd.from: UC3, dna-spec; sdd.decided-by: decisions#D37 -->
 - **R118** (assumed) When the store cannot take a capture, such as when the disk is full, the capture is refused and none of its datums is held (E105).
   <!-- ail sdd.from: UC3, dna-spec; sdd.decided-by: decisions#D30 -->
@@ -136,7 +136,7 @@ flowchart TD
   <!-- ail sdd.from: UC4, dna-spec; sdd.decided-by: decisions#D19 -->
 - **R120** (induced) A capture in which a correction names a datum of the same capture is refused, naming that datum (E103).
   <!-- ail sdd.from: UC4, dna-spec; sdd.decided-by: decisions#D35 -->
-- **R121** (assumed) A correction of a recording, or of a record of an erasure or a drop, is kept, and changes nothing that the recording gives and nothing that DNA reports as erased or dropped (E100).
+- **R121** (assumed) A correction of a recording, or of a record of an erasure, a drop, or a copy (K35), is kept, and changes nothing that the recording gives and nothing that DNA reports as erased, dropped, or copied (E100).
   <!-- ail sdd.from: UC4, dna-spec; sdd.decided-by: decisions#{D1, D37} -->
 
 ### UC5

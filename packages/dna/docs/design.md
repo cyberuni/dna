@@ -48,6 +48,20 @@ An identity is the **store's own random ID and a number that only goes up**. The
 
 One process, the service, owns the file (D32). It gathers waiting captures into one flush, and confirms each only after it (D31).
 
+## Loading many datums
+
+Small batches slow down as the store grows, because each one rewrites pages all over the `attached` index. Measured on 2026-12-22 on
+the real disk (SQLite through rusqlite 0.44, random data, one run each, other work running, loads not flushed at each commit):
+
+| Datums in each batch | Loaded in 60 s | Speed at the end |
+| --- | --- | --- |
+| 20,000 | 5 to 6 million, under three cache settings | 38,000 to 58,000 a second |
+| 1,000,000 | 16 million | about 190,000 a second |
+
+At 16 million datums (1 GB), everything about a thing took 0.03 ms (p99 0.08), and three steps out took 0.26 ms (p99 0.8), reaching
+23 things on average. So an import uses large batches. Everyday captures are small and far below these rates. Not measured yet: 100
+million datums, a file larger than memory, and things with thousands of connections.
+
 ## Tests
 
 - Every criterion runs against both adapters.

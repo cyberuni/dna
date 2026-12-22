@@ -256,10 +256,11 @@ observations.
   confirms it.
 - **A connection kept in another store may be recorded at either end.** "Closes" on one issue and "closed by" on
   another are one connection seen from two sides. Either end is enough, because the two cannot be written together.
+  Seeing an end again, unchanged, is the same claim as before. So one withdrawal holds until that end itself changes.
 - **What a store cannot hold, DNA holds for it,** such as the order of a conversation about an issue.
 
-**Context** is the unit a store controls access by, such as a repository or a channel. A datum lives in one context. A
-context is not a scope: scope is about what is true where, and context is about who may read.
+**Context** is the unit a store controls access by, such as a repository or a channel. A datum lives in at least one context:
+an Asana task can be in several projects. A context is not a scope: scope is about what is true where, and context is about who may read.
 
 ## Splitting and merging
 

@@ -255,9 +255,31 @@ refused, and version 3.15.0 gave wrong answers without an error in the researche
 Adopted from it: refuse a rule that reaches itself through "not" or a count, and name the cycle; keep roles as data; keep
 datums that connect nothing; test each question two ways. Weakness: tested on memory-backed storage, up to 3 million facts.
 
+**D41. While the owner is away, the agent decides and records.** Owner, 2026-12-22: "again, I'm afk. make decision to reach our
+goal". The agent reads this as covering choices about the design and the build. It still asks before merging to `main`,
+publishing, writing to real items in other stores, changing repository settings or billing, and deleting work.
+
+**D42. The framing record [ADR-0001](../../../docs/adr/0001-what-dna-owns.md) is the working position.** Agent. It was written by another
+session and reviewed here. Its five open questions follow its recommendations until the owner says otherwise:
+
+- DNA refreshes what it saw in other stores itself, as a later capability. Until then it reports staleness.
+- It uses the access the person running it already has, and stores no token.
+- A connection is readable only by someone who may read everything it connects.
+- A program that suggests connections is a voice.
+- A store belongs to one machine for now. Sharing between machines is designed before anyone relies on two.
+
+**D43. Two gaps in the specification are closed.** Agent, from the same review. A datum may live in several contexts, because an
+Asana task can be in several projects. Seeing an unchanged end of a connection again is the same claim, so a
+withdrawal is not undone by the next look at the other end.
+
 ## Known tensions
 
 - T1. The dna-as-system research recommended a log in git. Its rewrite,
   [dna#9](https://github.com/cyberuni/dna/pull/9), withdraws that for content, because git cannot
   erase. The engine choice should follow the rewrite.
 - T2. The pages on the documentation site still describe the older model. The proof stage rewrites them.
+
+**T3. An owner's earlier answer differs from the specification.** On 2026-12-14 the owner said that a relation whose home channel is
+deleted reads as removed (plan Q9). The specification says that erasing removes nothing attached. The answer was meant to stop an
+erased removal from bringing a relation back, which cannot happen in the new model. The specification is followed
+until the owner answers again.

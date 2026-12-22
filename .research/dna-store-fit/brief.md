@@ -55,7 +55,8 @@ Score each: native, buildable (say how), or blocked (say why).
 
 ## Expected scale
 
-An estimate, not a measurement: one person and dozens of agents, up to about 10 million
+The owner confirmed 10 million as a minimum on 2026-12-22; atomic knowledge networks may need much more. The rest is an
+estimate, not a measurement: one person and dozens of agents, up to about 10 million
 datums, writes in bursts of hundreds per second, reads that should return in under 50 ms for
 one thread or one datum's state.
 

@@ -74,16 +74,17 @@ changes what the store must hold. The sdd requirements draft is paused with its 
 
 **D13. Every candidate database is scored on the same 16 requirements.** Agent.
 Why: separate reports would otherwise not compare.
-Weakness: the scale in the brief (10 million datums, 50 ms reads) is the agent's estimate, not the owner's.
+Scale: the brief's 10 million datums was the agent's estimate. The owner confirmed it on 2026-12-22 as a minimum: "yes, and
+could be more", because an application may store knowledge at an atomic scale and build a network from it. The
+50 ms read goal is still the agent's.
 
 **D14. HyperGraphDB, AtomSpace and about 20 databases are studied in parallel.** The owner named the
 first two; the agent added the rest so that "build our own" is compared with real options.
 The agent read "OpenClock" as OpenCog.
 
-**D15. TypeDB is not being researched yet.** The harness's automated check refused to start that
-run, labelled "Undermining Oversight", with no detail. The agent did not work around it. It waits for the
-owner's yes. Until then, conclusions about reuse are incomplete, because TypeDB is the closest
-living database with named roles.
+**D15. TypeDB is researched after all, with the owner's approval.** Owner, 2026-12-22, including running its official
+Linux program in a temporary folder. Before that, the harness's automated check had refused the run, labelled "Undermining
+Oversight", and the agent did not work around it. The engine choice (D31) was made without it and is open to its result.
 
 **D16. Work is committed on the local branch `feat/dna-store` and not pushed.** Agent.
 Why: the owner's standing rule is to push only when told, and "update issues" does not cover it.

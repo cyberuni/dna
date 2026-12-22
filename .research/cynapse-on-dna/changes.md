@@ -58,3 +58,13 @@
   removing needs a decision" overstated cyber-truss. The rewritten P15 has had no review.
 - Triggered by: the review; C39 (cynapse ADR-0014, ADR-0011, ADR-0008); the body of the
   paper in C33; C30 and C31 reread at the source.
+
+## 2026-12-22 (the plan against the rewritten specification)
+
+- What changed: `plan.md` gained a status table and a **Now** note on each of P1 to P16, on Part 2, on the steps and on the
+  owner's questions. The original text is kept under the notes. Three proposals are settled (P4, P7, P11), eight are
+  changed (P1, P2, P6, P9, P12, P14, P15, P16), and five are open (P3, P5, P8, P10, P13).
+- Why: DNA became a system with two stores, and `spec.md` was rewritten around one kind of datum.
+- Conclusion changed materially: yes, for the plan. Relations, aliases, perceived types and composing move from cynapse to
+  DNA. No new sources were read, and `conclusion.md` was not revised.
+- Triggered by: `spec.md`, decisions D1 to D40, and the proposed framing ADR.

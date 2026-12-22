@@ -11,7 +11,7 @@ use crate::{
     store::Store,
 };
 use rusqlite::{ffi::ErrorCode, params, params_from_iter, Connection, OpenFlags, OptionalExtension, Row};
-use std::{path::Path, time::Duration};
+use std::{fs::File, io::Read, path::Path, time::Duration};
 
 /// The form of the file. A store written in a later form is refused and left alone (R10).
 const FORM: i64 = 1;
@@ -328,6 +328,17 @@ fn whole(path: &Path) -> Result<(), OpenRefusal> {
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI;
     let file = Connection::open_with_flags(name + "?immutable=1", flags)?;
     file.query_row("select count(*) from sqlite_schema", [], |_| Ok(()))?;
+    Ok(())
+}
+
+/// Reads the whole file once, so that the system holds it in memory. A question that goes to a disk for each of thousands
+/// of datums takes most of a second, and reading 10 million datums in order takes less than that.
+pub fn read_ahead(path: &Path) -> std::io::Result<()> {
+    let mut file = File::open(path)?;
+    let mut part = vec![0; 1 << 20];
+    while file.read(&mut part)? > 0 {}
+    // It stays open for as long as the process runs, because closing it would drop the locks of the store (see `whole`).
+    std::mem::forget(file);
     Ok(())
 }
 

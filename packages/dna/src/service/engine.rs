@@ -3,7 +3,7 @@
 use super::now;
 use crate::{
     api::{self, Failure, Request},
-    sqlite::{OpenRefusal, Sqlite},
+    sqlite::{read_ahead, OpenRefusal, Sqlite},
     store::Store,
 };
 use serde_json::Value;
@@ -60,6 +60,9 @@ impl Engine {
         let (count, written) = watch::channel(0);
         let mut writer = Sqlite::open(store)?;
         thread::spawn(move || write(&mut writer, &to_write, &count));
+        // Questions can be asked meanwhile. When this fails, they are only slower.
+        let place = store.to_owned();
+        thread::spawn(move || read_ahead(&place));
         let to_read = Arc::new(Mutex::new(to_read));
         for _ in 0..READERS {
             let (reader, to_read) = (Sqlite::open(store)?, to_read.clone());

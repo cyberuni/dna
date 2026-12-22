@@ -8,7 +8,7 @@ use dna::{
     capture::*,
     datum::{vocabulary as v, *},
     follow::{Change, BEGINNING},
-    sqlite::Sqlite,
+    sqlite::{read_ahead, Sqlite},
     store::Store,
 };
 use std::{
@@ -141,6 +141,7 @@ fn a_store_that_is_opened_again_keeps_its_locks() {
     let before = locks();
     assert!(before > 0);
     let second = Sqlite::open(&place).unwrap();
+    read_ahead(&place).unwrap();
     assert_eq!(locks(), before);
     drop((first, second));
 }

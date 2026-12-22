@@ -10,7 +10,7 @@ use dna::{
     ask::*,
     capture::*,
     datum::{vocabulary as v, *},
-    sqlite::Sqlite,
+    sqlite::{read_ahead, Sqlite},
     store::Store,
 };
 use std::{
@@ -487,16 +487,23 @@ fn ask(folder: &Path) {
         "", "asked", "p50 ms", "p99 ms", "most ms"
     );
     for (name, question) in questions.iter().filter(|(name, _)| name.contains(&only)) {
-        forget_cached(&file(folder));
-        let store = Sqlite::open(&file(folder)).unwrap();
         let mut most = PROBES;
-        for pass in ["from disk", "again"] {
+        // The service reads the file ahead when it starts. "From disk" is what the first questions meet without that.
+        for pass in ["from disk", "read ahead"] {
+            if pass == "from disk" {
+                forget_cached(&file(folder));
+            } else {
+                read_ahead(&file(folder)).unwrap();
+            }
+            let store = Sqlite::open(&file(folder)).unwrap();
             // A slow question is asked for only so long. The second pass asks nothing that the first did not.
             let begun = Instant::now();
             let mut took: Vec<Duration> = vec![];
             while took.len() < most && begun.elapsed() < Duration::from_secs(15) {
                 let started = Instant::now();
-                std::hint::black_box(question(&store, took.len()));
+                // As the service asks: from one view of the store.
+                let answer = store.at_one_moment(|store| question(store, took.len()));
+                std::hint::black_box(answer.unwrap());
                 took.push(started.elapsed());
             }
             most = took.len();

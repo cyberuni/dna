@@ -259,8 +259,9 @@ datums that connect nothing; test each question two ways. Weakness: tested on me
 goal". The agent reads this as covering choices about the design and the build. It still asks before merging to `main`,
 publishing, writing to real items in other stores, changing repository settings or billing, and deleting work.
 
-**D42. The framing record [ADR-0001](../../../docs/adr/0001-what-dna-owns.md) is the working position.** Agent. It was written by another
-session and reviewed here. Its five open questions follow its recommendations until the owner says otherwise:
+**D42. The framing record [ADR-0001](../../../docs/adr/0001-what-dna-owns.md) is adopted.** Written by another session and reviewed by
+the agent, who adopted it. The owner answered its five open questions there on 2026-12-22, from one-line summaries: "yes to all your
+recommendations". The owner did not say they had read the record itself. The answers:
 
 - DNA refreshes what it saw in other stores itself, as a later capability. Until then it reports staleness.
 - It uses the access the person running it already has, and stores no token.
@@ -285,7 +286,6 @@ the rules as SQL. Rejected because the rules would then exist once for each adap
   erase. The engine choice should follow the rewrite.
 - T2. The pages on the documentation site still describe the older model. The proof stage rewrites them.
 
-**T3. An owner's earlier answer differs from the specification.** On 2026-12-14 the owner said that a relation whose home channel is
-deleted reads as removed (plan Q9). The specification says that erasing removes nothing attached. The answer was meant to stop an
-erased removal from bringing a relation back, which cannot happen in the new model. The specification is followed
-until the owner answers again.
+**T3. (Settled.) An owner's earlier answer differed from the specification.** On 2026-12-14 the owner said that a relation whose home
+channel is deleted reads as removed (plan Q9). On 2026-12-22 the owner agreed that the specification wins: erasing removes
+nothing attached.

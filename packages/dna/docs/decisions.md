@@ -248,6 +248,12 @@ modules, ports are traits, and a test still fails on an import that points the w
 keep a good representation of what DNA is so that you are not lose track of the North Star." The page and its drift
 check are the agent's wording.
 
+**D40. TypeDB is not reused. DNA keeps its own layer on SQLite.** Agent, from `.research/typedb/`. This confirms D31.
+Its links are the closest match found, but it runs only as a server, erased content stayed in its log, undeclared roles are
+refused, and version 3.15.0 gave wrong answers without an error in the researcher's tests. An embedded release would remove only the first.
+Adopted from it: refuse a rule that reaches itself through "not" or a count, and name the cycle; keep roles as data; keep
+datums that connect nothing; test each question two ways. Weakness: tested on memory-backed storage, up to 3 million facts.
+
 ## Known tensions
 
 - T1. The dna-as-system research recommended a log in git. Its rewrite,

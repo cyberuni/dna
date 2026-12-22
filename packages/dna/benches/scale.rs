@@ -32,6 +32,10 @@ const REACHED: usize = 1000;
 const HUB_FACTS: usize = 100_000;
 const HUB_FIELDS: usize = 1000;
 const FIELDS: usize = 200;
+/// Members of one very large set (R275). Each membership also connects the set, so a million connect it.
+const LARGE: usize = 1_000_000;
+/// Members that one capture adds to it.
+const AT_ONCE: usize = 10;
 const AGENTS: usize = 32;
 /// Datums in each batch. Small batches slow down as the store grows (see design.md).
 const BATCH: usize = 1_000_000;
@@ -152,6 +156,7 @@ impl Loader {
 enum Piece {
     Fact(usize, usize),
     Message(usize, usize),
+    Large,
     HubFact,
     /// A step from the datum at one place to the one at another place.
     Step(usize, usize, usize),
@@ -201,6 +206,9 @@ fn load(folder: &Path, count: usize) {
     let things = loader.named("thing", PROBES);
     let threads = loader.named("thread", PROBES);
     let hub = loader.named("hub", 1)[0];
+    let large = loader.named("large", 1)[0];
+    // A small store gets a smaller one.
+    let members = LARGE.min(count / 10);
     // Half of the walks go through facts, and half through memberships.
     let starts = loader.named("start", PROBES);
     let mut nodes: Vec<Vec<Id>> = starts
@@ -227,6 +235,7 @@ fn load(folder: &Path, count: usize) {
         }
     }
     pieces.extend((0..HUB_FACTS).map(|_| (loader.dice.part(), Piece::HubFact)));
+    pieces.extend((0..members / AT_ONCE).map(|_| (loader.dice.part(), Piece::Large)));
     pieces.sort_by(|(a, _), (b, _)| a.total_cmp(b));
 
     let mut crowd = Crowd {
@@ -255,6 +264,17 @@ fn load(folder: &Path, count: usize) {
                     let field = hub_fields[((HUB_FIELDS as f64).powf(part) as usize).min(HUB_FIELDS) - 1];
                     loader.put(vec![NewDatum::fact(hub, field).with(1)]);
                 }
+                Piece::Large => {
+                    // Places in no order, so that the order of the set is not the order of recording.
+                    let mut datums = vec![];
+                    for at in 0..AT_ONCE {
+                        let place = loader.dice.part();
+                        datums.push(NewDatum::new());
+                        let member = NewDatum::saying(place).link(v::MEMBER, Ref::New(2 * at));
+                        datums.push(member.link(v::SET, large));
+                    }
+                    loader.put(datums);
+                }
                 Piece::Step(probe, from, to) => {
                     let near = nodes[probe][from];
                     let step = if probe % 2 == 0 {
@@ -272,7 +292,7 @@ fn load(folder: &Path, count: usize) {
     loader.flush();
     println!("loaded in {:.0} s", begun.elapsed().as_secs_f64());
     let names = [
-        ("fixed", vec![instance, me, text, links, hub]),
+        ("fixed", vec![instance, me, text, links, hub, large]),
         ("things", things),
         ("threads", threads),
         ("starts", starts),
@@ -389,7 +409,7 @@ type Question<'a> = Box<dyn Fn(&Sqlite, usize) -> usize + 'a>;
 
 fn ask(folder: &Path) {
     let names = kept(folder);
-    let [instance, me, text, links, hub] = names["fixed"][..] else {
+    let [instance, me, text, links, hub, large] = names["fixed"][..] else {
         panic!("the names are not whole")
     };
     let settings = Settings::of(instance, START);
@@ -435,6 +455,51 @@ fn ask(folder: &Path) {
                     names["starts"][at / 2 * 2 + 1],
                     Way::Pair(v::SET, v::MEMBER),
                 )
+            }),
+        ),
+        (
+            "R275 large set, 100 members",
+            Box::new(|store, at| {
+                let place = Place {
+                    position: Some(at as f64 / PROBES as f64),
+                    membership: Id(0),
+                };
+                let way = if at % 2 == 0 { Toward::End } else { Toward::Start };
+                // Every tenth begins at an end, and the others somewhere between.
+                let after = (at % 10 > 1).then_some((place, Id(0)));
+                let part = reading(store, &settings)
+                    .members_part(large, None, after, way, 100)
+                    .unwrap();
+                part.members.len()
+            }),
+        ),
+        (
+            "R275 connected a million times, 100",
+            Box::new(|store, at| {
+                let newest = store.last().unwrap().unwrap().id.0;
+                let after = Id(newest / PROBES as u64 * at as u64);
+                let way = if at % 2 == 0 { Toward::End } else { Toward::Start };
+                let after = (at % 10 > 1).then_some(after);
+                let named = [(None, large)];
+                let reader = reading(store, &settings);
+                reader
+                    .connecting_part(&named, false, None, after, way, 100)
+                    .unwrap()
+                    .matches
+                    .len()
+            }),
+        ),
+        (
+            "R320 100 changes, going back",
+            Box::new(|store, at| {
+                let things = &names["things"];
+                let near = store.recording(things[0]).unwrap().unwrap().id;
+                let newest = store.last().unwrap().unwrap().id;
+                let time = |id| store.recording(id).unwrap().unwrap().at;
+                let (from, to) = (time(near), time(newest));
+                let moment = from + (to - from) / PROBES as i64 * at as i64;
+                let before = store.last_until(moment).unwrap().map(|last| last.id);
+                store.changes_before(before, 100).unwrap().len()
             }),
         ),
         (

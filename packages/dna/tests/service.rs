@@ -334,7 +334,7 @@ fn an_agent_uses_the_store_as_itself() {
     assert_eq!(found["supportedVersions"], json!(["2026-07-28"]));
     assert!(found["instructions"].as_str().unwrap().contains(&me));
     let listed = agent.ask("tools/list", &modern);
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 14);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 15);
 
     let datums = json!([{ "key": "thing" }, { "key": "field" },
         { "content": "plan", "connects": { "subject": "#thing", "field": "#field" } }]);
@@ -683,5 +683,48 @@ fn a_service_does_not_stop_before_an_erasure_is_finished() {
     assert_eq!(
         place.dna(&["get", &secret]).unwrap()["datums"][0]["erasure"],
         "finished"
+    );
+}
+
+#[test]
+fn a_command_reads_the_end_of_a_long_list() {
+    let place = Place::new();
+    let me = place.me();
+    let set = place.dna(&["add", "--by", &me, "a set"]).unwrap()["ids"][0]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let mut ids = vec![];
+    for at in ["1", "2", "3"] {
+        let one = place.dna(&["add", "--by", &me, at]).unwrap()["ids"][0]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let (member, of) = (format!("member={one}"), format!("set={set}"));
+        place
+            .dna(&["add", "--by", &me, at, "--connect", &member, "--connect", &of])
+            .unwrap();
+        ids.push(one);
+    }
+    let read = |part: &str| {
+        place
+            .dna(&["members", &set, "--part", part, "--most", "2", "--instance", "chat"])
+            .unwrap()
+    };
+    let last = read("last")["sets"][0].clone();
+    assert_eq!(
+        (last["members"][0]["id"].as_str(), last["members"][1]["id"].as_str()),
+        (Some(&*ids[2]), Some(&*ids[1]))
+    );
+    let first = read(last["next"].as_str().unwrap())["sets"][0].clone();
+    assert_eq!(
+        (first["members"][0]["id"].as_str(), &first["next"]),
+        (Some(&*ids[0]), &Value::Null)
+    );
+
+    let newest = place.dna(&["recent", "--most", "1"]).unwrap();
+    assert_eq!(
+        (newest["changes"][0]["datums"][0]["content"].as_i64(), &newest["more"]),
+        (Some(3), &Value::Bool(true))
     );
 }

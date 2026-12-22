@@ -28,6 +28,7 @@ const ACTIONS: &[&str] = &[
     "connecting",
     "steps",
     "changes",
+    "recent",
     "erase",
     "drop",
 ];
@@ -39,7 +40,7 @@ pub fn has_author(action: &str) -> bool {
 pub fn place_of_instance(action: &str) -> Place {
     match action {
         "state" | "members" | "handle" | "connecting" | "steps" => Place::Settings,
-        "edit" | "drop" => Place::Request,
+        "edit" | "drop" | "get" | "changes" | "recent" => Place::Request,
         _ => Place::None,
     }
 }
@@ -70,6 +71,18 @@ fn asked() -> Value {
                 "description": "Whose datums count: \"every\", or a list of identities. The instance decides by default",
                 "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }]
             }
+        }
+    })
+}
+
+fn part() -> Value {
+    json!({
+        "type": "object",
+        "description": "Give only a part of a long list. Without it, the whole list is given.",
+        "additionalProperties": false,
+        "properties": {
+            "from": text("\"first\", \"last\" to read back from the end, or the `next` of the part before"),
+            "most": { "type": "integer", "minimum": 1, "description": "At most this many. 100 by default" }
         }
     })
 }
@@ -163,7 +176,7 @@ pub fn all() -> Vec<Value> {
             }),
             adds(),
         ),
-        tool("dna_get", "Show datums", "Show datums as they were captured.", &["ids"], json!({ "ids": texts("Identities") }), reads()),
+        tool("dna_get", "Show datums", "Show datums as they were captured.", &["ids"], json!({ "ids": texts("Identities"), "instance": text("The instance to read names in") }), reads()),
         tool(
             "dna_state",
             "What holds for a thing",
@@ -177,7 +190,7 @@ pub fn all() -> Vec<Value> {
             "Members of a set",
             "List the members of a set in order, such as the messages of a thread, with the fields you name.",
             &["set"],
-            json!({ "set": text("Its identity"), "fields": texts("Fields to give for each member"), "asked": asked() }),
+            json!({ "set": text("Its identity"), "fields": texts("Fields to give for each member"), "part": part(), "asked": asked() }),
             reads(),
         ),
         tool(
@@ -205,6 +218,7 @@ pub fn all() -> Vec<Value> {
                     }
                 },
                 "corrected_too": { "type": "boolean", "description": "Also give what was corrected" },
+                "part": part(),
                 "asked": asked()
             }),
             reads(),
@@ -236,7 +250,20 @@ pub fn all() -> Vec<Value> {
             json!({
                 "after": text("A point from an earlier answer, \"beginning\", or \"now\""),
                 "most": { "type": "integer", "minimum": 1 },
-                "wait_seconds": { "type": "integer", "minimum": 0, "description": "Wait this long for a change when there is none, 60 at most" }
+                "wait_seconds": { "type": "integer", "minimum": 0, "description": "Wait this long for a change when there is none, 60 at most" },
+                "instance": text("The instance to read names in")
+            }),
+            reads(),
+        ),
+        tool(
+            "dna_recent",
+            "What was recorded last",
+            "Give the newest changes, the latest first. To go further back, give the `point` of the answer as `before`.",
+            &[],
+            json!({
+                "before": text("Only what was recorded before this point"),
+                "most": { "type": "integer", "minimum": 1, "description": "At most this many. 100 by default" },
+                "instance": text("The instance to read names in")
             }),
             reads(),
         ),

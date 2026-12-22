@@ -26,7 +26,7 @@ Example: Ann, whose age is 30 since 2025-03-01, with a handle to find the field 
  { "content": 1, "connects": { "member": "#message", "set": "#thread" } }]
 ```
 
-To ask what holds, use dna_state. To read a thread, use dna_members with `fields: ["text"]`. To edit, use dna_edit on the fact, never on the thing, and never capture the same fact again. Say `happened` when the world changed, and `recorded wrongly` when it was a mistake.
+To ask what holds, use dna_state. To read a thread, use dna_members with `fields: ["text"]`. When it may be long, add `part: {"from": "last", "most": 20}` for the newest messages, the latest first. To see what was recorded last, use dna_recent. To edit, use dna_edit on the fact, never on the thing, and never capture the same fact again. Say `happened` when the world changed, and `recorded wrongly` when it was a mistake.
 
 Before you capture, look for what is already there, with dna_handle first, so a thing or a field does not get two identities.
 

@@ -24,6 +24,26 @@ struct Typed {
     what: What,
 }
 
+/// Without either, the whole list is shown.
+#[derive(Args)]
+struct Part {
+    /// Show a part of the list: from the `first`, from the `last` back, or on from the `next` of an earlier part
+    #[arg(long = "part", value_name = "FROM")]
+    from: Option<String>,
+    /// Show at most this many
+    #[arg(long)]
+    most: Option<usize>,
+}
+
+impl Part {
+    fn json(&self) -> Value {
+        if self.from.is_none() && self.most.is_none() {
+            return Value::Null;
+        }
+        json!({ "from": self.from, "most": self.most })
+    }
+}
+
 #[derive(Subcommand)]
 enum What {
     /// Show what this store is
@@ -87,6 +107,8 @@ enum What {
         #[arg(long = "field")]
         fields: Vec<String>,
         #[command(flatten)]
+        part: Part,
+        #[command(flatten)]
         asked: Asked,
     },
     /// Find a datum by a handle, such as `cyberuni/dna#12`
@@ -103,6 +125,8 @@ enum What {
         #[arg(long)]
         corrected_too: bool,
         #[command(flatten)]
+        part: Part,
+        #[command(flatten)]
         asked: Asked,
     },
     /// Show what changed since a point
@@ -113,6 +137,18 @@ enum What {
         /// Keep going, one change for each line
         #[arg(long)]
         follow: bool,
+    },
+    /// Show the newest changes first
+    Recent {
+        /// Only those before this point, such as the `point` of the last answer
+        #[arg(long)]
+        before: Option<String>,
+        /// At most this many
+        #[arg(long)]
+        most: Option<usize>,
+        /// Read the names of datums as this instance does
+        #[arg(long)]
+        instance: Option<String>,
     },
     /// Erase the content of datums for good
     Erase {
@@ -300,18 +336,27 @@ fn act(typed: &Typed) -> Result<(), Value> {
         What::State { thing, field, asked } => {
             json!({ "do": "state", "thing": thing, "field": field, "asked": asked.json() })
         }
-        What::Members { set, fields, asked } => {
-            json!({ "do": "members", "set": set, "fields": fields, "asked": asked.json() })
+        What::Members {
+            set,
+            fields,
+            part,
+            asked,
+        } => json!({
+            "do": "members", "set": set, "fields": fields, "part": part.json(), "asked": asked.json(),
+        }),
+        What::Recent { before, most, instance } => {
+            json!({ "do": "recent", "before": before, "most": most, "instance": instance })
         }
         What::Handle { handle, asked } => json!({ "do": "handle", "handle": handle, "asked": asked.json() }),
         What::Connecting {
             to,
             role,
             corrected_too,
+            part,
             asked,
         } => json!({
             "do": "connecting", "connects": [{ "role": role, "to": to }],
-            "corrected_too": corrected_too, "asked": asked.json(),
+            "corrected_too": corrected_too, "part": part.json(), "asked": asked.json(),
         }),
         What::Erase { ids, by, instance } => json!({ "do": "erase", "datums": ids, "by": by, "instance": instance }),
         What::Drop { by, instance } => json!({ "do": "drop", "by": by, "instance": instance }),

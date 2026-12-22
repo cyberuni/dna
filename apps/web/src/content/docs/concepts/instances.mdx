@@ -25,6 +25,13 @@ A schema is made of datums too. To add a voice later, a voice that already count
 ] }
 ```
 
+The command sets only the voices. To set the rest at the start, send the request itself:
+
+```sh
+dna do '{ "do": "set-up", "name": "family", "by": "Ada", "voices": ["Ada"],
+  "reads": { "name": "every" }, "edits": { "text": "recorded wrongly" }, "may_drop": ["text"], "may_erase": ["keeper"] }'
+```
+
 ## A schema guides, it does not fence
 
 A datum that the schema never mentioned can still be attached. The schema says how to read what is there, and not what may be there.

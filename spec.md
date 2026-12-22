@@ -46,13 +46,13 @@ another store's name for the same thing.
 
 1. **There is one kind of thing.** Metadata, connections, events, types, sets, questions and answers
    are datums.
-2. **A datum never changes.** Everything learned later is attached by a new datum. Erasure is the one
-   exception, and it is recorded.
+2. **A datum never changes.** Everything learned later is attached by a new datum. Erasing and dropping
+   remove content. They are the only exceptions, and both are recorded.
 3. **Attaching changes only the network, never what is attached to.**
 4. **State is a question, not a record.** What was captured and how it is read are separate. The
    same question over the same record always gets the same answer.
 5. **A question can recover only what was captured.** If a difference matters, capture it.
-6. **Each fact has one home.** A copy names its source and can be rebuilt from it.
+6. **Each fact has one home.** A fact repeated elsewhere names its source and can be rebuilt from it.
 
 ## Identity
 
@@ -63,10 +63,10 @@ fingerprint of the content may be kept to find duplicates (D28). It is erased wi
 A datum that lives in another store is identified by that **store and the native ID it had when it was
 first referenced**, such as GitHub's `node_id` or Asana's `gid`.
 
-- **A move adds an alias.** Transferring a GitHub issue gives it a new native ID. The new ID is attached as an
-  alias, and the datum keeps its identity.
-- **A readable name is a handle.** `cyberuni/dna#12` changes when the issue moves. The old handle stays as
-  an alias.
+- **A move adds an alias.** Transferring a GitHub issue gives it a new native ID. An alias attaches the new ID
+  as a handle, and the datum keeps its identity.
+- **A readable name is a handle.** `cyberuni/dna#12` changes when the issue moves. The old handle stays
+  attached.
 - **A path is not an identity.** A hierarchy is one way of looking.
 - **A part with a stable name is a datum.** Statement `R7` of a specification has an identity: its file and
   `R7`. "The third paragraph" does not, because inserting a paragraph changes what it means.
@@ -118,7 +118,7 @@ DNA has no built-in clock. Two kinds of time are connected, like anything else.
 
 A fact with no start holds from the beginning of its scope's timeline. A fact holds until the `ends at` it was captured
 with, or until the fact that follows it starts. For a field read as "current", a later fact from the same source also ends the
-earlier one, with or without `follows`. Later means that it starts later, or, when both start together, that it was recorded later. The source is what the recording says it is `from`, or its author when it says nothing.
+earlier one, with or without `follows`. Later means that it starts later, or, when both start together, that it was recorded later. Facts of one capture that start together do not end each other. The source is what the recording says it is `from`, or its author when it says nothing.
 A later fact from another source that follows nothing does not end it: the two disagree. So do two replacements of one same fact,
 whatever their starts, because both claim its place.
 
@@ -139,7 +139,7 @@ settings, and each has a default.
 | --- | --- | --- |
 | Recorded by | only datums recorded up to a point in author time | now |
 | World time | what holds at a point on a timeline | the present on the real timeline, the last point in a story |
-| Scope | which story, project or source the answer is about | facts that belong to no scope |
+| Scope | which story or project the answer is about | facts that belong to no scope |
 | Voices | whose datums count | the voices the instance's schema names |
 
 - **Scope is closed.** A plain question leaves out facts that belong to a scope, so a story's facts are never
@@ -148,7 +148,7 @@ settings, and each has a default.
 - **Voices protect an open network.** Anyone may attach a correction. It counts only for a reader who counts its
   author. It is still recorded, and a reader who asks can see it (D19). The schema names the first
   voices. Only a voice that already counts can add or remove another, taken in the order recorded, so nobody can admit
-  themselves.
+  themselves. The same holds for every other change to the schema.
 
 **State** is the answer to "what holds for this thing?" To find a field's state:
 
@@ -248,7 +248,7 @@ still be attached.
 
 ## Datums in other stores
 
-DNA has two stores. The **native store** holds datums with no other home, such as agents' messages. The
+DNA has two stores, by what a datum is. One file can hold both. The **native store** holds datums with no other home, such as agents' messages. The
 **meta-store** holds what DNA knows about datums that live elsewhere: identity, aliases, connections and
 observations.
 
@@ -296,7 +296,7 @@ datum that stands for both.
 | Forgetting | erased, dropped |
 | Copies | copied |
 | Derivation | derived from, part, answers |
-| Type | typed, type |
+| Type | typed, type, and the type direction |
 | Common fields | name, text |
 
 `name` and `text` are fields, not roles. What a thing is called, and what a message says, are facts, so both can be edited while

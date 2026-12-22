@@ -4,6 +4,10 @@
 
 December 2026
 
+## Where this stands (2026-12-22)
+
+This verdict was reached against the draft specification of October 2026. [`spec.md`](../../spec.md) was rewritten on 2026-12-22, and [the plan](plan.md) says for each proposal what still holds. In particular, a connection may be recorded at either end, so do not follow "name a home".
+
 ## Question
 
 Can cynapse be built on DNA (`spec.md`, draft of October 2026), given what GitHub, Asana

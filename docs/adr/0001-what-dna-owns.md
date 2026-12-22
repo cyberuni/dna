@@ -74,8 +74,8 @@ question with its recommendation, and answered "yes to all your recommendations"
 - **Q4. Where do computed associations fit,** such as "these two look related"? A program that proposes one is a
   voice, and its proposal is a kept answer. It counts only for a reader who counts that voice.
 - **Q5. Is DNA shared between machines?** Not for now. A store is one machine's, because one local service owns the file (D32)
-  and that store assigns author time. Sharing is designed before anyone relies on two stores. The draft requirements (Q13)
-  still recommend that the meta-store be the same everywhere, and need to follow this answer.
+  and that store assigns author time. Sharing is designed before anyone relies on two stores. The requirements follow this
+  answer (N11).
 
 ## Considered options
 
@@ -102,5 +102,4 @@ question with its recommendation, and answered "yes to all your recommendations"
 
 - [North Star](../../NORTH-STAR.md): the drift check was run on this record. Nothing here adds a second kind of thing.
 - [dna-as-system](../../.research/dna-as-system/conclusion.md), F1, F4, F6 and F9, and its ownership table.
-- [Draft requirements](../../packages/dna/.agents/spec/store/README.md), whose Q12, Q11 and Q13 bear on
-  Q1, Q3 and Q5 here.
+- [Requirements](../../packages/dna/.agents/spec/store/README.md), which follow the answers here.

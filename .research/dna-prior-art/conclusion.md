@@ -4,6 +4,10 @@
 
 December 2026
 
+## Where this stands (2026-12-22)
+
+"The specification" and labels such as D4 mean the draft of October 2026. [`spec.md`](../../spec.md) was rewritten on 2026-12-22, and the [decision log](../../packages/dna/docs/decisions.md) numbers its decisions anew.
+
 ## Question
 
 Which existing designs, architectures, standards, systems or papers are similar to DNA

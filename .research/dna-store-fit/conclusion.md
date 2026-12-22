@@ -211,7 +211,6 @@ Users without Node matter to the owner, so the choice is Rust (D38). What it cos
 ## Recheck triggers
 
 - Turso Database reaches 1.0 with multi-process access that is not experimental.
-- Node 27 becomes the long-term release, which makes `node:sqlite` worth another look.
 - A cause is found for the corruption reports on SQLite 3.53 and later.
 - DNA must be shared across machines.
 - Running without Node stops being a requirement.

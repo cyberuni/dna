@@ -13,7 +13,7 @@ would show it wrong.
 The plan was written against an older model, in which DNA was only a specification, a relation was recorded on two ends,
 and cynapse held whatever no store could. Since then DNA became a system with its own two stores, and
 [`spec.md`](../../spec.md) was rewritten around one kind of datum. The [framing
-ADR](../../docs/adr/0001-what-dna-owns.md) (proposed) says what DNA owns. Decisions are cited from the
+ADR](../../docs/adr/0001-what-dna-owns.md) says what DNA owns. Decisions are cited from the
 [decision log](../../packages/dna/docs/decisions.md) as "D21".
 
 Each proposal below now opens with a **Now** note. The text under it is the original, kept for its evidence. Where the two

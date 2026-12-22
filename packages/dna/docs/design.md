@@ -15,16 +15,19 @@ One Rust crate at `packages/dna`, giving a library and one program, `dna`. Folde
 | `follow/` | The change feed |
 | `forget/` | Erase and drop |
 | `sqlite/`, `memory/` | The two adapters |
-| `service/`, `cli/`, `mcp/` | Ways in. They translate and hold no rules. |
+| `api/` | The one set of requests that every way in carries |
+| `service/`, `cli/`, `agents/`, `browse/` | Ways in: the local service, the command line, the endpoint for agents over MCP, and the dashboard. They translate and hold no rules. |
 
-Capability folders depend on `datum/` and on ports they define themselves as traits. Adapters depend on capabilities, never the reverse.
-One file wires them together. A test reads the imports and fails on one that points the wrong way.
+`store.rs` is the port that both adapters provide. Capability folders depend on `datum/` and on the port for asking. Capturing reads what is there
+through `ask/`, and forgetting uses both. Adapters depend on capabilities, never the reverse. `service/` opens the SQLite adapter, and `cli/` starts
+the rest. A test reads the imports, and fails on one that points the wrong way and on a folder it does not know.
 
 ## Asking is a pure function
 
-`ask/` reads through a small port: get a datum, list what is attached to a datum in a role, and nothing more. It holds every
-rule of the five steps. An adapter only finds datums, and never decides whether one counts. So both adapters give the same answers by
-construction, and each question can be tested two ways (D40): through the indexes, and by a plain scan of everything.
+`ask/` reads through a port that finds datums: by identity, by what they are attached to, by handle, and by their place in a set or in time.
+It holds every rule of the five steps. An adapter never decides whether a datum counts. Each question is tested two ways (D40): through
+the indexes of SQLite, and by the in-memory adapter, which scans everything. The finding and ordering are written twice, so it is the tests
+that show both agree.
 
 ## Identity
 
@@ -33,8 +36,8 @@ An identity is the **store's own random ID and a number that only goes up**. The
 - Inside a file, a datum is one 64-bit number, which keeps the indexes small.
 - Outside, both parts are written, so datums from two stores never collide.
 - The starting vocabulary has a reserved store ID, so it is the same everywhere.
-- Weakness: a copied file that is then written to in both places would mint the same identities twice. A copy needs a new store ID for what
-  it mints next.
+- Weakness: a copied file that is then written to in both places would mint the same identities twice. D70 decides that a copy draws a new store ID when it is first
+  opened. That is specified and not built yet.
 - Alternative: a random 128-bit ID for each datum. Rejected because every index entry holds several of them.
 
 ## Storage
@@ -45,9 +48,11 @@ An identity is the **store's own random ID and a number that only goes up**. The
   attached to this?"
   The field is the one that the pointing datum names. So one field of a thing is found without reading its other facts.
 - **`recording`**: who, when, from where and why, for a run of datums. The change feed is this table in order (D49).
+- **`handle`** finds a datum by a text, **`place`** and **`newest`** find members by their order and sets by their newest member, **`erasing`** holds
+  what is not yet gone from every file, and **`mark`** holds the store's own ID.
 - A recording covers a run of numbers, because a capture is written in one go. It is read back as connected to each of them.
 
-One process, the service, owns the file (D32). It gathers waiting captures into one flush, and confirms each only after it (D31).
+One process, the service, owns the file (D32). It gathers waiting captures into one flush, and confirms each only after it (D33).
 
 ## Loading many datums
 
@@ -92,8 +97,8 @@ things, one person who recorded everything, and one field used by 1.3 million fa
 ## Tests
 
 - The criteria of asking and capturing are tested by name against the in-memory adapter. Random histories then compare every answer of both adapters.
-- Random networks and random questions are answered by the indexed path, the plain scan and the in-memory adapter. All must agree.
-- The five uses each have a test that reads as the use does.
+- Random networks and random questions are answered by SQLite's indexes and by the in-memory adapter, which scans. Both must agree.
+- Uses U1 to U3 each have a test that reads as the use does. U5 is covered by the criteria of asking. U4 waits for staleness.
 - Crash tests stop the process during a capture, and then check that each is held whole or not at all. They do not test a loss of power.
 - **Nothing has run on macOS or Windows yet** (Q40). The program is written for them, and only Linux is tested.
 - **A deleted `-wal` file is not noticed** (Q41). It holds the newest captures until SQLite folds them into the store.

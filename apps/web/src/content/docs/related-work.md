@@ -73,6 +73,6 @@ Some measured failures of language models are things DNA's rules prevent by cons
 
 DNA has no inference. Three of its open problems are tasks that language models are measured to do well: detecting duplicates before a merge, assigning perceived types, and extracting relations from text.
 
-cynapse already combines the two. It is language-model agents communicating over a DNA network.
+cynapse is to combine the two: language-model agents communicating over a DNA network. Today it works on a store of its own.
 
 The evidence from combined systems is mixed, and none of it tests DNA's own choice. Every system studied uses a graph that a language model extracted and copied. DNA's graph is authored, borrows each store's IDs, and is read from the source. No study compares the two.

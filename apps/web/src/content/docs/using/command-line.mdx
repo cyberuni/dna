@@ -3,7 +3,7 @@ title: Command line
 description: The commands of the dna program, by what you want to do, with the rules that hold for all of them.
 ---
 
-Each command answers with JSON, so programs can read it too. `dna help <command>` lists every option.
+Each command that sends a request answers with JSON, so programs can read it too. `dna help <command>` lists every option.
 
 ## Commands
 
@@ -22,7 +22,10 @@ Each command answers with JSON, so programs can read it too. `dna help <command>
 | See what was recorded | `dna recent`, `dna changes --follow` |
 | See datums as they were captured | `dna get <identity>...` |
 | Erase content for good | `dna erase <identity>... --by <you>` |
+| Drop replaced facts for good, in the fields that the schema names | `dna drop --by <you> --instance <instance>` |
 | Open the dashboard | `dna open` |
+| Show the store and the last thing recorded | `dna about` |
+| Give an agent the store | `dna mcp`, as on [Agents](/dna/using/agents/) |
 | Send any request, such as following steps | `dna do <json>` |
 
 ## A capture
@@ -57,8 +60,9 @@ All the datums of a capture are written, or none is.
 
 | Variable | What it sets |
 | --- | --- |
-| `DNA_STORE` | The file of the store. Without it, your own store in `~/.local/share/dna/store.dna` |
+| `DNA_STORE` | The file of the store. Without it, your own store in `$XDG_DATA_HOME/dna/store.dna`, which is `~/.local/share/dna/store.dna` unless you changed it |
 | `DNA_INSTANCE` | The instance, for each command that uses one. `dna drop` still asks for it by name |
+| `DNA_BY` | Who the agent is, for `dna mcp` only |
 
 ## The service
 
@@ -66,4 +70,4 @@ One small service has the store open, and the commands ask it. The first command
 
 ## When it refuses
 
-A refusal goes to standard error as JSON, with a `cause` that never changes and a `message` for people. Nothing was written, except when the cause is `result-not-known`: then the service stopped before it answered, so look before you send it again.
+A refused request goes to standard error as JSON, with a `cause` that never changes and a `message` for people. Nothing was written, except when the cause is `result-not-known`: then the service stopped before it answered, so look before you send it again.

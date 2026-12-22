@@ -32,12 +32,14 @@ These were measured inside the store, without the service, after the file was re
 
 ## Known limits
 
-- **Things with very many facts are slow.** The state of one thing with 100,000 facts takes about 7 seconds. Ask for one field instead, or for a part.
+- **Things with very many facts are slow.** The state of one thing with 100,000 facts takes about 7 seconds. Ask for one field instead.
 - **Going through very popular things is slow,** because everything they connect is looked at.
 - **The first questions after a start read from the disk,** and can take 50 ms to half a second. The service reads the file ahead when it starts, which takes less than a second at this size.
 - **A store larger than memory has not been measured.** The largest one measured held 16 million datums.
 - **A store is more than one file.** The newest captures may be in the file ending in `-wal` beside the store. To copy or move a store, close what uses it, wait for the service to stop (it does so after an hour without use), then take every file whose name starts with the name of the store. If the `-wal` file is lost, what it held is lost, and DNA does not notice.
 - **Linux only, so far.** DNA has not been tried on macOS or Windows.
+- **Not on a shared drive.** DNA refuses a store on a network drive, and from WSL on a Windows drive such as `/mnt/c`, because programs on both sides could damage it.
+- **How much at once.** A request holds at most 64 MiB. Without `most`, `changes` and `steps` give 1,000, and `recent`, `threads` and each part give 100. The answer says when there is more, except `changes`: ask again from its `point` until nothing comes.
 - **One machine.** A store cannot be shared between machines yet.
 
 ## Measure it yourself

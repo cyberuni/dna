@@ -14,28 +14,23 @@ export async function open(view) {
   const { id, given } = view
   const shown = {}
   const parts = el('div')
-  let states
   const hasInstance = Boolean(view.settings.instance)
+  let datum
+  let states
+  /** The answers for each role, as they come. */
+  const attached = new Map()
 
-  async function refresh() {
-    const [got, state] = await Promise.all([
-      ask({ do: 'get', ids: [id], instance: view.settings.instance }),
-      hasInstance ? ask({ do: 'state', thing: id, asked: asked(view.settings) }) : { state: [] },
-    ])
-    const [datum] = got.datums
-    // What the recording tells is shown with the datum.
+  function draw() {
+    const waits = (words) => () => el('p', { class: 'quiet' }, words)
     const roles = hasInstance ? datum.connected_as : []
-    const attached = await Promise.all(roles.map((role) =>
-      ask({ do: 'connecting', connects: [{ to: id, role }], corrected_too: true, part: { most: (shown[role] ??= MOST) }, asked: asked(view.settings) })))
-    if (!view.isCurrent()) return
-    for (const answer of [got, ...attached, state]) know(answer)
-    states = state.state
-    const isFirst = !parts.isConnected
     fill(parts, [
       ['datum', [datum, given], () => head(view, datum)],
-      hasInstance ? ['state', states, () => holds(view, states)] : ['none', 0, () => el('section', {}, noInstance(view))],
-      ...roles.flatMap((role, at) => {
-        const answers = attached[at].answers.filter((one) => one.datums.length || one.more)
+      !hasInstance ? ['none', 0, () => el('section', {}, noInstance(view))]
+        : states ? ['state', states, () => holds(view, states)]
+          : ['state', 'waits', waits('Reading what holds for it…')],
+      ...roles.flatMap((role) => {
+        if (!attached.has(role)) return [[`role ${role}`, 'waits', waits(`Reading what connects it as ${nameOf(role)}…`)]]
+        const answers = attached.get(role).filter((one) => one.datums.length || one.more)
         if (!answers.length) return []
         return [[`role ${role}`, answers, () => group(role, answers, () => {
           shown[role] += MOST
@@ -43,10 +38,33 @@ export async function open(view) {
         })]]
       }),
     ])
-    if (isFirst) view.main.replaceChildren(parts)
+    if (!parts.isConnected) view.main.replaceChildren(parts)
   }
-  await refresh()
-  return { refresh, state: () => states, followsTime: !view.settings.recorded_by && !view.settings.at }
+
+  /** Each part is shown when it comes, so a thing with very many facts keeps nobody waiting for the rest. */
+  async function refresh() {
+    const { instance } = view.settings
+    const take = (keep) => (answer) => {
+      if (!view.isCurrent()) return
+      know(answer)
+      keep(answer)
+      draw()
+    }
+    const about = asked(view.settings)
+    await ask({ do: 'get', ids: [id], instance }).then(take((answer) => ([datum] = answer.datums)))
+    if (!hasInstance || !view.isCurrent()) return
+    await Promise.all([
+      ask({ do: 'state', thing: id, asked: about }).then(take((answer) => (states = answer.state))),
+      ...datum.connected_as.map((role) =>
+        ask({ do: 'connecting', connects: [{ to: id, role }], corrected_too: true, part: { most: (shown[role] ??= MOST) }, asked: about })
+          .then(take((answer) => attached.set(role, answer.answers)))),
+    ])
+  }
+  // Settings that cannot be used are known before anything is shown for them.
+  if (hasInstance) await ask({ do: 'state', thing: id, field: 'name', asked: asked(view.settings) }).then(know)
+  if (!view.isCurrent()) return
+  const first = refresh()
+  return { first, refresh, state: () => states, followsTime: !view.settings.recorded_by && !view.settings.at }
 }
 
 function head(view, datum) {

@@ -108,6 +108,12 @@ request gives the same outcome everywhere (R24), and each refusal has a fixed na
 - **The command line** starts the service if needed, sends one request, and prints the answer.
 - **The endpoint for agents** is `dna mcp`. It speaks MCP over standard input and output, and passes requests to the service.
 - **The dashboard** is served by the service. It uses the same requests as everyone else.
+  It lives in `browse/` as plain files that are part of the program. Each part of a page is shown when its answer comes. Every
+  text of the store is put into the page as text, never as HTML, and the page may load nothing but its own files.
+
+On 10 million datums, a view shows its first part in 11 to 60 ms at the median, also a thread of 1 million messages. Measured on 2026-12-22 in a real
+browser. **Known limit:** the state of one thing with 100,000 facts takes about 7 seconds. The page shows the rest meanwhile. Four
+threads answer questions, so several such questions at once make others wait.
 
 In a request, a datum is named by its identity, such as `7f3k9m2q/1042`. The starting vocabulary is named by its words, such as `subject`.
 A datum made in the same capture is named by a key the caller chooses, such as `#message`.

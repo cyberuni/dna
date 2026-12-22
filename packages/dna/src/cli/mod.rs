@@ -196,7 +196,8 @@ enum What {
         #[arg(long, short, env = "DNA_INSTANCE")]
         instance: Option<String>,
     },
-    /// Erase the content of datums for good
+    /// Erase the content of datums for good. The words of a message are a datum of their own: see its `text` with
+    /// `dna state`, and erase that one too
     Erase {
         #[arg(required = true)]
         ids: Vec<String>,

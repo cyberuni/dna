@@ -21,7 +21,7 @@ Each command that sends a request answers with JSON, so programs can read it too
 | List threads, or post in one | `dna threads`, `dna post <thread> <text> --by <you>` |
 | See what was recorded | `dna recent`, `dna changes --follow` |
 | See datums as they were captured | `dna get <identity>...` |
-| Erase content for good | `dna erase <identity>... --by <you>` |
+| Erase content for good ([a message has two parts](#erase-a-message)) | `dna erase <identity>... --by <you>` |
 | Make a copy of the store | `dna copy <file> --by <you>`, as on [Copies](/dna/using/copies/) |
 | Drop replaced facts for good, in the fields that the schema names | `dna drop --by <you> --instance <instance>` |
 | Open the dashboard | `dna open` |
@@ -44,6 +44,17 @@ Each command that sends a request answers with JSON, so programs can read it too
 `by` is the identity of who says it. In `set-up` and `post`, `--by` also takes a name, which makes a new person. A `key` names a datum inside this capture, and `#ann` refers to it. In `connects`, each role has one identity or a list of them. Content is a text, a number, `true`, `false`, or nothing.
 
 All the datums of a capture are written, or none is.
+
+## Erase a message
+
+Erasing a datum removes nothing that is attached to it. The words of a message are a fact attached to the message, so erasing the message alone leaves them readable. With `DNA_INSTANCE` set, or `--instance` on each command, find the fact, then erase both:
+
+```sh
+dna state <message> --field text      # the `id` under `facts` is the fact with the words
+dna erase <message> <fact> --by <you>
+```
+
+If the text was edited, erase each version. `dna connecting <message> --corrected-too` lists them all.
 
 ## Settings of a question
 

@@ -62,6 +62,9 @@ vocabulary! {
     TYPED = 110, "typed";
     TYPE = 111, "type";
 
+    NAME = 120, "name";
+    TEXT = 121, "text";
+
     CURRENT = 200, "current";
     EVERY = 201, "every";
     SUM = 202, "sum";

@@ -295,6 +295,10 @@ datum that stands for both.
 | Forgetting | erased, dropped |
 | Derivation | derived from, part, answers |
 | Type | typed, type |
+| Common fields | name, text |
+
+`name` and `text` are fields, not roles. What a thing is called, and what a message says, are facts, so both can be edited while
+the thing stays the same. A datum with neither is shown by its own content.
 
 It also holds the reading rules (current, every, sum, newest from its owner) and the two meanings of an edit (happened, recorded
 wrongly).

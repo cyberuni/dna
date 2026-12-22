@@ -314,6 +314,13 @@ process which stops while SQLite folds its log into the file leaves such a file,
 Only the shared rules, R23 and R24, stood in a ready spec. The spec is written from what the behavior should be, the code is then
 checked against it, and the dashboard waits for its own spec.
 
+**D56. The starting vocabulary has two fields, `name` and `text`.** Agent. An edit replaces a fact, never a thing, so a name or a message
+that is the content of its own datum can never be changed. Without shared fields, every application makes its own, and
+one cannot show the names and messages of another. Alternative: let each instance name its fields in its schema. Rejected for these two,
+because almost every use needs them. What would change it: a use where one thing needs several kinds of name, which can still add its own fields.
+
+**D57. Lists of members and of connections come in pages.** Agent. A thread can hold a million messages, and the dashboard must open it.
+
 ## Known tensions
 
 - T1. The dna-as-system research recommended a log in git. Its rewrite,

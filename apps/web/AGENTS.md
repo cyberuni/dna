@@ -56,6 +56,11 @@ renders. A page that embeds a component must be `.mdx`.
 
 The measurements are in `src/lib/performance.ts`, each with how it was made. Never draw a number that was not measured.
 
+## Pictures of the dashboard
+
+`pnpm web pictures` takes them, in light and dark, from a store it makes up. Run it again when the dashboard changes, after
+`cargo build` in `packages/dna`. Never take a picture of a real store.
+
 ## The icon
 
 `public/favicon.svg` is the one drawing. `packages/dna/src/browse/icon.svg` is the same file, for the dashboard, and a test

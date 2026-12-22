@@ -272,6 +272,12 @@ session and reviewed here. Its five open questions follow its recommendations un
 Asana task can be in several projects. Seeing an unchanged end of a connection again is the same claim, so a
 withdrawal is not undone by the next look at the other end.
 
+**D44. An identity is the store's random ID and a number that only goes up.** Agent. It keeps indexes small and never collides
+between stores. The weakness and the alternative are in [design.md](design.md).
+
+**D45. Asking is a pure function over a small port.** Agent. Adapters find datums and never decide whether one counts. Alternative: write
+the rules as SQL. Rejected because the rules would then exist once for each adapter and could not be checked against a plain scan.
+
 ## Known tensions
 
 - T1. The dna-as-system research recommended a log in git. Its rewrite,

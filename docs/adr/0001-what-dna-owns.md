@@ -2,7 +2,8 @@
 
 ## Status
 
-Proposed, 2026-12-22. The owner has not read it.
+Working position, adopted by the agent on 2026-12-22 (D41, D42). The owner was away and asked for decisions to be made.
+The owner has not read it.
 
 [`spec.md`](../../spec.md) and the [decision log](../../packages/dna/docs/decisions.md) win wherever this
 record disagrees with them. Decisions are cited as "D31".

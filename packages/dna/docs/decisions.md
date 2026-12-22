@@ -424,6 +424,12 @@ start and end the process took more than the 2 seconds that were left.
 twist of DNA, and it shows the key point of the model: a connection is a datum too. It was the clearest of three at 16 pixels.
 The others were a small network of three datums, and a longer helix. The owner can choose another.
 
+**D80. What cynapse needs is built in the order G1 to G5.** Agent, on 2026-12-22, after trying its 20 goals
+([results](../../../.research/cynapse-on-dna/goals.md)). G1 comes first, because a person who erases a message is told it is erased while its words stay
+readable. Until it is built, the help of `dna erase` says so. G2 comes next, because one addition settles four goals, and no caller can
+work around a race. G3 and G4 cost requests today, but give right answers. Alternative: a request of its own for claims, one
+for registering, and one for writing back once. Rejected: they are the same rule, and each would add a word to the model.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

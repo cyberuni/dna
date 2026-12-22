@@ -77,3 +77,10 @@
   the specification.
 - Conclusion changed materially: no.
 - Triggered by: the owner's answer, D42 and D43.
+
+## 2026-12-22 (goals tried)
+
+- What changed: added [`goals.md`](goals.md) and `trial.mjs`, which does each of cynapse's 20 goals on DNA.
+- Why: DNA exists now, so the question can be tried and not only argued. The owner put serving cynapse first.
+- Conclusion changed materially: no. cynapse can be built on DNA, and five gaps are named (G1 to G5).
+- Triggered by: the run itself.

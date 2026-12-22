@@ -1,0 +1,4560 @@
+{
+	"version": 1,
+	"files": {
+		".agents/spec/store/ask/README.md": {
+			"statements": {
+				"R200": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D2",
+							"resolved": []
+						}
+					]
+				},
+				"R201": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D2",
+							"resolved": []
+						}
+					]
+				},
+				"R202": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R203": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R204": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R205": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R206": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R207": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D35",
+							"resolved": []
+						}
+					]
+				},
+				"R208": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "UC8",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC8"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#{D19, D37}",
+							"resolved": []
+						}
+					]
+				},
+				"R209": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R210": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R211": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D35",
+							"resolved": []
+						}
+					]
+				},
+				"R212": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R213": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D35",
+							"resolved": []
+						}
+					]
+				},
+				"R214": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R215": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"R216": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D23",
+							"resolved": []
+						}
+					]
+				},
+				"R217": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D23",
+							"resolved": []
+						}
+					]
+				},
+				"R218": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D23",
+							"resolved": []
+						}
+					]
+				},
+				"R219": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						}
+					]
+				},
+				"R220": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D23",
+							"resolved": []
+						}
+					]
+				},
+				"R221": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"R222": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "UC7",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC7"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "UC8",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC8"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "UC9",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC9"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "UC11",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC11"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "UC15",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC15"
+							]
+						}
+					]
+				},
+				"R223": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R224": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D35",
+							"resolved": []
+						}
+					]
+				},
+				"R225": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D35",
+							"resolved": []
+						}
+					]
+				},
+				"R226": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "UC7",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC7"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D20",
+							"resolved": []
+						}
+					]
+				},
+				"R227": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "UC7",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC7"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D20",
+							"resolved": []
+						}
+					]
+				},
+				"R228": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "UC7",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC7"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D20",
+							"resolved": []
+						}
+					]
+				},
+				"R229": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R230": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "store-fit",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "store#{K12, K13, K21}",
+							"resolved": [
+								".agents/spec/store/README.md#K12",
+								".agents/spec/store/README.md#K13",
+								".agents/spec/store/README.md#K21"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D13",
+							"resolved": []
+						}
+					]
+				},
+				"R231": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC7",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC7"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D2",
+							"resolved": []
+						}
+					]
+				},
+				"R232": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC7",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC7"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"R233": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC7",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC7"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D35",
+							"resolved": []
+						}
+					]
+				},
+				"R234": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC7",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC7"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R235": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC7",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC7"
+							]
+						}
+					]
+				},
+				"R236": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC7",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC7"
+							]
+						}
+					]
+				},
+				"R237": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC8",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC8"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R238": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC8",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC8"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D35",
+							"resolved": []
+						}
+					]
+				},
+				"R239": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC8",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC8"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D19",
+							"resolved": []
+						}
+					]
+				},
+				"R240": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC8",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC8"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D19",
+							"resolved": []
+						}
+					]
+				},
+				"R241": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC8",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC8"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D35",
+							"resolved": []
+						}
+					]
+				},
+				"R242": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC8",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC8"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D35",
+							"resolved": []
+						}
+					]
+				},
+				"R243": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC9",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC9"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"R244": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC9",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC9"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"R245": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC9",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC9"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"R246": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC9",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC9"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"R247": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC9",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC9"
+							]
+						}
+					]
+				},
+				"R248": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC9",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC9"
+							]
+						}
+					]
+				},
+				"R249": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC9",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC9"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D21",
+							"resolved": []
+						}
+					]
+				},
+				"R250": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC9",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC9"
+							]
+						}
+					]
+				},
+				"R251": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC9",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC9"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "store-fit",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "store#{K12, K13, K21}",
+							"resolved": [
+								".agents/spec/store/README.md#K12",
+								".agents/spec/store/README.md#K13",
+								".agents/spec/store/README.md#K21"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D13",
+							"resolved": []
+						}
+					]
+				},
+				"R252": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC10",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC10"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"R253": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC10",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC10"
+							]
+						}
+					]
+				},
+				"R254": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC10",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC10"
+							]
+						}
+					]
+				},
+				"R255": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC10",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC10"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R256": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC10",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC10"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"R257": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC10",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC10"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"R258": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC11",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC11"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D26",
+							"resolved": []
+						}
+					]
+				},
+				"R259": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC11",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC11"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D26",
+							"resolved": []
+						}
+					]
+				},
+				"R260": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC11",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC11"
+							]
+						}
+					]
+				},
+				"R261": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC11",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC11"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D19",
+							"resolved": []
+						}
+					]
+				},
+				"R262": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC11",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC11"
+							]
+						}
+					]
+				},
+				"R263": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC15",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC15"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "store#K22",
+							"resolved": [
+								".agents/spec/store/README.md#K22"
+							]
+						}
+					]
+				},
+				"R264": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC15",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC15"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"R265": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC15",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC15"
+							]
+						}
+					]
+				},
+				"R266": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC15",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC15"
+							]
+						}
+					]
+				},
+				"R267": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC15",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC15"
+							]
+						}
+					]
+				},
+				"R268": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC15",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC15"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "store-fit",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "store#{K12, K13, K21}",
+							"resolved": [
+								".agents/spec/store/README.md#K12",
+								".agents/spec/store/README.md#K13",
+								".agents/spec/store/README.md#K21"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D13",
+							"resolved": []
+						}
+					]
+				},
+				"UC6": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.serves",
+							"item": "store#{A1.2, A5.2, A6.1, A8.1, A10.1, A11.2}",
+							"resolved": [
+								".agents/spec/store/README.md#A1.2",
+								".agents/spec/store/README.md#A5.2",
+								".agents/spec/store/README.md#A6.1",
+								".agents/spec/store/README.md#A8.1",
+								".agents/spec/store/README.md#A10.1",
+								".agents/spec/store/README.md#A11.2"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#{D2, D23}",
+							"resolved": []
+						}
+					]
+				},
+				"UC6.1": {
+					"references": []
+				},
+				"UC6.2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"UC6.3": {
+					"references": []
+				},
+				"UC6.4": {
+					"references": []
+				},
+				"UC6.5": {
+					"references": []
+				},
+				"UC6.6": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"UC6.7": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"UC7": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.serves",
+							"item": "store#{A10.1, A11.2}",
+							"resolved": [
+								".agents/spec/store/README.md#A10.1",
+								".agents/spec/store/README.md#A11.2"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D2",
+							"resolved": []
+						}
+					]
+				},
+				"UC7.1": {
+					"references": []
+				},
+				"UC7.2": {
+					"references": []
+				},
+				"UC8": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.serves",
+							"item": "store#{A11.2, A8.1}",
+							"resolved": [
+								".agents/spec/store/README.md#A11.2",
+								".agents/spec/store/README.md#A8.1"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#{D19, D37}",
+							"resolved": []
+						}
+					]
+				},
+				"UC9": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.serves",
+							"item": "store#{A1.2, A2.1, A5.4, A8.1}",
+							"resolved": [
+								".agents/spec/store/README.md#A1.2",
+								".agents/spec/store/README.md#A2.1",
+								".agents/spec/store/README.md#A5.4",
+								".agents/spec/store/README.md#A8.1"
+							]
+						}
+					]
+				},
+				"UC9.1": {
+					"references": []
+				},
+				"UC9.2": {
+					"references": []
+				},
+				"UC10": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.serves",
+							"item": "store#A3.1",
+							"resolved": [
+								".agents/spec/store/README.md#A3.1"
+							]
+						}
+					]
+				},
+				"UC10.1": {
+					"references": []
+				},
+				"UC10.2": {
+					"references": []
+				},
+				"UC10.3": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"UC11": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.serves",
+							"item": "store#{A3.2, A4.1}",
+							"resolved": [
+								".agents/spec/store/README.md#A3.2",
+								".agents/spec/store/README.md#A4.1"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D26",
+							"resolved": []
+						}
+					]
+				},
+				"UC11.1": {
+					"references": []
+				},
+				"UC15": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "store#K21",
+							"resolved": [
+								".agents/spec/store/README.md#K21"
+							]
+						},
+						{
+							"list": "sdd.serves",
+							"item": "store#{A13.1, A3.2}",
+							"resolved": [
+								".agents/spec/store/README.md#A13.1",
+								".agents/spec/store/README.md#A3.2"
+							]
+						}
+					]
+				},
+				"UC15.1": {
+					"references": []
+				},
+				"UC15.2": {
+					"references": []
+				},
+				"UC15.3": {
+					"references": []
+				}
+			},
+			"retired": []
+		},
+		".agents/spec/store/capture/README.md": {
+			"statements": {
+				"R100": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D1",
+							"resolved": []
+						}
+					]
+				},
+				"R101": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D7",
+							"resolved": []
+						}
+					]
+				},
+				"R102": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D7",
+							"resolved": []
+						}
+					]
+				},
+				"R103": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "UC4",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC4"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D1",
+							"resolved": []
+						}
+					]
+				},
+				"R104": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#{D1, D4, D29}",
+							"resolved": []
+						}
+					]
+				},
+				"R105": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"R106": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC3"
+							]
+						}
+					]
+				},
+				"R107": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D1",
+							"resolved": []
+						}
+					]
+				},
+				"R108": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D6",
+							"resolved": []
+						}
+					]
+				},
+				"R109": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R110": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R111": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "store#K17",
+							"resolved": [
+								".agents/spec/store/README.md#K17"
+							]
+						}
+					]
+				},
+				"R112": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D33",
+							"resolved": []
+						}
+					]
+				},
+				"R113": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D30",
+							"resolved": []
+						}
+					]
+				},
+				"R114": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC3"
+							]
+						}
+					]
+				},
+				"R115": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"R116": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC3"
+							]
+						}
+					]
+				},
+				"R117": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R118": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D30",
+							"resolved": []
+						}
+					]
+				},
+				"R119": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC4",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC4"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D19",
+							"resolved": []
+						}
+					]
+				},
+				"R120": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC4",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC4"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D35",
+							"resolved": []
+						}
+					]
+				},
+				"R121": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC4",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC4"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#{D1, D37}",
+							"resolved": []
+						}
+					]
+				},
+				"R122": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC5",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC5"
+							]
+						}
+					]
+				},
+				"R123": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC5",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC5"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D23",
+							"resolved": []
+						}
+					]
+				},
+				"R124": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC5",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC5"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#{D23, D37}",
+							"resolved": []
+						}
+					]
+				},
+				"R125": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC5",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC5"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R126": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC5",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC5"
+							]
+						}
+					]
+				},
+				"R127": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC5",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC5"
+							]
+						}
+					]
+				},
+				"R128": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC5",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC5"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D2",
+							"resolved": []
+						}
+					]
+				},
+				"R129": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC5",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC5"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R130": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC5",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC5"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D21",
+							"resolved": []
+						}
+					]
+				},
+				"UC3": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.serves",
+							"item": "store#{A1.1, A5.3, A8.1, A10.1, A11.1}",
+							"resolved": [
+								".agents/spec/store/README.md#A1.1",
+								".agents/spec/store/README.md#A5.3",
+								".agents/spec/store/README.md#A8.1",
+								".agents/spec/store/README.md#A10.1",
+								".agents/spec/store/README.md#A11.1"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#{D1, D3}",
+							"resolved": []
+						}
+					]
+				},
+				"UC3.1": {
+					"references": []
+				},
+				"UC3.2": {
+					"references": []
+				},
+				"UC3.3": {
+					"references": []
+				},
+				"UC3.4": {
+					"references": []
+				},
+				"UC3.5": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"UC4": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.serves",
+							"item": "store#{A1.1, A6.1, A10.1}",
+							"resolved": [
+								".agents/spec/store/README.md#A1.1",
+								".agents/spec/store/README.md#A6.1",
+								".agents/spec/store/README.md#A10.1"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#{D19, D37}",
+							"resolved": []
+						}
+					]
+				},
+				"UC4.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"UC5": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.serves",
+							"item": "store#{A1.1, A10.1}",
+							"resolved": [
+								".agents/spec/store/README.md#A1.1",
+								".agents/spec/store/README.md#A10.1"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#{D21, D23}",
+							"resolved": []
+						}
+					]
+				},
+				"UC5.1": {
+					"references": []
+				},
+				"UC5.2": {
+					"references": []
+				},
+				"UC5.3": {
+					"references": []
+				},
+				"UC5.4": {
+					"references": []
+				}
+			},
+			"retired": []
+		},
+		".agents/spec/store/follow/README.md": {
+			"statements": {
+				"R300": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC12",
+							"resolved": [
+								".agents/spec/store/follow/README.md#UC12"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "store-fit",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R301": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC12",
+							"resolved": [
+								".agents/spec/store/follow/README.md#UC12"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "store-fit",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R302": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC12",
+							"resolved": [
+								".agents/spec/store/follow/README.md#UC12"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "store-fit",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "store#K12",
+							"resolved": [
+								".agents/spec/store/README.md#K12"
+							]
+						}
+					]
+				},
+				"R303": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC12",
+							"resolved": [
+								".agents/spec/store/follow/README.md#UC12"
+							]
+						}
+					]
+				},
+				"R304": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC12",
+							"resolved": [
+								".agents/spec/store/follow/README.md#UC12"
+							]
+						}
+					]
+				},
+				"R305": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC12",
+							"resolved": [
+								".agents/spec/store/follow/README.md#UC12"
+							]
+						}
+					]
+				},
+				"R306": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC12",
+							"resolved": [
+								".agents/spec/store/follow/README.md#UC12"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D30",
+							"resolved": []
+						}
+					]
+				},
+				"R307": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC12",
+							"resolved": [
+								".agents/spec/store/follow/README.md#UC12"
+							]
+						}
+					]
+				},
+				"R308": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC12",
+							"resolved": [
+								".agents/spec/store/follow/README.md#UC12"
+							]
+						}
+					]
+				},
+				"R309": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC12",
+							"resolved": [
+								".agents/spec/store/follow/README.md#UC12"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D19",
+							"resolved": []
+						}
+					]
+				},
+				"R310": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC12",
+							"resolved": [
+								".agents/spec/store/follow/README.md#UC12"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "store#{K12, K13}",
+							"resolved": [
+								".agents/spec/store/README.md#K12",
+								".agents/spec/store/README.md#K13"
+							]
+						}
+					]
+				},
+				"R311": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC12",
+							"resolved": [
+								".agents/spec/store/follow/README.md#UC12"
+							]
+						}
+					]
+				},
+				"R312": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC12",
+							"resolved": [
+								".agents/spec/store/follow/README.md#UC12"
+							]
+						}
+					]
+				},
+				"R313": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC12",
+							"resolved": [
+								".agents/spec/store/follow/README.md#UC12"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D25",
+							"resolved": []
+						}
+					]
+				},
+				"UC12": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.serves",
+							"item": "store#{A1.1, A5.2, A5.4, A8.1}",
+							"resolved": [
+								".agents/spec/store/README.md#A1.1",
+								".agents/spec/store/README.md#A5.2",
+								".agents/spec/store/README.md#A5.4",
+								".agents/spec/store/README.md#A8.1"
+							]
+						}
+					]
+				},
+				"UC12.1": {
+					"references": []
+				},
+				"UC12.2": {
+					"references": []
+				},
+				"UC12.3": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"UC12.4": {
+					"references": []
+				}
+			},
+			"retired": []
+		},
+		".agents/spec/store/forget/README.md": {
+			"statements": {
+				"R400": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "store-fit",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#{D25, D28}",
+							"resolved": []
+						}
+					]
+				},
+				"R401": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D25",
+							"resolved": []
+						}
+					]
+				},
+				"R402": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D25",
+							"resolved": []
+						}
+					]
+				},
+				"R403": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D25",
+							"resolved": []
+						}
+					]
+				},
+				"R404": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "Council 2026-12-22",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D25",
+							"resolved": []
+						}
+					]
+				},
+				"R405": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D25",
+							"resolved": []
+						}
+					]
+				},
+				"R406": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D25",
+							"resolved": []
+						}
+					]
+				},
+				"R407": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "store-fit",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D25",
+							"resolved": []
+						}
+					]
+				},
+				"R408": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "store-fit",
+							"resolved": []
+						}
+					]
+				},
+				"R409": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "store#K20",
+							"resolved": [
+								".agents/spec/store/README.md#K20"
+							]
+						}
+					]
+				},
+				"R410": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"R411": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC13"
+							]
+						}
+					]
+				},
+				"R412": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC13"
+							]
+						}
+					]
+				},
+				"R413": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC13"
+							]
+						}
+					]
+				},
+				"R414": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R415": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D25",
+							"resolved": []
+						}
+					]
+				},
+				"R416": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC14",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC14"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D36",
+							"resolved": []
+						}
+					]
+				},
+				"R417": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC14",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC14"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"R418": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC14",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC14"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D19",
+							"resolved": []
+						}
+					]
+				},
+				"R419": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC14",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC14"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"R420": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC14",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC14"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"R421": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC14",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC14"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D2",
+							"resolved": []
+						}
+					]
+				},
+				"R422": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC14",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC14"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"R423": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC14",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC14"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D28",
+							"resolved": []
+						}
+					]
+				},
+				"R424": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "UC14",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC14"
+							]
+						}
+					]
+				},
+				"R425": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC14",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC14"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"R426": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC14",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC14"
+							]
+						}
+					]
+				},
+				"R427": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC14",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC14"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "store#K20",
+							"resolved": [
+								".agents/spec/store/README.md#K20"
+							]
+						}
+					]
+				},
+				"R428": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC14",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC14"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D30",
+							"resolved": []
+						}
+					]
+				},
+				"R429": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC14",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC14"
+							]
+						}
+					]
+				},
+				"UC13": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.serves",
+							"item": "store#{A9.2, A12.1, A6.1}",
+							"resolved": [
+								".agents/spec/store/README.md#A9.2",
+								".agents/spec/store/README.md#A12.1",
+								".agents/spec/store/README.md#A6.1"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D25",
+							"resolved": []
+						}
+					]
+				},
+				"UC13.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"UC13.2": {
+					"references": []
+				},
+				"UC13.3": {
+					"references": []
+				},
+				"UC13.4": {
+					"references": []
+				},
+				"UC13.5": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "store-fit",
+							"resolved": []
+						}
+					]
+				},
+				"UC14": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.serves",
+							"item": "store#A9.3",
+							"resolved": [
+								".agents/spec/store/README.md#A9.3"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D36",
+							"resolved": []
+						}
+					]
+				},
+				"UC14.1": {
+					"references": []
+				},
+				"UC14.2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				}
+			},
+			"retired": []
+		},
+		".agents/spec/store/README.md": {
+			"statements": {
+				"A1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"A1.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "Council 2026-12-19",
+							"resolved": []
+						}
+					]
+				},
+				"A1.2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"A2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"A2.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"A2.2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"A3": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"A3.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"A3.2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"A4": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"A4.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"A5": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"A5.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"A5.2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"A5.3": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"A5.4": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "Council 2026-12-19",
+							"resolved": []
+						}
+					]
+				},
+				"A5.5": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "Council 2026-12-19",
+							"resolved": []
+						}
+					]
+				},
+				"A6": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "Council 2026-12-19",
+							"resolved": []
+						}
+					]
+				},
+				"A6.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"A7": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"A7.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"A8": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "Council 2026-12-19",
+							"resolved": []
+						}
+					]
+				},
+				"A8.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "Council 2026-12-19",
+							"resolved": []
+						}
+					]
+				},
+				"A9": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D32",
+							"resolved": []
+						}
+					]
+				},
+				"A9.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D32",
+							"resolved": []
+						}
+					]
+				},
+				"A9.2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D25",
+							"resolved": []
+						}
+					]
+				},
+				"A9.3": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"A10": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "plan",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D11",
+							"resolved": []
+						}
+					]
+				},
+				"A10.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "plan",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D11",
+							"resolved": []
+						}
+					]
+				},
+				"A11": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "plan",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D11",
+							"resolved": []
+						}
+					]
+				},
+				"A11.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "plan",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D11",
+							"resolved": []
+						}
+					]
+				},
+				"A11.2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "plan",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D11",
+							"resolved": []
+						}
+					]
+				},
+				"A12": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"A12.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"A13": {
+					"references": [
+						{
+							"list": "sdd.decided-by",
+							"item": "Council 2026-12-22",
+							"resolved": []
+						}
+					]
+				},
+				"A13.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "K21",
+							"resolved": [
+								".agents/spec/store/README.md#K21"
+							]
+						}
+					]
+				},
+				"G1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"G2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"G3": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"G4": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"G5": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "Council 2026-12-19",
+							"resolved": []
+						}
+					]
+				},
+				"K1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"K2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"K3": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"K4": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"K5": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"K6": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"K7": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"K8": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"K9": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "Council 2026-12-19",
+							"resolved": []
+						}
+					]
+				},
+				"K10": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "Council 2026-12-19",
+							"resolved": []
+						}
+					]
+				},
+				"K11": {
+					"references": [
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D33",
+							"resolved": []
+						}
+					]
+				},
+				"K12": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "store-fit",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D13",
+							"resolved": []
+						}
+					]
+				},
+				"K13": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "store-fit",
+							"resolved": []
+						}
+					]
+				},
+				"K14": {
+					"references": []
+				},
+				"K15": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D23",
+							"resolved": []
+						}
+					]
+				},
+				"K16": {
+					"references": []
+				},
+				"K17": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"K18": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#{D19, D20}",
+							"resolved": []
+						}
+					]
+				},
+				"K19": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#{D35, D37}",
+							"resolved": []
+						}
+					]
+				},
+				"K20": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"K21": {
+					"references": [
+						{
+							"list": "sdd.decided-by",
+							"item": "Council 2026-12-22",
+							"resolved": []
+						}
+					]
+				},
+				"K22": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"K23": {
+					"references": [
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D36",
+							"resolved": []
+						}
+					]
+				},
+				"K24": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#{D35, D37}",
+							"resolved": []
+						}
+					]
+				},
+				"K25": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D37",
+							"resolved": []
+						}
+					]
+				},
+				"K26": {
+					"references": [
+						{
+							"list": "sdd.decided-by",
+							"item": "Council 2026-12-22",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D42",
+							"resolved": []
+						}
+					]
+				},
+				"N1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"N2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"N3": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"N4": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"N5": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "F23",
+							"resolved": []
+						}
+					]
+				},
+				"N7": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"N8": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"N9": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"N10": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "90048fd",
+							"resolved": []
+						}
+					]
+				},
+				"N11": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "store-fit",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "Council 2026-12-22",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D42",
+							"resolved": []
+						}
+					]
+				},
+				"N12": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"N13": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"N14": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"N15": {
+					"references": []
+				},
+				"N16": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "store-fit",
+							"resolved": []
+						}
+					]
+				},
+				"N17": {
+					"references": [
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D36",
+							"resolved": []
+						}
+					]
+				},
+				"N18": {
+					"references": [
+						{
+							"list": "sdd.decided-by",
+							"item": "Council 2026-12-22",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D42",
+							"resolved": []
+						}
+					]
+				},
+				"N19": {
+					"references": [
+						{
+							"list": "sdd.decided-by",
+							"item": "Council 2026-12-22",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D42",
+							"resolved": []
+						}
+					]
+				},
+				"N20": {
+					"references": [
+						{
+							"list": "sdd.decided-by",
+							"item": "Council 2026-12-22",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D42",
+							"resolved": []
+						}
+					]
+				},
+				"R1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC1",
+							"resolved": [
+								".agents/spec/store/README.md#UC1"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D32",
+							"resolved": []
+						}
+					]
+				},
+				"R2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC1",
+							"resolved": [
+								".agents/spec/store/README.md#UC1"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D32",
+							"resolved": []
+						}
+					]
+				},
+				"R3": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC1",
+							"resolved": [
+								".agents/spec/store/README.md#UC1"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#{D26, D30}",
+							"resolved": []
+						}
+					]
+				},
+				"R4": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC1",
+							"resolved": [
+								".agents/spec/store/README.md#UC1"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "store-fit",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#{D13, D32}",
+							"resolved": []
+						}
+					]
+				},
+				"R5": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC1",
+							"resolved": [
+								".agents/spec/store/README.md#UC1"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D33",
+							"resolved": []
+						}
+					]
+				},
+				"R6": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC1",
+							"resolved": [
+								".agents/spec/store/README.md#UC1"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D32",
+							"resolved": []
+						}
+					]
+				},
+				"R7": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC1",
+							"resolved": [
+								".agents/spec/store/README.md#UC1"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "store-fit",
+							"resolved": []
+						}
+					]
+				},
+				"R8": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC1",
+							"resolved": [
+								".agents/spec/store/README.md#UC1"
+							]
+						}
+					]
+				},
+				"R9": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC1",
+							"resolved": [
+								".agents/spec/store/README.md#UC1"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "store-fit",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D31",
+							"resolved": []
+						}
+					]
+				},
+				"R10": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC1",
+							"resolved": [
+								".agents/spec/store/README.md#UC1"
+							]
+						}
+					]
+				},
+				"R11": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC1",
+							"resolved": [
+								".agents/spec/store/README.md#UC1"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "K21",
+							"resolved": [
+								".agents/spec/store/README.md#K21"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "Council 2026-12-22",
+							"resolved": []
+						}
+					]
+				},
+				"R12": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC2",
+							"resolved": [
+								".agents/spec/store/README.md#UC2"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#{D19, D35}",
+							"resolved": []
+						}
+					]
+				},
+				"R13": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC2",
+							"resolved": [
+								".agents/spec/store/README.md#UC2"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D23",
+							"resolved": []
+						}
+					]
+				},
+				"R14": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC2",
+							"resolved": [
+								".agents/spec/store/README.md#UC2"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D35",
+							"resolved": []
+						}
+					]
+				},
+				"R15": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC2",
+							"resolved": [
+								".agents/spec/store/README.md#UC2"
+							]
+						}
+					]
+				},
+				"R16": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC2",
+							"resolved": [
+								".agents/spec/store/README.md#UC2"
+							]
+						}
+					]
+				},
+				"R17": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC2",
+							"resolved": [
+								".agents/spec/store/README.md#UC2"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						}
+					]
+				},
+				"R18": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC2",
+							"resolved": [
+								".agents/spec/store/README.md#UC2"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#{D19, D23}",
+							"resolved": []
+						}
+					]
+				},
+				"R19": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC2",
+							"resolved": [
+								".agents/spec/store/README.md#UC2"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D23",
+							"resolved": []
+						}
+					]
+				},
+				"R20": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC2",
+							"resolved": [
+								".agents/spec/store/README.md#UC2"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "K20",
+							"resolved": [
+								".agents/spec/store/README.md#K20"
+							]
+						}
+					]
+				},
+				"R21": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC*",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "Council 2026-12-22",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D38",
+							"resolved": []
+						}
+					]
+				},
+				"R22": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC*",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D13",
+							"resolved": []
+						}
+					]
+				},
+				"R23": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC*",
+							"resolved": []
+						}
+					]
+				},
+				"R24": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC*",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D9",
+							"resolved": []
+						}
+					]
+				},
+				"UC1": {
+					"references": [
+						{
+							"list": "sdd.serves",
+							"item": "A1.1",
+							"resolved": [
+								".agents/spec/store/README.md#A1.1"
+							]
+						},
+						{
+							"list": "sdd.serves",
+							"item": "A5.1",
+							"resolved": [
+								".agents/spec/store/README.md#A5.1"
+							]
+						},
+						{
+							"list": "sdd.serves",
+							"item": "A9.1",
+							"resolved": [
+								".agents/spec/store/README.md#A9.1"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D32",
+							"resolved": []
+						}
+					]
+				},
+				"UC1.1": {
+					"references": []
+				},
+				"UC1.2": {
+					"references": []
+				},
+				"UC1.3": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "store-fit",
+							"resolved": []
+						}
+					]
+				},
+				"UC1.4": {
+					"references": []
+				},
+				"UC1.5": {
+					"references": []
+				},
+				"UC2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.serves",
+							"item": "A5.1",
+							"resolved": [
+								".agents/spec/store/README.md#A5.1"
+							]
+						},
+						{
+							"list": "sdd.serves",
+							"item": "A10.1",
+							"resolved": [
+								".agents/spec/store/README.md#A10.1"
+							]
+						}
+					]
+				},
+				"UC2.1": {
+					"references": []
+				},
+				"UC2.2": {
+					"references": []
+				},
+				"UC2.3": {
+					"references": []
+				}
+			},
+			"retired": []
+		}
+	}
+}

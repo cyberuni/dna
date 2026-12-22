@@ -282,6 +282,13 @@ the rules as SQL. Rejected because the rules would then exist once for each adap
 **D46. The documentation site stays local for now.** Owner, 2026-12-22: "keep the page local for now". The repository is private, and
 GitHub Pages needs a public one on the free plan. The deploy workflow now runs only by hand. Run the site with `pnpm web dev`.
 
+**D47. Eight flaws found while writing the requirements are fixed in the specification.** Agent. The main ones: a replacement also
+corrects what the replaced fact corrected; it takes over the source; "later" means a later start, then a later recording; only DNA writes
+recordings; a fact is dropped only when every instance counts it as corrected. The starting vocabulary gained roles for a schema.
+
+**D48. The five requirement specs are ready, and the core is built from them.** Agent. They passed the readiness check after three
+rounds by an independent judge. They ask the owner to confirm 21 assumptions, and the build follows each assumption until the owner answers.
+
 ## Known tensions
 
 - T1. The dna-as-system research recommended a log in git. Its rewrite,

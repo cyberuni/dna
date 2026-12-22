@@ -1,0 +1,539 @@
+# Changes
+
+The record of the statements of `README.md` and `realization.md` (parent R292).
+
+## G1
+
+Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Consumers")
+
+Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
+
+## G2
+
+Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Consumers")
+
+## G3
+
+Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Consumers")
+
+Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
+
+## G4
+
+Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Consumers")
+
+Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
+
+## G5
+
+Record before 2026-12-22: (tentative, 90048fd, owner 2026-12-19 session "I think that is feasible, as we get info from external stores, we should have access to them too")
+
+## N1
+
+Record before 2026-12-22: (directed, 90048fd, checkpoint dna-store-requirements "Settled decisions")
+
+State changed from directed to induced on 2026-12-22, because no record holds words of the owner that say this. What the draft cited is, from the checkpoint "Settled decisions": "Requirements first, then research, then design", which the owner agreed to; D12 dates it 2026-12-17. The non-goal is what that order leaves out of a requirements spec.
+
+Updated through the command: state directed to induced.
+
+## N2
+
+Record before 2026-12-22: (directed, 90048fd, owner 2026-12-19 "one package")
+
+## N3
+
+Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Consumers", dna-as-system ownership table)
+
+## N4
+
+Record before 2026-12-22: (induced, 90048fd, the 2026-10 draft of the specification "Implementing DNA in a store", principle 5)
+
+## N5
+
+Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Open questions", F23)
+
+Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
+
+## N7
+
+Record before 2026-12-22: (approved, 90048fd, owner 2026-12-19 "q32: yes", answering whether one spec covers the whole DNA system)
+
+## N8
+
+Record before 2026-12-22: (assumed, 90048fd, cold judge)
+
+## N9
+
+Record before 2026-12-22: (induced, 90048fd, the 2026-10 draft of the specification "Implementations")
+
+## N10
+
+Record before 2026-12-22: (induced, 90048fd, the 2026-10 draft of the specification "Open questions")
+
+Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
+
+## K1
+
+Record before 2026-12-22: (induced, 90048fd, sdd spec-controller split rule)
+
+Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
+
+## K2
+
+Record before 2026-12-22: (induced, 90048fd, the 2026-10 draft of the specification "Terms")
+
+Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
+
+## K3
+
+Record before 2026-12-22: (induced, 90048fd, the 2026-10 draft of the specification "Implementations")
+
+Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
+
+## K4
+
+Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Goal")
+
+Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
+
+## K5
+
+Record before 2026-12-22: (induced, 90048fd, the 2026-10 draft of the specification "Identity")
+
+Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
+
+## K6
+
+Record before 2026-12-22: (induced, 90048fd, the 2026-10 draft of the specification "Implementing DNA in a store", checkpoint dna-store-requirements store requirements draft 6)
+
+Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
+
+## K7
+
+Record before 2026-12-22: (induced, 90048fd, dna-as-system finding 9)
+
+Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
+
+## K8
+
+Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Goal")
+
+Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
+
+## K9
+
+Record before 2026-12-22: (directed, 90048fd, owner 2026-12-19 session "There are two stores in DNA. one is the meta-store")
+
+## K10
+
+Record before 2026-12-22: (directed, 90048fd, owner 2026-12-19 session "Another one is an actual store that the consuming application can use to store information following the dna model")
+
+## A1
+
+Record before 2026-12-22: (directed, 90048fd, checkpoint dna-store-requirements "Consumers")
+
+The checkpoint credits the owner with naming cynapse, cyber-truss, project-tracker, cyberfleet, and the command center built from them as consumers (owner, question 30).
+
+## A1.1
+
+Record before 2026-12-22: (directed, 90048fd, owner 2026-12-19 session "cynapse needs an actual store to store the messages for the agents used to communicate")
+
+## A1.2
+
+Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Consumers")
+
+## A2
+
+Record before 2026-12-22: (directed, 90048fd, checkpoint dna-store-requirements "Consumers")
+
+The checkpoint credits the owner with naming cynapse, cyber-truss, project-tracker, cyberfleet, and the command center built from them as consumers (owner, question 30).
+
+## A2.1
+
+Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Consumers")
+
+## A2.2
+
+Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Consumers")
+
+Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
+
+## A3
+
+Record before 2026-12-22: (directed, 90048fd, checkpoint dna-store-requirements "Consumers")
+
+The checkpoint credits the owner with naming cynapse, cyber-truss, project-tracker, cyberfleet, and the command center built from them as consumers (owner, question 30).
+
+## A3.1
+
+Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Consumers")
+
+## A3.2
+
+Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Consumers")
+
+Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
+
+## A4
+
+Record before 2026-12-22: (directed, 90048fd, checkpoint dna-store-requirements "Consumers")
+
+The checkpoint credits the owner with naming cynapse, cyber-truss, project-tracker, cyberfleet, and the command center built from them as consumers (owner, question 30).
+
+## A4.1
+
+Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Consumers")
+
+## A5
+
+Record before 2026-12-22: (directed, 90048fd, checkpoint dna-store-requirements "Consumers", owner question 30)
+
+The checkpoint credits the owner with naming cynapse, cyber-truss, project-tracker, cyberfleet, and the command center built from them as consumers (owner, question 30).
+
+## A5.1
+
+Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Consumers")
+
+## A5.2
+
+Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Consumers")
+
+## A5.3
+
+Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Consumers")
+
+Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
+
+## A5.4
+
+Record before 2026-12-22: (directed, 90048fd, owner 2026-12-19 session "Those messages are consumed in the Command Center to show on-going threads")
+
+## A5.5
+
+Record before 2026-12-22: (directed, 90048fd, owner 2026-12-19 session "allow Council to post their own messages and give directions")
+
+## A6
+
+Record before 2026-12-22: (tentative, 90048fd, owner 2026-12-19 session "I'm imagining it should be a cli supports starting the service, crud in cli, and endpoint such as mcp or alternatives")
+
+## A6.1
+
+Record before 2026-12-22: (tentative, 90048fd, owner 2026-12-19 "imagining")
+
+## A7
+
+Record before 2026-12-22: (induced, 90048fd, the 2026-10 draft of the specification "Implementing DNA in a store", principle 5)
+
+Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
+
+## A7.1
+
+Record before 2026-12-22: (induced, 90048fd, the 2026-10 draft of the specification "Implementing DNA in a store")
+
+Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
+
+## A8
+
+Record before 2026-12-22: (directed, 90048fd, owner 2026-12-19 session "allow Council to post their own messages and give directions")
+
+## A8.1
+
+Record before 2026-12-22: (directed, 90048fd, owner 2026-12-19 session "post their own messages and give directions")
+
+## N11
+
+Council 2026-12-22: "yes to all your recommendations", on the five open questions of ADR-0001, answered from one-line summaries (D42). Relayed by the coordinating session, which checked it in the log of the session it was said in. Store-fit finding F8: sharing across machines is a separate layer on every engine studied, and none of it was tested.
+
+## N12
+
+The specification lists "Proof of voice" as an open question.
+
+## N13
+
+The specification makes the context the unit of access and ties it to outside stores, which are later work. Asked in Q11.
+
+## N14
+
+The specification section "Asking" says what a question picks by. Asked in Q22.
+
+## N15
+
+Agent choice, to bound what content is (K17). Asked in Q22.
+
+## N16
+
+Store-fit finding F5: backups, disk snapshots, and freed blocks are out of reach. Asked in Q22.
+
+## K11
+
+Named so that criteria can tell a confirmed capture from one cut short.
+
+## K12
+
+"Dozens of agents" is the brief's estimate. 32 is the largest number of writing processes the store-fit research ran. The number of datums is the owner's (K21). Asked in Q17.
+
+## K13
+
+A time in a criterion needs a machine to be measured on.
+
+## K14
+
+Named for the follow spec.
+
+## K15
+
+The specification says a schema gives defaults, and does not say how a question knows which schema. Naming the instance is the smallest reading that decides it.
+
+## K16
+
+Named so that each refusal is stated once.
+
+## K17
+
+The specification shows text and numbers as content and sets no list.
+
+## K18
+
+The specification, "Asking", settings and steps 1 to 3 of state.
+
+## K19
+
+The specification, "Time". Its list of what a replacement takes over does not name the source. Without it, a correction by someone else would bring back the older fact that the corrected one had ended. Reported as a gap of the specification.
+
+## K20
+
+The specification lets "the person who runs the store" erase, and does not say how DNA knows who that is. Asked in Q20.
+
+## K21
+
+Council 2026-12-22: asked "Is about 10 million datums the right scale?", the owner said "yes, and could be more. Depends on the use case, the application may use dna to store information in atomic scale, and create a knowledge network (not sure about performance...)". "Yes" is firm, so directed. No time goal is the owner's. Relayed by the session that talks with the owner.
+
+## K22
+
+Needed to say how far a question follows connections.
+
+## K23
+
+D36: asked to confirm that each value is now a datum of its own, the owner answered on 2026-12-22 "ok. record as needed. Sure". It restates the earlier decision that a datum is an identity with a series of values.
+
+## K24
+
+The specification, "Capturing", and step 3 of state. The last part is not in the specification: by its letter, replacing a replacement would bring the first fact back. It follows from "a replacement stands in the place of what it replaced". Reported as a flaw of the specification.
+
+## K25
+
+The specification orders recordings. Datums of one capture share a recording, so they need an order of their own.
+
+## K26
+
+Council 2026-12-22: "yes to all your recommendations", on the five open questions of ADR-0001, answered from one-line summaries (D42). Relayed by the coordinating session, which checked it in the log of the session it was said in.
+
+## N17
+
+D36: asked to confirm that drafts are not captured and that a replaced fact nothing depends on may be dropped, the owner answered on 2026-12-22 "ok. record as needed. Sure". It restates the earlier decision that a value may be overwritten until something depends on it.
+
+## N18
+
+Council 2026-12-22: "yes to all your recommendations", on the five open questions of ADR-0001, answered from one-line summaries (D42). Relayed by the coordinating session, which checked it in the log of the session it was said in.
+
+Closing judge: the last sentence read as behavior to build now. Wording only. Updated through the command: text.
+
+## N19
+
+Council 2026-12-22: "yes to all your recommendations", on the five open questions of ADR-0001, answered from one-line summaries (D42). Relayed by the coordinating session, which checked it in the log of the session it was said in.
+
+## N20
+
+Council 2026-12-22: "yes to all your recommendations", on the five open questions of ADR-0001, answered from one-line summaries (D42). Relayed by the coordinating session, which checked it in the log of the session it was said in.
+
+## A9
+
+The specification, "Forgetting", names this person. D32 says nobody has to manage the store.
+
+## A9.1
+
+D32: the service must start itself, so nobody has to manage it.
+
+## A9.2
+
+The specification, "Forgetting".
+
+## A9.3
+
+The specification, "Forgetting", dropping.
+
+## A10
+
+Use U2 of the plan.
+
+## A10.1
+
+Use U2 of the plan: "who is Ann at chapter 10?"
+
+## A11
+
+Use U5 of the plan.
+
+## A11.1
+
+Use U5 of the plan.
+
+## A11.2
+
+Use U5 of the plan.
+
+## A12
+
+The person a pasted secret belongs to is affected by whether an erasure is real.
+
+## A12.1
+
+Follows from A12.
+
+## A13
+
+Council 2026-12-22, on scale: "Depends on the use case, the application may use dna to store information in atomic scale, and create a knowledge network". "May" and "depends" are a lean, so tentative.
+
+## A13.1
+
+What a knowledge network is asked. The owner named the network; the goal is the agent's reading of it.
+
+## Section: DNA store
+
+The outcome had no state in the draft. No source gives it to the owner, so assumed. The owner has not answered the question of the title (Q14).
+
+## UC1
+
+Induced from D32: one local service owns the store and starts itself. Stated here, in the parent, because it holds for every capability, and as outcomes, because the service is design.
+
+## UC1.1
+
+From the graph: the first request is a contended state.
+
+## UC1.2
+
+From the graph: the service can stop while a process waits.
+
+## UC1.3
+
+Store-fit conclusion, rule 3 and F6: Windows and WSL processes on one file under a shared mount failed every time.
+
+## UC1.4
+
+Store-fit finding F6 and D31: corruption is the strongest case against the engine, and DNA checks integrity.
+
+## UC1.5
+
+From the graph: processes on one machine may run different releases.
+
+## UC2
+
+Induced from the specification, "Instances" and "Asking".
+
+## UC2.1
+
+With no first voice nobody could ever be admitted, since only a voice that counts can add another.
+
+## UC2.2
+
+From the graph.
+
+## UC2.3
+
+From the graph.
+
+## R1
+
+D32: the service must start itself when first needed.
+
+## R2
+
+32 is the number of processes in the expected scale (K12).
+
+## R3
+
+D26 rejects an index built later, because a reader could miss a fact just written.
+
+## R4
+
+The brief's estimate is "bursts of hundreds per second", not the owner's number. 300, 60, and the one second of slack are agent choices. Every process gets its share, because D32 measured one writer of eight taking nearly all commits. Asked in Q17.
+
+## R5
+
+The process must not read silence as success or as refusal.
+
+## R6
+
+D32: nobody has to manage the service.
+
+## R7
+
+Store-fit conclusion, rule 3.
+
+## R8
+
+From the graph.
+
+## R9
+
+D31: DNA checks integrity. The example makes the case testable.
+
+## R10
+
+From the graph.
+
+## R11
+
+Council 2026-12-22, on the scale of 10 million datums: "yes, and could be more." See K21.
+
+## R12
+
+The specification, "Asking", voices.
+
+## R13
+
+The specification, "Instances", and D23.
+
+## R14
+
+See UC2.1.
+
+## R15
+
+See UC2.2.
+
+## R16
+
+See UC2.3 and K15.
+
+## R17
+
+The specification, "Instances": a schema does not close the network.
+
+## R18
+
+A schema is made of datums (D23), and a datum counts by its author (D19).
+
+## R19
+
+The specification, rule 1.
+
+## R20
+
+The specification does not say how DNA knows the runner. Asked in Q20.
+
+## R21
+
+Council 2026-12-22: asked "Must DNA run on machines without Node?", the owner answered "yes". Firm, so directed. The language that follows from it is a method and is kept out of this spec (D38). Relayed by the session that talks with the owner.
+
+## R22
+
+Requirement S13 of the brief, which is the agent's. Nothing was run on Windows or macOS in the research.
+
+## R23
+
+What a program needs of any entry point. How each outcome is spelled is left to a lower rung.
+
+## R24
+
+D9: the entry points are ways into one package.

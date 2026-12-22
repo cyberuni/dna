@@ -75,7 +75,8 @@ first referenced**, such as GitHub's `node_id` or Asana's `gid`.
 
 **Capturing** writes one or more datums together, all or none. A **recording** is a datum attached to
 everything captured together. It says when and by whom, and may say from where and why. A recording has
-no recording of its own. It counts by the time and author it states, so "who posted this?" has an answer.
+no recording of its own. Only DNA writes recordings and the records of erasing and dropping, so nobody can change who said
+something. It counts by the time and author it states, so "who posted this?" has an answer.
 
 **What limits a fact is part of the fact.** "The sun implodes in 3000" is true in one story. A fact names its
 scope and when it holds in its own connections, as `f4` does above, so nobody can read it without them. Changing
@@ -94,8 +95,9 @@ An instance says, for each field, which of the two an ordinary edit means.
 replacement brings back what it replaced. A correction may name only datums from an earlier capture, so a chain of
 corrections always ends.
 
-**A replacement stands in the place of what it replaced.** It takes the earlier fact's scope, times, cause and `follows`,
-except those it states itself. So a claim put in the wrong story is moved by replacing it. Whatever followed the earlier
+**A replacement stands in the place of what it replaced.** It takes the earlier fact's scope, times, cause, source
+and `follows`, except those it states itself. It also corrects everything the earlier fact corrected, so a second edit does not
+bring the first text back. So a claim put in the wrong story is moved by replacing it. Whatever followed the earlier
 fact follows the replacement.
 
 **An edit replaces a fact about a thing, never the thing.** Editing a message replaces its text. The message
@@ -116,7 +118,7 @@ DNA has no built-in clock. Two kinds of time are connected, like anything else.
 
 A fact with no start holds from the beginning of its scope's timeline. A fact holds until the `ends at` it was captured
 with, or until the fact that follows it starts. For a field read as "current", a later fact from the same source also ends the
-earlier one, with or without `follows`. The source is what the recording says it is `from`, or its author when it says nothing.
+earlier one, with or without `follows`. Later means that it starts later, or, when both start together, that it was recorded later. The source is what the recording says it is `from`, or its author when it says nothing.
 A later fact from another source that follows nothing does not end it: the two disagree.
 
 An event is placed at a point. Its effects are facts that start there and name the event through `because`. "Ann
@@ -158,8 +160,8 @@ settings, and each has a default.
    or not), **newest from its owner**, a sum, and so on.
 
 A reading rule is attached to the field. Without one, the rule is "current". When more than one fact is still left,
-all are returned with their recordings. **A disagreement is an answer, not an error.** For "every" and a sum, a fact counts
-once it has started, and nothing ends it except its own `ends at`.
+all are returned with their recordings. **A disagreement is an answer, not an error.** For "every", a fact counts once it has
+started, also after it has ended. For a sum, it counts from its start until its own `ends at`, and no other fact ends it.
 
 **Latest** is the state asked for with every setting at its default. It moves as datums arrive, and each answer it has
 given stays true for the moment it was asked.
@@ -222,11 +224,12 @@ name the definition too, or the whole file.
 **A change reaches what was derived from it, not what mentions it.** A scene that mentions Ann is not stale when
 her age is corrected. A summary of who Ann is, is.
 
-An answer read "as of" a fixed point in author time never goes stale, unless something it read is erased.
+An answer read "as of" a fixed point in author time never goes stale, unless something it read is erased or
+dropped, or its world time was "the present".
 
 ## Forgetting
 
-- **Dropping.** An instance may drop facts that were replaced, if nothing is attached to them but their recording and their
+- **Dropping.** An instance may drop facts that were replaced, if every instance of the store counts them as corrected, nothing is attached to them but their recording and their
   correction, and nothing was derived from them. Earlier questions that would have used them then say that history was dropped.
 - **Erasing.** Erasing removes a datum's content for good, such as a pasted secret. The identity, its connections and
   a record of the erasure stay. Nothing attached is removed. Everything derived from it goes stale. Erasure is
@@ -287,10 +290,14 @@ datum that stands for both.
 | Sets and scope | member, set, claimed in |
 | Identity | alias, duplicate, of |
 | Reading | reads, by rule, voice |
+| Schema | instance, edits as, may drop, may erase |
 | Other stores | observed, version, seen at |
-| Forgetting | erased |
+| Forgetting | erased, dropped |
 | Derivation | derived from, part, answers |
 | Type | typed, type |
+
+It also holds the reading rules (current, every, sum, newest from its owner) and the two meanings of an edit (happened, recorded
+wrongly).
 
 ## Applications
 

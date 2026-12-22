@@ -14,6 +14,7 @@ One Rust crate at `packages/dna`, giving a library and one program, `dna`. Folde
 | `ask/` | State, sets, handles, what connects a datum, several steps out |
 | `follow/` | The change feed |
 | `forget/` | Erase and drop |
+| `copy/` | The record of a copy, and which copies may still hold what was erased |
 | `sqlite/`, `memory/` | The two adapters |
 | `api/` | The one set of requests that every way in carries |
 | `service/`, `cli/`, `agents/`, `browse/` | Ways in: the local service, the command line, the endpoint for agents over MCP, and the dashboard. They translate and hold no rules. |
@@ -36,8 +37,9 @@ An identity is the **store's own random ID and a number that only goes up**. The
 - Inside a file, a datum is one 64-bit number, which keeps the indexes small.
 - Outside, both parts are written, so datums from two stores never collide.
 - The starting vocabulary has a reserved store ID, so it is the same everywhere.
-- Weakness: a copied file that is then written to in both places would mint the same identities twice. D70 decides that a copy draws a new store ID when it is first
-  opened. That is specified and not built yet.
+- A copy that DNA makes draws a store ID of its own when it is first opened (D70). The file lists each store ID with the first number it goes with, so an
+  identity from before the copy reads the same in both.
+- Weakness: a file that somebody duplicates by hand, after it was first opened, mints the same identities twice when both are written to.
 - Alternative: a random 128-bit ID for each datum. Rejected because every index entry holds several of them.
 
 ## Storage
@@ -53,6 +55,24 @@ An identity is the **store's own random ID and a number that only goes up**. The
 - A recording covers a run of numbers, because a capture is written in one go. It is read back as connected to each of them.
 
 One process, the service, owns the file (D32). It gathers waiting captures into one flush, and confirms each only after it (D33).
+
+## Copying a store
+
+1. The place is noted in the table `copying`. An empty file that only the user can read is made beside the place, as `<place>.copying-<token>`, and
+   `<place>.copying` is linked to it. That link can exist only once, so no two copies are made at one place, also by different stores.
+2. The copy is recorded, and a second connection holds on to the store as it is at that moment. Captures go on.
+3. Another thread writes the pages through SQLite's backup interface. In the copy it then empties the notes, and leaves the store ID blank.
+4. A hard link gives the file its own name. That is one step, and it fails when anything is there.
+5. The first two names and the note are removed.
+
+After a crash the note is still there. The number of names the file has tells whether step 4 happened. If not, the files are removed and the record
+is withdrawn, before the next request is answered. A drive without hard links is refused.
+
+A copy with a blank store ID was never opened, so a log beside it belongs to some earlier store, and DNA refuses to open it. When a copy was
+opened once and is then put by hand beside the log of another store, DNA cannot tell. SQLite would mix them.
+
+The service compares the file at its place with the one it opened, before each request and after each change. When another one is there, it folds the
+log into the file it has open and leaves, so that the next service opens the new file.
 
 ## Loading many datums
 

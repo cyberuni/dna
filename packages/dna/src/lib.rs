@@ -6,6 +6,7 @@ pub mod ask;
 pub mod browse;
 pub mod capture;
 pub mod cli;
+pub mod copy;
 pub mod datum;
 pub mod follow;
 pub mod forget;

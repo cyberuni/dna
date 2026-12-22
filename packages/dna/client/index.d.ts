@@ -78,6 +78,8 @@ export interface Requests {
   changes: { after?: Id | 'beginning' | 'now'; most?: number; within?: number; instance?: string }
   erase: { datums: Id[]; by: Id; why?: Id; instance?: string }
   drop: { by: Id; instance?: string }
+  /** `place` is the full path of the file to make. */
+  copy: { place: string; by: Id; why?: Id }
 }
 
 export interface Recording {
@@ -187,8 +189,19 @@ export interface Answers {
   } & Named
   recent: { changes: Change[]; point: Id | null; more: boolean } & Named
   changes: { changes: Change[]; point: Id | 'beginning' } & Named
-  erase: { erased: Id[]; already_erased: Id[]; already_dropped: Id[]; record: Id | null; pending: boolean }
+  erase: {
+    erased: Id[]
+    already_erased: Id[]
+    already_dropped: Id[]
+    record: Id | null
+    pending: boolean
+    /** Copies of the store that may still hold the content. */
+    copies: { record: Id; place: string; at: string }[]
+    /** This store is a copy, and the one it was made from may still hold the content. */
+    copied_from_another: boolean
+  }
   drop: { dropped: Id[]; record: Id | null }
+  copy: { copy: string; record: Id; point: Id; at: string }
 }
 
 export type Action = keyof Requests
@@ -198,6 +211,7 @@ export type Cause =
   | 'another-question'
   | 'another-store'
   | 'bad-location'
+  | 'copy-not-finished'
   | 'corrects-its-own-capture'
   | 'damaged'
   | 'dropped'
@@ -205,6 +219,7 @@ export type Cause =
   | 'key-used-twice'
   | 'later-than-now'
   | 'leaving'
+  | 'leftovers'
   | 'missing'
   | 'name-in-use'
   | 'newer-store'
@@ -230,7 +245,9 @@ export type Cause =
   | 'not-understood'
   | 'nothing-may-drop'
   | 'only-dna-writes'
+  | 'place-taken'
   | 'result-not-known'
+  | 'store-gone'
   | 'too-large'
   | 'trouble'
   | 'when'

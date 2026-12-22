@@ -88,6 +88,45 @@ fn kind_of(mounts: &str, path: &Path) -> Option<String> {
     nearest.map(|(_, kind)| kind.into())
 }
 
+/// The file that a service opened, to notice when another one takes its place.
+pub struct Kept {
+    place: PathBuf,
+    file: Option<(u64, u64)>,
+}
+
+#[cfg(unix)]
+fn which(place: &Path) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(place).ok().map(|file| (file.dev(), file.ino()))
+}
+
+/// Windows does not let a file go that a process has open.
+#[cfg(not(unix))]
+fn which(_: &Path) -> Option<(u64, u64)> {
+    Some((0, 0))
+}
+
+impl Kept {
+    pub fn of(place: &Path) -> Self {
+        Kept {
+            place: place.into(),
+            file: which(place),
+        }
+    }
+
+    /// `None` when no file is there.
+    pub fn is_still_there(&self) -> Option<bool> {
+        which(&self.place).map(|now| Some(now) == self.file)
+    }
+
+    pub fn gone(&self) -> Failure {
+        Failure::new(
+            "store-gone",
+            format!("the file of the store at {} is gone", self.place.display()),
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

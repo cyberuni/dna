@@ -410,6 +410,16 @@ then a test of DNA as memory for agents. Both now come after what cynapse needs.
 it is specified already and a store of messages needs a backup. The steps are in `plan.md`. The owner's idea of looking up phrases in the
 network is recorded there as an idea to test, not as a decision.
 
+**D77. How a copy is made.** Agent. The steps are in `design.md`. SQLite's backup interface writes the pages, not `VACUUM INTO` as in the first
+trial, because only the backup can start from a moment that DNA holds on to, so nothing recorded later slips in (R700). A hard link puts
+the file in place, because a rename would replace what is there. So a drive without hard links is refused, which are mostly the drives that
+cannot keep a file private either. The store has a new form, 2. A store of form 1 is changed to it when it is opened, and an
+older DNA then refuses it. A service whose file was replaced folds its log into the old file and leaves. One whose file is gone refuses
+requests, where it went on before, because what it confirmed then would be lost.
+
+**D78. The command line stops trying after 15 seconds, not 18.** Agent. The promise is 20 seconds (R549), and on a busy machine the time to
+start and end the process took more than the 2 seconds that were left.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

@@ -58,8 +58,8 @@ impl Memory {
 }
 
 impl Store for Memory {
-    fn mark(&self) -> Result<String, Refusal> {
-        Ok("memory".into())
+    fn marks(&self) -> Result<Vec<(Id, String)>, Refusal> {
+        Ok(vec![(Id(FIRST_MINTED), "memory".into())])
     }
 
     fn capture_all(&mut self, captures: &[Capture], now: i64) -> Vec<Result<Written, CaptureRefusal>> {

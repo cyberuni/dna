@@ -42,25 +42,41 @@ fn as_text(content: &Content) -> Option<String> {
 
 pub struct Names<'s> {
     store: &'s dyn Store,
-    mark: String,
+    /// Never empty, by the first number that each goes with.
+    marks: Vec<(Id, String)>,
 }
 
 impl<'s> Names<'s> {
     pub fn of(store: &'s dyn Store) -> Result<Self, Failure> {
-        Ok(Names {
-            store,
-            mark: store.mark()?,
-        })
+        let marks = store.marks()?;
+        if marks.is_empty() {
+            return Err(Failure::new("damaged", "the store has no name"));
+        }
+        Ok(Names { store, marks })
     }
 
+    /// The name of this store, which goes with what it records from now on.
     pub fn mark(&self) -> &str {
-        &self.mark
+        &self.marks[self.marks.len() - 1].1
+    }
+
+    /// The mark that goes with a number.
+    fn mark_of(&self, id: Id) -> &str {
+        let after = self.marks.partition_point(|(first, _)| *first <= id);
+        &self.marks[after.saturating_sub(1)].1
+    }
+
+    /// The number of an identity that this store, or one it was copied from, gave.
+    fn given(&self, text: &str) -> Option<Id> {
+        let (mark, number) = text.split_once('/')?;
+        let id = Id(number.parse().ok()?);
+        (self.mark_of(id) == mark).then_some(id)
     }
 
     pub fn text(&self, id: Id) -> String {
         match v::ALL.iter().find(|(known, _)| *known == id) {
             Some((_, name)) => (*name).into(),
-            None => format!("{}/{}", self.mark, id.0),
+            None => format!("{}/{}", self.mark_of(id), id.0),
         }
     }
 
@@ -69,16 +85,17 @@ impl<'s> Names<'s> {
     }
 
     pub fn id(&self, text: &str) -> Result<Id, Failure> {
-        if let Some((mark, number)) = text.split_once('/') {
-            if let Ok(number) = number.parse() {
-                if mark != self.mark {
-                    return Err(Failure::new(
-                        "another-store",
-                        format!("{text} belongs to another store"),
-                    ));
-                }
-                return Ok(Id(number));
-            }
+        if let Some(id) = self.given(text) {
+            return Ok(id);
+        }
+        if text
+            .split_once('/')
+            .is_some_and(|(_, number)| number.parse::<u64>().is_ok())
+        {
+            return Err(Failure::new(
+                "another-store",
+                format!("{text} belongs to another store"),
+            ));
         }
         // Words of the vocabulary may be written with hyphens, which is easier in a shell.
         let word = v::named(text).or_else(|| v::named(&text.replace('-', " ")));
@@ -130,10 +147,7 @@ impl<'s> Names<'s> {
     }
 
     fn mentioned(&self, value: &Value, found: &mut Vec<Id>) {
-        let mut note = |text: &str| {
-            let number = text.strip_prefix(&self.mark).and_then(|rest| rest.strip_prefix('/'));
-            found.extend(number.and_then(|number| number.parse().ok()).map(Id));
-        };
+        let mut note = |text: &str| found.extend(self.given(text));
         match value {
             Value::String(text) => note(text),
             Value::Array(all) => all.iter().for_each(|one| self.mentioned(one, found)),

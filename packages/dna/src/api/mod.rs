@@ -12,14 +12,15 @@ pub use request::Request;
 use crate::{
     ask::{moment, Match, Member, Place, Reader, Schema, Settings, Toward, Voices, Way, WorldTime},
     capture::{instances, Capture, Edit, Meaning, NewDatum, NewInstance, Ref, Start, Who, Written},
-    datum::{vocabulary as v, Id, Link},
+    copy::{self, elsewhere},
+    datum::{vocabulary as v, Id, Link, Recording},
     follow::BEGINNING,
     forget::{self, Erasure},
     store::Store,
 };
 use names::Names;
 use part::{After, Part};
-use request::{Asked, OneOrMany};
+use request::{Asked, AskedCopy, OneOrMany};
 use serde_json::{json, Map, Value};
 use std::num::NonZeroUsize;
 
@@ -154,12 +155,22 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             };
             let erased = store.erase(&request, now)?;
             let names = Names::of(store)?;
+            let marks = store.marks()?;
+            let own = marks.last().filter(|_| marks.len() > 1).map(|(first, _)| *first);
+            let elsewhere = elsewhere(store, &request.datums, own)?;
+            let mut copies = vec![];
+            for copy in elsewhere.copies {
+                let at = store.recording(copy)?.map(|recording| moment::format(recording.at));
+                copies.push(json!({ "record": names.text(copy), "place": names.said(copy)?, "at": at }));
+            }
             Ok(json!({
                 "erased": names.texts(&erased.erased),
                 "already_erased": names.texts(&erased.already_erased),
                 "already_dropped": names.texts(&erased.already_dropped),
                 "record": erased.record.map(|id| names.text(id)),
                 "pending": erased.pending,
+                "copies": copies,
+                "copied_from_another": elsewhere.copied_from,
             }))
         }
         Request::Drop(asked) => {
@@ -174,6 +185,32 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
         }
         _ => answer(store, request, now),
     }
+}
+
+/// A request for a copy, once it is known who asks. The place is not looked at yet.
+pub fn to_copy(store: &dyn Store, asked: &AskedCopy) -> Result<copy::Request, Failure> {
+    let names = Names::of(store)?;
+    let held = |text: &String| {
+        let id = names.id(text)?;
+        let datum = store.find(id)?.filter(|datum| !datum.is_dropped());
+        datum.map(|_| id).ok_or_else(|| Failure::not_held(id))
+    };
+    Ok(copy::Request {
+        by: held(asked.by.as_ref().ok_or_else(Failure::no_author)?)?,
+        why: asked.why.as_ref().map(held).transpose()?,
+        place: asked.place.clone().into(),
+    })
+}
+
+/// What is told of a copy that is at its place.
+pub fn copied(store: &dyn Store, record: Id, recording: &Recording) -> Answer {
+    let names = Names::of(store)?;
+    Ok(json!({
+        "copy": names.said(record)?,
+        "record": names.text(record),
+        "point": names.text(recording.id),
+        "at": moment::format(recording.at),
+    }))
 }
 
 fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {

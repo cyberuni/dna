@@ -1,6 +1,9 @@
 //! A store in one SQLite file. It finds and keeps datums, and decides nothing about what they mean.
 
+mod copying;
 mod packed;
+
+pub use copying::{Begun, Settled};
 
 use crate::{
     ask::{Network, Place, Refusal, Toward},
@@ -11,10 +14,21 @@ use crate::{
     store::Store,
 };
 use rusqlite::{ffi::ErrorCode, params, params_from_iter, Connection, OpenFlags, OptionalExtension, Row};
-use std::{fs::File, io::Read, path::Path, time::Duration};
+use std::{
+    fs::File,
+    io::Read,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 /// The form of the file. A store written in a later form is refused and left alone (R10).
-const FORM: i64 = 1;
+const FORM: i64 = 2;
+
+/// From the first form, whose stores have one mark and know no copies.
+const FROM_FIRST: &str = "
+alter table mark add column first integer not null default 1000;
+create table copying (token text primary key, place text not null, device integer, record integer, finished integer not null default 0) without rowid;
+";
 
 const TABLES: &str = "
 create table datum (id integer primary key, kind integer not null, content, links blob not null);
@@ -25,7 +39,8 @@ create index newest_first on newest (membership, target);
 create table recording (id integer primary key, first integer not null, at integer not null unique, by integer not null, source integer, why integer);
 create table handle (text text, datum integer, primary key (text, datum)) without rowid;
 create table erasing (datum integer primary key);
-create table mark (mark text not null);
+create table mark (mark text not null, first integer not null default 1000);
+create table copying (token text primary key, place text not null, device integer, record integer, finished integer not null default 0) without rowid;
 ";
 
 /// `attached.field` is the field that the pointing datum names, so one field of a thing with many facts is found at
@@ -49,12 +64,15 @@ pub enum OpenRefusal {
     Newer,
     /// Some other file is there.
     NotAStore,
+    /// This is a copy that was never opened, and these files of an earlier store are beside it.
+    Leftovers(Vec<PathBuf>),
     Damaged(String),
     Trouble(String),
 }
 
 pub struct Sqlite {
     file: Connection,
+    path: PathBuf,
 }
 
 impl From<rusqlite::Error> for Refusal {
@@ -82,8 +100,27 @@ impl From<rusqlite::Error> for OpenRefusal {
 impl Sqlite {
     pub fn open(path: &Path) -> Result<Self, OpenRefusal> {
         let is_new = std::fs::metadata(path).map_or(true, |file| file.len() == 0);
+        // A copy that was not opened yet. It draws its own mark, however often the file was duplicated before (R716).
+        let mut is_new_copy = false;
         if !is_new {
-            let short = whole(path).err();
+            let short = match whole(path) {
+                Ok(unopened) => {
+                    is_new_copy = unopened;
+                    None
+                }
+                Err(short) => Some(short),
+            };
+            if is_new_copy {
+                // SQLite would take the log of an earlier store for the log of this one.
+                let left: Vec<_> = ["-wal", "-journal"]
+                    .iter()
+                    .map(|ending| beside(path, ending))
+                    .filter(|file| std::fs::metadata(file).is_ok_and(|file| file.len() > 0))
+                    .collect();
+                if !left.is_empty() {
+                    return Err(OpenRefusal::Leftovers(left));
+                }
+            }
             // Look before opening to write, so a store of a later form is not touched.
             let mut file = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
             let form = |file: &Connection| file.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0));
@@ -116,9 +153,16 @@ impl Sqlite {
         let file = Connection::open(path)?;
         file.busy_timeout(Duration::from_secs(5))?;
         file.set_prepared_statement_cache_capacity(64);
-        file.pragma_update(None, "journal_mode", "wal")?;
         // A capture is confirmed only when it is safe on disk (D31).
         file.pragma_update(None, "synchronous", "full")?;
+        if is_new_copy {
+            // Into the file itself and with nothing beside it, so what is beside a copy without a mark is never its own.
+            file.pragma_update(None, "journal_mode", "memory")?;
+            file.execute_batch("begin immediate")?;
+            file.execute("update mark set mark = ? where mark = ''", [new_mark(&file)?])?;
+            file.execute_batch("commit")?;
+        }
+        file.pragma_update(None, "journal_mode", "wal")?;
         file.pragma_update(None, "secure_delete", "on")?;
         file.pragma_update(None, "temp_store", "memory")?;
         file.pragma_update(None, "cache_size", -262_144)?;
@@ -132,17 +176,23 @@ impl Sqlite {
                     params![id.0 as i64, TEXT, name],
                 )?;
             }
-            let random: Vec<u8> = file.query_row("select randomblob(8)", [], |row| row.get(0))?;
-            // 40 random bits, in letters and digits that are not mistaken for each other.
-            let mark: String = random
-                .iter()
-                .map(|byte| MARKS[usize::from(byte % 32)] as char)
-                .collect();
-            file.execute("insert into mark values (?)", [mark])?;
+            file.execute("insert into mark (mark) values (?)", [new_mark(&file)?])?;
+        }
+        if form == 1 {
+            file.execute_batch(FROM_FIRST)?;
+            file.execute(
+                "insert into datum values (?, ?, ?, x'')",
+                params![v::COPIED.0 as i64, TEXT, v::named_as(v::COPIED)],
+            )?;
+        }
+        if form < FORM {
             file.pragma_update(None, "user_version", FORM)?;
         }
         file.execute_batch("commit")?;
-        Ok(Sqlite { file })
+        Ok(Sqlite {
+            file,
+            path: path.to_owned(),
+        })
     }
 
     /// Runs a question against one unchanging view of the store, whatever is captured meanwhile.
@@ -398,7 +448,9 @@ fn number(row: &Row<'_>, at: usize) -> rusqlite::Result<Id> {
 /// It reads through SQLite, which looks at the file alone and not at its log. It must not open the file by itself. A
 /// process loses all its locks on a file when it closes that file anywhere, also those of the connections it already
 /// has. Another program could then delete the log while DNA still writes to it, and lose captures that were confirmed.
-fn whole(path: &Path) -> Result<(), OpenRefusal> {
+///
+/// Returns whether it is a copy that was never opened.
+fn whole(path: &Path) -> Result<bool, OpenRefusal> {
     let mut name = String::from("file:");
     for byte in path.as_os_str().as_encoded_bytes() {
         match byte {
@@ -409,7 +461,26 @@ fn whole(path: &Path) -> Result<(), OpenRefusal> {
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI;
     let file = Connection::open_with_flags(name + "?immutable=1", flags)?;
     file.query_row("select count(*) from sqlite_schema", [], |_| Ok(()))?;
-    Ok(())
+    // Other files have no such table. Whether they are stores is found out later.
+    let unopened = file.query_row("select exists (select 1 from mark where mark = '')", [], |row| {
+        row.get(0)
+    });
+    Ok(unopened.unwrap_or(false))
+}
+
+fn beside(path: &Path, ending: &str) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(ending);
+    name.into()
+}
+
+/// 40 random bits, in letters and digits that are not mistaken for each other.
+fn new_mark(file: &Connection) -> rusqlite::Result<String> {
+    let random: Vec<u8> = file.query_row("select randomblob(8)", [], |row| row.get(0))?;
+    Ok(random
+        .iter()
+        .map(|byte| MARKS[usize::from(byte % 32)] as char)
+        .collect())
 }
 
 /// Reads the whole file once, so that the system holds it in memory. A question that goes to a disk for each of thousands
@@ -669,8 +740,12 @@ impl Network for Sqlite {
 }
 
 impl Store for Sqlite {
-    fn mark(&self) -> Result<String, Refusal> {
-        Ok(self.file.query_row("select mark from mark", [], |row| row.get(0))?)
+    fn marks(&self) -> Result<Vec<(Id, String)>, Refusal> {
+        let mut find = self
+            .file
+            .prepare_cached("select first, mark from mark order by first")?;
+        let found = find.query_map([], |row| Ok((number(row, 0)?, row.get(1)?)))?;
+        Ok(found.collect::<Result<_, _>>()?)
     }
 
     fn capture_all(&mut self, captures: &[Capture], now: i64) -> Vec<Result<Written, CaptureRefusal>> {

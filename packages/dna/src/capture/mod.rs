@@ -85,7 +85,7 @@ pub enum CaptureRefusal {
     },
     /// A correction may name only datums of an earlier capture.
     CorrectsItsOwnCapture(usize),
-    /// Only DNA writes recordings and the records of erasing and dropping.
+    /// Only DNA writes recordings and the records of erasing, dropping and copying.
     OnlyDnaWrites(usize),
     /// Neither the actor nor the schema says whether something happened or was recorded wrongly.
     WhichMeaning,
@@ -155,7 +155,7 @@ pub fn prepare<N: Network + ?Sized>(
                 role: resolve(Some(at), *role, *role, *to)?,
                 to: resolve(Some(at), *role, *to, *to)?,
             };
-            if [v::RECORDED, v::ERASED, v::DROPPED].contains(&link.role) {
+            if [v::RECORDED, v::ERASED, v::DROPPED, v::COPIED].contains(&link.role) {
                 return Err(CaptureRefusal::OnlyDnaWrites(at));
             }
             if [v::REPLACES, v::WITHDRAWS].contains(&link.role) && link.to >= next {

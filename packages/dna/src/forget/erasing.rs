@@ -78,7 +78,10 @@ pub fn plan_erasure<N: Network + ?Sized>(
     for id in datums {
         let datum = network.find(id)?.ok_or(EraseRefusal::NotHeld(id))?;
         let recording = network.recording(id)?.ok_or(EraseRefusal::NotAllowed(id))?;
-        let written_by_dna = recording.id == id || datum.one(v::ERASED).or(datum.one(v::DROPPED)).is_some();
+        let written_by_dna = recording.id == id
+            || [v::ERASED, v::DROPPED, v::COPIED]
+                .iter()
+                .any(|role| datum.one(*role).is_some());
         if written_by_dna || !(allowed || recording.by == request.by) {
             return Err(EraseRefusal::NotAllowed(id));
         }

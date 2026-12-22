@@ -66,6 +66,7 @@ async function everything({ ask }) {
   await keep({ do: 'handle', handle: 'people/ann', asked })
   await keep({ do: 'connecting', connects: [{ to: keys.ann }], corrected_too: true, part: { most: 1 }, asked })
   await keep({ do: 'steps', from: keys.thread, ways: [{ pair: ['set', 'member'] }], asked })
+  await keep({ do: 'copy', place: join(folder, `copy-${count++}.dna`), by })
   await keep({ do: 'erase', datums: [keys.gone], by })
   await keep({ do: 'drop', by, instance: 'x' }).catch((error) => {
     assert.equal(error.cause, 'nothing-may-drop')
@@ -79,6 +80,7 @@ async function everything({ ask }) {
 test('it sends every request, starts the service, and its types are what DNA says (R539, R540, R543)', async () => {
   const answers = await everything(opened())
   assert.equal(answers.state.state[0].facts[0].content, 'Anna')
+  assert.equal(answers.erase.copies[0].record, answers.copy.record)
   assert.equal(answers.members.sets[0].members[0].types[0], 'direction')
   // TypeScript refuses an answer that lacks a part, or has one that the types do not know.
   const lines = Object.entries(answers).map(([name, answer]) => `export const ${wordOf(name)}: Answers['${name}'] = ${JSON.stringify(answer)}`)
@@ -173,6 +175,7 @@ test('a change whose answer is lost is not known, and is not sent again (R508, R
       { do: 'edit', fact: 'a/1', content: 1, by: 'a/1' },
       { do: 'set-up', name: 'x', by: 'me', voices: ['me'] },
       { do: 'erase', datums: ['a/1'], by: 'a/1' },
+      { do: 'copy', place: '/a.dna', by: 'a/1' },
       { do: 'drop', by: 'a/1', instance: 'x' },
       { do: 'capture', by: 'a/1', datums: [] },
     ]) {

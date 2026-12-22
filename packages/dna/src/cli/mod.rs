@@ -206,6 +206,16 @@ enum What {
         #[arg(long, short, env = "DNA_INSTANCE")]
         instance: Option<String>,
     },
+    /// Make a copy of the store, which is a store itself. The store stays in use meanwhile
+    Copy {
+        /// The file to make. Nothing may be there yet
+        place: PathBuf,
+        #[arg(long)]
+        by: String,
+        /// The datum that says why
+        #[arg(long)]
+        why: Option<String>,
+    },
     /// Drop replaced facts that nothing depends on
     Drop {
         #[arg(long)]
@@ -429,6 +439,14 @@ fn act(typed: &Typed) -> Result<(), Value> {
             "corrected_too": corrected_too, "part": part.json(), "asked": asked.json(),
         }),
         What::Erase { ids, by, instance } => json!({ "do": "erase", "datums": ids, "by": by, "instance": instance }),
+        What::Copy { place, by, why } => {
+            // From here, because the service runs in another folder (R708).
+            let full = std::path::absolute(place).map_err(|error| not_understood(&error.to_string()))?;
+            let full = full
+                .to_str()
+                .ok_or_else(|| not_understood("the place is not plain text"))?;
+            json!({ "do": "copy", "place": full, "by": by, "why": why })
+        }
         What::Drop { by, instance } => json!({ "do": "drop", "by": by, "instance": instance }),
         What::Do { json } => from_input(json)?,
     };

@@ -54,6 +54,7 @@ vocabulary! {
 
     ERASED = 90, "erased";
     DROPPED = 91, "dropped";
+    COPIED = 92, "copied";
 
     DERIVED_FROM = 100, "derived from";
     PART = 101, "part";
@@ -74,6 +75,11 @@ vocabulary! {
 
     HAPPENED = 210, "happened";
     RECORDED_WRONGLY = 211, "recorded wrongly";
+}
+
+/// The name of a datum of the vocabulary.
+pub fn named_as(id: Id) -> &'static str {
+    ALL.iter().find(|(known, _)| *known == id).map_or("", |(_, name)| name)
 }
 
 pub fn named(text: &str) -> Option<Id> {

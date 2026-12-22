@@ -4,6 +4,7 @@ use super::names::Names;
 use crate::{
     ask::Refusal,
     capture::{CaptureRefusal, Ref},
+    copy::CopyRefusal,
     datum::Id,
     forget::{DropRefusal, EraseRefusal},
 };
@@ -128,6 +129,22 @@ impl From<EraseRefusal> for Failure {
             EraseRefusal::NotHeld(id) => Failure::not_held(id),
             EraseRefusal::NoDatum => Failure::new("no-datum", "no datum to erase is named"),
             EraseRefusal::Asking(refusal) => refusal.into(),
+        }
+    }
+}
+
+impl From<CopyRefusal> for Failure {
+    fn from(refusal: CopyRefusal) -> Self {
+        match refusal {
+            CopyRefusal::Taken(what) => Failure::new(
+                "place-taken",
+                format!("{} is there already, so no copy is made", what.display()),
+            ),
+            CopyRefusal::BadPlace(why) => Failure::new("bad-location", why),
+            CopyRefusal::NotFinished(why) => {
+                Failure::new("copy-not-finished", format!("the copy was not finished: {why}"))
+            }
+            CopyRefusal::Asking(refusal) => refusal.into(),
         }
     }
 }

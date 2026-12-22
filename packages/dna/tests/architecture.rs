@@ -4,18 +4,22 @@ use std::{fs, path::Path};
 
 /// Each folder, and what it may use from the rest of the crate.
 const MAY_USE: &[(&str, &[&str])] = &[
-    ("api", &["datum", "ask", "capture", "follow", "forget", "store"]),
+    ("api", &["datum", "ask", "capture", "copy", "follow", "forget", "store"]),
     ("datum", &[]),
     ("browse", &[]),
-    ("service", &["api", "browse", "sqlite", "store"]),
+    ("service", &["api", "ask", "browse", "copy", "datum", "sqlite", "store"]),
     ("agents", &["service"]),
     ("cli", &["agents", "service"]),
     ("ask", &["datum"]),
     ("capture", &["datum", "ask"]),
+    ("copy", &["datum", "ask", "capture"]),
     ("follow", &["datum"]),
     ("forget", &["datum", "ask", "capture"]),
     ("memory", &["datum", "ask", "capture", "follow", "forget", "store"]),
-    ("sqlite", &["datum", "ask", "capture", "follow", "forget", "store"]),
+    (
+        "sqlite",
+        &["datum", "ask", "capture", "copy", "follow", "forget", "store"],
+    ),
 ];
 
 /// Files that stand beside the folders. The first two put the parts together.

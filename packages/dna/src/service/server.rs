@@ -2,8 +2,9 @@
 
 use super::{
     door::{keep_private, make_private, own, same, Door},
-    engine::Engine,
+    engine::{Copying, Engine},
     location,
+    location::Kept,
     visits::Visits,
     LARGEST, LONGEST_WAIT,
 };
@@ -42,6 +43,7 @@ struct Service {
     key: Arc<str>,
     life: Arc<Life>,
     port: u16,
+    file: Arc<Kept>,
     visits: Arc<Visits>,
 }
 
@@ -128,12 +130,13 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
             use_of: Mutex::new(used),
             leaving: watch::channel(false).0,
         });
-        let erasing = engine.erasing.clone();
+        let (erasing, copying) = (engine.erasing.clone(), engine.copying.clone());
         let service = Service {
             engine,
             key: key.as_str().into(),
             life: life.clone(),
             port,
+            file: Arc::new(Kept::of(&store)),
             visits: Arc::default(),
         };
         let app = Router::new()
@@ -146,7 +149,12 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
         Door::new(port, key).put_up(&store)?;
         let place = store.clone();
         let until_unused = async move {
-            unused(&life, &erasing, idle).await;
+            unused(&life, &erasing, &copying, idle).await;
+            // A copy that is being made ends as one that cannot be finished, and is cleared up (R506).
+            copying.end.store(true, Ordering::SeqCst);
+            while copying.now.load(Ordering::SeqCst) > 0 {
+                tokio::time::sleep(LOOK_AGAIN).await;
+            }
             Door::take_down(&place);
             tokio::time::sleep(GRACE).await;
         };
@@ -157,8 +165,8 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
     })
 }
 
-/// Waits until the service was unused for so long with no erasure left to finish, or until it is told to leave.
-async fn unused(life: &Life, erasing: &AtomicBool, idle: Duration) {
+/// Waits until the service was unused for so long with no erasure or copy left to finish, or until it is told to leave.
+async fn unused(life: &Life, erasing: &AtomicBool, copying: &Copying, idle: Duration) {
     let mut leaving = life.leaving.subscribe();
     loop {
         let left = idle.saturating_sub(life.now().last.elapsed()).max(LOOK_AGAIN);
@@ -168,8 +176,8 @@ async fn unused(life: &Life, erasing: &AtomicBool, idle: Duration) {
         {
             return;
         }
-        let is_erasing = erasing.load(Ordering::SeqCst);
-        life.leave(|used| used.taken == 0 && used.last.elapsed() >= idle && !is_erasing);
+        let is_busy = erasing.load(Ordering::SeqCst) || copying.now.load(Ordering::SeqCst) > 0;
+        life.leave(|used| used.taken == 0 && used.last.elapsed() >= idle && !is_busy);
     }
 }
 
@@ -309,7 +317,8 @@ async fn answer(
     headers: HeaderMap,
     body: Body,
 ) -> Response {
-    if !service.is_the_dashboard(&headers) {
+    let from_dashboard = service.is_the_dashboard(&headers);
+    if !from_dashboard {
         if let Err(refusal) = service.admits(&headers) {
             return refusal;
         }
@@ -321,10 +330,23 @@ async fn answer(
     if length.is_some_and(|length| length > LARGEST) {
         return refuse(StatusCode::PAYLOAD_TOO_LARGE, &Failure::too_large(LARGEST));
     }
-    let Some(_taken) = service.life.take() else {
+    let leaving = || {
         let failure = Failure::new("leaving", "this service is stopping, and the next one answers");
-        return refuse(StatusCode::SERVICE_UNAVAILABLE, &failure);
+        refuse(StatusCode::SERVICE_UNAVAILABLE, &failure)
     };
+    let Some(_taken) = service.life.take() else {
+        return leaving();
+    };
+    // Another file is at the place of the store now, so this service must not answer for it (R724).
+    match service.file.is_still_there() {
+        Some(true) => {}
+        Some(false) => {
+            service.engine.fold().await;
+            service.life.leave(|_| true);
+            return leaving();
+        }
+        None => return refuse(StatusCode::UNPROCESSABLE_ENTITY, &service.file.gone()),
+    }
     let Ok(body) = to_bytes(body, LARGEST).await else {
         return refuse(StatusCode::PAYLOAD_TOO_LARGE, &Failure::too_large(LARGEST));
     };
@@ -337,7 +359,20 @@ async fn answer(
             )
         }
     };
-    match until_changed(&service, request, Duration::from_millis(waiting.wait).min(LONGEST_WAIT)).await {
+    if from_dashboard && matches!(request, Request::Copy(_)) {
+        let failure = Failure::new(
+            "not-allowed",
+            "a copy is made from the command line, not from the dashboard",
+        );
+        return refuse(StatusCode::FORBIDDEN, &failure);
+    }
+    let changes = request.changes_the_store();
+    let told = until_changed(&service, request, Duration::from_millis(waiting.wait).min(LONGEST_WAIT)).await;
+    if changes && told.is_ok() && service.file.is_still_there() != Some(true) {
+        let failure = Failure::new("result-not-known", "the file of the store was replaced meanwhile");
+        return refuse(StatusCode::UNPROCESSABLE_ENTITY, &failure);
+    }
+    match told {
         Ok(told) => Json(told).into_response(),
         Err(failure) => refuse(StatusCode::UNPROCESSABLE_ENTITY, &failure),
     }

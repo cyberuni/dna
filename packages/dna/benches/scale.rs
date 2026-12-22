@@ -656,7 +656,7 @@ fn burst(folder: &Path, seconds: usize) {
     const RATE: usize = 300;
     let names = kept(folder);
     let (me, field, things) = (names["fixed"][1], names["fixed"][2], &names["things"]);
-    let mark = Sqlite::open(&file(folder)).unwrap().mark().unwrap();
+    let mark = Sqlite::open(&file(folder)).unwrap().marks().unwrap().remove(0).1;
     let text = |id: Id| format!("{mark}/{}", id.0);
     let agent = || {
         let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));

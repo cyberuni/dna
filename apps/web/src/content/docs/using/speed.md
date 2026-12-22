@@ -14,6 +14,8 @@ Each time is for one request through the [TypeScript client](/dna/using/programs
 | The 20 newest changes | 1.3 ms | 1.7 ms |
 | The 100 newest messages of a thread, with their texts | 2.0 ms | 8.5 ms |
 
+A [copy](/dna/using/copies/) of the whole store took 1 to 2 seconds. Meanwhile, no request waited longer than 112 ms, with a capture and a question sent every 100 ms.
+
 ## Larger questions
 
 These were measured inside the store, without the service, after the file was read into memory.

@@ -85,13 +85,17 @@ pub enum Request {
         instance: Option<String>,
     },
     Erase(AskedErase),
+    Copy(AskedCopy),
     Drop(AskedDrop),
 }
 
 impl Request {
     pub fn changes_the_store(&self) -> bool {
-        use Request::{Capture, Drop, Edit, Erase, Post, SetUp};
-        matches!(self, SetUp(_) | Capture(_) | Post(_) | Edit(_) | Erase(_) | Drop(_))
+        use Request::{Capture, Copy, Drop, Edit, Erase, Post, SetUp};
+        matches!(
+            self,
+            SetUp(_) | Capture(_) | Post(_) | Edit(_) | Erase(_) | Drop(_) | Copy(_)
+        )
     }
 }
 
@@ -259,4 +263,13 @@ pub struct AskedErase {
 pub struct AskedDrop {
     pub instance: Option<String>,
     pub by: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedCopy {
+    /// The full path of the file to make.
+    pub place: String,
+    pub by: Option<String>,
+    pub why: Option<String>,
 }

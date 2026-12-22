@@ -1,0 +1,835 @@
+//! Copying a store: `.agents/spec/store/copy`. First the store by itself, then the `dna` command.
+#![cfg(unix)]
+
+use dna::{
+    ask::Network,
+    capture::*,
+    copy::{elsewhere, CopyRefusal, Request},
+    datum::{vocabulary as v, *},
+    follow::BEGINNING,
+    forget,
+    sqlite::{Begun, OpenRefusal, Settled, Sqlite},
+    store::Store,
+};
+use serde_json::{json, Value};
+use std::{
+    collections::HashSet,
+    fs,
+    os::unix::fs::PermissionsExt,
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+    time::{Duration, Instant},
+};
+
+const NOW: i64 = 1_800_000_000_000_000;
+
+fn new(place: &Path) -> (Sqlite, Id) {
+    let mut store = Sqlite::open(place).unwrap();
+    let me = Who::Named("me".into());
+    let instance = NewInstance {
+        name: "copying".into(),
+        by: Some(me.clone()),
+        voices: vec![me],
+        ..Default::default()
+    };
+    let capture = instance.capture(&store).unwrap();
+    let me = store.capture(&capture, NOW).unwrap().recording.by;
+    (store, me)
+}
+
+fn say(store: &mut Sqlite, text: &str, me: Id) -> Id {
+    let capture = Capture {
+        datums: vec![NewDatum::saying(text)],
+        by: Some(me.into()),
+        ..Default::default()
+    };
+    store.capture(&capture, NOW).unwrap().ids()[0]
+}
+
+fn begin(store: &mut Sqlite, place: &Path, me: Id) -> Result<Begun, CopyRefusal> {
+    let request = Request {
+        place: place.into(),
+        by: me,
+        why: None,
+    };
+    store.begin_copy(&request, NOW)
+}
+
+fn copy(store: &mut Sqlite, place: &Path, me: Id) -> Id {
+    let begun = begin(store, place, me).unwrap();
+    let (token, record) = (begun.token.clone(), begun.record);
+    begun.write(|| true).unwrap();
+    assert_eq!(store.settle_copy(&token, NOW).unwrap(), Settled::Finished);
+    record
+}
+
+fn files(folder: &Path) -> Vec<String> {
+    let mut found: Vec<String> = fs::read_dir(folder)
+        .unwrap()
+        .map(|file| file.unwrap().file_name().into_string().unwrap())
+        .collect();
+    found.sort();
+    found
+}
+
+fn holds(file: &Path, text: &str) -> bool {
+    let bytes = fs::read(file).unwrap();
+    bytes.windows(text.len()).any(|part| part == text.as_bytes())
+}
+
+fn is_withdrawn(store: &Sqlite, record: Id) -> bool {
+    !store.attached(record, Some(v::COPIED)).unwrap().is_empty()
+}
+
+#[test]
+fn a_copy_holds_everything_up_to_its_record_and_nothing_later() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut store, me) = new(&folder.path().join("a.dna"));
+    say(&mut store, "before", me);
+    let place = folder.path().join("b.dna");
+    let begun = begin(&mut store, &place, me).unwrap();
+    let (token, last) = (begun.token.clone(), begun.recording.id);
+    assert_eq!(
+        store.last().unwrap().unwrap().id,
+        last,
+        "R709: recorded before it is written"
+    );
+    let later = say(&mut store, "said-too-late", me);
+    begun.write(|| true).unwrap();
+    assert_eq!(store.settle_copy(&token, NOW).unwrap(), Settled::Finished);
+    assert!(!holds(&place, "said-too-late"), "R700");
+    assert_eq!(
+        files(folder.path())
+            .iter()
+            .filter(|name| name.starts_with("b.dna"))
+            .count(),
+        1,
+        "R702"
+    );
+
+    let moved = folder.path().join("moved.dna");
+    fs::rename(&place, &moved).unwrap();
+    let copied = Sqlite::open(&moved).unwrap();
+    let upto: Vec<_> = store.changes(BEGINNING, usize::MAX).unwrap();
+    let upto: Vec<_> = upto.into_iter().filter(|change| change.recording.id <= last).collect();
+    assert_eq!(copied.changes(BEGINNING, usize::MAX).unwrap(), upto, "R700, R702, R719");
+    assert!(copied.find(later).unwrap().is_none(), "R700");
+    assert_eq!(instances(&copied).unwrap(), instances(&store).unwrap(), "R715");
+    assert_eq!(runner(&copied).unwrap(), runner(&store).unwrap(), "R715");
+}
+
+#[test]
+fn no_two_copies_give_the_same_identity() {
+    let folder = tempfile::tempdir().unwrap();
+    let at = |name: &str| folder.path().join(name);
+    let (mut store, me) = new(&at("a.dna"));
+    copy(&mut store, &at("b.dna"), me);
+    for twin in ["c.dna", "d.dna"] {
+        fs::copy(at("b.dna"), at(twin)).unwrap();
+    }
+    let mut marks = HashSet::from([store.marks().unwrap()[0].1.clone()]);
+    for name in ["b.dna", "c.dna", "d.dna"] {
+        let mut copied = Sqlite::open(&at(name)).unwrap();
+        let first = copied.marks().unwrap();
+        let said = say(&mut copied, name, me);
+        assert!(said >= first[1].0, "R716");
+        assert!(marks.insert(first[1].1.clone()), "R716");
+        // A copy of a copy, and opening again, which draws nothing new.
+        let of_it = at(&format!("{name}.dna"));
+        copy(&mut copied, &of_it, me);
+        drop(copied);
+        assert_eq!(Sqlite::open(&at(name)).unwrap().marks().unwrap(), first, "R716");
+        let third = Sqlite::open(&of_it).unwrap().marks().unwrap();
+        assert_eq!(third[..2], first[..], "R716");
+        assert!(marks.insert(third[2].1.clone()), "R716");
+    }
+    assert_eq!(marks.len(), 7);
+}
+
+#[test]
+fn what_was_erased_is_not_in_a_copy() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut store, me) = new(&folder.path().join("a.dna"));
+    let secret = say(&mut store, "the-first-secret", me);
+    let same = say(&mut store, "kept-by-another", me);
+    let also = say(&mut store, "kept-by-another", me);
+    // Another reader holds the log up, so the erasure stays pending.
+    let reader = Sqlite::open(&folder.path().join("a.dna")).unwrap();
+    let place = folder.path().join("b.dna");
+    reader
+        .at_one_moment(|reader| {
+            assert!(reader.find(secret).unwrap().is_some());
+            let request = forget::Request {
+                datums: vec![secret, same],
+                by: me,
+                why: None,
+                instance: None,
+            };
+            assert!(store.erase(&request, NOW).unwrap().pending);
+            copy(&mut store, &place, me);
+        })
+        .unwrap();
+    assert!(!holds(&place, "the-first-secret"), "R713");
+    assert!(holds(&place, "kept-by-another"), "R713");
+    let copied = Sqlite::open(&place).unwrap();
+    assert_eq!(copied.erasure(secret).unwrap(), Some(forget::Erasure::Finished), "R713");
+    assert_eq!(
+        copied.find(also).unwrap().unwrap().content(),
+        Some(&"kept-by-another".into())
+    );
+}
+
+#[test]
+fn a_copy_that_was_cut_short_leaves_nothing() {
+    let folder = tempfile::tempdir().unwrap();
+    let place = folder.path().join("b.dna");
+    let (mut store, me) = new(&folder.path().join("a.dna"));
+    let ended = begin(&mut store, &place, me).unwrap();
+    let (token, record) = (ended.token.clone(), ended.record);
+    assert!(
+        matches!(ended.write(|| false), Err(CopyRefusal::NotFinished(_))),
+        "R711"
+    );
+    assert_eq!(store.settle_copy(&token, NOW).unwrap(), Settled::Withdrawn);
+    assert!(is_withdrawn(&store, record), "R711");
+    assert_eq!(store.last().unwrap().unwrap().by, me, "R711");
+
+    // DNA stops: once before anything is written, and once in the middle.
+    let first = begin(&mut store, &place, me).unwrap().record;
+    let second = folder.path().join("c.dna");
+    let middle = begin(&mut store, &second, me).unwrap();
+    let half = beside(&second, &format!(".copying-{}", middle.token));
+    fs::write(&half, "half of it").unwrap();
+    fs::write(beside(&half, "-wal"), "a log").unwrap();
+    let (kept, middle) = (beside(&second, ".copying-notes"), middle.record);
+    fs::write(&kept, "mine").unwrap();
+    drop(store);
+    let mut store = Sqlite::open(&folder.path().join("a.dna")).unwrap();
+    assert!(!store.settle_copies(&HashSet::new(), NOW).unwrap());
+    assert!(is_withdrawn(&store, first) && is_withdrawn(&store, middle), "R712");
+    let left: Vec<_> = files(folder.path())
+        .into_iter()
+        .filter(|name| !name.starts_with("a.dna"))
+        .collect();
+    assert_eq!(left, ["c.dna.copying-notes"], "R712");
+}
+
+#[test]
+fn a_copy_that_was_finished_stays_when_dna_stops() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut store, me) = new(&folder.path().join("a.dna"));
+    let mut records = vec![];
+    for (name, moved) in [("b.dna", None), ("c.dna", Some("elsewhere.dna"))] {
+        let begun = begin(&mut store, &folder.path().join(name), me).unwrap();
+        records.push(begun.record);
+        begun.write(|| true).unwrap();
+        if let Some(moved) = moved {
+            fs::rename(folder.path().join(name), folder.path().join(moved)).unwrap();
+        }
+    }
+    assert!(!store.settle_copies(&HashSet::new(), NOW).unwrap());
+    assert!(records.iter().all(|record| !is_withdrawn(&store, *record)), "R712");
+    let left: Vec<_> = files(folder.path())
+        .into_iter()
+        .filter(|name| !name.starts_with("a.dna"))
+        .collect();
+    assert_eq!(left, ["b.dna", "elsewhere.dna"], "R712");
+    // The copies hold a note of their own making, and leave it alone.
+    let mut copied = Sqlite::open(&folder.path().join("b.dna")).unwrap();
+    let before = copied.last().unwrap();
+    assert!(!copied.settle_copies(&HashSet::new(), NOW).unwrap());
+    assert_eq!(copied.last().unwrap(), before, "R721");
+}
+
+#[test]
+fn a_disk_that_is_away_is_cleaned_up_when_it_is_back() {
+    let folder = tempfile::tempdir().unwrap();
+    let (disk, away) = (folder.path().join("disk"), folder.path().join("away"));
+    fs::create_dir(&disk).unwrap();
+    let (mut store, me) = new(&folder.path().join("a.dna"));
+    let begun = begin(&mut store, &disk.join("b.dna"), me).unwrap();
+    let (token, record) = (begun.token.clone(), begun.record);
+    fs::rename(&disk, &away).unwrap();
+    assert!(begun.write(|| true).is_err());
+    assert_eq!(store.settle_copy(&token, NOW).unwrap(), Settled::Left, "R711");
+    assert!(!is_withdrawn(&store, record), "R711");
+    fs::rename(&away, &disk).unwrap();
+    assert!(!store.settle_copies(&HashSet::new(), NOW).unwrap(), "R711");
+    assert!(is_withdrawn(&store, record) && files(&disk).is_empty(), "R711");
+}
+
+#[test]
+fn a_copy_never_takes_a_place_that_is_taken() {
+    let folder = tempfile::tempdir().unwrap();
+    let at = |name: &str| folder.path().join(name);
+    let (mut store, me) = new(&at("a.dna"));
+    let (mut other, other_me) = new(&at("other.dna"));
+    fs::write(at("file"), "mine").unwrap();
+    fs::create_dir(at("folder")).unwrap();
+    std::os::unix::fs::symlink(at("nowhere"), at("link")).unwrap();
+    for name in ["file", "folder", "link"] {
+        assert_eq!(
+            begin(&mut store, &at(name), me).err(),
+            Some(CopyRefusal::Taken(at(name))),
+            "R705"
+        );
+    }
+    for ending in ["-wal", "-shm", "-journal", ".lock", ".door"] {
+        let left = beside(&at("b.dna"), ending);
+        fs::write(&left, "old").unwrap();
+        assert_eq!(
+            begin(&mut store, &at("b.dna"), me).err(),
+            Some(CopyRefusal::Taken(left.clone())),
+            "R705"
+        );
+        assert_eq!(fs::read(&left).unwrap(), b"old", "R705");
+        fs::remove_file(left).unwrap();
+    }
+    let before = (files(folder.path()), store.last().unwrap());
+    let begun = begin(&mut store, &at("b.dna"), me).unwrap();
+    let claim = beside(&at("b.dna"), ".copying");
+    // Of the same store, and of another one.
+    assert_eq!(
+        begin(&mut store, &at("b.dna"), me).err(),
+        Some(CopyRefusal::Taken(claim.clone())),
+        "R705"
+    );
+    assert_eq!(
+        begin(&mut other, &at("b.dna"), other_me).err(),
+        Some(CopyRefusal::Taken(claim)),
+        "R705"
+    );
+    // Something appears after it was begun.
+    fs::write(at("b.dna"), "new here").unwrap();
+    let token = begun.token.clone();
+    assert!(matches!(begun.write(|| true), Err(CopyRefusal::NotFinished(_))), "R723");
+    assert_eq!(store.settle_copy(&token, NOW).unwrap(), Settled::Withdrawn);
+    assert_eq!(fs::read(at("b.dna")).unwrap(), b"new here", "R723");
+    fs::remove_file(at("b.dna")).unwrap();
+    assert_eq!(files(folder.path()), before.0, "R705");
+    assert!(
+        matches!(begin(&mut store, &at("no/b.dna"), me), Err(CopyRefusal::BadPlace(_))),
+        "R706"
+    );
+}
+
+#[test]
+fn an_erasure_names_the_copies_that_may_hold_the_content() {
+    let folder = tempfile::tempdir().unwrap();
+    let at = |name: &str| folder.path().join(name);
+    let (mut store, me) = new(&at("a.dna"));
+    let early = copy(&mut store, &at("early.dna"), me);
+    let secret = say(&mut store, "secret", me);
+    let held = copy(&mut store, &at("held.dna"), me);
+    let ended = begin(&mut store, &at("ended.dna"), me).unwrap();
+    let token = ended.token.clone();
+    drop(ended);
+    store.settle_copy(&token, NOW).unwrap();
+    // A person says that no copy was made, and that something else is one.
+    let forged = [
+        NewDatum::new().link(v::WITHDRAWS, held),
+        NewDatum::new().link(v::TYPED, secret).link(v::TYPE, v::COPIED),
+        NewDatum::new().link(v::TYPED, held).link(v::TYPE, v::COPIED),
+    ];
+    let capture = |datums: Vec<NewDatum>| Capture {
+        datums,
+        by: Some(me.into()),
+        ..Default::default()
+    };
+    store.capture(&capture(forged.into()), NOW).unwrap();
+    let role = capture(vec![NewDatum::new().link(v::COPIED, held)]);
+    assert_eq!(store.capture(&role, NOW), Err(CaptureRefusal::OnlyDnaWrites(0)), "R117");
+    let request = |id| forget::Request {
+        datums: vec![id],
+        by: me,
+        why: None,
+        instance: None,
+    };
+    assert_eq!(
+        store.erase(&request(held), NOW),
+        Err(forget::EraseRefusal::NotAllowed(held)),
+        "R414"
+    );
+    store.erase(&request(secret), NOW).unwrap();
+    let late = copy(&mut store, &at("late.dna"), me);
+    let found = elsewhere(&store, &[secret], None).unwrap();
+    assert_eq!(
+        (found.copies, found.copied_from),
+        (vec![held], false),
+        "R430, R121: not {early:?} or {late:?}"
+    );
+
+    // The copy that holds it says that others may, and does not name itself.
+    let mut copied = Sqlite::open(&at("held.dna")).unwrap();
+    let own = copied.marks().unwrap()[1].0;
+    assert!(copied.find(secret).unwrap().unwrap().content().is_some(), "R720");
+    let second = copy(&mut copied, &at("second.dna"), me);
+    copied.erase(&request(secret), NOW).unwrap();
+    let found = elsewhere(&copied, &[secret], Some(own)).unwrap();
+    assert_eq!((found.copies, found.copied_from), (vec![second], true), "R430");
+    let mine = say(&mut copied, "mine", me);
+    assert!(!elsewhere(&copied, &[mine], Some(own)).unwrap().copied_from, "R430");
+}
+
+#[test]
+fn a_copy_is_not_mixed_with_what_an_earlier_store_left() {
+    let folder = tempfile::tempdir().unwrap();
+    let at = |name: &str| folder.path().join(name);
+    let (mut store, me) = new(&at("a.dna"));
+    copy(&mut store, &at("b.dna"), me);
+    say(&mut store, "only in the log", me);
+    let log = beside(&at("a.dna"), "-wal");
+    fs::rename(at("b.dna"), at("a.dna")).unwrap();
+    let before = (fs::read(at("a.dna")).unwrap(), fs::read(&log).unwrap());
+    let refused = Sqlite::open(&at("a.dna")).err();
+    assert_eq!(refused, Some(OpenRefusal::Leftovers(vec![log.clone()])), "R722");
+    assert_eq!(
+        (fs::read(at("a.dna")).unwrap(), fs::read(&log).unwrap()),
+        before,
+        "R722"
+    );
+    fs::remove_file(&log).unwrap();
+    assert!(Sqlite::open(&at("a.dna")).is_ok(), "R722");
+}
+
+/// A store of the first form, as DNA wrote it before it could copy.
+#[test]
+fn a_store_of_the_first_form_goes_on() {
+    let folder = tempfile::tempdir().unwrap();
+    let place = folder.path().join("a.dna");
+    let (store, me) = new(&place);
+    let before = (store.marks().unwrap(), store.changes(BEGINNING, usize::MAX).unwrap());
+    drop(store);
+    let file = rusqlite::Connection::open(&place).unwrap();
+    file.execute_batch(
+        "drop table copying; alter table mark drop column first; delete from datum where id = 92; pragma user_version = 1;",
+    )
+    .unwrap();
+    drop(file);
+    let mut store = Sqlite::open(&place).unwrap();
+    assert_eq!(
+        (store.marks().unwrap(), store.changes(BEGINNING, usize::MAX).unwrap()),
+        before
+    );
+    assert_eq!(
+        store.find(v::COPIED).unwrap().unwrap().content(),
+        Some(&"copied".into())
+    );
+    copy(&mut store, &folder.path().join("b.dna"), me);
+}
+
+fn beside(path: &Path, ending: &str) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(ending);
+    name.into()
+}
+
+// From here on, the command.
+
+struct Place(tempfile::TempDir);
+
+impl Place {
+    fn new() -> Self {
+        Place(tempfile::tempdir().unwrap())
+    }
+
+    fn at(&self, name: &str) -> PathBuf {
+        self.0.path().join(name)
+    }
+
+    fn start(&self, store: &str, typed: &[&str]) -> Child {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
+        command
+            .current_dir(self.0.path())
+            .env_remove("DNA_INSTANCE")
+            .arg("--store");
+        command.arg(self.at(store)).args(typed);
+        command
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        command.spawn().unwrap()
+    }
+
+    fn dna(&self, store: &str, typed: &[&str]) -> Result<Value, Value> {
+        told(self.start(store, typed))
+    }
+
+    fn me(&self) -> String {
+        let set_up = self.dna("a.dna", &["set-up", "copying", "--by", "me"]).unwrap();
+        set_up["by"].as_str().unwrap().into()
+    }
+
+    /// Enough that a copy takes a moment.
+    fn fill(&self, me: &str) {
+        let datums: Vec<Value> = (0..20_000)
+            .map(|at| json!({ "content": format!("{at} {}", "x".repeat(2000)) }))
+            .collect();
+        let request = json!({ "do": "capture", "by": me, "datums": datums }).to_string();
+        fs::write(self.at("request"), request).unwrap();
+        let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
+        command.arg("--store").arg(self.at("a.dna")).args(["do", "-"]);
+        command
+            .stdin(fs::File::open(self.at("request")).unwrap())
+            .stdout(Stdio::null());
+        assert!(command.status().unwrap().success());
+        fs::remove_file(self.at("request")).unwrap();
+    }
+
+    fn door(&self, store: &str) -> Value {
+        serde_json::from_slice(&fs::read(self.at(&format!("{store}.door"))).unwrap()).unwrap()
+    }
+
+    fn kill(&self, store: &str) {
+        let process = self.door(store)["process"].to_string();
+        assert!(Command::new("kill").args(["-9", &process]).status().unwrap().success());
+    }
+
+    /// Until something of the copy is written. Tells whether it was seen before the copy was finished.
+    fn is_being_written(&self, name: &str) -> bool {
+        let until = Instant::now() + Duration::from_secs(20);
+        while Instant::now() < until && !self.at(name).exists() {
+            let is_written = |file: &String| {
+                file.starts_with(&format!("{name}.copying-"))
+                    && fs::metadata(self.at(file)).is_ok_and(|file| file.len() > 0)
+            };
+            if files(self.0.path()).iter().any(is_written) {
+                return true;
+            }
+        }
+        false
+    }
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        for file in files(self.0.path()) {
+            if let Some(store) = file.strip_suffix(".door") {
+                let process = self.door(store)["process"].to_string();
+                let _ = Command::new("kill")
+                    .args(["-9", &process])
+                    .stderr(Stdio::null())
+                    .status();
+            }
+        }
+    }
+}
+
+fn told(child: Child) -> Result<Value, Value> {
+    let output = child.wait_with_output().unwrap();
+    let read = |bytes: &[u8]| serde_json::from_slice(bytes).unwrap_or_else(|_| panic!("{output:?}"));
+    match output.status.success() {
+        true => Ok(read(&output.stdout)),
+        false => Err(read(&output.stderr)),
+    }
+}
+
+#[test]
+fn a_person_copies_a_store_and_goes_on_from_either() {
+    let place = Place::new();
+    let me = place.me();
+    let secret = place.dna("a.dna", &["add", "secret", "--by", &me]).unwrap()["ids"][0].clone();
+    let secret = secret.as_str().unwrap();
+    let why = place.dna("a.dna", &["add", "before the move", "--by", &me]).unwrap()["ids"][0].clone();
+    let copied = place
+        .dna("a.dna", &["copy", "b.dna", "--by", &me, "--why", why.as_str().unwrap()])
+        .unwrap();
+    let full = place.at("b.dna").canonicalize().unwrap();
+    assert_eq!(copied["copy"], full.to_str().unwrap(), "R708");
+    let mode = fs::metadata(&full).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600, "R704");
+
+    let point = copied["point"].as_str().unwrap();
+    let last = place.dna("a.dna", &["recent", "--most", "1"]).unwrap()["changes"][0].clone();
+    assert_eq!(
+        (&last["recording"]["by"], &last["recording"]["why"]),
+        (&json!(me), &why),
+        "R709: {last}"
+    );
+    let state = ["state", &me, "--instance", "copying", "--recorded-by", point];
+    let both = ["a.dna", "b.dna"].map(|store| place.dna(store, &state).unwrap());
+    assert_eq!(both[0], both[1], "R714");
+
+    let mine = ["a.dna", "b.dna"].map(|store| {
+        let added = place.dna(store, &["add", store, "--by", &me]).unwrap();
+        (
+            added["ids"][0].as_str().unwrap().to_owned(),
+            added["point"].as_str().unwrap().to_owned(),
+        )
+    });
+    for (store, (other, later)) in [("a.dna", &mine[1]), ("b.dna", &mine[0])] {
+        for typed in [
+            &["get", other.as_str()][..],
+            &["changes", "--after", later],
+            &["erase", other, "--by", &me],
+        ] {
+            let refused = place.dna(store, typed).unwrap_err();
+            assert_eq!(refused["cause"], "another-store", "R718: {typed:?}");
+            assert!(refused["message"]
+                .as_str()
+                .unwrap()
+                .contains(typed.iter().find(|one| one.contains('/')).unwrap()));
+        }
+        assert_eq!(
+            place.dna(store, &["changes", "--after", point]).unwrap()["changes"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1,
+            "R717, R719"
+        );
+    }
+
+    let erased = place.dna("a.dna", &["erase", secret, "--by", &me]).unwrap();
+    assert_eq!(erased["copies"][0]["place"], copied["copy"], "R430");
+    assert_eq!(erased["copies"][0]["at"], copied["at"], "R430");
+    let there = place.dna("b.dna", &["get", secret]).unwrap();
+    assert_eq!(there["datums"][0]["content"], "secret", "R720");
+    let erased = place.dna("b.dna", &["erase", secret, "--by", &me]).unwrap();
+    assert_eq!(
+        (&erased["erased"][0], &erased["copied_from_another"]),
+        (&json!(secret), &json!(true)),
+        "R720, R430"
+    );
+}
+
+#[test]
+fn a_request_to_copy_is_refused_for_the_first_cause_that_holds() {
+    let place = Place::new();
+    let me = place.me();
+    fs::write(place.at("taken"), "").unwrap();
+    let before = (files(place.0.path()), place.dna("a.dna", &["about"]).unwrap());
+    let ask = |request: Value| place.dna("a.dna", &["do", &request.to_string()]).unwrap_err()["cause"].clone();
+    let taken = place.at("taken").to_str().unwrap().to_owned();
+    assert_eq!(ask(json!({ "do": "copy", "place": "taken" })), "no-author", "R707");
+    let unknown = format!("{}/999999", me.split('/').next().unwrap());
+    assert_eq!(
+        ask(json!({ "do": "copy", "place": "taken", "by": unknown })),
+        "not-held",
+        "R707"
+    );
+    assert_eq!(
+        ask(json!({ "do": "copy", "place": "taken", "by": me })),
+        "bad-location",
+        "R706"
+    );
+    assert_eq!(
+        ask(json!({ "do": "copy", "place": taken, "by": me })),
+        "place-taken",
+        "R705"
+    );
+    let nowhere = place.at("no/b.dna").to_str().unwrap().to_owned();
+    assert_eq!(
+        ask(json!({ "do": "copy", "place": nowhere, "by": me })),
+        "bad-location",
+        "R706"
+    );
+    if Path::new("/dev/shm").exists() && Path::new("/proc/1/mem").exists() {
+        assert_eq!(
+            ask(json!({ "do": "copy", "place": "/proc/b.dna", "by": me })),
+            "bad-location",
+            "R706"
+        );
+    }
+    assert_eq!(
+        (files(place.0.path()), place.dna("a.dna", &["about"]).unwrap()),
+        before,
+        "R705, R706, R707"
+    );
+}
+
+#[test]
+fn of_many_requests_for_one_place_one_is_done() {
+    let place = Place::new();
+    let me = place.me();
+    let asked: Vec<Child> = (0..8)
+        .map(|_| place.start("a.dna", &["copy", "b.dna", "--by", &me]))
+        .collect();
+    let told: Vec<_> = asked.into_iter().map(told).collect();
+    assert_eq!(told.iter().filter(|told| told.is_ok()).count(), 1, "R705");
+    let refused = told.iter().filter_map(|told| told.as_ref().err());
+    assert!(
+        refused.into_iter().all(|why| why["cause"] == "place-taken"),
+        "R705: {told:?}"
+    );
+}
+
+#[test]
+fn a_store_is_used_while_it_is_copied_and_the_copy_outlives_who_asked() {
+    let place = Place::new();
+    let me = place.me();
+    place.fill(&me);
+    let mut asked = place.start("a.dna", &["copy", "b.dna", "--by", &me]);
+    let seen = place.is_being_written("b.dna");
+    if seen {
+        for file in files(place.0.path()).iter().filter(|file| file.starts_with("b.dna")) {
+            let mode = fs::metadata(place.at(file)).map(|file| file.permissions().mode() & 0o777);
+            assert!(mode.is_err() || mode.unwrap() == 0o600, "R704: {file}");
+        }
+    }
+    asked.kill().unwrap();
+    asked.wait().unwrap();
+    place.dna("a.dna", &["add", "meanwhile", "--by", &me]).unwrap();
+    let until = Instant::now() + Duration::from_secs(30);
+    while !place.at("b.dna").exists() {
+        assert!(Instant::now() < until, "R710");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let count = |store| {
+        place.dna(store, &["recent", "--most", "9"]).unwrap()["changes"]
+            .as_array()
+            .unwrap()
+            .len()
+    };
+    assert_eq!((count("a.dna"), count("b.dna")), (4, 3), "R700, R710");
+}
+
+#[test]
+fn a_killed_service_leaves_no_half_copy() {
+    let place = Place::new();
+    let me = place.me();
+    place.fill(&me);
+    let mut cut_short = 0;
+    for at in 0..6 {
+        let name = format!("b{at}.dna");
+        let asked = place.start("a.dna", &["copy", &name, "--by", &me]);
+        if !place.is_being_written(&name) {
+            told(asked).unwrap();
+            continue;
+        }
+        std::thread::sleep(Duration::from_millis(at * 7));
+        place.kill("a.dna");
+        let _ = told(asked);
+        let last = place.dna("a.dna", &["recent", "--most", "1"]).unwrap()["changes"][0].clone();
+        let is_withdrawn = last["datums"][0]["connects"]["withdraws"].is_array();
+        let left = files(place.0.path());
+        assert!(!left.iter().any(|file| file.contains(".copying")), "R712: {left:?}");
+        assert_eq!(is_withdrawn, !place.at(&name).exists(), "R712: {last}");
+        cut_short += u32::from(is_withdrawn);
+    }
+    assert!(cut_short > 0, "no copy was cut short, so this showed nothing");
+}
+
+/// As a newer DNA does, which takes over from the service that makes the copy.
+#[test]
+fn a_service_that_must_leave_ends_its_copy_first() {
+    use std::io::{Read, Write};
+    let place = Place::new();
+    let me = place.me();
+    place.fill(&me);
+    let mut ended = 0;
+    for at in 0..6 {
+        let name = format!("b{at}.dna");
+        let asked = place.start("a.dna", &["copy", &name, "--by", &me]);
+        if place.is_being_written(&name) {
+            let door = place.door("a.dna");
+            let (port, key) = (door["port"].as_u64().unwrap() as u16, door["key"].as_str().unwrap());
+            let mut line = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+            let head = format!("POST /leave HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAuthorization: Bearer {key}");
+            write!(line, "{head}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n").unwrap();
+            line.read_to_string(&mut String::new()).unwrap();
+        }
+        match told(asked) {
+            Ok(_) => assert!(place.at(&name).exists(), "R506"),
+            Err(refused) => {
+                assert_eq!(refused["cause"], "copy-not-finished", "R506, R711");
+                let left = files(place.0.path());
+                assert!(!left.iter().any(|file| file.starts_with(&name)), "R711: {left:?}");
+                let last = place.dna("a.dna", &["recent", "--most", "1"]).unwrap();
+                let last = &last["changes"][0]["datums"][0]["connects"];
+                assert!(last["withdraws"].is_array(), "R711: {last}");
+                ended += 1;
+            }
+        }
+    }
+    assert!(ended > 0, "no copy was ended, so this showed nothing");
+}
+
+#[test]
+fn a_copy_takes_the_place_of_a_store_whose_service_still_runs() {
+    let place = Place::new();
+    let me = place.me();
+    place.dna("a.dna", &["copy", "b.dna", "--by", &me]).unwrap();
+    place.dna("a.dna", &["add", "lost", "--by", &me]).unwrap();
+    fs::remove_file(place.at("a.dna")).unwrap();
+    assert_eq!(
+        place.dna("a.dna", &["about"]).unwrap_err()["cause"],
+        "store-gone",
+        "R724"
+    );
+    assert!(!place.at("a.dna").exists(), "R724");
+    fs::rename(place.at("b.dna"), place.at("a.dna")).unwrap();
+    let added = place.dna("a.dna", &["add", "kept", "--by", &me]).unwrap();
+    place.kill("a.dna");
+    let changes = place.dna("a.dna", &["changes"]).unwrap().to_string();
+    assert!(changes.contains("kept") && !changes.contains("lost"), "R722, R724");
+    assert!(changes.contains(added["point"].as_str().unwrap()), "R724");
+}
+
+#[test]
+fn agents_and_the_dashboard_make_no_copy() {
+    use std::io::{BufRead, BufReader, Read, Write};
+    let place = Place::new();
+    let me = place.me();
+    let mut agent = Command::new(env!("CARGO_BIN_EXE_dna"));
+    agent.arg("--store").arg(place.at("a.dna")).args(["mcp", "--by", &me]);
+    let mut agent = agent.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    let mut heard = BufReader::new(agent.stdout.take().unwrap());
+    let mut ask = |id: u32, method: &str, params: Value| {
+        let message = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
+        writeln!(agent.stdin.as_ref().unwrap(), "{message}").unwrap();
+        let mut line = String::new();
+        heard.read_line(&mut line).unwrap();
+        serde_json::from_str::<Value>(&line).unwrap()
+    };
+    let hello =
+        json!({ "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "t", "version": "1" } });
+    ask(1, "initialize", hello);
+    assert!(
+        !ask(2, "tools/list", json!({})).to_string().contains("dna_copy"),
+        "R551"
+    );
+    let to = place.at("b.dna").to_str().unwrap().to_owned();
+    let refused = ask(
+        3,
+        "tools/call",
+        json!({ "name": "dna_copy", "arguments": { "place": to } }),
+    );
+    assert!(
+        refused.get("error").is_some() || refused["result"]["isError"] == true,
+        "R551: {refused}"
+    );
+    agent.kill().unwrap();
+    agent.wait().unwrap();
+
+    let opened = place
+        .start("a.dna", &["open", "--no-browser"])
+        .wait_with_output()
+        .unwrap();
+    let address = String::from_utf8(opened.stdout).unwrap().trim().to_owned();
+    let port = place.door("a.dna")["port"].as_u64().unwrap() as u16;
+    let send = |head: String, body: &str| {
+        let mut line = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+        write!(
+            line,
+            "{head}\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        )
+        .unwrap();
+        let mut told = String::new();
+        line.read_to_string(&mut told).unwrap();
+        told
+    };
+    let path = address.split_once(&format!(":{port}")).unwrap().1;
+    let entered = send(format!("GET {path} HTTP/1.1"), "");
+    let cookie = entered
+        .lines()
+        .find_map(|line| line.strip_prefix("set-cookie: "))
+        .unwrap();
+    let cookie = cookie.split(';').next().unwrap();
+    let head = format!("POST /do HTTP/1.1\r\nCookie: {cookie}\r\nOrigin: http://127.0.0.1:{port}");
+    assert!(send(head.clone(), r#"{"do":"about"}"#).starts_with("HTTP/1.1 200"));
+    let body = json!({ "do": "copy", "place": to, "by": me }).to_string();
+    assert!(send(head, &body).starts_with("HTTP/1.1 403"), "D72");
+    assert!(!place.at("b.dna").exists(), "R551");
+}

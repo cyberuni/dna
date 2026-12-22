@@ -23,8 +23,8 @@ DNA succeeds if these work well, so each is also an acceptance test.
 
 Each stage ends with something that can be checked.
 
-On 2026-12-22, stages 1 to 3 are done. Stages 4 to 8 are built for capturing, asking, following and forgetting, on Linux.
-Still to come: copying a store, which is specified; sets by rule; staleness (U4); and outside stores (U3), of which only an
+On 2026-12-22, stages 1 to 3 are done. Stages 4 to 8 are built for capturing, asking, following, forgetting and copying, on Linux.
+Still to come: sets by rule; staleness (U4); and outside stores (U3), of which only an
 example that reads GitHub exists.
 
 1. **Research.** HyperGraphDB, AtomSpace, and the databases DNA could sit on, all scored
@@ -48,7 +48,7 @@ example that reads GitHub exists.
 
 The owner decided on 2026-12-22 that serving cynapse comes first (D76). In order:
 
-1. **Copying a store.** It is specified already, and cynapse has no way to back up its store either.
+1. **Copying a store.** Built. cynapse has no way to back up its store either.
 2. **cynapse's goals, tried on DNA.** Go through each goal in the use cases of cynapse's own specification, and do it with DNA as it is. Each gets
    one of three marks: works, works but is awkward, or missing. Look hardest at what is unread for each reader, waiting for a
    reply, posting only if nobody has yet, claims that run out, and open questions. Moving cynapse itself is a change to

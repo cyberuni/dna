@@ -1,17 +1,21 @@
 //! One thread writes and a few read. Captures that wait together are kept together, with one flush.
 
-use super::now;
+use super::{location, now};
 use crate::{
     api::{self, Failure, Request},
-    sqlite::{read_ahead, OpenRefusal, Sqlite},
+    ask::Network,
+    copy::CopyRefusal,
+    datum::{Id, Recording},
+    sqlite::{read_ahead, Begun, OpenRefusal, Settled, Sqlite},
     store::Store,
 };
 use serde_json::Value;
 use std::{
+    collections::HashSet,
     panic::{catch_unwind, AssertUnwindSafe},
     path::Path,
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, Sender},
         Arc, Mutex, PoisonError,
     },
@@ -22,9 +26,37 @@ use tokio::sync::{oneshot, watch};
 
 type Answer = Result<Value, Failure>;
 
-struct Job {
+struct Asked {
     request: Request,
     answer: oneshot::Sender<Answer>,
+}
+
+/// A copy that was written, or could not be.
+struct Written {
+    token: String,
+    record: Id,
+    recording: Recording,
+    made: Result<(), CopyRefusal>,
+    answer: oneshot::Sender<Answer>,
+}
+
+enum Job {
+    Asked(Asked),
+    Written(Written),
+    /// Clears up after copies that were cut short, and tells when that was tried.
+    ClearUp(oneshot::Sender<()>),
+    /// Leaves nothing in the log.
+    Fold(oneshot::Sender<()>),
+}
+
+/// What is known of the copies that are being made.
+#[derive(Clone, Default)]
+pub struct Copying {
+    pub now: Arc<AtomicUsize>,
+    /// Those that are being made must end.
+    pub end: Arc<AtomicBool>,
+    /// Something of an earlier one may be left.
+    left: Arc<AtomicBool>,
 }
 
 const READERS: usize = 4;
@@ -41,6 +73,7 @@ pub struct Engine {
     pub written: watch::Receiver<u64>,
     /// An erasure is not finished yet.
     pub erasing: Arc<AtomicBool>,
+    pub copying: Copying,
 }
 
 /// Says why the store at this place was not opened.
@@ -52,6 +85,14 @@ fn not_opened(store: &Path, refusal: OpenRefusal) -> Failure {
             format!("a newer DNA wrote the store at {store}, and this one cannot read it"),
         ),
         OpenRefusal::NotAStore => Failure::new("not-a-store", format!("the file at {store} is not a store of DNA")),
+        OpenRefusal::Leftovers(files) => {
+            let files: Vec<_> = files.iter().map(|file| file.display().to_string()).collect();
+            let files = files.join(" and ");
+            Failure::new(
+                "leftovers",
+                format!("{store} is a copy, and an earlier store left {files} beside it. Move that away first"),
+            )
+        }
         OpenRefusal::Damaged(why) => Failure::new("damaged", format!("the store at {store} is damaged: {why}")),
         OpenRefusal::Trouble(why) => Failure::new("trouble", format!("the store at {store} cannot be opened: {why}")),
     }
@@ -66,7 +107,14 @@ impl Engine {
         let mut writer = open()?;
         let erasing = Arc::new(AtomicBool::new(true));
         let pending = erasing.clone();
-        thread::spawn(move || write(&mut writer, &to_write, &count, &pending));
+        let copying = Copying::default();
+        copying.left.store(true, Ordering::SeqCst);
+        let mut work = Work {
+            back: writes.clone(),
+            copying: copying.clone(),
+            being_made: HashSet::new(),
+        };
+        thread::spawn(move || write(&mut writer, &to_write, &count, &pending, &mut work));
         // Questions can be asked meanwhile. When this fails, they are only slower.
         let place = store.to_owned();
         thread::spawn(move || read_ahead(&place));
@@ -80,7 +128,16 @@ impl Engine {
             reads,
             written,
             erasing,
+            copying,
         })
+    }
+
+    /// Puts what the log holds into the file that is open, before another one takes its place.
+    pub async fn fold(&self) {
+        let (done, told) = oneshot::channel();
+        if self.writes.send(Job::Fold(done)).is_ok() {
+            let _ = told.await;
+        }
     }
 
     pub async fn ask(&self, request: Request) -> Answer {
@@ -91,7 +148,12 @@ impl Engine {
             &self.reads
         };
         let gone = || Failure::new("result-not-known", "DNA stopped before it answered");
-        to.send(Job { request, answer }).map_err(|_| gone())?;
+        if !request.changes_the_store() && self.copying.left.load(Ordering::SeqCst) {
+            let (done, tried) = oneshot::channel();
+            self.writes.send(Job::ClearUp(done)).map_err(|_| gone())?;
+            let _ = tried.await;
+        }
+        to.send(Job::Asked(Asked { request, answer })).map_err(|_| gone())?;
         told.await.map_err(|_| gone())?
     }
 }
@@ -104,13 +166,89 @@ fn guarded(run: impl FnOnce() -> Answer) -> Answer {
 fn read(store: &Sqlite, jobs: &Mutex<Receiver<Job>>) {
     loop {
         let job = jobs.lock().unwrap_or_else(PoisonError::into_inner).recv();
-        let Ok(Job { request, answer }) = job else { return };
+        let Ok(Job::Asked(Asked { request, answer })) = job else {
+            return;
+        };
         let ask = || store.at_one_moment(|store| guarded(|| api::read(store, &request, now())))?;
         let _ = answer.send(ask());
     }
 }
 
-fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, erasing: &AtomicBool) {
+fn last(store: &Sqlite) -> Option<Id> {
+    store.last().ok().flatten().map(|recording| recording.id)
+}
+
+/// What the thread that writes knows of copies.
+struct Work {
+    back: Sender<Job>,
+    copying: Copying,
+    being_made: HashSet<String>,
+}
+
+impl Work {
+    fn clear_up(&self, store: &mut Sqlite) {
+        if self.copying.left.load(Ordering::SeqCst) {
+            let is_left = store.settle_copies(&self.being_made, now()).unwrap_or(true);
+            self.copying.left.store(is_left, Ordering::SeqCst);
+        }
+    }
+
+    /// Begins a copy. Another thread writes it, so that captures go on.
+    fn begin(&mut self, store: &mut Sqlite, Asked { request, answer }: Asked) {
+        let Request::Copy(asked) = request else { return };
+        let mut begun = || {
+            // Who asks comes first, then the place, then what is there (R707).
+            let mut request = api::to_copy(store, &asked).map_err(|failure| api::named(store, failure))?;
+            if !request.place.is_absolute() {
+                return Err(location::refused(&request.place, "give its full path"));
+            }
+            request.place = location::checked(&request.place)?;
+            let place = request.place.clone();
+            store.begin_copy(&request, now()).map_err(|refusal| match refusal {
+                CopyRefusal::BadPlace(why) => location::refused(&place, &why),
+                other => api::named(store, other.into()),
+            })
+        };
+        let begun: Result<Begun, Failure> = begun();
+        // A refusal can also leave a file that could not be removed.
+        self.copying.left.store(true, Ordering::SeqCst);
+        let begun = match begun {
+            Ok(begun) => begun,
+            Err(failure) => return drop(answer.send(Err(failure))),
+        };
+        self.being_made.insert(begun.token.clone());
+        self.copying.now.fetch_add(1, Ordering::SeqCst);
+        let (back, end) = (self.back.clone(), self.copying.end.clone());
+        thread::spawn(move || {
+            let (token, record, recording) = (begun.token.clone(), begun.record, begun.recording.clone());
+            let write = AssertUnwindSafe(|| begun.write(|| !end.load(Ordering::SeqCst)));
+            let made = catch_unwind(write).unwrap_or_else(|_| Err(CopyRefusal::NotFinished("DNA failed".into())));
+            let _ = back.send(Job::Written(Written {
+                token,
+                record,
+                recording,
+                made,
+                answer,
+            }));
+        });
+    }
+
+    fn finish(&mut self, store: &mut Sqlite, written: Written) {
+        self.being_made.remove(&written.token);
+        let settled = store.settle_copy(&written.token, now());
+        if !matches!(settled, Ok(Settled::Finished | Settled::Withdrawn)) {
+            self.copying.left.store(true, Ordering::SeqCst);
+        }
+        let told = match written.made {
+            Ok(()) => api::copied(store, written.record, &written.recording),
+            Err(refusal) => Err(refusal.into()),
+        };
+        let _ = written.answer.send(told);
+        self.copying.now.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, erasing: &AtomicBool, work: &mut Work) {
     let mut pending = store.finish_erasing().unwrap_or(true);
     loop {
         erasing.store(pending, Ordering::SeqCst);
@@ -127,13 +265,36 @@ fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, e
         let mut waiting = vec![first];
         waiting.extend(jobs.try_iter().take(TOGETHER - 1));
         let mut captures = vec![];
+        let before = last(store);
+        work.clear_up(store);
         for job in waiting {
+            let job = match job {
+                Job::Asked(job) => job,
+                other => {
+                    capture(store, std::mem::take(&mut captures));
+                    match other {
+                        Job::Written(written) => work.finish(store, written),
+                        Job::Fold(done) => {
+                            let _ = store.fold();
+                            let _ = done.send(());
+                        }
+                        // It was tried above.
+                        Job::ClearUp(done) => drop(done.send(())),
+                        Job::Asked(_) => {}
+                    }
+                    continue;
+                }
+            };
             // The order is kept: what waited before another request is written before it runs.
             if matches!(job.request, Request::Capture(_)) {
                 captures.push(job);
                 continue;
             }
             capture(store, std::mem::take(&mut captures));
+            if matches!(job.request, Request::Copy(_)) {
+                work.begin(store, job);
+                continue;
+            }
             pending |= matches!(job.request, Request::Erase(_) | Request::Drop(_));
             // Known before the actor is told, so the service does not stop in between.
             erasing.store(pending, Ordering::SeqCst);
@@ -141,16 +302,19 @@ fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, e
             let _ = job.answer.send(answer);
         }
         capture(store, captures);
-        count.send_modify(|count| *count += 1);
+        // Every change ends with a recording. Those who follow are not woken for nothing.
+        if last(store) != before {
+            count.send_modify(|count| *count += 1);
+        }
         if pending {
             pending = store.finish_erasing().unwrap_or(true);
         }
     }
 }
 
-fn capture(store: &mut Sqlite, jobs: Vec<Job>) {
+fn capture(store: &mut Sqlite, jobs: Vec<Asked>) {
     let (mut captures, mut ready) = (vec![], vec![]);
-    for Job { request, answer } in jobs {
+    for Asked { request, answer } in jobs {
         let Request::Capture(asked) = request else { continue };
         match api::to_capture(store, &asked) {
             Ok(capture) => {

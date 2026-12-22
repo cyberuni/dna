@@ -25,6 +25,7 @@ export default defineConfig({
 						{ label: 'Dashboard', link: '/using/dashboard/' },
 						{ label: 'Agents', link: '/using/agents/' },
 						{ label: 'Programs', link: '/using/programs/' },
+						{ label: 'Copies', link: '/using/copies/' },
 						{ label: 'Speed and limits', link: '/using/speed/' },
 					],
 				},

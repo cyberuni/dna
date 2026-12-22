@@ -120,6 +120,31 @@ fn child_that_captures_until_it_is_killed() {
     }
 }
 
+/// The service holds several connections to one store. A process loses all its locks on a file when it closes that file
+/// anywhere, and SQLite cannot tell. Another program that looks into the store, with a SQLite older than 3.51, then
+/// deletes the log when it leaves, and every later capture is confirmed and lost (R112).
+#[cfg(target_os = "linux")]
+#[test]
+fn a_store_that_is_opened_again_keeps_its_locks() {
+    use std::os::unix::fs::MetadataExt;
+    let folder = tempfile::tempdir().unwrap();
+    let place = folder.path().join("a store? 100% #1.db");
+    let first = Sqlite::open(&place).unwrap();
+    let file = format!(":{} ", std::fs::metadata(&place).unwrap().ino());
+    let mine = format!(" {} ", std::process::id());
+    let locks = || {
+        let all = std::fs::read_to_string("/proc/locks").unwrap();
+        all.lines()
+            .filter(|lock| lock.contains(&file) && lock.contains(&mine))
+            .count()
+    };
+    let before = locks();
+    assert!(before > 0);
+    let second = Sqlite::open(&place).unwrap();
+    assert_eq!(locks(), before);
+    drop((first, second));
+}
+
 #[test]
 fn a_capture_outlives_a_kill_whole_or_not_at_all() {
     // On a real disk each flush takes a while, so many children die between a flush and its confirmation.

@@ -11,7 +11,7 @@ use crate::{
     store::Store,
 };
 use rusqlite::{ffi::ErrorCode, params, params_from_iter, Connection, OpenFlags, OptionalExtension, Row};
-use std::{fs::File, io::Read, path::Path, time::Duration};
+use std::{path::Path, time::Duration};
 
 /// The form of the file. A store written in a later form is refused and left alone (R10).
 const FORM: i64 = 1;
@@ -313,27 +313,21 @@ fn number(row: &Row<'_>, at: usize) -> rusqlite::Result<Id> {
 }
 
 /// A file that lost its end is found here, before anything is captured into it (R9).
+///
+/// It reads through SQLite, which looks at the file alone and not at its log. It must not open the file by itself. A
+/// process loses all its locks on a file when it closes that file anywhere, also those of the connections it already
+/// has. Another program could then delete the log while DNA still writes to it, and lose captures that were confirmed.
 fn whole(path: &Path) -> Result<(), OpenRefusal> {
-    let mut head = [0; 100];
-    let mut file = File::open(path).map_err(|error| OpenRefusal::Trouble(error.to_string()))?;
-    let length = file
-        .metadata()
-        .map_err(|error| OpenRefusal::Trouble(error.to_string()))?
-        .len();
-    if file.read_exact(&mut head).is_err() || &head[..16] != b"SQLite format 3\0" {
-        return Err(OpenRefusal::Damaged("the file is not a store".into()));
+    let mut name = String::from("file:");
+    for byte in path.as_os_str().as_encoded_bytes() {
+        match byte {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'/' | b'.' | b'-' | b'_' => name.push(*byte as char),
+            _ => name += &format!("%{byte:02x}"),
+        }
     }
-    let size = match u16::from_be_bytes([head[16], head[17]]) {
-        1 => 65_536,
-        size => u64::from(size),
-    };
-    let pages = u64::from(u32::from_be_bytes([head[28], head[29], head[30], head[31]]));
-    if length < pages * size {
-        return Err(OpenRefusal::Damaged(format!(
-            "{length} bytes are left of {}",
-            pages * size
-        )));
-    }
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI;
+    let file = Connection::open_with_flags(name + "?immutable=1", flags)?;
+    file.query_row("select count(*) from sqlite_schema", [], |_| Ok(()))?;
     Ok(())
 }
 

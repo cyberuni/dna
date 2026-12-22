@@ -130,6 +130,23 @@ Cost: matching new datums against stored questions. How to keep that cheap is op
 **D23. How a field is read is a datum attached to the field.** Agent, from F36.
 Alternative: fixed rules in code. Simpler, but each application needs different ones.
 
+**D24. DNA is not built on HyperGraphDB.** Agent, from
+[the research](../../../.research/hypergraphdb/conclusion.md).
+Why: it runs only inside Java, one process may write at a time, and it keeps no history. One person maintains
+it, and its last tagged version is 1.3. Its shape is close to DNA's, so this is about fit, not the idea.
+Checked by the agent in the source: removal cascades through links, and replace keeps the identity while
+overwriting the value. The performance numbers were not re-checked, and nothing was run.
+Alternative: a Java service around it. Rejected because DNA would still write the history, the time
+queries, the change feed, the protocol and the client.
+
+**D25. Erasing content never removes or changes what is attached to it.** Agent, from D24's research, F2.
+Why: in HyperGraphDB one removal can delete everything linked to an atom, recursively. In DNA what is
+attached is the history.
+
+**D26. The index of what is attached is written in the same transaction as the datum, and is keyed by
+target, role and type.** Agent, from the same research, F1 and F4. Provisional until the engine is chosen.
+Alternative: build the index later in the background. Rejected because a reader could miss a fact just written.
+
 ## Known tensions
 
 - T1. The dna-as-system research recommended a log in git. Its rewrite,

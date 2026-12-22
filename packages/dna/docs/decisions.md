@@ -400,6 +400,11 @@ different: a person chose that instance for it, so it counts for a drop too (R16
 answered with nothing by another. It is now refused everywhere, so a request means the same through every way in (R24). Likewise, what looks
 like an identity is never taken for the name of a new person, in setting up an instance as in posting.
 
+**D75. Attention and consolidation are a later capability.** Owner, 2026-12-22, who compared dropping with a brain that discards what it no longer
+needs, and agreed to the agent's proposal to add this to the plan. The shape is the agent's: what matters is attached and chosen in a
+question, and summaries name what they came from. Alternative: forget what is rarely used, as a brain does. Rejected by the agent, because
+what is rarely asked for can still be true and needed.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

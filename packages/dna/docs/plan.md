@@ -44,6 +44,18 @@ example that reads GitHub exists.
 8. **Proof.** Benchmarks at the expected scale, crash and concurrent-writer tests, a tutorial and
    reference on the docs site.
 
+## Later: attention and consolidation
+
+Agreed by the owner on 2026-12-22 (D75). Not designed yet, and it gets a spec before any code.
+
+- **Attention.** What matters comes up first, and the rest fades into the background. How much something matters, or how often it
+  is used, is information attached to it, and a question chooses whether to go by that.
+- **Consolidation.** Many small facts are gathered into a summary, which is a datum that names what it came from. When one of those facts is corrected,
+  the summary is reported as in doubt or stale.
+- Nothing is lost by either. They change what is shown first, not what is kept. This is not `dna drop`, which removes replaced facts.
+- They serve U5 first. Consolidation needs staleness (U4). Attention needs a way to record use that does not turn every question into a
+  capture, which is the first thing to settle.
+
 ## Laws the tests must hold
 
 - A datum never changes after it is written, except by erasure or a drop, which leaves a record.

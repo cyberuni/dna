@@ -68,3 +68,12 @@
 - Conclusion changed materially: yes, for the plan. Relations, aliases, perceived types and composing move from cynapse to
   DNA. No new sources were read, and `conclusion.md` was not revised.
 - Triggered by: `spec.md`, decisions D1 to D40, and the proposed framing ADR.
+
+## 2026-12-22 (the owner's answers)
+
+- What changed: P5 went from open to changed and P8 from open to settled, so P3, P10 and P13 are the ones left open. The gap
+  under P1 is closed, and Q9 has a new answer.
+- Why: the owner accepted the recommendations on the framing ADR's Q1 to Q5 and on plan Q9. D43 closed the two gaps in
+  the specification.
+- Conclusion changed materially: no.
+- Triggered by: the owner's answer, D42 and D43.

@@ -77,8 +77,16 @@ impl Sqlite {
         if !is_new {
             let short = whole(path).err();
             // Look before opening to write, so a store of a later form is not touched.
-            let file = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-            let form: i64 = file.pragma_query_value(None, "user_version", |row| row.get(0))?;
+            let mut file = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+            let form = |file: &Connection| file.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0));
+            let form = match form(&file) {
+                // A process that stopped while it made the store left a change half done. SQLite must undo it first.
+                Err(error) if error.sqlite_error_code() == Some(ErrorCode::ReadOnly) => {
+                    file = Connection::open(path)?;
+                    form(&file)?
+                }
+                form => form?,
+            };
             if form > FORM {
                 return Err(OpenRefusal::Newer);
             }

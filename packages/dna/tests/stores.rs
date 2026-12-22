@@ -722,3 +722,20 @@ fn a_store_whose_log_was_half_folded_in_is_not_damaged() {
     fs::write(&place, &file).unwrap();
     assert!(matches!(Sqlite::open(&place).err(), Some(OpenRefusal::Damaged(_))));
 }
+
+#[test]
+fn a_store_that_was_only_half_made_is_made_again() {
+    let (folder, copy) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let path = folder.path().join("dna.db");
+    let file = rusqlite::Connection::open(&path).unwrap();
+    file.execute_batch("create table x (y); drop table x; begin; create table x (y); insert into x values (1);")
+        .unwrap();
+    // As a process leaves it when it stops here: the file has changed, and the old pages are beside it.
+    file.cache_flush().unwrap();
+    for entry in fs::read_dir(folder.path()).unwrap().map(Result::unwrap) {
+        fs::copy(entry.path(), copy.path().join(entry.file_name())).unwrap();
+    }
+    assert_eq!(fs::read_dir(copy.path()).unwrap().count(), 2);
+    let mut store = Sqlite::open(&copy.path().join("dna.db")).unwrap();
+    set_up(&mut store);
+}

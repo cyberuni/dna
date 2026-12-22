@@ -1,84 +1,48 @@
 ---
 title: Datum
-description: The datum is the unit of DNA. It has an identity, a series of values, a type and relations, and a store materializes it.
+description: A datum is an identity, some content, and the datums it connects, each in a named role. It never changes.
 ---
 
-import DatumCard from '../../../components/DatumCard.astro'
 import DatumGraph from '../../../components/DatumGraph.astro'
-import { relationDatum } from '../../../lib/examples'
+import { factsAboutMara } from '../../../lib/examples'
 
-The datum is the structural unit of DNA. It is something with an identity, a series of values, a type, and relations to other datums. In the fiction DNA began with, a character is a datum, and so is each event in the story.
+A **datum** is an identity, some content, and the datums it connects, each in a named role. It is fixed when it is written. Content and connections may each be empty.
 
-<DatumCard
-	title="A datum: the issue “Add CSV export”"
-	rows={[
-		{
-			term: 'Identity',
-			values: [
-				{ text: 'github', note: 'the store' },
-				{ text: 'I_kwDOA1b2c3', note: 'the native ID in that store' },
-			],
-		},
-		{ term: 'Values', values: [{ text: 'title, body and state', note: 'each change adds a value' }] },
-		{ term: 'Type', values: [{ text: 'gh.issue', note: 'decided by the owning store' }] },
-		{
-			term: 'Relations',
-			values: [
-				{ text: 'closed by', note: 'the pull request “CSV encoder”' },
-				{ text: 'split into', note: 'the Asana task “Export format”' },
-			],
-		},
-	]}
-/>
+| Datum | Content | Connects (role: datum) |
+| --- | --- | --- |
+| `mara` | none | none |
+| `f1` | "nurse" | subject: `mara`, field: `job` |
+| `b1` | none | child: `mara`, mother: `rue`, place: `harbor` |
+| `m1` | 2 | member: `mara`, set: `crew` |
 
-Each part has its own page: [Identity](/dna/concepts/identity/), [Values and change](/dna/concepts/values-and-change/), [Types](/dna/concepts/types/) and [Relations](/dna/concepts/relations/).
+These are ways of using a datum, and not kinds of datum:
 
-## A datum is a concept
-
-A datum is not a record format. It is a concept, and a store **materializes** it.
-
-| Store | A materialization of a datum |
-| --- | --- |
-| GitHub | An issue with frontmatter and labels |
-| Asana | A task with custom fields |
-| Linear | An issue |
-| SQLite | A row |
-| A markdown file | A section with a stable name |
-| A manuscript | A scene |
-| A git repository | A type of file, a group of such types, or the relation between two of them |
-
-A datum does not have to be a single record. A type of file is a datum. A group of types is a datum. A relation between two of them is a datum as well, wherever it is declared. So is an [event](/dna/concepts/events/), and so is a [set](/dna/concepts/sets-and-scope/).
-
-Any store that can carry a datum and some metadata about it can implement DNA.
-
-## What belongs in a datum
-
-A datum holds information about itself, and nothing more.
-
-| Information | Where it belongs |
-| --- | --- |
-| The title of an issue | In the issue |
-| The state of an issue | In the issue |
-| Which pull request closes the issue | In a relation between the issue and the pull request |
-| Why a set of files was changed | In the changeset that relates the author to the files |
-
-Information that belongs to two or more datums belongs to a relation or an [event](/dna/concepts/events/) between them. When that relation has information of its own to carry, it becomes a datum.
+- `mara` is a **thing**: a datum that others describe. It is nearly empty, and that is normal.
+- `f1` is a **fact**: it gives one field of a thing.
+- `b1` is an **event**: several others take part in it.
+- `m1` is a **membership**: it puts Mara second in the crew.
 
 <DatumGraph
-	graph={relationDatum}
-	caption="The changeset relates a user to a set of files and carries the reason for the change. It is a datum."
+	graph={factsAboutMara}
+	caption="What is known of Mara is attached to her. The datum of Mara holds none of it."
 />
 
-## A datum can be derived
+## Why the thing is nearly empty
 
-A datum can be computed from others. A stored view, an index entry and a summary are derived datums. A derived datum records what it was derived from, so it can be found stale when a source changes. See [Dependencies and change](/dna/concepts/dependencies-and-change/).
+If Mara's job were inside her datum, changing the job would mean changing Mara. Attached as a fact, the job can be corrected, disputed, dated, or limited to one story, while everything that points at Mara still does.
+
+What a thing is called is a fact as well, in the field `name`. What a message says is a fact in the field `text`. So a message can be edited and keep its place in the thread, and its replies.
+
+## Roles and fields are datums
+
+A role says what part a connected datum plays. A field says what kind of fact it is. Both are datums, so they can be described, translated, or matched to another store's name for the same thing.
+
+DNA begins with a small [vocabulary](https://github.com/cyberuni/dna/blob/main/spec.md#the-starting-vocabulary) of them, such as `subject`, `field` and `member`. You make the others yourself.
 
 ## Coarse first, refined later
 
-People write coarse datums first. A note called "Travel" starts as one datum and later grows into itineraries, bookings and research.
-
-DNA allows this by design. A datum can be split or merged without breaking what points at it. See [Splitting and merging](/dna/concepts/splitting-and-merging/).
+You do not need to know the right shape before you write. Start with one datum for the whole thing, and [split it](/dna/concepts/splitting-and-merging/) when a part needs an identity of its own.
 
 ## In the specification
 
-[What DNA is](https://github.com/cyberuni/dna/blob/main/spec.md#what-dna-is) and [Terms](https://github.com/cyberuni/dna/blob/main/spec.md#terms).
+[A datum](https://github.com/cyberuni/dna/blob/main/spec.md#a-datum).

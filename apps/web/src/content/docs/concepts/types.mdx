@@ -1,59 +1,45 @@
 ---
 title: Types
-description: Each datum has one type from its owning store and any number of perceived types, each recorded by a consumer.
+description: A type is attached to a datum. The owning store gives one, and any reader may attach others for its own use.
 ---
 
 import DatumGraph from '../../../components/DatumGraph.astro'
 import { perceivedTypes, rolesPerRelation, typeDatums } from '../../../lib/examples'
 
-A datum has two kinds of type. They answer two different questions.
+A datum's **type** is attached by another datum, which connects them as `typed` and `type`. So a datum can have several, given by different people.
 
-| | Type | Perceived type |
+| | From the owning store | From a reader |
 | --- | --- | --- |
-| Question | What is this datum? | What is this datum to me? |
-| Who decides | The owning store | A consumer |
-| How many | Exactly one | Any number |
-| Example | `gh.issue`, `asana.task` | An agent workflow perceives a `gh.issue` as its mission |
-| When it changes | Only when the owner changes it | When that consumer changes it |
+| Question | What is this? | What is this to me? |
+| Example | `gh.issue`, `asana.task` | An agent's workflow sees the issue as its mission |
+| Who can change it | The owner | That reader, and it affects no one else |
 
 <DatumGraph
 	graph={perceivedTypes}
-	caption="GitHub owns the issue and gives it the type gh.issue. Each consumer keeps its own perceived type."
+	caption="GitHub says the datum is a gh.issue. Each reader attaches a type of its own."
 />
-
-## The type
-
-The type is whatever the owning store says the datum is. It changes only when the owner changes it.
-
-Inheritance belongs here. If types form a hierarchy, it is the owner's hierarchy.
-
-## A perceived type
-
-A perceived type is a relation between the datum and a consumer. The consumer records it. Removing it affects no one else.
-
-This settles a question the 2014 notes left open: single or multiple inheritance. The owner's type takes inheritance. Every other classification is a perceived type.
 
 ## A type is a datum
 
-Any datum can serve as a type for other datums. The statement "`gh.issue` is a work item" is a relation between two type datums.
+So types can be connected as well. "`gh.issue` is a work item" connects two of them.
 
 <DatumGraph
 	graph={typeDatums}
-	caption="The issue has the type gh.issue. That type is a datum, and it is related to a second type."
+	caption="The issue has the type gh.issue, and that type is connected to a second one."
 />
 
-## A role along one relation
+One type comes with DNA: a message of type `direction` asks agents to act.
 
-A perceived type can be held by a relation instead of a consumer. A role that holds only along one relation is a perceived type of that relation's end.
+## A role is not a type
+
+A part that something plays in one connection only is its role there.
 
 <DatumGraph
 	graph={rolesPerRelation}
-	caption="The same test files specify the handler code and implement the design."
+	caption="The same tests specify the code and implement the design."
 />
 
-The tests in this figure have two roles. They *specify* along one relation and *implement* along the other. So "specifies" is not an attribute of the files. It belongs to each relation they take part in.
-
-The types an application uses are declared by its [instance](/dna/concepts/instances/).
+The tests are not "a specification" by nature. They play that part towards the code, and another part towards the design.
 
 ## In the specification
 

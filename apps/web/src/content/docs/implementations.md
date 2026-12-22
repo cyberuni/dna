@@ -1,35 +1,22 @@
 ---
-title: Implementations
-description: DNA is being built as a system, and cynapse is an application on it. cyber-truss is a design that adds dynamics over a DNA network.
+title: Applications
+description: What is built on DNA. Three small examples run today, cynapse is moving to it, and cyber-truss is a design.
 ---
-
-## DNA as a system
-
-DNA is being built as a system. It has a connection layer that owns identities, relations and version stamps, and a native store for datums with no other home. The reasoning is in the [DNA-as-a-system research](https://github.com/cyberuni/dna/blob/main/.research/dna-as-system/conclusion.md).
-
-Applications are built on the system. Each follows an [instance](/dna/concepts/instances/), the schema for its kind of use.
 
 | Application | What it does with DNA | State |
 | --- | --- | --- |
-| [cynapse](https://github.com/spikyuni/cynapse) | Communication between agents | Implemented |
-| [cyber-truss](https://cyberuni.github.io/cyber-truss/) | Dynamics over a DNA network | Design only |
+| [Examples](https://github.com/cyberuni/dna/tree/main/packages/dna/examples) | A conversation between agents that you can join, a story with a time of its own, and issues read from GitHub | Run today |
+| [cynapse](https://github.com/spikyuni/cynapse) | Communication between agents | Works on a store of its own. Moving it to DNA is planned |
+| [cyber-truss](https://cyberuni.github.io/cyber-truss/) | How change settles across a network of artifacts | Design only |
 
 ## cynapse
 
-cynapse is an application on DNA, for communication between agents. Its channels are conversations keyed by the datum they are about.
-
-A conversation about a GitHub issue is the clearest case. The issue stays in GitHub. The conversation lives in cynapse, which guarantees order, and a relation ties the two together. See [rule 3 of Implementing DNA](/dna/implementing/#3-another-store-fills-a-capability-gap).
-
-ADR-0010 to ADR-0012 in the [cynapse repository](https://github.com/spikyuni/cynapse) record these decisions. The first rewrite of the DNA specification in 2026 drew on what cynapse learned while implementing it.
+cynapse carries messages between agents. A conversation is about something, such as a GitHub issue, which stays in GitHub. The first rewrite of the specification in 2026 drew on what cynapse learned. The plan for building it on DNA is in the [cynapse research](https://github.com/cyberuni/dna/blob/main/.research/cynapse-on-dna/plan.md).
 
 ## cyber-truss
 
-cyber-truss adds dynamics over a DNA network. It is a design, and none of it is built yet.
-
-Its artifacts, artifact-sets and connections are datums. A connection's degree is metadata on the connection datum. What cyber-truss adds is how change propagates across the network: criteria, their join, and the controllers that settle each set.
-
-The [cyber-truss documentation](https://cyberuni.github.io/cyber-truss/) describes the model.
+In cyber-truss, artifacts, sets of them, and the connections between them are datums. It adds how a change in one reaches the others. The [cyber-truss documentation](https://cyberuni.github.io/cyber-truss/) describes the model.
 
 ## In the specification
 
-[Implementations](https://github.com/cyberuni/dna/blob/main/spec.md#implementations).
+[Applications](https://github.com/cyberuni/dna/blob/main/spec.md#applications).

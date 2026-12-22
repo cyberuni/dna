@@ -1,47 +1,49 @@
 ---
 title: Sets and scope
-description: A set is a datum related to its members. A claim holds in a scope, such as one story or one source.
+description: A set is a datum that others are members of. A scope is a set that a claim holds in, such as one story.
 ---
 
 import DatumGraph from '../../../components/DatumGraph.astro'
 import { group, storySets } from '../../../lib/examples'
 
-**A set is a datum related to its members.** Membership is a relation, so a set does not hold its members in its value.
+**A set is a datum that others are members of.** Each membership is a datum that connects the `member` and the `set`.
 
 <DatumGraph
 	graph={group}
-	caption="The reading list is a datum. Each membership is a relation, so a book can be in several sets."
+	caption="The reading list is a datum. Each membership is another one, so a book can be in several sets."
 />
 
-A set keeps its identity as members join and leave. A story stays the same story as datums are added to it. Its membership at one point is one of its [values](/dna/concepts/values-and-change/).
+A set keeps its identity as members come and go. A story stays the same story as it grows.
 
-## Rules for sets
+- **A member of a member is not a member.**
+- **A set may contain itself.** The membership is a third datum, so nothing goes round in circles.
+- **By list or by rule.** Today each membership is captured. A set whose members are picked by a question is specified, and not built yet.
 
-- **Sets may contain each other,** and a set may contain itself. The network has cycles, and membership is a relation like any other.
-- **A set is defined by a list or by a rule.** A list records each membership. A rule is a query evaluated when it is read. A rule-defined set may not take its own membership, or anything derived from it, as input. Without that limit, a question such as "does this set contain itself?" never settles.
-- **Membership does not pass through.** A member of a member is not a member.
+## Order
 
-A DNA set is not a set in the sense of set theory. The finding is vision F16, in [`vision.md`](https://github.com/cyberuni/dna/blob/main/vision.md).
+Order is captured on the membership: its content is the member's position. A thread, a narrative and a timeline are all sets in order. So the messages of a thread keep their places when their texts are edited.
 
 ## A claim holds in a scope
 
-In one story the sun implodes in the year 3000. In another, it implodes in 5000. Each story is a set, and the implosion event belongs to its story's set.
+In one story the sun implodes in the year 3000. In another, it implodes in 5000. Each fact names its story, in the role `claimed in`. A set used that way is a **scope**. Any datum will do as the story, and it needs no members:
 
-A set that contains the stories holds each story as a member. It does not hold the union of their facts. Someone looking from outside, with access to both stories, finds both answers, each with the story it holds in.
+```json
+{ "by": "<you>", "datums": [
+  { "key": "story" },
+  { "content": "pirate", "connects": { "subject": "<mara>", "field": "<job>", "claimed in": "#story" } }
+] }
+```
 
 <DatumGraph graph={storySets} />
 
-Two sources that disagree about a real event are two scopes in the same way. The real world is a set that contains the stories.
+- **A plain question leaves claims out.** Nothing in a story is ever taken for real.
+- **A question that names a story gets that story's facts.** Name both, with `--scope` twice, and DNA gives both answers, each with its story.
 
-A datum can belong to many sets. The sun can be one datum shared by every story and by the real world, while each story's events about it stay in that story.
+Belonging and being claimed differ. The sun can be a member of every story. "Implodes in 3000" is claimed in one.
 
 ## Scope is not context
 
-A [context](/dna/concepts/context/) is the unit of access control, and a datum lives in exactly one. A scope is a set, and a datum can belong to many.
-
-## Open
-
-Belonging to a set does not say whether a datum is claimed there, as a story's event is, or only referred to, as the sun is. See [Open questions](/dna/open-questions/#membership-and-assertion).
+A scope is about what is true where. A [context](/dna/concepts/context/) is about who may read.
 
 ## In the specification
 

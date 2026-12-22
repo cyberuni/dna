@@ -1,13 +1,19 @@
 ---
 title: Identity
-description: A datum is identified by its store and its native ID. A readable name is a handle, and a move adds an alias.
+description: A datum gets its identity when it is written, or from the store that owns it. A readable name is a handle, and a move adds an alias.
 ---
 
 import DatumCard from '../../../components/DatumCard.astro'
 import Deck from '../../../components/Deck.astro'
 import Slide from '../../../components/Slide.astro'
 
-A materialized datum is identified by two things together: its **store**, and the **native ID** it had when it was first referenced.
+A datum gets its identity when it is written, and keeps it for good. In a DNA store it looks like `7f3k9m2q/1042`: a mark of the store, and a number.
+
+It never comes from the content. Two people who say the same thing have made two datums.
+
+## Datums that live elsewhere
+
+A datum in another store is identified by that **store**, and the **native ID** it had when it was first referenced.
 
 | Store | Native ID |
 | --- | --- |
@@ -24,7 +30,9 @@ A handle changes. An issue gets a new handle when it is transferred to another r
 
 The repository of cynapse is an example. The specification links it as `cyberuni/cynapse`, and it now lives at `spikyuni/cynapse`. The old handle still resolves, to the same repository.
 
-So DNA keeps both. The store and the native ID identify the datum. The handle is how a person names it, and an old handle stays as an alias.
+So DNA keeps both. The store and the native ID identify the datum. A handle is attached as an **alias**, and an old one stays.
+
+Handles are useful inside DNA too. Give one to whatever you will need again, such as `field:job`, and `dna handle` finds it.
 
 ## A move adds an alias
 
@@ -108,23 +116,19 @@ The names and IDs in these steps are made up. The sequence is the one the specif
 
 ## A part with a stable name is a datum
 
-Statement `R7` of a specification has an identity, which is its file and `R7`. It has a value, which is its text. It is materialized inside the file, and the file is a datum too.
+Statement `R7` of a specification has an identity, which is its file and `R7`. The file is a datum too.
 
-A part addressed by position, such as "the third paragraph", has no identity. Inserting a paragraph above it changes what the address points at. A reference to a part is covered under [Dependencies and change](/dna/concepts/dependencies-and-change/).
-
-## Identity stays while values change
-
-The identity names the datum, not what it holds. A correction adds a [value](/dna/concepts/values-and-change/), and the identity stays, so nothing that refers to the datum breaks.
+A part addressed by position, such as "the third paragraph", has no identity. Inserting a paragraph above it changes what the address points at. 
 
 ## What DNA does not use as identity
 
-**A place in a hierarchy.** A namespace, a path and a URL each name a datum from one viewpoint. A hierarchy is a [view](/dna/concepts/views/), so an identity cannot derive from it. The 2014 notes rejected this, and the rejection stands.
+**A place in a hierarchy.** A namespace, a path and a URL each name a datum from one viewpoint. A hierarchy is [one way of looking](/dna/concepts/asking/#following-connections), so an identity cannot derive from it. The 2014 notes rejected this, and the rejection stands.
 
 **A content ID.** The 2014 notes considered IDs computed from content, as git does, to repair links broken by a split or a merge. They are not used. A content ID changes with every edit, and a graph whose references change with every edit cannot hold a cycle. A [split](/dna/concepts/splitting-and-merging/) keeps the original datum, so nothing that points at it breaks either.
 
-## Limits
+## Two identities for one thing
 
-The research on building cynapse on DNA found two limits in this rule. GitHub can return two valid IDs for one older object. A reference that holds only an ID cannot be resolved after an issue transfer. Both are listed under [Open questions](/dna/open-questions/#changes-under-review).
+It happens that one thing gets two datums. [Merging](/dna/concepts/splitting-and-merging/#merging) joins them, and can be undone.
 
 ## In the specification
 

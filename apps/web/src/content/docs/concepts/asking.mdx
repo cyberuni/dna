@@ -1,0 +1,69 @@
+---
+title: Asking
+description: State is the answer to a question. Every question has four settings, recorded by, world time, scope and voices, and each has a default.
+---
+
+import { TabItem, Tabs } from '@astrojs/starlight/components'
+import DatumGraph from '../../../components/DatumGraph.astro'
+import ViewTree from '../../../components/ViewTree.astro'
+import { library } from '../../../lib/examples'
+
+DNA keeps what was captured. What it means is a **question**, and the same question over the same record always gets the same answer.
+
+## Four settings
+
+| Setting | What it chooses | Without it | Command line |
+| --- | --- | --- | --- |
+| Recorded by | Only what was recorded up to a point | Now | `--recorded-by` |
+| World time | What holds at a point on a timeline | The present, or the last point of a story | `--at` |
+| Scope | Which story or project it is about | Facts that belong to no scope | `--scope` |
+| Voices | Whose datums count | Those the [instance](/dna/concepts/instances/) names | `--voice` |
+
+## Voices
+
+Anyone may attach anything, also a correction of what you said. It counts only for a reader who counts its author. It is still recorded, and a reader who asks for every voice sees it.
+
+So a new person's messages do not count until a voice that already counts adds them.
+
+## State
+
+The **state** of a thing is what holds for it, field by field. DNA gathers the facts about it, leaves out what the settings exclude and what was corrected, and keeps those that hold at the chosen time. Then it reads each field by its rule:
+
+| Rule | It gives |
+| --- | --- |
+| `current` | What still holds. This is the rule for a field that has none. |
+| `every` | All that started, ended or not, such as notes |
+| `sum` | A total, such as of payments |
+
+**A disagreement is an answer, not an error.** Two sources give two dates for one bridge. DNA gives both, says that they disagree, and says who recorded each.
+
+## Following connections
+
+A question can also go from one datum to others: the members of a set, what connects a datum, or everything within some steps.
+
+A hierarchy is such a question. The network below has two libraries, two books and one author. Choose where to start.
+
+<Tabs>
+	<TabItem label="From a library">
+		<DatumGraph graph={library} highlight={['harbor']} />
+		<ViewTree graph={library} root="harbor" />
+	</TabItem>
+	<TabItem label="From the author">
+		<DatumGraph graph={library} highlight={['ada']} />
+		<ViewTree graph={library} root="ada" />
+	</TabItem>
+	<TabItem label="From a book">
+		<DatumGraph graph={library} highlight={['salt']} />
+		<ViewTree graph={library} root="salt" />
+	</TabItem>
+</Tabs>
+
+The network is the same in each tab. That is why a path is never an identity: *Harbor Library/Salt Roads* and *City Library/Salt Roads* lead to one book.
+
+## Following changes
+
+An application can ask what changed since a point, and keep following. It gets each change once and in order, also after it was away.
+
+## In the specification
+
+[Asking](https://github.com/cyberuni/dna/blob/main/spec.md#asking).

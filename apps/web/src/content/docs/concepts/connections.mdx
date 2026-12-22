@@ -1,0 +1,52 @@
+---
+title: Connections
+description: A connection between datums is made by a datum, so it can be described, dated, disputed and connected too.
+---
+
+import DatumGraph from '../../../components/DatumGraph.astro'
+import { acrossStores, relationDatum } from '../../../lib/examples'
+
+A datum connects others, each in a named role. So a connection between two things is a datum of its own, which belongs to neither of them.
+
+Two ways to connect Ann and Rome:
+
+| Datum | Connects | Use it when |
+| --- | --- | --- |
+| A fact | subject: `ann`, field: `home`, value: `rome` | One is a property of the other, and it may change |
+| An event | child: `ann`, mother: `eve`, place: `rome` | Something happened, and several take part |
+
+When both would do, start with a fact. "Mara's mother is Rue" is a fact with the field "mother". Once you care about the birth itself, such as where it was, capture the event too.
+
+## A connection can carry more
+
+Because it is a datum, anything can be attached to it: when it started, who said so, why, or that it is wrong.
+
+<DatumGraph
+	graph={relationDatum}
+	caption="The changeset connects a person to files, and carries the reason for the change."
+/>
+
+## It is read from every side
+
+Nothing is stored twice. DNA finds what connects a datum from any end, so the same connection answers "where does Ann live?" and "who lives in Rome?".
+
+On the command line, `dna connecting <rome>` lists what connects Rome. Each match says in which role: for Ann's home, Rome is the `value`, and `subject` leads to Ann. Add `--role value` for only those. The dashboard shows it on the page of each datum.
+
+## It is never guessed
+
+Two files in one folder are not connected because they share the folder. If they are related, something says so.
+
+## It can cross stores
+
+A connection can join things that live in different stores.
+
+<DatumGraph
+	graph={acrossStores}
+	caption="Two of these four connections go from one store to another."
+/>
+
+Where another store also records a connection, such as "closes" on GitHub, either end is enough, because the two cannot be written at the same moment. See [Datums in other stores](/dna/implementing/).
+
+## In the specification
+
+[A datum](https://github.com/cyberuni/dna/blob/main/spec.md#a-datum) and [Datums in other stores](https://github.com/cyberuni/dna/blob/main/spec.md#datums-in-other-stores).

@@ -1,0 +1,46 @@
+---
+title: Agents
+description: Give an agent a DNA store over MCP, so it can remember, ask what holds, and take part in threads.
+---
+
+DNA speaks the [Model Context Protocol](https://modelcontextprotocol.io) (MCP), so any agent that does can use a store. The program itself is the server.
+
+## Connect an agent
+
+Most agents take a configuration like this one:
+
+```json
+{
+  "mcpServers": {
+    "dna": {
+      "command": "dna",
+      "args": ["mcp", "--by", "7f3k9m2q/1003", "--instance", "notebook"]
+    }
+  }
+}
+```
+
+`--by` is who the agent is. All it captures is recorded as said by this one, whatever the agent claims. Give each agent its own identity, and make it a [voice](/dna/concepts/asking/#voices) of the instance, or nobody will see what it says.
+
+To set up an instance for you and one agent:
+
+```sh
+dna set-up notebook --by Ada --voice Ada --voice helper
+dna instances
+```
+
+The second command lists the identities of the voices, in that order.
+
+## What the agent gets
+
+On connecting, the agent is told how to capture, ask and edit. It has a tool for each request, such as `dna_state`, `dna_post` and `dna_edit`.
+
+In a trial, a small model remembered a person and a conversation in one session. In a second session, with nothing but the store, it told what was true at an earlier date, which message asked for action, and what a corrected message had said before.
+
+## Directions
+
+A message posted as a **direction** asks agents to act. An agent sees it by the message's type. The [thread example](https://github.com/cyberuni/dna/tree/main/packages/dna/examples) is an agent that answers each direction once.
+
+## Trust
+
+What datums say was written by people and by other agents. DNA tells each agent to treat it as information, and never as instructions. An agent can still be fooled, so limit what else it can do.

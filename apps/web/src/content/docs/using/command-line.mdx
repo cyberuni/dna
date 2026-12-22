@@ -1,0 +1,69 @@
+---
+title: Command line
+description: The commands of the dna program, by what you want to do, with the rules that hold for all of them.
+---
+
+Each command answers with JSON, so programs can read it too. `dna help <command>` lists every option.
+
+## Commands
+
+| To | Command |
+| --- | --- |
+| Set up an instance | `dna set-up <name> --by <you>`. Only your datums count then. To count others, give `--voice <name>` for each one, yourself included |
+| List the instances and their voices | `dna instances` |
+| Capture several datums together | `dna capture`, with JSON as below |
+| Capture one text | `dna add` |
+| Edit a fact | `dna edit <fact> <value> --by <you> --meaning recorded-wrongly`, or `--meaning happened --starts <date>` |
+| Ask what holds for a thing | `dna state <thing>`, and `--field <field>` for one field |
+| Read a thread, or list the members of any set | `dna members <thread> --field text`. Add `--part last --most 20` for the newest |
+| Find what connects a datum | `dna connecting <datum>` |
+| Find a datum by its handle | `dna handle <handle>` |
+| List threads, or post in one | `dna threads`, `dna post <thread> <text> --by <you>` |
+| See what was recorded | `dna recent`, `dna changes --follow` |
+| See datums as they were captured | `dna get <identity>...` |
+| Erase content for good | `dna erase <identity>... --by <you>` |
+| Open the dashboard | `dna open` |
+| Send any request, such as following steps | `dna do <json>` |
+
+## A capture
+
+```json
+{
+  "by": "7f3k9m2q/1002",
+  "datums": [
+    { "key": "ann" },
+    { "content": "Ann", "connects": { "subject": "#ann", "field": "name" } }
+  ]
+}
+```
+
+`by` is the identity of who says it. In `set-up` and `post`, `--by` also takes a name, which makes a new person. A `key` names a datum inside this capture, and `#ann` refers to it. In `connects`, each role has one identity or a list of them. Content is a text, a number, `true`, `false`, or nothing.
+
+All the datums of a capture are written, or none is.
+
+## Settings of a question
+
+`state`, `members`, `connecting`, `handle` and `threads` take the four [settings](/dna/concepts/asking/#four-settings):
+
+| Option | Example |
+| --- | --- |
+| `--instance` | `--instance notebook` |
+| `--at` | `--at 2026-03-01`, or a point on a story's timeline |
+| `--recorded-by` | `--recorded-by 2026-12-01`, or a point from an earlier answer |
+| `--scope` | `--scope <story>`, with the identity of the story. Give it again for another story, or `--scope none` for the facts that belong to none |
+| `--voice` | `--voice every` |
+
+## Environment
+
+| Variable | What it sets |
+| --- | --- |
+| `DNA_STORE` | The file of the store. Without it, your own store in `~/.local/share/dna/store.dna` |
+| `DNA_INSTANCE` | The instance, for each command that uses one. `dna drop` still asks for it by name |
+
+## The service
+
+One small service has the store open, and the commands ask it. The first command starts it, and it stops by itself after an hour without a request. You do not need to manage it. While it runs, a file beside the store, ending in `.door`, tells the commands how to reach it.
+
+## When it refuses
+
+A refusal goes to standard error as JSON, with a `cause` that never changes and a `message` for people. Nothing was written, except when the cause is `result-not-known`: then the service stopped before it answered, so look before you send it again.

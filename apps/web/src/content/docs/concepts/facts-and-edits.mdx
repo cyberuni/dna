@@ -1,0 +1,52 @@
+---
+title: Facts and edits
+description: A fact is a datum about one field of a thing. An edit attaches a new fact, and says whether something happened or was recorded wrongly.
+---
+
+import DatumGraph from '../../../components/DatumGraph.astro'
+import { factsAboutMara } from '../../../lib/examples'
+
+A **fact** is a datum that gives one field of a thing. It connects the thing as `subject` and the field as `field`. Its value is its content, or another datum connected as `value`.
+
+## Capturing
+
+**Capturing** writes one or more datums together, all or none. DNA attaches a **recording** to them, which says when and by whom. It may also say where they came from and why. Only DNA writes recordings, so nobody can change who said something.
+
+What limits a fact is part of the fact. "The sun implodes in 3000" is true in one story, so the fact names that story itself. Nobody can read it without its limits.
+
+Typing is not capturing. An editor may save a draft many times, and capture once.
+
+## Two kinds of edit
+
+Mara's job goes from "nurse" to "doctor". That can mean two things.
+
+| Meaning | What it says | What DNA does |
+| --- | --- | --- |
+| **Something happened** | She changed jobs. | The new fact **follows** the old one, from a date. The old one stays true for its own time. |
+| **It was recorded wrongly** | She was a doctor all along. | The new fact **replaces** the old one, which was never true. |
+
+<DatumGraph
+	graph={factsAboutMara}
+	caption="This edit was a correction, so the new fact replaces the first."
+/>
+
+An [instance](/dna/concepts/instances/) can say which of the two an ordinary edit of a field means. Otherwise you say it with each edit.
+
+## Corrections
+
+A replacement is a **correction**. So is withdrawing: a datum that takes a fact back, with nothing in its place.
+
+- **A correction is a datum, so it can be corrected.** Withdraw a withdrawal, and the fact is back.
+- **A replacement takes the place of what it replaced.** It keeps the scope, the times and the cause, unless it states its own.
+- **Edit the fact, never the thing.** The message stays, and its text is replaced.
+- **When a cause is corrected, its effects are in doubt.** The battle never happened, so did Ann lose her arm? DNA keeps the fact, and reports the doubt until someone corrects or confirms it.
+
+## Erasing
+
+Sometimes content has to go, such as a password pasted by mistake. **Erasing** removes the content of a datum for good, from every copy DNA controls. The identity, the connections and a record of the erasure stay.
+
+An instance may also **drop** facts that were replaced and that nothing depends on. A question that would have needed them then says that history was dropped.
+
+## In the specification
+
+[Capturing](https://github.com/cyberuni/dna/blob/main/spec.md#capturing) and [Forgetting](https://github.com/cyberuni/dna/blob/main/spec.md#forgetting).

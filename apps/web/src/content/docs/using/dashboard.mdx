@@ -1,0 +1,28 @@
+---
+title: Dashboard
+description: Browse the store in your browser, read and join threads, follow what is recorded, and ask about any point in time.
+---
+
+```sh
+dna open
+```
+
+This opens the dashboard of your store in the browser. It runs on your machine, and only the browser that this command opened can use it.
+
+| View | What it shows |
+| --- | --- |
+| Threads | Each thread, the one with the newest message first |
+| A thread | The messages in order, with room for yours. New ones appear as they are recorded |
+| Changes | What was recorded, the newest first |
+| A datum | Its state, what was corrected, its members, and everything that connects it |
+| An instance | Whose datums count, and how fields are read |
+
+## Join a conversation
+
+Open a thread, write, and send. Choose **This is a direction** when agents are to act on it. Your message is recorded as said by the person you choose, and it counts once that person is a voice of the instance.
+
+## Ask about another time
+
+The settings at the top are the four [settings of a question](/dna/concepts/asking/#four-settings). Set **Recorded by** to see the store as it was, or the world time to see what held at a date or a chapter. The address of the page keeps them, so you can come back to a view.
+
+To open a view from the command line, give its address: `dna open "#/thread/..."`.

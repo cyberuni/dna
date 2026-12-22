@@ -139,7 +139,7 @@ fn capture(store: &mut Sqlite, jobs: Vec<Job>) {
                 captures.push(capture);
                 ready.push((asked, answer));
             }
-            Err(failure) => drop(answer.send(Err(failure))),
+            Err(failure) => drop(answer.send(Err(api::named(store, failure)))),
         }
     }
     if captures.is_empty() {
@@ -149,7 +149,7 @@ fn capture(store: &mut Sqlite, jobs: Vec<Job>) {
     let Ok(written) = written else { return };
     for ((asked, answer), written) in ready.into_iter().zip(written) {
         let told = written
-            .map_err(Failure::from)
+            .map_err(|refusal| api::named(store, refusal.into()))
             .and_then(|written| api::captured(store, &asked, &written));
         let _ = answer.send(told);
     }

@@ -15,6 +15,15 @@ pub struct Door {
     /// Every request carries it, so a web page or another user cannot reach the store.
     pub key: String,
     pub process: u32,
+    /// The version of the DNA that serves.
+    #[serde(default)]
+    pub version: String,
+}
+
+/// The parts of a version, in order. What is no version is older than any.
+fn parts(version: &str) -> Vec<u64> {
+    let release = version.split(['-', '+']).next().unwrap_or_default();
+    release.split('.').map_while(|part| part.parse().ok()).collect()
 }
 
 fn beside(store: &Path, ending: &str) -> PathBuf {
@@ -32,6 +41,26 @@ fn private() -> OpenOptions {
 }
 
 impl Door {
+    pub fn new(port: u16, key: String) -> Self {
+        let version = env!("CARGO_PKG_VERSION").into();
+        Door {
+            port,
+            key,
+            process: std::process::id(),
+            version,
+        }
+    }
+
+    /// An older DNA than this one serves the store.
+    pub fn is_older(&self) -> bool {
+        parts(&self.version) < parts(env!("CARGO_PKG_VERSION"))
+    }
+
+    /// Only the process that owns the store may do this.
+    pub fn take_down(store: &Path) {
+        let _ = fs::remove_file(beside(store, ".door"));
+    }
+
     pub fn find(store: &Path) -> Option<Door> {
         serde_json::from_slice(&fs::read(beside(store, ".door")).ok()?).ok()
     }
@@ -63,8 +92,29 @@ pub fn own(store: &Path) -> Result<Option<File>, Failure> {
 
 /// Makes a new store readable by its user only. SQLite gives the files beside it the same permissions.
 pub fn keep_private(store: &Path) -> Result<(), Failure> {
+    if store.exists() {
+        return Ok(());
+    }
     private()
         .open(store)
         .map(drop)
         .map_err(|error| refused(store, &error.to_string()))
+}
+
+/// Closes a store that others could read, once it is known to be one (R518). It changes the files without opening them,
+/// because closing a file that SQLite has open would let go of its locks.
+pub fn make_private(store: &Path) -> Result<(), Failure> {
+    #[cfg(unix)]
+    for ending in ["", "-wal", "-shm", ".lock"] {
+        use std::os::unix::fs::PermissionsExt;
+        let file = beside(store, ending);
+        match fs::set_permissions(&file, fs::Permissions::from_mode(0o600)) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                return Err(refused(&file, &error.to_string()));
+            }
+            _ => {}
+        }
+    }
+    let _ = store;
+    Ok(())
 }

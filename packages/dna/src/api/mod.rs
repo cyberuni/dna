@@ -27,6 +27,24 @@ const MOST: usize = 1000;
 
 /// Does what a request asks, and gives the answer.
 pub fn run(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
+    let done = change(store, request, now);
+    done.map_err(|failure| named(store, failure))
+}
+
+/// Answers a request that changes nothing.
+pub fn read(store: &dyn Store, request: &Request, now: i64) -> Answer {
+    answer(store, request, now).map_err(|failure| named(store, failure))
+}
+
+/// Says what is wrong with the datums as an actor knows them.
+pub fn named(store: &dyn Store, failure: Failure) -> Failure {
+    match Names::of(store) {
+        Ok(names) => failure.named(&names),
+        Err(_) => failure,
+    }
+}
+
+fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
     match request {
         Request::Capture(asked) => {
             let capture = to_capture(store, asked)?;
@@ -136,14 +154,13 @@ pub fn run(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             let names = Names::of(store)?;
             Ok(json!({ "dropped": names.texts(&dropped.dropped), "record": dropped.record.map(|id| names.text(id)) }))
         }
-        _ => read(store, request, now),
+        _ => answer(store, request, now),
     }
 }
 
-/// Answers a request that changes nothing.
-pub fn read(store: &dyn Store, request: &Request, now: i64) -> Answer {
+fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
     let names = Names::of(store)?;
-    let answer = match request {
+    let told = match request {
         Request::About => json!({
             "store": names.mark(),
             "last": store.last()?.map(|recording| shape::recording(&names, &recording)),
@@ -160,7 +177,7 @@ pub fn read(store: &dyn Store, request: &Request, now: i64) -> Answer {
             let mut found = vec![];
             for id in ids {
                 let id = names.id(id)?;
-                let datum = store.find(id)?.ok_or_else(|| Failure::not_held(&names.text(id)))?;
+                let datum = store.find(id)?.ok_or_else(|| Failure::not_held(id))?;
                 let mut shown = shape::datum(&names, &datum);
                 shown["recording"] = store.recording(id)?.map(|by| shape::recording(&names, &by)).into();
                 shown["erasure"] = match store.erasure(id)? {
@@ -209,7 +226,7 @@ pub fn read(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 for member in &found.members {
                     let held = store
                         .find(member.datum)?
-                        .ok_or_else(|| Failure::not_held(&names.text(member.datum)))?;
+                        .ok_or_else(|| Failure::not_held(member.datum))?;
                     let mut shown = shape::datum(&names, &held);
                     shown["membership"] = names.text(member.membership).into();
                     if !fields.is_empty() {
@@ -252,9 +269,7 @@ pub fn read(store: &dyn Store, request: &Request, now: i64) -> Answer {
             for found in reader.connecting(&named, *corrected_too)? {
                 let mut matches = vec![];
                 for one in &found.matches {
-                    let datum = store
-                        .find(one.datum)?
-                        .ok_or_else(|| Failure::not_held(&names.text(one.datum)))?;
+                    let datum = store.find(one.datum)?.ok_or_else(|| Failure::not_held(one.datum))?;
                     let mut shown = shape::datum(&names, &datum);
                     shown["roles"] = names.texts(&one.roles).into();
                     shown["corrected"] = one.corrected.into();
@@ -292,7 +307,7 @@ pub fn read(store: &dyn Store, request: &Request, now: i64) -> Answer {
         }
         _ => return Err(Failure::new("needs-writing", "this request changes the store")),
     };
-    names.with_names(answer)
+    names.with_names(told)
 }
 
 /// The capture a request describes. A datum may be named by the key another one of the capture has.

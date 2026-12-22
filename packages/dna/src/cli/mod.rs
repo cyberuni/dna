@@ -248,8 +248,8 @@ fn act(typed: &Typed) -> Result<(), Value> {
         What::Serve { idle_minutes } => return serve(&store, Duration::from_secs(idle_minutes * 60)).map_err(as_json),
         What::Mcp { by, instance } => {
             agents::attend(
-                &Client::of(&store)?,
-                &agents::Agent {
+                Client::of(&store)?,
+                agents::Agent {
                     by: by.clone(),
                     instance: instance.clone(),
                 },
@@ -329,10 +329,15 @@ fn say(line: &str) -> bool {
 }
 
 fn follow(client: &Client, after: &str) -> Result<(), Value> {
-    let mut after: Value = after.into();
+    let ask = |after: &Value, wait| client.ask(&json!({ "do": "changes", "after": after }), wait);
+    // "now" is settled first. If DNA stops later, nothing recorded since is left out.
+    let mut after = if after == "now" {
+        ask(&after.into(), Duration::ZERO)?["point"].clone()
+    } else {
+        after.into()
+    };
     loop {
-        let request = json!({ "do": "changes", "after": after });
-        let answer = match client.ask(&request, Duration::from_secs(30)) {
+        let answer = match ask(&after, Duration::from_secs(30)) {
             // Asking for changes changes nothing, so it is safe to ask again.
             Err(refused) if refused["cause"] == "result-not-known" => continue,
             answer => answer?,

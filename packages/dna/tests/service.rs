@@ -103,7 +103,7 @@ fn cause(told: Result<Value, Value>) -> String {
 #[test]
 fn commands_that_race_to_start_the_service_reach_the_same_one() {
     let place = Place::new();
-    let running: Vec<Child> = (0..12).map(|_| place.command(&["about"]).spawn().unwrap()).collect();
+    let running: Vec<Child> = (0..32).map(|_| place.command(&["about"]).spawn().unwrap()).collect();
     let stores: BTreeSet<String> = running
         .into_iter()
         .map(|one| told(&one.wait_with_output().unwrap()).unwrap()["store"].to_string())
@@ -334,7 +334,7 @@ fn an_agent_uses_the_store_as_itself() {
     assert_eq!(found["supportedVersions"], json!(["2026-07-28"]));
     assert!(found["instructions"].as_str().unwrap().contains(&me));
     let listed = agent.ask("tools/list", &modern);
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 13);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 14);
 
     let datums = json!([{ "key": "thing" }, { "key": "field" },
         { "content": "plan", "connects": { "subject": "#thing", "field": "#field" } }]);
@@ -355,7 +355,7 @@ fn an_agent_uses_the_store_as_itself() {
         (&json!(true), &json!("which-meaning"))
     );
     assert_eq!(
-        agent.ask("tools/call", &json!({ "name": "dna_drop" }))["error"]["code"],
+        agent.ask("tools/call", &json!({ "name": "dna_nothing" }))["error"]["code"],
         -32602
     );
     assert_eq!(agent.ask("prompts/list", &modern)["error"]["code"], -32601);
@@ -390,4 +390,271 @@ fn an_agent_of_the_older_protocol_waits_without_holding_up_its_other_calls() {
     );
     agent.process.kill().unwrap();
     agent.process.wait().unwrap();
+}
+
+#[test]
+fn a_service_that_stops_for_lack_of_use_refuses_nobody() {
+    let place = Place::new();
+    let me = place.me();
+    place.kill();
+    // Each service stops at once when nothing asks, so requests keep meeting one that is stopping.
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                place.command(&["serve", "--idle-minutes", "0"]).output().unwrap();
+            }
+        });
+        let writers: Vec<_> = (0..4)
+            .map(|writer| {
+                let (place, me) = (&place, &me);
+                scope.spawn(move || {
+                    for at in 0..15 {
+                        place.dna(&["add", &format!("w{writer}.{at}"), "--by", me]).unwrap();
+                        thread::sleep(Duration::from_millis(7 * writer + 11));
+                    }
+                })
+            })
+            .collect();
+        let done: Vec<_> = writers.into_iter().map(|writer| writer.join()).collect();
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        done.into_iter().for_each(|one| one.unwrap());
+    });
+    assert_eq!(place.texts().iter().filter(|text| text.starts_with('w')).count(), 60);
+}
+
+#[test]
+fn a_newer_dna_takes_over_and_an_older_one_does_not() {
+    let place = Place::new();
+    let me = place.me();
+    let first = place.door();
+    let door_file = place.folder.path().join("a.dna.door");
+    let mut waiting = Agent::new(&place, &[]);
+    let wait = json!({ "name": "dna_changes", "arguments": { "after": "now", "wait_seconds": 50 } });
+    waiting.send(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": wait }));
+    thread::sleep(Duration::from_millis(300));
+
+    let put = |version: &str| {
+        let mut door = place.door();
+        door["version"] = version.into();
+        fs::write(&door_file, door.to_string()).unwrap();
+    };
+    put("999.0.0");
+    place.dna(&["add", "one", "--by", &me]).unwrap();
+    assert_eq!(place.door()["process"], first["process"]);
+    // The wait of the agent heard that change. It waits again.
+    assert_eq!(waiting.hear()["id"], 1);
+    waiting.send(&json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": wait }));
+    thread::sleep(Duration::from_millis(300));
+    put("0.0.0-old");
+    place.dna(&["add", "two", "--by", &me]).unwrap();
+    assert_ne!(place.door()["process"], first["process"]);
+    let heard = waiting.hear();
+    assert_eq!(
+        (&heard["id"], &heard["result"]["structuredContent"]["changes"]),
+        (&json!(2), &json!([]))
+    );
+    assert_eq!(
+        place
+            .texts()
+            .iter()
+            .filter(|text| *text == "one" || *text == "two")
+            .count(),
+        2
+    );
+    waiting.process.kill().unwrap();
+    waiting.process.wait().unwrap();
+}
+
+#[test]
+fn a_request_that_is_too_large_is_refused_as_such() {
+    let place = Place::new();
+    let me = place.me();
+    let mut command = place.command(&["capture"]).spawn().unwrap();
+    let capture = json!({ "by": me, "datums": [{ "content": "x".repeat(65 * 1024 * 1024) }] });
+    command
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(capture.to_string().as_bytes())
+        .unwrap();
+    assert_eq!(cause(told(&command.wait_with_output().unwrap())), "too-large");
+    assert_eq!(place.texts().iter().filter(|text| text.starts_with("xx")).count(), 0);
+}
+
+#[test]
+fn a_follower_from_now_misses_nothing_when_dna_stops() {
+    let place = Place::new();
+    let me = place.me();
+    let mut follower = place
+        .command(&["changes", "--after", "now", "--follow"])
+        .spawn()
+        .unwrap();
+    let mut lines = BufReader::new(follower.stdout.take().unwrap()).lines();
+    thread::sleep(Duration::from_millis(300));
+    // It was given nothing yet.
+    for text in ["one", "two", "three"] {
+        place.kill();
+        place.dna(&["add", text, "--by", &me]).unwrap();
+    }
+    for text in ["one", "two", "three"] {
+        let Some(line) = lines.next() else {
+            panic!("{:?}", follower.wait_with_output());
+        };
+        let heard: Value = serde_json::from_str(&line.unwrap()).unwrap();
+        assert_eq!(heard["datums"][0]["content"], text);
+    }
+    follower.kill().unwrap();
+    follower.wait().unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_store_that_others_could_read_is_closed_and_what_is_no_store_is_left() {
+    use std::os::unix::fs::PermissionsExt;
+    let place = Place::new();
+    place.me();
+    place.kill();
+    let mode = |place: &Place| fs::metadata(place.store()).unwrap().permissions().mode() & 0o777;
+    let open = |place: &Place| fs::set_permissions(place.store(), fs::Permissions::from_mode(0o644)).unwrap();
+    open(&place);
+    place.dna(&["about"]).unwrap();
+    assert_eq!(mode(&place), 0o600);
+    let letter = Place::new();
+    fs::write(letter.store(), "a letter").unwrap();
+    open(&letter);
+    assert_eq!(cause(letter.dna(&["about"])), "damaged");
+    assert_eq!(mode(&letter), 0o644);
+}
+
+#[cfg(unix)]
+#[test]
+fn different_paths_to_one_store_reach_one_service() {
+    let place = Place::new();
+    let store = place.dna(&["about"]).unwrap()["store"].clone();
+    let other = tempfile::tempdir().unwrap();
+    let link = other.path().join("link.dna");
+    std::os::unix::fs::symlink(place.store(), &link).unwrap();
+    for path in [link.as_path(), std::path::Path::new("./a.dna")] {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
+        command
+            .current_dir(place.folder.path())
+            .arg("--store")
+            .arg(path)
+            .arg("about");
+        assert_eq!(told(&command.output().unwrap()).unwrap()["store"], store);
+    }
+    assert_eq!(
+        fs::read_dir(other.path()).unwrap().count(),
+        1,
+        "nothing was made beside the link"
+    );
+}
+
+#[test]
+fn text_and_numbers_are_told_apart_on_the_command_line() {
+    let place = Place::new();
+    let me = place.me();
+    for (typed, content) in [
+        ("12", json!(12)),
+        ("\"12\"", json!("12")),
+        ("true", json!(true)),
+        ("[1]", json!("[1]")),
+    ] {
+        let id = place.dna(&["add", typed, "--by", &me]).unwrap()["ids"][0]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        assert_eq!(place.dna(&["get", &id]).unwrap()["datums"][0]["content"], content);
+    }
+}
+
+#[test]
+fn an_agent_that_calls_wrongly_is_told_what_is_wrong() {
+    let place = Place::new();
+    let me = place.me();
+    let mut agent = Agent::new(&place, &["--by", &me, "--instance", "chat"]);
+    for (tool, arguments, named) in [
+        ("dna_state", json!({ "thing": me, "asked": "x" }), "asked"),
+        ("dna_state", json!({ "thing": me, "asked": { "tme": 1 } }), "asked.tme"),
+        ("dna_state", json!({ "thing": 5 }), "thing"),
+        ("dna_state", json!({}), "thing"),
+        ("dna_get", json!({ "ids": [me], "wait_seconds": 3 }), "wait_seconds"),
+        ("dna_get", json!({ "ids": [me, 7] }), "ids[1]"),
+        (
+            "dna_capture",
+            json!({ "datums": [{ "content": [] }] }),
+            "datums[0].content",
+        ),
+        ("dna_edit", json!({ "fact": me, "meaning": "typo" }), "meaning"),
+    ] {
+        let refused = agent.call(tool, &arguments);
+        assert_eq!(refused["isError"], true, "{arguments}");
+        let message = refused["structuredContent"]["message"].as_str().unwrap();
+        assert!(message.contains(named), "{named}: {message}");
+    }
+    assert_eq!(agent.call("dna_about", &json!({}))["isError"], false);
+    assert_eq!(place.dna(&["changes"]).unwrap()["changes"].as_array().unwrap().len(), 1);
+    agent.process.kill().unwrap();
+    agent.process.wait().unwrap();
+}
+
+#[test]
+fn an_agent_whose_fixed_author_is_unknown_records_nothing() {
+    let place = Place::new();
+    let me = place.me();
+    let nobody = me.replace(me.split('/').nth(1).unwrap(), "99999");
+    let mut agent = Agent::new(&place, &["--by", &nobody]);
+    let refused = agent.call("dna_capture", &json!({ "by": me, "datums": [{ "content": "x" }] }));
+    assert_eq!(refused["isError"], true);
+    assert!(
+        refused["structuredContent"]["message"]
+            .as_str()
+            .unwrap()
+            .contains(&nobody),
+        "{refused}"
+    );
+    assert!(!place.texts().contains(&"x".into()));
+    agent.process.kill().unwrap();
+    agent.process.wait().unwrap();
+}
+
+#[test]
+fn a_batch_is_answered_as_one_and_a_cancelled_call_is_not() {
+    let place = Place::new();
+    let me = place.me();
+    let mut agent = Agent::new(&place, &[]);
+    agent.ask(
+        "initialize",
+        &json!({ "protocolVersion": "2025-03-26", "capabilities": {} }),
+    );
+    agent.send(&json!([
+        { "jsonrpc": "2.0", "id": 1, "method": "ping" },
+        { "jsonrpc": "2.0", "method": "notifications/initialized" },
+        { "jsonrpc": "2.0", "id": 2, "method": "tools/list" }
+    ]));
+    let heard = agent.hear();
+    assert_eq!(
+        (&heard[0]["id"], &heard[1]["id"], heard.as_array().unwrap().len()),
+        (&json!(1), &json!(2), 2)
+    );
+
+    let wait = json!({ "name": "dna_changes", "arguments": { "after": "now", "wait_seconds": 40 } });
+    agent.send(&json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": wait }));
+    thread::sleep(Duration::from_millis(300));
+    agent.send(&json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 3 } }));
+    thread::sleep(Duration::from_millis(100));
+    place.dna(&["add", "news", "--by", &me]).unwrap();
+    thread::sleep(Duration::from_millis(300));
+    assert_eq!(agent.ask("ping", &json!({}))["id"], "ping");
+
+    // The endpoint ends with its agent, also while a call waits, and answers what was already asked.
+    agent.send(&json!({ "jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": wait }));
+    thread::sleep(Duration::from_millis(100));
+    agent.send(&json!({ "jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": { "name": "dna_about" } }));
+    let closed = Instant::now();
+    drop(agent.process.stdin.take());
+    assert_eq!(agent.hear()["id"], 5);
+    assert!(agent.process.wait().unwrap().success());
+    assert!(closed.elapsed() < Duration::from_secs(5));
 }

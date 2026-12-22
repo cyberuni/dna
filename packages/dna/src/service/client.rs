@@ -1,17 +1,20 @@
 //! Asks the service of a store, and starts it when it is not running.
 
-use super::{location, Door};
+use super::{location, Door, LARGEST};
+use crate::api::Failure;
 use serde_json::{json, Value};
 use std::{
-    io::{Read, Write},
+    io::{BufRead, BufReader, ErrorKind, Read, Write},
     net::{Ipv4Addr, TcpStream},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::{Child, Command, Stdio},
     time::{Duration, Instant},
 };
 
-const LONGEST_START: Duration = Duration::from_secs(20);
+/// The longest an actor waits to hear that the service cannot be reached (R549).
+const PATIENCE: Duration = Duration::from_secs(18);
 
+#[derive(Clone)]
 pub struct Client {
     store: PathBuf,
 }
@@ -23,66 +26,82 @@ fn refused(cause: &str, message: impl Into<String>) -> Refused {
     json!({ "cause": cause, "message": message.into() })
 }
 
-fn as_refused(failure: impl serde::Serialize) -> Refused {
+fn as_refused(failure: &Failure) -> Refused {
     serde_json::to_value(failure).unwrap_or_default()
+}
+
+enum Heard {
+    Answer(u16, Value),
+    /// The service did not take the request, so nothing was done, and it can be sent again.
+    NotTaken,
 }
 
 impl Client {
     pub fn of(store: &Path) -> Result<Client, Refused> {
-        Ok(Client {
-            store: location::checked(store).map_err(as_refused)?,
-        })
+        let store = location::checked(store).map_err(|failure| as_refused(&failure))?;
+        Ok(Client { store })
     }
 
     /// Sends one request. With `wait`, a request for changes waits that long for the next one.
     pub fn ask(&self, request: &Value, wait: Duration) -> Result<Value, Refused> {
-        let mut stale = None;
-        loop {
-            let (door, line) = self.connect(stale.as_ref())?;
-            let (status, body) = send(&door, line, request, wait)?;
-            match status {
-                200 => return Ok(body),
-                // The service of this store is gone, and another one got its port. It did nothing with the request.
-                401 if stale.is_none() => stale = Some(door),
-                _ => return Err(body),
+        let body = request.to_string();
+        if body.len() > LARGEST {
+            return Err(as_refused(&Failure::too_large(LARGEST)));
+        }
+        let until = Instant::now() + PATIENCE;
+        let mut left = None;
+        while Instant::now() < until {
+            let (door, line) = self.connect(left.as_ref(), until)?;
+            let is_older = door.is_older();
+            let path = if is_older {
+                "/leave".into()
+            } else {
+                format!("/do?wait={}", wait.as_millis())
+            };
+            let body = if is_older { "{}" } else { &body };
+            match send(&door, line, &path, body, until)? {
+                Heard::Answer(200, told) if !is_older => return Ok(told),
+                // The service of this store is gone or going, or another store got its port. It did nothing.
+                Heard::Answer(200 | 401 | 503, _) => left = Some(door),
+                Heard::Answer(_, refusal) => return Err(refusal),
+                Heard::NotTaken => std::thread::sleep(Duration::from_millis(20)),
             }
         }
+        Err(refused("not-reached", "the service does not take requests"))
     }
 
-    /// The door of a service that answers, started now if there was none. A stale door is one that leads elsewhere.
-    fn connect(&self, stale: Option<&Door>) -> Result<(Door, TcpStream), Refused> {
+    /// The door of a service that answers, started now if there was none. `left` leads to one that is gone.
+    fn connect(&self, left: Option<&Door>, until: Instant) -> Result<(Door, TcpStream), Refused> {
         let reach = || {
-            let door = Door::find(&self.store).filter(|door| Some(door) != stale)?;
+            let door = Door::find(&self.store).filter(|door| Some(door) != left)?;
             let line = TcpStream::connect((Ipv4Addr::LOCALHOST, door.port)).ok()?;
             Some((door, line))
         };
-        if let Some(reached) = reach() {
-            return Ok(reached);
-        }
-        let mut service = self.start()?;
-        let (started, mut running) = (Instant::now(), true);
-        while started.elapsed() < LONGEST_START {
+        let mut service: Option<Child> = None;
+        let (mut next, mut pause) = (Instant::now(), Duration::from_millis(100));
+        while Instant::now() < until {
             if let Some(reached) = reach() {
                 return Ok(reached);
             }
-            if running {
-                if let Ok(Some(status)) = service.try_wait() {
-                    // It leaves without complaint when another process was first. Then that one's door is awaited.
-                    running = false;
-                    if !status.success() {
-                        let mut said = String::new();
-                        let _ = service.stderr.take().map(|mut errors| errors.read_to_string(&mut said));
-                        let last = said.lines().last().unwrap_or_default();
-                        return Err(serde_json::from_str(last).unwrap_or_else(|_| refused("trouble", said.trim())));
-                    }
+            match service.as_mut().map(Child::try_wait) {
+                Some(Ok(Some(status))) if status.success() => service = None,
+                Some(Ok(Some(_))) => return Err(why_it_failed(service.take())),
+                Some(_) => {}
+                // It leaves without complaint when another process still has the store. That one either puts up a
+                // door, or is stopping, and then it is tried again.
+                None if Instant::now() >= next => {
+                    service = Some(self.start()?);
+                    next = Instant::now() + pause;
+                    pause = (pause * 2).min(Duration::from_secs(1));
                 }
+                None => {}
             }
             std::thread::sleep(Duration::from_millis(5));
         }
-        Err(refused("trouble", "the service did not start in time"))
+        Err(refused("not-reached", "the service did not start in time"))
     }
 
-    fn start(&self) -> Result<std::process::Child, Refused> {
+    fn start(&self) -> Result<Child, Refused> {
         let trouble = |error: std::io::Error| refused("trouble", format!("the service cannot be started: {error}"));
         let mut service = Command::new(std::env::current_exe().map_err(trouble)?);
         service.arg("--store").arg(&self.store).arg("serve");
@@ -102,36 +121,82 @@ impl Client {
     }
 }
 
-fn send(door: &Door, mut line: TcpStream, request: &Value, wait: Duration) -> Result<(u16, Value), Refused> {
-    let body = request.to_string();
+fn why_it_failed(service: Option<Child>) -> Refused {
+    let mut said = String::new();
+    if let Some(mut errors) = service.and_then(|service| service.stderr) {
+        let _ = errors.read_to_string(&mut said);
+    }
+    let last = said.lines().last().unwrap_or_default();
+    serde_json::from_str(last).unwrap_or_else(|_| refused("trouble", said.trim()))
+}
+
+/// Sends the head, and the body only once the service says that it takes the request. Until then, nothing was done.
+fn send(door: &Door, mut line: TcpStream, path: &str, body: &str, until: Instant) -> Result<Heard, Refused> {
     let head = format!(
-        "POST /do?wait={} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\n\
-         Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-        wait.as_millis(),
+        "POST {path} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\n\
+         Content-Type: application/json\r\nContent-Length: {}\r\nExpect: 100-continue\r\nConnection: close\r\n\r\n",
         door.port,
         door.key,
         body.len()
     );
-    let mut told = vec![];
-    let sent = line
-        .write_all(head.as_bytes())
-        .and_then(|()| line.write_all(body.as_bytes()));
-    // Once a request was sent, only an answer says whether it was done (R5).
+    let patience = until
+        .saturating_duration_since(Instant::now())
+        .max(Duration::from_millis(1));
+    let Ok(back) = line.try_clone() else {
+        return Ok(Heard::NotTaken);
+    };
+    let mut back = BufReader::new(back);
+    let ready = line
+        .set_read_timeout(Some(patience))
+        .and_then(|()| line.write_all(head.as_bytes()));
+    if ready.is_err() {
+        return Ok(Heard::NotTaken);
+    }
+    let first = match head_of(&mut back) {
+        Ok(Some(first)) => first,
+        Err(error) if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {
+            return Err(refused("not-reached", "the service does not take requests"));
+        }
+        _ => return Ok(Heard::NotTaken),
+    };
+    // Once the body was sent, only an answer says whether the request was done (R5).
     let lost = || refused("result-not-known", "DNA stopped before it answered");
-    sent.and_then(|()| line.read_to_end(&mut told)).map_err(|_| lost())?;
-    let (status, body) = parts(&told).ok_or_else(lost)?;
-    Ok((status, serde_json::from_slice(body).map_err(|_| lost())?))
+    let (status, length) = if first.0 == 100 {
+        let sent = line
+            .set_read_timeout(None)
+            .and_then(|()| line.write_all(body.as_bytes()));
+        sent.and_then(|()| head_of(&mut back))
+            .map_err(|_| lost())?
+            .ok_or_else(lost)?
+    } else {
+        first
+    };
+    let mut told = vec![0; length];
+    back.read_exact(&mut told).map_err(|_| lost())?;
+    Ok(Heard::Answer(
+        status,
+        serde_json::from_slice(&told).map_err(|_| lost())?,
+    ))
 }
 
-/// The status and the body of an HTTP answer. `None` when it was cut short.
-fn parts(told: &[u8]) -> Option<(u16, &[u8])> {
-    let end = told.windows(4).position(|four| four == b"\r\n\r\n")?;
-    let head = std::str::from_utf8(&told[..end]).ok()?;
-    let status = head.split(' ').nth(1)?.parse().ok()?;
-    let length = head.lines().find_map(|line| {
-        let (name, value) = line.split_once(':')?;
-        name.eq_ignore_ascii_case("content-length")
-            .then(|| value.trim().parse::<usize>().ok())?
-    })?;
-    Some((status, told.get(end + 4..end + 4 + length)?))
+/// The status and the length of the next HTTP answer. `None` when the line ended.
+fn head_of(from: &mut impl BufRead) -> std::io::Result<Option<(u16, usize)>> {
+    let (mut status, mut length) = (None, 0);
+    loop {
+        let mut row = String::new();
+        if from.read_line(&mut row)? == 0 {
+            return Ok(None);
+        }
+        let row = row.trim_end();
+        if row.is_empty() {
+            return Ok(status.map(|status| (status, length)));
+        }
+        if status.is_none() {
+            status = row.split(' ').nth(1).and_then(|status| status.parse().ok());
+        } else if let Some((name, value)) = row.split_once(':') {
+            if name.eq_ignore_ascii_case("content-length") {
+                length = value.trim().parse().unwrap_or(0);
+            }
+        }
+    }
 }

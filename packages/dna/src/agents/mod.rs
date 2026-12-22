@@ -8,9 +8,9 @@ mod tools;
 use crate::service::Client;
 use serde_json::{json, Value};
 use std::{
-    collections::HashSet,
+    collections::HashMap,
     io::{BufRead, Write},
-    sync::{Mutex, PoisonError},
+    sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
     thread,
     time::Duration,
 };
@@ -31,43 +31,109 @@ pub struct Agent {
 
 type Fault = (i32, String, Value);
 
+/// How long the endpoint finishes calls after its agent is gone. A call that only waits is left at once.
+const FINISH: Duration = Duration::from_secs(4);
+
+struct Desk {
+    client: Client,
+    agent: Agent,
+    /// Calls that run now, those that only wait for a change left out.
+    busy: Mutex<usize>,
+    done: Condvar,
+    /// Calls that were not answered yet, and whether the agent cancelled them.
+    open: Mutex<HashMap<String, bool>>,
+}
+
+fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
+    lock.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// Answers requests until standard input closes.
-pub fn attend(client: &Client, agent: &Agent) {
-    let cancelled: Mutex<HashSet<String>> = Mutex::default();
-    thread::scope(|scope| {
-        for line in std::io::stdin().lock().lines() {
-            let Ok(line) = line else { break };
-            if line.trim().is_empty() {
-                continue;
-            }
-            let Ok(message) = serde_json::from_str::<Value>(&line) else {
-                say(
-                    &json!({ "jsonrpc": "2.0", "id": null, "error": { "code": -32700, "message": "this is not JSON" } }),
-                );
-                continue;
-            };
-            let Some(id) = message.get("id").filter(|id| !id.is_null()).cloned() else {
-                if message["method"] == "notifications/cancelled" {
-                    let id = message["params"]["requestId"].to_string();
-                    cancelled.lock().unwrap_or_else(PoisonError::into_inner).insert(id);
-                }
-                continue;
-            };
-            let cancelled = &cancelled;
-            // A call may wait for a change, and must not hold up the others.
-            scope.spawn(move || {
-                let told = match answer(client, agent, &message) {
-                    Ok(result) => json!({ "jsonrpc": "2.0", "id": id, "result": result }),
-                    Err((code, message, data)) => {
-                        json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message, "data": data } })
-                    }
-                };
-                if !cancelled.lock().unwrap_or_else(PoisonError::into_inner).remove(&id.to_string()) {
-                    say(&told);
-                }
-            });
-        }
+pub fn attend(client: Client, agent: Agent) {
+    let desk = Arc::new(Desk {
+        client,
+        agent,
+        busy: Mutex::default(),
+        done: Condvar::new(),
+        open: Mutex::default(),
     });
+    for line in std::io::stdin().lock().lines() {
+        let Ok(line) = line else { break };
+        if line.trim().is_empty() {
+            continue;
+        }
+        let Ok(message) = serde_json::from_str::<Value>(&line) else {
+            say(&json!({ "jsonrpc": "2.0", "id": null, "error": { "code": -32700, "message": "this is not JSON" } }));
+            continue;
+        };
+        let messages = match &message {
+            Value::Array(batch) => batch.as_slice(),
+            one => std::slice::from_ref(one),
+        };
+        for message in messages {
+            desk.note(message);
+        }
+        // A call may wait for a change, and must not hold up the others.
+        let waits = messages.iter().any(only_waits);
+        if !waits {
+            *held(&desk.busy) += 1;
+        }
+        let desk = desk.clone();
+        thread::spawn(move || {
+            match &message {
+                Value::Array(batch) => {
+                    let answers: Vec<Value> = batch.iter().filter_map(|message| desk.answer(message)).collect();
+                    if !answers.is_empty() {
+                        say(&answers.into());
+                    }
+                }
+                one => {
+                    desk.answer(one).iter().for_each(say);
+                }
+            }
+            if !waits {
+                *held(&desk.busy) -= 1;
+                desk.done.notify_all();
+            }
+        });
+    }
+    let busy = held(&desk.busy);
+    drop(desk.done.wait_timeout_while(busy, FINISH, |busy| *busy > 0));
+}
+
+fn only_waits(message: &Value) -> bool {
+    message["params"]["arguments"].get("wait_seconds").is_some()
+}
+
+fn id_of(message: &Value) -> Option<&Value> {
+    message.get("id").filter(|id| !id.is_null())
+}
+
+impl Desk {
+    /// Notes in the order they came what is asked, and what is cancelled.
+    fn note(&self, message: &Value) {
+        let mut open = held(&self.open);
+        if let Some(id) = id_of(message) {
+            open.insert(id.to_string(), false);
+        } else if message["method"] == "notifications/cancelled" {
+            if let Some(cancelled) = open.get_mut(&message["params"]["requestId"].to_string()) {
+                *cancelled = true;
+            }
+        }
+    }
+
+    /// The answer to a request. A notification has none, and neither has a call that was cancelled.
+    fn answer(&self, message: &Value) -> Option<Value> {
+        let id = id_of(message)?;
+        let told = match answer(&self.client, &self.agent, message) {
+            Ok(result) => json!({ "jsonrpc": "2.0", "id": id, "result": result }),
+            Err((code, message, data)) => {
+                json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message, "data": data } })
+            }
+        };
+        let cancelled = held(&self.open).remove(&id.to_string());
+        (cancelled != Some(true)).then_some(told)
+    }
 }
 
 fn say(message: &Value) {
@@ -130,8 +196,8 @@ fn call(client: &Client, agent: &Agent, params: &Value) -> Result<Value, Fault> 
     let unknown = || (-32602, format!("Unknown tool: {name}"), Value::Null);
     let action = tools::action(name).ok_or_else(unknown)?;
     let mut request = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
-    if !request.is_object() {
-        return Err((-32602, "arguments must be an object".into(), Value::Null));
+    if let Err(message) = tools::check(name, &request) {
+        return Ok(result(&json!({ "cause": "not-understood", "message": message }), true));
     }
     let seconds = request
         .as_object_mut()
@@ -151,10 +217,13 @@ fn call(client: &Client, agent: &Agent, params: &Value) -> Result<Value, Fault> 
             *place = instance.as_str().into();
         }
     }
-    let (told, refused) = match client.ask(&request, wait) {
-        Ok(told) => (told, false),
-        Err(refusal) => (refusal, true),
-    };
+    Ok(match client.ask(&request, wait) {
+        Ok(told) => result(&told, false),
+        Err(refusal) => result(&refusal, true),
+    })
+}
+
+fn result(told: &Value, refused: bool) -> Value {
     let text = json!([{ "type": "text", "text": told.to_string() }]);
-    Ok(json!({ "content": text, "structuredContent": told, "isError": refused }))
+    json!({ "content": text, "structuredContent": told, "isError": refused })
 }

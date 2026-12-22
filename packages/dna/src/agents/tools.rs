@@ -29,16 +29,17 @@ const ACTIONS: &[&str] = &[
     "steps",
     "changes",
     "erase",
+    "drop",
 ];
 
 pub fn has_author(action: &str) -> bool {
-    matches!(action, "capture" | "edit" | "erase" | "set-up")
+    matches!(action, "capture" | "edit" | "erase" | "set-up" | "drop")
 }
 
 pub fn place_of_instance(action: &str) -> Place {
     match action {
         "state" | "members" | "handle" | "connecting" | "steps" => Place::Settings,
-        "edit" => Place::Request,
+        "edit" | "drop" => Place::Request,
         _ => Place::None,
     }
 }
@@ -235,7 +236,7 @@ pub fn all() -> Vec<Value> {
             json!({
                 "after": text("A point from an earlier answer, \"beginning\", or \"now\""),
                 "most": { "type": "integer", "minimum": 1 },
-                "wait_seconds": { "type": "integer", "minimum": 0, "maximum": 60, "description": "Wait this long for a change when there is none" }
+                "wait_seconds": { "type": "integer", "minimum": 0, "description": "Wait this long for a change when there is none, 60 at most" }
             }),
             reads(),
         ),
@@ -252,5 +253,93 @@ pub fn all() -> Vec<Value> {
             }),
             destroys(),
         ),
+        tool(
+            "dna_drop",
+            "Drop replaced facts",
+            "Drop the content of replaced facts that nothing depends on, for good. Only the person who runs the store may, \
+             and only for fields whose schema allows it. Use it only when a person asks for it.",
+            &[],
+            json!({ "by": by(), "instance": text("The instance in use") }),
+            destroys(),
+        ),
     ]
+}
+
+/// Checks the arguments of a call against what its tool says, and names the first one that is wrong.
+pub fn check(tool: &str, arguments: &Value) -> Result<(), String> {
+    let known = all().into_iter().find(|known| known["name"] == tool);
+    known.map_or(Ok(()), |known| fits(&known["inputSchema"], arguments, ""))
+}
+
+fn fits(schema: &Value, value: &Value, at: &str) -> Result<(), String> {
+    let here = if at.is_empty() { "the arguments" } else { at };
+    if let Some(ways) = schema["anyOf"].as_array() {
+        // The way of the same type says best what is wrong.
+        let way = ways.iter().find(|way| is_a(&way["type"], value));
+        return way.map_or_else(|| Err(format!("{here} has the wrong type")), |way| fits(way, value, at));
+    }
+    if !is_a(&schema["type"], value) {
+        return Err(format!("{here} must be of type {}", schema["type"]));
+    }
+    if schema["enum"].as_array().is_some_and(|known| !known.contains(value)) {
+        return Err(format!("{here} must be one of {}", schema["enum"]));
+    }
+    if value
+        .as_i64()
+        .zip(schema["minimum"].as_i64())
+        .is_some_and(|(value, least)| value < least)
+    {
+        return Err(format!("{here} must be at least {}", schema["minimum"]));
+    }
+    match value {
+        Value::Array(all) if !schema["items"].is_null() => {
+            let each = |(place, one)| fits(&schema["items"], one, &format!("{at}[{place}]"));
+            all.iter().enumerate().try_for_each(each)
+        }
+        Value::Object(all) => {
+            let path = |name: &str| {
+                if at.is_empty() {
+                    name.to_owned()
+                } else {
+                    format!("{at}.{name}")
+                }
+            };
+            for name in schema["required"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+            {
+                if !all.contains_key(name) {
+                    return Err(format!("{} is missing", path(name)));
+                }
+            }
+            for (name, one) in all {
+                match (schema["properties"].get(name), &schema["additionalProperties"]) {
+                    (Some(known), _) => fits(known, one, &path(name))?,
+                    (None, Value::Bool(false)) => return Err(format!("{} is not known here", path(name))),
+                    (None, any @ Value::Object(_)) => fits(any, one, &path(name))?,
+                    _ => {}
+                }
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
+fn is_a(kind: &Value, value: &Value) -> bool {
+    match kind {
+        Value::Array(kinds) => kinds.iter().any(|kind| is_a(kind, value)),
+        Value::String(kind) => match kind.as_str() {
+            "string" => value.is_string(),
+            "integer" => value.is_i64() || value.is_u64(),
+            "number" => value.is_number(),
+            "boolean" => value.is_boolean(),
+            "array" => value.is_array(),
+            "object" => value.is_object(),
+            _ => value.is_null(),
+        },
+        _ => true,
+    }
 }

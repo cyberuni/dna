@@ -11,7 +11,14 @@ pub use door::Door;
 pub use server::serve;
 
 pub use crate::api::Failure;
-use std::{path::PathBuf, time::SystemTime};
+use std::{
+    path::PathBuf,
+    time::{Duration, SystemTime},
+};
+
+/// The largest request, in bytes.
+const LARGEST: usize = 64 * 1024 * 1024;
+const LONGEST_WAIT: Duration = Duration::from_secs(60);
 
 /// Where the store is kept when nobody says: one for each person on a machine.
 pub fn usual_place() -> Result<PathBuf, Failure> {

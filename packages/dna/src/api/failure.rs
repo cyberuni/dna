@@ -1,12 +1,21 @@
 //! Why a request was refused, by a cause that stays the same from one release to the next (R23).
 
-use crate::{ask::Refusal, capture::CaptureRefusal, datum::Id, forget::DropRefusal, forget::EraseRefusal};
+use super::names::Names;
+use crate::{
+    ask::Refusal,
+    capture::{CaptureRefusal, Ref},
+    datum::Id,
+    forget::{DropRefusal, EraseRefusal},
+};
 use serde::Serialize;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Failure {
     pub cause: &'static str,
     pub message: String,
+    /// The datums that stand for each `{}` in the message, until they are named.
+    #[serde(skip)]
+    about: Vec<Id>,
 }
 
 impl Failure {
@@ -14,40 +23,53 @@ impl Failure {
         Failure {
             cause,
             message: message.into(),
+            about: vec![],
         }
+    }
+
+    fn about(cause: &'static str, message: &str, about: &[Id]) -> Self {
+        Failure {
+            cause,
+            message: message.into(),
+            about: about.into(),
+        }
+    }
+
+    /// Names the datums as the store does.
+    pub(super) fn named(mut self, names: &Names<'_>) -> Self {
+        for id in std::mem::take(&mut self.about) {
+            self.message = self.message.replacen("{}", &names.text(id), 1);
+        }
+        self
     }
 
     pub fn no_author() -> Self {
         Failure::new("no-author", "nobody is named as the author")
     }
 
-    pub fn not_held(id: &str) -> Self {
-        Failure::new("not-held", format!("the store does not hold {id}"))
+    pub fn too_large(most: usize) -> Self {
+        let most = most / 1024 / 1024;
+        Failure::new("too-large", format!("a request may have at most {most} MiB"))
     }
-}
 
-fn number(id: Id) -> String {
-    use crate::datum::vocabulary::ALL;
-    ALL.iter()
-        .find(|(known, _)| *known == id)
-        .map_or_else(|| format!("datum {}", id.0), |(_, name)| (*name).into())
+    pub fn not_held(id: Id) -> Self {
+        Failure::about("not-held", "the store does not hold {}", &[id])
+    }
 }
 
 impl From<Refusal> for Failure {
     fn from(refusal: Refusal) -> Self {
         match refusal {
-            Refusal::NotHeld(id) => Failure::not_held(&number(id)),
-            Refusal::Dropped(id) => Failure::new("dropped", format!("{} was dropped", number(id))),
+            Refusal::NotHeld(id) => Failure::not_held(id),
+            Refusal::Dropped(id) => Failure::about("dropped", "{} was dropped", &[id]),
             Refusal::LaterThanNow => Failure::new("later-than-now", "nothing is recorded yet at that time"),
             Refusal::NotOnTimeline(None) => Failure::new(
                 "not-on-timeline",
                 "the scope has a timeline of its own, and a date is not on it",
             ),
-            Refusal::NotOnTimeline(Some(id)) => {
-                Failure::new("not-on-timeline", format!("{} is not on the timeline", number(id)))
-            }
+            Refusal::NotOnTimeline(Some(id)) => Failure::about("not-on-timeline", "{} is not on the timeline", &[id]),
             Refusal::NoInstance => Failure::new("no-instance", "no instance is named"),
-            Refusal::NotAnInstance(id) => Failure::new("not-an-instance", format!("{} is not an instance", number(id))),
+            Refusal::NotAnInstance(id) => Failure::about("not-an-instance", "{} is not an instance", &[id]),
             Refusal::Full => Failure::new("full", "the disk is full, and nothing was kept"),
             Refusal::Damaged(why) => Failure::new("damaged", format!("the store is damaged: {why}")),
             Refusal::Trouble(why) => Failure::new("trouble", why),
@@ -62,9 +84,17 @@ impl From<CaptureRefusal> for Failure {
             CaptureRefusal::NoAuthor => Failure::no_author(),
             CaptureRefusal::Missing { datum, role, to } => {
                 let at = datum.map_or("the recording".into(), |at| format!("datum {at} of the capture"));
-                Failure::new(
+                let part = |part| match part {
+                    Ref::Held(id) => ("{}".into(), Some(id)),
+                    Ref::New(at) => (format!("datum {at} of the capture"), None),
+                    Ref::Recording => ("the recording".into(), None),
+                };
+                let ((to, first), (role, second)): ((String, _), (String, _)) = (part(to), part(role));
+                let message = format!("{at} connects {to} in the role {role}, and the store does not hold it");
+                Failure::about(
                     "missing",
-                    format!("{at} connects {to:?} as {role:?}, and the store does not hold it"),
+                    &message,
+                    &[first, second].into_iter().flatten().collect::<Vec<_>>(),
                 )
             }
             CaptureRefusal::CorrectsItsOwnCapture(at) => Failure::new(
@@ -80,7 +110,7 @@ impl From<CaptureRefusal> for Failure {
                 "say whether something happened or was recorded wrongly",
             ),
             CaptureRefusal::When => Failure::new("when", "something happened in a story, so say when"),
-            CaptureRefusal::NotAFact(id) => Failure::new("not-a-fact", format!("{} is not a fact here", number(id))),
+            CaptureRefusal::NotAFact(id) => Failure::about("not-a-fact", "{} is not a fact here", &[id]),
             CaptureRefusal::NoVoice => Failure::new("no-voice", "an instance needs at least one voice"),
             CaptureRefusal::NameInUse(_) => Failure::new("name-in-use", "another instance has this name"),
             CaptureRefusal::Asking(refusal) => refusal.into(),
@@ -91,10 +121,8 @@ impl From<CaptureRefusal> for Failure {
 impl From<EraseRefusal> for Failure {
     fn from(refusal: EraseRefusal) -> Self {
         match refusal {
-            EraseRefusal::NotAllowed(id) => {
-                Failure::new("not-allowed", format!("this person may not erase {}", number(id)))
-            }
-            EraseRefusal::NotHeld(id) => Failure::not_held(&number(id)),
+            EraseRefusal::NotAllowed(id) => Failure::about("not-allowed", "this person may not erase {}", &[id]),
+            EraseRefusal::NotHeld(id) => Failure::not_held(id),
             EraseRefusal::NoDatum => Failure::new("no-datum", "no datum to erase is named"),
             EraseRefusal::Asking(refusal) => refusal.into(),
         }

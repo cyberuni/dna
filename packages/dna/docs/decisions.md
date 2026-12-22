@@ -86,7 +86,8 @@ The agent read "OpenClock" as OpenCog.
 Linux program in a temporary folder. Before that, the harness's automated check had refused the run, labelled "Undermining
 Oversight", and the agent did not work around it. The engine choice (D31) was made without it and is open to its result.
 
-**D16. Work is on the branch `feat/dna-store`, pushed with the owner's approval of 2026-12-22.** Nothing is merged to `main` or
+**D16. Work is on the branch `feat/dna-store`. New commits to it are pushed as the work progresses, with the owner's standing
+approval of 2026-12-22.** Nothing is merged to `main` or
 published. Each still needs the owner's yes.
 
 **D17. The parent issue has no `epic` label.** Agent. The repository has no such label, and the

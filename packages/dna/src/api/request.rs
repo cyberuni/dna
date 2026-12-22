@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, num::NonZeroUsize};
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "do", rename_all = "kebab-case", deny_unknown_fields)]
@@ -44,7 +44,7 @@ pub enum Request {
     },
     /// The sets that gained a member, the one with the newest first.
     Threads {
-        most: Option<usize>,
+        most: Option<NonZeroUsize>,
         #[serde(default)]
         asked: Asked,
     },
@@ -64,22 +64,22 @@ pub enum Request {
     Steps {
         from: String,
         ways: Vec<AskedWay>,
-        steps: Option<usize>,
-        most: Option<usize>,
+        steps: Option<NonZeroUsize>,
+        most: Option<NonZeroUsize>,
         #[serde(default)]
         asked: Asked,
     },
     /// The newest changes first, or those before a point.
     Recent {
         before: Option<String>,
-        most: Option<usize>,
+        most: Option<NonZeroUsize>,
         /// At most this many datums of each change. `count` tells how many it has.
         within: Option<usize>,
         instance: Option<String>,
     },
     Changes {
         after: Option<String>,
-        most: Option<usize>,
+        most: Option<NonZeroUsize>,
         /// At most this many datums of each change. `count` tells how many it has.
         within: Option<usize>,
         instance: Option<String>,
@@ -108,7 +108,7 @@ pub enum OneOrMany {
 pub struct AskedPart {
     /// `"first"`, `"last"`, or the `next` of the part before.
     pub from: Option<String>,
-    pub most: Option<usize>,
+    pub most: Option<NonZeroUsize>,
 }
 
 /// The instance in use, and the settings of a question. What is left out has its default.

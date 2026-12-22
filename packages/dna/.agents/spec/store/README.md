@@ -375,7 +375,7 @@ flowchart TD
   <!-- ail sdd.from: UC2, dna-spec; sdd.decided-by: decisions#D23 -->
 - **R20** (assumed) The author that set up the first instance in a store is the runner of that store, and stays so when others set up more (E6).
   <!-- ail sdd.from: UC2, K20 -->
-- **R25** (assumed) In setting up an instance, the author, a voice, and who else may erase are each a datum that the store holds or a new one by name. A name used more than once in the request is one datum. An identity that the store does not hold is refused, naming it (E6, E7).
+- **R25** (assumed) In setting up an instance, the author, a voice, and who else may erase are each a datum that the store holds or a new one by name. A name used more than once in the request is one datum. A text that is empty or that holds a `/` is never a name. An identity that the store does not hold is refused, and so is such a text, naming it (E6, E7).
   <!-- ail sdd.from: UC2 -->
 
 ### UC*: every entry point
@@ -383,7 +383,7 @@ flowchart TD
 - **R21** (directed) DNA runs on a machine that has no Node installed.
   <!-- ail sdd.from: UC*; sdd.decided-by: Council 2026-12-22, decisions#D38 -->
 - **R22** (assumed) DNA runs on Linux, on its own and under WSL2: every criterion of these specs holds there.
-  <!-- ail sdd.from: UC*; sdd.decided-by: decisions#D13 -->
+  <!-- ail sdd.from: UC* -->
 - **R23** (assumed) Through every entry point, each outcome that a use case names can be told apart from every other one, by cause, and stays so from one release to the next.
   <!-- ail sdd.from: UC* -->
 - **R24** (assumed) The same request gives the same outcome through every entry point, with one exception. Where the way of a program into DNA was set up with a fixed author or a fixed instance, the author is always that one, whatever the request names, and the instance is that one when the request names none.

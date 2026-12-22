@@ -210,6 +210,8 @@ flowchart TD
   <!-- ail sdd.from: UC17 -->
 - **R549** (assumed) When the service of a store cannot be started, cannot be replaced by that of a newer DNA, or does not take a request, the actor is told so within 20 seconds, with the cause where it is known. The time that a request waits for a change, once it was taken, does not count (E504, E532).
   <!-- ail sdd.from: UC17 -->
+- **R552** (assumed) A request for at most 0 datums, changes, threads, or steps is refused as not understood, through every entry point, and nothing is done (E507).
+  <!-- ail sdd.from: UC17, store#R24; sdd.decided-by: decisions#D74 -->
 
 ### UC18
 

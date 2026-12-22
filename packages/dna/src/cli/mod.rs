@@ -94,7 +94,12 @@ enum What {
         instance: Option<String>,
     },
     /// Show datums as they were captured
-    Get { ids: Vec<String> },
+    Get {
+        ids: Vec<String>,
+        /// Read the names of datums as this instance does
+        #[arg(long, short, env = "DNA_INSTANCE")]
+        instance: Option<String>,
+    },
     /// Ask what holds for a thing
     State {
         thing: String,
@@ -140,6 +145,9 @@ enum What {
         /// Keep going, one change for each line
         #[arg(long)]
         follow: bool,
+        /// Read the names of datums as this instance does
+        #[arg(long, short, env = "DNA_INSTANCE")]
+        instance: Option<String>,
     },
     /// List the threads, the one with the newest message first
     Threads {
@@ -332,8 +340,12 @@ fn act(typed: &Typed) -> Result<(), Value> {
             );
             return Ok(());
         }
-        What::Changes { after, follow: true } => return follow(&Client::of(&store)?, after),
-        What::Changes { after, .. } => json!({ "do": "changes", "after": after }),
+        What::Changes {
+            after,
+            follow: true,
+            instance,
+        } => return follow(&Client::of(&store)?, after, instance.as_deref()),
+        What::Changes { after, instance, .. } => json!({ "do": "changes", "after": after, "instance": instance }),
         What::About => json!({ "do": "about" }),
         What::Instances => json!({ "do": "instances" }),
         What::SetUp { name, by, voices } => {
@@ -372,7 +384,7 @@ fn act(typed: &Typed) -> Result<(), Value> {
             "do": "edit", "fact": fact, "content": content(new), "by": by,
             "meaning": meaning, "starts": starts, "instance": instance,
         }),
-        What::Get { ids } => json!({ "do": "get", "ids": ids }),
+        What::Get { ids, instance } => json!({ "do": "get", "ids": ids, "instance": instance }),
         What::State { thing, field, asked } => {
             json!({ "do": "state", "thing": thing, "field": field, "asked": asked.json() })
         }
@@ -455,8 +467,11 @@ fn open(client: &Client, view: Option<&str>, no_browser: bool) -> Result<(), Val
     Ok(())
 }
 
-fn follow(client: &Client, after: &str) -> Result<(), Value> {
-    let ask = |after: &Value, wait| client.ask(&json!({ "do": "changes", "after": after }), wait);
+fn follow(client: &Client, after: &str, instance: Option<&str>) -> Result<(), Value> {
+    let ask = |after: &Value, wait| {
+        let request = json!({ "do": "changes", "after": after, "instance": instance });
+        client.ask(&request, wait)
+    };
     // "now" is settled first. If DNA stops later, nothing recorded since is left out.
     let mut after = if after == "now" {
         ask(&after.into(), Duration::ZERO)?["point"].clone()

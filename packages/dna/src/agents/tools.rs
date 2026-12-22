@@ -42,7 +42,7 @@ pub fn has_author(action: &str) -> bool {
 pub fn place_of_instance(action: &str) -> Place {
     match action {
         "state" | "members" | "threads" | "handle" | "connecting" | "steps" => Place::Settings,
-        "edit" | "drop" | "get" | "changes" | "recent" => Place::Request,
+        "edit" | "erase" | "drop" | "get" | "changes" | "recent" => Place::Request,
         _ => Place::None,
     }
 }
@@ -117,13 +117,13 @@ pub fn all() -> Vec<Value> {
             "dna_set_up",
             "Set up an instance",
             "Set up a new instance. Needed once for each use of DNA, before asking anything.",
-            &["name", "voices"],
+            &["name"],
             json!({
                 "name": text("What to call it"),
                 "by": text("Who sets it up: an identity, or a name for a new person"),
                 "voices": texts("Whose datums count: identities, or names for new people"),
                 "may_erase": texts("Who else may erase"),
-                "reads": { "type": "object", "description": "Field to reading rule: current, every, sum, or newest from its owner" },
+                "reads": { "type": "object", "description": "Field to reading rule: current, every, or sum" },
                 "edits": { "type": "object", "description": "Field to what an ordinary edit means: happened or recorded wrongly" },
                 "may_drop": texts("Fields whose replaced facts may be dropped")
             }),
@@ -281,9 +281,9 @@ pub fn all() -> Vec<Value> {
             "dna_changes",
             "What changed",
             "Give what was recorded after a point, in order. Keep the `point` of the answer for the next call.",
-            &["after"],
+            &[],
             json!({
-                "after": text("A point from an earlier answer, \"beginning\", or \"now\""),
+                "after": text("A point from an earlier answer, \"now\", or \"beginning\", which is the default"),
                 "most": { "type": "integer", "minimum": 1 },
                 "wait_seconds": { "type": "integer", "minimum": 0, "description": "Wait this long for a change when there is none, 60 at most" },
                 "instance": text("The instance to read names in")

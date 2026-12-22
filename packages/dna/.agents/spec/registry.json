@@ -4912,6 +4912,10 @@
 				"R1"
 			]
 		},
+		".agents/spec/store/copy/verdicts.md": {
+			"statements": {},
+			"retired": []
+		},
 		".agents/spec/store/follow/README.md": {
 			"statements": {
 				"R300": {
@@ -6750,6 +6754,29 @@
 						}
 					]
 				},
+				"R552": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC17",
+							"resolved": [
+								".agents/spec/store/reach/README.md#UC17"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "store#R24",
+							"resolved": [
+								".agents/spec/store/README.md#R24"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D74",
+							"resolved": []
+						}
+					]
+				},
 				"UC17": {
 					"references": [
 						{
@@ -8389,11 +8416,6 @@
 						{
 							"list": "sdd.from",
 							"item": "UC*",
-							"resolved": []
-						},
-						{
-							"list": "sdd.decided-by",
-							"item": "decisions#D13",
 							"resolved": []
 						}
 					]

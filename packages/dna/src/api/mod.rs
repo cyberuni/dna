@@ -21,6 +21,7 @@ use names::Names;
 use part::{After, Part};
 use request::{Asked, OneOrMany};
 use serde_json::{json, Map, Value};
+use std::num::NonZeroUsize;
 
 type Answer = Result<Value, Failure>;
 
@@ -109,10 +110,9 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             let capture = {
                 let names = Names::of(store)?;
                 // A person is named by identity, or by a name that makes a new datum.
-                let who = |text: &String| match names.id(text) {
-                    Ok(id) => Ok(Who::Held(id)),
-                    Err(failure) if failure.cause == "not-an-identity" => Ok(Who::Named(text.clone())),
-                    Err(failure) => Err(failure),
+                let who = |text: &String| {
+                    let held = held_or_named(&names, text)?;
+                    Ok::<_, Failure>(held.map_or_else(|| Who::Named(text.clone()), Who::Held))
                 };
                 let mut new = NewInstance {
                     name: asked.name.clone(),
@@ -226,7 +226,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 Some("beginning") => Some(BEGINNING),
                 Some(point) => Some(names.id(point)?),
             };
-            let most = most.unwrap_or(MOST_RECENT).max(1);
+            let most = most.map_or(MOST_RECENT, NonZeroUsize::get);
             // One more than was asked for shows whether there is more.
             let mut changes = store.changes_before(before, most.saturating_add(1))?;
             let more = changes.len() > most;
@@ -250,7 +250,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 Some("now") => store.last()?.map_or(BEGINNING, |last| last.id),
                 Some(point) => names.id(point)?,
             };
-            let changes = store.changes(after, most.unwrap_or(MOST))?;
+            let changes = store.changes(after, most.map_or(MOST, NonZeroUsize::get))?;
             let point = changes.last().map_or(after, |change| change.point());
             let point = if point == BEGINNING {
                 "beginning".into()
@@ -335,7 +335,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             let reader = Reader::new(store, &settings)?;
             let mut answers = vec![];
             for scope in &settings.scopes {
-                let (gained, more) = reader.gained(*scope, most.unwrap_or(MOST_RECENT).max(1))?;
+                let (gained, more) = reader.gained(*scope, most.map_or(MOST_RECENT, NonZeroUsize::get))?;
                 let mut sets = vec![];
                 for one in gained {
                     let by = store.recording(one.membership)?;
@@ -428,7 +428,12 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 .map(|way| to_way(&names, way))
                 .collect::<Result<Vec<_>, _>>()?;
             let mut answers = vec![];
-            for found in reader.follow(names.id(from)?, &ways, *steps, most.unwrap_or(MOST))? {
+            for found in reader.follow(
+                names.id(from)?,
+                &ways,
+                steps.map(NonZeroUsize::get),
+                most.map_or(MOST, NonZeroUsize::get),
+            )? {
                 let reached =
                     |one: &crate::ask::Reached| json!({ "datum": names.text(one.datum), "way": names.texts(&one.way) });
                 answers.push(json!({
@@ -445,6 +450,16 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
         _ => return Err(Failure::new("needs-writing", "this request changes the store")),
     };
     names.with_names(told, used.as_ref())
+}
+
+/// A person as a request names one: by identity, or, as `None`, by a name that makes a new datum. What looks like an
+/// identity is never taken for a name.
+fn held_or_named(names: &Names<'_>, text: &str) -> Result<Option<Id>, Failure> {
+    match names.id(text) {
+        Ok(id) => Ok(Some(id)),
+        Err(failure) if text.contains('/') || text.trim().is_empty() => Err(failure),
+        Err(_) => Ok(None),
+    }
 }
 
 /// A message, its text, and its place after every message the thread holds now.
@@ -486,11 +501,9 @@ fn to_post(store: &dyn Store, asked: &request::NewPost) -> Result<Capture, Failu
     }
     let by = match asked.by.as_deref() {
         None => return Err(Failure::no_author()),
-        Some(by) => match names.id(by) {
-            Ok(id) => Ref::Held(id),
-            // What looks like an identity is never taken for a name.
-            Err(failure) if by.contains('/') || by.trim().is_empty() => return Err(failure),
-            Err(_) => {
+        Some(by) => match held_or_named(&names, by)? {
+            Some(id) => Ref::Held(id),
+            None => {
                 datums.push(NewDatum::saying(by));
                 Ref::New(datums.len() - 1)
             }

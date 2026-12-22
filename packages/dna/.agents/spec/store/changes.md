@@ -566,6 +566,8 @@ On 2026-12-22: no check has run on macOS or Windows yet. This stays a known gap,
 
 Narrowed to Linux on 2026-12-22, because nothing shows that it holds elsewhere. The other systems are Q40.
 
+Consistency review, 2026-12-22: D13 is about scale and says nothing of platforms. Q40 keeps the question open. Updated through the command: removed sdd.decided-by decisions#D13.
+
 ## R23
 
 What a program needs of any entry point. How each outcome is spelled is left to a lower rung.
@@ -613,6 +615,8 @@ Needed by the parts of D57. It is not a point (K14), which is a place in the cha
 ## R25
 
 Added on 2026-12-22. The program did this and no criterion said it. An identity of another store was taken for a name, which is fixed.
+
+Consistency review, 2026-12-22: the same rule as in posting (D74). Updated through the command: text.
 
 ## K33
 

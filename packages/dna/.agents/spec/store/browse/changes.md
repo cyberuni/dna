@@ -296,6 +296,8 @@ Agent decision given with the request for this spec. DNA takes the author on tru
 
 See UC27.1. Several people can use one machine, and one can post for another by mistake.
 
+Consistency review, 2026-12-22: the same rule as in setting up an instance (D74). Updated through the command: text.
+
 ## R649
 
 The end is where a reader looks for the newest.

@@ -21,7 +21,7 @@ take an age from 30 to 31, so an event and a correction must differ at capture.
 
 **D3. The smallest thing captured is a datum such as "Ann's age is 31", not a whole object.** Agent.
 Why: two edits to different fields never collide, and each fact can carry its own source and time.
-Alternative: a whole value per change, as `spec.md` says today. Simpler to store, but a change to
+Alternative: a whole value per change, as `spec.md` said then. Simpler to store, but a change to
 one field then rewrites all of them.
 Would change it: fact-per-field reads proving too slow at the expected scale.
 
@@ -70,7 +70,7 @@ because it tests time and scope hardest.
 
 **D12. Research, then model, then requirements, then build.** Owner agreed to the order on
 2026-12-17. The agent put the model before the requirements on 2026-12-22, because the model
-changes what the store must hold. The sdd requirements draft is paused with its questions open.
+changes what the store must hold. The sdd requirements draft was paused then with its questions open.
 
 **D13. Every candidate database is scored on the same 16 requirements.** Agent.
 Why: separate reports would otherwise not compare.
@@ -98,7 +98,7 @@ filing skill allows creating one only on an explicit yes.
 Folders are named for what DNA does, never for a layer:
 
 - **Capability folders**, such as `datums/`, `queries/`, `sets/`, `staleness/`, `changes/`, `erasure/` and
-  `sources/` (GitHub, Asana, Linear). Names are provisional until the model settles. Each holds its use
+  `sources/` (GitHub, Asana, Linear). These names were provisional. The folders that exist, and where the CLI and MCP bindings live, are in `design.md`. Each holds its use
   cases, the port it needs from storage, and its own CLI and MCP bindings.
 - **The model at the center** knows nothing about storage, files, the network or MCP.
 - **The database is an adapter behind a port.** An in-memory adapter and the real one pass the same
@@ -386,17 +386,25 @@ store between machines (D42), which needs copies that can be brought together ag
 write it, and the copy holds nothing recorded after that. An erasure then says which copies were begun while the store held the content, and the person erases there too, by the same identity.
 DNA does not reach into copies by itself, because a copy may be on a disk that is not there, or was moved. Alternatives: say nothing, which
 leaves a person sure that a pasted secret is gone when it is not; or refuse to copy. Both rejected. Nobody but
-DNA can write, withdraw or erase such a record, or a copy could be hidden from an erasure.
+DNA can write or erase such a record, and a withdrawal by anyone else has no effect, or a copy could be hidden from an erasure.
 
 **D72. Agents and the dashboard cannot make a copy.** Agent. A copy writes a file at a place that the request names. An agent can be misled by
 what it reads, and could be made to write everything a store holds to a folder that others see. The person has the command line.
 A place where a store cannot be kept, such as a network drive, or a disk that cannot keep a file from other users, is refused too. The finished copy is one file, so the person can move it there.
 
+**D73. On the command line, a drop names its instance each time.** Agent. Every other command takes the instance from `DNA_INSTANCE`. A drop
+cannot be undone, and a variable set long ago is easily forgotten. An agent whose way into DNA was set up with a fixed instance is
+different: a person chose that instance for it, so it counts for a drop too (R16, R24). Alternative: read the variable here as well. Rejected.
+
+**D74. Asking for none is a mistake, not a small number.** Agent. A request with `most` of 0 was refused for agents, taken as 1 by most requests, and
+answered with nothing by another. It is now refused everywhere, so a request means the same through every way in (R24). Likewise, what looks
+like an identity is never taken for the name of a new person, in setting up an instance as in posting.
+
 ## Known tensions
 
-- T1. The dna-as-system research recommended a log in git. Its rewrite,
+- T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,
   [dna#9](https://github.com/cyberuni/dna/pull/9), withdraws that for content, because git cannot
-  erase. The engine choice should follow the rewrite.
+  erase. The engine choice followed: SQLite (D31, D40).
 - T2. (Settled.) The pages on the documentation site described the older model. They were rewritten on 2026-12-22, in 692cc60.
 
 **T3. (Settled.) An owner's earlier answer differed from the specification.** On 2026-12-14 the owner said that a relation whose home

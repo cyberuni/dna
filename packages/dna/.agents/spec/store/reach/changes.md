@@ -365,3 +365,7 @@ Finding of the second cold judge, 2026-12-22. Asking again is safe, because it c
 ## R551
 
 Written for the capability of copying a store, D70 to D72.
+
+## R552
+
+Consistency review, 2026-12-22 (D74).

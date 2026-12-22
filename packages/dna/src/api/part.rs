@@ -6,6 +6,7 @@ use crate::{
     datum::Id,
 };
 use std::fmt::Debug;
+use std::num::NonZeroUsize;
 
 /// How many are given at once when the request does not say.
 const MOST: usize = 100;
@@ -41,7 +42,7 @@ impl Part {
         let question = format!("{} {question:?} {settings:?}", names.mark());
         let mut part = Part {
             toward: Toward::End,
-            most: asked.most.unwrap_or(MOST).max(1),
+            most: asked.most.map_or(MOST, NonZeroUsize::get),
             after: None,
             question,
         };

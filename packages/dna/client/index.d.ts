@@ -50,7 +50,7 @@ export interface Requests {
     name: string
     by?: string
     voices: string[]
-    reads?: Record<Id, 'current' | 'every' | 'sum' | 'newest from its owner'>
+    reads?: Record<Id, 'current' | 'every' | 'sum'>
     edits?: Record<Id, 'happened' | 'recorded wrongly'>
     may_drop?: Id[]
     may_erase?: string[]
@@ -244,7 +244,8 @@ export class DnaError extends Error {
 export interface Dna {
   /**
    * Sends one request, and starts DNA when it is not running. A refusal is thrown as a `DnaError`. When its cause is
-   * `result-not-known`, look before you send the request again.
+   * `result-not-known`, look before you send the request again. With `wait`, in milliseconds and 60,000 at most, a
+   * request for changes waits that long for one when there is none.
    */
   ask<A extends Action>(request: { do: A } & Requests[A], how?: { wait?: number; signal?: AbortSignal }): Promise<Answers[A]>
   /** Gives every change after a point, each once and in order, for as long as you read on. */

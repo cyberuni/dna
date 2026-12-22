@@ -1728,3 +1728,70 @@ fn an_agent_with_no_fixed_author_records_as_the_one_it_names() {
     agent.process.kill().unwrap();
     agent.process.wait().unwrap();
 }
+
+#[test]
+fn an_erasure_uses_the_instance_that_was_fixed_for_an_agent() {
+    let place = Place::new();
+    let me = place.me();
+    let keeper = place.dna(&["set-up", "other", "--by", "keeper"]).unwrap()["by"].clone();
+    let keeper = keeper.as_str().unwrap();
+    let new = json!({ "do": "set-up", "name": "kept", "by": me, "voices": [me], "may_erase": [keeper] });
+    place.dna(&["do", &new.to_string()]).unwrap();
+    let secret = place.dna(&["add", "a secret", "--by", &me]).unwrap()["ids"][0].clone();
+    let mut agent = Agent::new(&place, &["--by", keeper, "--instance", "kept"]);
+    let erased = agent.call("dna_erase", &json!({ "datums": [secret] }));
+    assert_eq!(erased["structuredContent"]["erased"], json!([secret]), "R24: {erased}");
+    agent.process.kill().unwrap();
+    agent.process.wait().unwrap();
+}
+
+#[test]
+fn every_way_in_refuses_the_same_requests() {
+    let place = Place::new();
+    let me = place.me();
+    let mut agent = Agent::new(&place, &["--by", &me]);
+    let held = place.dna(&["changes"]).unwrap();
+    for (request, arguments, cause) in [
+        ("set-up", json!({ "name": "none" }), "no-voice"),
+        ("set-up", json!({ "name": "odd", "voices": ["a/b"] }), "not-an-identity"),
+        ("set-up", json!({ "name": "odd", "voices": [" "] }), "not-an-identity"),
+        ("changes", json!({ "most": 0 }), "not-understood"),
+        ("recent", json!({ "most": 0 }), "not-understood"),
+        ("threads", json!({ "most": 0 }), "not-understood"),
+        ("members", json!({ "set": me, "part": { "most": 0 } }), "not-understood"),
+        (
+            "steps",
+            json!({ "from": me, "ways": [{ "role": "by" }], "steps": 0 }),
+            "not-understood",
+        ),
+        (
+            "steps",
+            json!({ "from": me, "ways": [{ "role": "by" }], "most": 0 }),
+            "not-understood",
+        ),
+    ] {
+        let mut whole = arguments.clone();
+        whole["do"] = request.into();
+        if request == "set-up" {
+            whole["by"] = me.clone().into();
+        }
+        let refused = place.dna(&["do", &whole.to_string()]).unwrap_err();
+        assert_eq!(refused["cause"], cause, "R25, R552: {whole}");
+        let told = agent.call(&format!("dna_{}", request.replace('-', "_")), &arguments);
+        assert_eq!(told["structuredContent"]["cause"], cause, "R24: {whole}: {told}");
+    }
+    let from_the_start = agent.call("dna_changes", &json!({}));
+    assert_eq!(from_the_start["structuredContent"], held, "R24");
+    for typed in [
+        &["get", &me, "--instance", "none"][..],
+        &["changes", "--instance", "none"],
+    ] {
+        assert_eq!(
+            place.dna(typed).unwrap_err()["cause"],
+            "not-an-instance",
+            "R16: {typed:?}"
+        );
+    }
+    agent.process.kill().unwrap();
+    agent.process.wait().unwrap();
+}

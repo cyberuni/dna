@@ -1266,20 +1266,21 @@ fn an_actor_is_told_in_time_when_the_service_cannot_be_reached() {
 }
 
 #[test]
-fn a_wait_that_is_longer_than_a_minute_ends_after_a_minute() {
+fn a_wait_is_not_cut_short_by_the_time_to_reach_the_service() {
     let place = Place::new();
     place.me();
     let mut agent = Agent::new(&place, &[]);
     let since = Instant::now();
-    let answer = agent.call("dna_changes", &json!({ "after": "now", "wait_seconds": 600 }));
+    let answer = agent.call("dna_changes", &json!({ "after": "now", "wait_seconds": 21 }));
     let waited = since.elapsed();
     assert!(
-        (Duration::from_secs(59)..Duration::from_secs(70)).contains(&waited),
-        "R546: {waited:?}"
+        (Duration::from_secs(20)..Duration::from_secs(31)).contains(&waited),
+        "R545: {waited:?}"
     );
-    // The time that it waits does not count towards the time to reach the service.
+    // The 20 seconds to reach the service do not count the time that it waits. That a wait ends after a minute at most
+    // is tested in `src/service/server.rs`, where the clock can be moved.
     assert_eq!(answer["isError"], false, "R549: {answer}");
-    assert_eq!(answer["structuredContent"]["changes"], json!([]), "R546");
+    assert_eq!(answer["structuredContent"]["changes"], json!([]), "R545");
     agent.process.kill().unwrap();
     agent.process.wait().unwrap();
 }

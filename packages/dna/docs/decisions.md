@@ -604,6 +604,11 @@ a release on the machines of others, so a person decides. Alternative: later rel
 unless it is too old (D107). The owner: "for development? I guess so". It mostly concerns someone who builds DNA or installs it with cargo. What would change it: people who are often surprised that an
 old service still answers.
 
+**D112. `check` is quick, `test` runs the tests, and `verify` runs everything.** Owner, on 2026-12-23, who asked whether they should be separate, and agreed to the agent's proposal. Before, `pnpm check` ran everything,
+so there was nothing quick to run after an edit. GitHub runs `pnpm verify`. Agent: the test files run at the same time, one for every four processors, because some tests measure time and a small machine would disturb
+them. The rule that a wait ends after 60 seconds (R546) is tested with a clock that can be moved, and not by waiting. Alternative: cargo-nextest, rejected for now because everyone who works on DNA would have to
+install it. What would change it: tests that fail only when they run together.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

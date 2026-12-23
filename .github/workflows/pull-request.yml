@@ -1,5 +1,5 @@
 name: pull-request
-# Runs `pnpm check`, the same as on your own machine. The branch rules ask for its result, `code / all-checks`.
+# Runs `pnpm verify`, the same as on your own machine. The branch rules ask for its result, `code / all-checks`.
 # The runner already has the Rust toolchain, with clippy and rustfmt, and Chrome for the dashboard tests.
 on:
   pull_request:
@@ -18,7 +18,7 @@ jobs:
   code:
     uses: repobuddy/.github/.github/workflows/pnpm-verify.yml@v2
     with:
-      command: check
+      command: verify
       os: '["ubuntu-latest"]'
       node-version: '["24"]'
       skip-codecov: true

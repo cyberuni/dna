@@ -406,3 +406,49 @@ async fn until_changed(service: &Service, mut request: Request, wait: Duration) 
 fn refuse(status: StatusCode, failure: &Failure) -> Response {
     (status, Json(failure)).into_response()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The clock stands still while anything runs, and jumps to the next moment that something waits for.
+    #[tokio::test(start_paused = true)]
+    async fn a_wait_that_is_longer_than_a_minute_ends_after_a_minute() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = folder.path().join("a.dna");
+        let engine = Engine::start(&store).unwrap();
+        let used = Use {
+            last: Instant::now(),
+            taken: 0,
+        };
+        let service = Service {
+            engine,
+            key: "key".into(),
+            life: Arc::new(Life {
+                use_of: Mutex::new(used),
+                leaving: watch::channel(false).0,
+            }),
+            port: 1,
+            file: Arc::new(Kept::of(&store)),
+            visits: Arc::default(),
+        };
+        for (asked, waits) in [(600, 60), (61, 60), (59, 59)] {
+            let mut headers = HeaderMap::new();
+            headers.insert(header::HOST, "127.0.0.1:1".parse().unwrap());
+            headers.insert(header::AUTHORIZATION, "Bearer key".parse().unwrap());
+            let since = tokio::time::Instant::now();
+            let answered = answer(
+                State(service.clone()),
+                Query(Waiting { wait: asked * 1000 }),
+                headers,
+                Body::from(r#"{"do":"changes","after":"now"}"#),
+            )
+            .await;
+            assert_eq!(answered.status(), StatusCode::OK, "R546");
+            assert_eq!(since.elapsed().as_secs(), waits, "R546: {asked}");
+            let told = to_bytes(answered.into_body(), LARGEST).await.unwrap();
+            let told: Value = serde_json::from_slice(&told).unwrap();
+            assert_eq!(told["changes"], json!([]), "R546");
+        }
+    }
+}

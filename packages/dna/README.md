@@ -26,4 +26,6 @@ dna --help
 
 ## Work on it
 
-`cargo test` runs the tests of the program, and `pnpm check` in the root of the repository runs every check.
+`cargo test` runs the tests of the program, and `pnpm test` here adds the client, the
+examples and the dashboard. In the root of the repository, `pnpm check` is the quick look at format, lint and types, and `pnpm verify` runs
+everything.

@@ -42,10 +42,10 @@ dna set-up notebook --by Ada
 }
 ```
 
-Your identities will differ. `by` is Ada, who is a datum now. Put her identity in a variable, and make the notebook the instance for the commands that follow:
+Your identities will differ, so in each step use the ones from your own answers. `by` is Ada, who is a datum now. Put her identity in a variable, and make the notebook the instance for the commands that follow:
 
 ```sh
-ADA=bcymfsap/1002        # use the "by" from your own answer
+ADA=bcymfsap/1002
 export DNA_INSTANCE=notebook
 ```
 
@@ -64,12 +64,12 @@ dna capture <<END
 END
 ```
 
-The answer gives each key its identity. Keep three of them:
+The answer gives each key its identity. Keep those of `mara`, `job` and `fact`:
 
 ```sh
-MARA=bcymfsap/1005       # "mara" in your own answer
-JOB=bcymfsap/1007        # "job"
-FACT=bcymfsap/1008       # "fact"
+MARA=bcymfsap/1005
+JOB=bcymfsap/1007
+FACT=bcymfsap/1008
 ```
 
 Now ask what holds for Mara's job:
@@ -91,7 +91,7 @@ dna edit $FACT doctor --by $ADA --meaning recorded-wrongly
 Keep the `fact` of the answer. It is a new datum, which replaces the first one. Nothing was overwritten.
 
 ```sh
-DOCTOR=bcymfsap/1010     # "fact" in your own answer
+DOCTOR=bcymfsap/1010
 ```
 
 ## 6. Record a change
@@ -116,7 +116,7 @@ The second answer is not `nurse`, because that was a mistake and never true. The
 
 ## 8. Talk in a thread
 
-A thread is a set of messages in order. Make one, and post to it.
+A thread is a set of messages in order. Make one:
 
 ```sh
 dna capture <<END
@@ -125,8 +125,12 @@ dna capture <<END
   { "content": "Plans", "connects": { "subject": "#thread", "field": "name" } }
 ] }
 END
-THREAD=bcymfsap/1015     # "thread" in your own answer
+```
 
+Keep the identity of `thread`, and post to it:
+
+```sh
+THREAD=bcymfsap/1015
 dna post $THREAD "Book the train" --by $ADA --direction
 ```
 
@@ -135,6 +139,8 @@ dna post $THREAD "Book the train" --by $ADA --direction
 ```sh
 dna members $THREAD --field text
 ```
+
+Each message comes with who recorded it and when. Its text is under `state`, as the `content` of the fact in the field `text`.
 
 ## 9. See it all
 

@@ -94,7 +94,10 @@ impl From<Refusal> for Failure {
                 "the scope has a timeline of its own, and a date is not on it",
             ),
             Refusal::NotOnTimeline(Some(id)) => Failure::about("not-on-timeline", "{} is not on the timeline", &[id]),
-            Refusal::NoInstance => Failure::new("no-instance", "no instance is named"),
+            Refusal::NoInstance => Failure::new(
+                "no-instance",
+                "no instance is named: give `instance`, or on the command line --instance or DNA_INSTANCE",
+            ),
             Refusal::NotAnInstance(id) => Failure::about("not-an-instance", "{} is not an instance", &[id]),
             Refusal::NotYetAnInstance(id) => {
                 Failure::about("not-an-instance-yet", "{} was not set up yet at that moment", &[id])

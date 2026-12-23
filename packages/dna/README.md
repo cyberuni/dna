@@ -1,0 +1,29 @@
+# dna
+
+DNA as one program: a store for datums, and every way into it. What DNA is, on one page: [the North Star](../../NORTH-STAR.md).
+
+## Install
+
+DNA is not published yet. With [Rust](https://rust-lang.org/tools/install/) and a C compiler, from the root of the repository:
+
+```sh
+cargo install --path packages/dna
+dna --help
+```
+
+[Get started](../../apps/web/src/content/docs/start.mdx) walks through a first store.
+
+## What is here
+
+| Folder | What it is |
+| --- | --- |
+| `src/` | The program, in Rust. Each folder is something that DNA does. [The design](docs/design.md) says how they fit |
+| `client/` | The client for TypeScript and JavaScript, which starts the program by itself |
+| [`examples/`](examples/) | Three small applications built on the client |
+| [`docs/`](docs/) | The design, the plan, and [every decision](docs/decisions.md) with its reason |
+| [`.agents/spec/`](.agents/spec/) | What the program must do |
+| `tests/`, `benches/` | The tests, and what measures speed |
+
+## Work on it
+
+`cargo test` runs the tests of the program, and `pnpm check` in the root of the repository runs every check.

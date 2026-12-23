@@ -3,7 +3,10 @@
 import { dna } from '@cyberuni/dna'
 
 const [store, times = 'Infinity'] = process.argv.slice(2)
-if (!store) throw new Error('Say where the store is: node examples/thread.mjs <store>')
+if (!store) {
+	console.error('Say where the store is: node examples/thread.mjs <store>')
+	process.exit(1)
+}
 const { ask, follow } = dna({ store })
 const asked = { instance: 'talk' }
 

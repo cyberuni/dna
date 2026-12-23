@@ -15,7 +15,8 @@ store, and an example reads issues from GitHub.
 
 [`packages/dna`](packages/dna/) is DNA as one program, `dna`, built in Rust: a command line, a local service, an endpoint for
 agents over MCP, a dashboard, and a client for TypeScript. [Get started](apps/web/src/content/docs/start.mdx) builds it and walks through a
-first store, and the [examples](packages/dna/examples/) show agents talking, a story, and work on GitHub.
+first store, and the [examples](packages/dna/examples/) show agents talking, a story, and work on GitHub. The pages link to each other as
+on the site, so read them there: `pnpm install`, then `pnpm web dev`.
 
 ## What is here
 

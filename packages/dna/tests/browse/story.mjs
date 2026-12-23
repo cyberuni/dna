@@ -1,7 +1,7 @@
 // A store of its own for a test, with something of everything in it.
 
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -14,7 +14,7 @@ export function store() {
 	const env = { ...process.env, DNA_STORE: join(folder, 'a.dna') }
 	const run = (...args) => execFileSync(program, args, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
 	const ask = (request) => JSON.parse(run('do', JSON.stringify(request)))
-	const door = () => JSON.parse(execFileSync('cat', [`${env.DNA_STORE}.door`], { encoding: 'utf8' }))
+	const door = () => JSON.parse(readFileSync(`${env.DNA_STORE}.door`, 'utf8'))
 	return {
 		ask,
 		run,

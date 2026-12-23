@@ -546,6 +546,11 @@ most, and says where to go on. DNA may also give answers that a change did not t
 change spreads in many ways, and a missed answer does harm while an extra one does not. Alternative: only the first way, rejected because time makes answers stale without a change. What would change it: stores with so
 many kept answers that going through them all is too slow. On 2026-12-22, 300 answers with 10 sources each took 1.2 s among 10 million datums.
 
+**D99. The checks run through the shared workflow of `repobuddy/.github`, and Renovate follows the shared preset.** Agent, on 2026-12-22, when the
+owner asked to bring the repository up to the standard of the others. The result to require is `code / all-checks`. It still runs
+`pnpm check`, on Linux only, as before. Alternative: keep a workflow of its own. Rejected because each repository would then
+drift. A check that the shared workflow cannot run would change this.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

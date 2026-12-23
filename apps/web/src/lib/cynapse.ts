@@ -1,6 +1,6 @@
 /**
- * The use cases of cynapse, in the order of the table in its own specification, and what happened when each was tried on
- * DNA (`.research/cynapse-on-dna/goals.md`). The flows show how each runs on DNA. A step with `needs` cannot be done yet.
+ * The use cases of cynapse, and what happened when each was tried on
+ * DNA (`.research/cynapse-on-dna/goals.md`). UC1 to UC20 are the table in its own specification. The flows show how each runs on DNA. A step with `needs` cannot be done yet.
  */
 import type { Sequence, Step } from './sequence'
 
@@ -686,6 +686,161 @@ export const useCases: UseCase[] = [
 		finding:
 			'A store of 10 million datums is copied in 1 to 2 seconds, while others go on. cynapse has no backup. Neither can check a store when asked.',
 		gaps: ['G5'],
+	},
+	{
+		id: 'UC21',
+		title: 'Start a conversation',
+		goals: ['A3.3'],
+		goal: 'Reach an agent, or a group, without being asked something first.',
+		trigger: 'A person has a question, an idea or a direction.',
+		entry: 'The command line: `entry send`, `channel create`. The app cannot do it today.',
+		inputs: 'Who to reach or what it is about, and the first message.',
+		success: 'The message is in a channel, and whoever it is for gets it as they would from an agent.',
+		extensions: [
+			'It is about something that has a channel: the message goes there, and no second channel is made.',
+			'No session runs for the agent: the message waits, and the runtime decides whether to start one.',
+		],
+		criteria: [['R29', 'A person can do in the app whatever an agent can do in a channel.']],
+		flow: {
+			title: 'The council writes to a worker about refunds',
+			lanes: ['Council', 'cynapse', 'DNA', 'Runtime'],
+			steps: [
+				say('Runtime', 'DNA', 'tell me of the next change'),
+				say('Council', 'cynapse', 'to worker-1: "Can you look at refunds?"'),
+				say('cynapse', 'DNA', 'a new channel, and its first message'),
+				reply('DNA', 'Runtime', 'a change, for worker-1'),
+				say('Runtime', 'Runtime', 'wakes worker-1'),
+			],
+		},
+		mark: 'works',
+		finding:
+			'A person and an agent are both datums, and post in the same way. A waiting runtime heard of the message without asking again.',
+		gaps: [],
+	},
+	{
+		id: 'UC22',
+		title: 'Join and leave a channel',
+		goals: ['A7.1'],
+		goal: 'Have the right participants in a conversation, and no others.',
+		trigger: 'Someone is needed, or is done.',
+		entry: 'The library can add a member. Proposed: `member add`, `member remove`.',
+		inputs: 'The channel, the participant, and who asks.',
+		success: 'Who joins can read what came before. Who leaves gets nothing new, and what they said stays.',
+		extensions: [
+			'Someone leaves with a question open: the question stays, and says that nobody holds it.',
+			'They come back: they read on from where they were.',
+		],
+		criteria: [['R30', 'It can be asked who was in a channel when something was said.']],
+		flow: {
+			title: 'The reviewer joins, and later leaves',
+			lanes: ['Captain', 'DNA', 'Reviewer'],
+			steps: [
+				say('Captain', 'DNA', 'attach: the reviewer takes part'),
+				say('Reviewer', 'DNA', 'reads what came before, and writes'),
+				say('Reviewer', 'DNA', 'withdraw: I take part'),
+				say('Captain', 'DNA', 'who takes part? And when #9 was written?'),
+				reply('DNA', 'Captain', 'now: not the reviewer. Then: the reviewer too'),
+			],
+		},
+		mark: 'works',
+		finding:
+			'Taking part is a fact that can be withdrawn, so both answers come from the same place: who is in now, and who was.',
+		gaps: [],
+	},
+	{
+		id: 'UC23',
+		title: 'Be told',
+		goals: ['A3.4'],
+		goal: 'Not have to look, to know that someone waits.',
+		trigger: 'A question or a problem is for a person who is not looking.',
+		entry: 'None in cynapse today. Proposed: `notify`, a program that runs beside the app.',
+		inputs: 'What is worth a notice, and where to send it.',
+		success: 'The person gets one notice, with the question in it, where they are.',
+		extensions: [
+			'Ten things happen at once: one notice for all.',
+			'It was answered in the meantime: no notice.',
+			'It is night: the notice waits, unless it is marked as urgent.',
+		],
+		criteria: [['R31', 'A question gives at most one notice, and an answered one gives none.']],
+		flow: {
+			title: 'A worker asks while the council is away',
+			lanes: ['Worker', 'DNA', 'Notifier', 'Council'],
+			steps: [
+				say('Notifier', 'DNA', 'tell me of the next change'),
+				say('Worker', 'DNA', '"Refund in full, or in part?"'),
+				reply('DNA', 'Notifier', 'a change'),
+				say('Notifier', 'DNA', 'what awaits the council?', 'G3'),
+				say('Notifier', 'Council', 'one notice, on the phone or the desktop'),
+			],
+		},
+		mark: 'awkward',
+		finding:
+			'DNA tells a program of each change, so a notifier can be built on it. It was not built or tried. Finding out whether a change is a question for this person takes a reading for each one.',
+		gaps: ['G3'],
+	},
+	{
+		id: 'UC24',
+		title: 'Know that it was read',
+		goals: ['A7.2'],
+		goal: 'Know whether to wait, to ask again, or to ask someone else.',
+		trigger: 'Someone sent a message that matters.',
+		entry: 'cynapse keeps how far each reader has read. The app shows it for each member of a channel.',
+		inputs: 'The message.',
+		success: 'The sender sees who has read it, and who has not.',
+		extensions: [
+			'It was read and not acted on: that is a different mark (UC10).',
+			'An observer reads it: that is not shown (UC17).',
+		],
+		criteria: [['R32', 'Read, dealt with and answered are three things, and are shown as three.']],
+		flow: {
+			title: 'The captain checks whether a direction arrived',
+			lanes: ['Captain', 'DNA', 'Worker'],
+			steps: [
+				say('Captain', 'DNA', 'post: "Stop the release."'),
+				say('Worker', 'DNA', 'reads it, and attaches: I read up to here'),
+				say('Captain', 'DNA', 'who has read up to this message?'),
+				reply('DNA', 'Captain', 'worker-1 has. worker-2 has not'),
+			],
+		},
+		mark: 'works',
+		finding:
+			'What someone has read is a fact, and others can ask for it. It says that a message was fetched, not that it was understood.',
+		gaps: [],
+	},
+	{
+		id: 'UC25',
+		title: 'Reach another machine',
+		goals: ['A7.3'],
+		goal: 'Talk to agents and people who work somewhere else.',
+		trigger: 'Work is spread over a laptop, a server and a second person.',
+		entry: 'None. cynapse names it as not built.',
+		inputs: 'Which channels are shared, and with whom.',
+		success:
+			'Everyone in a shared channel sees the same messages in the same order. Other channels stay where they are.',
+		extensions: [
+			'A machine is offline: it reads what it has, and its messages join later.',
+			'Someone loses access: they get nothing new.',
+			'A message is erased: it goes on every machine, or the machine that still has it is named.',
+		],
+		criteria: [
+			['R33', 'Two machines that have the same messages show them in the same order.'],
+			['R34', 'Who sends from another machine is proven, not claimed.'],
+		],
+		flow: {
+			title: 'A worker on a laptop and a reviewer on a server share a channel',
+			lanes: ['Worker', 'DNA', 'DNA elsewhere', 'Reviewer'],
+			steps: [
+				say('Worker', 'DNA', '"Please look at #9."'),
+				say('DNA', 'DNA elsewhere', 'the new datums of this channel', 'G6'),
+				say('Reviewer', 'DNA elsewhere', 'reads, and answers'),
+				say('DNA elsewhere', 'DNA', 'the answer', 'G6'),
+				reply('DNA', 'Worker', '"Looks right."'),
+			],
+		},
+		mark: 'missing',
+		finding:
+			'A store belongs to one machine. Two things help: identities never clash between stores, and a datum never changes, so there is little to disagree about. Order, access, proof of who sent it, and erasing everywhere all have to be designed.',
+		gaps: ['G6'],
 	},
 ]
 

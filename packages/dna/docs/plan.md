@@ -50,9 +50,10 @@ The owner decided on 2026-12-22 that serving cynapse comes first (D76). In order
 
 1. **Copying a store.** Built. cynapse has no way to back up its store either.
 2. **cynapse's goals, tried on DNA.** Done on 2026-12-22: 10 of 20 work, 6 are awkward, and 4 miss something. See
-   [the results](../../../.research/cynapse-on-dna/goals.md). Moving cynapse itself is a change to that repository, and is decided there.
+   [the results](../../../.research/cynapse-on-dna/goals.md). Five more were added the same day (D84). Moving cynapse itself is a change to that repository, and is decided there.
 3. **What is missing,** each with its spec first, in this order (D80): say what an erasure leaves readable (G1), capture only if something is
-   not there yet (G2), ask for what is left (G3), an inbox in the dashboard (G4), and check a store (G5).
+   not there yet (G2), ask for what is left (G3), an inbox in the dashboard (G4), and check a store (G5). Sharing a store
+   between machines (G6) needs a design of its own, and comes later.
 
 After that, memory for agents (U5): finding things, then a fair test against an agent that searches plain files, with facts that change and
 sources that disagree.

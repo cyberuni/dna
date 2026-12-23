@@ -61,6 +61,7 @@ export default defineConfig({
 						{ label: 'For runtimes', link: '/cynapse/runtimes/' },
 						{ label: 'For agents', link: '/cynapse/agents/' },
 						{ label: 'For people and tools', link: '/cynapse/people/' },
+						{ label: 'As a network', link: '/cynapse/network/' },
 						{ label: 'Findings', link: '/cynapse/findings/' },
 					],
 				},

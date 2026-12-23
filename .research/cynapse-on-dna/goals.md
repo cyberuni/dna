@@ -1,9 +1,10 @@
 # cynapse's goals, tried on DNA
 
-Tried on 2026-12-22 with DNA at [7ea2278](https://github.com/cyberuni/dna/commit/7ea2278), through the TypeScript client. The goals are the 20 rows of the use-case table in
+Tried on 2026-12-22 with DNA at [7ea2278](https://github.com/cyberuni/dna/commit/7ea2278), through the TypeScript client. The first 20 goals are the rows of the use-case table in
 cynapse's specification at `dab3666`. Run it again with `node .research/cynapse-on-dna/trial.mjs` after `cargo build` in `packages/dna`.
 
-**10 work, 6 work but are awkward, and 4 miss something.** The store was small, so this says nothing about speed.
+**13 work, 7 work but are awkward, and 5 miss something.** The last five rows were added the same day, after the owner said that cynapse is
+a network where agents and people communicate. Of the first 20, 10 work, 6 are awkward and 4 miss something. The store was small, so this says nothing about speed.
 
 The same goals are described as use cases, with diagrams and proposed screens, on the site under "cynapse on DNA".
 
@@ -31,6 +32,11 @@ The same goals are described as use cases, with diagrams and proposed screens, o
 | Consumer | Its own types | works | Any datum can be a type. Nothing checks a payload, and cynapse does not either (its M6) |
 | Consumer | Write a decision back to GitHub, once | **missing** | 8 at once would have written 8 comments (G2) |
 | Maintainer | Check the store, back it up | awkward | `dna copy` works. No request checks a store (G5) |
+| Human | Start a conversation | works | A runtime that waited heard of it |
+| Any | Join and leave a channel | works | Taking part is a fact that can be withdrawn. Who took part earlier can still be asked |
+| Human | Be told that someone waits | awkward | The change feed can drive a notifier. None was built. Finding what is for this person takes a reading each time (G3) |
+| Any | Know that a message was read | works | The mark of the reader is a fact that others can ask for |
+| Any | Reach another machine | **missing** | A store belongs to one machine (G6) |
 
 ## What is missing
 
@@ -50,6 +56,9 @@ datum, **without** those that something else is attached to, or only those after
 
 **G5. Check a store.** One request that says whether the file is whole.
 
+**G6. Share between machines.** Identities never clash between stores, and a datum never changes, which helps. The order of a shared channel, who has
+access, proof of who sent something, and erasing everywhere have to be designed.
+
 ## What DNA does that cynapse does not
 
 - Waiting for a reply in any thread (cynapse's M1), and a backup of a store in use (its M9).
@@ -61,3 +70,5 @@ datum, **without** those that something else is attached to, or only those after
 - The cost at size. Reading whole threads is cheap here, and is not with a million messages.
 - Whether cynapse should move to DNA. That is decided in its own repository.
 - Its library is called without waiting (`openStore` is synchronous). Every request to DNA waits for a service.
+
+How cynapse compares with email, AgentMail, MCP Agent Mail, Beads and Grok Bot is in [compared.md](compared.md).

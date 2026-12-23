@@ -12,7 +12,7 @@ cynapse is a communication network where agents and people communicate.
 These pages describe it in the form of an SDD specification, and then try it on DNA.
 
 :::note[What is from cynapse, and what is proposed here]
-The purpose is in the owner's words, from 2026-12-22. The terms, actors and 20 goals come from [cynapse's own specification](https://github.com/spikyuni/cynapse/blob/main/packages/cynapse/.agents/spec/spec.md), which is a draft. The extensions, the criteria and every screen were written for these pages. They are proposals. cynapse runs on a store of its own today, not on DNA.
+The purpose is in the owner's words, from 2026-12-22. The terms, the actors and the goals of UC1 to UC20 come from [cynapse's own specification](https://github.com/spikyuni/cynapse/blob/main/packages/cynapse/.agents/spec/spec.md), which is a draft. UC21 to UC25 were added because agents and people are both members of the network. The owner agreed to them. The extensions, the criteria and every screen were written for these pages. They are proposals. cynapse runs on a store of its own today, not on DNA.
 :::
 
 ## What
@@ -78,6 +78,8 @@ Today cynapse is a command line and a Node library, on one machine.
 
 - **A3.1** Browse what was said, and clean up.
 - **A3.2** Answer what waits for it.
+- **A3.3** Start a conversation.
+- **A3.4** Be told when someone waits.
 
 **A4. An observer** wants to know how a participant is getting on.
 
@@ -92,6 +94,12 @@ Today cynapse is a command line and a Node library, on one machine.
 
 - **A6.1** Know that the store is whole, and have a copy.
 
+**A7. Any participant,** whether agent, person or service.
+
+- **A7.1** Join a channel, and leave it.
+- **A7.2** Know that a message was read.
+- **A7.3** Reach participants on another machine.
+
 Two more never call cynapse, and are affected by it: the person who reads GitHub and should see results, not raw talk, and the next agent, who works from what was decided.
 
 ## Use cases
@@ -103,23 +111,13 @@ Each is described on its own page, with its flow, a screen, and what happened wh
 	<tbody>
 		{useCases.map((one, at) => (
 			<tr>
-				<td><a href={`/dna/cynapse/${at < 8 ? 'runtimes' : at < 14 ? 'agents' : 'people'}/`}>{one.id}. {one.title}</a></td>
+				<td><a href={`/dna/cynapse/${at < 8 ? 'runtimes' : at < 14 ? 'agents' : at < 20 ? 'people' : 'network'}/`}>{one.id}. {one.title}</a></td>
 				<td>{one.goals.join(', ')}</td>
 				<td>{MARKS[one.mark]}</td>
 			</tr>
 		))}
 	</tbody>
 </table>
-
-## What the 20 goals leave out
-
-In cynapse's list, a person browses, cleans up and answers. In a network of agents and people, a person also starts things. These are proposals, and were not tried:
-
-- **Start a conversation.** A person writes to an agent, or opens a channel about something, without waiting to be asked. The command line allows it. No goal names it, and the app only answers.
-- **Join and leave.** A participant is brought into a channel that exists, and can leave it. cynapse can add members, and cannot remove them.
-- **Be told.** A runtime wakes an agent. Nothing tells a person who is not looking that a question waits.
-- **Know that it arrived.** The sender sees whether the reader has read it. cynapse keeps this already, and no goal names it.
-- **Reach another machine.** Participants on two machines share a channel. cynapse names this as not built.
 
 ## Decision graph
 
@@ -135,4 +133,4 @@ On DNA, a message is not a row with many columns. It is a datum, and everything 
 
 ## Criteria
 
-They are listed with each use case, R1 to R28. They are proposals until they are accepted in cynapse's own specification.
+They are listed with each use case, R1 to R34. They are proposals until they are accepted in cynapse's own specification.

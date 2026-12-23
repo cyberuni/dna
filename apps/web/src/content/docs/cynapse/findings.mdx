@@ -8,9 +8,9 @@ import { useCases } from '../../../lib/cynapse'
 export const count = (mark) => useCases.filter((one) => one.mark === mark).length
 export const needs = (gap) => useCases.filter((one) => one.gaps.includes(gap)).map((one) => one.id).join(', ')
 
-**DNA's model fits cynapse. DNA itself is not ready to carry it yet.** Of the 20 use cases, {count('works')} work, {count('awkward')} work but are awkward, and {count('missing')} miss something. Everything cynapse has to remember could be kept as datums, with no change to the model. What is missing is five things that DNA cannot do yet.
+**DNA's model fits cynapse. DNA itself is not ready to carry it yet.** Of the 25 use cases, {count('works')} work, {count('awkward')} work but are awkward, and {count('missing')} miss something. Everything cynapse has to remember could be kept as datums, with no change to the model. What is missing is six things that DNA cannot do yet.
 
-Each use case was run against DNA by [a program you can run again](https://github.com/cyberuni/dna/blob/main/.research/cynapse-on-dna/trial.mjs). The store was small, so this says nothing about speed at size.
+Each use case was tried on DNA by [a program you can run again](https://github.com/cyberuni/dna/blob/main/.research/cynapse-on-dna/trial.mjs). The store was small, so this says nothing about speed at size.
 
 ## What each of them is
 
@@ -36,12 +36,15 @@ So DNA does not make a network by itself. It wakes nobody, and it works on one m
 | **G3** | Ask for what is left: not read, not dealt with, not answered | {needs('G3')} |
 | **G4** | An inbox in the dashboard, and a list of threads that holds only conversations | {needs('G4')} |
 | **G5** | Check whether a store is whole | {needs('G5')} |
+| **G6** | Share a store, or part of one, between machines | {needs('G6')} |
 
 **G2 matters most.** In the trial, 8 sessions claimed one thing at once and all 8 believed they held it. Every such race has one cause: look, find nothing, then capture, with nothing to hold the two together. DNA has one writer, so it can do both as one step.
 
 **G1 comes first all the same.** It is small, and today DNA answers "erased" while the words of the message can still be read. An answer like that must not stand.
 
-None of the five is only for cynapse. A story, a tracker or an agent's memory would use each of them.
+G6 is the largest by far, and is not next. It needs a design of its own, about order, access, proof of who sent something, and erasing everywhere.
+
+None of the six is only for cynapse. A story, a tracker or an agent's memory would use each of them.
 
 ## What cynapse would give up
 
@@ -56,15 +59,16 @@ These are not faults in DNA. They are costs of moving.
 ## What was not tried
 
 - The unread count of a busy reader in a store with millions of messages. Today it reads each channel whole, so it would be slow.
-- What a network needs beyond the 20 goals, such as [a person who starts a conversation](/dna/cynapse/#what-the-20-goals-leave-out).
+- A notifier (UC23). DNA can drive one, and none was built.
 - Several machines. Neither cynapse nor DNA shares a store between them.
 - The screens. They are drawings, and no agent or person has used them.
 
 ## What to do next
 
 1. Build G1 to G5 in DNA, in that order, each with its specification first.
-2. Run the 20 use cases again, this time also with a million messages.
-3. If all 20 work, put cynapse's own library on DNA behind the interface it has now, and run its own tests against both stores.
-4. Then decide whether to move. That decision belongs to cynapse, and is made in its repository.
+2. Run the use cases again, this time also with a million messages.
+3. If UC1 to UC24 work, put cynapse's own library on DNA behind the interface it has now, and run its own tests against both stores.
+4. Design G6 apart from this.
+5. Then decide whether to move. That decision belongs to cynapse, and is made in its repository.
 
 The screens do not have to wait for all of this. The thread, decision and type screens need nothing that DNA lacks. The inbox needs G3 first.

@@ -270,6 +270,42 @@ try {
 		await at_once(2, () => post(work, worker, 'Sent once.'))
 		return `the thread has ${(await messages(work)).length - before} more messages`
 	})
+
+	// The use cases that the owner added on 2026-12-22: cynapse is a network where agents and people communicate.
+
+	await goal('Human: start a conversation', async () => {
+		const { point } = await ask({ do: 'changes', after: 'now' })
+		const heard = ask({ do: 'changes', after: point, within: 5 })
+		const thread = await make('refunds', me, [{ connects: { subject: '#it', field: field.awaits }, content: 'worker' }])
+		await post(thread, me, 'Can you look at refunds?')
+		const { changes } = await heard
+		return `a person opened a channel and wrote. A waiting runtime heard ${changes.length > 0}`
+	})
+
+	await goal('Any: join and leave a channel', async () => {
+		const place = await fact(worker, field.status, 'member of refunds', me)
+		const { point } = await ask({ do: 'changes', after: 'now' })
+		await ask({ do: 'capture', by: worker, datums: [{ connects: { withdraws: place } }] })
+		const facts = async (more) =>
+			(await ask({ do: 'state', thing: worker, field: field.status, asked: { ...asked, ...more } })).state[0]?.facts ??
+			[]
+		return `members after leaving: ${(await facts({})).length}, and as of before: ${(await facts({ recorded_by: point })).length}`
+	})
+
+	await goal(
+		'Human: be told',
+		async () =>
+			'the change feed can drive a notifier. Whether a change is a question for this person takes a reading (G3)',
+	)
+
+	await goal('Any: know that it was read', async () => {
+		const said = await post(work, me, 'Please read this.')
+		await fact(worker, field['read to'], said, worker)
+		const { state } = await ask({ do: 'state', thing: worker, field: field['read to'], asked })
+		return `the reader's mark is a fact that the sender can ask for: ${state[0].facts.some((one) => one.content === said)}`
+	})
+
+	await goal('Any: reach another machine', async () => 'a store belongs to one machine, and no request shares it')
 } finally {
 	try {
 		process.kill(JSON.parse(readFileSync(`${store}.door`, 'utf8')).process)

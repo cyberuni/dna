@@ -7,14 +7,14 @@ import { isHeading, layout, SIZE, WIDTH, wrap } from './sequence'
 import { frame, pad, plain, runs } from './terminal'
 
 const page = (name: string) => readFileSync(new URL(`../content/docs/cynapse/${name}.mdx`, import.meta.url), 'utf8')
-const pages = ['runtimes', 'agents', 'people'].map(page).join('\n')
+const pages = ['runtimes', 'agents', 'people', 'network'].map(page).join('\n')
 
 describe('the use cases', () => {
-	it('are the 20 goals, each with the mark it got when it was tried', () => {
+	it('are the 25 goals, each with the mark it got when it was tried', () => {
 		const goals = readFileSync(new URL('../../../../.research/cynapse-on-dna/goals.md', import.meta.url), 'utf8')
 		const marks = [...goals.matchAll(/^\| [^|]+ \| [^|]+ \| \**(works|awkward|missing)\** \|/gm)].map((one) => one[1])
 		expect(useCases.map((one) => one.mark)).toEqual(marks)
-		expect(useCases.map((one) => one.id)).toEqual(Array.from({ length: 20 }, (_, at) => `UC${at + 1}`))
+		expect(useCases.map((one) => one.id)).toEqual(Array.from({ length: 25 }, (_, at) => `UC${at + 1}`))
 	})
 
 	it('are each on a page once, under their title', () => {

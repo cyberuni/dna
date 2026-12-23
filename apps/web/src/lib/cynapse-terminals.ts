@@ -188,6 +188,26 @@ export const terminals: Record<string, Shown> = {
 			'[[dim:Following. Nothing here is marked as read.]]',
 		],
 	},
+	members: {
+		caption: 'Who takes part now, and who did when something was said',
+		lines: [
+			'[[dim:$]] cynapse --as captain member add shop/reviewer --in github:acme/shop#7',
+			'[[good:joined]]  shop/reviewer   [[dim:can read all 12 messages from before]]',
+			'[[dim:$]] cynapse member list --in github:acme/shop#7',
+			'captain, worker-1, council',
+			'[[dim:$]] cynapse member list --in github:acme/shop#7 --as-of "#9"',
+			'captain, worker-1, council, shop/reviewer   [[dim:left at 11:40]]',
+		],
+	},
+	seen: {
+		caption: 'Read, dealt with and answered are three things',
+		lines: [
+			'[[dim:$]] cynapse --as captain entry show release-1.4#22 --seen',
+			'[[bold:captain]]  14:20  Stop the release.',
+			'  worker-1   [[good:read]] 14:20   [[good:dealt with]] 14:21',
+			'  worker-2   [[warn:not read]]    [[dim:last here 13:55]]',
+		],
+	},
 	check: {
 		caption: 'A check and a copy, from the command line',
 		lines: [

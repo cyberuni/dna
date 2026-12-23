@@ -443,6 +443,11 @@ fabric or network where agents and people communicates." It corrects the site, w
 half, and the uses that the 20 goals leave out, such as a person who starts a conversation. The order G1 to G5 stays, because
 none of the five depends on those uses.
 
+**D84. Five use cases of a network are added: start a conversation, join and leave, be told, know that it was read, and reach another machine.** Owner,
+on 2026-12-22: "Yes add more use cases." Agent: they are UC21 to UC25 on the site, and cynapse's own specification is not changed. The first
+four fit G1 to G5. The fifth is a new gap, G6, and is not next, because order, access, proof of the sender and erasing across
+machines have to be settled together.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

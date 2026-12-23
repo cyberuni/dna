@@ -61,7 +61,7 @@ The measurements are in `src/lib/performance.ts`, each with how it was made. Nev
 
 ## The cynapse pages
 
-`src/lib/cynapse.ts` holds the 20 use cases, `src/lib/cynapse-terminals.ts` the terminal screens, and `CynapseScreen.astro` the app
+`src/lib/cynapse.ts` holds the 25 use cases, `src/lib/cynapse-terminals.ts` the terminal screens, and `CynapseScreen.astro` the app
 screens. Every screen says "Proposed". A test compares the marks with `.research/cynapse-on-dna/goals.md`, so change both when the trial is
 run again.
 

@@ -9,6 +9,7 @@ pub mod check;
 pub mod cli;
 pub mod copy;
 pub mod datum;
+pub mod derive;
 pub mod follow;
 pub mod forget;
 pub mod memory;

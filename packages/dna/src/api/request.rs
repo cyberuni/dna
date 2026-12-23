@@ -81,6 +81,25 @@ pub enum Request {
         #[serde(default)]
         asked: Asked,
     },
+    /// Whether kept answers still stand.
+    Fresh {
+        answers: Vec<String>,
+        #[serde(default)]
+        asked: Asked,
+    },
+    /// The kept answers that something was derived into, or all of them.
+    Derived {
+        /// What changed, such as the datums of a change. Without it, every kept answer is looked at.
+        from: Option<Vec<String>>,
+        /// `"fresh"`, `"stale"` and `"unknown"`, or some of them. Without it, all.
+        #[serde(default)]
+        states: Vec<AskedState>,
+        /// Go on after this one, the `next` of the part before.
+        after: Option<String>,
+        most: Option<NonZeroUsize>,
+        #[serde(default)]
+        asked: Asked,
+    },
     /// The newest changes first, or those before a point.
     Recent {
         before: Option<String>,
@@ -109,6 +128,14 @@ impl Request {
             SetUp(_) | Capture(_) | Post(_) | Edit(_) | Erase(_) | Drop(_) | Copy(_)
         )
     }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AskedState {
+    Fresh,
+    Stale,
+    Unknown,
 }
 
 #[derive(Clone, Debug, Deserialize)]

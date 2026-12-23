@@ -110,6 +110,9 @@ things, one person who recorded everything, and one field used by 1.3 million fa
 - **A question with `without` looks at each member until enough are left.** What is unread at the end of a set of 1 million takes 3 ms, and
   the same set with every member left out took 26 s, on one of the four connections that answer questions. A part that ends early and says
   that there is more would bound it, and needs a change to ask#R294.
+- **Whether a kept answer still stands** (derive#R828), with 10 things of 100 facts as its sources, took 12 to 13 ms at the median and 15 to 20 ms at p99, after
+  reading ahead. Straight from the disk, 99 of 100 took up to 89 ms. What a thing with 100 facts reaches took 35 ms, and what the most popular thing reaches 0.6 to 1.5 s, because each fact it could have ended is looked at. Going through all 300 such answers took 1.2 s, so a part of 1,000 can take some seconds. The moments of one question share what they read from the store,
+  because a datum and what connects it are the same at each. Without that, it took 4.6 s.
 - **A walk through a very popular thing is slow,** because every datum it connects is looked at before the nearest can be told.
 - **A question runs inside one view of the store,** as the service does it. Without that, SQLite takes and gives back its locks for each datum, and three
   steps took about 4 times as long.
@@ -126,7 +129,8 @@ things, one person who recorded everything, and one field used by 1.3 million fa
 
 - The criteria of asking and capturing are tested by name against the in-memory adapter. Random histories then compare every answer of both adapters.
 - Random networks and random questions are answered by SQLite's indexes and by the in-memory adapter, which scans. Both must agree.
-- Uses U1 to U3 each have a test that reads as the use does. U5 is covered by the criteria of asking. U4 waits for staleness.
+- Uses U1 to U4 each have a test that reads as the use does. U5 is covered by the criteria of asking.
+- The same random histories check staleness: whatever a change made stale is found by asking what the change reached, and an earlier point gives the report that was given then.
 - Crash tests stop the process during a capture, and then check that each is held whole or not at all. They do not test a loss of power.
 - **Nothing has run on macOS or Windows yet** (Q40). The program is written for them, and only Linux is tested.
 - **A deleted `-wal` file is not noticed** (Q41). It holds the newest captures until SQLite folds them into the store.

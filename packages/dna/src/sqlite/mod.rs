@@ -45,6 +45,10 @@ create table mark (mark text not null, first integer not null default 1000);
 create table copying (token text primary key, place text not null, device integer, record integer, finished integer not null default 0) without rowid;
 ";
 
+/// Holds only the few datums that connect something in the role `derived from`, number 100 of the vocabulary. SQLite
+/// keeps it up by itself, also for an older DNA that does not know it, so it needs no later form.
+const DERIVATIONS: &str = "create index if not exists derivation on attached (datum) where role = 100";
+
 /// `attached.field` is the field that the pointing datum names, so one field of a thing with many facts is found at
 /// once. A datum that names several is looked at itself.
 const NO_FIELD: i64 = 0;
@@ -186,6 +190,7 @@ impl Sqlite {
                 )?;
             }
         }
+        file.execute_batch(DERIVATIONS)?;
         let store = Sqlite {
             file,
             path: path.to_owned(),
@@ -695,6 +700,16 @@ impl Network for Sqlite {
         found.sort_unstable();
         found.dedup();
         way.part(found, after, most, Id::cmp)
+    }
+
+    fn derivations(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
+        // The role is written out, because SQLite uses such an index only when it can tell that it fits.
+        let mut find = self.file.prepare_cached(
+            "select distinct datum from attached where role = 100 and datum > ? order by datum limit ?",
+        )?;
+        let after = after.map_or(-1, |id| id.0 as i64);
+        let found = find.query_map([after, i64::try_from(most).unwrap_or(i64::MAX)], |row| number(row, 0))?;
+        Ok(found.collect::<Result<_, _>>()?)
     }
 
     fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal> {

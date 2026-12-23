@@ -16,22 +16,36 @@ pub struct Reader<'n, N: Network + ?Sized> {
     pub(super) cut: Id,
     pub(super) schema: Schema,
     pub(super) scopes: Vec<Option<Id>>,
+    settings: Settings,
+    /// Captures that count as recorded, though they came after the cut.
+    also: Vec<Id>,
     pub(super) only: Only,
     counts: Option<HashSet<Id>>,
     world_time: Option<WorldTime>,
     present: i64,
-    datums: Seen<Id, Option<Rc<Datum>>>,
-    recordings: Seen<Id, Option<Recording>>,
+    /// These five are the same at every moment of one question, so readers of other moments share them.
+    datums: Rc<Seen<Id, Option<Rc<Datum>>>>,
+    recordings: Rc<Seen<Id, Option<Recording>>>,
+    roles: Rc<Seen<Id, Vec<Id>>>,
+    attached: Rc<Seen<(Id, Id), Vec<Id>>>,
+    facts: Rc<Seen<(Id, Id, Id), Vec<Id>>>,
     corrected: Seen<Id, bool>,
     taken: Seen<Id, Rc<Taken>>,
-    roles: Seen<Id, Vec<Id>>,
     lines: Seen<Id, Option<Rc<HashMap<Id, i64>>>>,
     pub(super) current: Seen<(Id, Id, Option<Id>), Rc<HashSet<Id>>>,
 }
 
+/// A place in what was recorded, with the time that is the present there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Moment {
+    /// The last recording that is part of it.
+    pub cut: Id,
+    pub present: i64,
+}
+
 /// What a datum says of its own place, with what it takes over from the datum it replaced.
 #[derive(Debug, Default)]
-pub(super) struct Taken {
+pub(crate) struct Taken {
     pub scopes: Vec<Id>,
     pub starts: Option<Id>,
     pub ends: Option<Id>,
@@ -44,7 +58,7 @@ pub(super) struct Taken {
 
 /// Where a datum stands on the timeline of a scope.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Span {
+pub(crate) struct Span {
     pub starts: i64,
     pub ends: Option<i64>,
 }
@@ -82,15 +96,19 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             cut,
             schema,
             scopes: settings.scopes.clone(),
+            settings: settings.clone(),
+            also: vec![],
             only: Only::default(),
             counts,
             world_time: settings.world_time,
             present,
-            datums: Seen::default(),
-            recordings: Seen::default(),
+            datums: Rc::default(),
+            recordings: Rc::default(),
             corrected: Seen::default(),
             taken: Seen::default(),
-            roles: Seen::default(),
+            roles: Rc::default(),
+            attached: Rc::default(),
+            facts: Rc::default(),
             lines: Seen::default(),
             current: Seen::default(),
         };
@@ -103,11 +121,84 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(reader)
     }
 
+    /// The same question, with the network as it was at another moment. `also` names later captures that count as well.
+    /// The schema is that of the moment, or this one when the instance was set up later.
+    pub fn at_moment(&self, moment: Moment, also: &[Id], world_time: Option<Id>) -> Result<Self, Refusal> {
+        let instance = self.settings.instance.ok_or(Refusal::NoInstance)?;
+        let schema = match Schema::read(self.network, instance, moment.cut) {
+            Err(Refusal::NotYetAnInstance(_)) => self.schema.clone(),
+            schema => schema?,
+        };
+        let counts = match &self.settings.voices {
+            Voices::Schema => Some(schema.voices.clone()),
+            _ => self.counts.clone(),
+        };
+        Ok(Reader {
+            network: self.network,
+            cut: moment.cut,
+            schema,
+            scopes: self.scopes.clone(),
+            settings: self.settings.clone(),
+            also: also.to_vec(),
+            only: Only::default(),
+            counts,
+            world_time: world_time.map(WorldTime::Point),
+            present: moment.present,
+            datums: self.datums.clone(),
+            recordings: self.recordings.clone(),
+            corrected: Seen::default(),
+            taken: Seen::default(),
+            roles: self.roles.clone(),
+            attached: self.attached.clone(),
+            facts: self.facts.clone(),
+            lines: Seen::default(),
+            current: Seen::default(),
+        })
+    }
+
+    /// The moment this question is recorded by. Its present is the time of that moment, or now.
+    pub fn moment(&self) -> Result<Moment, Refusal> {
+        let present = match self.settings.recorded_by {
+            None => self.present,
+            Some(RecordedBy::Time(at)) => at,
+            Some(RecordedBy::Datum(id)) => self.recording(id)?.map_or(self.present, |recording| recording.at),
+        };
+        Ok(Moment { cut: self.cut, present })
+    }
+
+    /// The last recording that this question takes in.
+    pub fn moment_cut(&self) -> Id {
+        self.cut
+    }
+
+    pub fn scopes(&self) -> &[Option<Id>] {
+        &self.scopes
+    }
+
+    /// Recorded by the chosen point.
+    fn is_recorded(&self, id: Id) -> Result<bool, Refusal> {
+        Ok(id <= self.cut
+            || (!self.also.is_empty()
+                && self
+                    .recording(id)?
+                    .is_some_and(|recording| self.also.contains(&recording.id))))
+    }
+
+    /// Whether its author is among the voices, whenever it was recorded.
+    pub fn heeds(&self, id: Id) -> Result<bool, Refusal> {
+        let Some(counts) = self.counts.as_ref().filter(|_| !id.is_vocabulary()) else {
+            return Ok(true);
+        };
+        Ok(self
+            .recording(id)?
+            .is_some_and(|recording| counts.contains(&recording.by)))
+    }
+
     /// A datum the question names. The question is refused when the store did not hold it at the chosen point.
     pub fn named(&self, id: Id) -> Result<Rc<Datum>, Refusal> {
         match self.datum(id)? {
             Some(datum) if datum.is_dropped() => Err(Refusal::Dropped(id)),
-            Some(datum) if id.is_vocabulary() || id <= self.cut => Ok(datum),
+            Some(datum) if id.is_vocabulary() || self.is_recorded(id)? => Ok(datum),
             _ => Err(Refusal::NotHeld(id)),
         }
     }
@@ -122,7 +213,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     }
 
     /// A datum that another one connects, so the store must hold it.
-    pub(super) fn held(&self, id: Id) -> Result<Rc<Datum>, Refusal> {
+    pub(crate) fn held(&self, id: Id) -> Result<Rc<Datum>, Refusal> {
         self.datum(id)?
             .ok_or_else(|| Refusal::Trouble(format!("datum {} is connected, and missing", id.0)))
     }
@@ -141,23 +232,15 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     }
 
     /// Recorded by the chosen point, by an author among the chosen voices. The starting vocabulary always counts.
-    pub(super) fn counted(&self, id: Id) -> Result<bool, Refusal> {
+    pub(crate) fn counted(&self, id: Id) -> Result<bool, Refusal> {
         if id.is_vocabulary() {
             return Ok(true);
         }
-        if id > self.cut {
-            return Ok(false);
-        }
-        let Some(counts) = &self.counts else {
-            return Ok(true);
-        };
-        Ok(self
-            .recording(id)?
-            .is_some_and(|recording| counts.contains(&recording.by)))
+        Ok(self.is_recorded(id)? && self.heeds(id)?)
     }
 
     /// Everything that corrects a datum, whoever wrote it. A replacement also corrects what the replaced one corrected.
-    pub(super) fn correctors(&self, id: Id) -> Result<Vec<Id>, Refusal> {
+    pub(crate) fn correctors(&self, id: Id) -> Result<Vec<Id>, Refusal> {
         correctors(|to, role| self.attached(to, role), id)
     }
 
@@ -189,11 +272,11 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(corrected)
     }
 
-    pub(super) fn stands(&self, id: Id) -> Result<bool, Refusal> {
+    pub(crate) fn stands(&self, id: Id) -> Result<bool, Refusal> {
         Ok(self.counted(id)? && !self.is_corrected(id)?)
     }
 
-    pub(super) fn taken(&self, id: Id) -> Result<Rc<Taken>, Refusal> {
+    pub(crate) fn taken(&self, id: Id) -> Result<Rc<Taken>, Refusal> {
         if let Some(taken) = self.taken.borrow().get(&id) {
             return Ok(taken.clone());
         }
@@ -239,7 +322,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(self.taken(id)?.scopes.clone())
     }
 
-    pub(super) fn in_scope(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+    pub(crate) fn in_scope(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
         if id.is_vocabulary() {
             return Ok(true);
         }
@@ -311,7 +394,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     }
 
     /// The chosen world time, as a place on the timeline of a scope.
-    pub(super) fn at(&self, scope: Option<Id>) -> Result<i64, Refusal> {
+    pub(crate) fn at(&self, scope: Option<Id>) -> Result<i64, Refusal> {
         let line = self.line(scope)?;
         match (self.world_time, line) {
             (None, None) => Ok(self.present),
@@ -326,7 +409,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     }
 
     /// Where a datum starts and ends, or `None` when one of the two is not on the timeline.
-    pub(super) fn span(&self, id: Id, scope: Option<Id>) -> Result<Option<Span>, Refusal> {
+    pub(crate) fn span(&self, id: Id, scope: Option<Id>) -> Result<Option<Span>, Refusal> {
         let taken = self.taken(id)?;
         let starts = match taken.starts {
             None => Some(i64::MIN),
@@ -365,11 +448,19 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(None)
     }
 
-    pub(super) fn attached(&self, to: Id, role: Id) -> Result<Vec<Id>, Refusal> {
+    pub(crate) fn attached(&self, to: Id, role: Id) -> Result<Vec<Id>, Refusal> {
         if role != v::RECORDED && !self.has_role(to, role)? {
             return Ok(vec![]);
         }
-        attached(self.network, to, role)
+        if let Some(found) = self.attached.borrow().get(&(to, role)) {
+            return Ok(found.clone());
+        }
+        let found = attached(self.network, to, role)?;
+        // What very much is attached to is not worth the memory.
+        if found.len() <= 1000 {
+            self.attached.borrow_mut().insert((to, role), found.clone());
+        }
+        Ok(found)
     }
 
     /// Whether some datum connects this one in this role. Asked of each datum many times, and mostly it is not.
@@ -385,6 +476,9 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
 
     /// The facts of one field that connect a datum in a role, such as its subject or its value.
     pub(super) fn facts(&self, to: Id, role: Id, field: Id) -> Result<Vec<Id>, Refusal> {
+        if let Some(found) = self.facts.borrow().get(&(to, role, field)) {
+            return Ok(found.clone());
+        }
         let mut found = vec![];
         if self.has_role(to, role)? {
             for id in self.network.together(&[(Some(role), to), (Some(v::FIELD), field)])? {
@@ -393,11 +487,12 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
                 }
             }
         }
+        self.facts.borrow_mut().insert((to, role, field), found.clone());
         Ok(found)
     }
 
     /// Counted, not corrected, in the scope, and holding at the chosen world time.
-    pub(super) fn holds(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+    pub(crate) fn holds(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
         Ok(self.counted(id)?
             && !self.is_corrected(id)?
             && self.is_about(id, scope)?
@@ -405,11 +500,11 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     }
 
     /// A correction counts whatever scope it is in (K18).
-    pub(super) fn is_about(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+    pub(crate) fn is_about(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
         Ok(self.in_scope(id, scope)? || (self.held(id)?.is_correction() && !self.held(id)?.is_fact()))
     }
 
-    pub(super) fn holds_in_time(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+    pub(crate) fn holds_in_time(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
         let datum = self.held(id)?;
         let at = self.at(scope)?;
         let Some(span) = self.span(id, scope)? else {

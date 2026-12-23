@@ -129,19 +129,19 @@ async function note(handle) {
 	console.log('Noted.')
 }
 
-/** A note is stale when a fact that it rests on does not hold any more. */
+/** DNA knows what each note rests on, so it says which ones are stale, and what each rested on. */
 async function stale() {
-	const { answers } = await ask({ do: 'connecting', connects: [{ to: fields.note, role: 'field' }], asked })
-	let count = 0
-	for (const one of answers[0].datums) {
-		const { facts, names } = await stateOf(one.connects.subject[0])
-		const holds = new Set([...facts.values()].flat().map((fact) => fact.id))
-		const gone = one.connects['derived from'].filter((id) => !holds.has(id))
-		if (!gone.length) continue
-		count++
-		const was = (await ask({ do: 'get', ids: gone })).datums.map((fact) => `it said “${fact.content}”`)
-		console.log(`“${one.content}” about “${names[one.connects.subject[0]]}”: ${was.join(', ')}`)
-	}
+	let [count, after] = [0, null]
+	do {
+		const part = await ask({ do: 'derived', states: ['stale'], after, asked })
+		for (const one of part.answers) {
+			const gone = (await ask({ do: 'get', ids: one.because.map((reason) => reason.source) })).datums
+			const was = gone.map((fact) => `it said “${fact.content}”`)
+			console.log(`“${one.content}” about “${part.names[one.connects.subject[0]]}”: ${was.join(', ')}`)
+		}
+		count += part.answers.length
+		after = part.next
+	} while (after)
 	console.log(count === 1 ? '1 note is stale.' : `${count} notes are stale.`)
 }
 

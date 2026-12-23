@@ -14,13 +14,14 @@ use crate::{
     capture::{instances, Capture, Edit, Meaning, NewDatum, NewInstance, Question, Ref, Start, Unless, Who, Written},
     copy::{self, elsewhere},
     datum::{vocabulary as v, Id, Link, Recording},
+    derive::{Judge, State, Wanted},
     follow::BEGINNING,
     forget::{self, Erasure},
     store::Store,
 };
 use names::Names;
 use part::{After, Part};
-use request::{Asked, AskedCopy, AskedPart, AskedUnless, AskedWithout, OneOrMany};
+use request::{Asked, AskedCopy, AskedPart, AskedState, AskedUnless, AskedWithout, OneOrMany};
 use serde_json::{json, Map, Value};
 use std::num::NonZeroUsize;
 
@@ -512,6 +513,47 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             used = Some(reader);
             told
         }
+        Request::Fresh { answers, asked } => {
+            let reader = Reader::new(store, &to_untimed(&names, asked, now)?)?;
+            let mut judge = Judge::new(&reader)?;
+            let mut shown = vec![];
+            for answer in answers {
+                let report = judge.report(names.id(answer)?)?;
+                shown.push(shape::report(&names, &reader, &report)?);
+            }
+            used = Some(reader);
+            json!({ "answers": shown })
+        }
+        Request::Derived {
+            from,
+            states,
+            after,
+            most,
+            asked,
+        } => {
+            let reader = Reader::new(store, &to_untimed(&names, asked, now)?)?;
+            let from = from.as_ref().map(|from| from.iter().map(|id| names.id(id)).collect());
+            let state = |state: &AskedState| match state {
+                AskedState::Fresh => State::Fresh,
+                AskedState::Stale => State::Stale,
+                AskedState::Unknown => State::Unknown,
+            };
+            let derived = Judge::new(&reader)?.derived(&Wanted {
+                from: from.transpose()?,
+                states: states.iter().map(state).collect(),
+                after: after.as_deref().map(|after| names.id(after)).transpose()?,
+                most: most.map_or(MOST_RECENT, NonZeroUsize::get),
+            })?;
+            let mut shown = vec![];
+            for report in &derived.reports {
+                shown.push(shape::report(&names, &reader, report)?);
+            }
+            used = Some(reader);
+            let next = derived.next.map(|id| names.text(id));
+            json!({
+                "answers": shown, "more": next.is_some(), "next": next, "history_dropped": derived.history_dropped,
+            })
+        }
         _ => return Err(Failure::new("needs-writing", "this request changes the store")),
     };
     names.with_names(told, used.as_ref())
@@ -745,6 +787,15 @@ fn to_settings(names: &Names<'_>, asked: &Asked, now: i64) -> Result<Settings, F
         voices,
         now,
     })
+}
+
+/// The settings of a question about kept answers. Each source is read as of its own point in the world (R826).
+fn to_untimed(names: &Names<'_>, asked: &Asked, now: i64) -> Result<Settings, Failure> {
+    if asked.at.is_some() {
+        let why = "kept answers are judged each for its own time, so `at` cannot be given";
+        return Err(Failure::new("no-world-time", why));
+    }
+    to_settings(names, asked, now)
 }
 
 /// Reads the names of datums as an instance does, for answers that give datums as they were captured.

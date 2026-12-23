@@ -6,6 +6,7 @@ use crate::{
     capture::{CaptureRefusal, Ref},
     copy::CopyRefusal,
     datum::Id,
+    derive::FreshRefusal,
     forget::{DropRefusal, EraseRefusal},
 };
 use serde::Serialize;
@@ -159,6 +160,19 @@ impl From<CaptureRefusal> for Failure {
                 Failure::question("about-the-past", question, "asks about an earlier moment")
             }
             CaptureRefusal::Asking(refusal) => refusal.into(),
+        }
+    }
+}
+
+impl From<FreshRefusal> for Failure {
+    fn from(refusal: FreshRefusal) -> Self {
+        match refusal {
+            FreshRefusal::NotDerived(id) => Failure::about(
+                "not-derived",
+                "{} names nothing that it was derived from, so nothing can make it stale",
+                &[id],
+            ),
+            FreshRefusal::Asking(refusal) => refusal.into(),
         }
     }
 }

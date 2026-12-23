@@ -174,6 +174,15 @@ impl Network for Memory {
         Ok(found)
     }
 
+    fn derivations(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
+        let later = self
+            .datums
+            .iter()
+            .filter(|(id, _)| after.is_none_or(|after| **id > after));
+        let derived = later.filter(|(_, datum)| datum.one(v::DERIVED_FROM).is_some());
+        Ok(derived.map(|(id, _)| *id).take(most).collect())
+    }
+
     /// A recording comes right after the datums it records.
     fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal> {
         let mut newest: BTreeMap<Id, Id> = BTreeMap::new();

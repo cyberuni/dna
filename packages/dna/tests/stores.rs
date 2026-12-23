@@ -4,6 +4,7 @@ use dna::{
     ask::*,
     capture::*,
     datum::{vocabulary as v, *},
+    derive::{Judge, Report, State, Wanted},
     follow::{Kind, BEGINNING},
     forget::*,
     memory::Memory,
@@ -71,7 +72,28 @@ enum Step {
         by: usize,
         what: usize,
     },
+    /// Stands for what holds for a thing, or for a part of it.
+    Read {
+        by: usize,
+        thing: usize,
+        part: Option<usize>,
+        start: Option<usize>,
+        scope: bool,
+        seen: Option<usize>,
+    },
+    /// Something worked out from others. It can be a fact itself.
+    Derive {
+        by: usize,
+        from: Vec<usize>,
+        about: Option<(usize, usize)>,
+        scope: bool,
+        seen: Option<usize>,
+    },
     Drop,
+}
+
+fn any_one() -> std::ops::Range<usize> {
+    0..1000
 }
 
 fn step() -> impl Strategy<Value = Step> {
@@ -90,6 +112,10 @@ fn step() -> impl Strategy<Value = Step> {
         1 => (0..3usize, (0..4usize, 0..4usize), (0..4usize, 0..4usize))
             .prop_map(|(by, things, fields)| Step::Several { by, things, fields }),
         1 => (0..3usize, n).prop_map(|(by, what)| Step::Erase { by, what }),
+        3 => (0..3usize, 0..4usize, prop::option::of(0..8usize), prop::option::of(0..8usize), any::<bool>(), prop::option::of(any_one()))
+            .prop_map(|(by, thing, part, start, scope, seen)| Step::Read { by, thing, part, start, scope, seen }),
+        8 => (0..3usize, prop::collection::vec(any_one(), 1..4), prop::option::of((0..4usize, 0..4usize)), any::<bool>(), prop::option::of(any_one()))
+            .prop_map(|(by, from, about, scope, seen)| Step::Derive { by, from, about, scope, seen }),
         4 => Just(Step::Drop),
     ]
 }
@@ -269,7 +295,88 @@ fn act(step: &Step, cast: &Cast, store: &Memory, facts: &[Id], all: &[Id]) -> Ac
                 instance: None,
             })
         }),
+        Step::Read {
+            by,
+            thing,
+            part,
+            start,
+            scope,
+            seen,
+        } => {
+            let parts = [&cast.fields[..], &[v::BECAUSE, v::SET, v::SUBJECT, v::VALUE]].concat();
+            let mut reading = NewDatum::new().link(v::OF, cast.things[*thing]);
+            if let Some(part) = part {
+                reading = reading.link(v::PART, parts[*part]);
+            }
+            if let Some(start) = start.filter(|start| *start < cast.days.len()) {
+                reading = reading.link(v::STARTS_AT, cast.days[start]);
+            }
+            capture(*by, placed(reading, *scope, *seen, cast, store))
+        }
+        Step::Derive {
+            by,
+            from,
+            about,
+            scope,
+            seen,
+        } => {
+            let mut answer = match about {
+                Some((thing, field)) => NewDatum::fact(cast.things[*thing], cast.fields[*field]),
+                None => NewDatum::new(),
+            };
+            answer.content = Some(Content::Whole(5));
+            let sources = [&cast.things[..], all].concat();
+            for from in from {
+                answer = answer.link(v::DERIVED_FROM, sources[from % sources.len()]);
+            }
+            capture(*by, placed(answer, *scope, *seen, cast, store))
+        }
         Step::Drop => Act::Drop,
+    }
+}
+
+fn placed(mut datum: NewDatum, scope: bool, seen: Option<usize>, cast: &Cast, store: &Memory) -> NewDatum {
+    if scope {
+        datum = datum.link(v::CLAIMED_IN, cast.story);
+    }
+    let points = store.changes(BEGINNING, 9999).unwrap();
+    match seen.map(|seen| points[seen % points.len()].point()) {
+        Some(point) => datum.link(v::SEEN_AT, point),
+        None => datum,
+    }
+}
+
+/// Every kept answer, or those that some datums reach, with whether it stands.
+fn kept(store: &dyn Store, cast: &Cast, from: Option<&[Id]>, voices: Voices, by: Option<Id>) -> Vec<Report> {
+    let mut settings = Settings::of(cast.instance, NOW);
+    settings.scopes = vec![None, Some(cast.story)];
+    (settings.voices, settings.recorded_by) = (voices, by.map(RecordedBy::Datum));
+    let reader = Reader::new(store, &settings).unwrap();
+    let wanted = Wanted {
+        from: from.map(<[Id]>::to_vec),
+        states: vec![],
+        after: None,
+        most: 9999,
+    };
+    let found = Judge::new(&reader).unwrap().derived(&wanted).unwrap();
+    assert_eq!(found.next, None);
+    found.reports
+}
+
+/// Whatever a change made stale is found by asking what its datums reach (derive#R830).
+fn reaches(store: &dyn Store, cast: &Cast, before: &[Report], after: &[Report], change: &[Id]) {
+    let found = kept(store, cast, Some(change), Voices::Schema, None);
+    for report in after.iter().filter(|report| report.state == State::Stale) {
+        let was = before.iter().find(|before| before.answer == report.answer);
+        if was.is_some_and(|was| was.state != State::Stale) {
+            assert!(
+                found.contains(report),
+                "{change:?} made {report:?} stale, and only reached {found:?}"
+            );
+        }
+    }
+    for report in &found {
+        assert!(after.contains(report));
     }
 }
 
@@ -483,7 +590,15 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
     let cast = set_up(&mut memory);
     set_up(&mut file);
     let (mut facts, mut all, mut points) = (vec![], vec![], vec![]);
+    let mut stood: Vec<(Id, Vec<Report>)> = vec![];
+    let schema = |store: &Memory| {
+        let reader = Reader::new(store, &Settings::of(cast.instance, NOW)).unwrap();
+        reader.schema().clone()
+    };
     for (at, step) in steps.iter().enumerate() {
+        let before = kept(&memory, &cast, None, Voices::Schema, None);
+        let schema_before = schema(&memory);
+        let point = memory.last().unwrap().unwrap().id;
         match act(step, &cast, &memory, &facts, &all) {
             Act::Capture(capture) => {
                 let written = memory.capture(&capture, NOW);
@@ -515,9 +630,42 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
             }
             Act::Nothing => {}
         }
+        let after = kept(&memory, &cast, None, Voices::Schema, None);
+        let change: Vec<Id> = match memory.changes(point, 9999).unwrap().as_slice() {
+            [] => vec![],
+            changes => (point.0 + 1..=changes[changes.len() - 1].point().0).map(Id).collect(),
+        };
+        // A change of the schema is the exception, also by a correction of what it says.
+        if schema(&memory) == schema_before {
+            reaches(&memory, &cast, &before, &after, &change);
+        }
+        if matches!(step, Step::Erase { .. } | Step::Drop) {
+            stood.clear();
+        }
+        stood.push((memory.last().unwrap().unwrap().id, after));
         if at % 8 == 0 {
             points.push(memory.last().unwrap().unwrap().id);
         }
+    }
+    for (point, stood) in &stood {
+        let again = kept(&memory, &cast, None, Voices::Schema, Some(*point));
+        prop_assert_eq!(&again, stood, "derive#R823");
+    }
+    // Asked one by one, each is the same (derive#R833).
+    let mut settings = Settings::of(cast.instance, NOW);
+    settings.scopes = vec![None, Some(cast.story)];
+    let reader = Reader::new(&memory, &settings).unwrap();
+    for report in kept(&memory, &cast, None, Voices::Schema, None) {
+        let alone = Judge::new(&reader).unwrap().report(report.answer).unwrap();
+        prop_assert_eq!(alone, report);
+    }
+    for voices in [Voices::Schema, Voices::Every, Voices::Only(vec![cast.people[1]])] {
+        for point in points.iter().copied().map(Some).chain([None]) {
+            let told = kept(&memory, &cast, None, voices.clone(), point);
+            prop_assert_eq!(kept(&file, &cast, None, voices.clone(), point), told);
+        }
+        let told = kept(&memory, &cast, Some(&all), voices.clone(), None);
+        prop_assert_eq!(kept(&file, &cast, Some(&all), voices, None), told);
     }
     let told = answers(&memory, &cast, &points);
     if std::env::var("SHOW").is_ok() {
@@ -530,6 +678,10 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
                 .filter(|change| change.kind == kind)
                 .count()
         };
+        let reports = kept(&memory, &cast, None, Voices::Schema, None);
+        for state in [State::Fresh, State::Unknown, State::Stale] {
+            eprint!("{state:?}={} ", reports.iter().filter(|one| one.state == state).count());
+        }
         eprintln!(
             "SHOW erased={} dropped={} said_dropped={} doubt={} unplaced={} corrected={}",
             gone(Kind::Erased),
@@ -568,20 +720,40 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
     Ok(())
 }
 
-/// Set `HISTORIES` for a longer run.
+/// For each of the four tests below, which run at the same time. Set `HISTORIES` for a longer run.
 fn cases() -> u32 {
     std::env::var("HISTORIES")
         .ok()
         .and_then(|cases| cases.parse().ok())
-        .unwrap_or(48)
+        .unwrap_or(12)
+}
+
+fn history() -> impl Strategy<Value = Vec<Step>> {
+    prop::collection::vec(step(), 1..40)
+}
+
+fn alike(steps: &[Step]) -> Result<(), TestCaseError> {
+    let folder = tempfile::tempdir().unwrap();
+    both(steps, &folder.path().join("dna.db"))
 }
 
 proptest! {
     #![proptest_config(ProptestConfig { cases: cases(), ..Default::default() })]
     #[test]
-    fn both_stores_give_every_answer_alike(steps in prop::collection::vec(step(), 1..40)) {
-        let folder = tempfile::tempdir().unwrap();
-        both(&steps, &folder.path().join("dna.db"))?;
+    fn both_stores_give_every_answer_alike_1(steps in history()) {
+        alike(&steps)?;
+    }
+    #[test]
+    fn both_stores_give_every_answer_alike_2(steps in history()) {
+        alike(&steps)?;
+    }
+    #[test]
+    fn both_stores_give_every_answer_alike_3(steps in history()) {
+        alike(&steps)?;
+    }
+    #[test]
+    fn both_stores_give_every_answer_alike_4(steps in history()) {
+        alike(&steps)?;
     }
 }
 

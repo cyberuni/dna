@@ -956,3 +956,82 @@ fn a_post_says_who_it_waits_for() {
     let nobody = post("Well?", json!({ "awaits": ["nobody"] }));
     assert!(ask(store, nobody).is_err());
 }
+
+/// U4: a source changes, and DNA names what was derived from it.
+#[test]
+fn what_went_stale_is_named_with_the_reason() {
+    let store = &mut Memory::default();
+    let me = ok(
+        store,
+        json!({ "do": "set-up", "name": "work", "by": "me", "voices": ["me"] }),
+    )["by"]
+        .clone();
+    let asked = json!({ "instance": "work" });
+    let made = ok(
+        store,
+        json!({ "do": "capture", "by": me, "datums": [
+            { "key": "says", "content": "statement" },
+            { "key": "r7", "content": "R7" },
+            { "key": "r8", "content": "R8" },
+            { "key": "seven", "content": "It adds.", "connects": { "subject": "#r7", "field": "#says" } },
+            { "key": "eight", "content": "It stops.", "connects": { "subject": "#r8", "field": "#says" } },
+        ]}),
+    );
+    let key = |key: &str| made["keys"][key].clone();
+    let made = ok(
+        store,
+        json!({ "do": "capture", "by": me, "datums": [
+            { "key": "read", "connects": { "of": key("r7"), "part": key("says") } },
+            { "key": "test", "content": "test of R7", "connects": { "derived from": "#read" } },
+            { "key": "other", "content": "test of R8", "connects": { "derived from": [key("eight")] } },
+        ]}),
+    );
+    let kept = |key: &str| made["keys"][key].clone();
+    let both = json!({ "do": "fresh", "answers": [kept("test"), kept("other")], "asked": asked });
+    let answer = ok(store, both.clone());
+    assert_eq!(answer["answers"][0]["state"], "fresh");
+    assert_eq!(answer["answers"][0]["because"], json!([]));
+
+    let edit = json!({
+        "do": "edit", "fact": key("seven"), "content": "It adds up.", "by": me, "meaning": "recorded-wrongly",
+        "instance": "work",
+    });
+    let edited = ok(store, edit)["fact"].clone();
+    let answer = ok(store, both);
+    assert_eq!(answer["answers"][1]["state"], "fresh", "R8 did not change");
+    let stale = &answer["answers"][0];
+    assert_eq!(
+        (&stale["state"], &stale["content"]),
+        (&json!("stale"), &json!("test of R7"))
+    );
+    let because =
+        json!([{ "source": kept("read"), "cause": "changed", "why": null, "was": [key("seven")], "now": [edited] }]);
+    assert_eq!(stale["because"], because, "R822");
+
+    for from in [json!([edited]), json!([key("r7")]), Value::Null] {
+        let found = ok(
+            store,
+            json!({ "do": "derived", "from": from, "states": ["stale"], "asked": asked }),
+        );
+        assert_eq!(found["answers"], json!([stale]), "R829 to R833");
+        assert_eq!((&found["more"], &found["next"]), (&json!(false), &Value::Null));
+        assert_eq!(found["history_dropped"], false);
+    }
+    let first = ok(store, json!({ "do": "derived", "most": 1, "asked": asked }));
+    assert_eq!((&first["more"], &first["next"]), (&json!(true), &kept("test")), "R834");
+    let rest = ok(
+        store,
+        json!({ "do": "derived", "most": 1, "after": first["next"], "asked": asked }),
+    );
+    assert_eq!(rest["answers"][0]["id"], kept("other"), "R835");
+
+    let mut fresh = |id: Value, asked: Value| ask(store, json!({ "do": "fresh", "answers": [id], "asked": asked }));
+    assert_eq!(fresh(key("r7"), asked.clone()), Err("not-derived".into()), "R825");
+    let r7 = key("r7");
+    let missing = format!("{}/99999", r7.as_str().unwrap().split('/').next().unwrap());
+    assert_eq!(fresh(json!(missing), asked), Err("not-held".into()), "R824");
+    let dated = json!({ "instance": "work", "at": "2026-01-01" });
+    assert_eq!(fresh(kept("test"), dated.clone()), Err("no-world-time".into()), "R826");
+    let listed = ask(store, json!({ "do": "derived", "asked": dated }));
+    assert_eq!(listed, Err("no-world-time".into()), "R826");
+}

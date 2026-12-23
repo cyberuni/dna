@@ -7780,7 +7780,7 @@
 						},
 						{
 							"list": "sdd.decided-by",
-							"item": "decisions#{D101, D105, D109}",
+							"item": "decisions#{D101, D105, D109, D115}",
 							"resolved": []
 						}
 					]
@@ -7860,7 +7860,7 @@
 						},
 						{
 							"list": "sdd.decided-by",
-							"item": "decisions#{D105, D109}",
+							"item": "decisions#{D105, D109, D115}",
 							"resolved": []
 						}
 					]
@@ -7876,7 +7876,7 @@
 						},
 						{
 							"list": "sdd.decided-by",
-							"item": "decisions#D105",
+							"item": "decisions#{D105, D115}",
 							"resolved": []
 						}
 					]
@@ -7975,29 +7975,6 @@
 						}
 					]
 				},
-				"R863": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC38",
-							"resolved": [
-								".agents/spec/store/install/README.md#UC38"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "reach#UC17",
-							"resolved": [
-								".agents/spec/store/reach/README.md#UC17"
-							]
-						},
-						{
-							"list": "sdd.decided-by",
-							"item": "decisions#D105",
-							"resolved": []
-						}
-					]
-				},
 				"R864": {
 					"references": [
 						{
@@ -8057,7 +8034,7 @@
 						},
 						{
 							"list": "sdd.decided-by",
-							"item": "decisions#D108",
+							"item": "decisions#{D108, D116}",
 							"resolved": []
 						}
 					]
@@ -8133,6 +8110,93 @@
 						{
 							"list": "sdd.decided-by",
 							"item": "decisions#D109",
+							"resolved": []
+						}
+					]
+				},
+				"R873": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC37",
+							"resolved": [
+								".agents/spec/store/install/README.md#UC37"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D116",
+							"resolved": []
+						}
+					]
+				},
+				"R874": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC37",
+							"resolved": [
+								".agents/spec/store/install/README.md#UC37"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "UC38",
+							"resolved": [
+								".agents/spec/store/install/README.md#UC38"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D116",
+							"resolved": []
+						}
+					]
+				},
+				"R875": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC39",
+							"resolved": [
+								".agents/spec/store/install/README.md#UC39"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D114",
+							"resolved": []
+						}
+					]
+				},
+				"R876": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC39",
+							"resolved": [
+								".agents/spec/store/install/README.md#UC39"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#{D108, D111}",
+							"resolved": []
+						}
+					]
+				},
+				"R877": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC39",
+							"resolved": [
+								".agents/spec/store/install/README.md#UC39"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D114",
 							"resolved": []
 						}
 					]
@@ -8268,6 +8332,15 @@
 				"UC38.10": {
 					"references": []
 				},
+				"UC38.11": {
+					"references": [
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D115",
+							"resolved": []
+						}
+					]
+				},
 				"UC39": {
 					"references": [
 						{
@@ -8295,9 +8368,29 @@
 							"resolved": []
 						}
 					]
+				},
+				"UC39.3": {
+					"references": [
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D114",
+							"resolved": []
+						}
+					]
+				},
+				"UC39.4": {
+					"references": [
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D114",
+							"resolved": []
+						}
+					]
 				}
 			},
-			"retired": []
+			"retired": [
+				"R863"
+			]
 		},
 		".agents/spec/store/install/verdicts.md": {
 			"statements": {},
@@ -10697,7 +10790,25 @@
 					"references": [
 						{
 							"list": "sdd.decided-by",
-							"item": "decisions#D108",
+							"item": "decisions#{D108, D116}",
+							"resolved": []
+						}
+					]
+				},
+				"K46": {
+					"references": [
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D106",
+							"resolved": []
+						}
+					]
+				},
+				"K47": {
+					"references": [
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#{D108, D111}",
 							"resolved": []
 						}
 					]
@@ -10949,7 +11060,7 @@
 					"references": [
 						{
 							"list": "sdd.decided-by",
-							"item": "decisions#D108",
+							"item": "decisions#{D108, D116}",
 							"resolved": []
 						}
 					]
@@ -10986,6 +11097,24 @@
 				},
 				"N32": {
 					"references": []
+				},
+				"N33": {
+					"references": [
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D114",
+							"resolved": []
+						}
+					]
+				},
+				"N34": {
+					"references": [
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D106",
+							"resolved": []
+						}
+					]
 				},
 				"R1": {
 					"references": [
@@ -11350,6 +11479,11 @@
 						{
 							"list": "sdd.from",
 							"item": "UC*",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D116",
 							"resolved": []
 						}
 					]

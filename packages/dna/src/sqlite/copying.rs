@@ -272,6 +272,12 @@ impl Sqlite {
         let is_busy = "pragma wal_checkpoint(truncate)";
         Ok(self.file.query_row(is_busy, [], |row| row.get::<_, i64>(0))? == 0)
     }
+
+    /// The same, without waiting for other programs, here and in all that follows.
+    pub fn fold_at_once(&self) -> Result<bool, Refusal> {
+        self.file.busy_timeout(std::time::Duration::ZERO)?;
+        self.fold()
+    }
 }
 
 impl Begun {

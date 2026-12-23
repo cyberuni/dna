@@ -2419,10 +2419,14 @@ fn a_person_starts_and_stops_a_service() {
     let reader = rusqlite::Connection::open(place.store()).unwrap();
     reader.execute_batch("begin; select count(*) from datum").unwrap();
     assert_eq!(place.dna(&["erase", secret, "--by", &me]).unwrap()["pending"], true);
+    let since = Instant::now();
     let output = place.command(&["service", "stop"]).output().unwrap();
+    let said = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "R561: after {:?}: {said}", since.elapsed());
+    // A person is told after 20 seconds that a service did not end, and each try to finish the erasure takes 5.
+    assert!(since.elapsed() < Duration::from_secs(14), "R561: {:?}", since.elapsed());
     let told: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(told["erasing"], true, "R561");
-    let said = String::from_utf8(output.stderr).unwrap();
     assert!(said.contains("erasure is not finished"), "R561: {said}");
 }
 

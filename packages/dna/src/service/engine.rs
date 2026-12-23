@@ -379,7 +379,9 @@ fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, e
                     match other {
                         Job::Written(written) => work.finish(store, written),
                         Job::End(done) => {
-                            let _ = done.send(store.fold().unwrap_or(false));
+                            // While an erasure is pending, this was tried for 5 seconds just now.
+                            let is_empty = if pending { store.fold_at_once() } else { store.fold() };
+                            let _ = done.send(is_empty.unwrap_or(false));
                             return;
                         }
                         // It was tried above.

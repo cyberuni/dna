@@ -1138,8 +1138,9 @@ fn a_backup_is_not_mixed_with_the_log_of_the_store_it_replaces() {
             fs::copy(place.at("backup"), place.at("a.dna")).unwrap();
             let number = fs::metadata(place.at("a.dna")).unwrap().ino();
             tells(place, |door| {
-                // Without the moment when it was made, nothing could tell.
-                if !door["files"]["store"]["made"].is_null() {
+                // Without the moment when it was made, nothing could tell. On macOS a copy keeps the moment of the file it
+                // was made from, and no number is given again.
+                if !cfg!(target_os = "macos") && !door["files"]["store"]["made"].is_null() {
                     door["files"]["store"]["number"] = number.into();
                 }
             });

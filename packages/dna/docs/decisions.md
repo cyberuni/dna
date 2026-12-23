@@ -507,6 +507,12 @@ could only say which waits have no answer from anyone. Alternatives, for when it
 fast; or that whoever asks remembers the oldest wait still open and begins there, which misses a wait whose answer is withdrawn.
 What would change it: an agent that is asked thousands of things, or an inbox that opens in more than a second (browse#R621).
 
+**D92. The North Star says that content can be forgotten.** Owner, on 2026-12-22, who agreed to the addition (Q43) and asked for better
+words than the agent first proposed. The words are the agent's: "You can make DNA forget what a datum said, but not that it was
+there." Before, the page said only that a datum never changes, while erasing and dropping do remove content. What stays is the datum's
+identity, its connections, and a record of who removed the content and when. Alternative: leave it to `spec.md`, rejected because a reader of
+the North Star alone would take erasing for a break with the model.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

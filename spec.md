@@ -307,7 +307,7 @@ wrongly).
 
 ## Applications
 
-- [cynapse](https://github.com/cyberuni/cynapse): communication between agents.
+- [cynapse](https://github.com/cyberuni/cynapse): a communication network for agents and people.
 - [cyber-truss](https://github.com/cyberuni/cyber-truss) (design only): how change settles across a network of artifacts.
 
 ## Open questions

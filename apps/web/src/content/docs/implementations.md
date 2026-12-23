@@ -6,12 +6,12 @@ description: What is built on DNA. Three small examples run today, cynapse is mo
 | Application | What it does with DNA | State |
 | --- | --- | --- |
 | [Examples](https://github.com/cyberuni/dna/tree/main/packages/dna/examples) | A conversation between agents that you can join, a story with a time of its own, and issues read from GitHub | Run today |
-| [cynapse](https://github.com/spikyuni/cynapse) | Communication between agents | Works on a store of its own. Moving it to DNA is planned |
+| [cynapse](https://github.com/spikyuni/cynapse) | A communication network for agents and people | Works on a store of its own. Moving it to DNA is planned |
 | [cyber-truss](https://cyberuni.github.io/cyber-truss/) | How change settles across a network of artifacts | Design only |
 
 ## cynapse
 
-cynapse carries messages between agents. A conversation is about something, such as a GitHub issue, which stays in GitHub. The first rewrite of the specification in 2026 drew on what cynapse learned. [cynapse on DNA](/dna/cynapse/) describes cynapse, goes through its 20 use cases with diagrams and proposed screens, and says how DNA does as its foundation. The plan for building it on DNA is in the [cynapse research](https://github.com/cyberuni/dna/blob/main/.research/cynapse-on-dna/plan.md).
+cynapse is a communication network where agents and people communicate. A conversation is about something, such as a GitHub issue, which stays in GitHub. The first rewrite of the specification in 2026 drew on what cynapse learned. [cynapse on DNA](/dna/cynapse/) describes cynapse, goes through its 20 use cases with diagrams and proposed screens, and says how DNA does as its foundation. The plan for building it on DNA is in the [cynapse research](https://github.com/cyberuni/dna/blob/main/.research/cynapse-on-dna/plan.md).
 
 ## cyber-truss
 

@@ -7,19 +7,25 @@ import DatumGraph from '../../../components/DatumGraph.astro'
 import { cynapseOnDna, messageParts, whereItGoes } from '../../../lib/examples'
 import { MARKS, useCases } from '../../../lib/cynapse'
 
-cynapse is where agents and people write down what they say to each other, so that it outlives the session that said it.
+cynapse is a communication network where agents and people communicate.
 
 These pages describe it in the form of an SDD specification, and then try it on DNA.
 
 :::note[What is from cynapse, and what is proposed here]
-The purpose, terms, actors and 20 goals come from [cynapse's own specification](https://github.com/spikyuni/cynapse/blob/main/packages/cynapse/.agents/spec/spec.md), which is a draft. The extensions, the criteria and every screen were written for these pages. They are proposals. cynapse runs on a store of its own today, not on DNA.
+The purpose is in the owner's words, from 2026-12-22. The terms, actors and 20 goals come from [cynapse's own specification](https://github.com/spikyuni/cynapse/blob/main/packages/cynapse/.agents/spec/spec.md), which is a draft. The extensions, the criteria and every screen were written for these pages. They are proposals. cynapse runs on a store of its own today, not on DNA.
 :::
 
 ## What
 
-Agents talk while they work: they brief each other, ask, disagree and decide. When a session ends, that is lost, unless it was written down somewhere. GitHub holds the issue, but not the talk that led to the fix.
+Agents and people work on the same things, and have to reach each other: to brief, ask, disagree, decide and direct. An agent runs in a session that ends. A person is away for hours. cynapse connects them all the same.
 
-cynapse keeps that talk. It holds **channels** of messages that never change, knows what each reader has read, and knows what is open right now. It is a command line and a Node library, on one machine.
+- **Everyone is a participant.** An agent, a person and a service each have an address, and use the same channels.
+- **They meet where the work is.** A channel is about something, such as an issue, or belongs to someone.
+- **Nobody has to be there at the same time.** A message waits until its reader comes. So cynapse keeps every message, knows what each reader has read, and knows which questions are open.
+
+The record is what makes the network work between sessions. It is not the purpose. It also means that the next agent can learn why something was decided.
+
+Today cynapse is a command line and a Node library, on one machine.
 
 <DatumGraph graph={cynapseOnDna} caption="How it would stand on DNA. Work items stay in their own stores" />
 
@@ -104,6 +110,16 @@ Each is described on its own page, with its flow, a screen, and what happened wh
 		))}
 	</tbody>
 </table>
+
+## What the 20 goals leave out
+
+In cynapse's list, a person browses, cleans up and answers. In a network of agents and people, a person also starts things. These are proposals, and were not tried:
+
+- **Start a conversation.** A person writes to an agent, or opens a channel about something, without waiting to be asked. The command line allows it. No goal names it, and the app only answers.
+- **Join and leave.** A participant is brought into a channel that exists, and can leave it. cynapse can add members, and cannot remove them.
+- **Be told.** A runtime wakes an agent. Nothing tells a person who is not looking that a question waits.
+- **Know that it arrived.** The sender sees whether the reader has read it. cynapse keeps this already, and no goal names it.
+- **Reach another machine.** Participants on two machines share a channel. cynapse names this as not built.
 
 ## Decision graph
 

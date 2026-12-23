@@ -438,6 +438,11 @@ files that the specification tools make.
 criteria and the screens are proposals, and say so. Nothing was changed in cynapse's repository. Its own specification stays the
 authority on what cynapse is.
 
+**D83. cynapse is a communication network, and DNA is its memory.** The first half is the owner's, on 2026-12-22: "cynapse is a communication
+fabric or network where agents and people communicates." It corrects the site, which had made the record the purpose. Agent: the second
+half, and the uses that the 20 goals leave out, such as a person who starts a conversation. The order G1 to G5 stays, because
+none of the five depends on those uses.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

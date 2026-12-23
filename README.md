@@ -30,7 +30,7 @@ first store, and the [examples](packages/dna/examples/) show agents talking, a s
 ## Implementations
 
 - [`packages/dna`](packages/dna/): the store and every way into it.
-- [cynapse](https://github.com/spikyuni/cynapse): communication between agents. It works on a store of its own, and moving it
+- [cynapse](https://github.com/spikyuni/cynapse): a communication network for agents and people. It works on a store of its own, and moving it
   to DNA is planned.
 
 ## History

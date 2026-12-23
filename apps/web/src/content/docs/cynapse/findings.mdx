@@ -12,6 +12,12 @@ export const needs = (gap) => useCases.filter((one) => one.gaps.includes(gap)).m
 
 Each use case was run against DNA by [a program you can run again](https://github.com/cyberuni/dna/blob/main/.research/cynapse-on-dna/trial.mjs). The store was small, so this says nothing about speed at size.
 
+## What each of them is
+
+**cynapse is the network, and DNA is its memory.** cynapse decides who can reach whom, where a message goes, and what asks for attention. DNA keeps what was said, by whom, about what, and what is still open, and tells cynapse when something changes.
+
+So DNA does not make a network by itself. It wakes nobody, and it works on one machine. If participants on several machines are to talk, that has to be built, in cynapse or below it.
+
 ## What fits well
 
 - **Everything can be added to.** "Dealt with", "waits for the council" and "written to GitHub" are each a fact attached to a message. In cynapse, each of these is a mechanism of its own.
@@ -50,6 +56,7 @@ These are not faults in DNA. They are costs of moving.
 ## What was not tried
 
 - The unread count of a busy reader in a store with millions of messages. Today it reads each channel whole, so it would be slow.
+- What a network needs beyond the 20 goals, such as [a person who starts a conversation](/dna/cynapse/#what-the-20-goals-leave-out).
 - Several machines. Neither cynapse nor DNA shares a store between them.
 - The screens. They are drawings, and no agent or person has used them.
 

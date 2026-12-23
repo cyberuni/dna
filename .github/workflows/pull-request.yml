@@ -1,0 +1,24 @@
+name: pull-request
+# Runs `pnpm check`, the same as on your own machine. The branch rules ask for its result, `code / all-checks`.
+# The runner already has the Rust toolchain, with clippy and rustfmt, and Chrome for the dashboard tests.
+on:
+  pull_request:
+  # A merge queue tests each change on a branch that starts neither `pull_request` nor `push`.
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pull-request-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code:
+    uses: repobuddy/.github/.github/workflows/pnpm-verify.yml@v2
+    with:
+      command: check
+      os: '["ubuntu-latest"]'
+      node-version: '["24"]'
+      skip-codecov: true

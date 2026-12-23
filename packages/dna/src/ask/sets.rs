@@ -1,11 +1,14 @@
 //! The members of a set by list, and the datums a handle leads to.
 
-use super::{Network, Place, Reader, Refusal, Toward};
+use super::{Network, Only, Place, Reader, Refusal, Toward};
 use crate::datum::{vocabulary as v, Id};
 use std::{
     cmp::Ordering,
     collections::{BinaryHeap, HashSet},
 };
+
+/// More than any set has, and still a number that a store can count to.
+const ALL: usize = 1 << 40;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Member {
@@ -38,6 +41,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     /// The members of a set, in order, once for each scope the question names.
     pub fn members(&self, set: Id) -> Result<Vec<Members>, Refusal> {
         self.named(set)?;
+        if self.only != Only::default() {
+            return self.members_left(set);
+        }
         let memberships = self.attached(set, v::SET)?;
         self.scopes
             .iter()
@@ -56,6 +62,15 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             .collect()
     }
 
+    fn members_left(&self, set: Id) -> Result<Vec<Members>, Refusal> {
+        let all = |scope: &Option<Id>| {
+            let part = self.members_part(set, *scope, None, Toward::End, ALL)?;
+            let members = part.members.into_iter().map(|(_, member)| member).collect();
+            Ok(Members { scope: *scope, members })
+        };
+        self.scopes.iter().map(all).collect()
+    }
+
     /// A part of the members of a set in one scope, beginning after a member that was given before.
     pub fn members_part(
         &self,
@@ -66,6 +81,14 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         most: usize,
     ) -> Result<MembersPart, Refusal> {
         self.named(set)?;
+        let after = match after {
+            None if self.only.after.is_some() => {
+                let begins = self.begins_after(set)?;
+                let at = self.scopes.iter().position(|one| *one == scope);
+                at.and_then(|at| begins[at])
+            }
+            after => after,
+        };
         // The place where the last part ended may hold more members, so reading begins just before it.
         let mut from = after.map(|(place, _)| place);
         let mut waiting = match after {
@@ -79,6 +102,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let mut members = vec![];
         loop {
             for one in waiting.drain(..) {
+                if self.is_left_out(one.1.datum, scope)? {
+                    continue;
+                }
                 if members.len() == most {
                     return Ok(MembersPart {
                         scope,

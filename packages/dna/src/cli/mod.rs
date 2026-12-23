@@ -46,10 +46,36 @@ impl Part {
     }
 }
 
+/// What is left: for what still needs someone.
+#[derive(Args)]
+struct Only {
+    /// Leave out what some datum connects in this role, such as `answers`. For more, write the condition as JSON, such
+    /// as '{"role":"subject","connects":[{"role":"field","to":"<field>"}]}' for what has a fact in that field
+    #[arg(long, value_name = "ROLE")]
+    without: Vec<String>,
+    /// Begin after this datum, such as the last message you read
+    #[arg(long, value_name = "DATUM")]
+    after: Option<String>,
+}
+
+impl Only {
+    fn put(&self, request: &mut Value) -> Result<(), Value> {
+        let condition = |text: &String| match text.starts_with('{') {
+            true => from_input(text),
+            false => Ok(json!({ "role": text })),
+        };
+        request["without"] = self.without.iter().map(condition).collect::<Result<_, _>>()?;
+        request["after"] = self.after.as_deref().into();
+        Ok(())
+    }
+}
+
 #[derive(Subcommand)]
 enum What {
     /// Show what this store is
     About,
+    /// Check whether the store is whole, such as after a crash. It reads everything, and changes nothing
+    Check,
     /// List the instances of the store
     Instances,
     /// Set up an instance: a way of using DNA
@@ -115,6 +141,8 @@ enum What {
         #[arg(long = "field")]
         fields: Vec<String>,
         #[command(flatten)]
+        only: Only,
+        #[command(flatten)]
         part: Part,
         #[command(flatten)]
         asked: Asked,
@@ -132,6 +160,8 @@ enum What {
         role: Option<String>,
         #[arg(long)]
         corrected_too: bool,
+        #[command(flatten)]
+        only: Only,
         #[command(flatten)]
         part: Part,
         #[command(flatten)]
@@ -172,6 +202,9 @@ enum What {
         /// The story or supposition it belongs to
         #[arg(long)]
         claimed_in: Option<String>,
+        /// Post nothing when this question, written as JSON, finds something
+        #[arg(long)]
+        unless: Vec<String>,
     },
     /// Open the dashboard in the browser
     Open {
@@ -360,6 +393,7 @@ fn act(typed: &Typed) -> Result<(), Value> {
             instance,
         } => return follow(&Client::of(&store)?, after, instance.as_deref()),
         What::Changes { after, instance, .. } => json!({ "do": "changes", "after": after, "instance": instance }),
+        What::Check => json!({ "do": "check" }),
         What::About => json!({ "do": "about" }),
         What::Instances => json!({ "do": "instances" }),
         What::SetUp { name, by, voices } => {
@@ -405,11 +439,16 @@ fn act(typed: &Typed) -> Result<(), Value> {
         What::Members {
             set,
             fields,
+            only,
             part,
             asked,
-        } => json!({
+        } => {
+            let mut request = json!({
             "do": "members", "set": set, "fields": fields, "part": part.json(), "asked": asked.json(),
-        }),
+            });
+            only.put(&mut request)?;
+            request
+        }
         What::Threads { most, asked } => json!({ "do": "threads", "most": most, "asked": asked.json() }),
         What::Post {
             thread,
@@ -418,9 +457,11 @@ fn act(typed: &Typed) -> Result<(), Value> {
             direction,
             answers,
             claimed_in,
+            unless,
         } => json!({
             "do": "post", "thread": thread, "text": text, "by": by, "direction": direction,
             "answers": answers, "claimed_in": claimed_in,
+            "unless": unless.iter().map(|question| from_input(question)).collect::<Result<Vec<_>, _>>()?,
         }),
         What::Open { view, no_browser } => return open(&Client::of(&store)?, view.as_deref(), *no_browser),
         What::Door => {
@@ -436,12 +477,17 @@ fn act(typed: &Typed) -> Result<(), Value> {
             to,
             role,
             corrected_too,
+            only,
             part,
             asked,
-        } => json!({
+        } => {
+            let mut request = json!({
             "do": "connecting", "connects": [{ "role": role, "to": to }],
             "corrected_too": corrected_too, "part": part.json(), "asked": asked.json(),
-        }),
+            });
+            only.put(&mut request)?;
+            request
+        }
         What::Erase {
             ids,
             fields,

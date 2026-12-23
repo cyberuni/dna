@@ -580,3 +580,285 @@ fn an_erasure_looks_at_ten_thousand_attached_datums() {
     ok(store, attach(200));
     assert_eq!(ok(store, erase)["more_left"], json!(true));
 }
+
+fn refused(store: &mut Memory, request: Value) -> Value {
+    let request: api::Request = serde_json::from_value(request).unwrap();
+    serde_json::to_value(api::run(store, &request, NOW).unwrap_err()).unwrap()
+}
+
+#[test]
+fn a_capture_is_refused_when_a_question_finds_something() {
+    // R131, R132, R134.
+    let store = &mut Memory::default();
+    let (me, _, message) = a_message(store);
+    let words = the_text(store, &message)["id"].clone();
+    let asked = json!({ "instance": "chat" });
+    let first = json!({ "do": "capture", "by": me, "datums": [
+        { "key": "it" },
+        { "key": "handle", "content": "job:1" },
+        { "connects": { "alias": "#handle", "of": "#it" } },
+        { "content": "me", "connects": { "subject": "#it", "field": "name" } },
+        { "connects": { "answers": message } },
+    ], "unless": [{ "do": "handle", "handle": "job:1", "asked": asked }] });
+    // Its own handle does not stand in its way.
+    let held = ok(store, first.clone())["ids"].clone();
+    let again = refused(store, first);
+    assert_eq!(
+        (&again["cause"], &again["question"]),
+        (&json!("already-there"), &json!(0))
+    );
+    assert_eq!(
+        again["found"],
+        json!([held[0]]),
+        "sent again, it leads to the first one"
+    );
+
+    let before = ok(store, json!({ "do": "about" }))["last"].clone();
+    let nothing = json!({ "do": "handle", "handle": "job:2", "asked": asked });
+    for (question, found) in [
+        (
+            json!({ "do": "state", "thing": held[0], "field": "name", "asked": asked }),
+            held[3].clone(),
+        ),
+        (json!({ "do": "state", "thing": message, "asked": asked }), words),
+        (
+            json!({ "do": "connecting", "connects": [{ "to": message, "role": "answers" }], "asked": asked }),
+            held[4].clone(),
+        ),
+    ] {
+        let capture = json!({ "do": "capture", "by": me, "datums": [{ "content": 1 }], "unless": [nothing, question] });
+        let answer = refused(store, capture);
+        assert_eq!(
+            (&answer["question"], &answer["found"]),
+            (&json!(1), &json!([found])),
+            "{answer}"
+        );
+    }
+    assert_eq!(
+        ok(store, json!({ "do": "about" }))["last"],
+        before,
+        "nothing was captured"
+    );
+}
+
+#[test]
+fn a_question_that_must_find_nothing_is_refused_when_it_cannot_say_so() {
+    // R131, R135, R136.
+    let store = &mut Memory::default();
+    let (me, other, message) = a_message(store);
+    let set = json!({ "do": "set-up", "name": "sums", "by": me, "voices": [me], "reads": { "name": "sum" } });
+    ok(store, set);
+    let fact = |by: &Value, more: Value| {
+        let mut connects = json!({ "subject": message, "field": "name" });
+        connects
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        json!({ "do": "capture", "by": by, "datums": [{ "content": 2, "connects": connects }] })
+    };
+    let unless = |asked: Value| json!([{ "do": "state", "thing": message, "field": "name", "asked": asked }]);
+    let post =
+        |asked: Value| json!({ "do": "capture", "by": me, "datums": [{ "content": 1 }], "unless": unless(asked) });
+    ok(store, post(json!({ "instance": "sums" })));
+    for (asked, cause) in [
+        (
+            json!({ "instance": "sums", "recorded_by": "2020-01-01" }),
+            "about-the-past",
+        ),
+        (json!({ "instance": "none" }), "not-an-instance"),
+        (json!({}), "no-instance"),
+    ] {
+        assert_eq!(ask(store, post(asked)), Err(cause.into()));
+    }
+    // Only voices that count are seen, unless all are asked for.
+    ok(store, fact(&other, json!({})));
+    ok(store, post(json!({ "instance": "sums" })));
+    let total = refused(store, post(json!({ "instance": "sums", "voices": "every" })));
+    assert_eq!(total["found"], json!([message]), "a total is named by its thing");
+
+    // A fact that starts at no date is unplaced, so nobody can tell whether it holds.
+    let odd = ok(
+        store,
+        json!({ "do": "capture", "by": me, "datums": [{ "content": "some day" }] }),
+    )["ids"][0]
+        .clone();
+    ok(store, fact(&me, json!({ "starts at": odd })));
+    assert_eq!(
+        ask(store, post(json!({ "instance": "sums" }))),
+        Err("cannot-tell".into())
+    );
+}
+
+#[test]
+fn a_message_is_posted_only_when_nobody_answered() {
+    // R137.
+    let store = &mut Memory::default();
+    let (me, other, message) = a_message(store);
+    let thread = ok(store, json!({ "do": "threads", "asked": { "instance": "chat" } }))["answers"][0]["threads"][0]
+        ["id"]
+        .clone();
+    let answer = |by: &Value| {
+        let question = json!({ "do": "connecting", "connects": [{ "to": message, "role": "answers" }], "asked": { "instance": "chat" } });
+        json!({ "do": "post", "thread": thread, "text": "I will", "by": by, "answers": message, "unless": [question] })
+    };
+    let first = ok(store, answer(&me))["message"].clone();
+    assert_eq!(refused(store, answer(&other))["found"], json!([first]));
+}
+
+#[test]
+fn a_claim_that_ran_out_is_not_in_the_way() {
+    let store = &mut Memory::default();
+    let (me, other, thing) = a_message(store);
+    let claim = |by: &Value, until: &str| {
+        json!({ "do": "capture", "by": by, "datums": [
+            { "key": "until", "content": until },
+            { "connects": { "subject": thing, "field": "name", "value": by, "ends at": "#until" } },
+        ], "unless": [{ "do": "state", "thing": thing, "field": "name", "asked": { "instance": "chat" } }] })
+    };
+    ok(store, claim(&me, "2020-01-01"));
+    ok(store, claim(&other, "2100-01-01"));
+    assert_eq!(ask(store, claim(&me, "2100-01-01")), Err("already-there".into()));
+}
+
+/// The texts of the members of a set that a question gives, or of what connects a datum.
+fn texts(store: &mut Memory, mut request: Value) -> Vec<String> {
+    request["asked"]["instance"] = "chat".into();
+    let members = request["do"] == "members";
+    let answer = ok(store, request);
+    let list = if members {
+        &answer["sets"][0]["members"]
+    } else {
+        &answer["answers"][0]["datums"]
+    };
+    let text = |one: &Value| one["content"].as_str().unwrap_or("-").to_owned();
+    list.as_array().unwrap().iter().map(text).collect()
+}
+
+#[test]
+fn a_question_leaves_out_what_something_is_attached_to() {
+    // R294 to R297.
+    let store = &mut Memory::default();
+    let (me, other, _) = a_message(store);
+    let capture = |by: &Value, datums: Value| json!({ "do": "capture", "by": by, "datums": datums });
+    let mine = json!([
+        { "key": "set" }, { "key": "done", "content": "done" },
+        { "key": "a", "content": "a" }, { "content": 1, "connects": { "member": "#a", "set": "#set" } },
+        { "key": "b", "content": "b" }, { "content": 2, "connects": { "member": "#b", "set": "#set" } },
+    ]);
+    let keys = ok(store, capture(&me, mine))["keys"].clone();
+    let theirs =
+        json!([{ "key": "c", "content": "c" }, { "content": 3, "connects": { "member": "#c", "set": keys["set"] } }]);
+    let c = ok(store, capture(&other, theirs))["keys"]["c"].clone();
+    let done = json!([{ "content": true, "connects": { "subject": keys["b"], "field": keys["done"] } }, { "content": "yes", "connects": { "answers": c } }]);
+    let done = ok(store, capture(&me, done))["ids"].clone();
+
+    let is_done = json!({ "role": "subject", "connects": [{ "role": "field", "to": keys["done"] }] });
+    let left = |without: Value| json!({ "do": "members", "set": keys["set"], "without": without });
+    assert_eq!(texts(store, left(json!([]))), ["a", "b", "c"]);
+    assert_eq!(texts(store, left(json!([is_done]))), ["a", "c"]);
+    assert_eq!(
+        texts(store, left(json!([is_done, { "role": "answers" }]))),
+        ["a"],
+        "one is enough"
+    );
+    let not_mine = json!([{ "role": "recorded", "connects": [{ "role": "by", "to": me }] }]);
+    assert_eq!(texts(store, left(not_mine.clone())), ["c"], "R296");
+    let mut only_mine = left(not_mine);
+    only_mine["asked"]["voices"] = json!([other]);
+    assert_eq!(
+        texts(store, only_mine),
+        ["c"],
+        "R296: also when that author does not count"
+    );
+
+    // A part counts only what is left.
+    let mut part = left(json!([is_done]));
+    part["part"] = json!({ "most": 1 });
+    part["asked"] = json!({ "instance": "chat" });
+    let first = ok(store, part.clone())["sets"][0].clone();
+    assert_eq!(
+        (&first["members"][0]["content"], &first["more"]),
+        (&json!("a"), &json!(true))
+    );
+    part["part"]["from"] = first["next"].clone();
+    let second = ok(store, part.clone())["sets"][0].clone();
+    assert_eq!(
+        (&second["members"][0]["content"], &second["more"]),
+        (&json!("c"), &json!(false))
+    );
+    part["without"] = json!([]);
+    assert_eq!(ask(store, part), Err("another-question".into()), "R274");
+    let mut back = left(json!([is_done]));
+    back["part"] = json!({ "from": "last" });
+    assert_eq!(texts(store, back), ["c", "a"]);
+
+    // Who still waits for me: the fact is about a message, and the answer is attached to the message.
+    let waits = json!([
+        { "content": "wait b", "connects": { "subject": keys["b"], "field": keys["done"], "value": me } },
+        { "content": "wait c", "connects": { "subject": c, "field": "name", "value": me } },
+    ]);
+    ok(store, capture(&other, waits));
+    let mut asked = json!({ "do": "connecting", "connects": [{ "role": "value", "to": me }] });
+    assert_eq!(texts(store, asked.clone()), ["wait b", "wait c"]);
+    asked["without"] = json!([{ "role": "answers", "step": "subject" }]);
+    assert_eq!(texts(store, asked.clone()), ["wait b"], "R295");
+    // In a capture too: nobody waits, other than those who were answered.
+    asked["connects"][0]["to"] = other.clone();
+    let mut request = capture(&me, json!([{ "content": 1 }]));
+    request["unless"] = json!([asked]);
+    request["unless"][0]["asked"]["instance"] = "chat".into();
+    ok(store, request);
+
+    // Withdrawn, it leaves nothing out.
+    ok(store, capture(&me, json!([{ "connects": { "withdraws": done[0] } }])));
+    let field_is_true = json!([{ "role": "subject", "connects": [{ "role": "field", "to": keys["done"] }, { "role": "value", "to": other }] }]);
+    assert_eq!(texts(store, left(field_is_true)), ["a", "b", "c"]);
+}
+
+#[test]
+fn a_question_begins_after_a_datum() {
+    // R298, R299.
+    let store = &mut Memory::default();
+    let (me, stranger, _) = a_message(store);
+    let capture = |by: &Value, datums: Value| json!({ "do": "capture", "by": by, "datums": datums });
+    let place =
+        |key: &str, at: i64| json!({ "content": at, "connects": { "member": format!("#{key}"), "set": "#set" } });
+    let datums = json!([
+        { "key": "set" }, { "key": "d", "content": "d" }, { "key": "x", "content": "x" }, { "key": "y", "content": "y" },
+        { "key": "odd", "content": "odd" }, place("d", 1), place("x", 3), place("d", 5), place("y", 7),
+    ]);
+    let written = ok(store, capture(&me, datums));
+    let (keys, ids) = (&written["keys"], &written["ids"]);
+    let after = |key: &str| json!({ "do": "members", "set": keys["set"], "after": keys[key] });
+    assert_eq!(texts(store, after("d")), ["x", "y"], "it is listed at its first place");
+    assert_eq!(texts(store, after("x")), ["y"]);
+    assert_eq!(texts(store, after("y")), Vec::<String>::new());
+    let mut request = after("odd");
+    request["asked"]["instance"] = "chat".into();
+    assert_eq!(ask(store, request), Err("not-a-member".into()));
+    let mut request = after("d");
+    request["asked"]["instance"] = "chat".into();
+    request["part"] = json!({ "from": "last" });
+    assert_eq!(ask(store, request), Err("after-and-last".into()));
+
+    // Someone who does not count cannot move the place.
+    let set = json!({ "do": "set-up", "name": "mine", "by": me, "voices": [me] });
+    ok(store, set);
+    let far = json!([{ "content": 1000, "connects": { "member": keys["x"], "set": keys["set"] } }]);
+    ok(store, capture(&stranger, far));
+    let mut request = after("x");
+    request["asked"]["voices"] = json!([me]);
+    assert_eq!(texts(store, request), ["y"]);
+
+    // Taken out, it has the place that its last membership gave.
+    let out = json!([{ "connects": { "withdraws": [ids[5], ids[7]] } }]);
+    ok(store, capture(&me, out));
+    assert_eq!(texts(store, after("d")), ["y"], "it was at 5 last");
+
+    let later = |datum: &Value| json!({ "do": "connecting", "connects": [{ "role": "set", "to": keys["set"] }], "after": datum });
+    assert_eq!(
+        texts(store, later(&ids[6])).len(),
+        2,
+        "one was withdrawn, and one is new"
+    );
+}

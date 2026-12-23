@@ -197,3 +197,47 @@ Written for the capability of copying a store, D70 to D72.
 ## R724
 
 Written for the capability of copying a store, D70 to D72.
+
+## UC32
+
+Added for decisions#D88, from what cynapse needs.
+
+## UC32.1
+
+Added for decisions#D88, from what cynapse needs.
+
+## UC32.2
+
+Added for decisions#D88, from what cynapse needs.
+
+## R725
+
+decisions#D88
+
+decisions#D88 Updated through the command: text.
+
+## R726
+
+decisions#D88
+
+decisions#D88 Updated through the command: text.
+
+## R727
+
+decisions#D88
+
+decisions#D88 Updated through the command: text.
+
+## R728
+
+decisions#D88
+
+## R729
+
+decisions#D88
+
+## R730
+
+decisions#D88
+
+decisions#D88 Updated through the command: text.

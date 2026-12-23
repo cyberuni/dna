@@ -10,11 +10,19 @@ use crate::{
 };
 use serde::Serialize;
 
+const ALREADY_THERE: &str = "already-there";
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Failure {
     pub cause: &'static str,
     pub message: String,
-    /// The datums that stand for each `{}` in the message, until they are named.
+    /// Which question of the request it is about, counted from 0.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    question: Option<usize>,
+    /// What was found, where nothing may be.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    found: Option<Vec<String>>,
+    /// The datums that stand for each `{}` in the message, or that were found, until they are named.
     #[serde(skip)]
     about: Vec<Id>,
 }
@@ -25,23 +33,40 @@ impl Failure {
             cause,
             message: message.into(),
             about: vec![],
+            question: None,
+            found: None,
         }
     }
 
     fn about(cause: &'static str, message: &str, about: &[Id]) -> Self {
         Failure {
-            cause,
-            message: message.into(),
             about: about.into(),
+            ..Failure::new(cause, message)
         }
     }
 
     /// Names the datums as the store does.
     pub(super) fn named(mut self, names: &Names<'_>) -> Self {
-        for id in std::mem::take(&mut self.about) {
+        let about = std::mem::take(&mut self.about);
+        if self.cause == ALREADY_THERE {
+            self.found = Some(names.texts(&about));
+            return self;
+        }
+        for id in about {
             self.message = self.message.replacen("{}", &names.text(id), 1);
         }
         self
+    }
+
+    /// About one of the questions that must find nothing.
+    fn question(cause: &'static str, at: usize, why: &str) -> Self {
+        Failure {
+            question: Some(at),
+            ..Failure::new(
+                cause,
+                format!("question {at} of `unless` {why}, so nothing was captured"),
+            )
+        }
     }
 
     pub fn no_author() -> Self {
@@ -74,6 +99,7 @@ impl From<Refusal> for Failure {
             Refusal::NotYetAnInstance(id) => {
                 Failure::about("not-an-instance-yet", "{} was not set up yet at that moment", &[id])
             }
+            Refusal::NotAMember(id) => Failure::about("not-a-member", "{} never was a member of this set", &[id]),
             Refusal::Full => Failure::new("full", "the disk is full, and nothing was kept"),
             Refusal::Damaged(why) => Failure::new("damaged", format!("the store is damaged: {why}")),
             Refusal::Trouble(why) => Failure::new("trouble", why),
@@ -117,6 +143,18 @@ impl From<CaptureRefusal> for Failure {
             CaptureRefusal::NotAFact(id) => Failure::about("not-a-fact", "{} is not a fact here", &[id]),
             CaptureRefusal::NoVoice => Failure::new("no-voice", "an instance needs at least one voice"),
             CaptureRefusal::NameInUse(_) => Failure::new("name-in-use", "another instance has this name"),
+            CaptureRefusal::AlreadyThere { question, found } => Failure {
+                about: found,
+                ..Failure::question(ALREADY_THERE, question, "found something")
+            },
+            CaptureRefusal::CannotTell { question } => Failure::question(
+                "cannot-tell",
+                question,
+                "found nothing, and its answer may leave something out",
+            ),
+            CaptureRefusal::AboutThePast { question } => {
+                Failure::question("about-the-past", question, "asks about an earlier moment")
+            }
             CaptureRefusal::Asking(refusal) => refusal.into(),
         }
     }

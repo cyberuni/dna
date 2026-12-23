@@ -251,12 +251,12 @@ The goals:
 | Child | Outcome | Use cases |
 | --- | --- | --- |
 | [capture](capture/README.md) | Whatever an actor captures stays in DNA as it was captured. | UC3 to UC5 |
-| [ask](ask/README.md) | An actor learns what holds, as of any moment it names. | UC6 to UC11, UC15 |
+| [ask](ask/README.md) | An actor learns what holds, as of any moment it names. | UC6 to UC11, UC15, UC31 |
 | [follow](follow/README.md) | An application sees every change to the store once, in order. | UC12, UC16 |
 | [forget](forget/README.md) | What must go leaves DNA without a silent gap. | UC13, UC14 |
 | [reach](reach/README.md) | The programs and people of one user, and only they, reach a store that nobody has to look after. | UC17 to UC22 |
 | [browse](browse/README.md) | People work with what a store holds without writing requests. | UC23 to UC28 |
-| [copy](copy/README.md) | What a store holds outlives its files, in a copy that is itself a store. | UC29, UC30 |
+| [copy](copy/README.md) | What a store holds outlives its files, in a copy that is itself a store. | UC29, UC30, UC32 |
 
 Later work, with no criteria here. Each becomes a child spec of its own before it is built.
 

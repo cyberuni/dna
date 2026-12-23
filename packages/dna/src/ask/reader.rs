@@ -1,6 +1,6 @@
 //! Which datums count, which are corrected, and which hold. Everything else asked is built on these.
 
-use super::{moment, Network, RecordedBy, Refusal, Schema, Settings, Voices, WorldTime};
+use super::{moment, Network, Only, RecordedBy, Refusal, Schema, Settings, Voices, WorldTime};
 use crate::datum::{vocabulary as v, Content, Datum, Id, Recording};
 use std::{
     cell::RefCell,
@@ -16,6 +16,7 @@ pub struct Reader<'n, N: Network + ?Sized> {
     pub(super) cut: Id,
     pub(super) schema: Schema,
     pub(super) scopes: Vec<Option<Id>>,
+    pub(super) only: Only,
     counts: Option<HashSet<Id>>,
     world_time: Option<WorldTime>,
     present: i64,
@@ -81,6 +82,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             cut,
             schema,
             scopes: settings.scopes.clone(),
+            only: Only::default(),
             counts,
             world_time: settings.world_time,
             present,

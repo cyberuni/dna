@@ -55,6 +55,7 @@ async function everything({ ask }) {
 		],
 	})
 	await keep({ do: 'about' })
+	await keep({ do: 'check' })
 	await keep({ do: 'instances' })
 	await keep({ do: 'post', thread: keys.thread, text: 'hello', by, direction: true })
 	await keep({ do: 'edit', fact: keys.fact, content: 'Anna', meaning: 'recorded wrongly', by, instance: 'x' })
@@ -297,4 +298,28 @@ test('with no store named, every way in uses the own store of the person (R522)'
 			} catch {}
 		}
 	}
+})
+
+test('what must not be there yet is named, and what is left can be asked for', async () => {
+	const { ask } = opened()
+	const { by } = await ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
+	const asked = { instance: 'x' }
+	const { keys } = await ask({ do: 'capture', by, datums: [{ key: 'thread' }] })
+	const first = await ask({ do: 'post', thread: keys.thread, text: 'one', by })
+	const second = await ask({ do: 'post', thread: keys.thread, text: 'two', by })
+	const answer = {
+		do: 'post',
+		thread: keys.thread,
+		text: 'yes',
+		by,
+		answers: first.message,
+		unless: [{ do: 'connecting', connects: [{ to: first.message, role: 'answers' }], asked }],
+	}
+	const { message } = await ask(answer)
+	await assert.rejects(ask(answer), { cause: 'already-there', found: [message] })
+	const left = async (more) =>
+		(await ask({ do: 'members', set: keys.thread, asked, ...more })).sets[0].members.map((one) => one.id)
+	assert.deepEqual(await left({ without: [{ role: 'answers' }] }), [second.message, message])
+	assert.deepEqual(await left({ after: second.message }), [message])
+	assert.equal((await ask({ do: 'check' })).whole, true)
 })

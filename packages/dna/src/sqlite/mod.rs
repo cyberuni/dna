@@ -1,5 +1,6 @@
 //! A store in one SQLite file. It finds and keeps datums, and decides nothing about what they mean.
 
+mod checking;
 mod copying;
 mod packed;
 
@@ -8,6 +9,7 @@ pub use copying::{Begun, Settled};
 use crate::{
     ask::{Network, Place, Refusal, Toward},
     capture::{as_datum, prepare, Capture, CaptureRefusal, Written},
+    check::Checked,
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording, FIRST_MINTED},
     follow::{Change, BEGINNING},
     forget::{plan_drop, plan_erasure, DropRefusal, Dropped, EraseRefusal, Erased, Erasure, Request},
@@ -811,6 +813,10 @@ impl Store for Sqlite {
             self.file.execute("delete from erasing", [])?;
         }
         Ok(busy != 0)
+    }
+
+    fn check(&self) -> Result<Checked, Refusal> {
+        self.check_all()
     }
 
     fn drop_replaced(&mut self, instance: Option<Id>, by: Id, now: i64) -> Result<Dropped, DropRefusal> {

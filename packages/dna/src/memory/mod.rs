@@ -3,6 +3,7 @@
 use crate::{
     ask::{Network, Refusal},
     capture::{prepare, Capture, CaptureRefusal, Written},
+    check::Checked,
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording, FIRST_MINTED},
     follow::{Change, BEGINNING},
     forget::{plan_drop, plan_erasure, DropRefusal, Dropped, EraseRefusal, Erased, Erasure, Request},
@@ -127,6 +128,21 @@ impl Store for Memory {
 
     fn finish_erasing(&mut self) -> Result<bool, Refusal> {
         Ok(false)
+    }
+
+    fn check(&self) -> Result<Checked, Refusal> {
+        let mut checked = Checked {
+            datums: self.datums.range(Id(FIRST_MINTED)..).count() as u64 - self.recordings.len() as u64,
+            ..Checked::default()
+        };
+        for datum in self.datums.values() {
+            for to in datum.links.iter().flat_map(|link| [link.role, link.to]) {
+                if !self.datums.contains_key(&to) {
+                    checked.note("{} connects {}, which is not in the store", &[datum.id, to]);
+                }
+            }
+        }
+        Ok(checked)
     }
 
     fn drop_replaced(&mut self, instance: Option<Id>, by: Id, now: i64) -> Result<Dropped, DropRefusal> {

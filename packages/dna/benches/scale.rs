@@ -5,6 +5,7 @@
 //! cargo bench --bench scale -- ask <folder>
 //! cargo bench --bench scale -- capture <folder> <group> [seconds]
 //! cargo bench --bench scale -- burst <folder> [seconds]
+//! cargo bench --bench scale -- check <folder>
 //! ```
 
 use dna::{
@@ -51,8 +52,9 @@ fn main() {
         ["ask", folder] => ask(Path::new(folder)),
         ["capture", folder, ..] => capture(Path::new(folder), number(2, 1), number(3, 60)),
         ["burst", folder, ..] => burst(Path::new(folder), number(2, 60)),
+        ["check", folder] => check(Path::new(folder)),
         _ => eprintln!(
-            "load <folder> [datums] | ask <folder> | capture <folder> <group> [seconds] | burst <folder> [seconds]"
+            "load <folder> [datums] | ask <folder> | capture <folder> <group> [seconds] | burst <folder> [seconds] | check <folder>"
         ),
     }
 }
@@ -131,6 +133,7 @@ impl Loader {
             by: Some(self.me.into()),
             from: self.agents.get(from).map(|agent| Ref::Held(*agent)),
             why: None,
+            unless: vec![],
         });
         if self.next - self.waiting_from >= BATCH as u64 {
             self.flush();
@@ -736,4 +739,42 @@ fn burst(folder: &Path, seconds: usize) {
         shown(all - 1)
     );
     assert!(took <= Duration::from_secs(seconds as u64 + 1), "R4");
+}
+
+/// Checks the whole store, while someone else captures and asks (copy#R727, R728).
+fn check(folder: &Path) {
+    let names = kept(folder);
+    let (me, field, things) = (names["fixed"][1], names["fixed"][2], &names["things"]);
+    let mut store = Sqlite::open(&file(folder)).unwrap();
+    let checking = Sqlite::open(&file(folder)).unwrap();
+    let begun = Instant::now();
+    let checker = thread::spawn(move || {
+        let checked = checking.at_one_moment(|store| store.check()).unwrap().unwrap();
+        (checked, begun.elapsed())
+    });
+    let mut waits = vec![];
+    while !checker.is_finished() {
+        let thing = things[waits.len() % things.len()];
+        let asked = Instant::now();
+        let capture = Capture {
+            datums: vec![NewDatum::fact(thing, field).with("during a check")],
+            by: Some(me.into()),
+            ..Default::default()
+        };
+        store.capture(&capture, START + 1_000_000_000_000_000).unwrap();
+        store.find(thing).unwrap();
+        waits.push(asked.elapsed());
+        sleep(Duration::from_millis(5));
+    }
+    let (checked, took) = checker.join().unwrap();
+    waits.sort_unstable();
+    println!(
+        "checked {} datums in {:.1} s: {:?}; meanwhile {} captures, the slowest took {:.1} ms",
+        checked.datums,
+        took.as_secs_f64(),
+        checked.problems,
+        waits.len(),
+        waits.last().unwrap().as_secs_f64() * 1000.0
+    );
+    assert!(checked.is_whole());
 }

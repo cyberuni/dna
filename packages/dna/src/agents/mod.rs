@@ -217,6 +217,16 @@ fn call(client: &Client, agent: &Agent, params: &Value) -> Result<Value, Fault> 
             *place = instance.as_str().into();
         }
     }
+    if let (Some(instance), Some(questions)) =
+        (&agent.instance, request.get_mut("unless").and_then(Value::as_array_mut))
+    {
+        for question in questions.iter_mut().filter(|question| question.is_object()) {
+            let asked = &mut question["asked"];
+            if (asked.is_null() || asked.is_object()) && asked["instance"].is_null() {
+                asked["instance"] = instance.as_str().into();
+            }
+        }
+    }
     Ok(match client.ask(&request, wait) {
         Ok(told) => result(&told, false),
         Err(refusal) => result(&refusal, true),

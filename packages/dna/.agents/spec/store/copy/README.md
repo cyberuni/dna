@@ -55,6 +55,20 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
   - **UC30.4** (assumed) The copy is put where a lost or damaged store was, and files of that store are left beside it: they are never mixed (E707, E712).
     <!-- ail -->
 
+### **UC32** (assumed) — Learn whether a store is whole (A9.5)
+<!-- ail sdd.decided-by: decisions#D88; sdd.serves: store#A9.5 -->
+
+- **Trigger:** the person who runs a store doubts it, such as after a crash or a full disk, or wants to know that a copy can be relied on.
+- **Entry node:** `K`
+- **Entry points:** the command line (primary); the local service.
+- **Inputs:** the store, which may be a copy.
+- **Success:** the person knows that the store is whole, or what is wrong with it.
+- **Extensions:**
+  - **UC32.1** (assumed) Something is wrong with the store: the person is told what (E714).
+    <!-- ail -->
+  - **UC32.2** (assumed) The store is so damaged that it cannot be opened: refused, saying so (E715).
+    <!-- ail -->
+
 ## Decision graph
 
 ```mermaid
@@ -75,6 +89,10 @@ flowchart TD
   G -->|E709: it names a datum or a point that only the other one recorded| g3[Refused]
   G -->|E710: it erases what both hold| g4[Erased there, and the other one keeps it]
   G -->|E712: what is left of an earlier store there, its files or its service, keeps the copy from being read safely| g6[Refused, naming it]
+  K([A request to check a store])
+  K -->|E713: nothing is wrong| k1[Told that it is whole]
+  K -->|E714: something is wrong| k2[Told what, and nothing is changed]
+  K -->|E715: the store cannot be opened| k3[Refused, saying why]
 ```
 
 ## Criteria
@@ -134,6 +152,21 @@ flowchart TD
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D70 -->
 - **R724** (assumed) When a copy is put at the location of a store whose earlier file was removed or replaced, while the service of the earlier store still runs, each request sent after that is answered from the copy, or refused, naming why. None is answered from the earlier store, and no capture is confirmed that the copy will not hold (E707, E708, E712).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D70 -->
+
+### UC32
+
+- **R725** (assumed) A check says that a store is whole when every part of its file can be read and the parts agree with each other, every datum that a datum or a recording connects is in the store, as what is connected or as a role, also as one that was erased or dropped, and every datum of a confirmed capture has its recording. Otherwise it says that the store is not whole (E713, E714).
+  <!-- ail sdd.from: UC32; sdd.decided-by: decisions#D88 -->
+- **R726** (assumed) A check of a store that is not whole names what is wrong, at most 100 things, and says when there may be more. It repairs nothing, and changes nothing in the store beyond the cleaning up that any request leads to (R711, R712) (E714).
+  <!-- ail sdd.from: UC32; sdd.decided-by: decisions#D88 -->
+- **R727** (assumed) A check is of the store at one moment, and other requests are answered while it runs: on the reference machine (K13) at the expected scale (K12), in the store that R728 names, with one capture of one datum sent every 100 milliseconds, each is answered within 1 second (E713, E714).
+  <!-- ail sdd.from: UC32; sdd.decided-by: decisions#D88 -->
+- **R728** (assumed) On the reference machine (K13) at the expected scale (K12), in a store of facts whose content is at most 100 characters, a check is finished within 60 seconds (E713).
+  <!-- ail sdd.from: UC32; sdd.decided-by: decisions#D88 -->
+- **R729** (assumed) The answer of a check says that it cannot find content that was changed into other content which can be read (E713, E714).
+  <!-- ail sdd.from: UC32; sdd.decided-by: decisions#D88 -->
+- **R730** (assumed) A request to check a store that cannot be opened, such as one of which every request is told that it is damaged (R9 of the parent), is refused with the cause that any request to it has (E715).
+  <!-- ail sdd.from: UC32; sdd.decided-by: decisions#D88 -->
 
 ## Open questions
 

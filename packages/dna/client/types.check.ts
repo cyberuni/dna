@@ -24,6 +24,10 @@ export async function wrong(error: DnaError) {
 	await ask({ do: 'state', thing: 'a/1', asked: { recordedBy: 'now' } })
 	// @ts-expect-error: a part that this request does not have
 	await ask({ do: 'state', thing: 'a/1', set: 'a/2' })
+	// @ts-expect-error: a condition needs a role
+	await ask({ do: 'members', set: 'a/1', without: [{ step: 'a/2' }] })
+	// @ts-expect-error: no such question for a capture
+	await ask({ do: 'capture', by: 'a/1', datums: [], unless: [{ do: 'members', set: 'a/1' }] })
 	// @ts-expect-error: a capture needs an author
 	await ask({ do: 'capture', datums: [] })
 	const { state } = await ask({ do: 'state', thing: 'a/1' })

@@ -138,6 +138,20 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
   - **UC15.3** (assumed) No datum can be reached: the answer says so (E231).
     <!-- ail -->
 
+### **UC31** (assumed) — Ask for what is left (A1.2, A2.1)
+<!-- ail sdd.decided-by: decisions#D87; sdd.serves: store#{A1.2, A2.1} -->
+
+- **Trigger:** an actor wants only what still needs it, such as messages not read, not dealt with, or not answered.
+- **Entry node:** `M` for a member, `N` for a match, and `Q` for the question.
+- **Entry points:** the local service (primary); the command line; the endpoint for agents.
+- **Inputs:** the inputs of UC9 or UC11; conditions that leave a member or a match out; and, when wanted, a datum to begin after, such as the last message the actor read.
+- **Success:** the members or the matches that no condition leaves out, in their order, from after that datum on.
+- **Extensions:**
+  - **UC31.1** (assumed) Nothing is left: the answer says so (E220, E227).
+    <!-- ail -->
+  - **UC31.2** (assumed) The datum to begin after never was a member of the set, or the question also asks to go back from the last: refused (E238).
+    <!-- ail -->
+
 ## Decision graph
 
 ```mermaid
@@ -166,9 +180,11 @@ flowchart TD
   Q -->|E234: it goes on from a continuation of another question, or one this store never gave| q5[Refused]
   Q -->|E235: it asks by handle, and its world time is no date| q6[Refused, naming the world time]
   Q -->|E236: recorded by a point or a moment before the instance in use was set up| q7[Refused, naming the instance]
+  Q -->|E238: it begins after a datum that never was a member of the set, or also goes back from the last| q8[Refused, naming that datum]
   Q -->|E217: its settings can be met| q4[Answered by them, or by the defaults]
   M([A membership of the set])
   M -->|E218: counted, not corrected, and holds| m1[Its member is returned, in order]
+  M -->|E237: a condition of the question leaves its member out| m5[It gives no member]
   M -->|E219: any other| m2[It gives no member]
   M -->|E220: there is none| m3[The set has no member]
   M -->|E232: a part of the members is asked for| m4[That part, and whether there is more]
@@ -181,6 +197,7 @@ flowchart TD
   G -->|E225: the merge is not counted, or is corrected| g2[Its own facts, and those of what other merges join to it]
   N([A question for what connects a datum])
   N -->|E226: datums match| n1[Every match]
+  N -->|E239: a condition of the question leaves the match out| n4[It is not given]
   N -->|E227: none does| n2[Told that there is none]
   N -->|E233: a part of the matches is asked for| n3[That part, and whether there is more]
   W([A question that follows connections])
@@ -327,9 +344,9 @@ flowchart TD
   <!-- ail sdd.from: UC9, UC11, UC7; sdd.decided-by: decisions#D57 -->
 - **R273** (assumed) Read part by part with recorded by or world time left at now, each member or match that nothing changed meanwhile is given exactly once. One that is new is given when its place in the order is still ahead, and no part already given is affected (E232, E233).
   <!-- ail sdd.from: UC9, UC11; sdd.decided-by: decisions#D57 -->
-- **R274** (assumed) A question that goes on from a continuation is refused, naming the cause, when this store never gave that continuation, or gave it for another question: another set, other connected datums or roles, corrected datums wanted or not, another instance in use, or other settings. Asking for other fields of the members, or for another number of them, does not make it another question (E234).
+- **R274** (assumed) A question that goes on from a continuation is refused, naming the cause, when this store never gave that continuation, or gave it for another question: another set, other connected datums or roles, corrected datums wanted or not, other conditions or another datum to begin after (UC31), another instance in use, or other settings. Asking for other fields of the members, or for another number of them, does not make it another question (E234).
   <!-- ail sdd.from: UC9, UC11; sdd.decided-by: decisions#D57 -->
-- **R275** (assumed) On the reference machine (K13) at the expected scale (K12), 99 of every 100 single questions, asked one at a time, for a part of 100 members, with no field asked for, or of 100 datums that connect a datum, are answered within 50 ms, wherever the part begins, also for a set of 1 million members and a datum that 1 million others connect (E232, E233).
+- **R275** (assumed) On the reference machine (K13) at the expected scale (K12), 99 of every 100 single questions, asked one at a time, for a part of 100 members, with no field asked for and no condition (R294), or of 100 datums that connect a datum, with no condition, are answered within 50 ms, wherever the part begins, also for a set of 1 million members and a datum that 1 million others connect (E232, E233).
   <!-- ail sdd.from: UC9, UC11, store#{K12, K13, K21}; sdd.decided-by: decisions#D57 -->
 - **R278** (assumed) A question for members that names fields gives, with each member it returns, whole or in part, the state of each of those fields, the same as a question for the state of that member and field gives under the same settings and in the scope of the membership. A field in which nothing holds is given as such (E218, E232).
   <!-- ail sdd.from: UC9 -->
@@ -396,6 +413,21 @@ flowchart TD
   <!-- ail sdd.from: UC15; sdd.decided-by: decisions#D68 -->
 - **R291** (assumed) A question that follows connections and names no way of being joined reaches no datum (E231).
   <!-- ail sdd.from: UC15 -->
+
+### UC31
+
+- **R294** (assumed) A question for the members of a set, or for what connects a datum, can name conditions. A condition names a role and, when wanted, other datums, each with a role or with any role. It leaves a member or a match out when the question for what connects that member or match in that role, and those other datums so (R260), finds something under the same settings and in the same scope. One condition that does so is enough (E237, E239).
+  <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
+- **R295** (assumed) A condition can name a step, which is a role. It then looks at the datums that the member or the match itself connects in that role, in place of the member or the match, and leaves it out when it finds something for one of them. A member or a match that connects none in that role is not left out by it (E237, E239).
+  <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
+- **R296** (assumed) A condition can name the recording: with the role recorded, and an author in the role by, it leaves out what that author captured, whether or not that author is a voice that counts, and in every scope the question asks about (E237, E239).
+  <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
+- **R297** (assumed) A member or a match that is left out is not given, and counts neither in the number a part gives (R269, R270) nor in whether there is more (R271). When none is left, the answer is that of a set with no member (R250), or of no match (R262) (E220, E227, E232, E233, E237, E239).
+  <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
+- **R298** (assumed) A question for the members of a set that begins after a datum gives only the members listed after the place at which that datum is listed itself (R248). When it is no member, its place is the one that its membership recorded last (K25) gave it, among those that have started. Only memberships that count in the question, by their voice and by the point or moment it is recorded by, give a place, those in the scope of the answer, corrected and ended ones included. A question for what connects a datum that begins after a datum gives only the matches recorded after it (K25) (E218, E226).
+  <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
+- **R299** (assumed) A question for the members of a set that begins after a datum which has no such place (R298) in any scope it asks about is refused, naming that datum. In a scope where it has none, while it has one in another, no member is left out for it. A question that begins after a datum and also asks for a part from the last is refused, and told apart from it (E238).
+  <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
 
 ## Open questions
 

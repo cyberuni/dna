@@ -14,6 +14,7 @@ One Rust crate at `packages/dna`, giving a library and one program, `dna`. Folde
 | `ask/` | State, sets, handles, what connects a datum, several steps out |
 | `follow/` | The change feed |
 | `forget/` | Erase and drop |
+| `check/` | What a check of a store found to be wrong |
 | `copy/` | The record of a copy, and which copies may still hold what was erased |
 | `sqlite/`, `memory/` | The two adapters |
 | `api/` | The one set of requests that every way in carries |

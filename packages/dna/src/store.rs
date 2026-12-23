@@ -3,6 +3,7 @@
 use crate::{
     ask::{Network, Refusal},
     capture::{Capture, CaptureRefusal, Written},
+    check::Checked,
     datum::Id,
     follow::Change,
     forget::{DropRefusal, Dropped, EraseRefusal, Erased, Erasure, Request},
@@ -29,6 +30,9 @@ pub trait Store: Network {
     fn erasure(&self, id: Id) -> Result<Option<Erasure>, Refusal>;
     /// Tries again to finish what is pending. Returns whether anything still is.
     fn finish_erasing(&mut self) -> Result<bool, Refusal>;
+
+    /// Looks at everything the store holds, and says what is wrong with it. It changes nothing.
+    fn check(&self) -> Result<Checked, Refusal>;
 
     fn drop_replaced(&mut self, instance: Option<Id>, by: Id, now: i64) -> Result<Dropped, DropRefusal>;
 }

@@ -7,10 +7,11 @@ import { request } from 'node:http'
 const PATIENCE = 15_000
 
 export class DnaError extends Error {
-	constructor(cause, message) {
+	constructor(cause, message, found) {
 		super(message)
 		this.name = 'DnaError'
 		this.cause = cause
+		if (found) this.found = found
 	}
 }
 
@@ -37,7 +38,7 @@ export function dna({ store, program = process.env.DNA_PROGRAM ?? 'dna' } = {}) 
 				if (door === now) door = undefined
 				continue
 			}
-			throw new DnaError(heard.told.cause, heard.told.message)
+			throw new DnaError(heard.told.cause, heard.told.message, heard.told.found)
 		}
 		throw new DnaError('not-reached', 'the service does not take requests')
 	}

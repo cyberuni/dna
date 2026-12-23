@@ -1803,3 +1803,170 @@ fn every_way_in_refuses_the_same_requests() {
     agent.process.kill().unwrap();
     agent.process.wait().unwrap();
 }
+
+#[test]
+fn of_several_that_claim_one_thing_at_once_exactly_one_gets_it() {
+    // capture#R133, R137: through the command line, the endpoint for agents, and the client's way in.
+    let place = Place::new();
+    let me = place.me();
+    let instance = place.dna(&["instances"]).unwrap()["instances"][0]["name"].clone();
+    let thing = place.dna(&["add", "database", "--by", &me]).unwrap()["ids"][0].clone();
+    let thread = place.dna(&["add", "thread", "--by", &me]).unwrap()["ids"][0].clone();
+    for round in 0..6 {
+        let start = std::sync::Barrier::new(8);
+        let role = if round % 2 == 0 { "subject" } else { "answers" };
+        let thing = place.dna(&[
+            "add",
+            &format!("thing {round}"),
+            "--by",
+            &me,
+            "--connect",
+            &format!("part={}", thing.as_str().unwrap()),
+        ]);
+        let thing = thing.unwrap()["ids"][0].clone();
+        let unless = json!([{ "do": "connecting", "connects": [{ "role": role, "to": thing }], "asked": { "instance": instance } }]);
+        let claim = json!({ "do": "capture", "by": me, "unless": unless, "datums": [{ "content": "mine", "connects": { "subject": thing, "field": "name" } }] });
+        let answer = json!({ "thread": thread, "text": "I will", "answers": thing, "unless": unless });
+        let kept: usize = thread::scope(|scope| {
+            let all: Vec<_> = (0..8)
+                .map(|at| {
+                    let (place, me, start, claim, answer) = (&place, &me, &start, &claim, &answer);
+                    scope.spawn(move || {
+                        if at % 2 == 0 {
+                            let mut agent = Agent::new(place, &["--by", me]);
+                            start.wait();
+                            let mut claim = claim.clone();
+                            claim.as_object_mut().unwrap().remove("do");
+                            let call = if round % 2 == 0 {
+                                ("dna_capture", &claim)
+                            } else {
+                                ("dna_post", answer)
+                            };
+                            let told = agent.call(call.0, call.1);
+                            agent.process.kill().unwrap();
+                            agent.process.wait().unwrap();
+                            let cause = told["structuredContent"]["cause"].clone();
+                            assert!(cause.is_null() || cause == "already-there", "{told}");
+                            return usize::from(cause.is_null());
+                        }
+                        let mut request = if round % 2 == 0 { claim.clone() } else { answer.clone() };
+                        request["do"] = if round % 2 == 0 { "capture" } else { "post" }.into();
+                        request["by"] = me.as_str().into();
+                        start.wait();
+                        match place.dna(&["do", &request.to_string()]) {
+                            Ok(_) => 1,
+                            Err(refused) => {
+                                assert_eq!(refused["cause"], "already-there", "{refused}");
+                                assert_eq!(refused["found"].as_array().unwrap().len(), 1);
+                                0
+                            }
+                        }
+                    })
+                })
+                .collect();
+            all.into_iter().map(|one| one.join().unwrap()).sum()
+        });
+        assert_eq!(kept, 1, "round {round}");
+    }
+}
+
+#[test]
+fn a_question_that_must_find_nothing_uses_the_instance_that_was_fixed_for_an_agent() {
+    let place = Place::new();
+    let me = place.me();
+    let instance = place.dna(&["instances"]).unwrap()["instances"][0]["name"].clone();
+    let mut agent = Agent::new(&place, &["--by", &me, "--instance", instance.as_str().unwrap()]);
+    let unless = json!([{ "do": "handle", "handle": "job" }]);
+    let told = agent.call(
+        "dna_capture",
+        &json!({ "datums": [{ "content": 1 }], "unless": unless }),
+    );
+    assert!(told["structuredContent"]["ids"].is_array(), "{told}");
+    agent.process.kill().unwrap();
+    agent.process.wait().unwrap();
+}
+
+#[test]
+fn a_store_is_checked_while_others_write_to_it() {
+    // copy#R725, R728: through the command line, at one moment, with nobody refused.
+    let place = Place::new();
+    let me = place.me();
+    thread::scope(|scope| {
+        let writers: Vec<_> = (0..3)
+            .map(|writer| {
+                let (place, me) = (&place, &me);
+                scope.spawn(move || {
+                    for at in 0..15 {
+                        place.dna(&["add", &format!("{writer} {at}"), "--by", me]).unwrap();
+                    }
+                })
+            })
+            .collect();
+        let mut before = 0;
+        while !writers.iter().all(|writer| writer.is_finished()) {
+            let checked = place.dna(&["check"]).unwrap();
+            assert_eq!(
+                (&checked["whole"], &checked["problems"]),
+                (&json!(true), &json!([])),
+                "{checked}"
+            );
+            let datums = checked["datums"].as_u64().unwrap();
+            assert!(datums >= before);
+            before = datums;
+        }
+    });
+    let checked = place.dna(&["check"]).unwrap();
+    assert!(checked["datums"].as_u64().unwrap() >= 45, "{checked}");
+    assert!(checked["cannot_find"].is_string());
+}
+
+#[test]
+fn the_command_line_asks_for_what_is_left_and_posts_only_once() {
+    // ask#R294, R298 and capture#R131, by the commands as the documentation gives them.
+    let place = Place::new();
+    let me = place.me();
+    let thread = place.dna(&["add", "thread", "--by", &me]).unwrap()["ids"][0].clone();
+    let thread = thread.as_str().unwrap();
+    let post = |text: &str, more: &[&str]| {
+        let answer = place.dna(&[&["post", thread, text, "--by", &me], more].concat())?;
+        Ok::<_, Value>(answer["message"].as_str().unwrap().to_owned())
+    };
+    let one = post("one", &[]).unwrap();
+    let two = post("two", &[]).unwrap();
+    let instance = place.dna(&["instances"]).unwrap()["instances"][0]["name"].clone();
+    let unless = json!({ "do": "connecting", "connects": [{ "role": "answers", "to": one }], "asked": { "instance": instance } });
+    let answer = ["--answers", &one, "--unless", &unless.to_string()];
+    let yes = post("yes", &answer).unwrap();
+    let refused = post("yes", &answer).unwrap_err();
+    assert_eq!(
+        (&refused["cause"], &refused["found"]),
+        (&json!("already-there"), &json!([yes]))
+    );
+
+    let left = |more: &[&str]| {
+        let sets = place
+            .dna(&[&["members", thread, "--instance", instance.as_str().unwrap()], more].concat())
+            .unwrap()["sets"]
+            .clone();
+        let id = |one: &Value| one["id"].as_str().unwrap().to_owned();
+        sets[0]["members"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(left(&["--without", "answers"]), [two.clone(), yes.clone()]);
+    assert_eq!(left(&["--after", &one]), [two.clone(), yes.clone()]);
+    let mine = json!({ "role": "recorded", "connects": [{ "role": "by", "to": me }] }).to_string();
+    assert_eq!(left(&["--without", &mine]), Vec::<String>::new());
+    let answers = place.dna(&[
+        "connecting",
+        &one,
+        "--without",
+        "answers",
+        "--instance",
+        instance.as_str().unwrap(),
+    ]);
+    assert!(answers.unwrap()["answers"][0]["datums"].is_array());
+}

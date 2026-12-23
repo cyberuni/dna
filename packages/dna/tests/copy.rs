@@ -428,6 +428,127 @@ fn beside(path: &Path, ending: &str) -> PathBuf {
 
 // From here on, the command.
 
+#[test]
+fn a_check_names_what_is_wrong_and_changes_nothing() {
+    // R725, R726, R730.
+    let folder = tempfile::tempdir().unwrap();
+    let whole = folder.path().join("whole.dna");
+    let (mut store, me) = new(&whole);
+    let (it, set) = (say(&mut store, "a handle", me), say(&mut store, "a set", me));
+    let capture = Capture {
+        datums: vec![
+            NewDatum::saying(1i64).link(v::MEMBER, it).link(v::SET, set),
+            NewDatum::new().link(v::ALIAS, it).link(v::OF, set),
+            NewDatum::fact(it, v::NAME).with("x"),
+        ],
+        by: Some(me.into()),
+        ..Default::default()
+    };
+    let last = store.capture(&capture, NOW).unwrap().ids()[2];
+    let erase = forget::Request {
+        datums: vec![last],
+        fields: vec![],
+        by: me,
+        why: None,
+        instance: None,
+    };
+    store.erase(&erase, NOW).unwrap();
+    assert_eq!(store.check().unwrap().problems, vec![]);
+    copy(&mut store, &folder.path().join("copy.dna"), me);
+    let copied = Sqlite::open(&folder.path().join("copy.dna")).unwrap();
+    assert!(copied.check().unwrap().is_whole(), "a copy can be checked too");
+    drop((store, copied));
+
+    let it = it.0;
+    for (at, (damage, said)) in [
+        (format!("delete from datum where id = {it}"), "is not in the store"),
+        (
+            "delete from recording where id = (select max(id) from recording)".into(),
+            "nothing recorded",
+        ),
+        (
+            "delete from recording where id = (select min(id) from recording)".into(),
+            "nothing recorded",
+        ),
+        (
+            "insert into datum values (900000, 0, null, x'')".into(),
+            "nothing recorded",
+        ),
+        (
+            format!("update datum set links = x'80' where id = {it}"),
+            "cannot be read",
+        ),
+        (
+            format!("update datum set links = x'01ffff7f' where id = {it}"),
+            "is not in the store",
+        ),
+        (
+            format!("delete from attached where target = {it} and role = {}", v::MEMBER.0),
+            "what connects each datum",
+        ),
+        ("update place set position = 7".into(), "the order in sets"),
+        (
+            "update newest set membership = membership - 1".into(),
+            "the newest members",
+        ),
+        ("delete from handle".into(), "the handles"),
+        ("update handle set text = 'another'".into(), "the handles"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let place = folder.path().join(format!("{at}.dna"));
+        fs::copy(&whole, &place).unwrap();
+        let file = rusqlite::Connection::open(&place).unwrap();
+        assert!(file.execute(&damage, []).unwrap() > 0, "{damage}");
+        drop(file);
+        let store = Sqlite::open(&place).unwrap();
+        let before = store.changes(BEGINNING, 99);
+        let checked = store.check().unwrap();
+        let found = checked.problems.iter().any(|problem| problem.what.contains(said));
+        assert!(found, "{damage}: {checked:?}");
+        assert_eq!(store.changes(BEGINNING, 99), before);
+    }
+}
+
+#[test]
+fn a_check_finds_a_part_of_the_file_that_was_overwritten() {
+    // R725, R730: named by the check, or refused as damaged by every request.
+    let folder = tempfile::tempdir().unwrap();
+    let whole = folder.path().join("whole.dna");
+    let (mut store, me) = new(&whole);
+    for at in 0..300 {
+        say(&mut store, &format!("{at} {}", "word ".repeat(40)), me);
+    }
+    drop(store);
+    let bytes = fs::read(&whole).unwrap();
+    let pages = bytes.len() / 4096;
+    let (mut named, mut refused) = (0, 0);
+    for page in 0..pages {
+        let place = folder.path().join("damaged.dna");
+        let mut damaged = bytes.clone();
+        damaged[page * 4096..(page + 1) * 4096].fill(0x5a);
+        fs::write(&place, damaged).unwrap();
+        for left in ["damaged.dna-wal", "damaged.dna-shm"] {
+            let _ = fs::remove_file(folder.path().join(left));
+        }
+        match Sqlite::open(&place) {
+            Err(_) => {
+                refused += 1;
+            }
+            Ok(store) => match store.check() {
+                Err(refusal) => panic!("page {page}: {refusal:?}"),
+                Ok(checked) => {
+                    assert!(!checked.is_whole(), "page {page} of {pages}");
+                    assert!(checked.problems.len() <= 100);
+                    named += 1;
+                }
+            },
+        }
+    }
+    assert!(named > refused, "{named} named, {refused} refused");
+}
+
 struct Place(tempfile::TempDir);
 
 impl Place {

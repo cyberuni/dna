@@ -40,11 +40,30 @@ interface Why {
 	why?: Id
 }
 
+/**
+ * Leaves out what some datum connects in `role`, when that datum also connects all of `connects`. `{ role: 'answers' }`
+ * leaves out what has an answer.
+ */
+export interface Without {
+	role: Id
+	connects?: { to: Id; role?: Id }[]
+	/** Look at what the member or match itself connects in this role, in place of itself. */
+	step?: Id
+}
+
+/** A question that must find nothing, or nothing is captured. Only the voices that count are seen: `every` sees all. */
+export type Unless =
+	| { do: 'handle'; handle: string; asked?: Asked }
+	| { do: 'connecting'; connects: { to: Id; role?: Id }[]; without?: Without[]; after?: Id; asked?: Asked }
+	| { do: 'state'; thing: Id; field?: Id; asked?: Asked }
+
 export type Way = { role: Id } | { field: Id } | { pair: [Id, Id] }
 
 /** Each request, by what it does. */
 export interface Requests {
 	about: {}
+	/** Whether the store is whole. It reads everything, which takes a while in a large store. */
+	check: {}
 	instances: {}
 	'set-up': {
 		name: string
@@ -55,8 +74,16 @@ export interface Requests {
 		may_drop?: Id[]
 		may_erase?: string[]
 	}
-	capture: { datums: NewDatum[]; by: Id } & Why
-	post: { thread: Id; text: string; by: string; direction?: boolean; answers?: Id; claimed_in?: Id } & Why
+	capture: { datums: NewDatum[]; by: Id; unless?: Unless[] } & Why
+	post: {
+		thread: Id
+		text: string
+		by: string
+		direction?: boolean
+		answers?: Id
+		claimed_in?: Id
+		unless?: Unless[]
+	} & Why
 	edit: {
 		fact: Id
 		content?: Content
@@ -68,11 +95,18 @@ export interface Requests {
 	} & Why
 	get: { ids: Id[]; instance?: string }
 	state: { thing: Id; field?: Id; asked?: Asked }
-	members: { set: Id; fields?: Id[]; part?: Part; asked?: Asked }
+	members: { set: Id; fields?: Id[]; without?: Without[]; after?: Id; part?: Part; asked?: Asked }
 	timeline: { scope: Id; asked?: Asked }
 	threads: { most?: number; asked?: Asked }
 	handle: { handle: string; asked?: Asked }
-	connecting: { connects: { to: Id; role?: Id }[]; corrected_too?: boolean; part?: Part; asked?: Asked }
+	connecting: {
+		connects: { to: Id; role?: Id }[]
+		corrected_too?: boolean
+		without?: Without[]
+		after?: Id
+		part?: Part
+		asked?: Asked
+	}
 	steps: { from: Id; ways: Way[]; steps?: number; most?: number; asked?: Asked }
 	recent: { before?: Id | 'beginning'; most?: number; within?: number; instance?: string }
 	changes: { after?: Id | 'beginning' | 'now'; most?: number; within?: number; instance?: string }
@@ -170,6 +204,16 @@ interface Named {
 /** What each request is answered with. */
 export interface Answers {
 	about: { store: string; last: Recording | null; runner: Id | null } & Named
+	check: {
+		whole: boolean
+		/** How many datums were looked at. */
+		datums: number
+		/** What is wrong, at most 100. */
+		problems: string[]
+		more: boolean
+		/** What a check cannot find. */
+		cannot_find: string
+	} & Named
 	instances: { instances: { id: Id; name: string | null; voices: Id[] }[] } & Named
 	'set-up': { instance: Id; by: Id; point: Id }
 	capture: { ids: Id[]; keys: Record<string, Id>; point: Id; at: string }
@@ -221,9 +265,13 @@ export type Action = keyof Requests
 
 /** Why DNA refused, or could not be asked. `no-dna` means that the program is not on this machine. */
 export type Cause =
+	| 'about-the-past'
+	| 'after-and-last'
+	| 'already-there'
 	| 'another-question'
 	| 'another-store'
 	| 'bad-location'
+	| 'cannot-tell'
 	| 'copy-not-finished'
 	| 'corrects-its-own-capture'
 	| 'damaged'
@@ -249,6 +297,7 @@ export type Cause =
 	| 'not-a-store'
 	| 'not-allowed'
 	| 'not-an-identity'
+	| 'not-a-member'
 	| 'not-an-instance'
 	| 'not-an-instance-yet'
 	| 'not-content'
@@ -267,8 +316,10 @@ export type Cause =
 	| 'which-meaning'
 
 export class DnaError extends Error {
-	constructor(cause: Cause, message: string)
+	constructor(cause: Cause, message: string, found?: Id[])
 	cause: Cause
+	/** What was there, when the cause is `already-there`. A total is named by its thing. */
+	found?: Id[]
 }
 
 export interface Dna {

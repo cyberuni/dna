@@ -566,11 +566,15 @@ Finding of the cold judge, 2026-12-22. It adds a continuation that this store ne
 
 Reworded on 2026-12-22 to name every part of the question that the continuation belongs to.
 
+decisions#D87 Updated through the command: text.
+
 ## R275
 
 D57, and the time of R251. The size of the set is an agent choice. Asked in the parent, Q27.
 
 On 2026-12-22 it was made to say that the questions are asked one at a time, as the benchmark does.
+
+decisions#D87 Updated through the command: text.
 
 ## R276
 
@@ -667,3 +671,49 @@ Same words as R289. Updated through the command: text.
 ## UC7.4
 
 Added on 2026-12-22 with R293.
+
+## UC31
+
+Added for decisions#D87, from what cynapse needs.
+
+## UC31.1
+
+Added for decisions#D87, from what cynapse needs.
+
+## UC31.2
+
+Added for decisions#D87, from what cynapse needs.
+
+## R294
+
+decisions#D87
+
+## R295
+
+decisions#D87
+
+## R296
+
+decisions#D87
+
+decisions#D87 Updated through the command: text.
+
+## R297
+
+decisions#D87
+
+decisions#D87 Updated through the command: text.
+
+## R298
+
+decisions#D87
+
+decisions#D87 Updated through the command: text.
+
+decisions#D87 Updated through the command: text.
+
+## R299
+
+decisions#D87
+
+decisions#D87 Updated through the command: text.

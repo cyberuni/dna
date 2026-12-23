@@ -89,6 +89,31 @@ fn part() -> Value {
     })
 }
 
+fn without() -> Value {
+    json!({
+        "type": "array",
+        "description": "Leave out what something else is attached to. {\"role\":\"answers\"} leaves out what has an answer. {\"role\":\"subject\",\"connects\":[{\"role\":\"field\",\"to\":\"<field>\"}]} leaves out what has a fact in that field, such as dealt with. {\"role\":\"recorded\",\"connects\":[{\"role\":\"by\",\"to\":\"<you>\"}]} leaves out what you captured",
+        "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "role": text("The role in which some datum connects it"),
+                "connects": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": { "to": text("An identity that the same datum connects too"), "role": text("Only in this role") },
+                        "required": ["to"]
+                    }
+                },
+                "step": text("Look at what the member or match itself connects in this role, in place of itself")
+            },
+            "required": ["role"]
+        }
+    })
+}
+
 fn content(about: &str) -> Value {
     json!({ "type": ["string", "number", "boolean", "null"], "description": about })
 }
@@ -100,6 +125,14 @@ fn tool(name: &str, title: &str, about: &str, required: &[&str], properties: Val
         "description": about,
         "inputSchema": { "type": "object", "properties": properties, "required": required, "additionalProperties": false },
         "annotations": hints,
+    })
+}
+
+fn unless() -> Value {
+    json!({
+        "type": "array",
+        "description": "Questions that must find nothing. When one finds something, nothing is captured, and you are told what was found. Use it to claim, register or answer something only when nobody has yet. Each is written as one of: {\"do\":\"handle\",\"handle\":\"acme/shop#12\"}, {\"do\":\"connecting\",\"connects\":[{\"role\":\"answers\",\"to\":\"<message>\"}]}, {\"do\":\"state\",\"thing\":\"<identity>\",\"field\":\"<field>\"}. Each may have `asked`. Only voices that count are seen: with \"asked\":{\"voices\":\"every\"} everyone is",
+        "items": { "type": "object" }
     })
 }
 
@@ -156,7 +189,8 @@ pub fn all() -> Vec<Value> {
                 },
                 "by": by(),
                 "from": text("Where it comes from: an identity"),
-                "why": text("Why it is captured: the identity of what led to it")
+                "why": text("Why it is captured: the identity of what led to it"),
+                "unless": unless()
             }),
             adds(),
         ),
@@ -173,7 +207,8 @@ pub fn all() -> Vec<Value> {
                 "claimed_in": text("The story or supposition it belongs to"),
                 "by": by(),
                 "from": text("Where it comes from: an identity"),
-                "why": text("Why it is posted: the identity of what led to it")
+                "why": text("Why it is posted: the identity of what led to it"),
+                "unless": unless()
             }),
             adds(),
         ),
@@ -217,7 +252,7 @@ pub fn all() -> Vec<Value> {
             "Members of a set",
             "List the members of a set in order, such as the messages of a thread, with the fields you name.",
             &["set"],
-            json!({ "set": text("Its identity"), "fields": texts("Fields to give for each member"), "part": part(), "asked": asked() }),
+            json!({ "set": text("Its identity"), "fields": texts("Fields to give for each member"), "without": without(), "after": text("Begin after this member, such as the last message you read"), "part": part(), "asked": asked() }),
             reads(),
         ),
         tool(
@@ -245,6 +280,8 @@ pub fn all() -> Vec<Value> {
                     }
                 },
                 "corrected_too": { "type": "boolean", "description": "Also give what was corrected" },
+                "without": without(),
+                "after": text("Only what was recorded after this datum"),
                 "part": part(),
                 "asked": asked()
             }),

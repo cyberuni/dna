@@ -2,9 +2,11 @@
 
 mod edit;
 mod instance;
+mod unless;
 
 pub use edit::{Edit, Meaning, Start};
 pub use instance::{instances, runner, NewInstance, Who};
+pub use unless::{Question, Unless};
 
 use crate::{
     ask::{moment, Network, Refusal},
@@ -71,6 +73,8 @@ pub struct Capture {
     pub by: Option<Ref>,
     pub from: Option<Ref>,
     pub why: Option<Ref>,
+    /// Nothing is captured when one of these finds something.
+    pub unless: Vec<Unless>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -94,6 +98,19 @@ pub enum CaptureRefusal {
     NotAFact(Id),
     NoVoice,
     NameInUse(Id),
+    /// This question, which must find nothing, found these, or a total.
+    AlreadyThere {
+        question: usize,
+        found: Vec<Id>,
+    },
+    /// This question found nothing, and something may have been left out of its answer.
+    CannotTell {
+        question: usize,
+    },
+    /// This question must find nothing now, and asks about an earlier moment.
+    AboutThePast {
+        question: usize,
+    },
     /// What asking needed could not be had.
     Asking(Refusal),
 }
@@ -177,6 +194,7 @@ pub fn prepare<N: Network + ?Sized>(
         from: capture.from.map(|from| named(v::FROM, from)).transpose()?,
         why: capture.why.map(|why| named(v::WHY, why)).transpose()?,
     };
+    unless::check(network, &capture.unless, now)?;
     datums.push(as_datum(&recording, datums.iter().map(|datum| datum.id)));
     Ok(Written { datums, recording })
 }

@@ -119,6 +119,7 @@ impl Edit {
             by: Some(by),
             from: self.from,
             why: self.why,
+            unless: vec![],
         })
     }
 }

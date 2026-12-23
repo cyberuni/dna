@@ -70,6 +70,8 @@ The specification, "Identity".
 
 D7: two equal statements by two people must stay two datums. That a repeat is not recognized is the same rule; asked in the parent, Q18.
 
+decisions#D86 Updated through the command: text.
+
 ## R103
 
 The specification, rule 3.
@@ -185,3 +187,51 @@ A disagreement is an answer, so neither edit is lost. What the state then return
 ## R130
 
 D21: an edit replaces a fact about a thing, never the thing.
+
+## UC3.6
+
+Added for decisions#D86, from what cynapse needs (G2).
+
+## UC3.7
+
+Added for decisions#D86, from what cynapse needs (G2).
+
+## R131
+
+decisions#D86
+
+decisions#D86 Updated through the command: text.
+
+decisions#D86 Updated through the command: text.
+
+## R132
+
+decisions#D86
+
+decisions#D86 Updated through the command: text.
+
+## R133
+
+decisions#D86
+
+decisions#D86 Updated through the command: text.
+
+## R134
+
+decisions#D86
+
+## R135
+
+decisions#D86
+
+decisions#D86 Updated through the command: text.
+
+## R136
+
+decisions#D86
+
+## R137
+
+decisions#D86
+
+decisions#D86 Updated through the command: text.

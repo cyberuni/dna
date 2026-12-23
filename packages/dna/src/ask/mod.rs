@@ -1,6 +1,7 @@
 //! Learn what holds, of any moment. Every answer is a pure function of the network and the question.
 
 mod connect;
+mod left;
 pub mod moment;
 mod reader;
 mod schema;
@@ -8,6 +9,7 @@ mod sets;
 mod state;
 
 pub use connect::{Match, Matches, MatchesPart, Reached, Steps, Way};
+pub use left::{Condition, Only};
 pub use reader::Reader;
 pub use schema::Schema;
 pub use sets::{Gained, Member, Members, MembersPart};
@@ -160,6 +162,8 @@ pub enum Refusal {
     NotAnInstance(Id),
     /// It was set up later than the moment that is asked about.
     NotYetAnInstance(Id),
+    /// The question begins after a datum that has no place in the set.
+    NotAMember(Id),
     /// The disk is full.
     Full,
     /// Part of the store is lost or unreadable.

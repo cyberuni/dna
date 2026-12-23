@@ -82,13 +82,20 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             history_dropped: false,
         };
         for id in self.network.together(named)? {
-            found.history_dropped |= self.matches_of(id, named, corrected_too, scope, &mut found.matches)?;
+            if self.only.after.is_some_and(|after| id <= after) {
+                continue;
+            }
+            let mut matches = vec![];
+            found.history_dropped |= self.matches_of(id, named, corrected_too, scope, &mut matches)?;
+            if !matches.is_empty() && !self.is_left_out(id, scope)? {
+                found.matches.extend(matches);
+            }
         }
         Ok(found)
     }
 
     /// Adds each role in which one datum connects the named ones, when it counts. Says whether it was dropped.
-    fn matches_of(
+    pub(super) fn matches_of(
         &self,
         id: Id,
         named: &[(Option<Id>, Id)],
@@ -151,7 +158,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             more: false,
             history_dropped: false,
         };
-        let (mut given, mut from) = (0, after);
+        let (mut given, mut from) = (0, after.or(self.only.after));
         loop {
             // One more than is missing shows whether there is more.
             let ids = self
@@ -162,6 +169,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             for id in ids {
                 let mut matches = vec![];
                 let dropped = self.matches_of(id, named, corrected_too, scope, &mut matches)?;
+                if !matches.is_empty() && self.is_left_out(id, scope)? {
+                    matches.clear();
+                }
                 if given == most && !matches.is_empty() {
                     part.more = true;
                     return Ok(part);

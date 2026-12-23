@@ -10,8 +10,8 @@ pub use failure::Failure;
 pub use request::Request;
 
 use crate::{
-    ask::{moment, Match, Member, Place, Reader, Schema, Settings, Toward, Voices, Way, WorldTime},
-    capture::{instances, Capture, Edit, Meaning, NewDatum, NewInstance, Ref, Start, Who, Written},
+    ask::{moment, Condition, Match, Member, Only, Place, Reader, Schema, Settings, Toward, Voices, Way, WorldTime},
+    capture::{instances, Capture, Edit, Meaning, NewDatum, NewInstance, Question, Ref, Start, Unless, Who, Written},
     copy::{self, elsewhere},
     datum::{vocabulary as v, Id, Link, Recording},
     follow::BEGINNING,
@@ -20,7 +20,7 @@ use crate::{
 };
 use names::Names;
 use part::{After, Part};
-use request::{Asked, AskedCopy, OneOrMany};
+use request::{Asked, AskedCopy, AskedPart, AskedUnless, AskedWithout, OneOrMany};
 use serde_json::{json, Map, Value};
 use std::num::NonZeroUsize;
 
@@ -52,12 +52,12 @@ pub fn named(store: &dyn Store, failure: Failure) -> Failure {
 fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
     match request {
         Request::Capture(asked) => {
-            let capture = to_capture(store, asked)?;
+            let capture = to_capture(store, asked, now)?;
             let written = store.capture(&capture, now)?;
             captured(store, asked, &written)
         }
         Request::Post(asked) => {
-            let capture = to_post(store, asked)?;
+            let capture = to_post(store, asked, now)?;
             let written = store.capture(&capture, now)?;
             let names = Names::of(store)?;
             Ok(json!({
@@ -234,6 +234,21 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             "last": store.last()?.map(|recording| shape::recording(&names, &recording)),
             "runner": crate::capture::runner(store)?.map(|id| names.text(id)),
         }),
+        Request::Check {} => {
+            let checked = store.check()?;
+            let mut problems = vec![];
+            for problem in &checked.problems {
+                let name = |what: String, id: &Id| what.replacen("{}", &names.text(*id), 1);
+                problems.push(problem.about.iter().fold(problem.what.clone(), name));
+            }
+            json!({
+                "whole": checked.is_whole(),
+                "datums": checked.datums,
+                "problems": problems,
+                "more": checked.more,
+                "cannot_find": "content that was changed into other content that can be read",
+            })
+        }
         Request::Instances {} => {
             let mut found = vec![];
             for id in instances(store)? {
@@ -326,11 +341,14 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
         Request::Members {
             set,
             fields,
+            without,
+            after,
             part,
             asked,
         } => {
             let settings = to_settings(&names, asked, now)?;
-            let reader = Reader::new(store, &settings)?;
+            let only = to_only(&names, without, after.as_deref(), part.as_ref())?;
+            let reader = Reader::new(store, &settings)?.only(only.clone())?;
             let set = names.id(set)?;
             let fields = fields.iter().map(|field| names.id(field));
             let fields = fields.collect::<Result<Vec<_>, _>>()?;
@@ -344,7 +362,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 Ok(())
             };
             if let Some(part) = part {
-                let part = Part::of(&names, &settings, ("members", set), part)?;
+                let part = Part::of(&names, &settings, ("members", set, &only), part)?;
                 let mut nexts = vec![];
                 for scope in settings.scopes.iter().filter(|scope| part.is_of(**scope)) {
                     let after = part.after.map(|after| (after.place, after.datum));
@@ -407,16 +425,15 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
         Request::Connecting {
             connects,
             corrected_too,
+            without,
+            after,
             part,
             asked,
         } => {
             let settings = to_settings(&names, asked, now)?;
-            let reader = Reader::new(store, &settings)?;
-            let mut named = vec![];
-            for one in connects {
-                let role = one.role.as_deref().map(|role| names.id(role)).transpose()?;
-                named.push((role, names.id(&one.to)?));
-            }
+            let only = to_only(&names, without, after.as_deref(), part.as_ref())?;
+            let reader = Reader::new(store, &settings)?.only(only.clone())?;
+            let named = to_named(&names, connects)?;
             let mut answers = vec![];
             let show = |scope: Option<Id>, matches: &[Match], history_dropped: bool| -> Answer {
                 let mut shown = vec![];
@@ -434,7 +451,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 Ok(json!({ "scope": scope, "datums": shown, "history_dropped": history_dropped }))
             };
             if let Some(part) = part {
-                let part = Part::of(&names, &settings, ("connecting", &named, corrected_too), part)?;
+                let part = Part::of(&names, &settings, ("connecting", &named, corrected_too, &only), part)?;
                 for scope in settings.scopes.iter().filter(|scope| part.is_of(**scope)) {
                     let after = part.after.map(|after| after.datum);
                     let found =
@@ -511,7 +528,7 @@ fn held_or_named(names: &Names<'_>, text: &str) -> Result<Option<Id>, Failure> {
 }
 
 /// A message, its text, and its place after every message the thread holds now.
-fn to_post(store: &dyn Store, asked: &request::NewPost) -> Result<Capture, Failure> {
+fn to_post(store: &dyn Store, asked: &request::NewPost, now: i64) -> Result<Capture, Failure> {
     let names = Names::of(store)?;
     let thread = names.id(&asked.thread)?;
     if asked.text.trim().is_empty() {
@@ -563,11 +580,12 @@ fn to_post(store: &dyn Store, asked: &request::NewPost) -> Result<Capture, Failu
         by: Some(by),
         from: held(&asked.from)?,
         why: held(&asked.why)?,
+        unless: to_unless(&names, &asked.unless, now)?,
     })
 }
 
 /// The capture a request describes. A datum may be named by the key another one of the capture has.
-pub fn to_capture(store: &dyn Store, asked: &request::NewCapture) -> Result<Capture, Failure> {
+pub fn to_capture(store: &dyn Store, asked: &request::NewCapture, now: i64) -> Result<Capture, Failure> {
     let names = Names::of(store)?;
     let mut keys: Map<String, Value> = Map::new();
     for (at, datum) in asked.datums.iter().enumerate() {
@@ -614,7 +632,64 @@ pub fn to_capture(store: &dyn Store, asked: &request::NewCapture) -> Result<Capt
         by: named(&asked.by)?,
         from: named(&asked.from)?,
         why: named(&asked.why)?,
+        unless: to_unless(&names, &asked.unless, now)?,
     })
+}
+
+fn to_named(names: &Names<'_>, connects: &[request::Connects]) -> Result<Vec<(Option<Id>, Id)>, Failure> {
+    let one = |one: &request::Connects| {
+        let role = one.role.as_deref().map(|role| names.id(role)).transpose()?;
+        Ok((role, names.id(&one.to)?))
+    };
+    connects.iter().map(one).collect()
+}
+
+fn to_only(
+    names: &Names<'_>,
+    without: &[AskedWithout],
+    after: Option<&str>,
+    part: Option<&AskedPart>,
+) -> Result<Only, Failure> {
+    if after.is_some() && part.and_then(|part| part.from.as_deref()) == Some("last") {
+        let why = "a question that begins after a datum goes forward, and cannot go back from the last";
+        return Err(Failure::new("after-and-last", why));
+    }
+    let condition = |one: &AskedWithout| {
+        Ok(Condition {
+            role: names.id(&one.role)?,
+            others: to_named(names, &one.connects)?,
+            step: one.step.as_deref().map(|step| names.id(step)).transpose()?,
+        })
+    };
+    Ok(Only {
+        without: without.iter().map(condition).collect::<Result<_, Failure>>()?,
+        after: after.map(|after| names.id(after)).transpose()?,
+    })
+}
+
+fn to_unless(names: &Names<'_>, asked: &[AskedUnless], now: i64) -> Result<Vec<Unless>, Failure> {
+    let one = |one: &AskedUnless| {
+        let (question, asked) = match one {
+            AskedUnless::Handle { handle, asked } => (Question::Handle(handle.clone()), asked),
+            AskedUnless::Connecting {
+                connects,
+                without,
+                after,
+                asked,
+            } => {
+                let only = to_only(names, without, after.as_deref(), None)?;
+                (Question::Connecting(to_named(names, connects)?, only), asked)
+            }
+            AskedUnless::State { thing, field, asked } => {
+                let field = field.as_deref().map(|field| names.id(field)).transpose()?;
+                let thing = names.id(thing)?;
+                (Question::State { thing, field }, asked)
+            }
+        };
+        let settings = to_settings(names, asked, now)?;
+        Ok(Unless { question, settings })
+    };
+    asked.iter().map(one).collect()
 }
 
 /// What an actor is told once a capture is held.

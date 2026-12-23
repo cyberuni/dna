@@ -5,6 +5,7 @@ pub mod api;
 pub mod ask;
 pub mod browse;
 pub mod capture;
+pub mod check;
 pub mod cli;
 pub mod copy;
 pub mod datum;

@@ -23,7 +23,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Trigger:** an actor has something to record, such as a message, an event, or a fact.
 - **Entry node:** `C`
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** the datums, each with its content and what it connects in which role; the author; and, when known, where it comes from and why. The author, the source, and the reason are datums too.
+- **Inputs:** the datums, each with its content and what it connects in which role; the author; and, when known, where it comes from and why. The author, the source, and the reason are datums too. When it matters, also questions that must find nothing, such as who holds a claim.
 - **Success:** the actor has the identity of each datum, and the datums and their recording are in DNA for good.
 - **Extensions:**
   - **UC3.1** (assumed) The capture has no datum or no author: refused (E101).
@@ -36,6 +36,10 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail -->
   - **UC3.5** (induced) DNA or the machine stops before it confirms: the capture is kept whole or not at all (E106).
     <!-- ail sdd.from: dna-spec -->
+  - **UC3.6** (assumed) A question that must find nothing finds something: refused, with what was found (E112).
+    <!-- ail sdd.decided-by: decisions#D86 -->
+  - **UC3.7** (assumed) A question that must find nothing cannot be answered, or its answer cannot tell: refused (E113).
+    <!-- ail sdd.decided-by: decisions#D86 -->
 
 ### **UC4** (induced) — Correct what was recorded wrongly (A1.1, A6.1, A10.1)
 <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D19, D37}; sdd.serves: store#{A1.1, A6.1, A10.1} -->
@@ -79,6 +83,8 @@ flowchart TD
   C -->|E104: it holds a recording, or a record of an erasure, a drop, or a copy| own[Refused, naming that datum]
   C -->|E105: the store cannot take it| full[Refused, and none of it held]
   C -->|E106: DNA or the machine stops before confirming| cut[Kept whole or not at all]
+  C -->|E112: a question that must find nothing finds something| there[Refused, naming what was found]
+  C -->|E113: such a question cannot be answered, or cannot tell| unsure[Refused, saying why]
   X([An edit of a fact])
   X -->|E107: something happened| follows[A new fact follows the named one]
   X -->|E108: it was recorded wrongly| replaces[A new fact replaces the named one]
@@ -95,7 +101,7 @@ flowchart TD
   <!-- ail sdd.from: UC3, dna-spec; sdd.decided-by: decisions#D1 -->
 - **R101** (induced) The confirmation of a capture gives the identity of each of its datums, and no other datum of the store has or ever had that identity (E100).
   <!-- ail sdd.from: UC3, dna-spec; sdd.decided-by: decisions#D7 -->
-- **R102** (induced) Two captures with equal content and equal connections make different datums, also when the second repeats the first (E100).
+- **R102** (induced) Two confirmed captures with equal content and equal connections make different datums, also when the second repeats the first (E100).
   <!-- ail sdd.from: UC3, dna-spec; sdd.decided-by: decisions#D7 -->
 - **R103** (induced) Capturing a datum that connects another datum, a correction included, leaves the content and the connections of that other datum unchanged (E100).
   <!-- ail sdd.from: UC3, UC4, dna-spec; sdd.decided-by: decisions#D1 -->
@@ -129,6 +135,20 @@ flowchart TD
   <!-- ail sdd.from: UC3, dna-spec; sdd.decided-by: decisions#D37 -->
 - **R118** (assumed) When the store cannot take a capture, such as when the disk is full, the capture is refused and none of its datums is held (E105).
   <!-- ail sdd.from: UC3, dna-spec; sdd.decided-by: decisions#D30 -->
+- **R131** (assumed) A capture can name questions that must find nothing, and is refused when any question it names finds something. Each asks what a handle leads to, what connects the datums it names, or what holds for a thing, in one field or in all, and means what the same question means in Ask, with the same settings. A question for what connects may name the conditions, and the datum to begin after, that it may name in Ask (ask#{R294, R298}). A field read as a sum finds something when a fact is left to add up, also when no total can be given. An edit takes no such question (E112).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D86 -->
+- **R132** (assumed) The first question of a capture, in the order given, that finds something, that would be refused, or that cannot tell, decides why the capture is refused. When it found something, the refusal says which question it was and names what was found: the datums the handle leads to, the datums that connect, or the facts that hold, and for a sum the thing asked about. It names at most 100. None of the capture is held (E112, E113).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D86 -->
+- **R133** (assumed) When a question finds nothing, and several captures name it that nothing else would refuse, and each of them would make it find something, exactly one of them is kept, also when they arrive at the same moment, from any entry point (E100, E112).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D86 -->
+- **R134** (assumed) A question that must find nothing sees every capture confirmed before, and nothing of the capture that names it (E100, E112).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D86 -->
+- **R135** (assumed) A capture is refused, saying why, when one of its questions would be refused in Ask, or names a point or a moment for it to be recorded by (ask#R292) (E113).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D86 -->
+- **R136** (assumed) A capture is refused, saying that DNA cannot tell, when one of its questions finds nothing and its answer says that history was dropped, or that a fact has no place on the timeline (E113).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D86 -->
+- **R137** (assumed) A request that posts a message to a thread, through the local service, the command line, or the endpoint for agents, takes questions that must find nothing in the same way, and is refused in the same way (E112, E113).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D86 -->
 
 ### UC4
 

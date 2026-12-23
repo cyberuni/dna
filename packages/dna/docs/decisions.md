@@ -457,6 +457,30 @@ no more than 10,000, because a thing can have millions and the only writer waits
 Alternatives: always erase the facts too, rejected because a fact can be by someone else and still be needed; a request only for messages,
 rejected because a character or an issue has the same need; and a warning in the help alone, which is what there was.
 
+**D86. A capture can name questions that must find nothing (G2).** Agent, on 2026-12-22. In the trial for cynapse, 8 agents looked, found no
+holder, and all 8 claimed one thing. A capture or a post now takes `unless`: questions in the words DNA already has, `handle`, `connecting`
+and `state`. DNA asks them in the same step as it writes, so nothing comes between. When one finds something, nothing is captured, and the
+refusal says what was found. This also makes it safe to send a request again when its answer was lost: attach a handle to what is captured,
+and name that handle. A question about the past is refused, because "not there yet" is about now. When history was dropped, or a fact
+has no place on the timeline, DNA cannot tell, so it refuses too. Alternatives: a lock that a caller takes and gives back, rejected because a
+caller that stops never gives it back; a unique constraint in the schema, rejected because it refuses facts that disagree, which DNA must
+keep; and a number that the caller gives each request, rejected because it covers only sending again.
+
+**D87. A question can leave out what something else is attached to, and begin after a datum (G3).** Agent, on 2026-12-22. Not read, not dealt with
+and not answered are one kind of question, and a caller had to read everything to answer it. `members` and `connecting` now take `without`:
+conditions that each say what must not be attached, in the words of `connecting`. A condition may look one step away, because "who still waits
+for me" is a fact about a message, and the answer is attached to the message. As a recording is a datum too, "not said by me" is a
+condition like any other. Beginning after a datum is what a reading position needs. Alternatives: a state "unread" kept by DNA, rejected because
+what counts as read or dealt with is the application's; and a query language, rejected because these two additions cover every case that
+the trial found.
+
+**D88. DNA can check a store (G5).** Agent, on 2026-12-22. A check reads the whole file and says whether its parts agree and whether everything
+that is connected is held. It changes nothing: repairing would mean guessing. It cannot find content that turned into other readable
+content, because the file holds no checksums, and the answer must not claim more. Alternatives: checksums for each page, left for later
+because it changes the file and slows every write; and a check at each start, rejected because it takes long in a large store.
+Measured on 2026-12-22 on the reference machine, with 10 million datums: a check took 8 to 10 seconds, and the slowest of 1,135 captures made
+meanwhile took 72 ms.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

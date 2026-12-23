@@ -316,7 +316,7 @@ fn capture(store: &mut Sqlite, jobs: Vec<Asked>) {
     let (mut captures, mut ready) = (vec![], vec![]);
     for Asked { request, answer } in jobs {
         let Request::Capture(asked) = request else { continue };
-        match api::to_capture(store, &asked) {
+        match api::to_capture(store, &asked, now()) {
             Ok(capture) => {
                 captures.push(capture);
                 ready.push((asked, answer));

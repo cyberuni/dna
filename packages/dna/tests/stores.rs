@@ -304,6 +304,7 @@ fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
                     answers.push(format!("{:?}", reader.members(*thing)));
                     if *voices == Voices::Schema {
                         in_parts(&reader, *thing, cast.story);
+                        what_is_left(store, &settings, &reader, *thing, cast);
                     }
                     answers.push(format!("{:?}", reader.connecting(&[(None, *thing)], true)));
                     let both = [(None, *thing), (Some(v::FIELD), cast.fields[0])];
@@ -319,6 +320,43 @@ fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
         }
     }
     answers
+}
+
+/// A question with a condition gives what the same question gives without the ones that asking for each finds (R294).
+fn what_is_left(store: &dyn Store, settings: &Settings, reader: &Reader<'_, dyn Store + '_>, thing: Id, cast: &Cast) {
+    for (role, others) in [
+        (v::SUBJECT, vec![]),
+        (v::SUBJECT, vec![(Some(v::FIELD), cast.fields[0])]),
+        (v::MEMBER, vec![(None, cast.things[0])]),
+    ] {
+        let only = Only {
+            without: vec![Condition {
+                role,
+                others: others.clone(),
+                step: None,
+            }],
+            after: None,
+        };
+        let Ok(asked) = Reader::new(store, settings).unwrap().only(only) else {
+            continue;
+        };
+        let is_left = |id: Id, at: usize| {
+            let named = [vec![(Some(role), id)], others.clone()].concat();
+            reader.connecting(&named, false).unwrap()[at].matches.is_empty()
+        };
+        if let Ok(mut all) = reader.members(thing) {
+            for (at, one) in all.iter_mut().enumerate() {
+                one.members.retain(|member| is_left(member.datum, at));
+            }
+            assert_eq!(asked.members(thing).unwrap(), all);
+        }
+        if let Ok(mut all) = reader.connecting(&[(None, thing)], false) {
+            for (at, one) in all.iter_mut().enumerate() {
+                one.matches.retain(|one| is_left(one.datum, at));
+            }
+            assert_eq!(asked.connecting(&[(None, thing)], false).unwrap(), all);
+        }
+    }
 }
 
 /// Read part by part from either end, a long answer is the same as at once (R269, R270, R271, R272).
@@ -510,6 +548,10 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
     drop(file);
     let file = Sqlite::open(path).unwrap();
     prop_assert_eq!(&answers(&file, &cast, &points), &told, "after opening the file again");
+    // Whatever happened to it, a store that nothing damaged is whole (copy#R725).
+    let checked = file.check().unwrap();
+    prop_assert_eq!(&checked.problems, &vec![]);
+    prop_assert_eq!(checked, memory.check().unwrap());
     Ok(())
 }
 

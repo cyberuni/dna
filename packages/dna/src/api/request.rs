@@ -9,6 +9,8 @@ use std::{collections::BTreeMap, num::NonZeroUsize};
 pub enum Request {
     /// What this store is.
     About {},
+    /// Whether the store is whole.
+    Check {},
     Instances {},
     SetUp(SetUp),
     Capture(NewCapture),
@@ -32,6 +34,11 @@ pub enum Request {
         /// Fields to give the state of, for each member.
         #[serde(default)]
         fields: Vec<String>,
+        /// What leaves a member out.
+        #[serde(default)]
+        without: Vec<AskedWithout>,
+        /// Begin after this member.
+        after: Option<String>,
         part: Option<AskedPart>,
         #[serde(default)]
         asked: Asked,
@@ -57,6 +64,11 @@ pub enum Request {
         connects: Vec<Connects>,
         #[serde(default)]
         corrected_too: bool,
+        /// What leaves a match out.
+        #[serde(default)]
+        without: Vec<AskedWithout>,
+        /// Only what was recorded after this datum.
+        after: Option<String>,
         part: Option<AskedPart>,
         #[serde(default)]
         asked: Asked,
@@ -158,6 +170,33 @@ pub struct NewCapture {
     pub by: Option<String>,
     pub from: Option<String>,
     pub why: Option<String>,
+    #[serde(default)]
+    pub unless: Vec<AskedUnless>,
+}
+
+/// A question that must find nothing, or nothing is captured. It is written as the request that asks it.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(tag = "do", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum AskedUnless {
+    Handle {
+        handle: String,
+        #[serde(default)]
+        asked: Asked,
+    },
+    Connecting {
+        connects: Vec<Connects>,
+        #[serde(default)]
+        without: Vec<AskedWithout>,
+        after: Option<String>,
+        #[serde(default)]
+        asked: Asked,
+    },
+    State {
+        thing: String,
+        field: Option<String>,
+        #[serde(default)]
+        asked: Asked,
+    },
 }
 
 /// A message at the end of a thread.
@@ -176,6 +215,8 @@ pub struct NewPost {
     pub by: Option<String>,
     pub from: Option<String>,
     pub why: Option<String>,
+    #[serde(default)]
+    pub unless: Vec<AskedUnless>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -217,6 +258,17 @@ pub struct AskedEdit {
 pub struct Connects {
     pub role: Option<String>,
     pub to: String,
+}
+
+/// Leaves out what some datum connects in `role`, when that datum also connects all of `connects`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedWithout {
+    pub role: String,
+    #[serde(default)]
+    pub connects: Vec<Connects>,
+    /// Look at what the member or match connects in this role, in place of itself.
+    pub step: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

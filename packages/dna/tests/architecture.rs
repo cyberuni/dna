@@ -12,13 +12,17 @@ const MAY_USE: &[(&str, &[&str])] = &[
     ("cli", &["agents", "service"]),
     ("ask", &["datum"]),
     ("capture", &["datum", "ask"]),
+    ("check", &["datum"]),
     ("copy", &["datum", "ask", "capture"]),
     ("follow", &["datum"]),
     ("forget", &["datum", "ask", "capture"]),
-    ("memory", &["datum", "ask", "capture", "follow", "forget", "store"]),
+    (
+        "memory",
+        &["datum", "ask", "capture", "check", "follow", "forget", "store"],
+    ),
     (
         "sqlite",
-        &["datum", "ask", "capture", "copy", "follow", "forget", "store"],
+        &["datum", "ask", "capture", "check", "copy", "follow", "forget", "store"],
     ),
 ];
 
@@ -26,7 +30,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
 const FILES: &[(&str, &[&str])] = &[
     ("main.rs", &["cli"]),
     ("lib.rs", &[]),
-    ("store.rs", &["datum", "ask", "capture", "follow", "forget"]),
+    ("store.rs", &["datum", "ask", "capture", "check", "follow", "forget"]),
 ];
 
 /// The first name after each `start`, such as `crate::`, also inside `crate::{one::A, two::{B, C}}`.

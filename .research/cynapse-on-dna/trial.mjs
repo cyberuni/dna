@@ -69,9 +69,19 @@ try {
 			datums: [{ key: 'h', content: 'unit/one' }, { connects: { alias: '#h', of: unit } }],
 		})
 		assert.deepEqual([await handle('unit/1'), await handle('unit/one')], [[unit], [unit]])
-		const find = async () => (await handle('unit/2'))[0] ?? (await make('unit/2', captain))
-		const made = new Set(await at_once(8, find))
-		return `registers, retires and renames, and both handles lead to it. 8 starts at once registering one address made ${made.size} of them`
+		const register = () =>
+			ask({
+				do: 'capture',
+				by: captain,
+				unless: [{ do: 'handle', handle: 'unit/2', asked }],
+				datums: [{ key: 'it' }, { key: 'handle', content: 'unit/2' }, { connects: { alias: '#handle', of: '#it' } }],
+			}).then(
+				(one) => one.keys.it,
+				(refused) => refused.found[0],
+			)
+		const found = new Set(await at_once(8, register))
+		assert.deepEqual([found.size, await handle('unit/2')], [1, [...found]])
+		return 'registers, retires and renames, and both handles lead to it. 8 starts at once registering one address got the same one'
 	})
 
 	await goal('Runtime: a report about a work item', async () => {
@@ -114,14 +124,26 @@ try {
 
 	await goal('Runtime: an exclusive claim', async () => {
 		const service = await make('service/db')
-		const held = async () =>
-			(await ask({ do: 'state', thing: service, field: field.holder, asked })).state[0]?.facts ?? []
-		const got = await at_once(8, async (at) => {
-			if ((await held()).length) return false
-			await fact(service, field.holder, `unit ${at}`, captain)
-			return true
-		})
-		return `8 units tried at once, and ${got.filter(Boolean).length} believe they hold it`
+		const free = [{ do: 'state', thing: service, field: field.holder, asked }]
+		const claim = (content, starts, ends) =>
+			ask({
+				do: 'capture',
+				by: captain,
+				unless: free,
+				datums: [
+					{ key: 'from', content: starts },
+					{ key: 'to', content: ends },
+					{ content, connects: { subject: service, field: field.holder, 'starts at': '#from', 'ends at': '#to' } },
+				],
+			}).then(
+				() => true,
+				(refused) => assert.equal(refused.cause, 'already-there'),
+			)
+		const at = (seconds) => new Date(Date.now() + seconds * 1000).toISOString()
+		assert(await claim('unit of an hour ago', at(-3600), at(-60)))
+		const got = await at_once(8, (one) => claim(`unit ${one}`, at(-1), at(600)))
+		assert.equal(got.filter(Boolean).length, 1)
+		return 'after an earlier claim ran out, 8 units tried at once, and exactly 1 holds it. The others were told who does'
 	})
 
 	await goal('Runtime: bring in the messages of an older store', async () => {
@@ -141,20 +163,27 @@ try {
 		sent = 0
 		let unread = 0
 		for (const thread of threads) {
-			const all = await messages(thread, [])
-			const last = all.findIndex((one) => one.id === seen.get(thread))
-			unread += all.slice(last + 1).filter((one) => one.recording.by !== worker).length
+			const { sets } = await ask({
+				do: 'members',
+				set: thread,
+				after: seen.get(thread),
+				without: [{ role: 'recorded', connects: [{ role: 'by', to: worker }] }],
+				asked,
+			})
+			unread += sets[0].members.length
 		}
-		return `${unread} unread in ${threads.length} threads, by reading each thread whole and counting`
+		assert.equal(unread, threads.length)
+		return `${unread} unread in ${threads.length} threads, with one question for each thread that gives only what is unread`
 	})
 
 	await goal('Agent: mark an inbox message dealt with', async () => {
 		const [first] = await messages(inbox)
+		const all = (await messages(inbox)).length
 		await fact(first.id, field.handled, true, worker)
-		const open = (await messages(inbox, ['text', field.handled])).filter(
-			(one) => !one.state.some((state) => state.field === field.handled && state.facts?.length),
-		)
-		return `marked, and ${open.length} are left, after reading all of them`
+		const without = [{ role: 'subject', connects: [{ role: 'field', to: field.handled }] }]
+		const { sets } = await ask({ do: 'members', set: inbox, fields: ['text'], without, asked })
+		assert.equal(sets[0].members.length, all - 1)
+		return `marked, and the question gives the ${all - 1} that are left`
 	})
 
 	await goal('Agent: brief myself on a channel in one call', async () => {
@@ -187,24 +216,20 @@ try {
 		for (const question of [one, two]) await fact(question, field.awaits, null, worker, { value: captain })
 		await post(work, captain, '5432', { answers: one })
 		sent = 0
-		const waits = (
-			await ask({
-				do: 'connecting',
-				connects: [
-					{ to: captain, role: 'value' },
-					{ to: field.awaits, role: 'field' },
-				],
-				asked,
-			})
-		).answers[0].datums
-		const open = await Promise.all(
-			waits.map(
-				async ({ connects }) =>
-					!(await ask({ do: 'connecting', connects: [{ to: connects.subject[0], role: 'answers' }], asked })).answers[0]
-						?.datums.length,
-			),
+		const { answers } = await ask({
+			do: 'connecting',
+			connects: [
+				{ to: captain, role: 'value' },
+				{ to: field.awaits, role: 'field' },
+			],
+			without: [{ role: 'answers', step: 'subject' }],
+			asked,
+		})
+		assert.deepEqual(
+			answers[0].datums.map((wait) => wait.connects.subject[0]),
+			[two],
 		)
-		return `${waits.length} asked, ${open.filter(Boolean).length} still open, after looking for the answers of each`
+		return '2 asked, and one question gives the 1 that has no answer'
 	})
 
 	await goal('Human: browse and clean up', async () => {
@@ -253,23 +278,49 @@ try {
 	await goal('Consumer: write a decision back to GitHub, once', async () => {
 		const said = await post(work, captain, 'Write me back.')
 		let calls = 0
-		await at_once(8, async () => {
-			if ((await ask({ do: 'state', thing: said, field: field.published, asked })).state[0]?.facts?.length) return
-			calls++
-			await fact(said, field.published, 'github:acme/app#7-comment', captain)
-		})
-		return `8 at once would have written ${calls} comments. The record of it is a fact`
+		await at_once(8, () =>
+			ask({
+				do: 'capture',
+				by: captain,
+				unless: [{ do: 'state', thing: said, field: field.published, asked }],
+				datums: [{ content: 'github:acme/app#7', connects: { subject: said, field: field.published } }],
+			}).then(
+				() => calls++,
+				(refused) => assert.equal(refused.cause, 'already-there'),
+			),
+		)
+		assert.equal(calls, 1)
+		return '8 tried at once, and 1 may write the comment. If it stops before it wrote, its claim has to be withdrawn'
 	})
 
 	await goal('Maintainer: healthy, and backed up', async () => {
 		const { copy } = await ask({ do: 'copy', place: join(folder, 'copy.dna'), by: me })
-		return `copied (${readFileSync(copy).length} bytes). There is no request that checks a store`
+		const checked = await ask({ do: 'check' })
+		assert(checked.whole)
+		return `copied (${readFileSync(copy).length} bytes), and a check of ${checked.datums} datums says that the store is whole`
 	})
 
 	await goal('Any: a request sent twice after its answer was lost', async () => {
 		const before = (await messages(work)).length
 		await at_once(2, () => post(work, worker, 'Sent once.'))
-		return `the thread has ${(await messages(work)).length - before} more messages`
+		const plain = (await messages(work)).length - before
+		const send = () =>
+			ask({
+				do: 'capture',
+				by: worker,
+				unless: [{ do: 'handle', handle: 'worker/message/1', asked }],
+				datums: [
+					{ key: 'it' },
+					{ content: 'Sent once.', connects: { subject: '#it', field: 'text' } },
+					{ connects: { member: '#it', set: work } },
+					{ key: 'handle', content: 'worker/message/1' },
+					{ connects: { alias: '#handle', of: '#it' } },
+				],
+			}).catch((refused) => assert.equal(refused.cause, 'already-there'))
+		await at_once(2, send)
+		const keyed = (await messages(work)).length - before - plain
+		assert.equal(keyed, 1)
+		return `sent plainly, the thread has ${plain} more messages. Sent with a key of the sender, it has ${keyed}`
 	})
 
 	// The use cases that the owner added on 2026-12-22: cynapse is a network where agents and people communicate.
@@ -293,11 +344,24 @@ try {
 		return `members after leaving: ${(await facts({})).length}, and as of before: ${(await facts({ recorded_by: point })).length}`
 	})
 
-	await goal(
-		'Human: be told',
-		async () =>
-			'the change feed can drive a notifier. Whether a change is a question for this person takes a reading (G3)',
-	)
+	await goal('Human: be told', async () => {
+		const { point } = await ask({ do: 'changes', after: 'now' })
+		const heard = ask({ do: 'changes', after: point }, { wait: 5000 })
+		const question = await post(work, worker, 'May I delete it?')
+		await fact(question, field.awaits, null, worker, { value: me })
+		assert((await heard).changes.length)
+		const { answers } = await ask({
+			do: 'connecting',
+			connects: [
+				{ to: me, role: 'value' },
+				{ to: field.awaits, role: 'field' },
+			],
+			without: [{ role: 'answers', step: 'subject' }],
+			asked,
+		})
+		assert.equal(answers[0].datums.length, 1)
+		return 'a notifier hears of a change, and one question gives what waits for this person. No notifier was built'
+	})
 
 	await goal('Any: know that it was read', async () => {
 		const said = await post(work, me, 'Please read this.')

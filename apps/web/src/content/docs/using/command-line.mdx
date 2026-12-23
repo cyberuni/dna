@@ -23,6 +23,7 @@ Each command that sends a request answers with JSON, so programs can read it too
 | See datums as they were captured | `dna get <identity>...` |
 | Erase content for good ([a message has two parts](#erase-a-message)) | `dna erase <identity>... --by <you>` |
 | Make a copy of the store | `dna copy <file> --by <you>`, as on [Copies](/dna/using/copies/) |
+| Check that the store is whole | `dna check`, as [below](#check-a-store) |
 | Drop replaced facts for good, in the fields that the schema names | `dna drop --by <you> --instance <instance>` |
 | Open the dashboard | `dna open` |
 | Show the store and the last thing recorded | `dna about` |
@@ -56,6 +57,41 @@ dna erase <message> --field text --by <you>
 Erasing removes nothing else that is attached. The answer names it under `left`: each datum that is attached and can still be read, up to 100, such as a note about the message. An answer to the message is one more message, and may quote it, so look at that too.
 
 What someone else wrote about your message stays, unless you may erase it. It is named there as well.
+
+## Capture something only if it is not there yet
+
+Two agents that look first and capture then can both find nothing, and both capture. Give the question with the capture, and DNA does both as one step:
+
+```json
+{
+  "by": "7f3k9m2q/1002",
+  "unless": [{ "do": "state", "thing": "7f3k9m2q/1040", "field": "7f3k9m2q/1041", "asked": { "instance": "work" } }],
+  "datums": [{ "content": "unit 3", "connects": { "subject": "7f3k9m2q/1040", "field": "7f3k9m2q/1041" } }]
+}
+```
+
+When the question finds something, nothing is captured. The cause is `already-there`, and `found` names what is there. A question can ask for a handle (`"do": "handle"`), for what connects some datums (`"do": "connecting"`), or for what holds for a thing (`"do": "state"`). With several questions, all of them must find nothing. `dna post` takes one as `--unless <json>`. Each question names its instance under `asked`, also when `DNA_INSTANCE` is set.
+
+A claim that has an end is out of the way once it ends, because the question asks what holds now.
+
+## Ask for what is left
+
+`members` and `connecting` can leave out what something else is attached to:
+
+| To see | Add |
+| --- | --- |
+| What has no answer | `--without answers` |
+| What came after the last one you read | `--after <message>` |
+| What has no fact in some field, such as "dealt with" | `--without '{"role":"subject","connects":[{"role":"field","to":"<field>"}]}'` |
+| What others wrote | `--without '{"role":"recorded","connects":[{"role":"by","to":"<you>"}]}'` |
+
+Give `--without` more than once to leave out more. DNA leaves things out before it counts the parts, so `--most 20` gives 20 that are left.
+
+## Check a store
+
+`dna check` reads the whole store and says whether it is `whole`. If it is not, `problems` names what is wrong, up to 100 things. It repairs nothing, and others can go on using the store meanwhile. After damage, go back to a [copy](/dna/using/copies/).
+
+A check cannot find content that was changed into other content that can be read.
 
 ## Settings of a question
 

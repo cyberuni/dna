@@ -8201,6 +8201,42 @@
 						}
 					]
 				},
+				"R878": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC37",
+							"resolved": [
+								".agents/spec/store/install/README.md#UC37"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "UC38",
+							"resolved": [
+								".agents/spec/store/install/README.md#UC38"
+							]
+						}
+					]
+				},
+				"R879": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC38",
+							"resolved": [
+								".agents/spec/store/install/README.md#UC38"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "UC37",
+							"resolved": [
+								".agents/spec/store/install/README.md#UC37"
+							]
+						}
+					]
+				},
 				"UC37": {
 					"references": [
 						{
@@ -8248,6 +8284,9 @@
 					"references": []
 				},
 				"UC37.7": {
+					"references": []
+				},
+				"UC37.8": {
 					"references": []
 				},
 				"UC38": {
@@ -8340,6 +8379,9 @@
 							"resolved": []
 						}
 					]
+				},
+				"UC38.12": {
+					"references": []
 				},
 				"UC39": {
 					"references": [
@@ -9500,6 +9542,28 @@
 						}
 					]
 				},
+				"R571": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC36",
+							"resolved": [
+								".agents/spec/store/reach/README.md#UC36"
+							]
+						}
+					]
+				},
+				"R572": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC17",
+							"resolved": [
+								".agents/spec/store/reach/README.md#UC17"
+							]
+						}
+					]
+				},
 				"UC17": {
 					"references": [
 						{
@@ -9587,6 +9651,9 @@
 							"resolved": []
 						}
 					]
+				},
+				"UC17.12": {
+					"references": []
 				},
 				"UC18": {
 					"references": [
@@ -9808,6 +9875,9 @@
 							"resolved": []
 						}
 					]
+				},
+				"UC36.7": {
+					"references": []
 				}
 			},
 			"retired": [

@@ -40,6 +40,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail -->
   - **UC37.7** (assumed) Another install or an update is running: the person is told so (E844).
     <!-- ail -->
+  - **UC37.8** (assumed) The install runs with the rights of another user than the owner of the home folder: refused (E849).
+    <!-- ail -->
 
 ### **UC38** (induced) — Update DNA (A9.6)
 <!-- ail sdd.decided-by: decisions#{D101, D105}; sdd.serves: store#A9.6 -->
@@ -72,6 +74,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail -->
   - **UC38.11** (assumed) The file of the store of an older service is gone: that service is left to end by itself (E847).
     <!-- ail sdd.decided-by: decisions#D115 -->
+  - **UC38.12** (assumed) The update runs with the rights of another user than the owner of the home folder: refused (E850).
+    <!-- ail -->
 
 ### **UC39** (assumed) — Offer a version of DNA (A14.1)
 <!-- ail sdd.decided-by: decisions#{D101, D108, D111}; sdd.serves: store#A14.1 -->
@@ -104,6 +108,7 @@ flowchart TD
   I -->|E823: the newest version cannot be got, checked, run, or written| i6[Nothing is installed, and the person is told why]
   I -->|E824: the install is stopped before its end| i7[No DNA is there or a whole one, and the next install goes through]
   I -->|E844: another install or an update is running| i8[Told so, and nothing changed]
+  I -->|E849: it runs with the rights of another user than the owner of the home folder| i9[Refused, saying why, and nothing changed]
   W([An install installed a version])
   W -->|E825: the name dna leads to it| w1[Told that it can be used]
   W -->|E826: its folder is not on PATH, and no other dna is found| w2[Told how to put it there]
@@ -111,6 +116,7 @@ flowchart TD
   U([The update command])
   U -->|E828: it is not the installed program| u1[Not changed, and the person is told how to update it]
   U -->|E829: an install or another update is running| u2[Told so, and nothing changed]
+  U -->|E850: it runs with the rights of another user than the owner of the home folder| u6[Refused, saying why, and nothing changed]
   U -->|E830: it cannot be learned which version is the newest| u3[Told so, and nothing changed]
   U -->|E831: the newest version is newer than the current one| u4[It is got beside the current one]
   U -->|E832: it is the same or older| u5[No version is changed, and older services are restarted]
@@ -138,7 +144,7 @@ flowchart TD
 
 ### UC37
 
-- **R839** (induced) On a supported system (K45) that has curl, `sha256sum` or `shasum`, and nothing at the place for DNA, and that can reach the releases of DNA, one curl command puts the newest version of DNA on the machine for the person who runs it, and that DNA answers a request to a store. The person needs no rights of an administrator, no Rust, no Node, and no clone of the repository (E818).
+- **R839** (induced) On a supported system (K45) that has curl, `sha256sum` or `shasum`, and nothing at the place for DNA, and that can reach the releases of DNA, one curl command that a person runs with their own rights puts the newest version of DNA on the machine for the person who runs it, and that DNA answers a request to a store. The person needs no rights of an administrator, no Rust, no Node, and no clone of the repository (E818).
   <!-- ail sdd.from: UC37; sdd.decided-by: decisions#{D101, D108} -->
 - **R840** (assumed) On Linux, a DNA from the install command runs on a supported system (K45) whatever the age of its C library, and whatever kind of C library it has, such as musl (E818).
   <!-- ail sdd.from: UC37; sdd.decided-by: decisions#D108 -->
@@ -146,15 +152,15 @@ flowchart TD
   <!-- ail sdd.from: UC37; sdd.decided-by: decisions#D108 -->
 - **R842** (assumed) When a `dna` that the install command did not put there is at the place where it would put its own, the install is refused, naming that place, and nothing on the machine is changed (E820).
   <!-- ail sdd.from: UC37; sdd.decided-by: decisions#D106 -->
-- **R843** (induced) When an installed program (K42) that runs is at the place for DNA (K46), the install command changes nothing, and tells its version and the command that updates it. That command names the place for DNA when the name `dna` does not lead there (E821).
+- **R843** (induced) When an installed program (K42) that runs is at the place for DNA (K46), an install that is not refused (R878) changes nothing, and tells its version and the command that updates it. That command names the place for DNA when the name `dna` does not lead there (E821).
   <!-- ail sdd.from: UC37; sdd.decided-by: decisions#{D106, D110} -->
-- **R844** (assumed) When an installed program is at the place for DNA (K46) and does not run, such as when one of its files is missing, the install command installs the newest version, and restarts no service (E822).
+- **R844** (assumed) When an installed program is at the place for DNA (K46) and does not run, such as when one of its files is missing, an install that is not refused (R878) installs the newest version, and restarts no service (E822).
   <!-- ail sdd.from: UC37; sdd.decided-by: decisions#D106 -->
 - **R845** (assumed) A program that is incomplete, that does not match the checksum published for it, or that cannot be checked, such as when the machine has no tool for it, is never installed and never run, neither by the install command nor by an update (E823, E834).
   <!-- ail sdd.from: UC37, UC38; sdd.decided-by: decisions#D108 -->
 - **R846** (assumed) When the newest version cannot be got, checked, run once, or written, the install command tells the cause, and what was at the place for DNA is as it was (E823).
   <!-- ail sdd.from: UC37; sdd.decided-by: decisions#D108 -->
-- **R847** (assumed) An install that is not refused (R841, R842) and is stopped at any moment leaves at the place for DNA what was there or a whole program, and running it again ends with a whole program installed, unless the newest version is needed and R846 holds for it (E824).
+- **R847** (assumed) An install that is not refused (R841, R842, R878) and is stopped at any moment leaves at the place for DNA what was there or a whole program, and running it again ends with a whole program installed, unless the newest version is needed and R846 holds for it (E824).
   <!-- ail sdd.from: UC37; sdd.decided-by: decisions#D106 -->
 - **R848** (assumed) When the folder of the place for DNA (K46) is not on PATH, and the name `dna` leads to no other program, the person is told at the end of an install that installed a version what to do so that `dna` is found (E826).
   <!-- ail sdd.from: UC37; sdd.decided-by: decisions#D101 -->
@@ -168,12 +174,14 @@ flowchart TD
   <!-- ail sdd.from: UC37; sdd.decided-by: decisions#D116 -->
 - **R874** (assumed) On macOS, a DNA that the install command or an update put there starts without a question or a refusal by macOS, and nobody has to change a setting of macOS first, unless whoever manages that Mac limits which programs may run (E818, E833).
   <!-- ail sdd.from: UC37, UC38; sdd.decided-by: decisions#D116 -->
+- **R878** (assumed) An install or an update that runs with the rights of another user than the owner of the home folder that it would change, such as through sudo, is refused, saying why, and nothing on the machine is changed (E849, E850).
+  <!-- ail sdd.from: UC37, UC38 -->
 
 ### UC38
 
 - **R850** (assumed) Of the installs and updates that run at the same moment for one person, one goes on as if it ran alone. Every other one changes nothing. It tells that one is running when it finds that one still running, and an install that finds DNA installed by another one since it began tells that DNA is installed. One that was stopped holds back no later one (E829, E844).
   <!-- ail sdd.from: UC38, UC37; sdd.decided-by: decisions#D106 -->
-- **R851** (induced) When a newer version is offered, can be got, checked, and written, and runs here, the update is not stopped, and every older service ends and answers in time (R865, R866), an update ends with that version as the current one, and each service of that person that ran an older one was restarted from it and has answered since, whatever the location of its store. A service whose store has lost its file is left to end by itself (R857). The person is told the version before and after, and each store whose service was restarted (E831, E833, E835).
+- **R851** (induced) When a newer version is offered, can be got, checked, and written, and runs here, the update is one of the installed program (K42), is not refused (R878), is not stopped, and is not held back by another install or update (R850), and every older service ends and answers in time (R865, R866), an update ends with that version as the current one, and each service of that person that ran an older one was restarted from it and has answered since, whatever the location of its store. A service whose store has lost its file is left to end by itself (R857). The person is told the version before and after, and each store whose service was restarted (E831, E833, E835).
   <!-- ail sdd.from: UC38; sdd.decided-by: decisions#{D101, D105, D109, D115} -->
 - **R852** (assumed) An update that is stopped, or that finds that the newer version is not whole, does not match its checksum, cannot be checked, does not run on this machine, or cannot be written, before that version is the current one, leaves the current version, the previous one, and every service as they were. When it was not stopped, it tells the cause (E834).
   <!-- ail sdd.from: UC38; sdd.decided-by: decisions#D106 -->
@@ -181,9 +189,9 @@ flowchart TD
   <!-- ail sdd.from: UC38; sdd.decided-by: decisions#D106 -->
 - **R854** (assumed) A `dna` that is started at any moment of an update is a whole program, the previous version or the new one (E833).
   <!-- ail sdd.from: UC38; sdd.decided-by: decisions#D106 -->
-- **R855** (assumed) An update that is stopped after the new version became the current one leaves an installed program that runs on this machine. When it can be learned which version is the newest, running the update again restarts each service that is still older, except one whose store has lost its file (R857) (E832, E840).
+- **R855** (assumed) An update that is stopped after the new version became the current one leaves an installed program that runs on this machine. When it can be learned which version is the newest, running the update again, with nothing that refuses it or holds it back (R850, R858, R878), restarts each service that is still older, except one whose store has lost its file (R857) (E832, E840).
   <!-- ail sdd.from: UC38; sdd.decided-by: decisions#{D105, D106} -->
-- **R856** (assumed) When the newest version that is offered is the current one or an older one, an update says so, installs nothing, and restarts each service that is older than the installed program, except one whose store has lost its file (R857) (E832).
+- **R856** (assumed) When the newest version that is offered is the current one or an older one, an update that is not refused (R858, R878), and not held back by another install or update (R850), says so, installs nothing, and restarts each service that is older than the installed program, except one whose store has lost its file (R857) (E832).
   <!-- ail sdd.from: UC38; sdd.decided-by: decisions#{D105, D109, D115} -->
 - **R857** (assumed) Except when it goes back (R864), an update restarts no service whose version is that of the installed program or a newer one. It also restarts none whose store has lost its file: that one ends by itself, and no new store is made in its place (E832, E835, E847).
   <!-- ail sdd.from: UC38; sdd.decided-by: decisions#{D105, D115} -->
@@ -195,7 +203,7 @@ flowchart TD
   <!-- ail sdd.from: UC38, UC37; sdd.decided-by: decisions#D108 -->
 - **R861** (assumed) After an update that installed a version and restarted every older service, the previous version is still on the machine, and every version before that one is gone (E833, E835).
   <!-- ail sdd.from: UC38; sdd.decided-by: decisions#D106 -->
-- **R862** (induced) An update never ends a copy that a service is making. It says for which store it waits, that service goes on answering, and it is restarted once it makes no copy, also none that was begun meanwhile. A person who stops or restarts that service meanwhile without waiting, and a request for which the current program takes the place of that service (reach#R506), still end the copy (reach#R553) (E836).
+- **R862** (induced) An update never ends a copy that a service is making. It says for which store it waits, that service goes on answering, and it is restarted once it makes no copy, also none that was begun meanwhile, unless its store has lost its file (R857). A person who stops that service meanwhile without waiting, or restarts it so and is not refused (reach#R571), and a request for which the current program takes the place of that service (reach#R506), still end the copy (reach#R553) (E836).
   <!-- ail sdd.from: UC38, reach#UC17; sdd.decided-by: decisions#D110 -->
 - **R864** (assumed) After an update has tried each older service, it goes back to the previous version when all of these hold: this update installed the new version; at least one service did not answer within 20 seconds after the update started it; no service of that person that runs the new version or a newer one answers; and no service gave a store a newer form since the new version became the current one. The previous version is then the current one again, each service that did not answer is ended and started from it, and the person is told that DNA went back, for which stores, and the cause. A service that has not ended in time (R866) counts neither as one that answers nor as one that does not (E837).
   <!-- ail sdd.from: UC38; sdd.decided-by: decisions#{D109, D110} -->
@@ -205,6 +213,8 @@ flowchart TD
   <!-- ail sdd.from: UC38; sdd.decided-by: decisions#D105 -->
 - **R872** (assumed) When DNA went back to the previous version, and a service does not answer within 20 seconds after it was started from that version, the previous version stays the current one, and the person is told the store and the cause (E845).
   <!-- ail sdd.from: UC38; sdd.decided-by: decisions#D109 -->
+- **R879** (assumed) An install or an update removes and overwrites only files that an install or an update made. It never removes, moves, or overwrites a store, whatever its name and its folder, also in the folder where DNA keeps its versions (E818, E822, E832, E833, E834).
+  <!-- ail sdd.from: UC38, UC37 -->
 
 ### UC39
 

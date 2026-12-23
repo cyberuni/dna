@@ -112,6 +112,8 @@ Cold judge for D116, 2026-12-23. Without such a tool nothing is installed (R845)
 
 Third cold judge for D116, 2026-12-23. The tools are those of D115. Updated through the command: text. Updated through the command: text.
 
+Cold judge for R571, 2026-12-23. R878 refuses the rights of another user. Updated through the command: text. Updated through the command: text.
+
 ## R840
 
 From D108: linked statically so that the age of the system does not matter.
@@ -138,6 +140,8 @@ Third cold judge for D116, 2026-12-23. The place was not named, and the advice o
 
 Fourth cold judge for D116, 2026-12-23. R848, R849, and R870 say so. Updated through the command: text. Updated through the command: text.
 
+Second cold judge for R571, 2026-12-23. R878 was not excepted. Updated through the command: text. Updated through the command: text.
+
 ## R844
 
 Otherwise a person with a broken install has no way out that DNA names.
@@ -145,6 +149,8 @@ Otherwise a person with a broken install has no way out that DNA names.
 First cold judge, 2026-12-23. What happens to services is left to the next request or update. Updated through the command: text.
 
 Third cold judge for D116, 2026-12-23. The place was not named. Updated through the command: text. Updated through the command: text.
+
+Cold judge for R571, 2026-12-23. R878 refuses too. Updated through the command: text. Updated through the command: text.
 
 ## R845
 
@@ -163,6 +169,8 @@ Second cold judge for D116, 2026-12-23. A run that finds DNA in place tells what
 Fifth cold judge for D116, 2026-12-23. R846 was not excepted. Updated through the command: text. Updated through the command: text.
 
 Sixth cold judge for D116, 2026-12-23. A refused install is no such case. Updated through the command: text. Updated through the command: text.
+
+Cold judge for R571, 2026-12-23. R878 refuses too. Updated through the command: text. Updated through the command: text.
 
 ## R848
 
@@ -212,6 +220,10 @@ Third cold judge for D116, 2026-12-23. R852 names these causes. Updated through 
 
 Sixth cold judge for D116, 2026-12-23. One term, the current version. Updated through the command: text. Updated through the command: text.
 
+Cold judge for R571, 2026-12-23. R850 and R858 were not excepted. Updated through the command: text. Updated through the command: text.
+
+Second cold judge for R571, 2026-12-23. R878 was not excepted. Updated through the command: text. Updated through the command: text.
+
 ## R852
 
 The old service goes on answering until everything else is ready.
@@ -252,6 +264,8 @@ Fourth cold judge for D116, 2026-12-23. The last sentence said what reach#R549 a
 
 Fifth cold judge for D116, 2026-12-23. Without it, R859 holds. Updated through the command: text. Updated through the command: text.
 
+Fourth cold judge for R571, 2026-12-23. R850, R858 and R878 were not excepted. Updated through the command: text. Updated through the command: text.
+
 ## R856
 
 Otherwise nobody finishes an update that was stopped. An older version could be unable to open a store (D109).
@@ -259,6 +273,10 @@ Otherwise nobody finishes an update that was stopped. An older version could be 
 Cold judge for D116, 2026-12-23. The same as R851. Updated through the command: text. Updated through the command: text; added sdd.decided-by decisions#D115.
 
 Sixth cold judge for D116, 2026-12-23. One term, the current version. Updated through the command: text. Updated through the command: text.
+
+Second cold judge for R571, 2026-12-23. R858 and R878 were not excepted. Updated through the command: text. Updated through the command: text.
+
+Fourth cold judge for R571, 2026-12-23. R850 was not excepted. Updated through the command: text. Updated through the command: text.
 
 ## R857
 
@@ -305,6 +323,10 @@ Revised on 2026-12-23 for D110: the owner agreed that it should wait. A person e
 Cold judge on D109 and D110, 2026-12-23. It says what holds for a copy that is begun during the wait. Updated through the command: text; removed sdd.decided-by decisions#D109.
 
 Sixth cold judge for D116, 2026-12-23. reach#R555 leaves the service alone when the current program is too old as well. Updated through the command: text. Updated through the command: text.
+
+Cold judge for R571, 2026-12-23. reach#R571 refuses a restart when the file is gone. Updated through the command: text. Updated through the command: text.
+
+Second cold judge for R571, 2026-12-23. R857 was not excepted. Updated through the command: text. Updated through the command: text.
 
 ## R864
 
@@ -409,3 +431,25 @@ Fourth cold judge for D116, 2026-12-23. The release is made in one step from a d
 ## R877
 
 Fourth cold judge for D116, 2026-12-23. Half a version that counts as the newest would break each new install.
+
+## UC37.8
+
+Cold review of the code, 2026-12-23. Such as with sudo, when it keeps HOME. The files would belong to the administrator, and the person could not update them.
+
+## R878
+
+Cold review of the code, 2026-12-23. The files would belong to the administrator, and the person could not update them.
+
+Cold judge for R571, 2026-12-23. An update does the same harm. Updated through the command: text. Updated through the command: text.
+
+Cold judge for R571, 2026-12-23. It holds for an update too. Updated through the command: added sdd.from UC38. Updated through the command: added sdd.from UC38.
+
+## R879
+
+Cold review of the code, 2026-12-23. An update deleted a store named incoming.dna in the folder where DNA keeps its versions.
+
+Cold judge for R571, 2026-12-23. A service that was restarted may still change what its store holds. Updated through the command: text. Updated through the command: text.
+
+## UC38.12
+
+Cold judge for R571, 2026-12-23. The harm is the same as for an install (R878).

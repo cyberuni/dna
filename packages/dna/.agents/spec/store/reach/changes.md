@@ -140,6 +140,8 @@ Otherwise closing a terminal would cut off every agent.
 
 The person has nothing to look after, so nothing may stay behind for good. 60 minutes is an agent choice. Asked in the parent, Q27.
 
+Cold judge for R571, 2026-12-23. The exceptions were not named. Updated through the command: text. Updated through the command: text.
+
 ## R504
 
 Forget asks that a pending erasure is finished within 1 minute after what held it up ends, without anyone asking (R408).
@@ -163,6 +165,8 @@ Revised on 2026-12-23 for D107. Before, any newer version of DNA replaced the se
 First cold judge, 2026-12-23. Control works whatever the numbers are (R565). Updated through the command: text.
 
 D111, 2026-12-23: the owner answered "I guess so", so Q28 of the parent is answered and gone. The answer is hedged, so the state stays. Updated through the command: added sdd.decided-by decisions#D111.
+
+Cold judge for R571, 2026-12-23. R572 is the exception. Updated through the command: text. Updated through the command: text.
 
 ## R507
 
@@ -522,6 +526,8 @@ From D110: a copy that is being made is waited for. What becomes of a command th
 
 Cold judge on D109 and D110, 2026-12-23. It says what holds for a copy that is begun during the wait. Updated through the command: text.
 
+Cold judge for R571, 2026-12-23. R571 refuses a restart when the file is gone. Updated through the command: text. Updated through the command: text.
+
 ## UC36.6
 
 Added on 2026-12-23 for D110.
@@ -531,3 +537,21 @@ The decision it rests on was added. Updated through the command: added sdd.decid
 ## R570
 
 Found by the cold judge, 2026-12-23. The program does so already, and no criterion said it. The form of R504.
+
+## UC36.7
+
+Cold review of the code, 2026-12-23. A new service would make an empty store in its place.
+
+## R571
+
+Cold review of the code, 2026-12-23. That service can be the last one that holds the data, and a new one would make an empty store in its place. An update leaves such a service alone too (install#R857). R562 speaks only of a restart that the person is told was done, so both hold.
+
+## UC17.12
+
+Cold judge for R571, 2026-12-23. The service refuses such a request already. Whether it may be replaced was open, and a new one would make an empty store in its place.
+
+## R572
+
+Cold judge for R571, 2026-12-23. The service refuses such a request already. Whether it may be replaced was open, and a new one would make an empty store in its place.
+
+Second cold judge for R571, 2026-12-23. Other criteria name other causes for a request, such as R513 to R515, R555, and R556. Updated through the command: text. Updated through the command: text.

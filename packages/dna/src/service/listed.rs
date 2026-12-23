@@ -4,6 +4,7 @@ use super::{
     door::{is_owned, private},
     program::own_folder,
 };
+use crate::sqlite::form_of;
 use std::{
     ffi::OsString,
     fs,
@@ -46,12 +47,29 @@ pub fn running() -> Vec<PathBuf> {
 
 /// What a killed service left in the folder names a store that no process owns.
 fn running_in(folder: &Path) -> Vec<PathBuf> {
+    let mut stores = named_in(folder);
+    stores.retain(|store| is_owned(store).unwrap_or(true));
+    stores
+}
+
+/// Those of these stores whose form is above this one, and those in the list, also when a service failed on it or was
+/// killed. One whose form cannot be learned counts too, because nobody knows that it has none.
+pub fn above(form: i64, stores: &[PathBuf]) -> Vec<PathBuf> {
+    let mut stores = [stores, &folder().map(|folder| named_in(&folder)).unwrap_or_default()].concat();
+    stores.retain(|store| is_above(store, form));
+    stores
+}
+
+fn is_above(store: &Path, form: i64) -> bool {
+    form_of(store).map_or(true, |found| found.is_some_and(|found| found > form))
+}
+
+fn named_in(folder: &Path) -> Vec<PathBuf> {
     let store_of = |entry: fs::DirEntry| serde_json::from_slice::<OsString>(&fs::read(entry.path()).ok()?).ok();
     let mut stores: Vec<PathBuf> = fs::read_dir(folder)
         .into_iter()
         .flatten()
         .filter_map(|entry| Some(store_of(entry.ok()?)?.into()))
-        .filter(|store: &PathBuf| is_owned(store).unwrap_or(true))
         .collect();
     stores.sort_unstable();
     stores.dedup();
@@ -61,6 +79,19 @@ fn running_in(folder: &Path) -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::{super::door::own, *};
+
+    #[test]
+    fn a_form_that_cannot_be_learned_counts_as_newer() {
+        let folder = tempfile::tempdir().unwrap();
+        let (none, other) = (folder.path().join("none.dna"), folder.path().join("other.dna"));
+        fs::write(&other, "a letter, and no store at all").unwrap();
+        assert!(
+            !is_above(&none, 3) && !is_above(&other, 3),
+            "R864: no store has no form"
+        );
+        // A folder cannot be read as a file.
+        assert!(is_above(folder.path(), 3), "R864");
+    }
 
     #[test]
     fn only_a_store_with_a_service_is_listed_as_running() {

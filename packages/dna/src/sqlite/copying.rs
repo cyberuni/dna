@@ -1,7 +1,7 @@
 //! Writes a copy of the store while it stays in use. The copy is a private file under another name until it is whole.
 //! Then it gets its own name in one step that replaces nothing.
 
-use super::{beside, Sqlite};
+use super::{beside, to_write, Sqlite};
 use crate::{
     ask::Refusal,
     copy::{plan_copy, plan_withdrawal, CopyRefusal, Request},
@@ -181,7 +181,7 @@ impl Sqlite {
         };
         // Nothing else writes to the store until this returns, so it sees the record and nothing later.
         let hold = || {
-            let from = Connection::open(&self.path)?;
+            let from = to_write(&self.path)?;
             from.execute_batch("begin")?;
             from.query_row("select count(*) from mark", [], |_| Ok(()))?;
             Ok::<_, rusqlite::Error>(from)
@@ -280,7 +280,7 @@ impl Begun {
         let on_disk = |error: std::io::Error| failed(error.to_string());
         let ended = || failed("DNA was told to stop".into());
         let (written, _) = names(&self.place, &self.token);
-        let mut copy = Connection::open(&written).map_err(in_file)?;
+        let mut copy = to_write(&written).map_err(in_file)?;
         {
             let backup = Backup::new(&self.from, &mut copy).map_err(in_file)?;
             loop {

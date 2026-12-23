@@ -15,6 +15,14 @@ use std::{
 /// What a program and a service of this DNA say to each other. It rises only when that changes, and not with the
 /// version. The client for TypeScript has a number of its own, in `client/index.js`.
 const SPEAKS: u32 = 1;
+const SAID: &str = concat!("this is DNA ", env!("CARGO_PKG_VERSION"));
+
+/// The version of this DNA. The file of the program holds it only as text, in this sentence, so a test can make another
+/// version of the very program that is released. Without `black_box`, the compiler puts it into the comparisons too.
+pub fn version() -> &'static str {
+    std::hint::black_box(SAID).trim_start_matches("this is DNA ")
+}
+
 /// The lowest number of a service that a program of this DNA can work with.
 const OLDEST_SERVICE: u32 = 1;
 /// The lowest number of a program that a service of this DNA can work with.
@@ -35,7 +43,7 @@ pub struct Program {
 impl Program {
     pub fn this() -> Self {
         Program {
-            version: env!("CARGO_PKG_VERSION").into(),
+            version: version().into(),
             speaks: SPEAKS,
             oldest_service: OLDEST_SERVICE,
             oldest_program: OLDEST_PROGRAM,
@@ -45,7 +53,11 @@ impl Program {
 
     /// The program that a service would be started from now, as it tells of itself.
     pub fn current(until: Instant) -> Result<Self, Refused> {
-        let place = place()?;
+        Self::at(place()?, until)
+    }
+
+    /// The program at this place, as it tells of itself.
+    pub fn at(place: &Path, until: Instant) -> Result<Self, Refused> {
         let fails = |why: &str| refused("trouble", format!("the DNA at {} does not run: {why}", place.display()));
         let ask = |typed| said(place, typed, until).map_err(|error| fails(&error.to_string()));
         if let Some(told) = ask("speaks")?.and_then(|told| serde_json::from_str(&told).ok()) {
@@ -74,8 +86,13 @@ impl Program {
     }
 
     pub fn is_newer_than(&self, other: &Program) -> bool {
-        parts(&self.version) > parts(&other.version)
+        is_newer(&self.version, &other.version)
     }
+}
+
+/// Whether one version comes after another.
+pub fn is_newer(one: &str, other: &str) -> bool {
+    parts(one) > parts(other)
 }
 
 /// The parts of a version, in order. What is no version is older than any.
@@ -109,33 +126,85 @@ fn said(program: &Path, typed: &str, until: Instant) -> Result<Option<String>, E
 
 /// The folder that DNA has for each user, wherever that user keeps stores.
 pub fn own_folder() -> Option<PathBuf> {
-    Some(std::env::home_dir()?.join(".local/share/dna"))
+    Some(folder_in(&std::env::home_dir()?))
+}
+
+fn folder_in(home: &Path) -> PathBuf {
+    home.join(".local/share/dna")
+}
+
+struct Found {
+    place: PathBuf,
+    is_installed: bool,
 }
 
 /// Where the current program is. It is found out once, when the process starts: when the file of a process is replaced
 /// or removed later, the system no longer tells where it was.
-pub fn place() -> Result<&'static Path, Refused> {
-    static PLACE: OnceLock<Result<PathBuf, String>> = OnceLock::new();
-    PLACE
-        .get_or_init(|| find().map_err(|error| error.to_string()))
-        .as_deref()
+fn found() -> Result<&'static Found, Refused> {
+    static FOUND: OnceLock<Result<Found, String>> = OnceLock::new();
+    FOUND
+        .get_or_init(|| {
+            let own = std::env::current_exe().map_err(|error| error.to_string())?;
+            Ok(find(own, std::env::home_dir()))
+        })
+        .as_ref()
         .map_err(|why| refused("trouble", format!("it is not known where this DNA is: {why}")))
 }
 
-fn find() -> Result<PathBuf, Error> {
-    let own = std::env::current_exe()?;
-    let versions = own_folder().and_then(|folder| folder.join("versions").canonicalize().ok());
+pub fn place() -> Result<&'static Path, Refused> {
+    Ok(&found()?.place)
+}
+
+/// Whether this process runs the installed program, in whichever version (K42).
+pub fn is_installed() -> Result<bool, Refused> {
+    Ok(found()?.is_installed)
+}
+
+fn find(own: PathBuf, home: Option<PathBuf>) -> Found {
+    // macOS tells of the link by which it was started, and Linux of the file.
+    let own = own.canonicalize().unwrap_or(own);
+    let is_in = |home: &PathBuf| {
+        let versions = folder_in(home).join("versions").canonicalize();
+        versions.is_ok_and(|versions| own.starts_with(versions))
+    };
     // Of an installed program, the link says which version is the current one (D106).
-    let is_installed = versions.is_some_and(|versions| own.starts_with(versions));
-    Ok(match std::env::home_dir().filter(|_| is_installed) {
-        Some(home) => home.join(".local/bin/dna"),
-        None => own,
-    })
+    match home.filter(is_in) {
+        Some(home) => Found {
+            place: home.join(".local/bin/dna"),
+            is_installed: true,
+        },
+        None => Found {
+            place: own,
+            is_installed: false,
+        },
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Linux never tells of the link, so this stands in for macOS.
+    #[cfg(unix)]
+    #[test]
+    fn an_installed_program_that_was_started_by_its_link_is_known() {
+        use std::{fs, os::unix::fs::symlink};
+        let folder = tempfile::tempdir().unwrap();
+        let home = folder.path().canonicalize().unwrap();
+        let (link, version) = (home.join(".local/bin/dna"), folder_in(&home).join("versions/1.0.0/dna"));
+        for file in [&link, &version, &home.join("built/dna")] {
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+        }
+        fs::write(&version, "").unwrap();
+        fs::write(home.join("built/dna"), "").unwrap();
+        symlink(&version, &link).unwrap();
+        for own in [&link, &version] {
+            let found = find(own.clone(), Some(home.clone()));
+            assert!(found.is_installed && found.place == link, "R858: {}", own.display());
+        }
+        let found = find(home.join("built/dna"), Some(home.clone()));
+        assert!(!found.is_installed && found.place == home.join("built/dna"), "R858");
+    }
 
     #[test]
     fn numbers_decide_who_is_too_old_and_versions_do_not() {

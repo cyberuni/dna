@@ -32,6 +32,7 @@ Each command that sends a request answers with JSON, so programs can read it too
 | Show the store and the last thing recorded | `dna about` |
 | Give an agent the store | `dna mcp`, as on [Agents](/dna/using/agents/) |
 | Send any request, such as following steps | `dna do <json>` |
+| Get the newest DNA | `dna update`, as [below](#update-dna) |
 
 ## A capture
 
@@ -140,6 +141,20 @@ When you want to, such as after you built a newer DNA, you can control it:
 | `dna service restart` | Stops it, and starts one from the DNA that is on the machine now |
 
 A stop and a restart wait for a [copy](/dna/using/copies/) that is being made. With `--now` they do not. That copy ends unfinished, and `copies_ended` names it.
+
+## Update DNA
+
+`dna update` gets the newest version, checks it, and makes it the one on your machine. Then it restarts each of your services that runs an older version, whatever store it serves. Your datums stay as they are. DNA looks for a newer version only when you run this.
+
+The answer says which version you had and which you have, and names each store whose service was restarted. A few things can happen on the way:
+
+- **A copy is being made.** The update waits until that [copy](/dna/using/copies/) ended.
+- **The new version cannot be got, or does not run on your machine.** Nothing changes, and you are told why.
+- **You stop it halfway.** DNA works, and the next update finishes the work.
+- **One service does not start on the new version.** The new version stays, and you are told which store it is, and why.
+- **No service answers on the new version.** DNA goes back to the version before, unless a store was already changed so that only the new one can read it.
+
+It updates a DNA that was installed from a release. One that you built with cargo is left as it is, and the command says how to update it.
 
 ## When it refuses
 

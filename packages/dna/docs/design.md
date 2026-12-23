@@ -18,6 +18,7 @@ One Rust crate at `packages/dna`, giving a library and one program, `dna`. Folde
 | `copy/` | The record of a copy, and which copies may still hold what was erased |
 | `sqlite/`, `memory/` | The two adapters |
 | `api/` | The one set of requests that every way in carries |
+| `install/` | The installed program: where its versions are, `dna update`, and what the install command leaves to the program |
 | `service/`, `cli/`, `agents/`, `browse/` | Ways in: the local service, the command line, the endpoint for agents over MCP, and the dashboard. They translate and hold no rules. |
 
 `store.rs` is the port that both adapters provide. Capability folders depend on `datum/` and on the port for asking. Capturing reads what is there
@@ -132,7 +133,7 @@ things, one person who recorded everything, and one field used by 1.3 million fa
 - Uses U1 to U4 each have a test that reads as the use does. U5 is covered by the criteria of asking.
 - The same random histories check staleness: whatever a change made stale is found by asking what the change reached, and an earlier point gives the report that was given then.
 - Crash tests stop the process during a capture, and then check that each is held whole or not at all. They do not test a loss of power.
-- **Nothing has run on macOS or Windows yet** (Q40). The program is written for them, and only Linux is tested.
+- **Nothing has run on macOS or Windows yet** (Q40). A release runs every test on macOS before it is offered (D114). A pull request is tested on Linux only.
 - **A deleted `-wal` file is not noticed** (Q41). It holds the newest captures until SQLite folds them into the store.
 
 ## Ways in
@@ -151,6 +152,8 @@ request gives the same outcome everywhere (R24), and each refusal has a fixed na
   each other changes.
 - **A service is started from the current program** (D106), and not from the file of the process that asks. A person controls it with `dna service`. Each one is listed
   in `~/.local/share/dna/services` while it runs, so that an update finds them all (D109).
+- **An install and an update share `install/`** (D115). The site serves `apps/web/public/install.sh`, which gets the first program and has it put itself in place.
+  `dna update` gets the next one. Both check it, run it once, and move it into its own folder. Only then does the link lead to it, in one step.
 - **One thread writes.** It takes every capture that is waiting, writes them together, and confirms them after one flush. Other
   threads answer questions from their own connection, each from one unchanging view of the store.
 - **The command line** starts the service if needed, sends one request, and prints the answer.

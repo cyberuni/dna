@@ -123,8 +123,26 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
         return Ok(());
     };
     keep_private(&store)?;
-    let engine = Engine::start(&store)?;
-    make_private(&store)?;
+    // Before the store is opened, so that an update sees every store that may get a newer form (D115).
+    listed::add(&store);
+    let engine = Engine::start(&store).inspect_err(|failure| {
+        // After any other trouble it may have a newer form.
+        if failure.cause != "trouble" {
+            listed::remove(&store);
+        }
+    })?;
+    let is_raised = engine.is_raised;
+    serve_with(engine, &store, idle)?;
+    // The entry of a store that got a newer form stays until its next service ends. No process owns it, so it does not
+    // count as running.
+    if !is_raised {
+        listed::remove(&store);
+    }
+    Ok(())
+}
+
+fn serve_with(engine: Engine, store: &Path, idle: Duration) -> Result<(), Failure> {
+    make_private(store)?;
     let trouble = |error: std::io::Error| Failure::new("trouble", error.to_string());
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
@@ -151,7 +169,7 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
             key: key.as_str().into(),
             life: life.clone(),
             port,
-            file: Arc::new(Kept::of(&store)),
+            file: Arc::new(Kept::of(store)),
             visits: Arc::default(),
         };
         let app = Router::new()
@@ -161,9 +179,8 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
             .route("/open/{ticket}", get(enter))
             .fallback(get(page))
             .with_state(service);
-        listed::add(&store);
-        Door::new(port, key).put_up(&store)?;
-        let place = store.clone();
+        Door::new(port, key).put_up(store)?;
+        let place = store.to_owned();
         let until_unused = async move {
             unused(&life, &erasing, &copying, idle).await;
             // A copy that is being made ends as one that cannot be finished, and is cleared up (R506).
@@ -172,7 +189,6 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
                 tokio::time::sleep(LOOK_AGAIN).await;
             }
             Door::take_down(&place);
-            listed::remove(&place);
             tokio::time::sleep(GRACE).await;
         };
         axum::serve(listener, app)

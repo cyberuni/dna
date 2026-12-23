@@ -3,20 +3,31 @@
 use super::{
     client::{as_refused, send, Heard, Refused},
     door::is_owned,
-    refused, Client, Door, Program, LOOK_AGAIN,
+    processes, refused, Client, Door, Program, LOOK_AGAIN, SOON,
 };
 use serde_json::{json, Value};
 use std::{
     fs,
     io::ErrorKind,
     net::TcpStream,
+    process::{Command, Stdio},
     time::{Duration, Instant},
 };
 
-/// How long a service has to answer, to end, or to start.
-const SOON: Duration = Duration::from_secs(20);
 /// How often a service that makes a copy is asked again.
 const ASK_AGAIN: Duration = Duration::from_millis(100);
+
+/// What became of a service that an update was to restart.
+pub enum Renewal {
+    /// One of the current program answers.
+    Answers,
+    /// The earlier one did not end, so none was started.
+    GoesOn(Refused),
+    /// The earlier one ended, and the file of the store is gone. A new one would make an empty store there.
+    Gone,
+    /// The earlier one ended, and the new one does not answer.
+    NotStarted(Refused),
+}
 
 /// What a service told when it was asked to end.
 enum Left {
@@ -71,7 +82,7 @@ impl Client {
 
     /// Ends the service. Unless `now`, one that makes a copy goes on until that ended, and `waits` is called once.
     pub fn stop(&self, now: bool, waits: impl Fn()) -> Result<Value, Refused> {
-        let ended = self.end(now, waits, Instant::now() + SOON)?;
+        let ended = self.end(now, |_| true, waits, Instant::now() + SOON)?;
         let told = ended.clone().unwrap_or_default();
         Ok(json!({
             "store": self.store.to_string_lossy(), "running": false, "stopped": ended.is_some(),
@@ -85,12 +96,98 @@ impl Client {
         let door = Door::find(&self.store).filter(|_| is_owned(&self.store).unwrap_or(true));
         // Whether the next one can serve the store is known before this one ends (R563).
         self.successor(door.as_ref(), until)?;
-        let ended = self.end(now, waits, until)?;
+        let ended = self.end(now, |_| true, waits, until)?;
         let door = self.begin()?;
         Ok(json!({
             "store": self.store.to_string_lossy(), "running": true, "stopped": ended.is_some(),
             "version": door.program.version, "copies_ended": ended.unwrap_or_default()["copies_ended"],
         }))
+    }
+
+    /// Tells which DNA serves the store, and waits for that while a service starts or ends. `None` when none runs.
+    pub fn serving(&self) -> Result<Option<Program>, Refused> {
+        let until = Instant::now() + SOON;
+        loop {
+            if let Ok(Some(door)) = self.running(until) {
+                return Ok(Some(door.program));
+            }
+            if !self.is_served()? {
+                return Ok(None);
+            }
+            if Instant::now() >= until {
+                // It does not answer. What it told last is still beside the store, unless it never told anything.
+                return Ok(Some(
+                    Door::find(&self.store).map(|door| door.program).unwrap_or_default(),
+                ));
+            }
+            std::thread::sleep(LOOK_AGAIN);
+        }
+    }
+
+    /// Whether a service that is `wanted` answers.
+    pub fn answers(&self, wanted: impl Fn(&Program) -> bool) -> bool {
+        let is_wanted = Door::find(&self.store).is_some_and(|door| wanted(&door.program));
+        let until = Instant::now() + SOON;
+        is_wanted && matches!(self.running(until), Ok(Some(door)) if wanted(&door.program))
+    }
+
+    /// Has a service of the current program take the place of one that `is_older`, for an update. It waits for a copy.
+    pub fn renew(&self, is_older: impl Fn(&Program) -> bool, waits: impl Fn()) -> Renewal {
+        let until = Instant::now() + SOON;
+        let ended = self
+            .successor(Door::find(&self.store).as_ref(), until)
+            .and_then(|_| self.end(false, is_older, waits, until));
+        match ended {
+            Err(why) => Renewal::GoesOn(self.with_a_way_on(why)),
+            // It may have gone while a copy was being made.
+            Ok(_) if !self.store.exists() => Renewal::Gone,
+            Ok(_) => self
+                .start_anew()
+                .map_or_else(Renewal::NotStarted, |()| Renewal::Answers),
+        }
+    }
+
+    /// An update has no `--now`, so it says what a person can do about a service that does not tell of a copy.
+    fn with_a_way_on(&self, mut why: Refused) -> Refused {
+        if why["cause"] == "cannot-tell" {
+            why["message"] = format!(
+                "the service is too old to tell whether it is making a copy, so it was left as it is. When no copy is \
+                 being made, run: dna --store '{}' service restart --now",
+                self.store.display()
+            )
+            .into();
+        }
+        why
+    }
+
+    /// Starts a service of the current program when none runs, and sees it answer.
+    pub fn start_anew(&self) -> Result<(), Refused> {
+        self.begin().map(drop)
+    }
+
+    /// Ends a service that does not answer, as abruptly as a crash, which loses nothing that was confirmed.
+    pub fn kill(&self) -> Result<(), Refused> {
+        let until = Instant::now() + SOON;
+        let mut lock = self.store.as_os_str().to_owned();
+        lock.push(".lock");
+        loop {
+            let processes = processes::serving(&self.store, lock.as_ref());
+            if processes.is_empty() && !self.is_served()? {
+                return Ok(());
+            }
+            if Instant::now() >= until {
+                let store = self.store.display();
+                let message = format!("the service of the store at {store} does not answer, and could not be ended");
+                return Err(refused("not-ended", message));
+            }
+            // The shell has this command itself, so no other program is needed.
+            let _ = Command::new("sh")
+                .args(["-c", "kill -9 \"$@\"", "sh"])
+                .args(processes.iter().map(u32::to_string))
+                .stderr(Stdio::null())
+                .status();
+            std::thread::sleep(LOOK_AGAIN);
+        }
     }
 
     /// The door of the service, when one runs and answers. Nothing is started.
@@ -152,8 +249,14 @@ impl Client {
         Err(why)
     }
 
-    /// Ends the service, and waits until none owns the store. `None` when there was none.
-    fn end(&self, now: bool, waits: impl Fn(), mut until: Instant) -> Result<Option<Value>, Refused> {
+    /// Ends the service, and waits until none owns the store. `None` when there was none that `is_meant`.
+    fn end(
+        &self,
+        now: bool,
+        is_meant: impl Fn(&Program) -> bool,
+        waits: impl Fn(),
+        mut until: Instant,
+    ) -> Result<Option<Value>, Refused> {
         if !self.is_served()? {
             return Ok(None);
         }
@@ -167,6 +270,10 @@ impl Client {
                 return Ok(Some(told));
             }
             let door = Door::find(&self.store).filter(|_| going.is_none());
+            // Another actor restarted it meanwhile.
+            if door.as_ref().is_some_and(|door| !is_meant(&door.program)) {
+                return Ok(None);
+            }
             if let Some((door, Ok(line))) = door.map(|door| (door.clone(), door.line(until))) {
                 match leave(&door, line, now, until)? {
                     Left::Going(told) => going = Some((door, told)),
@@ -224,16 +331,33 @@ fn leave(door: &Door, line: TcpStream, now: bool, until: Instant) -> Result<Left
 
 /// The places of the copies that a process is writing. `None` when the system does not tell.
 fn copies_of(process: u32) -> Option<Vec<String>> {
-    let mut places = vec![];
-    for file in fs::read_dir(format!("/proc/{process}/fd")).ok()? {
-        let Some(file) = file.ok().and_then(|file| fs::read_link(file.path()).ok()) else {
-            continue;
-        };
-        if let Some((place, _)) = file.to_string_lossy().rsplit_once(".copying-") {
-            places.push(place.to_owned());
-        }
-    }
+    let files = processes::files_of(process)?;
+    let begun = files.iter().filter_map(|file| {
+        let file = file.to_string_lossy();
+        Some(file.rsplit_once(".copying-")?.0.to_owned())
+    });
+    let mut places: Vec<_> = begun.collect();
     places.sort_unstable();
     places.dedup();
     Some(places)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Where the system does not tell which files a process has open, which is neither Linux nor macOS as a rule.
+    #[test]
+    fn an_update_says_what_to_do_about_a_service_that_cannot_tell_of_a_copy() {
+        let folder = tempfile::tempdir().unwrap();
+        let client = Client::of(&folder.path().join("a.dna")).unwrap();
+        let why = client.with_a_way_on(refused("cannot-tell", "with --now it ends"));
+        let why = why["message"].as_str().unwrap();
+        let store = client.store.to_str().unwrap();
+        assert!(
+            why.contains(&format!("dna --store '{store}' service restart --now")),
+            "R862: {why}"
+        );
+        assert_eq!(client.with_a_way_on(refused("trouble", "x"))["message"], "x");
+    }
 }

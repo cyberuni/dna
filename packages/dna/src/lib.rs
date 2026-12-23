@@ -12,6 +12,7 @@ pub mod datum;
 pub mod derive;
 pub mod follow;
 pub mod forget;
+pub mod install;
 pub mod memory;
 pub mod service;
 pub mod sqlite;

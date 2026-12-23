@@ -79,6 +79,34 @@ pub enum OpenRefusal {
 pub struct Sqlite {
     file: Connection,
     path: PathBuf,
+    /// It had an earlier form until it was opened.
+    pub is_raised: bool,
+}
+
+/// Opens a file that may be written. What SQLite flushes then is on the disk itself, and not only in the memory of the
+/// drive. Only macOS tells the two apart, and [SQLite has to be told](https://www.sqlite.org/pragma.html#pragma_fullfsync).
+fn to_write(path: &Path) -> Result<Connection, rusqlite::Error> {
+    let file = Connection::open(path)?;
+    file.pragma_update(None, "fullfsync", "on")?;
+    Ok(file)
+}
+
+/// The form of the store at a place. `None` when there is none. It changes nothing in the store.
+pub fn form_of(path: &Path) -> Result<Option<i64>, OpenRefusal> {
+    if !path
+        .try_exists()
+        .map_err(|error| OpenRefusal::Trouble(error.to_string()))?
+    {
+        return Ok(None);
+    }
+    let form = || {
+        let file = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        file.pragma_query_value(None, "user_version", |row| row.get(0))
+    };
+    match form().map_err(OpenRefusal::from) {
+        Err(OpenRefusal::NotAStore) => Ok(None),
+        form => form.map(Some),
+    }
 }
 
 impl From<rusqlite::Error> for Refusal {
@@ -133,7 +161,7 @@ impl Sqlite {
             let form = match form(&file) {
                 // A process that stopped while it made the store left a change half done. SQLite must undo it first.
                 Err(error) if error.sqlite_error_code() == Some(ErrorCode::ReadOnly) => {
-                    file = Connection::open(path)?;
+                    file = to_write(path)?;
                     form(&file)?
                 }
                 form => form?,
@@ -156,7 +184,7 @@ impl Sqlite {
                 }
             }
         }
-        let file = Connection::open(path)?;
+        let file = to_write(path)?;
         file.busy_timeout(Duration::from_secs(5))?;
         file.set_prepared_statement_cache_capacity(64);
         // A capture is confirmed only when it is safe on disk (D31).
@@ -194,6 +222,7 @@ impl Sqlite {
         let store = Sqlite {
             file,
             path: path.to_owned(),
+            is_raised: form > 0 && form < FORM,
         };
         if form < FORM {
             if form > 0 {
@@ -917,5 +946,19 @@ impl Store for Sqlite {
         })?;
         let _ = self.finish_erasing();
         Ok(dropped)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Nothing here takes the power away. This sees only that SQLite was told, on any system.
+    #[test]
+    fn what_is_confirmed_is_flushed_to_the_disk_itself() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Sqlite::open(&folder.path().join("a.dna")).unwrap();
+        let told = |name| store.file.pragma_query_value(None, name, |row| row.get::<_, i64>(0));
+        assert_eq!((told("fullfsync"), told("synchronous")), (Ok(1), Ok(2)), "R112");
     }
 }

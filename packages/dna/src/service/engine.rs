@@ -78,6 +78,8 @@ pub struct Engine {
     /// An erasure is not finished yet.
     pub erasing: Arc<AtomicBool>,
     pub copying: Copying,
+    /// The store had an earlier form until now.
+    pub is_raised: bool,
 }
 
 /// Says why the store at this place was not opened.
@@ -109,6 +111,7 @@ impl Engine {
         let (count, written) = watch::channel(0);
         let open = || Sqlite::open(store).map_err(|refusal| not_opened(store, refusal));
         let mut writer = open()?;
+        let is_raised = writer.is_raised;
         let erasing = Arc::new(AtomicBool::new(true));
         let pending = erasing.clone();
         let copying = Copying::default();
@@ -133,6 +136,7 @@ impl Engine {
             written,
             erasing,
             copying,
+            is_raised,
         })
     }
 

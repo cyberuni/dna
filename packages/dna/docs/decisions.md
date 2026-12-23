@@ -616,6 +616,34 @@ numbers cannot say that it makes a copy, so DNA looks at which files that proces
 beside the versions, and does not follow `XDG_DATA_HOME`, because an update must find a service whatever the settings of the process that started it. Alternative for the numbers: the service checks each request, which
 leaves the refusal to a service that an old program may not understand. What would change it: a program that reaches a service without its door.
 
+**D114. How a release is built, and what it refuses.** Agent, on 2026-12-23, while building D108, D111 and D116. The tests of a release run against the very file that is published, so they are not the run of `pnpm test`: that one
+tests a program built for debugging, and cargo adds parts to it that only tests need. Each file is built and tested on its own system and processor, and is then installed there with the install command. The checksums are written on the
+machine that tested. All four files are offered, or none. The workflow looks before the build, and again after the yes, whether the environment `release` has a required reviewer and whether the version is newer than every version that has a
+tag. The tags stand for the versions that were offered (install#R875). GitHub makes the tag in the same step that makes a release public, and the tag stays when that release is deleted, so a version that was withdrawn still counts. A release that
+was stopped before that step leaves only a draft, which has no tag. So the same version can be released again, and the next run deletes that draft. A tag that someone made by hand also counts, and has to be deleted
+before that version can be released. A version is three numbers, so there is no preview such as `1.0.0-rc.1`. An older version is refused, also as a repair of an old line, because the install command and `dna update` take the latest one.
+Alternatives: build again when publishing, which offers a file that nobody tested; compare with the releases instead of the tags, which forgets a version that was withdrawn; or trust that the environment is set up,
+rejected because GitHub makes a missing one by itself, and that one asks nobody. What would change it: people who need previews, or repairs of an older version.
+
+**D115. How an install and an update put a version in place.** Agent, on 2026-12-23, while building D101 and D105 to D110. The site serves a small script for the shell. It gets the program, checks it, and runs it once, and the program
+puts itself in place. So the rules on the place, the link and the lock are in Rust once, and `dna update` uses the same. The script asks the program for this with `dna install-this`, which every later release must understand,
+because the site serves one script for all of them. `dna update` runs the programs `curl` and `sha256sum`, so DNA has no part of its own for a safe line. The newest version is learned from where the address of the latest release leads, and not from the
+API of GitHub, which limits requests. A lock on a file lets one install or update run, and the system frees it when that one is killed. The script takes it with `flock` before it looks for a version, and hands it to the program. On macOS,
+`perl` does what `flock` does, `shasum` what `sha256sum` does, and `ps` and `lsof` tell what Linux tells in `/proc`. With neither `flock` nor `perl`, the program takes the lock later, so another install may first get a program for nothing, and is told that DNA is installed. A person whose shell runs under
+Rosetta gets the program for the Apple processor. The version before is the newest of the older ones in the folder, so nothing else has to be written down about it. Whether
+a service gave a store a newer form (install#R864) is read from the store itself, and the cause for which a service failed does not count. So that an update finds these stores, a service is listed before it opens its store, and stays in the list when it gave the store a newer form or may have. A store whose form
+cannot be read counts as one with a newer form, because nothing shows that going back is safe. When the file of a store was removed, its older service is left to end by itself, because a new one would make an empty store there. Before DNA goes back, a service that does not answer is killed, which loses nothing that was confirmed (R5). Alternatives: a part of DNA for HTTPS and checksums, which adds much to the program for one command; or all of it in the
+script, which `dna update` would then have to repeat. What would change it: systems without `curl` or `sha256sum`, or signed releases.
+
+**D116. macOS is supported beside Linux.** Owner, on 2026-12-23: "will need to support macOS too. Need to update dna release CI to also build for macOS". This changes the part of D108 that lets macOS wait. Windows still
+waits. The rest is the agent's. DNA supports macOS 15 and later, on Apple processors (arm64) and on Intel (x64). Rust can build for [much older ones](https://doc.rust-lang.org/rustc/platform-support/apple-darwin.html), but
+macOS 15 is the oldest that [GitHub has a runner for](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), and a version that nobody tested is not promised (install#R867). So the tests of a release run on
+`macos-15` and `macos-15-intel`. GitHub [ends both on 2027-11-29](https://github.com/actions/runner-images/issues/15456). It has [macOS 26 on both processors](https://github.com/actions/runner-images/issues/13739) too, so the oldest
+version then becomes 26. Intel can end sooner than Apple processors: Rust [no longer promises that its tests ran there](https://blog.rust-lang.org/2025/08/19/demoting-x86-64-apple-darwin-to-tier-2-with-host-tools). When no runner is left for Intel, it is
+taken off the supported systems before the next release, because a system without a test would hold back the release for all. The programs carry the signature that the linker makes, and none by Apple. That is enough for
+a program that curl brought, and likely not for one that a browser brought. No run on a Mac has shown this yet, so the first release build has to. Alternatives: Apple processors only, which leaves out Macs that still get
+macOS 15 or 26; promise macOS 11, which nobody could test; or a signature by Apple, which needs a paid account of the owner. What would change it: people with an older macOS, or a Mac that refuses the program.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

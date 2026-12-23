@@ -5,7 +5,7 @@
 
 mod tools;
 
-use crate::service::Client;
+use crate::service::{version, Client};
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
@@ -151,7 +151,7 @@ fn answer(client: &Client, agent: &Agent, message: &Value) -> Result<Value, Faul
             return Err((-32022, "Unsupported protocol version".into(), data));
         }
     }
-    let server = json!({ "name": "dna", "version": env!("CARGO_PKG_VERSION") });
+    let server = json!({ "name": "dna", "version": version() });
     let mut result = match message["method"].as_str().unwrap_or_default() {
         "server/discover" => json!({
             "supportedVersions": [MODERN],

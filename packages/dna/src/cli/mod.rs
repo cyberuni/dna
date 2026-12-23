@@ -3,8 +3,8 @@
 mod browser;
 
 use crate::{
-    agents,
-    service::{place, serve, usual_place, Client, Program},
+    agents, install,
+    service::{place, serve, usual_place, version, Client, Program},
 };
 use clap::{Args, Parser, Subcommand};
 use serde_json::{json, Map, Value};
@@ -17,7 +17,7 @@ use std::{
 
 /// Remember anything as datums, connect them, and ask what holds.
 #[derive(Parser)]
-#[command(name = "dna", version)]
+#[command(name = "dna", version = version())]
 struct Typed {
     /// The file of the store. Without it, your own store is used.
     #[arg(long, global = true, env = "DNA_STORE")]
@@ -315,6 +315,15 @@ enum What {
         #[command(subcommand)]
         what: Control,
     },
+    /// Get the newest DNA, when the install command put this one here, and restart each service that is older
+    Update,
+    /// Put this program in place, for the install command. `apps/web/public/install.sh` types this to every DNA that is
+    /// released after it, so it cannot change
+    #[command(hide = true)]
+    InstallThis {
+        /// The version that this program was offered as
+        version: String,
+    },
     /// Run the service of the store. Any other command starts it when needed
     Serve {
         /// Stop after this many minutes without a request
@@ -421,7 +430,11 @@ pub fn run() -> ExitCode {
     match act(&typed) {
         Ok(()) => ExitCode::SUCCESS,
         Err(refused) => {
-            eprintln!("{refused}");
+            match typed.what {
+                // A person reads it, in the middle of what the install command says.
+                What::InstallThis { .. } => eprintln!("{}", refused["message"].as_str().unwrap_or_default()),
+                _ => eprintln!("{refused}"),
+            }
             ExitCode::FAILURE
         }
     }
@@ -429,10 +442,22 @@ pub fn run() -> ExitCode {
 
 fn act(typed: &Typed) -> Result<(), Value> {
     let as_json = |failure| serde_json::to_value::<crate::service::Failure>(failure).unwrap_or_default();
-    // This needs no store, and no place for one.
-    if matches!(typed.what, What::Speaks) {
-        say(&serde_json::to_string(&Program::this()).unwrap_or_default());
-        return Ok(());
+    // These need no store, and no place for one.
+    match &typed.what {
+        What::Speaks => {
+            say(&serde_json::to_string(&Program::this()).unwrap_or_default());
+            return Ok(());
+        }
+        What::InstallThis { version } => {
+            say(&install::install_this(version)?);
+            return Ok(());
+        }
+        What::Update => {
+            let done = install::update(|note| eprintln!("{note}"))?;
+            say(&serde_json::to_string_pretty(&done.told).unwrap_or_default());
+            return done.trouble.map_or(Ok(()), Err);
+        }
+        _ => {}
     }
     let store = match &typed.store {
         Some(store) => store.clone(),
@@ -532,8 +557,8 @@ fn act(typed: &Typed) -> Result<(), Value> {
             "unless": unless.iter().map(|question| from_input(question)).collect::<Result<Vec<_>, _>>()?,
         }),
         What::Open { view, no_browser } => return open(&Client::of(&store)?, view.as_deref(), *no_browser),
-        // It was told above.
-        What::Speaks => return Ok(()),
+        // They were done above.
+        What::Speaks | What::InstallThis { .. } | What::Update => return Ok(()),
         What::Service { what } => return control(&Client::of(&store)?, &store, what),
         What::Door { speaks, oldest_service } => {
             let client = Program {

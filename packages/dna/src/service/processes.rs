@@ -1,0 +1,71 @@
+//! What the system tells of the processes of this machine: Linux in `/proc`, and macOS through `ps` and `lsof`.
+
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+};
+
+/// The files that a process has open. `None` when the system does not tell.
+pub fn files_of(process: u32) -> Option<Vec<PathBuf>> {
+    if !cfg!(target_os = "linux") {
+        return files_by_lsof(process);
+    }
+    let files = fs::read_dir(format!("/proc/{process}/fd")).ok()?.flatten();
+    Some(files.filter_map(|file| fs::read_link(file.path()).ok()).collect())
+}
+
+/// The way of macOS. It is public so that a test tries it on Linux too.
+pub fn files_by_lsof(process: u32) -> Option<Vec<PathBuf>> {
+    let told = said("lsof", &["-w", "-n", "-P", "-F", "n", "-p", &process.to_string()])?;
+    let files = told.lines().filter_map(|line| line.strip_prefix('n'));
+    Some(files.map(PathBuf::from).collect())
+}
+
+/// The processes that serve a store or are about to: each was started as DNA starts a service, or by hand and has the
+/// lock open.
+pub fn serving(store: &Path, lock: &Path) -> Vec<u32> {
+    let started = format!(" --store {} serve", store.display());
+    let serves = |(process, typed): &(u32, String)| {
+        let is_by_hand = || typed.split(' ').any(|word| word == "serve");
+        let has_lock = || files_of(*process).is_some_and(|files| files.iter().any(|file| file == lock));
+        *process != std::process::id() && (typed.ends_with(&started) || (is_by_hand() && has_lock()))
+    };
+    let found = all().into_iter().filter(serves);
+    found.map(|(process, _)| process).collect()
+}
+
+/// Each process, and what was typed to start it.
+fn all() -> Vec<(u32, String)> {
+    if !cfg!(target_os = "linux") {
+        return all_by_ps();
+    }
+    let read = |process: fs::DirEntry| {
+        let number = process.file_name().to_str()?.parse().ok()?;
+        let typed = fs::read(process.path().join("cmdline")).ok()?;
+        let typed = String::from_utf8_lossy(&typed).replace('\0', " ");
+        Some((number, typed.trim_end().to_owned()))
+    };
+    let processes = fs::read_dir("/proc").into_iter().flatten().flatten();
+    processes.filter_map(read).collect()
+}
+
+/// The way of macOS. It is public so that a test tries it on Linux too.
+pub fn all_by_ps() -> Vec<(u32, String)> {
+    let told = said("ps", &["-A", "-w", "-w", "-o", "pid=", "-o", "args="]).unwrap_or_default();
+    let read = |line: &str| {
+        let (number, typed) = line.trim().split_once(' ')?;
+        Some((number.parse().ok()?, typed.trim().to_owned()))
+    };
+    told.lines().filter_map(read).collect()
+}
+
+fn said(program: &str, typed: &[&str]) -> Option<String> {
+    let mut asked = Command::new(program);
+    // Otherwise a name that is not plain ASCII is written another way.
+    asked.args(typed).env("LC_ALL", "en_US.UTF-8");
+    let done = asked.stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
+    done.status
+        .success()
+        .then(|| String::from_utf8_lossy(&done.stdout).into())
+}

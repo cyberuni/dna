@@ -6,14 +6,16 @@ mod door;
 mod engine;
 mod listed;
 mod location;
+pub mod processes;
 mod program;
 mod server;
 mod visits;
 
-pub use client::Client;
+pub use client::{Client, Refused};
+pub use control::Renewal;
 pub use door::Door;
-pub use listed::running;
-pub use program::{place, Program};
+pub use listed::{above, running};
+pub use program::{is_installed, is_newer, own_folder, place, version, Program};
 pub use server::serve;
 
 pub use crate::api::Failure;
@@ -26,10 +28,13 @@ use std::{
 const LARGEST: usize = 64 * 1024 * 1024;
 const LONGEST_WAIT: Duration = Duration::from_secs(60);
 
+/// How long a service has to answer, to end, or to start.
+pub const SOON: Duration = Duration::from_secs(20);
+
 /// How often a service that is about to change is looked at again.
 const LOOK_AGAIN: Duration = Duration::from_millis(20);
 
-fn refused(cause: &str, message: impl Into<String>) -> client::Refused {
+pub fn refused(cause: &str, message: impl Into<String>) -> Refused {
     serde_json::json!({ "cause": cause, "message": message.into() })
 }
 

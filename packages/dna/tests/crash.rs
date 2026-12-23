@@ -12,7 +12,7 @@ use dna::{
     store::Store,
 };
 use std::{
-    collections::hash_map::RandomState,
+    collections::{hash_map::RandomState, BTreeSet},
     env,
     hash::BuildHasher,
     io::{Read, Write},
@@ -132,17 +132,27 @@ fn a_store_that_is_opened_again_keeps_its_locks() {
     let first = Sqlite::open(&place).unwrap();
     let file = format!(":{} ", std::fs::metadata(&place).unwrap().ino());
     let mine = format!(" {} ", std::process::id());
+    // The kernel gives this list in pieces. When other locks come and go meanwhile, a piece can leave out a lock that is held.
+    // So it is read in large pieces and several times. A lock that is gone is in none of them.
     let locks = || {
-        let all = std::fs::read_to_string("/proc/locks").unwrap();
-        all.lines()
-            .filter(|lock| lock.contains(&file) && lock.contains(&mine))
-            .count()
+        let (mut held, mut piece) = (BTreeSet::new(), vec![0; 1 << 20]);
+        for _ in 0..10 {
+            let (mut list, mut all) = (std::fs::File::open("/proc/locks").unwrap(), Vec::new());
+            while let Ok(size @ 1..) = list.read(&mut piece) {
+                all.extend_from_slice(&piece[..size]);
+            }
+            let all = String::from_utf8(all).unwrap();
+            let ours = all.lines().filter(|lock| lock.contains(&file) && lock.contains(&mine));
+            // Without its number in the list, which changes.
+            held.extend(ours.filter_map(|lock| Some(lock.split_once(": ")?.1.to_owned())));
+        }
+        held
     };
     let before = locks();
-    assert!(before > 0);
+    assert!(!before.is_empty());
     let second = Sqlite::open(&place).unwrap();
     read_ahead(&place).unwrap();
-    assert_eq!(locks(), before);
+    assert!(before.is_subset(&locks()), "a lock is gone");
     drop((first, second));
 }
 

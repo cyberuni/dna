@@ -1,7 +1,9 @@
 //! `dna update`: gets the newest version, makes it the current one, and has each older service run it.
 
-use super::{at, releases::Releases, remove, Home};
-use crate::service::{above, is_installed, is_newer, place, refused, running, Client, Program, Refused, Renewal, SOON};
+use super::{at, releases::Releases, remove_version, Home};
+use crate::service::{
+    above, is_installed, is_newer, known_above, place, refused, running, Client, Program, Refused, Renewal, SOON,
+};
 use serde_json::{json, Value};
 use std::{
     fs,
@@ -60,7 +62,7 @@ pub fn update(says: impl Fn(&str)) -> Result<Updated, Refused> {
 
     says(&format!("Getting DNA {newest}."));
     let (file, new) = get(&home, &releases, &newest)?;
-    let raised_before = above(before.form, &[]);
+    let raised_before = known_above(before.form);
     home.lead_to(&file)?;
     says(&format!("DNA {newest} is installed."));
     sleep(LISTED);
@@ -73,7 +75,7 @@ pub fn update(says: impl Fn(&str)) -> Result<Updated, Refused> {
             .any(|store| !raised_before.contains(store))
     };
     if !stores.is_empty() && !is_any_served(&new) && !is_any_raised() {
-        if let Some(failed) = go_back(&home, &file_before, &before, &stores, is_any_raised) {
+        if let Some(failed) = go_back(&home, &file_before, (&file, &new), &stores, is_any_raised) {
             home.clear(&before.version);
             let causes = std::mem::replace(&mut restarted.not_started, failed);
             restarted.answering.clone_from(&stores);
@@ -107,7 +109,7 @@ fn get(home: &Home, releases: &Releases, version: &str) -> Result<(PathBuf, Prog
         Ok((home.add(&new, version)?, told))
     };
     let ready = make_ready();
-    remove(&folder);
+    remove_version(&folder);
     ready
 }
 
@@ -173,18 +175,19 @@ fn is_any_served(version: &Program) -> bool {
 fn go_back(
     home: &Home,
     file: &Path,
-    before: &Program,
+    (new_file, new): (&Path, &Program),
     stores: &[PathBuf],
     is_any_raised: impl Fn() -> bool,
 ) -> Option<Vec<Failed>> {
     home.lead_to(file).ok()?;
+    // Nobody starts a service of the new version any more. One may have begun to answer since that was asked.
+    if is_any_served(new) {
+        return None;
+    }
     let clients: Vec<_> = stores.iter().map(|store| (store, Client::of(store))).collect();
     for client in clients.iter().filter_map(|(_, client)| client.as_ref().ok()) {
-        // From now on, another actor may have started one of the version before.
-        if !client.answers(|service| service.version == before.version) {
-            // One that cannot be ended keeps the next one from starting, and that is told.
-            let _ = client.kill();
-        }
+        // One that cannot be ended keeps the next one from starting, and that is told.
+        let _ = client.kill(new_file);
     }
     // One of them may have gone on until it was ended.
     if is_any_raised() {

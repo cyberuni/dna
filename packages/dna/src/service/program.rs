@@ -165,7 +165,9 @@ fn find(own: PathBuf, home: Option<PathBuf>) -> Found {
     let own = own.canonicalize().unwrap_or(own);
     let is_in = |home: &PathBuf| {
         let versions = folder_in(home).join("versions").canonicalize();
-        versions.is_ok_and(|versions| own.starts_with(versions))
+        // What an install makes ready there is not installed yet.
+        let is_version = |rest: &Path| !rest.to_string_lossy().starts_with('.');
+        versions.is_ok_and(|versions| own.strip_prefix(versions).is_ok_and(is_version))
     };
     // Of an installed program, the link says which version is the current one (D106).
     match home.filter(is_in) {
@@ -202,6 +204,8 @@ mod tests {
             let found = find(own.clone(), Some(home.clone()));
             assert!(found.is_installed && found.place == link, "R858: {}", own.display());
         }
+        let ready = folder_in(&home).join("versions/.incoming.1/dna");
+        assert!(!find(ready, Some(home.clone())).is_installed, "R858");
         let found = find(home.join("built/dna"), Some(home.clone()));
         assert!(!found.is_installed && found.place == home.join("built/dna"), "R858");
     }

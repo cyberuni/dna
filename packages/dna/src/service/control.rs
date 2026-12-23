@@ -10,6 +10,7 @@ use std::{
     fs,
     io::ErrorKind,
     net::TcpStream,
+    path::Path,
     process::{Command, Stdio},
     time::{Duration, Instant},
 };
@@ -23,7 +24,7 @@ pub enum Renewal {
     Answers,
     /// The earlier one did not end, so none was started.
     GoesOn(Refused),
-    /// The earlier one ended, and the file of the store is gone. A new one would make an empty store there.
+    /// The file of the store is gone. A new one would make an empty store there.
     Gone,
     /// The earlier one ended, and the new one does not answer.
     NotStarted(Refused),
@@ -82,7 +83,7 @@ impl Client {
 
     /// Ends the service. Unless `now`, one that makes a copy goes on until that ended, and `waits` is called once.
     pub fn stop(&self, now: bool, waits: impl Fn()) -> Result<Value, Refused> {
-        let ended = self.end(now, |_| true, waits, Instant::now() + SOON)?;
+        let ended = self.end(now, |_| true, || Ok(()), waits, Instant::now() + SOON)?;
         let told = ended.clone().unwrap_or_default();
         Ok(json!({
             "store": self.store.to_string_lossy(), "running": false, "stopped": ended.is_some(),
@@ -94,9 +95,15 @@ impl Client {
     pub fn restart(&self, now: bool, waits: impl Fn()) -> Result<Value, Refused> {
         let until = Instant::now() + SOON;
         let door = Door::find(&self.store).filter(|_| is_owned(&self.store).unwrap_or(true));
+        if self.is_served()? {
+            self.keeps_its_file()?;
+        }
         // Whether the next one can serve the store is known before this one ends (R563).
         self.successor(door.as_ref(), until)?;
-        let ended = self.end(now, |_| true, waits, until)?;
+        let ended = self.end(now, |_| true, || self.keeps_its_file(), waits, until)?;
+        if ended.is_some() {
+            self.keeps_its_file()?;
+        }
         let door = self.begin()?;
         Ok(json!({
             "store": self.store.to_string_lossy(), "running": true, "stopped": ended.is_some(),
@@ -136,11 +143,12 @@ impl Client {
         let until = Instant::now() + SOON;
         let ended = self
             .successor(Door::find(&self.store).as_ref(), until)
-            .and_then(|_| self.end(false, is_older, waits, until));
+            .and_then(|_| self.end(false, is_older, || self.keeps_its_file(), waits, until));
         match ended {
+            Err(why) if why["cause"] == "store-gone" => Renewal::Gone,
             Err(why) => Renewal::GoesOn(self.with_a_way_on(why)),
-            // It may have gone while a copy was being made.
-            Ok(_) if !self.store.exists() => Renewal::Gone,
+            // It may have gone after the service agreed to end.
+            Ok(_) if self.keeps_its_file().is_err() => Renewal::Gone,
             Ok(_) => self
                 .start_anew()
                 .map_or_else(Renewal::NotStarted, |()| Renewal::Answers),
@@ -165,14 +173,19 @@ impl Client {
         self.begin().map(drop)
     }
 
-    /// Ends a service that does not answer, as abruptly as a crash, which loses nothing that was confirmed.
-    pub fn kill(&self) -> Result<(), Refused> {
+    /// Ends the services that this program runs for the store and that do not answer, as abruptly as a crash, which loses
+    /// nothing that was confirmed. Those that begin after this call, and those of other programs, are left alone.
+    pub fn kill(&self, program: &Path) -> Result<(), Refused> {
         let until = Instant::now() + SOON;
         let mut lock = self.store.as_os_str().to_owned();
         lock.push(".lock");
+        let serving = || processes::serving(&self.store, lock.as_ref(), program);
+        let meant = serving();
         loop {
-            let processes = processes::serving(&self.store, lock.as_ref());
-            if processes.is_empty() && !self.is_served()? {
+            // Looked at anew each time, because the number of a process that ended can become that of another one.
+            let mut processes = serving();
+            processes.retain(|process| meant.contains(process));
+            if processes.is_empty() {
                 return Ok(());
             }
             if Instant::now() >= until {
@@ -249,11 +262,13 @@ impl Client {
         Err(why)
     }
 
-    /// Ends the service, and waits until none owns the store. `None` when there was none that `is_meant`.
+    /// Ends the service, and waits until none owns the store. `None` when there was none that `is_meant`. `may` is asked
+    /// each time before the service is asked to end.
     fn end(
         &self,
         now: bool,
         is_meant: impl Fn(&Program) -> bool,
+        may: impl Fn() -> Result<(), Refused>,
         waits: impl Fn(),
         mut until: Instant,
     ) -> Result<Option<Value>, Refused> {
@@ -273,6 +288,9 @@ impl Client {
             // Another actor restarted it meanwhile.
             if door.as_ref().is_some_and(|door| !is_meant(&door.program)) {
                 return Ok(None);
+            }
+            if door.is_some() {
+                may()?;
             }
             if let Some((door, Ok(line))) = door.map(|door| (door.clone(), door.line(until))) {
                 match leave(&door, line, now, until)? {

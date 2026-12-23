@@ -107,6 +107,7 @@ impl Client {
         if self.program.is_too_old_for(&current) {
             return Err(self.program_too_old());
         }
+        self.keeps_its_file()?;
         match send(door, line, "/leave", "{}", until, Some(until)) {
             Ok(Heard::Answer(200 | 401 | 503, _)) => Ok(true),
             Ok(Heard::Answer(_, refusal)) => Err(refusal),
@@ -118,6 +119,17 @@ impl Client {
             Err(refusal) if refusal["cause"] == "result-not-known" => Ok(true),
             Err(refusal) => Err(refusal),
         }
+    }
+
+    /// Refused when the file of the store is gone. The service that has it open is then the last that holds the datums, and
+    /// the next one would make an empty store.
+    pub(super) fn keeps_its_file(&self) -> Result<(), Refused> {
+        if self.store.try_exists().unwrap_or(true) {
+            return Ok(());
+        }
+        let store = self.store.display();
+        let message = format!("the file of the store at {store} is gone, so its service is not replaced");
+        Err(refused("store-gone", message))
     }
 
     /// The current program, when it can serve the store in place of the service behind this door.

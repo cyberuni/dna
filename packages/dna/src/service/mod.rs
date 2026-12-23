@@ -14,7 +14,7 @@ mod visits;
 pub use client::{Client, Refused};
 pub use control::Renewal;
 pub use door::Door;
-pub use listed::{above, running};
+pub use listed::{above, known_above, running};
 pub use program::{is_installed, is_newer, own_folder, place, version, Program};
 pub use server::serve;
 

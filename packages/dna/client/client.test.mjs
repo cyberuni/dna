@@ -406,3 +406,19 @@ test('what a service does not have is named, and what may bring it (R557, R567)'
 		service.close()
 	}
 })
+
+test('a service whose store is gone is not replaced', async () => {
+	const { store, ask } = opened()
+	await ask({ do: 'about' })
+	const door = JSON.parse(readFileSync(`${store}.door`, 'utf8'))
+	rmSync(store)
+	const refused = async (client, id) => {
+		await assert.rejects(client.ask({ do: 'about' }), { cause: 'store-gone' }, id)
+		assert.equal(existsSync(store), false, id)
+		process.kill(door.process, 0)
+	}
+	await refused({ ask }, 'R572')
+	// Also when it is too old for the program, which another client learns from its door.
+	writeFileSync(`${store}.door`, JSON.stringify({ ...door, speaks: 0 }))
+	await refused(dna({ store, program }), 'R506, R572')
+})

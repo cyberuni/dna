@@ -27,7 +27,9 @@ use std::{
 const THIS: &str = env!("CARGO_PKG_VERSION");
 /// The programs that the install and an update may need, as each system has them. No Rust, no Node, no git, and nothing
 /// for an administrator.
-const TOOLS: &[&str] = &["sh", "curl", "uname", "readlink", "mkdir", "mktemp", "chmod", "rm"];
+const TOOLS: &[&str] = &[
+    "sh", "curl", "uname", "readlink", "mkdir", "mktemp", "chmod", "rm", "rmdir",
+];
 #[cfg(target_os = "linux")]
 const OWN_TOOLS: &[&str] = &[SUM, "flock"];
 #[cfg(target_os = "macos")]
@@ -422,10 +424,12 @@ impl Home {
         seen
     }
 
-    /// What is at the place for DNA, and the versions, as `seen` gives it.
+    /// What is at the place for DNA, and the versions, as `seen` gives it. `versions` names also what was made ready.
     fn installed(&self) -> BTreeMap<PathBuf, String> {
-        let mut seen = self.seen();
-        seen.retain(|file, _| file.starts_with(self.at(".local/share/dna/versions")) || *file == self.link());
+        let (mut seen, versions) = (self.seen(), self.at(".local/share/dna/versions"));
+        let is_version =
+            |rest: &Path| !rest.as_os_str().is_empty() && !rest.to_string_lossy().starts_with(".incoming.");
+        seen.retain(|file, _| file.strip_prefix(&versions).is_ok_and(is_version) || *file == self.link());
         seen
     }
 
@@ -1327,11 +1331,7 @@ fn an_update_that_fails_before_the_new_version_is_the_current_one_changes_nothin
 
 #[test]
 fn an_update_that_is_stopped_before_the_new_version_is_the_current_one_changes_nothing() {
-    let incoming = |home: &Home| {
-        let all = fs::read_dir(home.at(".local/share/dna")).unwrap();
-        all.flatten()
-            .any(|one| one.file_name().to_string_lossy().starts_with("incoming"))
-    };
+    let incoming = |home: &Home| home.versions().iter().any(|name| name.starts_with(".incoming"));
     let check = |site: &Site, home: &Home, is_newer_there: bool, how: &str| {
         // A previous version is there too, and an older service runs.
         let (store, service) = home.serve("a.dna");
@@ -1672,8 +1672,18 @@ impl StandIn {
         StandIn { store, listener, lock }
     }
 
+    /// Ends as a service does.
+    fn end(self) {
+        fs::remove_file(beside(&self.store, ".door")).unwrap();
+    }
+
     /// Answers one request with this, and gives its address.
     fn answer(&self, status: &str) -> String {
+        self.answer_after(status, || ())
+    }
+
+    /// Does something once a request came, and then answers it.
+    fn answer_after(&self, status: &str, first: impl FnOnce()) -> String {
         self.listener.set_nonblocking(true).unwrap();
         let line = std::cell::OnceCell::new();
         until("a request comes", || {
@@ -1696,6 +1706,7 @@ impl StandIn {
         }
         back.get_mut().write_all(b"HTTP/1.1 100 Continue\r\n\r\n").unwrap();
         back.read_exact(&mut vec![0; length]).unwrap();
+        first();
         write!(back.get_mut(), "HTTP/1.1 {status}\r\nContent-Length: 2\r\n\r\n{{}}").unwrap();
         address.split(' ').nth(1).unwrap().into()
     }
@@ -1792,19 +1803,49 @@ fn an_update_goes_back_when_no_service_starts_on_the_new_version() {
     assert_eq!(served_by(&a), later(2));
 }
 
+/// Something that has a command to serve the store at the end of what was typed, as `strace` around a service has.
+fn around(store: &Path) -> Child {
+    let mut shell = Command::new("sh");
+    // The shell stays, because more comes after it.
+    shell
+        .args(["-c", "sleep 100; :", "dna", "--store"])
+        .arg(store)
+        .arg("serve");
+    shell.process_group(0).spawn().unwrap()
+}
+
+fn end_around(mut shell: Child) {
+    kill(&format!("-{}", shell.id()));
+    shell.wait().unwrap();
+}
+
 #[test]
 fn a_service_that_hangs_is_ended_when_dna_goes_back() {
-    let (site, home, [a, b]) = installed_with_services(["a.dna", "hangs early.dna"]);
-    home.also("sleep");
-    // One has taken the store, and the other one not yet.
-    let takes = format!(
-        "exec 8>>\"$2.lock\"; '{}' -e 'open(F, \">&=8\"); flock(F, 2)'",
-        real("perl").display()
-    );
-    home.offer_that(
-        &site,
-        &format!("case $2 in *early*) ;; *) {takes} ;; esac\necho $$ >> \"$2.hung\"\nwhile :; do sleep 1; done"),
-    );
+    let (site, home, [a, b]) = installed_with_services(["a.dna", "b.dna"]);
+    site.offer(&later(1), &program(&later(1)));
+    let around = around(&a);
+    // While a store is held here, a new service cannot open it, and is stopped there: one at once, and one after it took
+    // the store.
+    let hangs = |store: &PathBuf, after: u64| {
+        let file = rusqlite::Connection::open(store).unwrap();
+        file.execute_batch("begin immediate").unwrap();
+        let (store, new) = (store.clone(), home.version(&later(1)));
+        thread::spawn(move || {
+            let found = || dna::service::processes::serving(&store, &beside(&store, ".lock"), &new);
+            let end = Instant::now() + Duration::from_secs(60);
+            while found().is_empty() {
+                assert!(Instant::now() < end, "no new service was started");
+                thread::sleep(Duration::from_millis(2));
+            }
+            thread::sleep(Duration::from_millis(after));
+            let hung = found()[0];
+            let mut stop = Command::new("kill");
+            assert!(stop.args(["-STOP", &hung.to_string()]).status().unwrap().success());
+            drop(file);
+            hung
+        })
+    };
+    let hung = [hangs(&a, 1000), hangs(&b, 0)];
     let since = Instant::now();
     let output = home.update(&site);
     assert!(since.elapsed() >= Duration::from_secs(39), "R864: each has 20 seconds");
@@ -1813,57 +1854,100 @@ fn a_service_that_hangs_is_ended_when_dna_goes_back() {
         assert_eq!(served_by(store), THIS, "R864");
         home.ask(store, &["about"]).expect("R864");
     }
-    for store in [&a, &b] {
-        let hung = fs::read_to_string(beside(store, ".hung")).unwrap();
-        for process in hung.lines() {
-            assert!(!is_running(process.parse().unwrap()), "R864: it is ended");
-        }
+    for hung in hung {
+        assert!(!is_running(hung.join().unwrap().into()), "R864: it is ended");
     }
+    assert!(is_running(around.id().into()), "R864: it is no DNA");
+    end_around(around);
 }
 
-/// Here both ways are tried where the machine has both, because the one of macOS is used nowhere else.
+/// Both ways are tried where the machine has both, because the one of macOS is used nowhere else.
 #[test]
-fn a_process_that_serves_a_store_is_found() {
+fn only_a_process_that_runs_this_dna_serves_a_store_for_it() {
     use dna::service::processes;
     let folder = tempfile::tempdir().unwrap();
     let folder = folder.path().canonicalize().unwrap();
-    let (store, lock) = (folder.join("a b.dna"), folder.join("a b.dna.lock"));
-    let start = |typed: &[&str]| {
-        let mut started = Command::new("sh");
-        // The shell stays, because more comes after it, and `$0` is where the program would be.
-        started.args(["-c", "sleep 60; :", "dna"]).args(typed);
-        started.stdin(fs::File::create(&lock).unwrap()).spawn().unwrap()
+    let [new, old] = ["new/dna", "old/dna"].map(|name| {
+        let place = folder.join(name);
+        fs::create_dir(place.parent().unwrap()).unwrap();
+        // Another process writes it, because a file that this one has open to write could not be run yet.
+        let mut copy = Command::new("cp");
+        assert!(copy.arg(program(THIS)).arg(&place).status().unwrap().success());
+        place
+    });
+    let [store, by_hand, other] = ["a b.dna", "by hand.dna", "other.dna"].map(|name| folder.join(name));
+    let start = |program: &Path, typed: &[&str]| {
+        let mut service = Command::new(program);
+        service.args(typed).env("HOME", &folder).spawn().unwrap()
     };
-    let name = store.to_str().unwrap();
+    let name = |store: &Path| store.to_str().unwrap().to_owned();
     let mut running = [
-        start(&["--store", name, "serve"]),
-        start(&["serve", "--store", name]),
-        start(&["--store", name, "about"]),
-        start(&["--store", "other.dna", "about"]),
+        start(&new, &["--store", &name(&store), "serve"]),
+        start(&new, &["serve", "--store", &name(&by_hand)]),
+        start(&old, &["--store", &name(&other), "serve"]),
     ];
-    let wanted: Vec<u32> = running[..2].iter().map(std::process::Child::id).collect();
-    std::thread::sleep(std::time::Duration::from_millis(300));
-    let mut found = processes::serving(&store, &lock);
-    found.sort_unstable();
-    let mut listed = processes::all_by_ps();
-    listed.retain(|(process, _)| running.iter().any(|one| one.id() == *process));
-    let files = processes::files_by_lsof(running[0].id());
+    let around = around(&store);
+    for store in [&store, &by_hand, &other] {
+        until("it serves", || beside(store, ".door").exists());
+    }
+    let serving = |store: &Path| processes::serving(store, &beside(store, ".lock"), &new);
+    let found = [&store, &by_hand, &other].map(|store| serving(store));
+    let first = running[0].id();
+    let (listed, files, runs) = (
+        processes::all_by_ps(),
+        processes::files_by_lsof(first),
+        processes::runs_by_lsof(first),
+    );
+    end_around(around);
+    let wanted = [vec![first], vec![running[1].id()], vec![]];
     for one in &mut running {
-        // The shell and what it waits for.
-        let _ = Command::new("pkill").args(["-9", "-P", &one.id().to_string()]).status();
         one.kill().unwrap();
         one.wait().unwrap();
     }
-    assert_eq!(found, wanted, "R864");
-    if !listed.is_empty() {
-        let is_told = |(process, typed): &(u32, String)| {
-            *process == wanted[0] && typed.ends_with(&format!(" --store {name} serve"))
-        };
-        assert!(listed.iter().any(is_told), "{listed:?}");
-    }
+    assert_eq!(
+        found, wanted,
+        "R864: neither what is around it, nor one of another version"
+    );
+    let is_told = |(process, typed): &(u32, String)| {
+        *process == first && typed.ends_with(&format!(" --store {} serve", name(&store)))
+    };
+    assert!(listed.iter().any(is_told), "R864");
     if let Some(files) = files {
-        assert!(files.contains(&lock), "{files:?}");
+        assert!(files.contains(&beside(&store, ".lock")), "{files:?}");
+        assert_eq!(runs, Some(new), "R864");
     }
+}
+
+/// Another actor does something between two looks of an update that is about to go back. The stand-in runs the new
+/// version, and says at first that it is ending.
+#[test]
+fn an_update_looks_again_before_it_goes_back() {
+    let stays = |does: fn(&Path), last: &str| {
+        let (site, home, [failed]) = installed_with_services(["a.dna"]);
+        let other = home.unserved("other.dna");
+        list(&home, &other);
+        let service = StandIn::new(&home, "z.dna");
+        tell_version(&service.store, &later(1));
+        home.offer_that(&site, FAILS);
+        let update = home.update_command(&site).spawn().unwrap();
+        assert_eq!(service.answer("200 OK"), "/open");
+        assert_eq!(service.answer("503 Service Unavailable"), "/open");
+        service.answer_after(last, || does(&other));
+        let output = update.wait_with_output().unwrap();
+        let why = trouble(&output);
+        assert_eq!(why["cause"], "not-restarted", "R864, R865: {why}");
+        assert!(
+            why["message"].as_str().unwrap().contains(failed.to_str().unwrap()),
+            "R865"
+        );
+        assert_eq!(home.runs(), Some(later(1)), "R864, R865");
+    };
+    thread::scope(|scope| {
+        // A service of the new version answers after all.
+        scope.spawn(|| stays(|_| (), "200 OK"));
+        // A store is given a newer form after all.
+        scope.spawn(|| stays(raise, "503 Service Unavailable"));
+    });
 }
 
 #[test]
@@ -1935,6 +2019,8 @@ impl Home {
 /// Gives a store a later form than this DNA knows.
 fn raise(store: &Path) {
     let file = rusqlite::Connection::open(store).unwrap();
+    // Its service can take a moment to be gone.
+    file.busy_timeout(Duration::from_secs(5)).unwrap();
     file.execute_batch("pragma journal_mode = delete; pragma user_version = 99")
         .unwrap();
 }
@@ -1979,6 +2065,16 @@ fn an_update_stays_when_a_store_was_given_a_newer_form() {
     let other = home.unserved("other.dna");
     list(&home, &other);
     home.offer_that(&site, &home.raises(&format!("'{}'", other.display())));
+    assert_eq!(trouble(&home.update(&site))["cause"], "not-restarted", "R864, R865");
+    assert_eq!(home.runs(), Some(later(1)), "R864");
+
+    // Nobody could read its form before, so it is not known to have had it.
+    let (site, home, [_a]) = installed_with_services(["a.dna"]);
+    let other = home.unserved("other.dna");
+    list(&home, &other);
+    let raises = home.raises(&format!("'{}'", other.display()));
+    home.offer_that(&site, &format!("chmod 600 '{}'\n{raises}", other.display()));
+    fs::set_permissions(&other, fs::Permissions::from_mode(0o000)).unwrap();
     assert_eq!(trouble(&home.update(&site))["cause"], "not-restarted", "R864, R865");
     assert_eq!(home.runs(), Some(later(1)), "R864");
 
@@ -2112,6 +2208,18 @@ fn a_store_that_was_removed_is_not_made_again() {
     assert!(!gone.exists(), "R857");
     assert_eq!(told(&output)["restarted"], paths(&[]), "R857");
 
+    // It is removed while the update waits for a copy, and then its service is not asked to end any more.
+    let (site, home, []) = installed_with_services([]);
+    let service = StandIn::new(&home, "a.dna");
+    site.offer(&later(1), &program(&later(1)));
+    let update = home.update_command(&site).spawn().unwrap();
+    service.answer("200 OK");
+    service.answer_after("409 Conflict", || fs::remove_file(&service.store).unwrap());
+    let output = update.wait_with_output().unwrap();
+    assert!(output.status.success(), "R857: {output:?}");
+    assert!(service.listener.accept().is_err(), "R857: it is left to end by itself");
+    assert!(!service.store.exists(), "R857");
+
     // It is removed before DNA goes back.
     let (site, home, [gone, other]) = installed_with_services(["gone.dna", "other.dna"]);
     home.offer_that(&site, &format!("case $2 in *gone*) rm -f \"$2\" ;; esac\n{FAILS}"));
@@ -2137,4 +2245,225 @@ fn macos_starts_dna_without_a_question() {
     site.offer(&later(1), &program(&later(1)));
     home.updated(&site);
     starts(&later(1));
+}
+
+/// Stores of a person in the folder that DNA has for its versions too, where their usual store is.
+#[test]
+fn no_store_is_removed() {
+    let names = [
+        "incoming.dna",
+        "incoming-mail.dna",
+        "incoming",
+        "incoming.x/deep.dna",
+        "versions.dna",
+        "versions/incoming.dna",
+        "versions/.incoming.7/mine.dna",
+        "versions/0.0.1/dna",
+    ];
+    let ways: [Doing; 3] = [
+        ("a newer version", |home| {
+            let site = Site::with(&later(1));
+            home.updated(&site);
+        }),
+        ("no newer version", |home| {
+            let site = Site::with(THIS);
+            home.updated(&site);
+        }),
+        ("a broken one is put right", |home| {
+            let site = Site::with(&later(1));
+            fs::remove_file(home.version(THIS)).unwrap();
+            assert!(home.install(&site).status.success());
+        }),
+    ];
+    thread::scope(|scope| {
+        for (how, does) in ways {
+            for is_served in [true, false] {
+                scope.spawn(move || {
+                    let home = Home::with(&Site::with(THIS));
+                    let stores = names.map(|name| home.at(".local/share/dna").join(name));
+                    let kept = stores.map(|store| {
+                        fs::create_dir_all(store.parent().unwrap()).unwrap();
+                        let me = home.ask(&store, &["set-up", "chat", "--by", "me"]).unwrap()["by"].clone();
+                        home.ask(&store, &["add", "kept", "--by", me.as_str().unwrap()])
+                            .unwrap();
+                        if !is_served {
+                            home.ask(&store, &["service", "stop"]).unwrap();
+                        }
+                        store
+                    });
+                    does(&home);
+                    for store in kept {
+                        assert!(store.exists(), "R879: {how}: {}", store.display());
+                        let held = home.ask(&store, &["changes"]).unwrap().to_string();
+                        assert!(held.contains("\"kept\""), "R879: {how}: {}", store.display());
+                    }
+                });
+            }
+        }
+    });
+}
+
+/// With `sudo` and the HOME of the person, everything would belong to root.
+#[test]
+fn an_install_into_the_home_of_somebody_else_is_refused() {
+    let (site, home) = (Site::with(&later(1)), Home::new());
+    let own = fs::metadata(home.at("")).unwrap().uid();
+    // As root, there is no such folder to try it with.
+    if fs::metadata("/").unwrap().uid() == own {
+        return;
+    }
+    let output = home.install_command(&site).env("HOME", "/").output().unwrap();
+    assert!(!output.status.success(), "R878: {output:?}");
+    assert!(said(&output).contains("without sudo"), "R878: {output:?}");
+    assert_eq!(site.asked(), ["/install.sh"], "R878: nothing was got");
+}
+
+/// Only root could make such a home, so what says whose it is has a stand-in here.
+#[test]
+fn an_update_in_the_home_of_somebody_else_is_refused() {
+    let (site, home, [a]) = installed_with_services(["a.dna"]);
+    site.offer(&later(1), &program(&later(1)));
+    home.replace("sh", "case $2 in *-O*) exit 1 ;; esac\nexec \"$real\" \"$@\"");
+    let (before, service) = (home.seen(), process(&a));
+    let output = home.update(&site);
+    let why = trouble(&output);
+    assert_eq!(why["cause"], "not-your-home", "R878: {why}");
+    assert!(why["message"].as_str().unwrap().contains("without sudo"), "R878: {why}");
+    assert_eq!((home.seen(), process(&a)), (before, service), "R878");
+    assert!(site.asked().is_empty(), "R878: nothing was got");
+}
+
+/// The home folder can have a second name, through a link.
+#[test]
+fn an_install_is_known_whatever_the_name_of_the_home() {
+    let site = Site::with(THIS);
+    for is_link_first in [true, false] {
+        let home = Home::new();
+        symlink(home.at(""), home.at("stores/home")).unwrap();
+        let install = |by_link: bool| {
+            let name = home.at(if by_link { "stores/home" } else { "" });
+            let output = home.install_command(&site).env("HOME", name).output().unwrap();
+            assert!(output.status.success(), "R843, R844: {output:?}");
+            said(&output)
+        };
+        install(is_link_first);
+        assert!(install(!is_link_first).contains("is installed already"), "R843");
+        fs::remove_file(home.version(THIS)).unwrap();
+        install(!is_link_first);
+        assert_eq!(home.runs(), Some(THIS.into()), "R844");
+        fs::remove_dir_all(home.at(".local/share/dna/versions")).unwrap();
+        install(is_link_first);
+        assert_eq!(home.runs(), Some(THIS.into()), "R844");
+        let mut update = home.update_command(&site);
+        let output = update.env("HOME", home.at("stores/home")).output().unwrap();
+        assert!(output.status.success(), "R856: {output:?}");
+    }
+}
+
+#[test]
+fn a_list_of_checksums_needs_no_last_line_end() {
+    let site = Site::with(THIS);
+    let cut = |version: &str| {
+        let place = address(version, "SHA256SUMS");
+        site.change(|offered| {
+            let Some(Gives::Text(sums)) = offered.files.get_mut(&place) else {
+                panic!()
+            };
+            sums.truncate(sums.trim_end().len());
+        });
+    };
+    cut(THIS);
+    let home = Home::with(&site);
+    site.offer(&later(1), &program(&later(1)));
+    cut(&later(1));
+    home.updated(&site);
+}
+
+/// The new version is the current one then, so its services are restarted.
+#[test]
+fn an_update_goes_on_when_the_folder_of_the_link_cannot_be_synced() {
+    let (site, home, [a]) = installed_with_services(["a.dna"]);
+    site.offer(&later(1), &program(&later(1)));
+    // A name in it can be changed, and nobody can open the folder itself.
+    fs::set_permissions(home.at(".local/bin"), fs::Permissions::from_mode(0o333)).unwrap();
+    let output = home.update(&site);
+    fs::set_permissions(home.at(".local/bin"), fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(output.status.success(), "R851: {output:?}");
+    assert_eq!((home.runs(), served_by(&a)), (Some(later(1)), later(1)), "R851");
+}
+
+/// A person who reads the first line only, such as with `head`, does not stop the work.
+#[test]
+fn an_update_goes_on_when_nobody_reads_what_it_says() {
+    let (site, home, [a]) = installed_with_services(["a.dna"]);
+    site.offer(&later(1), &program(&later(1)));
+    let mut update = home.update_command(&site).spawn().unwrap();
+    let mut first = String::new();
+    BufReader::new(update.stderr.take().unwrap())
+        .read_line(&mut first)
+        .unwrap();
+    let output = update.wait_with_output().unwrap();
+    assert!(output.status.success(), "R851: {output:?}");
+    assert_eq!((home.runs(), served_by(&a)), (Some(later(1)), later(1)), "R851");
+
+    let service = StandIn::new(&home, "b.dna");
+    let store = service.store.clone();
+    let mut restart = home.command(home.link(), &site);
+    let mut restart = restart
+        .arg("--store")
+        .arg(&store)
+        .args(["service", "restart"])
+        .spawn()
+        .unwrap();
+    drop(restart.stderr.take());
+    service.answer("409 Conflict");
+    service.answer("200 OK");
+    service.end();
+    let output = restart.wait_with_output().unwrap();
+    assert!(output.status.success(), "reach#R563: {output:?}");
+    assert_eq!(served_by(&store), later(1));
+}
+
+/// The 20 seconds for a service to end begin when its copy ended.
+#[test]
+fn an_update_waits_for_a_long_copy() {
+    let (site, home, []) = installed_with_services([]);
+    let service = StandIn::new(&home, "a.dna");
+    let store = service.store.clone();
+    let update = home.update_command(&site).spawn().unwrap();
+    assert_eq!(service.answer("200 OK"), "/open");
+    let since = Instant::now();
+    while since.elapsed() < Duration::from_secs(22) {
+        assert_eq!(service.answer("409 Conflict"), "/leave?after_copies=true", "R862, R866");
+    }
+    service.answer("200 OK");
+    // And it takes a while to end.
+    thread::sleep(Duration::from_secs(1));
+    service.end();
+    let output = update.wait_with_output().unwrap();
+    assert!(output.status.success(), "R862, R866: {output:?}");
+    assert_eq!(told(&output)["restarted"], paths(&[&store]), "R862, R866");
+}
+
+/// So that an update sees every store that may get a newer form, also when its service fails on it or is killed.
+#[test]
+fn a_service_is_listed_before_it_opens_its_store() {
+    let (_site, home, []) = installed_with_services([]);
+    let store = home.unserved("a.dna");
+    let listed = || fs::read_dir(home.at(".local/share/dna/services")).unwrap().count();
+    assert_eq!(listed(), 0);
+    // It cannot open the store for as long as this holds it.
+    let held = rusqlite::Connection::open(&store).unwrap();
+    held.execute_batch("begin immediate").unwrap();
+    let mut service = Command::new(home.link());
+    service.env("HOME", home.at("")).arg("--store").arg(&store).arg("serve");
+    let mut service = service.stderr(Stdio::null()).spawn().unwrap();
+    let end = Instant::now() + Duration::from_secs(4);
+    while listed() == 0 && Instant::now() < end {
+        thread::sleep(Duration::from_millis(5));
+    }
+    let (is_listed, is_open) = (listed() == 1, beside(&store, ".door").exists());
+    service.kill().unwrap();
+    service.wait().unwrap();
+    assert!(is_listed && !is_open, "R864");
 }

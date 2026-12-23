@@ -142,6 +142,8 @@ When you want to, such as after you built a newer DNA, you can control it:
 
 A stop and a restart wait for a [copy](/dna/using/copies/) that is being made. With `--now` they do not. That copy ends unfinished, and `copies_ended` names it.
 
+When the file of the store is gone, a restart is refused with `store-gone`, and the service goes on. A new one would begin an empty store.
+
 ## Update DNA
 
 `dna update` gets the newest version, checks it, and makes it the one on your machine. Then it restarts each of your services that runs an older version, whatever store it serves. Your datums stay as they are. DNA looks for a newer version only when you run this.

@@ -39,12 +39,20 @@ checksum() {
 	if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi
 }
 
+# Where a folder really is, also when its name goes through a link.
+resolved() (
+	CDPATH= cd "$1" 2>/dev/null && pwd -P
+)
+
 # Everything is in functions, and the last line calls this one. So a script that was cut short does nothing.
 main() {
 	set -eu
 	# Another address is for tests, or for a copy of the releases.
 	releases=${DNA_RELEASES:-https://github.com/cyberuni/dna/releases}
 	[ -n "${HOME:-}" ] || fail 'HOME is not set, so it is not known where to install DNA.'
+	# With sudo and the HOME of the person, all of it would belong to root, and neither DNA nor an update would work.
+	[ -O "$HOME" ] || fail "The home folder $HOME does not belong to the user who runs this. Nothing was changed." \
+		'Run it without sudo, as the person who is to use DNA.'
 	folder=${HOME%/}/.local/share/dna
 	place=${HOME%/}/.local/bin/dna
 
@@ -70,11 +78,11 @@ main() {
 		'It runs on Linux, also under WSL2, and on macOS 15 or later, on an x64 or an arm64 processor. Nothing was changed.'
 
 	if [ -e "$place" ] || [ -L "$place" ]; then
-		case $(readlink "$place" || true) in
-		"$folder"/versions/*) ;;
-		*) fail "Another dna is at $place, and this command did not put it there. Nothing was changed." \
-			'Move that one away first, or go on using it.' ;;
-		esac
+		leads_to=$(readlink "$place" || true)
+		owner=${leads_to%/versions/*}
+		[ "$owner" != "$leads_to" ] && { [ "$owner" = "$folder" ] || [ "$(resolved "$owner")" = "$(resolved "$folder" || echo none)" ]; } ||
+			fail "Another dna is at $place, and this command did not put it there. Nothing was changed." \
+				'Move that one away first, or go on using it.'
 	fi
 	command -v curl >/dev/null || fail 'This needs curl, which is not on this machine. Nothing was installed.'
 	command -v sha256sum >/dev/null || command -v shasum >/dev/null ||
@@ -99,15 +107,16 @@ main() {
 	esac
 
 	say "Getting DNA $version."
-	new=$(mktemp -d "$folder/incoming.XXXXXX") || fail "DNA cannot be written into $folder. Nothing was installed."
-	trap 'rm -rf "$new"' EXIT
+	# Only DNA uses the folder of the versions. A person may have a store beside it.
+	mkdir -p "$folder/versions" && new=$(mktemp -d "$folder/versions/.incoming.XXXXXX") || fail "DNA cannot be written into $folder. Nothing was installed."
+	trap 'rm -f "$new/SHA256SUMS" "$new/dna-$system"; rmdir "$new" 2>/dev/null || true' EXIT
 	trap 'exit 1' HUP INT TERM
 	for file in SHA256SUMS "dna-$system"; do
 		get --output "$new/$file" "$releases/download/v$version/$file" ||
 			fail "DNA $version cannot be got whole. Nothing was installed."
 	done
 	published=
-	while read -r sum name; do
+	while read -r sum name || [ -n "$sum" ]; do
 		if [ "${name#\*}" = "dna-$system" ]; then published=$sum; fi
 	done <"$new/SHA256SUMS"
 	found=$(checksum <"$new/dna-$system") || fail 'DNA cannot be checked. Nothing was installed.'

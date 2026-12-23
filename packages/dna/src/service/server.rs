@@ -275,6 +275,10 @@ async fn open(State(service): State<Service>, headers: HeaderMap) -> Response {
     let Some(_taken) = service.life.take() else {
         return leaving();
     };
+    // The dashboard could show nothing. To ask whether a service answers, this answer is as good as any (R572).
+    if service.file.is_still_there().is_none() {
+        return refuse(StatusCode::UNPROCESSABLE_ENTITY, &service.file.gone());
+    }
     match service.visits.ticket() {
         Ok(ticket) => {
             Json(json!({ "address": format!("http://127.0.0.1:{}/open/{ticket}", service.port) })).into_response()

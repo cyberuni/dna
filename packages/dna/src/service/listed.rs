@@ -52,6 +52,13 @@ fn running_in(folder: &Path) -> Vec<PathBuf> {
     stores
 }
 
+/// The stores in the list whose form was read, and is above this one.
+pub fn known_above(form: i64) -> Vec<PathBuf> {
+    let mut stores = folder().map(|folder| named_in(&folder)).unwrap_or_default();
+    stores.retain(|store| matches!(form_of(store), Ok(Some(found)) if found > form));
+    stores
+}
+
 /// Those of these stores whose form is above this one, and those in the list, also when a service failed on it or was
 /// killed. One whose form cannot be learned counts too, because nobody knows that it has none.
 pub fn above(form: i64, stores: &[PathBuf]) -> Vec<PathBuf> {

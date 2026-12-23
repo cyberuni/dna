@@ -1169,6 +1169,8 @@ impl StandIn {
         // No process can have this number.
         let door = json!({ "port": port, "key": "k", "process": 999_999_999, "version": "0.0.0", "speaks": speaks });
         fs::write(folder.path().join("a.dna.door"), door.to_string()).unwrap();
+        // A service whose store has no file is not replaced (R571, R572).
+        fs::write(folder.path().join("a.dna"), "").unwrap();
         StandIn { folder, listener }
     }
 
@@ -2271,6 +2273,62 @@ fn is_running(process: &Value) -> bool {
         .status()
         .unwrap()
         .success()
+}
+
+/// The service is then the last that holds the datums, and a new one would make an empty store.
+#[test]
+fn a_service_whose_store_is_gone_is_not_replaced() {
+    let place = Place::new();
+    place.me();
+    let service = place.door()["process"].clone();
+    fs::remove_file(place.store()).unwrap();
+    for typed in [&["service", "restart"][..], &["service", "restart", "--now"]] {
+        assert_eq!(cause(place.dna(typed)), "store-gone", "R571: {typed:?}");
+        assert!(!place.store().exists(), "R571: {typed:?}");
+        assert!(is_running(&service), "R571: {typed:?}");
+        assert_eq!(place.door()["process"], service, "R571: {typed:?}");
+    }
+    // An ordinary request is refused too, also when the service is too old for the program.
+    for speaks in [1, 0] {
+        place.tell("speaks", &json!(speaks));
+        for typed in [
+            &["about"][..],
+            &["add", "x", "--by", "1000"],
+            &["open", "--no-browser"],
+            &["door"],
+        ] {
+            assert_eq!(cause(place.dna(typed)), "store-gone", "R572: {typed:?}");
+            assert!(!place.store().exists() && is_running(&service), "R572: {typed:?}");
+        }
+    }
+    // Whatever else would refuse a restart.
+    place.tell("form", &json!(99));
+    assert_eq!(cause(place.dna(&["service", "restart"])), "store-gone", "R571");
+    assert!(!place.store().exists() && is_running(&service), "R571");
+}
+
+/// The file goes while the person waits for a copy, or after the service agreed to end.
+#[test]
+fn a_restart_makes_no_store_when_the_file_goes_meanwhile() {
+    for (status, goes_on) in [("409 Conflict", true), ("200 OK", false)] {
+        let service = StandIn::new(1);
+        let store = service.folder.path().join("a.dna");
+        let lock = fs::File::create(service.folder.path().join("a.dna.lock")).unwrap();
+        lock.try_lock().unwrap();
+        let restart = service.command(&["service", "restart"]).spawn().unwrap();
+        let mut line = service.take();
+        fs::remove_file(&store).unwrap();
+        write!(line, "HTTP/1.1 {status}\r\nContent-Length: 2\r\n\r\n{{}}").unwrap();
+        if !goes_on {
+            fs::remove_file(service.folder.path().join("a.dna.door")).unwrap();
+            drop(lock);
+        }
+        let output = restart.wait_with_output().unwrap();
+        let why = String::from_utf8(output.stderr).unwrap();
+        assert!(why.contains("store-gone"), "R571: {status}: {why}");
+        assert!(!store.exists(), "R571: {status}");
+        assert!(!service.was_asked_again(), "R571: {status}: it goes on");
+    }
 }
 
 #[test]

@@ -432,8 +432,8 @@ pub fn run() -> ExitCode {
         Err(refused) => {
             match typed.what {
                 // A person reads it, in the middle of what the install command says.
-                What::InstallThis { .. } => eprintln!("{}", refused["message"].as_str().unwrap_or_default()),
-                _ => eprintln!("{refused}"),
+                What::InstallThis { .. } => note(refused["message"].as_str().unwrap_or_default()),
+                _ => note(&refused.to_string()),
             }
             ExitCode::FAILURE
         }
@@ -453,7 +453,7 @@ fn act(typed: &Typed) -> Result<(), Value> {
             return Ok(());
         }
         What::Update => {
-            let done = install::update(|note| eprintln!("{note}"))?;
+            let done = install::update(note)?;
             say(&serde_json::to_string_pretty(&done.told).unwrap_or_default());
             return done.trouble.map_or(Ok(()), Err);
         }
@@ -624,10 +624,10 @@ fn act(typed: &Typed) -> Result<(), Value> {
 
 fn control(client: &Client, store: &Path, what: &Control) -> Result<(), Value> {
     let waits = || {
-        eprintln!(
+        note(&format!(
             "The service of the store at {} is making a copy. DNA waits until it ended. --now ends it instead.",
             store.display()
-        );
+        ));
     };
     let told = match what {
         Control::Status => client.state(),
@@ -636,7 +636,7 @@ fn control(client: &Client, store: &Path, what: &Control) -> Result<(), Value> {
         Control::Restart { now } => client.restart(*now, waits),
     }?;
     if told["erasing"] == true {
-        eprintln!("An erasure is not finished. It goes on when a service runs again.");
+        note("An erasure is not finished. It goes on when a service runs again.");
     }
     say(&serde_json::to_string_pretty(&told).unwrap_or_default());
     Ok(())
@@ -646,6 +646,11 @@ fn control(client: &Client, store: &Path, what: &Control) -> Result<(), Value> {
 fn say(line: &str) -> bool {
     let mut out = std::io::stdout().lock();
     writeln!(out, "{line}").and_then(|()| out.flush()).is_ok()
+}
+
+/// Tells a person something beside the answer. What DNA does goes on when nobody reads it any more, such as after `head`.
+fn note(line: &str) {
+    let _ = writeln!(std::io::stderr(), "{line}");
 }
 
 /// Opens the dashboard, at a view when its address is given. Only the part after `#` names the view.
@@ -665,9 +670,9 @@ fn open(client: &Client, view: Option<&str>, no_browser: bool) -> Result<(), Val
         return Ok(());
     }
     if !no_browser {
-        eprintln!("No browser could be started here.");
+        note("No browser could be started here.");
     }
-    eprintln!("This address opens the dashboard once, within 5 minutes:");
+    note("This address opens the dashboard once, within 5 minutes:");
     say(&address);
     Ok(())
 }

@@ -6,16 +6,20 @@ mod update;
 
 pub use update::update;
 
+use releases::PROGRAMS;
+
 use crate::service::{self, own_folder, refused, Program, Refused, SOON};
 use std::{
     fs::{self, File, OpenOptions, TryLockError},
-    io::{Error, ErrorKind},
+    io::{Error, ErrorKind, Read},
     path::{Path, PathBuf},
+    process::Command,
     time::Instant,
 };
 
-/// What begins the names of the folders in which a version is made ready. The install script uses them too.
-const INCOMING: &str = "incoming";
+/// What begins the names of the folders in which a version is made ready. The install script uses them too. They are
+/// among the versions, because a person may keep stores beside that folder.
+const INCOMING: &str = ".incoming.";
 /// The one that holds it is the only install or update that runs. The system takes it back from one that was killed.
 const LOCK: &str = "install.lock";
 
@@ -35,6 +39,27 @@ fn at(place: &Path) -> impl Fn(Error) -> Refused + '_ {
     failed(place.display())
 }
 
+/// Whether a file is that of a version in this folder, which may be named through a link, and may be gone. What is made
+/// ready there is no version yet.
+fn is_among(file: &Path, versions: &Path) -> bool {
+    let same = |one: &Path, other: &Path| {
+        one == other || matches!((one.canonicalize(), other.canonicalize()), (Ok(one), Ok(other)) if one == other)
+    };
+    let Some((folder, version)) = file
+        .parent()
+        .and_then(|version| Some((version.parent()?, version.file_name()?)))
+    else {
+        return false;
+    };
+    let is_there = same(folder, versions)
+        || (folder.file_name() == versions.file_name()
+            && folder
+                .parent()
+                .zip(versions.parent())
+                .is_some_and(|(one, other)| same(one, other)));
+    is_there && !version.to_string_lossy().starts_with('.')
+}
+
 /// Has the names in a folder reach the disk, so that a crash of the machine does not undo a move.
 fn keep(folder: &Path) -> Result<(), Refused> {
     let kept = File::open(folder).and_then(|folder| folder.sync_all());
@@ -46,14 +71,51 @@ fn keep(folder: &Path) -> Result<(), Refused> {
     }
 }
 
-fn remove(place: &Path) {
-    let _ = fs::remove_dir_all(place).or_else(|_| fs::remove_file(place));
+/// Whether a file is a store. SQLite begins each of its files with these words, and no program begins so.
+fn is_store(file: &Path) -> bool {
+    let mut begin = [0; 15];
+    let read = File::open(file).and_then(|mut file| file.read_exact(&mut begin));
+    read.is_ok() && &begin == b"SQLite format 3"
+}
+
+/// Removes a version, or what was made ready for one. What an install or an update did not put into the folder stays, and
+/// so does the folder then (R879).
+fn remove_version(folder: &Path) {
+    let names = fs::read_dir(folder).into_iter().flatten().flatten();
+    let is_ours = |name: &str| ["dna", "SHA256SUMS"].contains(&name) || PROGRAMS.contains(&name);
+    for file in names.filter(|entry| entry.file_name().to_str().is_some_and(is_ours)) {
+        if !is_store(&file.path()) {
+            let _ = fs::remove_file(file.path());
+        }
+    }
+    let _ = fs::remove_dir(folder);
+}
+
+/// Whether the home folder belongs to who runs this. With `sudo`, it may not, and then what is put there would belong to
+/// root (R878). The install script asks the same way.
+fn is_own(home: &Path) -> Result<bool, Refused> {
+    if !cfg!(unix) {
+        return Ok(true);
+    }
+    let mut asked = Command::new("sh");
+    let asked = asked.args(["-c", "[ -O \"$1\" ]", "sh"]).arg(home).status();
+    asked
+        .map(|status| status.success())
+        .map_err(failed("it is not known whose home folder this is"))
 }
 
 impl Home {
     fn of_user() -> Result<Self, Refused> {
         let homes = own_folder().zip(std::env::home_dir());
         let (folder, home) = homes.ok_or_else(|| refused("trouble", "it is not known where your home folder is"))?;
+        if !is_own(&home)? {
+            let message = format!(
+                "the home folder {} does not belong to the user who runs this. Run it without sudo, as the person who \
+                 uses DNA. Nothing was changed",
+                home.display()
+            );
+            return Err(refused("not-your-home", message));
+        }
         Ok(Home {
             folder,
             link: home.join(".local/bin/dna"),
@@ -89,11 +151,9 @@ impl Home {
         if !is_there {
             return Ok(None);
         }
-        let leads_to = fs::read_link(&self.link).ok().filter(|file| {
-            let is_in = |file: &Path, versions: &Path| file.starts_with(versions);
-            let full = file.canonicalize().ok().zip(self.versions().canonicalize().ok());
-            is_in(file, &self.versions()) || full.is_some_and(|(file, versions)| is_in(&file, &versions))
-        });
+        let leads_to = fs::read_link(&self.link)
+            .ok()
+            .filter(|file| is_among(file, &self.versions()));
         leads_to.map(Some).ok_or_else(|| {
             let message = format!(
                 "the install command did not put the dna at {} there, so it is left as it is",
@@ -105,10 +165,16 @@ impl Home {
 
     /// A new folder in which a version is made ready. What an earlier one left is not used.
     fn incoming(&self) -> Result<PathBuf, Refused> {
-        let folder = self.folder.join(INCOMING);
-        remove(&folder);
-        fs::create_dir_all(&folder).map_err(at(&folder))?;
-        Ok(folder)
+        let versions = self.versions();
+        fs::create_dir_all(&versions).map_err(at(&versions))?;
+        let mut number = std::process::id();
+        loop {
+            let folder = versions.join(format!("{INCOMING}{number}"));
+            match fs::create_dir(&folder) {
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => number += 1,
+                made => return made.map(|()| folder.clone()).map_err(at(&folder)),
+            }
+        }
     }
 
     /// Takes a program that is whole and runs here among the versions. It is not the current one yet.
@@ -116,6 +182,13 @@ impl Home {
         let folder = self.versions().join(version);
         fs::create_dir_all(&folder).map_err(at(&folder))?;
         let place = folder.join("dna");
+        if is_store(&place) {
+            let message = format!(
+                "a store is at {}, where this version belongs. Move it away first",
+                place.display()
+            );
+            return Err(refused("trouble", message));
+        }
         let moved = File::open(program)
             .and_then(|file| file.sync_all())
             .and_then(|()| fs::rename(program, &place));
@@ -133,42 +206,59 @@ impl Home {
     fn lead_to(&self, version: &Path) -> Result<(), Refused> {
         let (new, folder) = (self.new_link(), self.link.parent().unwrap_or(&self.link));
         fs::create_dir_all(folder).map_err(at(folder))?;
-        remove(&new);
+        self.remove_new_link();
         link(version, &new).map_err(at(&new))?;
         // Something else may have been put there since it was looked at.
         self.current()?;
         fs::rename(&new, &self.link).map_err(at(&self.link))?;
-        keep(folder)
+        // From here on it is the current one, whatever the file system says of the folder. When a crash of the machine
+        // undoes that, the one before is there.
+        let _ = keep(folder);
+        Ok(())
+    }
+
+    /// Only a link is what an earlier one left.
+    fn remove_new_link(&self) {
+        if fs::read_link(self.new_link()).is_ok() {
+            let _ = fs::remove_file(self.new_link());
+        }
     }
 
     /// Removes what installs and updates that were cut short left, and every version but the current one and the one
     /// before it. An update installs newer versions only, so the one before is the newest of the older ones, and a newer
     /// one never became the current one, or DNA went back from it.
     fn clear(&self, current: &str) {
-        remove(&self.new_link());
-        let names = |folder: &Path| -> Vec<String> {
-            let all = fs::read_dir(folder).into_iter().flatten().flatten();
-            all.filter_map(|entry| entry.file_name().into_string().ok()).collect()
-        };
-        for name in names(&self.folder).iter().filter(|name| name.starts_with(INCOMING)) {
-            remove(&self.folder.join(name));
+        self.remove_new_link();
+        let all = fs::read_dir(self.versions()).into_iter().flatten().flatten();
+        let folders = all.filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()));
+        let (incoming, names): (Vec<_>, Vec<_>) = folders
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .partition(|name| name.starts_with(INCOMING));
+        for name in incoming {
+            remove_version(&self.versions().join(name));
         }
         let as_program = |version: &str| Program {
             version: version.into(),
             ..Program::default()
         };
         let (current, none) = (as_program(current), Program::default());
-        let mut versions: Vec<_> = names(&self.versions())
+        let mut versions: Vec<_> = names
             .iter()
             .map(|name| as_program(name))
             // What is no version is not from DNA.
             .filter(|version| version.is_newer_than(&none))
             .collect();
         versions.retain(|version| version.is_newer_than(&current) || current.is_newer_than(version));
-        let older = versions.iter().filter(|version| current.is_newer_than(version));
+        let has_program = |version: &Program| {
+            let program = self.versions().join(&version.version).join("dna");
+            program.exists() && !is_store(&program)
+        };
+        let older = versions
+            .iter()
+            .filter(|version| current.is_newer_than(version) && has_program(version));
         let before = older.reduce(|one, other| if other.is_newer_than(one) { other } else { one });
         for version in versions.iter().filter(|version| Some(*version) != before) {
-            remove(&self.versions().join(&version.version));
+            remove_version(&self.versions().join(&version.version));
         }
     }
 }
@@ -295,8 +385,9 @@ mod tests {
         for version in ["0.2.0", "0.9.0", "0.10.0", "0.11.0", "0.12.0", "notes"] {
             add(&home, version);
         }
-        for left in ["incoming", "incoming.x1"] {
-            fs::create_dir_all(home.folder.join(left)).unwrap();
+        for left in [".incoming.7", ".incoming.x1"] {
+            fs::create_dir_all(home.versions().join(left)).unwrap();
+            fs::write(home.versions().join(left).join("dna"), "half").unwrap();
         }
         home.lead_to(&home.versions().join("0.11.0/dna")).unwrap();
         home.clear("0.11.0");
@@ -304,6 +395,64 @@ mod tests {
         assert_eq!(fs::read_dir(&home.folder).unwrap().count(), 1, "R853");
         home.clear("0.11.0");
         assert_eq!(versions(&home), ["0.10.0", "0.11.0", "notes"], "R861");
+    }
+
+    #[test]
+    fn what_a_person_put_among_the_versions_stays() {
+        let (_place, home) = home();
+        for version in ["0.1.0", "0.2.0", "0.3.0"] {
+            add(&home, version);
+        }
+        // Some are named as a program is, and a store can be told from it.
+        let names = [
+            "0.1.0/mine.dna",
+            "0.2.5.dna",
+            "0.2.9/dna",
+            "0.4.0/dna",
+            ".incoming.7/mine.dna",
+            ".incoming.8/dna",
+        ];
+        let theirs = names.map(|name| home.versions().join(name));
+        let beside = [home.folder.join("incoming.dna"), home.new_link()];
+        fs::create_dir_all(home.link.parent().unwrap()).unwrap();
+        for file in theirs.iter().chain(&beside) {
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, "SQLite format 3\0 mine").unwrap();
+        }
+        let ready = home.incoming().unwrap().join("dna");
+        fs::write(&ready, "new").unwrap();
+        assert!(home.add(&ready, "0.4.0").is_err(), "R879: it is not overwritten");
+        assert!(home.lead_to(&home.versions().join("0.3.0/dna")).is_err(), "R879");
+        home.clear("0.3.0");
+        for file in theirs.iter().chain(&beside) {
+            let held = fs::read_to_string(file).unwrap_or_default();
+            assert!(held.ends_with("mine"), "R879: {}", file.display());
+        }
+        assert!(!ready.exists(), "R853");
+        assert!(!home.versions().join("0.1.0/dna").exists(), "R861");
+        assert!(home.versions().join("0.2.0/dna").exists(), "R861: the one before");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_home_of_somebody_else_is_told_from_the_own_one() {
+        use std::os::unix::fs::MetadataExt;
+        let (place, _home) = home();
+        assert!(is_own(place.path()).unwrap(), "R878");
+        let owner = |folder: &Path| fs::metadata(folder).unwrap().uid();
+        let root = Path::new("/");
+        assert_eq!(is_own(root).unwrap(), owner(root) == owner(place.path()), "R878");
+    }
+
+    #[test]
+    fn what_is_made_ready_is_no_version() {
+        let (_place, home) = home();
+        add(&home, "0.1.0");
+        let ready = home.incoming().unwrap().join("dna");
+        fs::write(&ready, "").unwrap();
+        fs::create_dir_all(home.link.parent().unwrap()).unwrap();
+        link(&ready, &home.link).unwrap();
+        assert_eq!(home.current().unwrap_err()["cause"], "not-installed", "R853");
     }
 
     #[test]

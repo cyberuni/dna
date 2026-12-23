@@ -12,6 +12,9 @@ use std::{
 
 const KNOWN: &str = "https://github.com/cyberuni/dna/releases";
 
+/// The programs of a release, one for each supported system.
+pub const PROGRAMS: [&str; 4] = ["dna-linux-x64", "dna-linux-arm64", "dna-macos-arm64", "dna-macos-x64"];
+
 pub struct Releases {
     address: String,
 }

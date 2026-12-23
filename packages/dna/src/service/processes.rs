@@ -22,14 +22,35 @@ pub fn files_by_lsof(process: u32) -> Option<Vec<PathBuf>> {
     Some(files.map(PathBuf::from).collect())
 }
 
-/// The processes that serve a store or are about to: each was started as DNA starts a service, or by hand and has the
-/// lock open.
-pub fn serving(store: &Path, lock: &Path) -> Vec<u32> {
+/// The file of the program that a process runs, and not of a shell or another program around it.
+pub fn runs(process: u32) -> Option<PathBuf> {
+    if !cfg!(target_os = "linux") {
+        return runs_by_lsof(process);
+    }
+    fs::read_link(format!("/proc/{process}/exe")).ok()
+}
+
+/// The way of macOS. It is public so that a test tries it on Linux too.
+pub fn runs_by_lsof(process: u32) -> Option<PathBuf> {
+    let process = process.to_string();
+    let told = said(
+        "lsof",
+        &["-w", "-n", "-P", "-a", "-d", "txt", "-F", "n", "-p", &process],
+    )?;
+    // The libraries come after it.
+    told.lines().find_map(|line| line.strip_prefix('n')).map(PathBuf::from)
+}
+
+/// The processes that run this program and serve a store or are about to: each was started as DNA starts a service, or
+/// by hand and has the lock open.
+pub fn serving(store: &Path, lock: &Path, program: &Path) -> Vec<u32> {
+    let program = program.canonicalize().unwrap_or_else(|_| program.into());
     let started = format!(" --store {} serve", store.display());
     let serves = |(process, typed): &(u32, String)| {
         let is_by_hand = || typed.split(' ').any(|word| word == "serve");
         let has_lock = || files_of(*process).is_some_and(|files| files.iter().any(|file| file == lock));
-        *process != std::process::id() && (typed.ends_with(&started) || (is_by_hand() && has_lock()))
+        (typed.ends_with(&started) || (is_by_hand() && has_lock()))
+            && runs(*process).is_some_and(|file| file == program)
     };
     let found = all().into_iter().filter(serves);
     found.map(|(process, _)| process).collect()

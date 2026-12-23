@@ -8,11 +8,11 @@ use dna::{
     capture::*,
     datum::{vocabulary as v, *},
     follow::{Change, BEGINNING},
-    sqlite::{read_ahead, Sqlite},
+    sqlite::Sqlite,
     store::Store,
 };
 use std::{
-    collections::{hash_map::RandomState, BTreeSet},
+    collections::hash_map::RandomState,
     env,
     hash::BuildHasher,
     io::{Read, Write},
@@ -126,7 +126,8 @@ fn child_that_captures_until_it_is_killed() {
 #[cfg(target_os = "linux")]
 #[test]
 fn a_store_that_is_opened_again_keeps_its_locks() {
-    use std::os::unix::fs::MetadataExt;
+    use dna::sqlite::read_ahead;
+    use std::{collections::BTreeSet, os::unix::fs::MetadataExt};
     let folder = tempfile::tempdir().unwrap();
     let place = folder.path().join("a store? 100% #1.db");
     let first = Sqlite::open(&place).unwrap();

@@ -500,6 +500,13 @@ decides whether it is a thread. The same list takes 3 to 8 ms. A store of an ear
 and say nothing; and an index of threads exactly as K30 defines them, rejected because every new member would have to look at 100
 others. What would change it: a store in which most sets have a text and are still no threads.
 
+**D91. What waits for a person is found by looking at all that ever waited.** Agent, on 2026-12-22. With a million messages, it takes
+330 milliseconds for somebody who answered 10,000 questions, and it grows with each. It is left so for now, because an index of open
+waits cannot tell by itself what is open: whether an answer counts depends on the voices, the time and the scope of the question. It
+could only say which waits have no answer from anyone. Alternatives, for when it matters: such an index, which makes the common case
+fast; or that whoever asks remembers the oldest wait still open and begins there, which misses a wait whose answer is withdrawn.
+What would change it: an agent that is asked thousands of things, or an inbox that opens in more than a second (browse#R621).
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

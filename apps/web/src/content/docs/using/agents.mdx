@@ -20,9 +20,9 @@ Most agents take a configuration like this one:
 }
 ```
 
-`--by` is who the agent is. All it captures is recorded as said by this one, whatever the agent claims. Give each agent its own identity, and make it a [voice](/dna/concepts/asking/#voices) of the instance, or nobody will see what it says.
+`--by` is who the agent is. All it captures is recorded as said by this one, whatever the agent claims. Give each agent its own identity, and make it a [voice](/dna/concepts/asking/#voices) of the instance, or nobody will see what it says. The agent uses your own store. For another one, such as the store of the tutorial, add `"--store", "/tmp/practice.dna"` to `args`.
 
-To set up an instance for you and one agent:
+In a new store, set up an instance for you and one agent:
 
 ```sh
 dna set-up notebook --by Ada --voice Ada --voice helper
@@ -30,6 +30,21 @@ dna instances
 ```
 
 The second command lists the identities of the voices, in that order.
+
+When you have an instance already, as after [the tutorial](/dna/start/), add the agent to it. `dna instances` gives the identity of the instance:
+
+```sh
+NOTEBOOK=bcymfsap/1000
+dna capture <<END
+{ "by": "$ADA", "datums": [
+  { "key": "helper" },
+  { "content": "helper", "connects": { "subject": "#helper", "field": "name" } },
+  { "connects": { "instance": "$NOTEBOOK", "voice": "#helper" } }
+] }
+END
+```
+
+The answer gives the identity of `helper`, which goes after `--by` in the configuration.
 
 ## What the agent gets
 

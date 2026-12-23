@@ -4,7 +4,8 @@ Three small applications that use DNA only as any other program can: through the
 and the `dna` program on the `PATH`. To use a build of this repository instead, run `cargo build` in `packages/dna`, and set
 `DNA_PROGRAM` to the full path of `target/debug/dna`.
 
-Each takes the place of its store as its first argument, so your own store stays as it is. A new place makes a new store.
+Run them from `packages/dna`. Each takes the place of its store as its first argument, so your own store stays as it is. A new place makes
+a new store.
 
 ## A conversation that you can join
 
@@ -23,7 +24,7 @@ It shows threads, directions, replies, and following changes.
 node examples/fiction.mjs /tmp/story.dna
 ```
 
-It answers "who is Ann at chapter 10?", then the author corrects a fact, and it answers again. It also tells what the story said before the
+It needs a new store each time, so name another place to run it again. It answers "who is Ann at chapter 10?", then the author corrects a fact, and it answers again. It also tells what the story said before the
 correction, and shows that nothing in the story is taken for real.
 
 It shows scopes, timelines, corrections, and asking as of an earlier moment.

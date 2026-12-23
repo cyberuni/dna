@@ -18,3 +18,6 @@ minimumReleaseAgeStrict: true
 # only in 8.1.0. Remove this once svgo asks for css-what 8.1.0 or later.
 overrides:
   css-what@<8.1.0: ^8.1.0
+  # The same packages ask for a domutils with six advisories, fixed only in 4.1.0.
+  # Remove this once they ask for 4.1.0 or later.
+  domutils@<4.1.0: ^4.1.0

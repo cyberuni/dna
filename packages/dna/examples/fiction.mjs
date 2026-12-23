@@ -3,10 +3,15 @@
 import { dna } from '@cyberuni/dna'
 
 const [store] = process.argv.slice(2)
-if (!store) throw new Error('Say where the store is: node examples/fiction.mjs <store>')
+if (!store) {
+	console.error('Say where the store is: node examples/fiction.mjs <store>')
+	process.exit(1)
+}
 const { ask } = dna({ store })
-if ((await ask({ do: 'instances' })).instances.length)
-	throw new Error('This story is written into a new store. Name another place.')
+if ((await ask({ do: 'instances' })).instances.length) {
+	console.error('This story is written into a new store. Name another place.')
+	process.exit(1)
+}
 
 const { by: author } = await ask({ do: 'set-up', name: 'novel', by: 'the author', voices: ['the author'] })
 const chapters = Array.from({ length: 12 }, (_, at) => at + 1)

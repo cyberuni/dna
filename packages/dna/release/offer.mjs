@@ -1,0 +1,41 @@
+// Offers the programs in the folder it is given, once `check.mjs` allows it: all in one step, or none.
+
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { allowed, ask } from './check.mjs'
+
+/** The program for each supported system. */
+export const programs = ['dna-linux-x64', 'dna-linux-arm64', 'dna-macos-x64', 'dna-macos-arm64']
+
+export const checksum = (file) => createHash('sha256').update(readFileSync(file)).digest('hex')
+
+function main() {
+	const folder = process.argv[2]
+	const { GITHUB_REPOSITORY: repository, GITHUB_SHA: commit } = process.env
+	const version = allowed()
+
+	// Each checksum was written where the program was tested. A file that is missing ends this too.
+	const sums = programs.map((name) => readFileSync(join(folder, `${name}.sha256`), 'utf8'))
+	for (const [at, name] of programs.entries()) {
+		if (sums[at] !== `${checksum(join(folder, name))}  ${name}\n`)
+			throw new Error(`${name} is not the one that was tested`)
+	}
+	writeFileSync(join(folder, 'SHA256SUMS'), sums.join(''))
+
+	// A release that was stopped leaves a draft, which nobody else sees, and which has no tag.
+	const leftover = `.[] | select(.draft and .tag_name == "v${version}" and .author.login == "github-actions[bot]") | .id`
+	for (const id of ask('--paginate', `repos/${repository}/releases?per_page=100`, '--jq', leftover))
+		ask('--method', 'DELETE', `repos/${repository}/releases/${id}`)
+
+	// This makes a draft, uploads every file to it, and then makes it public with its tag, in one request.
+	const files = [...programs, 'SHA256SUMS'].map((name) => join(folder, name))
+	const about = ['--target', commit, '--title', `DNA ${version}`, '--generate-notes', '--latest']
+	execFileSync('gh', ['release', 'create', `v${version}`, ...files, ...about, '--repo', repository], {
+		stdio: 'inherit',
+	})
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) main()

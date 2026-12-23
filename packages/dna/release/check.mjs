@@ -19,10 +19,11 @@ export function reasons({ ref, version, tags, environments }) {
 	if (ref !== 'refs/heads/main') found.push(`A version is released from main, and not from ${ref}.`)
 	if (/^\d+\.\d+\.\d+$/.test(version)) {
 		const released = tags.filter((tag) => /^v\d+\.\d+\.\d+$/.test(tag)).map((tag) => tag.slice(1))
-		// An older version would become the latest one, and the install command would put it on machines.
+		// GitHub makes the tag in the step that offers a version, and it stays when the release is deleted. So the tags
+		// are the versions that were offered, and a release that was stopped before that step can be run again (D114).
 		for (const other of released.filter((other) => !isNewer(version, other)))
 			found.push(
-				`Version ${version} is not newer than ${other}, which has a tag. Raise the version in packages/dna/Cargo.toml.`,
+				`Version ${version} is not newer than ${other}, which has a tag. Raise the version in packages/dna/Cargo.toml. If ${other} was never offered, delete its tag instead.`,
 			)
 	} else found.push(`Version ${version} is not three numbers, such as 1.2.3.`)
 	const release = environments.find(({ name }) => name === 'release')
@@ -32,20 +33,27 @@ export function reasons({ ref, version, tags, environments }) {
 	return found
 }
 
-function main() {
-	const { GITHUB_REF: ref, GITHUB_REPOSITORY: repository } = process.env
-	const ask = (...given) => execFileSync('gh', ['api', ...given], { encoding: 'utf8' })
-	const version = /^version = "(.+)"$/m.exec(readFileSync(new URL('../Cargo.toml', import.meta.url), 'utf8'))[1]
-	const tags = ask('--paginate', `repos/${repository}/git/matching-refs/tags/v`, '--jq', '.[].ref')
+/** Asks GitHub, and gives the lines of its answer. */
+export function ask(...given) {
+	return execFileSync('gh', ['api', ...given], { encoding: 'utf8' })
 		.split('\n')
-		.map((tag) => tag.replace('refs/tags/', ''))
-	const { environments } = JSON.parse(ask(`repos/${repository}/environments?per_page=100`))
+		.filter((line) => line !== '')
+}
+
+/** The version in Cargo.toml, when it may be offered. Otherwise the process ends here, and says why. */
+export function allowed() {
+	const { GITHUB_REF: ref, GITHUB_REPOSITORY: repository } = process.env
+	const version = /^version = "(.+)"$/m.exec(readFileSync(new URL('../Cargo.toml', import.meta.url), 'utf8'))[1]
+	const tags = ask('--paginate', `repos/${repository}/git/matching-refs/tags/v`, '--jq', '.[].ref').map((tag) =>
+		tag.replace('refs/tags/', ''),
+	)
+	const { environments } = JSON.parse(ask(`repos/${repository}/environments?per_page=100`).join(''))
 	const found = reasons({ ref, version, tags, environments })
 	if (found.length > 0) {
 		process.stderr.write(`${found.join('\n')}\n`)
 		process.exit(1)
 	}
-	process.stdout.write(`${version}\n`)
+	return version
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main()
+if (process.argv[1] === fileURLToPath(import.meta.url)) process.stdout.write(`${allowed()}\n`)

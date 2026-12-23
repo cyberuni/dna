@@ -20,7 +20,7 @@
 	},
 	"scripts": {
 		"test": "node tests/run.mjs",
-		"test:node": "node --test client/client.test.mjs examples/examples.test.mjs tests/browse/dashboard.test.mjs",
+		"test:node": "node --test release/release.test.mjs client/client.test.mjs examples/examples.test.mjs tests/browse/dashboard.test.mjs",
 		"lint": "cargo fmt --check && cargo clippy --all-targets -- -D warnings",
 		"lint:fix": "cargo fmt"
 	},

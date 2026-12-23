@@ -1,0 +1,91 @@
+name: release
+# Offers the version in packages/dna/Cargo.toml for install and update (D101, D108, D111). Start it by hand on main.
+# It publishes only after the tests passed on every supported system and a reviewer of the environment `release` said yes.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release at a time, so none overtakes a newer one.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # To read who has to say yes.
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - run: node packages/dna/release/check.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  build:
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: rustup target add ${{ matrix.target }}
+      - run: sudo apt-get update && sudo apt-get install --yes musl-tools
+      # The arm64 runner has no Chrome for the dashboard tests. Ubuntu stops the sandbox of a browser that it does not know.
+      - if: matrix.arch == 'arm64'
+        run: |
+          npx --yes playwright@1.66.1 install --with-deps --only-shell chromium
+          echo "CHROME=$(find ~/.cache/ms-playwright -type f -name chrome-headless-shell)" >> "$GITHUB_ENV"
+          sudo sysctl --ignore --write kernel.apparmor_restrict_unprivileged_userns=0
+      - run: node packages/dna/release/build.mjs
+      # Alpine has no glibc. The second command starts the service and makes a store.
+      - run: |
+          docker run --rm --volume "$PWD/packages/dna/target/offer/dna-linux-${{ matrix.arch }}:/dna:ro" alpine:3.25 \
+            sh -c '/dna --version && /dna set-up chat --by me && /dna about'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dna-linux-${{ matrix.arch }}
+          path: packages/dna/target/offer
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    # Waits here for the yes.
+    environment: release
+    permissions:
+      # To make the tag and the release.
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: offer
+          merge-multiple: true
+      # The checksums were written where the programs were tested. `gh` uploads to a draft, and then publishes it in one step.
+      - run: |
+          version=$(node packages/dna/release/check.mjs)
+          cd offer
+          cat dna-linux-x64.sha256 dna-linux-arm64.sha256 > SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
+          gh release create "v$version" dna-linux-x64 dna-linux-arm64 SHA256SUMS \
+            --target "$GITHUB_SHA" --title "DNA $version" --generate-notes --latest
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -4,8 +4,8 @@ Guidance for the documentation site.
 
 ## What this is
 
-`@cyberuni/web` is the Astro and Starlight site that explains DNA. It runs locally for now. `.github/workflows/deploy-docs.yml`
-can deploy it to GitHub Pages, and only when started by hand (D46).
+`@cyberuni/web` is the Astro and Starlight site that explains DNA. `.github/workflows/deploy-docs.yml`
+publishes it to <https://cyberuni.github.io/dna/> when it changes on `main` (D100).
 
 `base` is `/dna`, so the dev server also serves pages under that prefix
 (`http://localhost:4321/dna/`), not at the root.

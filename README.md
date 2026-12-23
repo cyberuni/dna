@@ -16,7 +16,7 @@ store, and an example reads issues from GitHub.
 [`packages/dna`](packages/dna/) is DNA as one program, `dna`, built in Rust: a command line, a local service, an endpoint for
 agents over MCP, a dashboard, and a client for TypeScript. [Get started](apps/web/src/content/docs/start.mdx) builds it and walks through a
 first store, and the [examples](packages/dna/examples/) show agents talking, a story, and work on GitHub. The pages link to each other as
-on the site, so read them there: `pnpm install`, then `pnpm web dev`.
+on [the site](https://cyberuni.github.io/dna/), so read them there.
 
 ## What is here
 
@@ -24,7 +24,7 @@ on the site, so read them there: `pnpm install`, then `pnpm web dev`.
 - [`vision.md`](vision.md): the owner's account of what DNA is for, and the analysis behind
   the specification
 - [`apps/web/`](apps/web/): the documentation site, which explains the specification with
-  figures and a slide deck. Run it with `pnpm install` and `pnpm web dev`.
+  figures and a slide deck. Read it at <https://cyberuni.github.io/dna/>, or run it with `pnpm install` and `pnpm web dev`.
 - [`.research/`](.research/): research behind the specification
 - [`archive/`](archive/): the 2014 design notes and Meteor implementation
 

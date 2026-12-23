@@ -1,7 +1,12 @@
 name: deploy-docs
-# Manual only: the owner keeps the site local for now (D46).
-# To publish on every change again, add a push trigger for main on apps/web/**.
+# Publishes the site when it changes on main, and by hand (D100).
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/deploy-docs.yml'
   workflow_dispatch:
 
 permissions:

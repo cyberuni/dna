@@ -1,0 +1,38 @@
+// Mistakes that the types must catch before a program runs (R543). `client.test.mjs` compiles this file.
+
+import { type DnaError, dna } from './index.js'
+
+const { ask, follow } = dna({ store: 'a.dna' })
+
+export async function right(error: DnaError) {
+	const { state } = await ask({
+		do: 'state',
+		thing: 'a/1',
+		asked: { instance: 'x', voices: 'every', scopes: [null, 'a/2'] },
+	})
+	const said: string | number | boolean | null | undefined = state[0]?.facts?.[0]?.content
+	for await (const change of follow({ after: 'beginning' })) if (change.kind === 'erased') return change.gone
+	return error.cause === 'result-not-known' ? said : undefined
+}
+
+export async function wrong(error: DnaError) {
+	// @ts-expect-error: no such request
+	await ask({ do: 'stat', thing: 'a/1' })
+	// @ts-expect-error: a part of the request is misspelled
+	await ask({ do: 'state', thng: 'a/1' })
+	// @ts-expect-error: a setting is misspelled
+	await ask({ do: 'state', thing: 'a/1', asked: { recordedBy: 'now' } })
+	// @ts-expect-error: a part that this request does not have
+	await ask({ do: 'state', thing: 'a/1', set: 'a/2' })
+	// @ts-expect-error: a condition needs a role
+	await ask({ do: 'members', set: 'a/1', without: [{ step: 'a/2' }] })
+	// @ts-expect-error: no such question for a capture
+	await ask({ do: 'capture', by: 'a/1', datums: [], unless: [{ do: 'members', set: 'a/1' }] })
+	// @ts-expect-error: a capture needs an author
+	await ask({ do: 'capture', datums: [] })
+	const { state } = await ask({ do: 'state', thing: 'a/1' })
+	// @ts-expect-error: a part of the answer is misspelled
+	state[0]?.fact
+	// @ts-expect-error: no such cause
+	return error.cause === 'gone'
+}

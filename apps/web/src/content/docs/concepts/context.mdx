@@ -1,34 +1,26 @@
 ---
 title: Context
-description: A context is the unit a store controls access by. A datum lives in exactly one context and can appear in views across several.
+description: A context is the unit a store controls access by, such as a repository or a channel. It is not a scope.
 ---
 
 import DatumGraph from '../../../components/DatumGraph.astro'
 import { contexts } from '../../../lib/examples'
 
-A context is the unit of access control. In practice it is whatever the store controls access by: a repository, a project, a channel.
-
-## One home, many views
-
-A datum lives in exactly one context. It may appear in views across contexts.
+A **context** is whatever a store controls access by: a repository, a project, a channel. A datum lives in at least one. An Asana task can be in several projects, so it lives in several.
 
 <DatumGraph
 	graph={contexts}
-	caption="Each datum lives in one context. The release board is a view, and it shows a datum from each of the three."
+	caption="The release board shows a datum from each of three contexts. A reader should see only those that their own access allows."
 />
 
-The view in this figure does not move or copy anything. It is composed when it is read, from each owning store. So a reader of the board sees a datum only if that datum's own context lets them read it.
+## Context is not scope
 
-## Context is not a scope
+A [scope](/dna/concepts/sets-and-scope/) is about what is true where. A context is about who may read. A story is a scope, and says nothing about who may open it.
 
-A [set](/dna/concepts/sets-and-scope/) organizes datums, and a datum can be in many sets. A story is a set, and so a story is not a context. A context decides who can read and write a datum, and a datum has one.
+## What the program does today
 
-The 2014 notes weighed making a context an unordered set that contains everything. The specification keeps the two apart.
-
-## Limits
-
-Not every store has exactly one access unit for each item. The research on building cynapse on DNA notes that an Asana task can sit in several projects, and proposes to let a datum sit in several contexts. See [Open questions](/dna/open-questions/#changes-under-review).
+A DNA store belongs to one person on one machine, and only that person's programs can reach it. It has no contexts of its own yet. They matter once DNA [reads other stores](/dna/implementing/) for more than one person.
 
 ## In the specification
 
-[Context](https://github.com/cyberuni/dna/blob/main/spec.md#context).
+[Datums in other stores](https://github.com/cyberuni/dna/blob/main/spec.md#datums-in-other-stores).

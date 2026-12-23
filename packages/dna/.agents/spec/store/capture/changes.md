@@ -1,0 +1,237 @@
+# Changes
+
+The record of the statements of `README.md`.
+
+## Section: Capture
+
+Agent wording of the outcome, from the parent's table of children.
+
+## UC3
+
+Induced from the specification, "Capturing", D1, and D3.
+
+## UC3.1
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC3.2
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC3.3
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC3.4
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC3.5
+
+Induced from the source it names.
+
+## UC4
+
+Induced from the specification, "Capturing", corrections.
+
+## UC4.1
+
+Induced from the source it names.
+
+## UC5
+
+Induced from the specification, "Capturing", "Two edits that look alike can differ", and D21.
+
+## UC5.1
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC5.2
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC5.3
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC5.4
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## R100
+
+The specification, rule 2.
+
+## R101
+
+The specification, "Identity".
+
+## R102
+
+D7: two equal statements by two people must stay two datums. That a repeat is not recognized is the same rule; asked in the parent, Q18.
+
+decisions#D86 Updated through the command: text.
+
+## R103
+
+The specification, rule 3.
+
+## R104
+
+The specification, "The idea". D29: a field kept inline is still a datum.
+
+## R105
+
+A fact and its thing, or a fact and its cause, are often captured together.
+
+## R106
+
+Two people can take part in an event in the same role.
+
+## R107
+
+In the starting vocabulary they are roles of a recording, and a role connects a datum.
+
+## R108
+
+The specification, "The starting vocabulary": ordinary datums with fixed identities.
+
+## R109
+
+The specification, "Capturing".
+
+## R110
+
+The specification, "Time": the store assigns author time, always increasing.
+
+## R111
+
+The specification allows no content. An empty text is a content.
+
+## R112
+
+D33: a write is confirmed only once it is flushed to disk.
+
+## R113
+
+The specification, "Capturing": all or none.
+
+## R114
+
+See UC3.1.
+
+## R115
+
+The specification: a recording says by whom.
+
+## R116
+
+The specification does not say. A connection that leads nowhere could never be read.
+
+## R117
+
+Otherwise anyone could attach a second recording to a datum of someone else, and so change its author or its time in every answer. The specification does not say this.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+## R118
+
+All or none.
+
+## R119
+
+D19: a rejected correction is still worth recording.
+
+## R120
+
+The specification: a correction may name only datums from an earlier capture.
+
+## R121
+
+Anyone may attach to these datums. If a correction of one counted, it would undo what only DNA may write.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+## R122
+
+So that everything a capture owes its actor holds for an edit.
+
+## R123
+
+The specification: an instance says, for each field, which of the two an ordinary edit means.
+
+## R124
+
+The specification: an instance says, for each field, which of the two an ordinary edit means.
+
+## R125
+
+For a replacement the specification says so of the scope. For a fact that follows it does not say, and leaving the story would make a story fact read as real.
+
+## R126
+
+The specification has no default start for an edit. Without one the new fact would hold from the beginning.
+
+## R127
+
+A story has no "now".
+
+## R128
+
+D2: a query cannot recover a difference that was not captured, so DNA does not guess it. Asked in the parent, Q23.
+
+## R129
+
+A disagreement is an answer, so neither edit is lost. What the state then returns is in Ask.
+
+## R130
+
+D21: an edit replaces a fact about a thing, never the thing.
+
+## UC3.6
+
+Added for decisions#D86, from what cynapse needs (G2).
+
+## UC3.7
+
+Added for decisions#D86, from what cynapse needs (G2).
+
+## R131
+
+decisions#D86
+
+decisions#D86 Updated through the command: text.
+
+decisions#D86 Updated through the command: text.
+
+## R132
+
+decisions#D86
+
+decisions#D86 Updated through the command: text.
+
+## R133
+
+decisions#D86
+
+decisions#D86 Updated through the command: text.
+
+## R134
+
+decisions#D86
+
+## R135
+
+decisions#D86
+
+decisions#D86 Updated through the command: text.
+
+## R136
+
+decisions#D86
+
+## R137
+
+decisions#D86
+
+decisions#D86 Updated through the command: text.

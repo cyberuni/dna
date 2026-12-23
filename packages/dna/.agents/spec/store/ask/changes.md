@@ -1,0 +1,719 @@
+# Changes
+
+The record of the statements of `README.md`.
+
+## Section: Ask
+
+Agent wording of the outcome, from the parent's table of children.
+
+## UC6
+
+Induced from the specification, "Asking", the five steps of state.
+
+## UC6.1
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC6.2
+
+Induced from the source it names.
+
+## UC6.3
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC6.4
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+Finding of the cold judge, 2026-12-22. A field with no rule is no failure (R216). Updated through the command: text.
+
+## UC6.5
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC6.6
+
+Induced from the source it names.
+
+## UC6.7
+
+Induced from the source it names.
+
+## UC7
+
+Induced from the specification, "Time" and "Asking".
+
+## UC7.1
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC7.2
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+Finding of the cold judge, 2026-12-22. See R236. Updated through the command: text.
+
+## UC8
+
+Induced from the specification, "Asking": a disagreement is an answer, not an error.
+
+## UC9
+
+Induced from the specification, "Sets and scope".
+
+## UC9.1
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC9.2
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC10
+
+Induced from the specification, "Identity" and "Splitting and merging".
+
+## UC10.1
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC10.2
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC10.3
+
+Induced from the source it names.
+
+## UC11
+
+Induced from the specification, "Asking": a question picks datums by what they are connected to.
+
+Finding of the cold judge, 2026-12-22. A person who inspects what was stored wants corrected datums too (R261). Updated through the command: added sdd.serves store#A6.1.
+
+## UC11.1
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC15
+
+The specification: a question may follow connections. Added on the owner's words of 2026-12-22 on knowledge networks (parent K21, A13).
+
+## UC15.1
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC15.2
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC15.3
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## R200
+
+The specification, "Asking", state.
+
+## R201
+
+The specification: state is the answer to "what holds for this thing?"
+
+On 2026-12-22, after a judge: a field with only unplaced facts was not covered. Updated through the command: text.
+
+On 2026-12-22, after a judge: a field with only dropped history was not covered. Updated through the command: text.
+
+On 2026-12-22, after a judge: a comma was missing. Updated through the command: text.
+
+## R202
+
+Step 3 of state.
+
+## R203
+
+See the parent, K24. The specification, step 3, read by its letter, brings the first fact back, because its correction is itself corrected. Reported as a flaw of the specification.
+
+On 2026-12-22 it was reworded to say that the correction must count, as R202 did already.
+
+On 2026-12-22, after a judge: the last may not have started. Updated through the command: text.
+
+## R204
+
+Follows from K24.
+
+On 2026-12-22 it was reworded to say that the correction must count, as R202 did already.
+
+On 2026-12-22, after a judge: the third may not have started. Updated through the command: text.
+
+On 2026-12-22, after a judge: the third must stand. Updated through the command: text.
+
+## R205
+
+Step 3 of state.
+
+On 2026-12-22 it was reworded to say that the correction must count, as R202 did already.
+
+## R206
+
+The specification, "Capturing": withdrawing a replacement brings back what it replaced.
+
+On 2026-12-22 it was reworded to say that the correction must count, as R202 did already.
+
+On 2026-12-22, after a judge: the fact may not hold. Updated through the command: text.
+
+## R207
+
+The specification, "Capturing".
+
+On 2026-12-22 it was reworded to say that the correction must count, as R202 did already.
+
+On 2026-12-22, after a judge: the fact may not hold. Updated through the command: text.
+
+## R208
+
+D37: a merge or a later fact counts only when its author does.
+
+## R209
+
+The specification, "Capturing": a replacement stands in the place of what it replaced.
+
+Finding of the cold judge, 2026-12-22. The old words could be read as holding only when none of them is stated, and left out the source. Updated through the command: text; added sdd.from store#K19.
+
+## R210
+
+The specification: a claim put in the wrong story is moved by replacing it.
+
+## R211
+
+The specification, "Time".
+
+## R212
+
+The specification, "Capturing".
+
+On 2026-12-22, after a judge: the model says it of every fact, not only of one read as "current". Updated through the command: text.
+
+## R213
+
+Two people who replace the same fact disagree, and fixing an older fact must not make it the newest. The specification says "a later fact" and not whether later is in world time or in author time. Reported as unclear in the specification.
+
+On 2026-12-22 the exception for facts of one capture was narrowed to facts that start at the same point. `spec.md` has no such exception: later
+means starting later. A real agent captured "41" and "42 since 2026-03-05" at once, and DNA reported a dispute.
+
+A later judge asked about `follows` inside one capture, and about two replacements of one fact with different starts. `follows` wins, and the
+replacements stay a disagreement, because both claim the same place. `spec.md` says so now (D67).
+
+A third judge asked about a replacement captured with another fact. The wording now says what decides: the captures, of the facts and of what they stand for.
+
+## R214
+
+The specification: a fact holds until the fact that follows it starts.
+
+## R215
+
+Step 4 of state.
+
+## R216
+
+The specification, "Asking".
+
+Finding of the cold judge, 2026-12-22. Told apart from R220. Updated through the command: text.
+
+## R217
+
+The specification says "ended or not" in step 5, and later that its own `ends at` ends a fact. This follows step 5. Reported as unclear in the specification.
+
+## R218
+
+The specification, "Asking".
+
+On 2026-12-22, after a judge: it says that the facts do not come with the total. Updated through the command: text.
+
+On 2026-12-22, after a judge: the total names its facts in doubt. Updated through the command: text.
+
+On 2026-12-22, after a judge: a sum also names its unplaced facts. Updated through the command: text.
+
+## R219
+
+See UC6.3.
+
+On 2026-12-22 it was made to say which facts: a word that has not started yet does not stop the total.
+
+## R220
+
+See UC6.4.
+
+On 2026-12-22 the rules were named. "Newest from its owner" is in the vocabulary, and comes with outside stores.
+
+## R221
+
+A plain absence is an answer.
+
+On 2026-12-22 the quoted words were taken out, because the wording of the answer is free.
+
+## R222
+
+See UC6.1.
+
+On 2026-12-22, after a judge: a moment and a point are told apart. Updated through the command: text.
+
+## R223
+
+The specification does not say what an unknown point means.
+
+On 2026-12-22 it was made to cover memberships and events too, as the program already treats them.
+
+On 2026-12-22, after a judge: it says what the other questions do with such a fact. Updated through the command: text.
+
+On 2026-12-22, after a judge: a corrected fact is not reported. Updated through the command: text.
+
+On 2026-12-22, after a judge: it cites the edges of the other datums. Updated through the command: text.
+
+The edges are in one list. Updated through the command: text.
+
+## R224
+
+The specification, "Time": effects still stand, and are in doubt until someone corrects or confirms them. The vision says such datums have to change; asked in the parent, Q19.
+
+Reworded on 2026-12-22: "later" means a later capture. A correction and a confirmation in one capture leave no doubt, because the author said both at once.
+
+On 2026-12-22, after a judge: read alone, it made the state return facts that other rules leave out. Updated through the command: text.
+
+## R225
+
+The specification: until someone corrects or confirms them. A replacement recorded later is such a fact, also when it takes over the cause.
+
+Reworded with R224.
+
+## R226
+
+The specification: scope is closed.
+
+## R227
+
+The specification: scope is closed.
+
+## R228
+
+The specification: asked with both stories named, DNA gives both answers, each with its story. That nothing ends across scopes is the reading that keeps them apart.
+
+## R229
+
+The specification gives both defaults. That a scope with no timeline of its own, such as a project, uses the real one is the agent's reading.
+
+On 2026-12-22, after a judge: it names its exception. Updated through the command: text.
+
+## R230
+
+50 ms is the brief's estimate and not the owner's (D13). The research measured under 0.3 ms for single lookups at this scale. 100 facts is an agent choice. Asked in the parent, Q17.
+
+On 2026-12-22 it was made to say that the questions are asked one at a time, as the benchmark does.
+
+## R231
+
+The laws in the plan, and the specification, rule 4. Corrections, voices, merges, and reading rules captured later therefore have no effect. The world time is named, because the present moves.
+
+On 2026-12-22, after a judge: a moment and a point are told apart. Updated through the command: text.
+
+It fits both. Updated through the command: text.
+
+## R232
+
+The specification: a fact holds until its end.
+
+## R233
+
+The specification, "Time".
+
+## R234
+
+The specification, "Time": a scope names its own timeline.
+
+## R235
+
+Its answer could still change, against the rule that an answer as of a point does not.
+
+On 2026-12-22, after a judge: a moment and a point are told apart, see R292. Updated through the command: text.
+
+## R236
+
+See UC7.2.
+
+Finding of the cold judge, 2026-12-22. D59: an answer for only some of the scopes could be taken for the whole. Updated through the command: text; added sdd.decided-by decisions#D59.
+
+## R237
+
+The specification: a disagreement is an answer, not an error.
+
+## R238
+
+The specification, "Time".
+
+On 2026-12-22, after a judge: it says that both count. Updated through the command: text.
+
+## R239
+
+The specification, settings of a question.
+
+## R240
+
+The specification: a reader who asks can see it.
+
+## R241
+
+The specification says who may change voices, and not what becomes of earlier datums. The voices setting chooses authors, so it covers all their datums.
+
+## R243
+
+The specification, "Sets and scope", by list. The four settings hold for every question.
+
+## R244
+
+The specification, "Sets and scope".
+
+## R245
+
+The specification: a set may contain itself.
+
+## R246
+
+The specification: order is captured on the membership.
+
+## R247
+
+Two agents can post to a thread at the same moment and take the same position. The specification does not say what then holds.
+
+## R248
+
+Two people may add the same member.
+
+## R249
+
+The specification: the message keeps its identity, its place in the thread, and its replies.
+
+On 2026-12-22, after a judge: the replacement itself is attached to the member, so "what is attached" was too wide. Updated through the command: text.
+
+## R250
+
+See UC9.1.
+
+## R251
+
+50 ms for one thread is the brief's estimate and not the owner's (D13). The length of 100 messages is an agent choice. Asked in the parent, Q17.
+
+Reworded on 2026-12-22 to say that it is one question, as UC9 now offers it. The judge found it could also mean 101 questions.
+
+On 2026-12-22 it was made to say that the questions are asked one at a time, as the benchmark does.
+
+## R252
+
+The specification, "Identity": the old handle stays as an alias.
+
+On 2026-12-22 it was made to say what world time and scope do to an alias, as the program has it.
+
+## R253
+
+See UC10.1.
+
+## R254
+
+Names are reused in the outside world. Choosing one would hide it.
+
+## R255
+
+The specification, step 1 of state.
+
+## R256
+
+The specification says "every datum merged with it", which covers a chain.
+
+On 2026-12-22 it was reworded to say that the correction must count, as R202 did already.
+
+## R257
+
+The specification, "Splitting and merging": a new fact keeps the identity its writer named.
+
+On 2026-12-22 it was reworded to say that the correction must count, as R202 did already.
+
+It was also made to say what happens when another merge still joins one of the two.
+
+## R258
+
+The specification, "Asking". Requirement S3 of the brief.
+
+Finding of the cold judge, second round, 2026-12-22. R261 covers the question that asks for corrected datums too. Updated through the command: text.
+
+On 2026-12-22 it was made to say what a scope leaves out. A question about a story would otherwise give every recording and alias that touches a datum.
+
+It was also made to follow `spec.md`: a fact that another follows has ended, also in a field read as "every". The program returned it there, which is fixed.
+
+On 2026-12-22, after a judge: it says which follower ends a fact. Updated through the command: text.
+
+## R259
+
+"Everything attached to X", requirement S3 of the brief.
+
+## R260
+
+Such as every fact about Ann that names the battle as its cause.
+
+On 2026-12-22 it was made to say that everything asked for is given, not only that nothing else is.
+
+On 2026-12-22, after a judge: any role was not covered. Updated through the command: text.
+
+## R261
+
+What was corrected stays readable, so it can be found.
+
+Reworded on 2026-12-22 to say which corrected datums. They come at whatever time they held, because a corrected fact holds at none.
+
+## R262
+
+See UC11.1.
+
+On 2026-12-22, after a judge: it names its question. Updated through the command: text.
+
+## R263
+
+The specification: a question may follow connections.
+
+## R264
+
+The four settings hold for every question.
+
+On 2026-12-22 it was made to say what a scope does. The program asked it of every datum on the way, so a walk inside a story reached none of its people.
+
+On 2026-12-22, after a judge: it says when a followed fact holds. Updated through the command: text.
+
+## R265
+
+See UC15.1.
+
+## R266
+
+A well-connected datum in a large network can reach most of it.
+
+On 2026-12-22, after a judge: it says that the number is for each scope. Updated through the command: text.
+
+## R267
+
+See UC15.3.
+
+## R268
+
+The research walked 1,000 replies in 1.5 ms at the 99th percentile at 10 million datums, without scope, voices, or corrections. Three steps and 1,000 datums are agent choices. Results at 20 and 100 million datums are awaited. Asked in the parent, Q17.
+
+On 2026-12-22 it was made to say that the questions are asked one at a time, as the benchmark does.
+
+## UC9.3
+
+From the decision graph, for the parts of D57.
+
+## UC9.4
+
+From the decision graph, for the parts of D57.
+
+Finding of the cold judge, 2026-12-22. See R274. Updated through the command: text.
+
+## UC11.2
+
+From the decision graph, for the parts of D57.
+
+## UC11.3
+
+From the decision graph, for the parts of D57.
+
+Finding of the cold judge, 2026-12-22. See R274. Updated through the command: text.
+
+## R269
+
+D57. A thread is read from its newest message, a story from its first.
+
+On 2026-12-22 it was made to say that the number, whether there is more, and the continuation are for each scope, because the answer is given for each scope (R228).
+
+On 2026-12-22 it was made to say that everything asked for is given, not only that nothing else is.
+
+## R270
+
+D57. R258 fixes no order, and parts need one.
+
+Reworded with R269.
+
+On 2026-12-22 it was made to say that everything asked for is given, not only that nothing else is.
+
+## R271
+
+Without it an actor would take a part for the whole.
+
+Reworded with R269.
+
+## R272
+
+A fixed recorded by and world time make it one question (R231). World time is named too, because the present moves, and a membership can start or end between two parts.
+
+## R273
+
+An open thread grows while a person reads back, and that must not repeat or hide a message.
+
+On 2026-12-22, after a judge: a membership may also start or end between two parts. That counts as a change. Updated through the command: text.
+
+## R274
+
+It would mix two answers into one.
+
+Finding of the cold judge, 2026-12-22. It adds a continuation that this store never gave, and another instance. Updated through the command: text.
+
+Reworded on 2026-12-22 to name every part of the question that the continuation belongs to.
+
+decisions#D87 Updated through the command: text.
+
+## R275
+
+D57, and the time of R251. The size of the set is an agent choice. Asked in the parent, Q27.
+
+On 2026-12-22 it was made to say that the questions are asked one at a time, as the benchmark does.
+
+decisions#D87 Updated through the command: text.
+
+## R276
+
+D58: a merge gathers facts, and nothing else. Gathering lists too would make one part of a long list depend on several datums.
+
+## R277
+
+D58: a reader can go on from either datum to the other one.
+
+## R278
+
+Added on 2026-12-22. The service, the endpoint for agents and the dashboard already offered this, and no criterion said what it gives. The judge found it.
+
+## R280
+
+Split from R279 on 2026-12-22.
+
+## R281
+
+Added on 2026-12-22. An alias holds on the timeline of dates (K34), and no criterion said what a chapter does there.
+
+On 2026-12-22, after a judge: it says what naming a scope does. Updated through the command: text.
+
+R236 holds for it as for any other question. Updated through the command: text.
+
+## UC10.4
+
+Added on 2026-12-22 with R281.
+
+## R282
+
+Added on 2026-12-22. UC8 promised the source, no criterion did, and the answer left out one that was taken over.
+
+On 2026-12-22, after a judge: only facts read as "current" were promised their recording. Updated through the command: text.
+
+## R283
+
+Split from R279 on 2026-12-22.
+
+## R284
+
+Split from R279 on 2026-12-22.
+
+## R285
+
+Replaces R279 on 2026-12-22, whose trace named a use case that has no parts. The program had this number, and no criterion stated it.
+
+On 2026-12-22, after a judge: it says where such a part starts. Updated through the command: text.
+
+## R286
+
+Added on 2026-12-22. The program reads the whole schema as of the point, and no criterion said so. The judge found it.
+
+On 2026-12-22, after a judge: a moment and a point are told apart. Updated through the command: text.
+
+## R287
+
+Added on 2026-12-22, after a judge. The program gave such a total and said nothing of the doubt, which is fixed.
+
+## R288
+
+Added on 2026-12-22, after a judge. It was only in the record of R229.
+
+## R289
+
+Added on 2026-12-22, after a judge. The program did this already.
+
+## R290
+
+Added on 2026-12-22, after a judge. The program did this already.
+
+## R291
+
+Added on 2026-12-22, after a judge. The program did this already.
+
+## R292
+
+Added on 2026-12-22, after a judge. The program did this already.
+
+On 2026-12-22, after a judge: it says what a point takes in. Updated through the command: text.
+
+Shorter. Updated through the command: text.
+
+## R293
+
+Added on 2026-12-22, after a judge. The program did this already.
+
+## UC7.3
+
+Added on 2026-12-22 with R289.
+
+Same words as R289. Updated through the command: text.
+
+## UC7.4
+
+Added on 2026-12-22 with R293.
+
+## UC31
+
+Added for decisions#D87, from what cynapse needs.
+
+## UC31.1
+
+Added for decisions#D87, from what cynapse needs.
+
+## UC31.2
+
+Added for decisions#D87, from what cynapse needs.
+
+## R294
+
+decisions#D87
+
+## R295
+
+decisions#D87
+
+## R296
+
+decisions#D87
+
+decisions#D87 Updated through the command: text.
+
+## R297
+
+decisions#D87
+
+decisions#D87 Updated through the command: text.
+
+## R298
+
+decisions#D87
+
+decisions#D87 Updated through the command: text.
+
+decisions#D87 Updated through the command: text.
+
+## R299
+
+decisions#D87
+
+decisions#D87 Updated through the command: text.

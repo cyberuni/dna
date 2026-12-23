@@ -58,3 +58,36 @@
   removing needs a decision" overstated cyber-truss. The rewritten P15 has had no review.
 - Triggered by: the review; C39 (cynapse ADR-0014, ADR-0011, ADR-0008); the body of the
   paper in C33; C30 and C31 reread at the source.
+
+## 2026-12-22 (the plan against the rewritten specification)
+
+- What changed: `plan.md` gained a status table and a **Now** note on each of P1 to P16, on Part 2, on the steps and on the
+  owner's questions. The original text is kept under the notes. Three proposals are settled (P4, P7, P11), eight are
+  changed (P1, P2, P6, P9, P12, P14, P15, P16), and five are open (P3, P5, P8, P10, P13).
+- Why: DNA became a system with two stores, and `spec.md` was rewritten around one kind of datum.
+- Conclusion changed materially: yes, for the plan. Relations, aliases, perceived types and composing move from cynapse to
+  DNA. No new sources were read, and `conclusion.md` was not revised.
+- Triggered by: `spec.md`, decisions D1 to D40, and the proposed framing ADR.
+
+## 2026-12-22 (the owner's answers)
+
+- What changed: P5 went from open to changed and P8 from open to settled, so P3, P10 and P13 are the ones left open. The gap
+  under P1 is closed, and Q9 has a new answer.
+- Why: the owner accepted the recommendations on the framing ADR's Q1 to Q5 and on plan Q9. D43 closed the two gaps in
+  the specification.
+- Conclusion changed materially: no.
+- Triggered by: the owner's answer, D42 and D43.
+
+## 2026-12-22 (goals tried)
+
+- What changed: added [`goals.md`](goals.md) and `trial.mjs`, which does each of cynapse's 20 goals on DNA.
+- Why: DNA exists now, so the question can be tried and not only argued. The owner put serving cynapse first.
+- Conclusion changed materially: no. cynapse can be built on DNA, and five gaps are named (G1 to G5).
+- Triggered by: the run itself.
+
+## 2026-12-22 (G1 to G5 built)
+
+- What changed: 23 of the 25 use cases work, 1 is awkward (bringing in old messages) and 1 misses something (another machine).
+- Why: DNA gained G1 to G5. The last was the inbox of the dashboard, and a list of threads that holds only conversations.
+- Conclusion changed materially: no. What is left for cynapse in DNA is G6, sharing between machines.
+- Triggered by: the trial, run again.

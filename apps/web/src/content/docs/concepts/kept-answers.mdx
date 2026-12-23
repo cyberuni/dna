@@ -1,0 +1,32 @@
+---
+title: Kept answers
+description: An answer can be kept as a datum that names what it read, so DNA can tell when it has gone stale. Specified, and not built yet.
+---
+
+:::note
+This page describes the specification. The `dna` program does not find stale answers by itself yet. The [GitHub example](https://github.com/cyberuni/dna/tree/main/packages/dna/examples) shows how an application can do it for its own notes.
+:::
+
+A summary, an index entry and an agent's conclusion are all worked out from something else. Kept as a datum, such an answer names:
+
+- the question it answers, with its settings;
+- what it read, down to the part that matters;
+- the version of anything it read from another store.
+
+## Fresh, stale or unknown
+
+A kept answer is **stale** when something it read was corrected or erased, when a version it read has changed, or when something new could change what its question returns. The last one matters: a list of open tasks goes stale when a task is added, though nothing it read has changed.
+
+It is **unknown** when DNA cannot tell, such as when a source gives no version. Otherwise it is **fresh**.
+
+## Name the part, when the part stands alone
+
+A test of statement `R7` should not go stale when `R8` changes in the same file, so it names `R7`. If a definition elsewhere in the file changes what `R7` means, it names that too, or the whole file.
+
+## Mentioning is not deriving
+
+A scene that mentions Ann is not stale when her age is corrected. A summary of who Ann is, is.
+
+## In the specification
+
+[Kept answers and staleness](https://github.com/cyberuni/dna/blob/main/spec.md#kept-answers-and-staleness).

@@ -1,0 +1,83 @@
+---
+/**
+ * A window of a proposed app, with parts to draw a screen from: `.rows`, `.card`, `.tag`, `.btn`, `.split`, `.side`, `.who`,
+ * `.dim`, `.n` and `.field`. It is a picture: nothing in it can be pressed.
+ */
+interface Props {
+	/** What the screen shows. */
+	caption: string
+	/** The page that is open, and the others in the bar. */
+	at: 'Inbox' | 'Threads' | 'Claims' | 'Store'
+	inbox?: number
+}
+
+const { caption, at, inbox = 2 } = Astro.props
+---
+
+<figure class="app not-content">
+	<div class="window">
+		<div class="bar">
+			<b class="brand">cynapse</b>
+			{['Inbox', 'Threads', 'Claims', 'Store'].map((page) => (
+				<span class:list={['page', { on: page === at }]}>{page}{page === 'Inbox' && <i class="n">{inbox}</i>}</span>
+			))}
+			<span class="asof">As of <b>now</b> ▾</span>
+			<span class="me">council</span>
+		</div>
+		<div class="body"><slot /></div>
+	</div>
+	<figcaption>{caption}</figcaption>
+</figure>
+
+<style is:global>
+	.app {
+		--line: var(--sl-color-gray-5);
+		--soft: var(--sl-color-gray-6);
+		--ink: var(--sl-color-white);
+		--quiet: var(--sl-color-gray-3);
+		margin: 1.25rem 0;
+		font-size: 0.82rem;
+		line-height: 1.45;
+	}
+	.app .window { border: 1px solid var(--line); border-radius: 0.6rem; background: var(--sl-color-bg); color: var(--ink); overflow: hidden; }
+	.app .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1rem; padding: 0.55rem 0.9rem; border-bottom: 1px solid var(--line); background: var(--soft); }
+	.app .brand { color: var(--sl-color-text-accent); }
+	.app .page { color: var(--quiet); }
+	.app .page.on { color: var(--ink); font-weight: 600; box-shadow: 0 2px 0 var(--sl-color-text-accent); }
+	.app .asof { margin-inline-start: auto; padding: 0.1rem 0.5rem; border: 1px solid var(--line); border-radius: 0.3rem; background: var(--sl-color-bg); }
+	.app .me { color: var(--quiet); }
+	.app .n { margin-inline-start: 0.35rem; padding: 0 0.4rem; border-radius: 1rem; background: var(--sl-color-orange-low); color: var(--sl-color-orange-high); font-size: 0.72rem; font-style: normal; font-weight: 700; }
+	.app .body { padding: 0.9rem; }
+	.app h4 { margin: 0.9rem 0 0.4rem; color: var(--quiet); font-size: 0.74rem; font-weight: 700; letter-spacing: 0.03em; }
+	.app h4:first-child { margin-top: 0; }
+	.app p { margin: 0.2rem 0; }
+	.app .title { font-size: 1.05rem; font-weight: 700; }
+	.app .card { margin-bottom: 0.5rem; padding: 0.55rem 0.75rem; border: 1px solid var(--line); border-radius: 0.4rem; }
+	.app .card.on { border-color: var(--sl-color-text-accent); box-shadow: inset 3px 0 0 var(--sl-color-text-accent); }
+	.app .card.told { box-shadow: inset 3px 0 0 var(--sl-color-green); }
+	.app .card.in { margin-inline-start: 1.6rem; }
+	.app .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; }
+	.app .who { font-weight: 700; }
+	.app .dim { color: var(--quiet); }
+	.app .end { margin-inline-start: auto; }
+	.app .tag { padding: 0 0.4rem; border: 1px solid var(--line); border-radius: 0.3rem; color: var(--quiet); font-size: 0.72rem; }
+	.app .tag.hot { border-color: var(--sl-color-orange); color: var(--sl-color-orange-high); }
+	.app .tag.good { border-color: var(--sl-color-green); color: var(--sl-color-green-high); }
+	.app .tag.bad { border-color: var(--sl-color-red); color: var(--sl-color-red-high); }
+	.app .acts { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.45rem; }
+	.app .btn { padding: 0.15rem 0.6rem; border: 1px solid var(--sl-color-gray-4); border-radius: 0.3rem; }
+	.app .btn.main { border-color: var(--sl-color-text-accent); background: var(--sl-color-text-accent); color: var(--sl-color-text-invert); }
+	.app .field { display: block; min-height: 2.6rem; padding: 0.4rem 0.6rem; border: 1px solid var(--sl-color-gray-4); border-radius: 0.3rem; color: var(--quiet); }
+	.app .split { display: grid; grid-template-columns: minmax(0, 1fr) 13.5rem; gap: 1rem; }
+	.app .side { padding-inline-start: 1rem; border-inline-start: 1px solid var(--line); }
+	.app .rows { display: grid; }
+	.app .rows > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.7rem; padding: 0.4rem 0; border-top: 1px solid var(--line); }
+	.app .rows > div:first-child { border-top: 0; }
+	.app .left { width: 7rem; height: 6px; align-self: center; border-radius: 3px; background: var(--sl-color-blue-low); overflow: hidden; }
+	.app .left i { display: block; height: 100%; background: var(--sl-color-blue); }
+	.app figcaption { margin-top: 0.4rem; color: var(--sl-color-gray-3); font-size: var(--sl-text-sm); text-align: center; }
+	@media (max-width: 42rem) {
+		.app .split { grid-template-columns: 1fr; }
+		.app .side { padding: 0; border: 0; }
+	}
+</style>

@@ -1,0 +1,55 @@
+---
+title: Programs
+description: Use DNA from TypeScript or JavaScript. The client starts DNA when needed, follows changes, and has a type for every request.
+---
+
+The client needs Node 22 or newer and the `dna` program on the same machine. It installs nothing else. It is not published yet, so install it from the repository:
+
+```sh
+npm install /path/to/dna/packages/dna
+```
+
+## Ask
+
+```ts
+import { dna } from '@cyberuni/dna'
+
+const { ask, follow } = dna()
+
+const { by } = await ask({ do: 'set-up', name: 'notebook', by: 'Ada', voices: ['Ada'] })
+const { keys } = await ask({
+	do: 'capture',
+	by,
+	datums: [{ key: 'mara' }, { content: 'Mara', connects: { subject: '#mara', field: 'name' } }],
+})
+const { state } = await ask({ do: 'state', thing: keys.mara, asked: { instance: 'notebook' } })
+console.log(state[0].facts?.[0].content) // Mara
+```
+
+`dna()` uses your own store. Name another with `dna({ store: '/path/to/a.dna' })`. The client starts the service when none runs.
+
+Every request that the [command line](/dna/using/command-line/) has is here too. Your editor lists them, with the parts of each and of its answer.
+
+## Follow
+
+```ts
+for await (const change of follow()) {
+	console.log(change.kind, change.datums)
+}
+```
+
+This gives each change once and in order, from now on, also when DNA is restarted meanwhile. To go on where you stopped last time, keep the `point` of the last change, and give it as `after`.
+
+## When it fails
+
+A refusal is thrown as a `DnaError`, with a `cause` to act on and a `message` to read.
+
+| Cause | What to do |
+| --- | --- |
+| `no-dna` | The program is not on this machine, or not on the `PATH` |
+| `result-not-known` | DNA stopped before it answered. Look whether it was done, before you ask again |
+| any other | Nothing was done. The message says why |
+
+## Other languages
+
+Run `dna do <json>` for one request, or `dna mcp` to keep a conversation open over standard input and output.

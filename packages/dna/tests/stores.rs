@@ -1,0 +1,902 @@
+//! The SQLite store, which finds datums through indexes, must agree with the one in memory, which scans them all.
+
+use dna::{
+    ask::*,
+    capture::*,
+    datum::{vocabulary as v, *},
+    follow::{Kind, BEGINNING},
+    forget::*,
+    memory::Memory,
+    sqlite::{OpenRefusal, Sqlite},
+    store::Store,
+};
+use proptest::prelude::*;
+use std::{fs, path::Path};
+
+const NOW: i64 = 1_800_000_000_000_000;
+
+/// A step of a random history. Numbers pick from what exists when the step is taken.
+#[derive(Clone, Debug)]
+enum Step {
+    Fact {
+        by: usize,
+        thing: usize,
+        field: usize,
+        value: Option<i64>,
+        start: Option<usize>,
+        scope: bool,
+        because: usize,
+    },
+    Edit {
+        by: usize,
+        fact: usize,
+        happened: bool,
+    },
+    Follow {
+        by: usize,
+        fact: usize,
+    },
+    Correct {
+        by: usize,
+        what: usize,
+        replace: bool,
+        scope: bool,
+    },
+    Confirm {
+        by: usize,
+        fact: usize,
+    },
+    Join {
+        by: usize,
+        thing: usize,
+        set: usize,
+        at: Option<i64>,
+    },
+    Merge {
+        by: usize,
+        one: usize,
+        other: usize,
+    },
+    Voice {
+        by: usize,
+        who: usize,
+    },
+    /// A datum that names two fields and two things. Nothing forbids it.
+    Several {
+        by: usize,
+        things: (usize, usize),
+        fields: (usize, usize),
+    },
+    Erase {
+        by: usize,
+        what: usize,
+    },
+    Drop,
+}
+
+fn step() -> impl Strategy<Value = Step> {
+    let n = 0..1000usize;
+    prop_oneof![
+        5 => (0..3usize, 0..4usize, 0..4usize, prop::option::of(0..9i64), prop::option::of(0..4usize), any::<bool>(), 0..40usize)
+            .prop_map(|(by, thing, field, value, start, scope, because)| Step::Fact { by, thing, field, value, start, scope, because }),
+        5 => (0..3usize, n.clone(), any::<bool>()).prop_map(|(by, fact, happened)| Step::Edit { by, fact, happened }),
+        2 => (0..3usize, n.clone()).prop_map(|(by, fact)| Step::Follow { by, fact }),
+        5 => (0..3usize, n.clone(), any::<bool>(), any::<bool>())
+            .prop_map(|(by, what, replace, scope)| Step::Correct { by, what, replace, scope }),
+        1 => (0..3usize, n.clone()).prop_map(|(by, fact)| Step::Confirm { by, fact }),
+        2 => (0..3usize, 0..4usize, 0..4usize, prop::option::of(0..5i64)).prop_map(|(by, thing, set, at)| Step::Join { by, thing, set, at }),
+        1 => (0..3usize, 0..4usize, 0..4usize).prop_map(|(by, one, other)| Step::Merge { by, one, other }),
+        1 => (0..3usize, 0..3usize).prop_map(|(by, who)| Step::Voice { by, who }),
+        1 => (0..3usize, (0..4usize, 0..4usize), (0..4usize, 0..4usize))
+            .prop_map(|(by, things, fields)| Step::Several { by, things, fields }),
+        1 => (0..3usize, n).prop_map(|(by, what)| Step::Erase { by, what }),
+        4 => Just(Step::Drop),
+    ]
+}
+
+struct Cast {
+    instance: Id,
+    people: Vec<Id>,
+    things: Vec<Id>,
+    fields: Vec<Id>,
+    days: Vec<Id>,
+    story: Id,
+}
+
+fn set_up(store: &mut dyn Store) -> Cast {
+    let me = || Who::Named("me".into());
+    let first = NewInstance {
+        name: "one".into(),
+        by: Some(me()),
+        voices: vec![me()],
+        ..Default::default()
+    };
+    let written = store.capture(&first.capture(&*store).unwrap(), NOW).unwrap();
+    let me = written.recording.by;
+    let mut named = |names: &[&str]| {
+        let datums = names.iter().map(|name| NewDatum::saying(*name)).collect();
+        store
+            .capture(
+                &Capture {
+                    datums,
+                    by: Some(me.into()),
+                    ..Default::default()
+                },
+                NOW,
+            )
+            .unwrap()
+            .ids()
+    };
+    let others = named(&["ann", "bob"]);
+    let things = named(&["t0", "t1", "t2", "t3"]);
+    let mut fields = named(&["current", "every", "sum", "edited"]);
+    // So that some of the sets are threads (K30).
+    fields[3] = v::TEXT;
+    let days = named(&["2020-01-01", "2021-01-01", "2022-01-01", "not a day"]);
+    let story = named(&["story"])[0];
+    let second = NewInstance {
+        name: "two".into(),
+        by: Some(Who::Held(me)),
+        voices: vec![Who::Held(me), Who::Held(others[0])],
+        reads: vec![(fields[1], v::EVERY), (fields[2], v::SUM)],
+        may_drop: vec![fields[0], fields[3]],
+        ..Default::default()
+    };
+    let instance = store.capture(&second.capture(&*store).unwrap(), NOW).unwrap().ids()[0];
+    Cast {
+        instance,
+        people: vec![me, others[0], others[1]],
+        things,
+        fields,
+        days,
+        story,
+    }
+}
+
+/// What a step does, worked out from one store and then done to both.
+enum Act {
+    Capture(Capture),
+    Erase(Request),
+    Drop,
+    Nothing,
+}
+
+fn act(step: &Step, cast: &Cast, store: &Memory, facts: &[Id], all: &[Id]) -> Act {
+    let pick = |from: &[Id], at: usize| (!from.is_empty()).then(|| from[at % from.len()]);
+    let capture = |by: usize, datum: NewDatum| {
+        Act::Capture(Capture {
+            datums: vec![datum],
+            by: Some(cast.people[by].into()),
+            ..Default::default()
+        })
+    };
+    match step {
+        Step::Fact {
+            by,
+            thing,
+            field,
+            value,
+            start,
+            scope,
+            because,
+        } => {
+            let mut fact = NewDatum::fact(cast.things[*thing], cast.fields[*field]);
+            fact.content = value.map(Content::Whole);
+            if let Some(start) = start {
+                fact = fact.link(v::STARTS_AT, cast.days[*start]);
+            }
+            if *scope {
+                fact = fact.link(v::CLAIMED_IN, cast.story);
+            }
+            if let (true, Some(cause)) = (*because < 20, pick(facts, *because)) {
+                fact = fact.link(v::BECAUSE, cause);
+            }
+            capture(*by, fact)
+        }
+        Step::Edit { by, fact, happened } => {
+            let Some(fact) = pick(facts, *fact) else {
+                return Act::Nothing;
+            };
+            let meaning = if *happened {
+                Meaning::Happened
+            } else {
+                Meaning::RecordedWrongly
+            };
+            let edit = Edit::of(fact, cast.people[*by]).to(7).meaning(meaning);
+            edit.capture(store, &Settings::of(cast.instance, NOW))
+                .map_or(Act::Nothing, Act::Capture)
+        }
+        Step::Follow { by, fact } => pick(facts, *fact).map_or(Act::Nothing, |id| {
+            let fact = store.find(id).unwrap().unwrap();
+            let next = NewDatum::fact(fact.one(v::SUBJECT).unwrap(), fact.one(v::FIELD).unwrap());
+            capture(*by, next.with(8).link(v::FOLLOWS, id))
+        }),
+        Step::Correct {
+            by,
+            what,
+            replace,
+            scope,
+        } => pick(all, *what).map_or(Act::Nothing, |id| {
+            let datum = store.find(id).unwrap().unwrap();
+            let correction = match (replace, datum.one(v::SUBJECT), datum.one(v::FIELD)) {
+                (true, Some(thing), Some(field)) => NewDatum::fact(thing, field).with(9).link(v::REPLACES, id),
+                _ => NewDatum::new().link(v::WITHDRAWS, id),
+            };
+            capture(
+                *by,
+                if *scope {
+                    correction.link(v::CLAIMED_IN, cast.story)
+                } else {
+                    correction
+                },
+            )
+        }),
+        Step::Confirm { by, fact } => pick(facts, *fact).map_or(Act::Nothing, |fact| {
+            capture(*by, NewDatum::new().link(v::CONFIRMS, fact))
+        }),
+        Step::Join { by, thing, set, at } => {
+            let mut place = NewDatum::new()
+                .link(v::MEMBER, cast.things[*thing])
+                .link(v::SET, cast.things[*set]);
+            place.content = at.map(Content::Whole);
+            capture(*by, place)
+        }
+        Step::Merge { by, one, other } => capture(
+            *by,
+            NewDatum::new()
+                .link(v::DUPLICATE, cast.things[*one])
+                .link(v::OF, cast.things[*other]),
+        ),
+        Step::Several { by, things, fields } => capture(
+            *by,
+            NewDatum::fact(cast.things[things.0], cast.fields[fields.0])
+                .link(v::FIELD, cast.fields[fields.1])
+                .link(v::SUBJECT, cast.things[things.1])
+                .link(v::VALUE, cast.things[things.0]),
+        ),
+        Step::Voice { by, who } => capture(
+            *by,
+            NewDatum::new()
+                .link(v::INSTANCE, cast.instance)
+                .link(v::VOICE, cast.people[*who]),
+        ),
+        Step::Erase { by, what } => pick(all, *what).map_or(Act::Nothing, |id| {
+            Act::Erase(Request {
+                datums: vec![id],
+                fields: vec![],
+                by: cast.people[*by],
+                why: None,
+                instance: None,
+            })
+        }),
+        Step::Drop => Act::Drop,
+    }
+}
+
+/// Every question worth asking of a small network, with its answer written out.
+fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
+    let mut answers = vec![];
+    let voices = [
+        Voices::Schema,
+        Voices::Every,
+        Voices::Only(vec![cast.people[1], cast.people[2]]),
+    ];
+    let days = [None, Some(WorldTime::Point(cast.days[1]))];
+    // Each point is asked for by its recording, and the first also by its time.
+    let by_time = points.first().and_then(|point| store.recording(*point).unwrap());
+    let by_time = by_time.map(|recording| Some(RecordedBy::Time(recording.at)));
+    let by_datum = points.iter().map(|point| Some(RecordedBy::Datum(*point)));
+    for recorded_by in by_time.into_iter().chain(by_datum).chain([None]) {
+        for voices in &voices {
+            for world_time in days {
+                let mut settings = Settings::of(cast.instance, NOW);
+                settings.scopes = vec![None, Some(cast.story)];
+                (settings.recorded_by, settings.world_time, settings.voices) =
+                    (recorded_by, world_time, voices.clone());
+                let reader = match Reader::new(store, &settings) {
+                    Ok(reader) => reader,
+                    Err(refusal) => {
+                        answers.push(format!("{refusal:?}"));
+                        continue;
+                    }
+                };
+                threads(&reader, &cast.things, cast.story);
+                for thing in &cast.things {
+                    answers.push(format!("{:?}", reader.state(*thing)));
+                    answers.push(format!("{:?}", reader.members(*thing)));
+                    if *voices == Voices::Schema {
+                        in_parts(&reader, *thing, cast.story);
+                        what_is_left(store, &settings, &reader, *thing, cast);
+                    }
+                    answers.push(format!("{:?}", reader.connecting(&[(None, *thing)], true)));
+                    let both = [(None, *thing), (Some(v::FIELD), cast.fields[0])];
+                    answers.push(format!("{:?}", reader.connecting(&both, true)));
+                    let ways = [
+                        Way::Pair(v::MEMBER, v::SET),
+                        Way::Role(v::SUBJECT),
+                        Way::Field(cast.fields[1]),
+                    ];
+                    answers.push(format!("{:?}", reader.follow(*thing, &ways, Some(3), 20)));
+                }
+            }
+        }
+    }
+    answers
+}
+
+/// A question with a condition gives what the same question gives without the ones that asking for each finds (R294).
+fn what_is_left(store: &dyn Store, settings: &Settings, reader: &Reader<'_, dyn Store + '_>, thing: Id, cast: &Cast) {
+    for (role, others) in [
+        (v::SUBJECT, vec![]),
+        (v::SUBJECT, vec![(Some(v::FIELD), cast.fields[0])]),
+        (v::MEMBER, vec![(None, cast.things[0])]),
+    ] {
+        let only = Only {
+            without: vec![Condition {
+                role,
+                others: others.clone(),
+                step: None,
+            }],
+            after: None,
+        };
+        let Ok(asked) = Reader::new(store, settings).unwrap().only(only) else {
+            continue;
+        };
+        let is_left = |id: Id, at: usize| {
+            let named = [vec![(Some(role), id)], others.clone()].concat();
+            reader.connecting(&named, false).unwrap()[at].matches.is_empty()
+        };
+        if let Ok(mut all) = reader.members(thing) {
+            for (at, one) in all.iter_mut().enumerate() {
+                one.members.retain(|member| is_left(member.datum, at));
+            }
+            assert_eq!(asked.members(thing).unwrap(), all);
+        }
+        if let Ok(mut all) = reader.connecting(&[(None, thing)], false) {
+            for (at, one) in all.iter_mut().enumerate() {
+                one.matches.retain(|one| is_left(one.datum, at));
+            }
+            assert_eq!(asked.connecting(&[(None, thing)], false).unwrap(), all);
+        }
+    }
+}
+
+/// Read part by part from either end, a long answer is the same as at once (R269, R270, R271, R272).
+fn in_parts<N: dna::ask::Network + ?Sized>(reader: &Reader<'_, N>, thing: Id, story: Id) {
+    for (at, scope) in [None, Some(story)].into_iter().enumerate() {
+        let whole = reader.members(thing).map(|all| all[at].members.clone());
+        let named = [(None, thing)];
+        let matches = reader.connecting(&named, true).map(|all| all[at].clone());
+        for (way, most) in [
+            (Toward::End, 1),
+            (Toward::Start, 1),
+            (Toward::End, 3),
+            (Toward::Start, 2),
+        ] {
+            let mut read = vec![];
+            let mut after = None;
+            let done = loop {
+                match reader.members_part(thing, scope, after, way, most) {
+                    Ok(part) => {
+                        assert!(part.members.len() == most || !part.more);
+                        after = part.members.last().map(|(place, member)| (*place, member.datum));
+                        read.extend(part.members.into_iter().map(|(_, member)| member));
+                        if !part.more {
+                            break Ok(());
+                        }
+                    }
+                    Err(refusal) => break Err(refusal),
+                }
+            };
+            if way == Toward::Start {
+                read.reverse();
+            }
+            assert_eq!(done.map(|()| read), whole, "{way:?} {most}");
+
+            let (mut read, mut dropped, mut after) = (vec![], false, None);
+            let done = loop {
+                match reader.connecting_part(&named, true, scope, after, way, most) {
+                    Ok(part) => {
+                        after = part.matches.last().map(|one| one.datum);
+                        dropped |= part.history_dropped;
+                        read.push(part.matches);
+                        if !part.more {
+                            break Ok(());
+                        }
+                    }
+                    Err(refusal) => break Err(refusal),
+                }
+            };
+            read.iter_mut()
+                .for_each(|part| part.sort_by_key(|one| (one.datum, one.roles.clone())));
+            if way == Toward::Start {
+                read.reverse();
+            }
+            let whole = matches.clone().map(|whole| (whole.matches, whole.history_dropped));
+            assert_eq!(done.map(|()| (read.concat(), dropped)), whole, "{way:?} {most}");
+        }
+    }
+}
+
+/// The sets by their newest member are what a look at every set finds (R642).
+fn threads<N: dna::ask::Network + ?Sized>(reader: &Reader<'_, N>, sets: &[Id], story: Id) {
+    for (at, scope) in [None, Some(story)].into_iter().enumerate() {
+        let Ok((found, more)) = reader.threads(scope, 100) else {
+            continue;
+        };
+        assert!(!more);
+        let mut newest: Vec<(Id, Id)> = vec![];
+        for set in sets {
+            let memberships = reader.connecting(&[(Some(v::SET), *set)], false).unwrap()[at]
+                .matches
+                .clone();
+            let all = memberships.iter().map(|one| one.datum);
+            let member = |id: &Id| reader.network().find(*id).unwrap().unwrap().one(v::MEMBER).is_some();
+            // With so few members, all of them are among the last 100 (K30).
+            let says = |id: Id| {
+                let text = [(Some(v::SUBJECT), id), (Some(v::FIELD), v::TEXT)];
+                !reader.connecting(&text, false).unwrap()[at].matches.is_empty()
+            };
+            if reader.members(*set).unwrap()[at]
+                .members
+                .iter()
+                .any(|one| says(one.datum))
+            {
+                newest.extend(all.filter(member).max().map(|membership| (membership, *set)));
+            }
+        }
+        newest.sort_unstable();
+        newest.reverse();
+        let known = found
+            .iter()
+            .map(|one| (one.membership, one.set))
+            .filter(|(_, set)| sets.contains(set));
+        assert_eq!(known.collect::<Vec<_>>(), newest);
+        let (first, more) = reader.threads(scope, 1).unwrap();
+        assert_eq!((&first[..], more), (&found[..found.len().min(1)], found.len() > 1));
+    }
+}
+
+/// What an adapter finds in its own way must be what a plain scan finds.
+fn found(store: &dyn Store, cast: &Cast, all: &[Id]) -> Vec<String> {
+    let mut found = vec![];
+    for id in all.iter().chain(&cast.things).chain(&cast.fields).chain(&cast.people) {
+        found.push(format!("{:?} {:?}", store.roles(*id), store.together(&[(None, *id)])));
+    }
+    let mut named: Vec<(Option<Id>, Id)> = vec![(None, cast.people[0]), (Some(v::BY), cast.people[1])];
+    for (thing, field) in cast.things.iter().zip(&cast.fields) {
+        named.extend([(None, *thing), (Some(v::SUBJECT), *thing), (Some(v::VALUE), *thing)]);
+        named.extend([(None, *field), (Some(v::FIELD), *field)]);
+    }
+    named.extend(all.iter().take(3).map(|id| (Some(v::RECORDED), *id)));
+    for one in &named {
+        for other in &named {
+            found.push(format!("{:?}", store.together(&[*one, *other])));
+            found.push(format!("{:?}", store.together(&[*one, named[3], *other])));
+        }
+    }
+    found
+}
+
+fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
+    let (mut memory, mut file) = (Memory::default(), Sqlite::open(path).unwrap());
+    let cast = set_up(&mut memory);
+    set_up(&mut file);
+    let (mut facts, mut all, mut points) = (vec![], vec![], vec![]);
+    for (at, step) in steps.iter().enumerate() {
+        match act(step, &cast, &memory, &facts, &all) {
+            Act::Capture(capture) => {
+                let written = memory.capture(&capture, NOW);
+                prop_assert_eq!(&file.capture(&capture, NOW), &written);
+                for datum in written
+                    .iter()
+                    .flat_map(|written| &written.datums[..written.datums.len() - 1])
+                {
+                    all.push(datum.id);
+                    facts.extend(datum.is_fact().then_some(datum.id));
+                }
+            }
+            Act::Erase(request) => {
+                prop_assert_eq!(file.erase(&request, NOW), memory.erase(&request, NOW));
+            }
+            Act::Drop => {
+                let before = answers(&memory, &cast, &points);
+                let dropped = memory.drop_replaced(Some(cast.instance), cast.people[0], NOW);
+                prop_assert_eq!(&file.drop_replaced(Some(cast.instance), cast.people[0], NOW), &dropped);
+                // R420, R421: an answer stays the same, or says that history was dropped.
+                for (before, after) in before.iter().zip(answers(&memory, &cast, &points)) {
+                    prop_assert!(
+                        *before == after || after.contains("history_dropped: true"),
+                        "{}\n{}",
+                        before,
+                        after
+                    );
+                }
+            }
+            Act::Nothing => {}
+        }
+        if at % 8 == 0 {
+            points.push(memory.last().unwrap().unwrap().id);
+        }
+    }
+    let told = answers(&memory, &cast, &points);
+    if std::env::var("SHOW").is_ok() {
+        let count = |text: &str| told.iter().filter(|answer| answer.contains(text)).count();
+        let gone = |kind| {
+            memory
+                .changes(BEGINNING, 9999)
+                .unwrap()
+                .iter()
+                .filter(|change| change.kind == kind)
+                .count()
+        };
+        eprintln!(
+            "SHOW erased={} dropped={} said_dropped={} doubt={} unplaced={} corrected={}",
+            gone(Kind::Erased),
+            gone(Kind::Dropped),
+            count("history_dropped: true"),
+            count("in_doubt: true"),
+            count("unplaced: [Id"),
+            count("corrected: true")
+        );
+    }
+    prop_assert_eq!(&answers(&file, &cast, &points), &told);
+    prop_assert_eq!(found(&file, &cast, &all), found(&memory, &cast, &all));
+    prop_assert_eq!(file.changes(BEGINNING, 9999), memory.changes(BEGINNING, 9999));
+    let mut whole = file.changes(BEGINNING, 9999).unwrap();
+    whole.reverse();
+    // Read back part by part, it is the same list the other way round (R314 to R317).
+    for store in [&file as &dyn Store, &memory] {
+        let (mut read, mut before) = (vec![], None);
+        loop {
+            let part = store.changes_before(before, 2).unwrap();
+            let Some(last) = part.last() else { break };
+            before = Some(last.point());
+            read.extend(part);
+        }
+        prop_assert_eq!(&read, &whole);
+        prop_assert_eq!(store.changes_before(Some(BEGINNING), 2), Ok(vec![]));
+        prop_assert_eq!(store.changes_before(Some(Id(7)), 2), Err(Refusal::NotHeld(Id(7))));
+    }
+    drop(file);
+    let file = Sqlite::open(path).unwrap();
+    prop_assert_eq!(&answers(&file, &cast, &points), &told, "after opening the file again");
+    // Whatever happened to it, a store that nothing damaged is whole (copy#R725).
+    let checked = file.check().unwrap();
+    prop_assert_eq!(&checked.problems, &vec![]);
+    prop_assert_eq!(checked, memory.check().unwrap());
+    Ok(())
+}
+
+/// Set `HISTORIES` for a longer run.
+fn cases() -> u32 {
+    std::env::var("HISTORIES")
+        .ok()
+        .and_then(|cases| cases.parse().ok())
+        .unwrap_or(48)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: cases(), ..Default::default() })]
+    #[test]
+    fn both_stores_give_every_answer_alike(steps in prop::collection::vec(step(), 1..40)) {
+        let folder = tempfile::tempdir().unwrap();
+        both(&steps, &folder.path().join("dna.db"))?;
+    }
+}
+
+#[test]
+fn a_thing_with_many_facts_is_found_alike() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut memory = Memory::default();
+    let mut file = Sqlite::open(&folder.path().join("dna.db")).unwrap();
+    let cast = set_up(&mut memory);
+    set_up(&mut file);
+    let facts = (0..700).map(|at: usize| {
+        let fact = NewDatum::fact(cast.things[at % 8 / 5], cast.fields[at % 3]).with(at as i64);
+        fact.link(v::VALUE, cast.things[2 + at % 2])
+    });
+    let capture = Capture {
+        datums: facts.collect(),
+        by: Some(cast.people[0].into()),
+        ..Default::default()
+    };
+    let written = memory.capture(&capture, NOW).unwrap();
+    assert_eq!(file.capture(&capture, NOW).as_ref(), Ok(&written));
+    let some = &written.ids()[..5];
+    assert_eq!(found(&file, &cast, some), found(&memory, &cast, some));
+    for thing in &cast.things[..2] {
+        for field in &cast.fields[..3] {
+            let named = [(Some(v::SUBJECT), *thing), (Some(v::FIELD), *field)];
+            assert!(file.together(&named).unwrap().len() > 50);
+        }
+    }
+}
+
+fn file_holds(folder: &Path, secret: &[u8]) -> bool {
+    let holds = |path| fs::read(path).unwrap().windows(secret.len()).any(|part| part == secret);
+    fs::read_dir(folder).unwrap().any(|entry| holds(entry.unwrap().path()))
+}
+
+#[test]
+fn an_erased_secret_is_in_no_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("dna.db");
+    let mut store = Sqlite::open(&path).unwrap();
+    let cast = set_up(&mut store);
+    let secret = "correct-horse-battery-staple-".repeat(400);
+    let by = Some(Ref::Held(cast.people[1]));
+    let note = NewDatum::fact(cast.things[0], cast.fields[0]).with(secret.as_str());
+    // It is also a handle, so it is in an index too.
+    let alias = NewDatum::new().link(v::ALIAS, Ref::New(0)).link(v::OF, cast.things[0]);
+    let ids = store
+        .capture(
+            &Capture {
+                datums: vec![note, alias],
+                by,
+                ..Default::default()
+            },
+            NOW,
+        )
+        .unwrap()
+        .ids();
+    let small = NewDatum::saying("small-secret-in-a-crowd");
+    let crowd = (0..200)
+        .map(|n| NewDatum::saying(format!("neighbour {n}").as_str()))
+        .chain([small])
+        .collect();
+    let small = *store
+        .capture(
+            &Capture {
+                datums: crowd,
+                by,
+                ..Default::default()
+            },
+            NOW,
+        )
+        .unwrap()
+        .ids()
+        .last()
+        .unwrap();
+    assert!(file_holds(folder.path(), b"battery-staple") && file_holds(folder.path(), b"small-secret"));
+
+    let request = |by, datums: &[Id]| Request {
+        datums: datums.to_vec(),
+        fields: vec![],
+        by,
+        why: None,
+        instance: None,
+    };
+    let stranger = store.erase(&request(cast.people[2], &[ids[0]]), NOW);
+    assert_eq!(stranger, Err(EraseRefusal::NotAllowed(ids[0])), "R410");
+
+    // R407: another reader of the file holds the log open.
+    let reader = rusqlite::Connection::open(&path).unwrap();
+    reader.execute_batch("begin; select count(*) from datum;").unwrap();
+    let erased = store.erase(&request(cast.people[1], &[ids[0], small]), NOW).unwrap();
+    assert!(erased.pending);
+    assert_eq!(store.erasure(ids[0]), Ok(Some(Erasure::Pending)));
+    assert!(
+        store.find(ids[0]).unwrap().unwrap().is_erased(),
+        "R401: nobody is given it while it is pending"
+    );
+    drop(reader);
+    assert_eq!(store.finish_erasing(), Ok(false));
+    assert_eq!(store.erasure(ids[0]), Ok(Some(Erasure::Finished)), "R408");
+    assert!(
+        !file_holds(folder.path(), b"battery-staple") && !file_holds(folder.path(), b"small-secret"),
+        "R400"
+    );
+
+    let again = store.erase(&request(cast.people[0], &[ids[0]]), NOW).unwrap();
+    assert_eq!((again.already_erased, again.record), (vec![ids[0]], None), "R413");
+    assert_eq!(
+        store.changes(BEGINNING, 999).unwrap().last().unwrap().kind,
+        Kind::Erased,
+        "R307"
+    );
+    let record = erased.record.unwrap();
+    assert_eq!(
+        store.erase(&request(cast.people[0], &[record]), NOW),
+        Err(EraseRefusal::NotAllowed(record)),
+        "R414"
+    );
+}
+
+#[test]
+fn a_store_that_cannot_be_used_is_refused() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("dna.db");
+    let mut store = Sqlite::open(&path).unwrap();
+    set_up(&mut store);
+    assert_eq!(store.changes(Id(7), 1), Err(Refusal::NotHeld(Id(7))), "R312");
+    drop(store);
+    let bytes = fs::read(&path).unwrap();
+    fs::write(&path, &bytes[..bytes.len() / 2]).unwrap();
+    assert!(matches!(Sqlite::open(&path).err(), Some(OpenRefusal::Damaged(_))), "R9");
+    fs::write(&path, &bytes).unwrap();
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .pragma_update(None, "user_version", 99)
+        .unwrap();
+    let newer = fs::read(&path).unwrap();
+    assert_eq!(Sqlite::open(&path).err(), Some(OpenRefusal::Newer), "R10");
+    assert_eq!(fs::read(&path).unwrap(), newer, "R10: left as it was");
+}
+
+fn dropping(store: &mut dyn Store) {
+    let cast = set_up(store);
+    let [me, ann, bob] = cast.people[..] else {
+        unreachable!()
+    };
+    let (thing, field) = (cast.things[0], cast.fields[0]);
+    let put = |store: &mut dyn Store, by: Id, datum: NewDatum| {
+        store
+            .capture(
+                &Capture {
+                    datums: vec![datum],
+                    by: Some(by.into()),
+                    ..Default::default()
+                },
+                NOW,
+            )
+            .unwrap()
+            .ids()[0]
+    };
+    let fact = |said: &str| NewDatum::fact(thing, field).with(said);
+    let state = |store: &dyn Store, at: Option<Id>| {
+        let mut settings = Settings::of(cast.instance, NOW);
+        settings.recorded_by = at.map(RecordedBy::Datum);
+        Reader::new(store, &settings).unwrap().field(thing, field).unwrap()[0].clone()
+    };
+    let says = |state: &FieldState| match &state.reading {
+        Reading::Facts(facts) => facts.iter().map(|standing| standing.fact.id).collect::<Vec<_>>(),
+        other => panic!("{other:?}"),
+    };
+
+    let first = put(
+        store,
+        me,
+        fact("zebra-in-the-first-draft").link(v::STARTS_AT, cast.days[0]),
+    );
+    let second = put(store, me, fact("second").link(v::REPLACES, first));
+    let noted = put(store, me, fact("noted").link(v::REPLACES, second));
+    let note = put(store, me, NewDatum::saying("why?").link(v::ANSWERS, second));
+    // Ann is a voice of this instance and not of the other, which still reads the fact she replaced (R418).
+    let hers = put(store, ann, NewDatum::fact(cast.things[1], field).with("hers"));
+    let mine = put(store, me, NewDatum::fact(cast.things[2], field).with("mine"));
+    let over_mine = put(
+        store,
+        ann,
+        NewDatum::fact(cast.things[2], field)
+            .with("over")
+            .link(v::REPLACES, mine),
+    );
+    let withdrawn = put(store, me, fact("withdrawn"));
+    put(store, me, NewDatum::new().link(v::WITHDRAWS, withdrawn));
+
+    assert_eq!(
+        store.drop_replaced(Some(cast.instance), bob, NOW),
+        Err(DropRefusal::NotTheRunner),
+        "R427"
+    );
+    let one = instances(&*store).unwrap()[0];
+    assert_eq!(
+        store.drop_replaced(Some(one), me, NOW),
+        Err(DropRefusal::NotAllowed(one)),
+        "R427"
+    );
+    let now = state(store, None);
+    let dropped = store.drop_replaced(Some(cast.instance), me, NOW).unwrap();
+    assert_eq!(
+        dropped.dropped,
+        [first],
+        "R416 to R419: {second:?} {note:?} {hers:?} {over_mine:?}"
+    );
+    assert_eq!((state(store, None), says(&now)), (now.clone(), vec![noted]), "R421");
+    let then = state(store, Some(first));
+    assert_eq!((says(&then), then.history_dropped), (vec![], true), "R420");
+    let reader = Reader::new(store, &Settings::of(cast.instance, NOW)).unwrap();
+    assert_eq!(reader.named(first).err(), Some(Refusal::Dropped(first)), "R424");
+    let last = store.changes(BEGINNING, 999).unwrap().pop().unwrap();
+    assert_eq!(
+        (last.kind, last.recording.by, last.gone()),
+        (Kind::Dropped, me, vec![first]),
+        "R426"
+    );
+
+    // R422: the replacement still starts where the dropped fact did.
+    let mut early = Settings::of(cast.instance, NOW);
+    early.world_time = Some(WorldTime::Time(0));
+    let early = Reader::new(store, &early).unwrap().field(thing, field).unwrap();
+    assert_eq!(says(&early[0]), []);
+    // R425: with both replacements gone, the field would read the dropped fact again.
+    for replacement in [second, noted] {
+        put(store, me, NewDatum::new().link(v::WITHDRAWS, replacement));
+    }
+    assert!(state(store, None).history_dropped);
+    let connects = NewDatum::new().link(v::CONFIRMS, first);
+    let late = store.capture(
+        &Capture {
+            datums: vec![connects],
+            by: Some(me.into()),
+            ..Default::default()
+        },
+        NOW,
+    );
+    assert!(matches!(late, Err(CaptureRefusal::Missing { .. })), "R428");
+}
+
+#[test]
+fn only_what_nothing_depends_on_is_dropped() {
+    dropping(&mut Memory::default());
+    let folder = tempfile::tempdir().unwrap();
+    dropping(&mut Sqlite::open(&folder.path().join("dna.db")).unwrap());
+    assert!(!file_holds(folder.path(), b"zebra-in-the"), "R423");
+}
+
+#[test]
+fn a_question_by_time_takes_in_the_moment_itself() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut store = Sqlite::open(&folder.path().join("dna.db")).unwrap();
+    let cast = set_up(&mut store);
+    let capture = Capture {
+        datums: vec![NewDatum::saying("x")],
+        by: Some(cast.people[0].into()),
+        ..Default::default()
+    };
+    let recording = store.capture(&capture, NOW).unwrap().recording;
+    assert_eq!(store.last_until(recording.at).unwrap().unwrap(), recording, "R292");
+    assert_ne!(store.last_until(recording.at - 1).unwrap().unwrap(), recording);
+}
+
+#[test]
+fn a_store_whose_log_was_half_folded_in_is_not_damaged() {
+    let (folder, copy) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let path = folder.path().join("dna.db");
+    let mut store = Sqlite::open(&path).unwrap();
+    let cast = set_up(&mut store);
+    let texts = (0..500)
+        .map(|at| NewDatum::saying(format!("{at} {}", "x".repeat(200)).as_str()))
+        .collect();
+    let capture = Capture {
+        datums: texts,
+        by: Some(cast.people[0].into()),
+        ..Default::default()
+    };
+    let last = store.capture(&capture, NOW).unwrap().recording;
+    let beside = |folder: &std::path::Path| folder.join("dna.db-wal");
+    let (mut file, log) = (fs::read(&path).unwrap(), fs::read(beside(folder.path())).unwrap());
+    drop(store);
+    // The first page of the finished file is in place, and the rest is still only in the log.
+    let finished = fs::read(&path).unwrap();
+    assert!(file.len() < finished.len());
+    file.resize(file.len().max(4096), 0);
+    file[..4096].copy_from_slice(&finished[..4096]);
+    let place = copy.path().join("dna.db");
+    fs::write(&place, &file).unwrap();
+    fs::write(beside(copy.path()), &log).unwrap();
+    assert_eq!(Sqlite::open(&place).unwrap().last().unwrap(), Some(last));
+    // Without its log, the same file has lost something.
+    let cut = tempfile::tempdir().unwrap();
+    let place = cut.path().join("dna.db");
+    fs::write(&place, &file).unwrap();
+    assert!(matches!(Sqlite::open(&place).err(), Some(OpenRefusal::Damaged(_))));
+}
+
+#[test]
+fn a_store_that_was_only_half_made_is_made_again() {
+    let (folder, copy) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let path = folder.path().join("dna.db");
+    let file = rusqlite::Connection::open(&path).unwrap();
+    file.execute_batch("create table x (y); drop table x; begin; create table x (y); insert into x values (1);")
+        .unwrap();
+    // As a process leaves it when it stops here: the file has changed, and the old pages are beside it.
+    file.cache_flush().unwrap();
+    for entry in fs::read_dir(folder.path()).unwrap().map(Result::unwrap) {
+        fs::copy(entry.path(), copy.path().join(entry.file_name())).unwrap();
+    }
+    assert_eq!(fs::read_dir(copy.path()).unwrap().count(), 2);
+    let mut store = Sqlite::open(&copy.path().join("dna.db")).unwrap();
+    set_up(&mut store);
+}

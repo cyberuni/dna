@@ -1,6 +1,6 @@
 ---
 title: Splitting and merging
-description: A split creates new datums and keeps the original. A merge relates a duplicate to the datum that replaces it.
+description: A split makes new datums and keeps the original. A merge connects a duplicate to the datum that stands for both.
 ---
 
 import DatumGraph from '../../../components/DatumGraph.astro'
@@ -10,30 +10,30 @@ import { afterSplit, beforeSplit, merged } from '../../../lib/examples'
 
 People write coarse datums first and refine them later. A "Travel" note grows into itineraries, bookings and research. A story plot splits into scenes.
 
-DNA treats both directions, splitting and merging, as adding relations. Nothing is moved and nothing is deleted.
+DNA does both by attaching datums. Nothing is moved and nothing is deleted.
 
 ## Splitting
 
-A split creates new datums and relates them back to the original, as *split into* and *split from*. The original keeps its identity.
+A split makes new datums and connects them to the original, which keeps its identity.
 
 <Deck label="Splitting a note">
 <Slide title="Before the split">
 
-One note holds everything about a trip. A budget sheet is related to it.
+One note holds everything about a trip. A budget sheet is connected to it.
 
 <DatumGraph graph={beforeSplit} />
 
 </Slide>
 <Slide title="After the split">
 
-Three new datums exist. Each is related to the original note, and the note is related to each of them.
+Three new datums exist. Each is connected to the original note.
 
 <DatumGraph graph={afterSplit} />
 
 </Slide>
 <Slide title="What did not change">
 
-The note is still the same datum. The budget still points at it, and that relation was not touched.
+The note is still the same datum. The budget is still connected to it, and that connection was not touched.
 
 <DatumGraph graph={afterSplit} highlight={['travel', 'budget']} />
 
@@ -42,22 +42,21 @@ The note is still the same datum. The budget still points at it, and that relati
 
 Because the original stays, a split cannot break a link. This is why DNA no longer needs content IDs to repair links, as the 2014 notes proposed. See [Identity](/dna/concepts/identity/#what-dna-does-not-use-as-identity).
 
-Split a part out into a datum of its own when it changes independently of the rest, or when something depends on it independently. See [Dependencies and change](/dna/concepts/dependencies-and-change/#record-a-dependency-at-the-scale-of-what-it-relies-on).
-
-Splitting a repository works the same way. The original still records what was split out, as git subtree does.
+Give a part its own datum when it changes on its own, or when something depends on it alone. See [Kept answers](/dna/concepts/kept-answers/#name-the-part-when-the-part-stands-alone).
 
 ## Merging
 
-A merge relates the duplicate to the datum that replaces it, as *superseded by*. It also marks the duplicate's state, so readers follow the relation.
+Two datums turn out to be one thing. A merge connects the `duplicate` to the datum that stands `of` both.
 
 <DatumGraph
 	graph={merged}
-	caption="The duplicate is kept and marked. A reader that arrives at it follows the relation to the datum that replaced it."
+	caption="The duplicate is kept. Asking for either one gathers the facts of both."
 />
 
-The duplicate is not deleted, so a reference to it still resolves. A reader lands on the duplicate, sees its state, and follows *superseded by*.
+- **The state of each draws on the facts of both.** Where they differ, DNA reports a disagreement.
+- **A new fact keeps the identity its writer named.** So when a merge was wrong, withdraw it, and every fact is still on the right datum.
 
-How to detect a duplicate before it is merged is one of the [open questions](/dna/open-questions/).
+DNA does not find duplicates by itself. That is one of the [open questions](/dna/open-questions/).
 
 ## In the specification
 

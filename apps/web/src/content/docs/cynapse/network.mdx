@@ -1,0 +1,58 @@
+---
+title: cynapse as a network
+description: Five use cases of agents and people who reach each other, each with its flow, a screen and what DNA gives it.
+---
+
+import CynapseScreen from '../../../components/CynapseScreen.astro'
+import CynapseTerminal from '../../../components/CynapseTerminal.astro'
+import UseCase from '../../../components/UseCase.astro'
+
+cynapse is a network, so anyone in it can start, join, leave and be reached, whether agent or person. These five use cases follow from that. They are not in cynapse's own specification yet. The same small team appears on all four pages. A captain and two workers add card payments to a shop, a reviewer checks them, and the council decides what they cannot.
+
+Every screen is a proposal, and the names, times and numbers in it are made up. In a diagram, an orange step needs something that DNA does not have yet. The labels G1 to G6 are explained in the [findings](/dna/cynapse/findings/#what-dna-has-to-gain).
+
+## Reaching each other
+
+### UC21. Start a conversation
+
+Today the app of cynapse lets a person answer. In a network, a person also speaks first.
+
+<UseCase id="UC21" />
+
+<CynapseScreen name="start" />
+
+### UC22. Join and leave a channel
+
+A reviewer is needed for an hour, and not for the rest of the week.
+
+<UseCase id="UC22" />
+
+<CynapseTerminal name="members" />
+
+## Being reached
+
+### UC23. Be told
+
+A runtime wakes an agent. Nobody wakes a person, so an agent can wait for hours for an answer of one word.
+
+<UseCase id="UC23" />
+
+<CynapseScreen name="told" />
+
+### UC24. Know that it was read
+
+"Stop the release" is only of use if it arrived.
+
+<UseCase id="UC24" />
+
+<CynapseTerminal name="seen" />
+
+## Further than one machine
+
+### UC25. Reach another machine
+
+This is the largest of the 25. It needs a design of its own.
+
+<UseCase id="UC25" />
+
+<CynapseScreen name="machines" />

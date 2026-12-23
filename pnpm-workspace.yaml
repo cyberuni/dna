@@ -1,5 +1,6 @@
 packages:
-  - "apps/*"
+  - 'apps/*'
+  - 'packages/*'
 
 allowBuilds:
   esbuild: true
@@ -12,3 +13,8 @@ allowBuilds:
 # install instead of being silently excluded.
 minimumReleaseAge: 1440 # 1 day
 minimumReleaseAgeStrict: true
+
+# svgo 4 and css-select 6 ask for css-what 7, which has three advisories fixed
+# only in 8.1.0. Remove this once svgo asks for css-what 8.1.0 or later.
+overrides:
+  css-what@<8.1.0: ^8.1.0

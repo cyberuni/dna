@@ -1,0 +1,66 @@
+---
+/** One measure for a few cases, longest bar to the largest value. */
+import { type Bar, cleanTop, figure } from '../lib/chart'
+import ChartFrame from './ChartFrame.astro'
+
+interface Props {
+	title: string
+	subtitle: string
+	/** What the cases are, for the table. */
+	of: string
+	unit: string
+	bars: Bar[]
+}
+
+const { title, subtitle, of, unit, bars } = Astro.props
+const top = cleanTop(Math.max(...bars.map((bar) => bar.value)))
+---
+
+<ChartFrame {title} {subtitle} columns={[of, unit]} rows={bars.map((bar) => [bar.name, figure(bar.value)])}>
+	<div class="bars">
+		{bars.map((bar) => (
+			<>
+				<span class="name">{bar.name}</span>
+				<div class="track">
+					<div class="bar" tabindex="0" role="img" style={`width:${(85 * bar.value) / top}%`}
+						aria-label={`${bar.name}: ${figure(bar.value)} ${unit}`}
+						data-tip={`${figure(bar.value)} ${unit}\n${bar.name}`} />
+					<span class="value">{figure(bar.value)}</span>
+				</div>
+			</>
+		))}
+	</div>
+</ChartFrame>
+
+<style>
+	.bars {
+		display: grid;
+		grid-template-columns: max-content 1fr;
+		align-items: center;
+		gap: 0 0.75rem;
+	}
+
+	.name,
+	.value {
+		color: var(--chart-ink);
+	}
+
+	.track {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding-block: 6px;
+		border-inline-start: 1px solid var(--chart-axis);
+	}
+
+	.bar {
+		height: 20px;
+		border-radius: 0 4px 4px 0;
+		background: var(--chart-1);
+	}
+
+	.bar:hover,
+	.bar:focus {
+		filter: brightness(1.12);
+	}
+</style>

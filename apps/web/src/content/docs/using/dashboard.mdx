@@ -1,0 +1,66 @@
+---
+title: Dashboard
+description: Browse the store in your browser, see what waits for you, read and join threads, follow what is recorded, and ask about any point in time.
+---
+
+import { Image } from 'astro:assets'
+import datumDark from '../../../assets/dashboard/datum-dark.png'
+import datumLight from '../../../assets/dashboard/datum-light.png'
+import inboxDark from '../../../assets/dashboard/inbox-dark.png'
+import inboxLight from '../../../assets/dashboard/inbox-light.png'
+import threadDark from '../../../assets/dashboard/thread-dark.png'
+import threadLight from '../../../assets/dashboard/thread-light.png'
+
+export const threadShows = 'A thread in the dashboard. The editor asks about a mistake in chapter 9, the researcher answers, Mia posts a direction, and the editor says it is done. Below is the form to post a message.'
+export const inboxShows = 'The inbox of Mia. A question about chapter 12 waits for an answer, with a field to write it and two buttons: Answer, and Dealt with, no answer needed. Below are the threads that Mia has not read yet, each with a button to mark it as read.'
+export const datumShows = 'The page of Ann at chapter 10 of The long night. Her trade is spy, her home is the harbour, and she has 1 arm. Below, the earlier fact that she was a captain is marked as corrected.'
+
+```sh
+dna open
+```
+
+This opens the dashboard of your store in the browser. It runs on your machine, and only the browser that this command opened can use it.
+
+| View | What it shows |
+| --- | --- |
+| Inbox | What waits for you, and what you have not read |
+| Threads | Each thread, the one with the newest message first. A set without messages, such as a timeline, is not listed |
+| A thread | The messages in order, with room for yours. New ones appear as they are recorded |
+| Changes | What was recorded, the newest first |
+| A datum | Its state, what was corrected, its members, and everything that connects it |
+| An instance | Whose datums count, and how fields are read |
+
+## Join a conversation
+
+Open a thread, write, and send. Choose **This is a direction** when agents are to act on it. Your message is recorded as said by the person you choose, and it counts once that person is a voice of the instance.
+
+<Image class="light:sl-hidden" src={threadDark} alt={threadShows} />
+<Image class="dark:sl-hidden" src={threadLight} alt={threadShows} />
+
+Here an author, Mia, and two agents work on a made-up novel.
+
+## See what waits for you
+
+Open **Inbox** and say who you are. Messages that wait for you come first, the oldest at the top. Below are the threads with messages you have not read.
+
+<Image class="light:sl-hidden" src={inboxDark} alt={inboxShows} />
+<Image class="dark:sl-hidden" src={inboxLight} alt={inboxShows} />
+
+- **Answer** posts in the thread of the message. The message then waits for nobody.
+- **Dealt with, no answer needed** takes the message out of your inbox only. It still waits for anyone else it was meant for.
+- **Mark as read** remembers how far you have read. Nothing is marked by looking.
+
+To make your own message wait for someone, open **It waits for somebody** below the message in a thread. Agents and programs do the same with [`awaits`](/dna/using/command-line/#ask-somebody). To answer with a direction, open the thread and choose **Answer this**.
+
+The inbox shows what holds now, outside every story or supposition. It looks at the 50 threads that gained a message last, and says when there are more.
+
+## Ask about another time
+
+The settings at the top are the four [settings of a question](/dna/concepts/asking/#four-settings). Set **Recorded by** to see the store as it was, or the world time to see what held at a date or a chapter. The address of the page keeps them, so you can come back to a view.
+
+<Image class="light:sl-hidden" src={datumDark} alt={datumShows} />
+<Image class="dark:sl-hidden" src={datumLight} alt={datumShows} />
+
+This is a character of the same novel, asked about at chapter 10. The state follows the settings, and a corrected fact stays readable below it.
+
+To open a view from the command line, give its address: `dna open "#/thread/..."`.

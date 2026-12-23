@@ -1,27 +1,40 @@
 ---
 title: Instances
-description: An instance is a way of using DNA, a schema that one kind of application follows. It declares types, roles, kinds of change and retention.
+description: An instance is a way of using DNA. Its schema says whose datums count, how fields are read, and what an edit means.
 ---
 
-An instance is a way of using DNA: a schema that one kind of application follows. A fiction writer's instance serves every story they write.
+An **instance** is a way of using DNA, such as fiction writing or agent communication. One instance serves every story a writer writes. It is not a store: one store can hold several instances.
 
-An instance is not a store. One instance can span several stores.
+Its **schema** answers the questions that a reader should not have to ask each time.
 
-## What a schema declares
+| It says | Example | On the command line or in a capture |
+| --- | --- | --- |
+| Whose datums count | Ada and her two agents | `dna set-up notebook --by Ada --voice Ada --voice helper` |
+| How a field is read | Job has one value at a time. Notes are all kept. | `reads`, `by rule` |
+| What an ordinary edit means | An edit of an age is a birthday. An edit of a text is a fix. | `edits as` |
+| What may be dropped | Replaced drafts | `may drop` |
+| Who else may erase | The person who looks after the store | `may erase` |
 
-| Declaration | Example in a fiction instance |
-| --- | --- |
-| Its types, and its relation and role names | `character`, `scene`; the roles *child*, *mother*, *father* |
-| For each field or relation, whether a change is an event or a correction | A character's location changes by event. A character's recorded age changes by correction. |
-| Whether superseded values are kept | Keep every revision of a chapter, or keep only the latest |
+A schema is made of datums too. To add a voice later, a voice that already counts captures one. `dna instances` gives the identity of the instance. The new person is any datum, best with a name:
 
-The second row is the one DNA depends on. The same change, such as a new age, is an event in one schema and a correction in another. See [Values and change](/dna/concepts/values-and-change/#two-kinds-of-change).
+```json
+{ "by": "<you>", "datums": [
+  { "key": "helper" },
+  { "content": "helper", "connects": { "subject": "#helper", "field": "name" } },
+  { "connects": { "instance": "<the instance>", "voice": "#helper" } }
+] }
+```
 
-## Project work is one instance
+The command sets only the voices. To set the rest at the start, send the request itself:
 
-A layer over GitHub and Asana is one instance. Its types come from the stores, such as `gh.issue`. Its relations name how issues, pull requests and tasks connect. Its retention follows what each store keeps.
+```sh
+dna do '{ "do": "set-up", "name": "family", "by": "Ada", "voices": ["Ada"],
+  "reads": { "name": "every" }, "edits": { "text": "recorded wrongly" }, "may_drop": ["text"], "may_erase": ["keeper"] }'
+```
 
-Fiction writing, trading and a personal notebook are other instances of the same model.
+## A schema guides, it does not fence
+
+A datum that the schema never mentioned can still be attached. The schema says how to read what is there, and not what may be there.
 
 ## In the specification
 

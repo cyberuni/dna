@@ -1,0 +1,408 @@
+//! The service on this machine's own address. It carries requests and holds no rules.
+
+use super::{
+    door::{keep_private, make_private, own, same, Door},
+    engine::{Copying, Engine},
+    location,
+    location::Kept,
+    visits::Visits,
+    LARGEST, LONGEST_WAIT,
+};
+use crate::{
+    api::{Failure, Request},
+    browse,
+};
+use axum::{
+    body::{to_bytes, Body},
+    extract::{Path as InPath, Query, State},
+    http::{header, HeaderMap, StatusCode, Uri},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+    Json, Router,
+};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::{
+    net::Ipv4Addr,
+    path::Path,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex, MutexGuard, PoisonError,
+    },
+    time::{Duration, Instant},
+};
+use tokio::sync::watch;
+
+/// How long a service that stops still tells latecomers so. They then start the next one.
+const GRACE: Duration = Duration::from_millis(300);
+const LOOK_AGAIN: Duration = Duration::from_millis(20);
+
+#[derive(Clone)]
+struct Service {
+    engine: Engine,
+    key: Arc<str>,
+    life: Arc<Life>,
+    port: u16,
+    file: Arc<Kept>,
+    visits: Arc<Visits>,
+}
+
+/// Knows when nobody needs the service any more.
+struct Life {
+    use_of: Mutex<Use>,
+    leaving: watch::Sender<bool>,
+}
+
+struct Use {
+    last: Instant,
+    /// Requests that were taken and not answered yet, those that wait for a change included.
+    taken: usize,
+}
+
+struct Taken(Arc<Life>);
+
+impl Life {
+    fn now(&self) -> MutexGuard<'_, Use> {
+        self.use_of.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Takes a request, unless the service is stopping. After that, nothing new is done.
+    fn take(self: &Arc<Self>) -> Option<Taken> {
+        let mut used = self.now();
+        if *self.leaving.borrow() {
+            return None;
+        }
+        used.taken += 1;
+        Some(Taken(self.clone()))
+    }
+
+    /// Stops taking requests, when `may` says so of the use at this moment.
+    fn leave(&self, may: impl FnOnce(&Use) -> bool) -> bool {
+        let used = self.now();
+        may(&used) && {
+            self.leaving.send_replace(true);
+            true
+        }
+    }
+}
+
+impl Drop for Taken {
+    fn drop(&mut self) {
+        let mut used = self.0.now();
+        used.taken -= 1;
+        used.last = Instant::now();
+    }
+}
+
+#[derive(Deserialize)]
+struct Waiting {
+    /// How long to wait for the next change when there is none yet, in milliseconds.
+    #[serde(default)]
+    wait: u64,
+}
+
+/// Serves a store until nobody has used it for `idle`. Returns at once when another process already does.
+pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
+    let store = location::checked(store)?;
+    let Some(_owned) = own(&store)? else {
+        return Ok(());
+    };
+    keep_private(&store)?;
+    let engine = Engine::start(&store)?;
+    make_private(&store)?;
+    let trouble = |error: std::io::Error| Failure::new("trouble", error.to_string());
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .map_err(trouble)?;
+    runtime.block_on(async {
+        let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .await
+            .map_err(trouble)?;
+        let key = random().map_err(|error| Failure::new("trouble", error.to_string()))?;
+        let port = listener.local_addr().map_err(trouble)?.port();
+        let used = Use {
+            last: Instant::now(),
+            taken: 0,
+        };
+        let life = Arc::new(Life {
+            use_of: Mutex::new(used),
+            leaving: watch::channel(false).0,
+        });
+        let (erasing, copying) = (engine.erasing.clone(), engine.copying.clone());
+        let service = Service {
+            engine,
+            key: key.as_str().into(),
+            life: life.clone(),
+            port,
+            file: Arc::new(Kept::of(&store)),
+            visits: Arc::default(),
+        };
+        let app = Router::new()
+            .route("/do", post(answer))
+            .route("/leave", post(leave))
+            .route("/open", post(open))
+            .route("/open/{ticket}", get(enter))
+            .fallback(get(page))
+            .with_state(service);
+        Door::new(port, key).put_up(&store)?;
+        let place = store.clone();
+        let until_unused = async move {
+            unused(&life, &erasing, &copying, idle).await;
+            // A copy that is being made ends as one that cannot be finished, and is cleared up (R506).
+            copying.end.store(true, Ordering::SeqCst);
+            while copying.now.load(Ordering::SeqCst) > 0 {
+                tokio::time::sleep(LOOK_AGAIN).await;
+            }
+            Door::take_down(&place);
+            tokio::time::sleep(GRACE).await;
+        };
+        axum::serve(listener, app)
+            .with_graceful_shutdown(until_unused)
+            .await
+            .map_err(trouble)
+    })
+}
+
+/// Waits until the service was unused for so long with no erasure or copy left to finish, or until it is told to leave.
+async fn unused(life: &Life, erasing: &AtomicBool, copying: &Copying, idle: Duration) {
+    let mut leaving = life.leaving.subscribe();
+    loop {
+        let left = idle.saturating_sub(life.now().last.elapsed()).max(LOOK_AGAIN);
+        if tokio::time::timeout(left, leaving.wait_for(|leaving| *leaving))
+            .await
+            .is_ok()
+        {
+            return;
+        }
+        let is_busy = erasing.load(Ordering::SeqCst) || copying.now.load(Ordering::SeqCst) > 0;
+        life.leave(|used| used.taken == 0 && used.last.elapsed() >= idle && !is_busy);
+    }
+}
+
+impl Service {
+    fn admits(&self, headers: &HeaderMap) -> Result<(), Response> {
+        let key = headers.get(header::AUTHORIZATION).map(|key| key.as_bytes());
+        if same(key.unwrap_or_default(), format!("Bearer {}", self.key).as_bytes()) {
+            return Ok(());
+        }
+        let failure = Failure::new("no-key", "the request does not carry the key of the store");
+        Err(refuse(StatusCode::UNAUTHORIZED, &failure))
+    }
+
+    /// The browser asked for this address by its number. A name that leads here belongs to another web page.
+    fn is_asked_here(&self, headers: &HeaderMap) -> bool {
+        let here = format!("127.0.0.1:{}", self.port);
+        headers
+            .get(header::HOST)
+            .is_some_and(|host| host.as_bytes() == here.as_bytes())
+    }
+
+    fn cookie(&self) -> String {
+        // Every port of a machine shares its cookies, so the name tells the services apart.
+        format!("dna-{}", self.port)
+    }
+
+    fn is_visited(&self, headers: &HeaderMap) -> bool {
+        let name = self.cookie();
+        let cookies = headers
+            .get_all(header::COOKIE)
+            .iter()
+            .filter_map(|all| all.to_str().ok());
+        let mut pairs = cookies
+            .flat_map(|all| all.split(';'))
+            .filter_map(|one| one.trim().split_once('='));
+        self.is_asked_here(headers) && pairs.any(|(known, session)| known == name && self.visits.has(session))
+    }
+
+    /// A page of the dashboard sends the origin it came from, and another page on this machine cannot claim it.
+    fn is_the_dashboard(&self, headers: &HeaderMap) -> bool {
+        let here = format!("http://127.0.0.1:{}", self.port);
+        let from_here = headers
+            .get(header::ORIGIN)
+            .is_some_and(|origin| origin.as_bytes() == here.as_bytes());
+        from_here && self.is_visited(headers)
+    }
+}
+
+/// A new secret of 256 bits.
+pub(super) fn random() -> Result<String, getrandom::Error> {
+    let mut random = [0u8; 32];
+    getrandom::fill(&mut random)?;
+    Ok(random.iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
+/// Gives an address that opens the dashboard once.
+async fn open(State(service): State<Service>, headers: HeaderMap) -> Response {
+    if let Err(refusal) = service.admits(&headers) {
+        return refusal;
+    }
+    match service.visits.ticket() {
+        Ok(ticket) => {
+            // Someone is about to come, so the service does not stop now.
+            drop(service.life.take());
+            Json(json!({ "address": format!("http://127.0.0.1:{}/open/{ticket}", service.port) })).into_response()
+        }
+        Err(error) => refuse(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            &Failure::new("trouble", error.to_string()),
+        ),
+    }
+}
+
+async fn enter(State(service): State<Service>, InPath(ticket): InPath<String>, headers: HeaderMap) -> Response {
+    let session = service
+        .is_asked_here(&headers)
+        .then(|| service.visits.enter(&ticket))
+        .flatten();
+    let Some(session) = session else {
+        return shown(StatusCode::FORBIDDEN, &browse::CLOSED);
+    };
+    let cookie = format!("{}={session}; Path=/; HttpOnly; SameSite=Strict", service.cookie());
+    let mut to = (
+        StatusCode::SEE_OTHER,
+        [(header::LOCATION, "/".to_owned()), (header::SET_COOKIE, cookie)],
+    )
+        .into_response();
+    guard(&mut to);
+    to
+}
+
+async fn page(State(service): State<Service>, uri: Uri, headers: HeaderMap) -> Response {
+    if !service.is_visited(&headers) {
+        return shown(StatusCode::FORBIDDEN, &browse::CLOSED);
+    }
+    match browse::file(uri.path()) {
+        Some(file) => shown(StatusCode::OK, file),
+        None => shown(StatusCode::NOT_FOUND, &browse::CLOSED),
+    }
+}
+
+fn shown(status: StatusCode, file: &browse::File) -> Response {
+    let mut shown = (status, [(header::CONTENT_TYPE, file.kind)], file.text).into_response();
+    guard(&mut shown);
+    shown
+}
+
+/// Nothing but the dashboard's own files runs, nothing leaves this machine, and no other page can hold it.
+fn guard(response: &mut Response) {
+    const RULES: &str = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; \
+         base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+    let headers = response.headers_mut();
+    for (name, value) in [
+        (header::CONTENT_SECURITY_POLICY, RULES),
+        (header::X_FRAME_OPTIONS, "DENY"),
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        (header::REFERRER_POLICY, "no-referrer"),
+        (header::CACHE_CONTROL, "no-store"),
+    ] {
+        headers.insert(name, header::HeaderValue::from_static(value));
+    }
+}
+
+/// A newer DNA asks this one to make room (R506).
+async fn leave(State(service): State<Service>, headers: HeaderMap) -> Response {
+    if let Err(refusal) = service.admits(&headers) {
+        return refusal;
+    }
+    service.life.leave(|_| true);
+    Json(json!({})).into_response()
+}
+
+// Everything before the body is read happens before the client sends it, so a request refused here did nothing.
+async fn answer(
+    State(service): State<Service>,
+    Query(waiting): Query<Waiting>,
+    headers: HeaderMap,
+    body: Body,
+) -> Response {
+    let from_dashboard = service.is_the_dashboard(&headers);
+    if !from_dashboard {
+        if let Err(refusal) = service.admits(&headers) {
+            return refusal;
+        }
+    }
+    let length = headers
+        .get(header::CONTENT_LENGTH)
+        .and_then(|length| length.to_str().ok())
+        .and_then(|length| length.parse::<usize>().ok());
+    if length.is_some_and(|length| length > LARGEST) {
+        return refuse(StatusCode::PAYLOAD_TOO_LARGE, &Failure::too_large(LARGEST));
+    }
+    let leaving = || {
+        let failure = Failure::new("leaving", "this service is stopping, and the next one answers");
+        refuse(StatusCode::SERVICE_UNAVAILABLE, &failure)
+    };
+    let Some(_taken) = service.life.take() else {
+        return leaving();
+    };
+    // Another file is at the place of the store now, so this service must not answer for it (R724).
+    match service.file.is_still_there() {
+        Some(true) => {}
+        Some(false) => {
+            service.engine.fold().await;
+            service.life.leave(|_| true);
+            return leaving();
+        }
+        None => return refuse(StatusCode::UNPROCESSABLE_ENTITY, &service.file.gone()),
+    }
+    let Ok(body) = to_bytes(body, LARGEST).await else {
+        return refuse(StatusCode::PAYLOAD_TOO_LARGE, &Failure::too_large(LARGEST));
+    };
+    let request: Request = match serde_json::from_slice(&body) {
+        Ok(request) => request,
+        Err(error) => {
+            return refuse(
+                StatusCode::BAD_REQUEST,
+                &Failure::new("not-understood", error.to_string()),
+            )
+        }
+    };
+    if from_dashboard && matches!(request, Request::Copy(_)) {
+        let failure = Failure::new(
+            "not-allowed",
+            "a copy is made from the command line, not from the dashboard",
+        );
+        return refuse(StatusCode::FORBIDDEN, &failure);
+    }
+    let changes = request.changes_the_store();
+    let told = until_changed(&service, request, Duration::from_millis(waiting.wait).min(LONGEST_WAIT)).await;
+    if changes && told.is_ok() && service.file.is_still_there() != Some(true) {
+        let failure = Failure::new("result-not-known", "the file of the store was replaced meanwhile");
+        return refuse(StatusCode::UNPROCESSABLE_ENTITY, &failure);
+    }
+    match told {
+        Ok(told) => Json(told).into_response(),
+        Err(failure) => refuse(StatusCode::UNPROCESSABLE_ENTITY, &failure),
+    }
+}
+
+async fn until_changed(service: &Service, mut request: Request, wait: Duration) -> Result<Value, Failure> {
+    let until = tokio::time::Instant::now() + wait;
+    let mut written = service.engine.written.clone();
+    let mut leaving = service.life.leaving.subscribe();
+    loop {
+        // Marked as seen before asking, so a change made meanwhile is not missed.
+        written.borrow_and_update();
+        let told = service.engine.ask(request.clone()).await?;
+        let nothing_yet = told.get("changes").and_then(Value::as_array).is_some_and(Vec::is_empty);
+        let Request::Changes { after, .. } = &mut request else {
+            return Ok(told);
+        };
+        if !nothing_yet {
+            return Ok(told);
+        }
+        // "now" was the moment of the first try. The next one asks from the point that was found then.
+        *after = told["point"].as_str().map(String::from);
+        tokio::select! {
+            changed = written.changed() => if changed.is_err() { return Ok(told) },
+            _ = leaving.wait_for(|leaving| *leaving) => return Ok(told),
+            () = tokio::time::sleep_until(until) => return Ok(told),
+        }
+    }
+}
+
+fn refuse(status: StatusCode, failure: &Failure) -> Response {
+    (status, Json(failure)).into_response()
+}

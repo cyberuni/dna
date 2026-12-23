@@ -1,35 +1,29 @@
 ---
 title: Events
-description: An event is a datum that several datums take part in, each in a named role. A relation between two datums is an event with two roles.
+description: An event is a datum that several others take part in, each in a named role. Its effects are facts that name it as their cause.
 ---
 
 import DatumGraph from '../../../components/DatumGraph.astro'
 import { birthEvent } from '../../../lib/examples'
 
-**An event is a datum that several datums take part in, each in a named role.**
+An **event** is a datum that several others take part in, each in a named role.
 
-A birth is one event. The child, the mother, the father and the place each take part in it, and each plays its own role. When the birth happened is not a participant: it is the event's place in [world time](/dna/concepts/time/).
+A birth is one event. The child, the mother, the father and the place each take part in it. It is placed at a point in [world time](/dna/concepts/time/) with `starts at`.
 
 <DatumGraph graph={birthEvent} />
 
-Each participant records its end under its role.
+The birth belongs to none of them alone, so it is a datum of its own.
 
-A [relation](/dna/concepts/relations/) between two datums is the case of an event with two roles. The pairs of names on the relations page, such as *written by* and *author of*, are the two roles.
+## Learning more later
 
-## What the event holds
+A datum never changes, so an event does not gain a role later. If you learn who the father was afterwards, attach a fact about the birth. Or replace the event with one that names him.
 
-Each participant records its end of the event under its role, as for any relation. The event datum holds what belongs to the event itself, and its place in [world time](/dna/concepts/time/).
+## Causes and effects
 
-This follows principle 1. A fact that belongs to a mother, a father and a child belongs to none of them alone.
+An event says what happened. What is different from then on is a fact, which starts at that point and names the event as `because`.
 
-## A change is an event
-
-A change to a datum in world time is an event too. When two characters go from friends to enemies, the change is an event related to their relationship. The relationship as of any point is derived from those events. See [Values and change](/dna/concepts/values-and-change/) and [Time](/dna/concepts/time/).
-
-## Where it came from
-
-The 2014 notes sketched a "Born / Give Birth" relation with named roles. Topic Maps, an ISO standard, also treat an association as first-class, with each member playing a named role. See [Related work](/dna/related-work/).
+"Ann lost an arm in the battle" is two datums: the battle, and the fact that she has one arm from then on. If the battle is corrected later, DNA reports the fact as [in doubt](/dna/concepts/facts-and-edits/#corrections).
 
 ## In the specification
 
-[Events](https://github.com/cyberuni/dna/blob/main/spec.md#events).
+[Time](https://github.com/cyberuni/dna/blob/main/spec.md#time).

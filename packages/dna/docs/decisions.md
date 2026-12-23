@@ -1,0 +1,512 @@
+# DNA decision log
+
+Why DNA is the way it is. Each entry says who decided, why, what else was considered, and what
+would change it. Labels are local to this file and never reused. **Owner** means the owner said
+it. **Agent** means Claude chose it under the owner's 2026-12-22 request to research and create
+DNA; the owner may overturn any of these.
+
+## What DNA is
+
+**D1. Everything is a datum, and anything can be attached to a datum by attaching another.**
+Owner, 2026-12-22; wording by the agent.
+Why: the owner named it the essence of DNA. Metadata, connections, time, type and corrections
+all follow from it.
+Alternatives: two clocks as the core (they turn out to be two kinds of attached information);
+record plus query as the core (true, but it follows from this).
+
+**D2. Reading is separate from capturing. State is a query.** Owner, 2026-12-22.
+Why: the same record can answer "now", "at chapter 10" and "as we believed last week".
+Limit: a query cannot recover a difference that was not captured. A birthday and a typo fix both
+take an age from 30 to 31, so an event and a correction must differ at capture.
+
+**D3. The smallest thing captured is a datum such as "Ann's age is 31", not a whole object.** Agent.
+Why: two edits to different fields never collide, and each fact can carry its own source and time.
+Alternative: a whole value per change, as `spec.md` said then. Simpler to store, but a change to
+one field then rewrites all of them.
+Would change it: fact-per-field reads proving too slow at the expected scale.
+
+**D4. A plain field is an attached datum in the model, and a store may keep it inline.** Agent.
+Why: the model keeps one kind of thing, and storage stays cheap.
+Alternative: fields as content inside the datum. Rejected because it brings back two kinds of
+information, which is close to O28, which the owner rejected.
+Risk: inline and attached forms must give the same answers. Tests must hold this.
+
+**D5. A datum's connections are fixed when it is created.** Agent.
+Why: "never changes" then has no exception. A father learned later is a new datum attached to the birth.
+Alternative: let events gain participants. Easier to read, but it makes connections mutable.
+Would change it: gathering later additions making everyday queries slow or hard to write.
+
+**D6. A role name is itself a datum.** Agent.
+Why: it can then be described, translated, and matched to another store's name for the same role.
+Alternative: plain text names. Simpler, but two spellings of a role can never be related.
+
+**D7. Identity is minted, or is the native ID of the owning store. It is never a hash of content.**
+Agent, from `spec.md` "Identity".
+Why: two equal statements by two people must stay two datums.
+Alternative: identity by content, as OpenCog does. It removes duplicates for free but merges
+things that only look the same.
+
+**D8. Two stores: a meta-store for datums that live elsewhere, and a native store for datums with
+no other home.** Owner, 2026-12-19.
+Example from the owner: cynapse keeps its agents' messages in the native store, and the command
+center shows them as threads.
+
+## The product
+
+**D9. One package, `packages/dna`.** Owner, 2026-12-19. The CLI, service and agent endpoint are
+ways into it. The owner's list of ways in was hedged ("I'm imagining"), so it can still change.
+Alternatives: a separate `store` package, or a package per way in.
+
+**D10. Writing back to GitHub, Asana and Linear is in scope.** Owner, tentative ("I think that is
+feasible"), 2026-12-19. This replaced an earlier non-goal. It comes after reading works, because
+a wrong write lands in someone's real tracker.
+
+**D11. Five uses are the acceptance tests:** agents talking, writing fiction, work across tools,
+what went stale, and memory. Agent.
+Why: they come from the owner's own consumers and the original purpose of DNA. Fiction is included
+because it tests time and scope hardest.
+
+## How the work is done
+
+**D12. Research, then model, then requirements, then build.** Owner agreed to the order on
+2026-12-17. The agent put the model before the requirements on 2026-12-22, because the model
+changes what the store must hold. The sdd requirements draft was paused then with its questions open.
+
+**D13. Every candidate database is scored on the same 16 requirements.** Agent.
+Why: separate reports would otherwise not compare.
+Scale: the brief's 10 million datums was the agent's estimate. The owner confirmed it on 2026-12-22 as a minimum: "yes, and
+could be more", because an application may store knowledge at an atomic scale and build a network from it. The
+50 ms read goal is still the agent's.
+
+**D14. HyperGraphDB, AtomSpace and about 20 databases are studied in parallel.** The owner named the
+first two; the agent added the rest so that "build our own" is compared with real options.
+The agent read "OpenClock" as OpenCog.
+
+**D15. TypeDB is researched after all, with the owner's approval.** Owner, 2026-12-22, including running its official
+Linux program in a temporary folder. Before that, the harness's automated check had refused the run, labelled "Undermining
+Oversight", and the agent did not work around it. The engine choice (D31) was made without it and is open to its result.
+
+**D16. Work is on the branch `feat/dna-store`. New commits to it are pushed as the work progresses, with the owner's standing
+approval of 2026-12-22.** Nothing is merged to `main` or
+published. Each still needs the owner's yes.
+
+**D17. The parent issue has no `epic` label.** Agent. The repository has no such label, and the
+filing skill allows creating one only on an explicit yes.
+
+**D18. Screaming architecture outside, clean architecture inside, built with SDD v2.** Owner,
+2026-12-22; the shape is the agent's, taken from cyber-asana's `AGENTS.md`.
+Folders are named for what DNA does, never for a layer:
+
+- **Capability folders**, such as `datums/`, `queries/`, `sets/`, `staleness/`, `changes/`, `erasure/` and
+  `sources/` (GitHub, Asana, Linear). These names were provisional. The folders that exist, and where the CLI and MCP bindings live, are in `design.md`. Each holds its use
+  cases, the port it needs from storage, and its own CLI and MCP bindings.
+- **The model at the center** knows nothing about storage, files, the network or MCP.
+- **The database is an adapter behind a port.** An in-memory adapter and the real one pass the same
+  acceptance tests, so the engine can be replaced. This also lowers the risk in D14 and D15.
+- **One composition root** wires them, and a test fails on a forbidden import.
+- **The dashboard and the examples use only the public interface.**
+
+Each capability gets its own design spec under `packages/dna/.agents/spec/`, and no code is built
+before its spec is ready.
+Alternative: folders by layer (`domain/`, `infrastructure/`). Rejected because it hides what DNA does.
+Risk: a port that is too generic hides what the engine is good at. Ports are named for questions DNA
+asks, such as "what is attached to this datum in this role", not for tables.
+
+**D19. A query says whose datums count.** Agent, from F32 in [model findings](model-findings.md).
+Why: openness without this lets anyone change any answer.
+Alternative: let only a datum's owner attach corrections. Rejected because it ends openness, and because a
+rejected correction is still worth recording.
+
+**D20. What limits a fact is captured with it, all or nothing, and a plain query leaves out facts scoped
+elsewhere.** Agent, from F33.
+Alternative: return everything and let the reader filter. Rejected because a story's facts would read as real.
+
+**D21. An edit replaces a fact about a thing, never the thing.** Agent, from F34.
+Alternative: a new entry that refers to the old one, as cynapse ADR-0003 does. Rejected for DNA because order
+and replies attach to the wrong entry.
+
+**D22. A stored answer records its question as well as what it read.** Agent, from F35.
+Alternative: record only what was read. Cheaper, but it misses new datums that should change the answer.
+Cost: matching new datums against stored questions. How to keep that cheap is open.
+
+**D23. How a field is read is a datum attached to the field.** Agent, from F36.
+Alternative: fixed rules in code. Simpler, but each application needs different ones.
+
+**D24. DNA is not built on HyperGraphDB.** Agent, from
+[the research](../../../.research/hypergraphdb/conclusion.md).
+Why: it runs only inside Java, one process may write at a time, and it keeps no history. One person maintains
+it, and its last tagged version is 1.3. Its shape is close to DNA's, so this is about fit, not the idea.
+Checked by the agent in the source: removal cascades through links, and replace keeps the identity while
+overwriting the value. The performance numbers were not re-checked, and nothing was run.
+Alternative: a Java service around it. Rejected because DNA would still write the history, the time
+queries, the change feed, the protocol and the client.
+
+**D25. Erasing content never removes or changes what is attached to it.** Agent, from D24's research, F2.
+Why: in HyperGraphDB one removal can delete everything linked to an atom, recursively. In DNA what is
+attached is the history.
+
+**D26. The index of what is attached is written in the same transaction as the datum, and is keyed by
+target, role and type.** Agent, from the same research, F1 and F4. Provisional until the engine is chosen.
+Alternative: build the index later in the background. Rejected because a reader could miss a fact just written.
+
+**D27. DNA is not built on AtomSpace: not the classic version, Hyperon, MORK or the Distributed
+AtomSpace.** Agent, from [the research](../../../.research/atomspace/conclusion.md).
+Why: all four treat two equal links as one, the opposite of D7. Each also has a practical blocker. Classic lets
+one process open a database and needs a source build. Hyperon keeps nothing on disk. MORK has no licence
+file on its main branch. The distributed one needs several servers.
+Checked by the agent: Hyperon 0.2.10 answered a reverse lookup over 400 datums and aborted at 700. The
+classic, MORK and distributed verdicts rest on the researcher's reading of the source.
+Alternative: put a minted ID inside each atom. It works, and was tested, but every datum and query gains a
+level, and the practical blockers remain.
+
+**D28. A content hash may be an index for finding duplicates, never an identity.** Agent, from the same
+research, F1. This refines D7: it keeps the useful part of OpenCog's design.
+
+**D29. An inline field is still a datum, and is searchable like one.** Agent, from the same research, F3.
+Why: AtomSpace split fast-changing values out of its atoms, and they lost both search and history. This is the
+risk named in D4, seen in a real system.
+
+**D30. A datum and all its index entries are saved in one transaction, or not at all.** Agent, from the same
+research, F6. It strengthens D26.
+Why: classic AtomSpace writes them separately, so a crash could hide a link from lookup for good. That is
+the researcher's reading of its code; it was not reproduced. The proof stage tests DNA for it.
+
+**D31. DNA is its own layer on SQLite.** Agent, from
+[the research](../../../.research/dna-store-fit/conclusion.md). Made without TypeDB (D15).
+Why: it was the only candidate to pass every hard requirement. It embeds, needs no administrator, has full-text
+search, and answered lookups in under 1 ms at 10 million datums.
+Alternatives: PostgreSQL bundled inside DNA (truly concurrent, but a hidden server to manage); redb (Rust only, with
+many-process writing seven weeks old); LMDB (no queries or text search).
+Strongest case against: in 2026 at least four tools with many agents on one file reported corruption, some with no
+proven cause. D32 is the main defence. DNA also pins its SQLite version, checks integrity, and never
+copies or replaces a live file.
+Would change it: TypeDB research showing it can embed, or corruption in DNA's own crash tests.
+
+**D32. One local service owns the file. The CLI, agents and dashboard go through it.** Agent.
+Why: measured on this machine's disk, each flushed commit takes about 3 ms, so separate writers share only about 200
+commits a second, and one of eight took nearly all of them. A single writer can group everyone's writes; 100 datums
+per commit reached about 16,000 a second. It also keeps Windows and WSL off one shared file, and
+reduces the corruption risk in D31.
+Alternative: every process opens the file. Simpler with nothing to start, but slower, unfair and riskier.
+Cost: the service must start itself when first needed, so nobody has to manage it. The library can still open
+a store directly when it is the only user, as in tests.
+
+**D33. A write is confirmed only once it is flushed to disk.** Agent.
+Why: DNA holds the only copy of its native datums. Grouping keeps this affordable.
+Alternative: SQLite's faster setting. It was over 30 times faster for single writes, but a power cut can lose the
+last confirmed writes.
+
+**D34. (Replaced by D38.) DNA is written in TypeScript.** Agent. A judgement, not a measured result.
+Why: the owner's other tools and architecture tests are TypeScript, the model is still changing, and nothing measured
+needs Rust. The file can be read from either language, so a later move would replace code, not data.
+Alternative: Rust. It ships as one file without Node, starts in about 1 ms against 29 ms, and loaded data 1.7 times faster.
+Would change it: the owner needing DNA to run where Node is not installed.
+
+**D35. The specification was tested by a reader who built it from the text alone, and 19 findings were fixed.**
+Agent. The changes that matter:
+
+- A fact's scope and time are connections of the fact itself, not datums attached to it. This is simpler and closes
+  the gap D20 worried about. It narrows "nothing attached is special" to "nothing connected is special".
+- A correction can be corrected, and may name only earlier datums, so the chain always ends.
+- A later fact by someone else ends an earlier one only when it says it follows it. Otherwise the two disagree.
+  Alternative: the later one always wins. Rejected because it hides disagreements.
+- When a cause is withdrawn, its effects are marked in doubt. Alternative: withdraw them too. Rejected because DNA cannot know
+  that the effect was false. The owner's vision says every datum tied to a changed point "has to change"; this only flags them.
+- A schema names the first voices, and only a voice that counts can add another.
+
+**D36. Two of the owner's earlier decisions are restated.** Owner, 2026-12-22: asked to confirm both, the owner answered
+"ok. record as needed. Sure".
+
+- Before: a datum is an identity with a series of values. Now: each value is a datum of its own, attached to the
+  thing. The thing still keeps its identity through corrections, which was the point of the decision.
+- Before: a value may be overwritten until something depends on it. Now: drafts are not captured, and a captured
+  fact that was replaced may be dropped when nothing depends on it. The effect for a person typing is the same.
+- "Latest" as a movable reference is kept: it is the answer with every setting at its default.
+
+**D37. Six rules were settled in a second review, before building.** Agent.
+
+- A new fact names what it replaces, so withdrawing it restores the earlier value. Alternative: a separate correction datum.
+  Rejected because undoing an edit could leave the field empty.
+- "Current" returns everything that still holds, never just the newest, so disagreements show.
+- A scope names its own timeline.
+- A merge or a later fact counts only when its author does.
+- The store assigns author time, always increasing. Otherwise a back-dated recording would change past answers.
+- A replacement takes over the place of what it replaced, including what followed it.
+
+Not reviewed a third time. The core's tests check these rules directly.
+
+**D38. DNA is written in Rust and ships as one file that needs no Node.** Owner, 2026-12-22, for the
+requirement: asked whether DNA must run on machines without Node, the owner said yes. The agent had said Rust follows from that.
+It replaces D34 before any product code was written.
+What it also brings: commands start in about 1 ms, and loading was 1.7 times faster in the research's test.
+What it costs: the owner's other tools are TypeScript, so they reach DNA through its service, not as a library
+in the same process. A small TypeScript client covers them. SQLite is compiled in, which pins its version as D31 asks.
+Alternative: TypeScript bundled with Node into one file. Rejected because Node still calls that feature under active development.
+What stays: the engine (D31), the single service (D32), and the architecture (D18). In Rust, capability folders are
+modules, ports are traits, and a test still fails on an import that points the wrong way.
+
+**D39. A one-page North Star is kept at the top of the repository, and every session reads it first.** Owner, 2026-12-22: "always
+keep a good representation of what DNA is so that you are not lose track of the North Star." The page and its drift
+check are the agent's wording.
+
+**D40. TypeDB is not reused. DNA keeps its own layer on SQLite.** Agent, from `.research/typedb/`. This confirms D31.
+Its links are the closest match found, but it runs only as a server, erased content stayed in its log, undeclared roles are
+refused, and version 3.15.0 gave wrong answers without an error in the researcher's tests. An embedded release would remove only the first.
+Adopted from it: refuse a rule that reaches itself through "not" or a count, and name the cycle; keep roles as data; keep
+datums that connect nothing; test each question two ways. Weakness: tested on memory-backed storage, up to 3 million facts.
+
+**D41. While the owner is away, the agent decides and records.** Owner, 2026-12-22: "again, I'm afk. make decision to reach our
+goal". The agent reads this as covering choices about the design and the build. It still asks before merging to `main`,
+publishing, writing to real items in other stores, changing repository settings or billing, and deleting work.
+
+**D42. The framing record [ADR-0001](../../../docs/adr/0001-what-dna-owns.md) is adopted.** Written by another session and reviewed by
+the agent, who adopted it. The owner answered its five open questions there on 2026-12-22, from one-line summaries: "yes to all your
+recommendations". The owner did not say they had read the record itself. The answers:
+
+- DNA refreshes what it saw in other stores itself, as a later capability. Until then it reports staleness.
+- It uses the access the person running it already has, and stores no token.
+- A connection is readable only by someone who may read everything it connects.
+- A program that suggests connections is a voice.
+- A store belongs to one machine for now. Sharing between machines is designed before anyone relies on two.
+
+**D43. Two gaps in the specification are closed.** Agent, from the same review. A datum may live in several contexts, because an
+Asana task can be in several projects. Seeing an unchanged end of a connection again is the same claim, so a
+withdrawal is not undone by the next look at the other end.
+
+**D44. An identity is the store's random ID and a number that only goes up.** Agent. It keeps indexes small and never collides
+between stores. The weakness and the alternative are in [design.md](design.md).
+
+**D45. Asking is a pure function over a small port.** Agent. Adapters find datums and never decide whether one counts. Alternative: write
+the rules as SQL. Rejected because the rules would then exist once for each adapter and could not be checked against a plain scan.
+
+**D46. The documentation site stays local for now.** Owner, 2026-12-22: "keep the page local for now". The repository is private, and
+GitHub Pages needs a public one on the free plan. The deploy workflow now runs only by hand. Run the site with `pnpm web dev`.
+
+**D47. Eight flaws found while writing the requirements are fixed in the specification.** Agent. The main ones: a replacement also
+corrects what the replaced fact corrected; it takes over the source; "later" means a later start, then a later recording; only DNA writes
+recordings; a fact is dropped only when every instance counts it as corrected. The starting vocabulary gained roles for a schema.
+
+**D48. The five requirement specs are ready, and the core is built from them.** Agent. They passed the readiness check after three
+rounds by an independent judge. They ask the owner to confirm 21 assumptions, and the build follows each assumption until the owner answers.
+
+**D49. A change is a recording, and a point in the change feed is one too.** Agent. An erasure and a drop are recorded as datums, so the
+feed is the list of recordings in order and needs no table of its own. design.md first planned one.
+
+**D50. A dropped fact leaves its connections behind, without its content.** Agent. Its replacement still takes over its scope, times and
+source, so later answers stay right, and an answer that needed the dropped fact can say so. The cost is that dropping frees
+only the content. Alternative: remove it whole, and copy what the replacement took over. Rejected because a datum never changes.
+
+**D51. The endpoint for agents is written by hand.** Agent. DNA needs five methods of MCP, over standard input and output.
+The official Rust library asks for fourteen more packages. The endpoint speaks the protocol of 2026-07-28 and the older ones,
+because many agents still open with `initialize`. If DNA needs MCP over the network, or tasks, take the library.
+
+**D52. An agent cannot say who it is.** Agent. `dna mcp --by` fixes the author when the agent is set up, and a call
+that claims another one is recorded under the agent's own identity. Without it, agents could speak as the Council. This guards
+against mistakes, not attacks: a process of the same user can read the key and ask the service itself.
+
+**D53. In JSON, names of keys use underscores, and causes and requests use hyphens.** Agent. Keys are then easy to use from
+TypeScript. Roles keep their own names, such as `starts at`, because they are datums.
+
+**D54. A file that is shorter than its header says is checked by SQLite before it is called damaged.** Agent. A test found that a
+process which stops while SQLite folds its log into the file leaves such a file, with nothing lost.
+
+**D55. The ways in were built before they were specified, and their spec comes now.** Agent. This broke the rule in `AGENTS.md`.
+Only the shared rules, R23 and R24, stood in a ready spec. The spec is written from what the behavior should be, the code is then
+checked against it, and the dashboard waits for its own spec.
+
+**D56. The starting vocabulary has two fields, `name` and `text`.** Agent. An edit replaces a fact, never a thing, so a name or a message
+that is the content of its own datum can never be changed. Without shared fields, every application makes its own, and
+one cannot show the names and messages of another. Alternative: let each instance name its fields in its schema. Rejected for these two,
+because almost every use needs them. What would change it: a use where one thing needs several kinds of name, which can still add its own fields.
+
+**D57. Lists of members and of connections come in pages.** Agent. A thread can hold a million messages, and the dashboard must open it.
+
+**D58. A merge gathers facts, and nothing else.** Agent. A state gathers the facts of merged datums. Members, connections and steps answer for
+the datum that was named, and the merge is among its connections, so a reader can go on to the other one. Gathering those too would make
+one page of a long list depend on several datums. What would change it: a use where people keep missing what is attached to a duplicate.
+
+**D59. A moment that is not on one of the timelines asked about refuses the whole question.** Agent. "Chapter 5" means nothing for facts
+outside the story. An answer for only some of the scopes could be taken for the whole.
+
+**D60. A browser gets its own session, and never the key of the store.** Agent. `dna open` asks the service for an address that works once,
+for 5 minutes. The first use gives the browser a cookie that scripts cannot read, and the address is spent. A request from the
+page counts only with that cookie, with the origin of the page, and with the number of this machine as its host. So another web page, or a
+name that leads to this machine, cannot use the session. A session cannot let others in or stop the service. Known limit: another user of
+the machine who lists processes in the moment the browser starts could use the address first. The person then sees that it was used.
+Alternative: put the key in the address. Rejected, because browsers keep addresses in their history.
+
+**D61. `direction` is a type of the starting vocabulary.** Agent. Every reader must be able to tell a direction from an ordinary message
+(R652), also one that knows nothing of the application that posted it. Alternative: let each application name its own type. Rejected for the
+same reason as in D56.
+
+**D62. Posting is a request of its own.** Agent. A message must come after every message the thread holds (R649). A page that reads the
+last place and then captures can be overtaken by another one, so the thread that writes finds the place. Agents get the same request, and
+need not count. A message after one that has no place gets none either, because those come last, in recorded order.
+
+**D63. The dashboard is plain HTML, CSS and JavaScript inside the program.** Agent. It has no framework, no build step and no package, so
+`cargo build` makes the whole product, nothing has to be updated for safety, and the page works with no network. Its tests drive a real browser,
+also without a package. Alternative: Astro or React, as the documentation site uses. Rejected, because the page is small and DNA must be one
+file. What would change it: a dashboard that others extend with views of their own.
+
+**D64. What the browser remembers of a person is in a cookie.** Agent. Each start of DNA has another port, and a browser keeps the
+storage of a page for each port apart, while cookies are shared. So the author and the choice of light or dark stay. The cookie holds
+a name and an identity, and nothing secret.
+
+**D65. The TypeScript client lets the program find and start the service.** Agent. It runs `dna door`, which starts the service when none runs and
+says how to reach it. So the rules for starting, for versions and for unsafe places stay in one program. The client sends its requests
+over HTTP itself, and it has no dependency. The secret passes through a pipe that only the two processes have. Alternative: write those rules again
+in TypeScript. Rejected, because two copies drift apart. The types are written by hand, and a test compares them with real answers.
+
+**D66. Facts of one capture end each other when one starts later.** Agent. R213 said that they never do, which `spec.md` does not say. A trial with a real
+agent showed the harm: told that Maria was 41 and turned 42 in March, it captured both at once, and DNA called her age a dispute. The
+exception stays for facts that start together, because one capture gives those no order in time.
+
+**D67. Two replacements of one same fact always disagree.** Agent. A replacement keeps the source of what it replaced, so the rule for later facts
+would let the one that starts later win. Two people who fix the same fact differently would then never see that they disagree.
+Alternative: let the later start win. Rejected, because it hides a conflict.
+
+**D68. A question with no number has a stated one.** Agent. A part gives 100, and following connections gives 1,000, and both say when there is more. The
+program already did this, and no criterion said so. A question for all members, not for a part, still gives all. Alternative: refuse a question without a number.
+Rejected, because a first try should work.
+
+**D69. A total names the facts in it that are in doubt.** Agent. A field read as a sum gives the number and not its facts, so nobody
+saw that one of them rested on a cause that was corrected later. `spec.md` says such effects are reported as in doubt. The total is
+still given, because the fact itself is not corrected. Alternatives: leave the fact out, or give no total. Both rejected, because
+the store would then decide what only a person can.
+
+**D70. A copy is a store, and never gives an identity that another copy gives.** Agent. The person asks for a copy with one command and names its
+place. The copy is one file, and opens like any store, so going back to it needs no second command. Everything it holds keeps its identity.
+When it is first opened, it draws a mark of its own for whatever it records from then on, so a copy put in several places is safe too.
+Measured on 2026-12-22: SQLite wrote a whole copy of a 754 MB file in 3 seconds while 174 captures went on, and the slowest waited 0.35 s.
+Alternatives: copy the files by hand, which loses the newest captures when the log beside the file is missed; or a separate form for backups with a
+command to restore it. The second was rejected, because it is one more thing to learn at the worst moment. What would change it: sharing a
+store between machines (D42), which needs copies that can be brought together again.
+
+**D71. An erasure names the copies that may still hold the content.** Agent. DNA records each copy it makes as a datum, before it starts to
+write it, and the copy holds nothing recorded after that. An erasure then says which copies were begun while the store held the content, and the person erases there too, by the same identity.
+DNA does not reach into copies by itself, because a copy may be on a disk that is not there, or was moved. Alternatives: say nothing, which
+leaves a person sure that a pasted secret is gone when it is not; or refuse to copy. Both rejected. Nobody but
+DNA can write or erase such a record, and a withdrawal by anyone else has no effect, or a copy could be hidden from an erasure.
+
+**D72. Agents and the dashboard cannot make a copy.** Agent. A copy writes a file at a place that the request names. An agent can be misled by
+what it reads, and could be made to write everything a store holds to a folder that others see. The person has the command line.
+A place where a store cannot be kept, such as a network drive, or a disk that cannot keep a file from other users, is refused too. The finished copy is one file, so the person can move it there.
+
+**D73. On the command line, a drop names its instance each time.** Agent. Every other command takes the instance from `DNA_INSTANCE`. A drop
+cannot be undone, and a variable set long ago is easily forgotten. An agent whose way into DNA was set up with a fixed instance is
+different: a person chose that instance for it, so it counts for a drop too (R16, R24). Alternative: read the variable here as well. Rejected.
+
+**D74. Asking for none is a mistake, not a small number.** Agent. A request with `most` of 0 was refused for agents, taken as 1 by most requests, and
+answered with nothing by another. It is now refused everywhere, so a request means the same through every way in (R24). Likewise, what looks
+like an identity is never taken for the name of a new person, in setting up an instance as in posting.
+
+**D75. Attention and consolidation are a later capability.** Owner, 2026-12-22, who compared dropping with a brain that discards what it no longer
+needs, and agreed to the agent's proposal to add this to the plan. The shape is the agent's: what matters is attached and chosen in a
+question, and summaries name what they came from. Alternative: forget what is rarely used, as a brain does. Rejected by the agent, because
+what is rarely asked for can still be true and needed.
+
+**D76. Serving cynapse comes first.** Owner, 2026-12-22: "focus on serving the needs of cynapse first". The agent had proposed finding by words next,
+then a test of DNA as memory for agents. Both now come after what cynapse needs. The agent keeps copying a store at the front, because
+it is specified already and a store of messages needs a backup. The steps are in `plan.md`. The owner's idea of looking up phrases in the
+network is recorded there as an idea to test, not as a decision.
+
+**D77. How a copy is made.** Agent. The steps are in `design.md`. SQLite's backup interface writes the pages, not `VACUUM INTO` as in the first
+trial, because only the backup can start from a moment that DNA holds on to, so nothing recorded later slips in (R700). A hard link puts
+the file in place, because a rename would replace what is there. So a drive without hard links is refused, which are mostly the drives that
+cannot keep a file private either. The store has a new form, 2. A store of form 1 is changed to it when it is opened, and an
+older DNA then refuses it. A service whose file was replaced folds its log into the old file and leaves. One whose file is gone refuses
+requests, where it went on before, because what it confirmed then would be lost.
+
+**D78. The command line stops trying after 15 seconds, not 18.** Agent. The promise is 20 seconds (R549), and on a busy machine the time to
+start and end the process took more than the 2 seconds that were left.
+
+**D79. The icon is two strands of datums that meet in a datum.** Agent, because the owner asked for an icon on 2026-12-22. It reads as a
+twist of DNA, and it shows the key point of the model: a connection is a datum too. It was the clearest of three at 16 pixels.
+The others were a small network of three datums, and a longer helix. The owner can choose another.
+
+**D80. What cynapse needs is built in the order G1 to G5.** Agent, on 2026-12-22, after trying its 20 goals
+([results](../../../.research/cynapse-on-dna/goals.md)). G1 comes first, because a person who erases a message is told it is erased while its words stay
+readable. Until it is built, the help of `dna erase` says so. G2 comes next, because one addition settles four goals, and no caller can
+work around a race. G3 and G4 cost requests today, but give right answers. Alternative: a request of its own for claims, one
+for registering, and one for writing back once. Rejected: they are the same rule, and each would add a word to the model.
+
+**D81. Code is formatted and checked with Biome and the shared `@repobuddy/biome` config.** Owner, on 2026-12-22: "use the @repobuddo/biome config
+like most of my other repos". `pnpm lint` runs it, and `pnpm check` starts with it. Agent: `archive/` is left as it was written, and so are the
+files that the specification tools make.
+
+**D82. cynapse is described on the site, with its use cases tried on DNA.** The owner asked for it on 2026-12-22. Agent: the extensions, the
+criteria and the screens are proposals, and say so. Nothing was changed in cynapse's repository. Its own specification stays the
+authority on what cynapse is.
+
+**D83. cynapse is a communication network, and DNA is its memory.** The first half is the owner's, on 2026-12-22: "cynapse is a communication
+fabric or network where agents and people communicates." It corrects the site, which had made the record the purpose. Agent: the second
+half, and the uses that the 20 goals leave out, such as a person who starts a conversation. The order G1 to G5 stays, because
+none of the five depends on those uses.
+
+**D84. Five use cases of a network are added: start a conversation, join and leave, be told, know that it was read, and reach another machine.** Owner,
+on 2026-12-22: "Yes add more use cases." Agent: they are UC21 to UC25 on the site, and cynapse's own specification is not changed. The first
+four fit G1 to G5. The fifth is a new gap, G6, and is not next, because order, access, proof of the sender and erasing across
+machines have to be settled together.
+
+**D85. An erasure says what is left, and can take the facts of named fields along (G1).** Agent, on 2026-12-22. Erasing a message answered "erased" while its
+words, a fact attached to it, stayed readable. The owner's rule stays: erasing removes nothing that is attached (R404), unless the request
+names it. A request names the fields, as reading the members of a set does, so the word is not new. Every version of such a fact goes, because an
+earlier version holds the same secret. A fact that the actor may not erase stays and is named. Refusing the whole request instead would let anyone keep
+a person from erasing their own words, by attaching a fact to them. The answer names up to 100 attached datums that can still be read, and looks at
+no more than 10,000, because a thing can have millions and the only writer waits meanwhile.
+Alternatives: always erase the facts too, rejected because a fact can be by someone else and still be needed; a request only for messages,
+rejected because a character or an issue has the same need; and a warning in the help alone, which is what there was.
+
+**D86. A capture can name questions that must find nothing (G2).** Agent, on 2026-12-22. In the trial for cynapse, 8 agents looked, found no
+holder, and all 8 claimed one thing. A capture or a post now takes `unless`: questions in the words DNA already has, `handle`, `connecting`
+and `state`. DNA asks them in the same step as it writes, so nothing comes between. When one finds something, nothing is captured, and the
+refusal says what was found. This also makes it safe to send a request again when its answer was lost: attach a handle to what is captured,
+and name that handle. A question about the past is refused, because "not there yet" is about now. When history was dropped, or a fact
+has no place on the timeline, DNA cannot tell, so it refuses too. Alternatives: a lock that a caller takes and gives back, rejected because a
+caller that stops never gives it back; a unique constraint in the schema, rejected because it refuses facts that disagree, which DNA must
+keep; and a number that the caller gives each request, rejected because it covers only sending again.
+
+**D87. A question can leave out what something else is attached to, and begin after a datum (G3).** Agent, on 2026-12-22. Not read, not dealt with
+and not answered are one kind of question, and a caller had to read everything to answer it. `members` and `connecting` now take `without`:
+conditions that each say what must not be attached, in the words of `connecting`. A condition may look one step away, because "who still waits
+for me" is a fact about a message, and the answer is attached to the message. As a recording is a datum too, "not said by me" is a
+condition like any other. Beginning after a datum is what a reading position needs. Alternatives: a state "unread" kept by DNA, rejected because
+what counts as read or dealt with is the application's; and a query language, rejected because these two additions cover every case that
+the trial found.
+
+**D88. DNA can check a store (G5).** Agent, on 2026-12-22. A check reads the whole file and says whether its parts agree and whether everything
+that is connected is held. It changes nothing: repairing would mean guessing. It cannot find content that turned into other readable
+content, because the file holds no checksums, and the answer must not claim more. Alternatives: checksums for each page, left for later
+because it changes the file and slows every write; and a check at each start, rejected because it takes long in a large store.
+Measured on 2026-12-22 on the reference machine, with 10 million datums: a check took 8 to 10 seconds, and the slowest of 1,135 captures made
+meanwhile took 72 ms.
+
+**D89. The dashboard has an inbox, and lists only conversations as threads (G4).** Agent, on 2026-12-22. A person could see
+everything and not what waits for them. Three fields join the starting vocabulary: `awaits`, on a message, with a person as its value;
+`read to`, on a thread, with the last message that its author read; and `dealt with`, on a fact that says a message awaits someone.
+They are facts like any other, so agents and applications can ask for them, take them back, and see who said them. Nothing is marked
+by looking: a person who only watches leaves no trace. "Dealt with" is attached to the wait and not to the message, because one
+message can wait for two people, and one of them cannot speak for the other. A set is listed as a thread when a message with a text
+is among the last 100 of its members. Before, a timeline was listed too. Alternatives: let each instance name the fields, rejected because
+the dashboard would then show nothing until somebody configured it; keep what was read in the browser, rejected because agents have an
+inbox too, and a person has more than one machine; and a type for threads, rejected because every set made so far would vanish from
+the list. A store gets a new form for this, so an older DNA cannot open it. What would change it: cynapse needs other words.
+
+**D90. The index of newest members holds only sets in which something was said.** Agent, on 2026-12-22. It held every set, so once a
+list of threads left out other sets (D89), it had to walk past each of them: 4 seconds in a store of 10 million datums with 42,000
+sets. A set now enters the index when one of its members gets a text, whichever of the two is captured first, and the question still
+decides whether it is a thread. The same list takes 3 to 8 ms. A store of an earlier form is changed when it is first opened, which took
+1.2 seconds for that store. Alternatives: stop looking after some number of sets, rejected because the list would then miss threads
+and say nothing; and an index of threads exactly as K30 defines them, rejected because every new member would have to look at 100
+others. What would change it: a store in which most sets have a text and are still no threads.
+
+## Known tensions
+
+- T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,
+  [dna#9](https://github.com/cyberuni/dna/pull/9), withdraws that for content, because git cannot
+  erase. The engine choice followed: SQLite (D31, D40).
+- T2. (Settled.) The pages on the documentation site described the older model. They were rewritten on 2026-12-22, in 692cc60.
+
+**T3. (Settled.) An owner's earlier answer differed from the specification.** On 2026-12-14 the owner said that a relation whose home
+channel is deleted reads as removed (plan Q9). On 2026-12-22 the owner agreed that the specification wins: erasing removes
+nothing attached.

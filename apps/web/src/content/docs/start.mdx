@@ -1,0 +1,151 @@
+---
+title: Get started
+description: Build the dna program, capture what you know about a person, correct it, ask about the past, and talk in a thread.
+---
+
+In this tutorial you make a store, put a person in it, change what you know about her, and ask what was true before. It takes a few minutes. You need [Rust](https://rust-lang.org/tools/install/), a C compiler, and a terminal with bash or zsh.
+
+## 1. Build the program
+
+DNA is not published yet, so build it from the repository.
+
+```sh
+git clone https://github.com/cyberuni/dna
+cd dna
+cargo install --path packages/dna
+dna --version
+```
+
+This is one file, `dna`, with nothing else to install.
+
+## 2. Use a store for practice
+
+Without this step, DNA uses your own store, in `~/.local/share/dna/store.dna`, or under `$XDG_DATA_HOME` when that is set. For practice, name another file:
+
+```sh
+export DNA_STORE=/tmp/practice.dna
+```
+
+## 3. Set up an instance
+
+An **instance** is a way of using DNA, such as a notebook. It says whose datums count.
+
+```sh
+dna set-up notebook --by Ada
+```
+
+```json
+{
+  "instance": "bcymfsap/1000",
+  "by": "bcymfsap/1002",
+  "point": "bcymfsap/1004"
+}
+```
+
+Your identities will differ. `by` is Ada, who is a datum now. Put her identity in a variable, and make the notebook the instance for the commands that follow:
+
+```sh
+ADA=bcymfsap/1002        # use the "by" from your own answer
+export DNA_INSTANCE=notebook
+```
+
+## 4. Capture what you know
+
+Mara is a nurse. That takes four datums: Mara, her name, the field "job", and the fact that joins them. Inside one capture, `#key` refers to another datum of it.
+
+```sh
+dna capture <<END
+{ "by": "$ADA", "datums": [
+  { "key": "mara" },
+  { "content": "Mara", "connects": { "subject": "#mara", "field": "name" } },
+  { "key": "job", "content": "job" },
+  { "key": "fact", "content": "nurse", "connects": { "subject": "#mara", "field": "#job" } }
+] }
+END
+```
+
+The answer gives each key its identity. Keep three of them:
+
+```sh
+MARA=bcymfsap/1005       # "mara" in your own answer
+JOB=bcymfsap/1007        # "job"
+FACT=bcymfsap/1008       # "fact"
+```
+
+Now ask what holds for Mara's job:
+
+```sh
+dna state $MARA --field $JOB
+```
+
+The answer has one fact, with the content `nurse`, and says who recorded it and when.
+
+## 5. Correct a mistake
+
+You were wrong: she was a doctor all along. Edit the fact, and say that it was recorded wrongly.
+
+```sh
+dna edit $FACT doctor --by $ADA --meaning recorded-wrongly
+```
+
+Keep the `fact` of the answer. It is a new datum, which replaces the first one. Nothing was overwritten.
+
+```sh
+DOCTOR=bcymfsap/1010     # "fact" in your own answer
+```
+
+## 6. Record a change
+
+In September she became a surgeon. This time the world changed, so say that it happened, and since when.
+
+```sh
+dna edit $DOCTOR surgeon --by $ADA --meaning happened --starts 2026-09-01
+```
+
+## 7. Ask about the past
+
+Ask three questions, and look at the `content` in each answer.
+
+| Command | Content | The question |
+| --- | --- | --- |
+| `dna state $MARA --field $JOB` | `surgeon` | What holds now? |
+| `dna state $MARA --field $JOB --at 2026-03-01` | `doctor` | What held in March, as far as is known now? |
+| `dna state $MARA --field $JOB --recorded-by $FACT` | `nurse` | What did the store say after your first capture? |
+
+The second answer is not `nurse`, because that was a mistake and never true. The third is `nurse`, because that is what you had written down. The [Time](/dna/concepts/time/) page explains the two.
+
+## 8. Talk in a thread
+
+A thread is a set of messages in order. Make one, and post to it.
+
+```sh
+dna capture <<END
+{ "by": "$ADA", "datums": [
+  { "key": "thread" },
+  { "content": "Plans", "connects": { "subject": "#thread", "field": "name" } }
+] }
+END
+THREAD=bcymfsap/1015     # "thread" in your own answer
+
+dna post $THREAD "Book the train" --by $ADA --direction
+```
+
+`--direction` marks a message that asks agents to act. A thread is a set, and its messages are the members. To read them:
+
+```sh
+dna members $THREAD --field text
+```
+
+## 9. See it all
+
+```sh
+dna open
+```
+
+This opens the [dashboard](/dna/using/dashboard/) in your browser. If your machine has none, `dna open --no-browser` prints the address instead. Find the thread, open Mara, and look at what was recorded last.
+
+## Next
+
+- Give the store to [an agent](/dna/using/agents/), and let it answer in the thread.
+- Read what a [datum](/dna/concepts/datum/) is, and how [facts and edits](/dna/concepts/facts-and-edits/) work.
+- Run the [example applications](https://github.com/cyberuni/dna/tree/main/packages/dna/examples).

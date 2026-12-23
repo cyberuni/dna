@@ -1,72 +1,42 @@
 ---
-title: Implementing DNA
-description: Five rules for a tool that reads or writes datums in a store. Write through, read from the source, fill a capability gap with another store, map the store's own split, and follow each store's spelling.
+title: Datums in other stores
+description: How DNA treats things that live in GitHub, Asana or Linear. The owning store stays their home, and DNA keeps what it saw and what it connects.
 ---
 
 import DatumGraph from '../../components/DatumGraph.astro'
-import { capabilityGap, readFromSource, twoEnds } from '../../lib/examples'
+import { capabilityGap } from '../../lib/examples'
 
-Any store that can carry a datum and some metadata about it can implement DNA. No store has to change for that. The rules below are for the tools that read and write datums in a store.
+:::note
+This page describes the specification. Today, one [example](https://github.com/cyberuni/dna/tree/main/packages/dna/examples) reads issues from GitHub. The rest is not built yet.
+:::
 
-## What a store has to offer
+Much of what you want to connect already lives somewhere: an issue, a task, a section of a file. DNA does not move it.
 
-| The store offers | DNA uses it for |
-| --- | --- |
-| An ID that it assigns to each item | [Identity](/dna/concepts/identity/) |
-| A place to write metadata on an item, such as frontmatter, a label or a custom field | One end of a [relation](/dna/concepts/relations/) |
-| A unit that it controls access by | [Context](/dna/concepts/context/) |
+## The owning store is the home
 
-## 1. Write through, keep no copy
+DNA keeps an **observation**: what a field was, at which version, and when it was seen. GitHub overwrites, so DNA can report only what it saw. Two observations of one field are a change, and not a disagreement.
 
-When a tool writes metadata into a store, that store owns the fact from then on. The tool keeps no copy of its own to compare against later.
+## A change is written there first
 
-This is principle 5 applied to tools: each fact has one home.
+To close an issue, close it in GitHub, and then observe it. DNA does not record it as done before GitHub confirms it.
 
-A cache is not a copy if it meets four conditions. It flows one way, it names its source, it records the version stamp it read, and it can be dropped and rebuilt. See [Dependencies and change](/dna/concepts/dependencies-and-change/).
+## A connection may be recorded at either end
 
-## 2. Read from the source
+"Closes" on one issue and "closed by" on another are one connection, seen from two sides. Either end is enough, because the two cannot be written together.
 
-A consumer reads a datum from its owning store. A view across stores is composed from the sources. It is stored only as a derived datum, which records what it was derived from and can be rebuilt.
+## What a store cannot hold, DNA holds for it
 
-<DatumGraph
-	graph={readFromSource}
-	caption="The board is put together at the moment someone looks at it. Each arrow is a read from the store that owns the datum."
-/>
-
-In this figure the board holds nothing, so it cannot go out of date. Close the issue in GitHub, and the next read of the board shows it closed. If the board were stored, it would record the version stamp of each datum it read, and it would be stale once the issue's stamp changed. See [Views](/dna/concepts/views/#stored-views).
-
-## 3. Another store fills a capability gap
-
-Where a store lacks a capability, another store holds that fact for it.
-
-The specification gives the case of a conversation. GitHub comments can be edited and deleted, and they carry no order. An ordered, immutable conversation about an issue therefore lives in a store that guarantees order.
+GitHub comments can be edited and deleted, and they have no order that an agent can rely on. So a conversation between agents about an issue lives in DNA, connected to the issue.
 
 <DatumGraph
 	graph={capabilityGap}
-	caption="The conversation lives in cynapse. A relation ties it to the issue it is about."
+	caption="The issue stays in GitHub. The conversation about it lives where its order can be kept."
 />
 
-The issue stays in GitHub and the conversation stays in the other store. Neither one copies the other. [cynapse](/dna/implementations/) is a store of this kind.
+## Identity across stores
 
-A store that edits in place and keeps no history leaves its world-time events to another store in the same way.
-
-## 4. Map the store's own split
-
-GitHub and Asana already separate an editable document from a log of events. An issue body and a task's fields are the document. Timeline events and activity stories are the log.
-
-Map them onto [values and change](/dna/concepts/values-and-change/). The document holds latest values, and the log holds events.
-
-## 5. Each store spells a relation its own way
-
-How a relation is spelled in each store is a convention of that store. It is a frontmatter key in a GitHub issue body, or a custom field in Asana.
-
-<DatumGraph
-	graph={twoEnds}
-	caption="The same relation, written as a frontmatter key at one end and as a custom field at the other."
-/>
-
-DNA fixes what a relation means. It does not fix the key name or the field name. Whether stores should share one vocabulary of relation names is an [open question](/dna/open-questions/#a-shared-vocabulary-of-relation-names).
+A datum in another store keeps the native ID it had when it was first seen. A move adds an alias. See [Identity](/dna/concepts/identity/#datums-that-live-elsewhere).
 
 ## In the specification
 
-[Implementing DNA in a store](https://github.com/cyberuni/dna/blob/main/spec.md#implementing-dna-in-a-store).
+[Datums in other stores](https://github.com/cyberuni/dna/blob/main/spec.md#datums-in-other-stores).

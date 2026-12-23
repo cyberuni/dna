@@ -1,0 +1,325 @@
+// The client against a real store. Run it after `cargo build`.
+
+import assert from 'node:assert/strict'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { after, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { dna } from './index.js'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const program = process.env.DNA ?? join(here, '../target/debug/dna')
+const folder = mkdtempSync(join(tmpdir(), 'dna-client-'))
+let count = 0
+const places = []
+function opened() {
+	const store = join(folder, `${count++}.dna`)
+	places.push(store)
+	const door = () => JSON.parse(readFileSync(`${store}.door`, 'utf8'))
+	return { store, ...dna({ store, program }), stop: () => process.kill(door().process, 'SIGKILL') }
+}
+after(() => {
+	for (const store of places) {
+		try {
+			process.kill(JSON.parse(readFileSync(`${store}.door`, 'utf8')).process)
+		} catch {}
+	}
+	rmSync(folder, { recursive: true, force: true, maxRetries: 5 })
+})
+
+/** Sends every request there is, and gives each answer. */
+async function everything({ ask }) {
+	const answers = {}
+	const keep = async (request) => (answers[request.do] = await ask(request))
+	const asked = { instance: 'x' }
+	await keep({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
+	const { by } = answers['set-up']
+	await ask({ do: 'about' })
+	const { keys } = await keep({
+		do: 'capture',
+		by,
+		datums: [
+			{ key: 'ann' },
+			{ key: 'fact', content: 'Ann', connects: { subject: '#ann', field: 'name' } },
+			{ key: 'thread' },
+			{ key: 'handle', content: 'people/ann' },
+			{ connects: { alias: '#handle', of: '#ann' } },
+			{ key: 'line' },
+			{ connects: { subject: '#thread', timeline: '#line' } },
+			{ content: 1, connects: { member: '#ann', set: '#line' } },
+			{ key: 'gone', content: 'gone' },
+		],
+	})
+	await keep({ do: 'about' })
+	await keep({ do: 'check' })
+	await keep({ do: 'instances' })
+	await keep({ do: 'post', thread: keys.thread, text: 'hello', by, direction: true })
+	await keep({ do: 'edit', fact: keys.fact, content: 'Anna', meaning: 'recorded wrongly', by, instance: 'x' })
+	await keep({ do: 'get', ids: [keys.ann, 'subject'], instance: 'x' })
+	await keep({ do: 'state', thing: keys.ann, asked })
+	await keep({ do: 'members', set: keys.thread, fields: ['text'], part: { from: 'last', most: 5 }, asked })
+	await keep({ do: 'timeline', scope: keys.thread, asked })
+	await keep({ do: 'threads', asked })
+	await keep({ do: 'handle', handle: 'people/ann', asked })
+	await keep({ do: 'connecting', connects: [{ to: keys.ann }], corrected_too: true, part: { most: 1 }, asked })
+	await keep({ do: 'steps', from: keys.thread, ways: [{ pair: ['set', 'member'] }], asked })
+	await keep({ do: 'copy', place: join(folder, `copy-${count++}.dna`), by })
+	await keep({ do: 'erase', datums: [keys.gone], by })
+	await keep({ do: 'drop', by, instance: 'x' }).catch((error) => {
+		assert.equal(error.cause, 'nothing-may-drop')
+		answers.drop = { dropped: [], record: null }
+	})
+	await keep({ do: 'recent', instance: 'x' })
+	await keep({ do: 'changes', after: 'beginning', instance: 'x' })
+	return answers
+}
+
+test('it sends every request, starts the service, and its types are what DNA says (R539, R540, R543)', async () => {
+	const answers = await everything(opened())
+	assert.equal(answers.state.state[0].facts[0].content, 'Anna')
+	assert.equal(answers.erase.copies[0].record, answers.copy.record)
+	assert.equal(answers.members.sets[0].members[0].types[0], 'direction')
+	// TypeScript refuses an answer that lacks a part, or has one that the types do not know.
+	const lines = Object.entries(answers).map(
+		([name, answer]) => `export const ${wordOf(name)}: Answers['${name}'] = ${JSON.stringify(answer)}`,
+	)
+	const every = `type Left = Exclude<keyof Requests, ${Object.keys(answers)
+		.map((name) => `'${name}'`)
+		.join(' | ')}>\nexport const left: [Left] extends [never] ? true : Left = true`
+	const checked = join(here, 'checked.gen.ts')
+	writeFileSync(checked, `import type { Answers, Requests } from './index.js'\n${lines.join('\n')}\n${every}\n`)
+	try {
+		const compiler = join(dirname(createRequire(import.meta.url).resolve('typescript/package.json')), 'bin/tsc')
+		const types = [
+			'--noEmit',
+			'--strict',
+			'--target',
+			'es2022',
+			'--module',
+			'nodenext',
+			'--lib',
+			'es2023,dom,dom.asynciterable',
+		]
+		execFileSync(process.execPath, [compiler, ...types, checked, join(here, 'types.check.ts')], {
+			encoding: 'utf8',
+			stdio: 'pipe',
+		})
+	} catch (error) {
+		assert.fail(error.stdout || String(error))
+	} finally {
+		rmSync(checked)
+	}
+})
+const wordOf = (name) => `of_${name.replaceAll('-', '_')}`
+
+test('a refusal has its cause, and a missing program is told apart (R542)', async () => {
+	const { ask, store } = opened()
+	await assert.rejects(ask({ do: 'get', ids: ['nothing/1'] }), { name: 'DnaError', cause: 'another-store' })
+	await assert.rejects(ask({ do: 'fly' }), { cause: 'not-understood' })
+	await assert.rejects(dna({ store, program: join(folder, 'dna') }).ask({ do: 'about' }), { cause: 'no-dna' })
+	await assert.rejects(
+		dna({ store: '/proc/nowhere/a.dna', program }).ask({ do: 'about' }),
+		(error) => error.cause !== 'no-dna' && error.message.length > 0,
+	)
+})
+
+test('it goes on when the service stopped, and nothing is done twice (R540)', async () => {
+	const { ask, stop } = opened()
+	const { by } = await ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
+	for (let at = 0; at < 5; at++) {
+		stop()
+		await Promise.all([0, 1, 2].map((one) => ask({ do: 'capture', by, datums: [{ content: at * 3 + one }] })))
+	}
+	const { changes } = await ask({ do: 'changes' })
+	const said = changes.slice(1).map((change) => change.datums[0].content)
+	assert.deepEqual(
+		said.toSorted((a, b) => a - b),
+		Array.from({ length: 15 }, (_, at) => at),
+	)
+})
+
+test('it follows changes from now, each once, also when the service is killed (R547)', async () => {
+	const { ask, follow, stop } = opened()
+	const { by } = await ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
+	const ending = new AbortController()
+	const heard = []
+	const following = (async () => {
+		for await (const change of follow({ signal: ending.signal })) {
+			heard.push(change.datums[0].content)
+			if (heard.length === 6) ending.abort()
+		}
+	})()
+	await new Promise((soon) => setTimeout(soon, 500))
+	for (let at = 0; at < 6; at++) {
+		// Killed once before it was given anything, and once after.
+		if (at === 0 || at === 3) stop()
+		await ask({ do: 'capture', by, datums: [{ content: at }] })
+	}
+	await following
+	assert.deepEqual(heard, [0, 1, 2, 3, 4, 5])
+})
+
+test('a wait can be given up', async () => {
+	const { ask } = opened()
+	await ask({ do: 'about' })
+	const since = Date.now()
+	await assert.rejects(ask({ do: 'changes', after: 'now' }, { wait: 30_000, signal: AbortSignal.timeout(300) }), {
+		name: 'TimeoutError',
+	})
+	assert.ok(Date.now() - since < 2000)
+})
+
+test('it installs nothing else (R541)', () => {
+	const about = JSON.parse(readFileSync(join(here, '../package.json'), 'utf8'))
+	assert.deepEqual(
+		[about.dependencies, about.peerDependencies, about.optionalDependencies],
+		[undefined, undefined, undefined],
+	)
+})
+
+test('a change whose answer is lost is not known, and is not sent again (R508, R509)', async () => {
+	// A stand-in for the service: it answers the program that looks for it, and loses every other answer.
+	let taken = 0
+	const service = createServer((request, answer) => {
+		let body = ''
+		request.on('data', (part) => (body += part))
+		request.on('end', () => {
+			if (JSON.parse(body).do === 'about') return answer.end('{}')
+			taken++
+			request.socket.destroy()
+		})
+	})
+	await new Promise((listening) => service.listen(0, '127.0.0.1', listening))
+	const store = join(folder, 'stand-in.dna')
+	// No process can have this number, and no DNA this version, so nothing takes its place.
+	writeFileSync(
+		`${store}.door`,
+		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0' }),
+	)
+	const { ask } = dna({ store, program })
+	try {
+		for (const request of [
+			{ do: 'edit', fact: 'a/1', content: 1, by: 'a/1' },
+			{ do: 'set-up', name: 'x', by: 'me', voices: ['me'] },
+			{ do: 'erase', datums: ['a/1'], by: 'a/1' },
+			{ do: 'copy', place: '/a.dna', by: 'a/1' },
+			{ do: 'drop', by: 'a/1', instance: 'x' },
+			{ do: 'capture', by: 'a/1', datums: [] },
+		]) {
+			taken = 0
+			await assert.rejects(ask(request), { cause: 'result-not-known' }, `R508: ${request.do}`)
+			await new Promise((soon) => setTimeout(soon, 200))
+			assert.equal(taken, 1, `R509: ${request.do}`)
+		}
+	} finally {
+		service.close()
+	}
+})
+
+test('an application is told in time when the service stops taking requests (R549)', async () => {
+	let asked = 0
+	const service = createServer()
+	// It answers the program that looks for it, and takes nothing after that.
+	service.on('checkContinue', (request, answer) => {
+		if (asked++ > 0) return
+		answer.writeContinue()
+		request.resume().on('end', () => answer.end('{}'))
+	})
+	await new Promise((listening) => service.listen(0, '127.0.0.1', listening))
+	const store = join(folder, 'silent.dna')
+	writeFileSync(
+		`${store}.door`,
+		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0' }),
+	)
+	const since = Date.now()
+	try {
+		await assert.rejects(dna({ store, program }).ask({ do: 'about' }), { cause: 'not-reached' })
+		assert.ok(Date.now() - since < 20_000)
+	} finally {
+		service.closeAllConnections()
+		service.close()
+	}
+})
+
+test('a wait that is cut off is not known, and gives every change when sent again (R550)', async () => {
+	const { ask, stop } = opened()
+	const { by, point } = await ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
+	const cut = assert.rejects(ask({ do: 'changes', after: point }, { wait: 30_000 }), { cause: 'result-not-known' })
+	await new Promise((soon) => setTimeout(soon, 500))
+	stop()
+	await cut
+	for (const content of [1, 2]) await ask({ do: 'capture', by, datums: [{ content }] })
+	const { changes } = await ask({ do: 'changes', after: point }, { wait: 30_000 })
+	assert.deepEqual(
+		changes.map((change) => change.datums[0].content),
+		[1, 2],
+	)
+})
+
+test('with no store named, every way in uses the own store of the person (R522)', async () => {
+	const [mine, theirs, here, there] = ['mine', 'theirs', 'here', 'there'].map((name) =>
+		mkdtempSync(join(folder, `${name}-`)),
+	)
+	const own = (home) => join(home, '.local/share/dna/store.dna')
+	const before = { ...process.env }
+	const from = process.cwd()
+	const as = (home) => {
+		delete process.env.DNA_STORE
+		delete process.env.XDG_DATA_HOME
+		Object.assign(process.env, { HOME: home, LOCALAPPDATA: join(home, '.local/share') })
+	}
+	try {
+		as(mine)
+		assert.equal(existsSync(own(mine)), false)
+		process.chdir(here)
+		const { store } = await dna({ program }).ask({ do: 'about' })
+		assert.ok(existsSync(own(mine)), 'it is made on first use')
+		process.chdir(there)
+		const typed = JSON.parse(execFileSync(program, ['about'], { encoding: 'utf8' }))
+		assert.equal(typed.store, store)
+		const call = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'dna_about' } }
+		const agent = spawnSync(program, ['mcp'], { input: `${JSON.stringify(call)}\n`, encoding: 'utf8' })
+		assert.equal(JSON.parse(agent.stdout).result.structuredContent.store, store)
+		as(theirs)
+		assert.notEqual((await dna({ program }).ask({ do: 'about' })).store, store)
+	} finally {
+		process.chdir(from)
+		for (const name of ['HOME', 'LOCALAPPDATA', 'XDG_DATA_HOME', 'DNA_STORE']) {
+			if (before[name] === undefined) delete process.env[name]
+			else process.env[name] = before[name]
+		}
+		for (const home of [mine, theirs]) {
+			try {
+				process.kill(JSON.parse(readFileSync(`${own(home)}.door`, 'utf8')).process)
+			} catch {}
+		}
+	}
+})
+
+test('what must not be there yet is named, and what is left can be asked for', async () => {
+	const { ask } = opened()
+	const { by } = await ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
+	const asked = { instance: 'x' }
+	const { keys } = await ask({ do: 'capture', by, datums: [{ key: 'thread' }] })
+	const first = await ask({ do: 'post', thread: keys.thread, text: 'one', by })
+	const second = await ask({ do: 'post', thread: keys.thread, text: 'two', by })
+	const answer = {
+		do: 'post',
+		thread: keys.thread,
+		text: 'yes',
+		by,
+		answers: first.message,
+		unless: [{ do: 'connecting', connects: [{ to: first.message, role: 'answers' }], asked }],
+	}
+	const { message } = await ask(answer)
+	await assert.rejects(ask(answer), { cause: 'already-there', found: [message] })
+	const left = async (more) =>
+		(await ask({ do: 'members', set: keys.thread, asked, ...more })).sets[0].members.map((one) => one.id)
+	assert.deepEqual(await left({ without: [{ role: 'answers' }] }), [second.message, message])
+	assert.deepEqual(await left({ after: second.message }), [message])
+	assert.equal((await ask({ do: 'check' })).whole, true)
+})

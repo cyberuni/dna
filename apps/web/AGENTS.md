@@ -4,8 +4,8 @@ Guidance for the documentation site.
 
 ## What this is
 
-`@cyberuni/web` is the Astro and Starlight site that explains DNA. It is deployed to GitHub Pages by
-`.github/workflows/deploy-docs.yml`.
+`@cyberuni/web` is the Astro and Starlight site that explains DNA. It runs locally for now. `.github/workflows/deploy-docs.yml`
+can deploy it to GitHub Pages, and only when started by hand (D46).
 
 `base` is `/dna`, so the dev server also serves pages under that prefix
 (`http://localhost:4321/dna/`), not at the root.
@@ -44,6 +44,10 @@ Every figure is drawn from data, by one of these components.
 | `ViewTree.astro` | The tree a reader gets by starting from one datum of a graph |
 | `DatumCard.astro` | The parts of one datum |
 | `Deck.astro`, `Slide.astro` | A slide deck inside a page |
+| `SequenceDiagram.astro` | Who sends what to whom, from top to bottom |
+| `Terminal.astro` | A terminal screen, from text |
+| `AppWindow.astro` | A screen of a proposed app |
+| `LineChart.astro`, `RangeChart.astro`, `BarChart.astro` | Measurements, with their numbers as a table |
 
 The graphs are defined once in `src/lib/examples.ts` and imported by each page that shows them. To add
 a figure, add a graph there, add it to the `graphs` record, and run the tests.
@@ -52,6 +56,24 @@ canvas, so coordinates can be placed by hand.
 
 Logic lives in `src/lib/<name>.ts` as a pure module with its own tests. A `.astro` component only
 renders. A page that embeds a component must be `.mdx`.
+
+The measurements are in `src/lib/performance.ts`, each with how it was made. Never draw a number that was not measured.
+
+## The cynapse pages
+
+`src/lib/cynapse.ts` holds the 25 use cases, `src/lib/cynapse-terminals.ts` the terminal screens, and `CynapseScreen.astro` the app
+screens. Every screen says "Proposed". A test compares the marks with `.research/cynapse-on-dna/goals.md`, so change both when the trial is
+run again.
+
+## Pictures of the dashboard
+
+`pnpm web pictures` takes them, in light and dark, from a store it makes up. Run it again when the dashboard changes, after
+`cargo build` in `packages/dna`. Never take a picture of a real store.
+
+## The icon
+
+`public/favicon.svg` is the one drawing. `packages/dna/src/browse/icon.svg` is the same file, for the dashboard, and a test
+compares them. `public/apple-touch-icon.png` and `public/social.png` are pictures of it: make them again when it changes.
 
 ## Starlight styles reach into components
 

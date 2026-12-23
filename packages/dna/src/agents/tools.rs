@@ -1,0 +1,446 @@
+//! The tools an agent sees. Each one is a request of the same name.
+
+use serde_json::{json, Value};
+
+pub enum Place {
+    /// With the other settings of a question.
+    Settings,
+    Request,
+    None,
+}
+
+/// The request that a tool sends.
+pub fn action(tool: &str) -> Option<&'static str> {
+    let action = tool.strip_prefix("dna_")?;
+    ACTIONS.iter().find(|known| known.replace('-', "_") == action).copied()
+}
+
+const ACTIONS: &[&str] = &[
+    "about",
+    "instances",
+    "set-up",
+    "capture",
+    "post",
+    "threads",
+    "edit",
+    "get",
+    "state",
+    "members",
+    "handle",
+    "connecting",
+    "steps",
+    "changes",
+    "recent",
+    "erase",
+    "drop",
+];
+
+pub fn has_author(action: &str) -> bool {
+    matches!(action, "capture" | "post" | "edit" | "erase" | "set-up" | "drop")
+}
+
+pub fn place_of_instance(action: &str) -> Place {
+    match action {
+        "state" | "members" | "threads" | "handle" | "connecting" | "steps" => Place::Settings,
+        "edit" | "erase" | "drop" | "get" | "changes" | "recent" => Place::Request,
+        _ => Place::None,
+    }
+}
+
+fn text(about: &str) -> Value {
+    json!({ "type": "string", "description": about })
+}
+
+fn texts(about: &str) -> Value {
+    json!({ "type": "array", "items": { "type": "string" }, "description": about })
+}
+
+fn asked() -> Value {
+    json!({
+        "type": "object",
+        "description": "How to read. Leave out what you do not need.",
+        "additionalProperties": false,
+        "properties": {
+            "instance": text("The name or identity of the instance in use"),
+            "recorded_by": text("Answer from what was recorded by then: a time such as 2026-03-01, or a point from an earlier answer"),
+            "at": text("What held in the world then: a date, or a point on a timeline, such as a chapter"),
+            "scopes": {
+                "type": "array",
+                "items": { "type": ["string", "null"] },
+                "description": "Scopes to read, such as a story. null stands for facts in no scope, which is the default"
+            },
+            "voices": {
+                "description": "Whose datums count: \"every\", or a list of identities. The instance decides by default",
+                "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }]
+            }
+        }
+    })
+}
+
+fn part() -> Value {
+    json!({
+        "type": "object",
+        "description": "Give only a part of a long list. Without it, the whole list is given.",
+        "additionalProperties": false,
+        "properties": {
+            "from": text("\"first\", \"last\" to read back from the end, or the `next` of the part before"),
+            "most": { "type": "integer", "minimum": 1, "description": "At most this many. 100 by default" }
+        }
+    })
+}
+
+fn without() -> Value {
+    json!({
+        "type": "array",
+        "description": "Leave out what something else is attached to. {\"role\":\"answers\"} leaves out what has an answer. {\"role\":\"subject\",\"connects\":[{\"role\":\"field\",\"to\":\"<field>\"}]} leaves out what has a fact in that field, such as dealt with. {\"role\":\"recorded\",\"connects\":[{\"role\":\"by\",\"to\":\"<you>\"}]} leaves out what you captured",
+        "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "role": text("The role in which some datum connects it"),
+                "connects": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": { "to": text("An identity that the same datum connects too"), "role": text("Only in this role") },
+                        "required": ["to"]
+                    }
+                },
+                "step": text("Look at what the member or match itself connects in this role, in place of itself")
+            },
+            "required": ["role"]
+        }
+    })
+}
+
+fn content(about: &str) -> Value {
+    json!({ "type": ["string", "number", "boolean", "null"], "description": about })
+}
+
+fn tool(name: &str, title: &str, about: &str, required: &[&str], properties: Value, hints: Value) -> Value {
+    json!({
+        "name": name,
+        "title": title,
+        "description": about,
+        "inputSchema": { "type": "object", "properties": properties, "required": required, "additionalProperties": false },
+        "annotations": hints,
+    })
+}
+
+fn unless() -> Value {
+    json!({
+        "type": "array",
+        "description": "Questions that must find nothing. When one finds something, nothing is captured, and you are told what was found. Use it to claim, register or answer something only when nobody has yet. Each is written as one of: {\"do\":\"handle\",\"handle\":\"acme/shop#12\"}, {\"do\":\"connecting\",\"connects\":[{\"role\":\"answers\",\"to\":\"<message>\"}]}, {\"do\":\"state\",\"thing\":\"<identity>\",\"field\":\"<field>\"}. Each may have `asked`. Only voices that count are seen: with \"asked\":{\"voices\":\"every\"} everyone is",
+        "items": { "type": "object" }
+    })
+}
+
+pub fn all() -> Vec<Value> {
+    let reads = || json!({ "readOnlyHint": true, "openWorldHint": false });
+    let adds =
+        || json!({ "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false });
+    let destroys =
+        || json!({ "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false });
+    let by = || text("Who says it: an identity. Not needed when this connection already knows who you are");
+    vec![
+        tool("dna_about", "About this store", "Show the store and the last thing recorded.", &[], json!({}), reads()),
+        tool("dna_instances", "List instances", "List the instances, which are ways of using this store.", &[], json!({}), reads()),
+        tool(
+            "dna_set_up",
+            "Set up an instance",
+            "Set up a new instance. Needed once for each use of DNA, before asking anything.",
+            &["name"],
+            json!({
+                "name": text("What to call it"),
+                "by": text("Who sets it up: an identity, or a name for a new person"),
+                "voices": texts("Whose datums count: identities, or names for new people"),
+                "may_erase": texts("Who else may erase"),
+                "reads": { "type": "object", "description": "Field to reading rule: current, every, or sum" },
+                "edits": { "type": "object", "description": "Field to what an ordinary edit means: happened or recorded wrongly" },
+                "may_drop": texts("Fields whose replaced facts may be dropped")
+            }),
+            adds(),
+        ),
+        tool(
+            "dna_capture",
+            "Capture datums",
+            "Capture new datums, all or none. Use it to add things, facts, messages, members and connections. \
+             Give a datum a `key` to connect others of the same capture to it as `#key`. Example, a titled note: \
+             [{\"key\":\"note\"},{\"content\":\"Launch plan\",\"connects\":{\"subject\":\"#note\",\"field\":\"<identity of the title field>\"}}]",
+            &["datums"],
+            json!({
+                "datums": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                            "key": text("A name inside this capture"),
+                            "content": content("What it says"),
+                            "connects": {
+                                "type": "object",
+                                "description": "Role to an identity, `#key`, or a list of them. A role is a word such as subject, or an identity",
+                                "additionalProperties": { "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] }
+                            }
+                        }
+                    }
+                },
+                "by": by(),
+                "from": text("Where it comes from: an identity"),
+                "why": text("Why it is captured: the identity of what led to it"),
+                "unless": unless()
+            }),
+            adds(),
+        ),
+        tool(
+            "dna_post",
+            "Post a message",
+            "Post a message at the end of a thread. A thread is any set, such as a datum you captured for it.",
+            &["thread", "text"],
+            json!({
+                "thread": text("The identity of the thread"),
+                "text": text("What the message says"),
+                "direction": { "type": "boolean", "description": "Say true when agents are to act on it" },
+                "answers": text("The identity of the message it answers"),
+                "awaits": texts("The people it waits for, by identity, such as when you ask something. It then shows in the inbox of each until it is answered"),
+                "claimed_in": text("The story or supposition it belongs to"),
+                "by": by(),
+                "from": text("Where it comes from: an identity"),
+                "why": text("Why it is posted: the identity of what led to it"),
+                "unless": unless()
+            }),
+            adds(),
+        ),
+        tool(
+            "dna_threads",
+            "List threads",
+            "List the threads, the one with the newest message first.",
+            &[],
+            json!({ "most": { "type": "integer", "minimum": 1, "description": "At most this many. 100 by default" }, "asked": asked() }),
+            reads(),
+        ),
+        tool(
+            "dna_edit",
+            "Edit a fact",
+            "Give a fact a new value. The old one stays, and can be asked for as of its time.",
+            &["fact"],
+            json!({
+                "fact": text("The identity of the fact to edit, from dna_state"),
+                "content": content("The new value"),
+                "value": text("The new value when it is a datum: its identity"),
+                "meaning": { "type": "string", "enum": ["happened", "recorded wrongly"], "description": "Did the world change, or was it a mistake" },
+                "starts": text("When it happened: a date, or a point on a timeline"),
+                "instance": text("The instance in use"),
+                "by": by(),
+                "from": text("Where it comes from: an identity"),
+                "why": text("Why: the identity of what led to it")
+            }),
+            adds(),
+        ),
+        tool("dna_get", "Show datums", "Show datums as they were captured.", &["ids"], json!({ "ids": texts("Identities"), "instance": text("The instance to read names in") }), reads()),
+        tool(
+            "dna_state",
+            "What holds for a thing",
+            "Give the facts that hold for a thing, by field.",
+            &["thing"],
+            json!({ "thing": text("Its identity"), "field": text("Only this field"), "asked": asked() }),
+            reads(),
+        ),
+        tool(
+            "dna_members",
+            "Members of a set",
+            "List the members of a set in order, such as the messages of a thread, with the fields you name.",
+            &["set"],
+            json!({ "set": text("Its identity"), "fields": texts("Fields to give for each member"), "without": without(), "after": text("Begin after this member, such as the last message you read"), "part": part(), "asked": asked() }),
+            reads(),
+        ),
+        tool(
+            "dna_handle",
+            "Find by handle",
+            "Find a datum by its handle in another place, such as acme/shop#12.",
+            &["handle"],
+            json!({ "handle": text("The handle, exactly"), "asked": asked() }),
+            reads(),
+        ),
+        tool(
+            "dna_connecting",
+            "What connects this",
+            "Find the datums that connect all of the given ones, such as the replies to a message.",
+            &["connects"],
+            json!({
+                "connects": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": { "to": text("An identity"), "role": text("Only in this role") },
+                        "required": ["to"]
+                    }
+                },
+                "corrected_too": { "type": "boolean", "description": "Also give what was corrected" },
+                "without": without(),
+                "after": text("Only what was recorded after this datum"),
+                "part": part(),
+                "asked": asked()
+            }),
+            reads(),
+        ),
+        tool(
+            "dna_steps",
+            "Follow connections",
+            "Follow connections from a datum, step by step, and give what is reached.",
+            &["from", "ways"],
+            json!({
+                "from": text("Where to start: an identity"),
+                "ways": {
+                    "type": "array",
+                    "minItems": 1,
+                    "description": "Ways to go: {\"role\": R} to what a datum connects as R, {\"field\": F} to the value of F, {\"pair\": [A, B]} from A to B through a datum that connects both, such as [\"member\", \"set\"]",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                            "role": { "type": "string" },
+                            "field": { "type": "string" },
+                            "pair": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 2 }
+                        }
+                    }
+                },
+                "steps": { "type": "integer", "minimum": 1, "description": "At most this many steps" },
+                "most": { "type": "integer", "minimum": 1, "description": "At most this many datums" },
+                "asked": asked()
+            }),
+            reads(),
+        ),
+        tool(
+            "dna_changes",
+            "What changed",
+            "Give what was recorded after a point, in order. Keep the `point` of the answer for the next call.",
+            &[],
+            json!({
+                "after": text("A point from an earlier answer, \"now\", or \"beginning\", which is the default"),
+                "most": { "type": "integer", "minimum": 1 },
+                "wait_seconds": { "type": "integer", "minimum": 0, "description": "Wait this long for a change when there is none, 60 at most" },
+                "instance": text("The instance to read names in")
+            }),
+            reads(),
+        ),
+        tool(
+            "dna_recent",
+            "What was recorded last",
+            "Give the newest changes, the latest first. To go further back, give the `point` of the answer as `before`.",
+            &[],
+            json!({
+                "before": text("Only what was recorded before this point"),
+                "most": { "type": "integer", "minimum": 1, "description": "At most this many. 100 by default" },
+                "instance": text("The instance to read names in")
+            }),
+            reads(),
+        ),
+        tool(
+            "dna_erase",
+            "Erase for good",
+            "Erase the content of datums for good. It cannot be undone. Use it only when a person asks for it; to correct something, use dna_edit. What is attached stays, and the answer names under `left` what can still be read. The words of a message are attached to it: give `fields` as [\"text\"] to erase them too. When the answer names `copies`, or says `copied_from_another`, tell the person: those stores may still hold the content.",
+            &["datums"],
+            json!({
+                "datums": texts("Identities to erase"),
+                "fields": texts("Erase the facts about the datums in these fields too, in every version, such as `text`"),
+                "by": by(),
+                "why": text("Why: an identity"),
+                "instance": text("The instance that allows you to erase what others captured")
+            }),
+            destroys(),
+        ),
+        tool(
+            "dna_drop",
+            "Drop replaced facts",
+            "Drop the content of replaced facts that nothing depends on, for good. Only the person who runs the store may, \
+             and only for fields whose schema allows it. Use it only when a person asks for it.",
+            &[],
+            json!({ "by": by(), "instance": text("The instance in use") }),
+            destroys(),
+        ),
+    ]
+}
+
+/// Checks the arguments of a call against what its tool says, and names the first one that is wrong.
+pub fn check(tool: &str, arguments: &Value) -> Result<(), String> {
+    let known = all().into_iter().find(|known| known["name"] == tool);
+    known.map_or(Ok(()), |known| fits(&known["inputSchema"], arguments, ""))
+}
+
+fn fits(schema: &Value, value: &Value, at: &str) -> Result<(), String> {
+    let here = if at.is_empty() { "the arguments" } else { at };
+    if let Some(ways) = schema["anyOf"].as_array() {
+        // The way of the same type says best what is wrong.
+        let way = ways.iter().find(|way| is_a(&way["type"], value));
+        return way.map_or_else(|| Err(format!("{here} has the wrong type")), |way| fits(way, value, at));
+    }
+    if !is_a(&schema["type"], value) {
+        return Err(format!("{here} must be of type {}", schema["type"]));
+    }
+    if schema["enum"].as_array().is_some_and(|known| !known.contains(value)) {
+        return Err(format!("{here} must be one of {}", schema["enum"]));
+    }
+    if value
+        .as_i64()
+        .zip(schema["minimum"].as_i64())
+        .is_some_and(|(value, least)| value < least)
+    {
+        return Err(format!("{here} must be at least {}", schema["minimum"]));
+    }
+    match value {
+        Value::Array(all) if !schema["items"].is_null() => {
+            let each = |(place, one)| fits(&schema["items"], one, &format!("{at}[{place}]"));
+            all.iter().enumerate().try_for_each(each)
+        }
+        Value::Object(all) => {
+            let path = |name: &str| {
+                if at.is_empty() {
+                    name.to_owned()
+                } else {
+                    format!("{at}.{name}")
+                }
+            };
+            for name in schema["required"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+            {
+                if !all.contains_key(name) {
+                    return Err(format!("{} is missing", path(name)));
+                }
+            }
+            for (name, one) in all {
+                match (schema["properties"].get(name), &schema["additionalProperties"]) {
+                    (Some(known), _) => fits(known, one, &path(name))?,
+                    (None, Value::Bool(false)) => return Err(format!("{} is not known here", path(name))),
+                    (None, any @ Value::Object(_)) => fits(any, one, &path(name))?,
+                    _ => {}
+                }
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
+fn is_a(kind: &Value, value: &Value) -> bool {
+    match kind {
+        Value::Array(kinds) => kinds.iter().any(|kind| is_a(kind, value)),
+        Value::String(kind) => match kind.as_str() {
+            "string" => value.is_string(),
+            "integer" => value.is_i64() || value.is_u64(),
+            "number" => value.is_number(),
+            "boolean" => value.is_boolean(),
+            "array" => value.is_array(),
+            "object" => value.is_object(),
+            _ => value.is_null(),
+        },
+        _ => true,
+    }
+}

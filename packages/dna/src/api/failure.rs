@@ -1,0 +1,200 @@
+//! Why a request was refused, by a cause that stays the same from one release to the next (R23).
+
+use super::names::Names;
+use crate::{
+    ask::Refusal,
+    capture::{CaptureRefusal, Ref},
+    copy::CopyRefusal,
+    datum::Id,
+    forget::{DropRefusal, EraseRefusal},
+};
+use serde::Serialize;
+
+const ALREADY_THERE: &str = "already-there";
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Failure {
+    pub cause: &'static str,
+    pub message: String,
+    /// Which question of the request it is about, counted from 0.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    question: Option<usize>,
+    /// What was found, where nothing may be.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    found: Option<Vec<String>>,
+    /// The datums that stand for each `{}` in the message, or that were found, until they are named.
+    #[serde(skip)]
+    about: Vec<Id>,
+}
+
+impl Failure {
+    pub fn new(cause: &'static str, message: impl Into<String>) -> Self {
+        Failure {
+            cause,
+            message: message.into(),
+            about: vec![],
+            question: None,
+            found: None,
+        }
+    }
+
+    fn about(cause: &'static str, message: &str, about: &[Id]) -> Self {
+        Failure {
+            about: about.into(),
+            ..Failure::new(cause, message)
+        }
+    }
+
+    /// Names the datums as the store does.
+    pub(super) fn named(mut self, names: &Names<'_>) -> Self {
+        let about = std::mem::take(&mut self.about);
+        if self.cause == ALREADY_THERE {
+            self.found = Some(names.texts(&about));
+            return self;
+        }
+        for id in about {
+            self.message = self.message.replacen("{}", &names.text(id), 1);
+        }
+        self
+    }
+
+    /// About one of the questions that must find nothing.
+    fn question(cause: &'static str, at: usize, why: &str) -> Self {
+        Failure {
+            question: Some(at),
+            ..Failure::new(
+                cause,
+                format!("question {at} of `unless` {why}, so nothing was captured"),
+            )
+        }
+    }
+
+    pub fn no_author() -> Self {
+        Failure::new("no-author", "nobody is named as the author")
+    }
+
+    pub fn too_large(most: usize) -> Self {
+        let most = most / 1024 / 1024;
+        Failure::new("too-large", format!("a request may have at most {most} MiB"))
+    }
+
+    pub fn not_held(id: Id) -> Self {
+        Failure::about("not-held", "the store does not hold {}", &[id])
+    }
+}
+
+impl From<Refusal> for Failure {
+    fn from(refusal: Refusal) -> Self {
+        match refusal {
+            Refusal::NotHeld(id) => Failure::not_held(id),
+            Refusal::Dropped(id) => Failure::about("dropped", "{} was dropped", &[id]),
+            Refusal::LaterThanNow => Failure::new("later-than-now", "nothing is recorded yet at that time"),
+            Refusal::NotOnTimeline(None) => Failure::new(
+                "not-on-timeline",
+                "the scope has a timeline of its own, and a date is not on it",
+            ),
+            Refusal::NotOnTimeline(Some(id)) => Failure::about("not-on-timeline", "{} is not on the timeline", &[id]),
+            Refusal::NoInstance => Failure::new("no-instance", "no instance is named"),
+            Refusal::NotAnInstance(id) => Failure::about("not-an-instance", "{} is not an instance", &[id]),
+            Refusal::NotYetAnInstance(id) => {
+                Failure::about("not-an-instance-yet", "{} was not set up yet at that moment", &[id])
+            }
+            Refusal::NotAMember(id) => Failure::about("not-a-member", "{} never was a member of this set", &[id]),
+            Refusal::Full => Failure::new("full", "the disk is full, and nothing was kept"),
+            Refusal::Damaged(why) => Failure::new("damaged", format!("the store is damaged: {why}")),
+            Refusal::Trouble(why) => Failure::new("trouble", why),
+        }
+    }
+}
+
+impl From<CaptureRefusal> for Failure {
+    fn from(refusal: CaptureRefusal) -> Self {
+        match refusal {
+            CaptureRefusal::NoDatum => Failure::new("no-datum", "the capture has no datum"),
+            CaptureRefusal::NoAuthor => Failure::no_author(),
+            CaptureRefusal::Missing { datum, role, to } => {
+                let at = datum.map_or("the recording".into(), |at| format!("datum {at} of the capture"));
+                let part = |part| match part {
+                    Ref::Held(id) => ("{}".into(), Some(id)),
+                    Ref::New(at) => (format!("datum {at} of the capture"), None),
+                    Ref::Recording => ("the recording".into(), None),
+                };
+                let ((to, first), (role, second)): ((String, _), (String, _)) = (part(to), part(role));
+                let message = format!("{at} connects {to} in the role {role}, and the store does not hold it");
+                Failure::about(
+                    "missing",
+                    &message,
+                    &[first, second].into_iter().flatten().collect::<Vec<_>>(),
+                )
+            }
+            CaptureRefusal::CorrectsItsOwnCapture(at) => Failure::new(
+                "corrects-its-own-capture",
+                format!("datum {at} corrects a datum of the same capture"),
+            ),
+            CaptureRefusal::OnlyDnaWrites(at) => Failure::new(
+                "only-dna-writes",
+                format!("datum {at} is a record that only DNA may write"),
+            ),
+            CaptureRefusal::WhichMeaning => Failure::new(
+                "which-meaning",
+                "say whether something happened or was recorded wrongly",
+            ),
+            CaptureRefusal::When => Failure::new("when", "something happened in a story, so say when"),
+            CaptureRefusal::NotAFact(id) => Failure::about("not-a-fact", "{} is not a fact here", &[id]),
+            CaptureRefusal::NoVoice => Failure::new("no-voice", "an instance needs at least one voice"),
+            CaptureRefusal::NameInUse(_) => Failure::new("name-in-use", "another instance has this name"),
+            CaptureRefusal::AlreadyThere { question, found } => Failure {
+                about: found,
+                ..Failure::question(ALREADY_THERE, question, "found something")
+            },
+            CaptureRefusal::CannotTell { question } => Failure::question(
+                "cannot-tell",
+                question,
+                "found nothing, and its answer may leave something out",
+            ),
+            CaptureRefusal::AboutThePast { question } => {
+                Failure::question("about-the-past", question, "asks about an earlier moment")
+            }
+            CaptureRefusal::Asking(refusal) => refusal.into(),
+        }
+    }
+}
+
+impl From<EraseRefusal> for Failure {
+    fn from(refusal: EraseRefusal) -> Self {
+        match refusal {
+            EraseRefusal::NotAllowed(id) => Failure::about("not-allowed", "this person may not erase {}", &[id]),
+            EraseRefusal::NotHeld(id) => Failure::not_held(id),
+            EraseRefusal::NoDatum => Failure::new("no-datum", "no datum to erase is named"),
+            EraseRefusal::Asking(refusal) => refusal.into(),
+        }
+    }
+}
+
+impl From<CopyRefusal> for Failure {
+    fn from(refusal: CopyRefusal) -> Self {
+        match refusal {
+            CopyRefusal::Taken(what) => Failure::new(
+                "place-taken",
+                format!("{} is there already, so no copy is made", what.display()),
+            ),
+            CopyRefusal::BadPlace(why) => Failure::new("bad-location", why),
+            CopyRefusal::NotFinished(why) => {
+                Failure::new("copy-not-finished", format!("the copy was not finished: {why}"))
+            }
+            CopyRefusal::Asking(refusal) => refusal.into(),
+        }
+    }
+}
+
+impl From<DropRefusal> for Failure {
+    fn from(refusal: DropRefusal) -> Self {
+        match refusal {
+            DropRefusal::NotTheRunner => {
+                Failure::new("not-allowed", "only the person who runs the store may drop facts")
+            }
+            DropRefusal::NotAllowed(_) => Failure::new("nothing-may-drop", "the schema of the instance allows no drop"),
+            DropRefusal::Asking(refusal) => refusal.into(),
+        }
+    }
+}

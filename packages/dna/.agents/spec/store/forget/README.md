@@ -1,0 +1,156 @@
+---
+imports:
+  dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
+  store: ../README.md
+  store-fit: https://github.com/cyberuni/dna/blob/main/.research/dna-store-fit/conclusion.md
+sources:
+  decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
+metadata:
+  ail: "1.0"
+---
+
+# Forget
+
+(assumed) What must go leaves DNA without a silent gap.
+  <!-- ail -->
+
+The terms, actors, and non-goals of the parent design spec, [DNA store](../README.md), hold here.
+
+## Use cases
+
+### **UC13** (induced) — Erase content for good (A9.2, A12.1, A6.1)
+<!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D25; sdd.serves: store#{A9.2, A12.1, A6.1} -->
+
+- **Trigger:** an actor finds that something was captured that must not be kept, such as a password.
+- **Entry node:** `Z` for the request, `Y` once it is accepted, and `V` for what is asked later.
+- **Entry points:** the local service (primary); the command line; the endpoint for agents.
+- **Inputs:** the datums to erase; the fields, if any, whose facts about them go too, such as the text of a message; who asks; when known, why; and, when an instance is what allows it, that instance.
+- **Success:** the content is gone from every file DNA controls, and the actor knows which copies (K35) may still hold it and which datums attached to them are left with something to read (R432). The datums, what they connect, what is attached to them, and a record of the erasure stay.
+- **Extensions:**
+  - **UC13.1** (induced) The actor may not erase the datum: refused (E401).
+    <!-- ail sdd.from: dna-spec -->
+  - **UC13.2** (assumed) The store never held the datum: refused (E402).
+    <!-- ail -->
+  - **UC13.3** (assumed) The datum is already erased: the actor is told so (E403).
+    <!-- ail -->
+  - **UC13.4** (assumed) The datum was dropped: the actor is told so (E403).
+    <!-- ail -->
+  - **UC13.5** (induced) A file that DNA controls still holds the content and cannot be cleared yet: the erasure is pending until it is (E405).
+    <!-- ail sdd.from: store-fit -->
+  - **UC13.6** (assumed) Something attached to the datum can still be read: it stays, and the actor is told what it is (E400, E403).
+    <!-- ail sdd.decided-by: decisions#D85 -->
+
+### **UC14** (induced) — Drop replaced facts (A9.3)
+<!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D36; sdd.serves: store#A9.3 -->
+
+- **Trigger:** the runner (K20) wants less history kept.
+- **Entry node:** `J` for the request, `T` for each replaced fact, and `V` for what is asked later.
+- **Entry points:** the local service (primary); the command line; the endpoint for agents.
+- **Inputs:** the instance in use, whose schema says which fields may be dropped; who asks.
+- **Success:** replaced facts that nothing depends on are gone, the actor knows which, and no answer hides it.
+- **Extensions:**
+  - **UC14.1** (assumed) The one who asks is not the runner, or the schema allows no drop: refused (E409).
+    <!-- ail -->
+  - **UC14.2** (induced) Something else depends on a replaced fact: that fact stays (E407).
+    <!-- ail sdd.from: dna-spec -->
+
+## Decision graph
+
+```mermaid
+flowchart TD
+  Z([A request to erase])
+  Z -->|E400: the actor may erase the datum| z1[Accepted, and nobody is given the content again]
+  Z -->|E401: the actor may not| z2[Refused]
+  Z -->|E402: the store never held the datum, or a field the request names| z3[Refused, naming it]
+  Z -->|E403: a datum it names is already erased or dropped| z4[Told so, and that datum does not change]
+  Y([An accepted erasure])
+  Y -->|E404: no file that DNA controls holds it| y1[Reported as finished]
+  Y -->|E405: a file that DNA controls still holds it| y2[Reported as pending, and finished later]
+  J([A request to drop])
+  J -->|E408: the runner asks, and the schema allows it| j1[Each replaced fact is looked at]
+  J -->|E409: anyone else asks, or the schema allows none| j2[Refused]
+  T([A replaced fact of a field that may be dropped])
+  T -->|E406: only its recording and its correction are attached| t1[Dropped, and the drop recorded]
+  T -->|E407: something else is attached, or it is not corrected for some instance| t2[Kept]
+  V([A question that reaches what is gone])
+  V -->|E410: it was erased| v1[Returned as erased]
+  V -->|E411: it was dropped| v2[Told that history was dropped]
+```
+
+## Criteria
+
+### UC13
+
+- **R400** (induced) Once an erasure is reported as finished, no file that DNA controls holds the content of an erased datum, a fingerprint of it, or anything else made from it. The same text captured in another datum stays there (E404).
+  <!-- ail sdd.from: UC13, dna-spec, store-fit; sdd.decided-by: decisions#{D25, D28} -->
+- **R401** (induced) From the moment an erasure is accepted, no question and no change given to a follower holds the erased content, also while the erasure is pending (E400, E405).
+  <!-- ail sdd.from: UC13, dna-spec; sdd.decided-by: decisions#D25 -->
+- **R402** (induced) A question that reaches an erased datum returns it as erased, which can be told apart from no content and from a datum the store does not hold (E410).
+  <!-- ail sdd.from: UC13, dna-spec; sdd.decided-by: decisions#D25 -->
+- **R403** (induced) Erasing the content of a datum changes neither its identity nor what it connects (E400).
+  <!-- ail sdd.from: UC13, dna-spec; sdd.decided-by: decisions#D25 -->
+- **R404** (directed) Erasing a datum removes and changes nothing that is attached to it (E400).
+  <!-- ail sdd.from: UC13, dna-spec; sdd.decided-by: Council 2026-12-22, decisions#D25 -->
+- **R405** (induced) Erasing the content of a replacement does not bring back the fact it replaced: the state returns the replacement, as erased (E410).
+  <!-- ail sdd.from: UC13, dna-spec; sdd.decided-by: decisions#D25 -->
+- **R406** (induced) An erasure leaves a record, attached to the erased datum, of who asked and when, and why when the actor said so (E400).
+  <!-- ail sdd.from: UC13, dna-spec; sdd.decided-by: decisions#D25 -->
+- **R407** (induced) An erasure is reported as pending for as long as a file that DNA controls still holds the content (E405).
+  <!-- ail sdd.from: UC13, store-fit; sdd.decided-by: decisions#D25 -->
+- **R408** (assumed) A pending erasure is finished within 1 minute after what held it up ends, without anyone asking again, also when DNA restarted in between (E405).
+  <!-- ail sdd.from: UC13, store-fit -->
+- **R409** (induced) An erasure of any datum but a recording, or a record of an erasure, a drop, or a copy (K35), is accepted when the author of the datum, the runner (K20), or someone the schema of a named instance allows asks for it (E400).
+  <!-- ail sdd.from: UC13, dna-spec, store#K20 -->
+- **R410** (induced) An erasure that anyone else asks for is refused, and the content stays readable (E401).
+  <!-- ail sdd.from: UC13, dna-spec -->
+- **R411** (assumed) A request to erase several datums is refused whole, naming the cause, when the actor may not erase one of them or the store never held one of them. Otherwise those already erased or dropped are named, and the rest are erased (E401, E402, E403).
+  <!-- ail sdd.from: UC13 -->
+- **R412** (assumed) A request to erase a datum the store never held is refused, naming it (E402).
+  <!-- ail sdd.from: UC13 -->
+- **R413** (assumed) A request by an actor who may erase a datum, for one whose erasure was accepted before, is told whether that erasure is pending or finished, and adds no second record for it. Facts that the request names through a field (R431) and that are not erased yet are erased all the same (E400, E403).
+  <!-- ail sdd.from: UC13 -->
+- **R414** (assumed) A request to erase a recording, or a record of an erasure, a drop, or a copy (K35), is refused. The reason a recording names is a datum of its own and can be erased (E401).
+  <!-- ail sdd.from: UC13, dna-spec; sdd.decided-by: decisions#D37 -->
+- **R415** (assumed) The state of a field read as a sum gives no total when one of its facts is erased, and names that fact (E410).
+  <!-- ail sdd.from: UC13, dna-spec; sdd.decided-by: decisions#D25 -->
+- **R430** (assumed) The answer to a request to erase that is not refused names each copy (K35) that may still hold the content of a datum it names, with when the copy was begun and its place: each one recorded after that datum and before its erasure or its drop, except one that DNA itself withdrew, and except the store that is asked. When that store is itself a copy and held the datum from the start, the answer also says that the store it was made from, and other copies of that store, may still hold the content (E400, E403).
+  <!-- ail sdd.from: UC13, store#A12.1; sdd.decided-by: decisions#D71 -->
+- **R431** (assumed) A request to erase that names fields also names each fact in one of those fields whose subject is a datum that the request lists itself, also when that fact was corrected, withdrawn, or replaced, and as long as the actor may erase that fact (R409). A fact in those fields that the actor may not erase stays, does not have the request refused, and is named as R432 says. A fact about such a fact, or about a duplicate of the datum, is not named this way. A field that the store never held has the request refused, naming it (E400, E402).
+  <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D85 -->
+- **R432** (assumed) The answer to a request to erase that is not refused names what is left: each datum that connects a datum the request names, that is neither erased nor dropped once the request is done, and that has content or connects a datum in the role value. Each is named with the role it connects the datum in and, for a fact, its field. The answer leaves out recordings, records of an erasure, a drop, or a copy (K35), and memberships, whose content is a place. When more than 10,000 datums connect the datums named, it looks at 10,000 of them, and says that there may be more. Of those it looks at, it names all that are left when they are at most 100, and otherwise 100 of them and that there may be more (E400, E403).
+  <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D85 -->
+
+### UC14
+
+- **R416** (induced) A drop removes each fact of the fields the schema names that a replacement corrects, and to which nothing but its recording and replacements of it is attached (E406, E408).
+  <!-- ail sdd.from: UC14, dna-spec; sdd.decided-by: decisions#D36 -->
+- **R417** (induced) A replaced fact to which anything else is attached stays after a drop, and can be read (E407).
+  <!-- ail sdd.from: UC14, dna-spec -->
+- **R418** (assumed) A replaced fact stays after a drop when, by the voices of some instance of the store, it is not corrected (K24) (E407).
+  <!-- ail sdd.from: UC14; sdd.decided-by: decisions#D19 -->
+- **R419** (induced) A fact that was withdrawn with nothing in its place stays after a drop (E407).
+  <!-- ail sdd.from: UC14, dna-spec -->
+- **R420** (induced) A question says that history was dropped when, before the drop, its answer would have held the dropped fact, or would have been different without it apart from what a replacement took over from it (E411).
+  <!-- ail sdd.from: UC14, dna-spec -->
+- **R421** (induced) Every other question gives the same answer after the drop as before it, also when it only left the dropped fact out as corrected (E406).
+  <!-- ail sdd.from: UC14, dna-spec; sdd.decided-by: decisions#D2 -->
+- **R422** (induced) After a drop, each replacement of a dropped fact still has the scope, start, end, cause, source, and followed fact that it took from that fact, and still corrects everything that fact corrected (E406).
+  <!-- ail sdd.from: UC14, dna-spec; sdd.decided-by: decisions#D37 -->
+- **R423** (assumed) Once a drop is reported as done, no file that DNA controls holds the content of a dropped fact, or a fingerprint of it. The same content captured in another datum stays there (E406).
+  <!-- ail sdd.from: UC14; sdd.decided-by: decisions#D28 -->
+- **R424** (assumed) A question that names a dropped fact by its identity, or a request to erase it by an actor who may erase it, is told that it was dropped (E403, E411).
+  <!-- ail sdd.from: UC13, UC14 -->
+- **R425** (assumed) After the replacement of a dropped fact is withdrawn, the state of the field says that history was dropped (E411).
+  <!-- ail sdd.from: UC14, dna-spec -->
+- **R426** (assumed) A drop is recorded with who asked, when, and the identity of each fact it removed (E406).
+  <!-- ail sdd.from: UC14 -->
+- **R427** (assumed) A drop is refused when someone other than the runner (K20) asks for it, or when the schema of the instance in use allows none (E409).
+  <!-- ail sdd.from: UC14, store#K20 -->
+- **R428** (assumed) When a capture that connects a replaced fact and a drop of that fact arrive at the same moment, either the capture is refused, or the fact stays (E406, E407).
+  <!-- ail sdd.from: UC14; sdd.decided-by: decisions#D30 -->
+- **R429** (assumed) DNA drops no fact that nobody asked it to drop (E408).
+  <!-- ail sdd.from: UC14 -->
+
+## Open questions
+
+None open. The questions about this capability are in the parent, so the owner finds them in one place.

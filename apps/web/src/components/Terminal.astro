@@ -1,0 +1,51 @@
+---
+/** A terminal, drawn from text. Colour is written as `[[good:words]]`; see `lib/terminal.ts`. */
+import { runs } from '../lib/terminal'
+
+interface Props {
+	/** What it shows, such as "An agent waits for a reply". */
+	caption: string
+	lines: string[]
+}
+
+const { caption, lines } = Astro.props
+---
+
+<figure class="terminal not-content">
+	<pre tabindex="0" aria-label={caption}>{lines.map((line, at) => <>{at > 0 && '\n'}{runs(line).map((run) => (run.tone ? <span class={run.tone}>{run.text}</span> : run.text))}</>)}</pre>
+	<figcaption>{caption}</figcaption>
+</figure>
+
+<style>
+	.terminal {
+		margin: 1.25rem 0;
+	}
+
+	pre {
+		margin: 0;
+		padding: 0.9rem 1rem;
+		border: 1px solid #3a3d46;
+		border-radius: 0.5rem;
+		background: #15171c;
+		color: #d7dae0;
+		font-family: var(--__sl-font-mono);
+		font-size: 0.7rem;
+		line-height: 1.45;
+		overflow-x: auto;
+	}
+
+	.dim { color: #9aa0ac; }
+	.good { color: #7fd694; }
+	.warn { color: #f0b86c; }
+	.bad { color: #ff9a92; }
+	.key { color: #8cbcf0; }
+	.bold { color: #fff; font-weight: 700; }
+	.pick { background: #2b4a78; color: #fff; }
+
+	figcaption {
+		margin-top: 0.4rem;
+		color: var(--sl-color-gray-3);
+		font-size: var(--sl-text-sm);
+		text-align: center;
+	}
+</style>

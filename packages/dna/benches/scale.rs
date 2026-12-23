@@ -1,0 +1,826 @@
+//! Measures a large store on a real disk, through the public interface. It only runs by hand:
+//!
+//! ```text
+//! cargo bench --bench scale -- load <folder> [datums]
+//! cargo bench --bench scale -- ask <folder>
+//! cargo bench --bench scale -- capture <folder> <group> [seconds]
+//! cargo bench --bench scale -- burst <folder> [seconds]
+//! cargo bench --bench scale -- check <folder>
+//! ```
+
+use dna::{
+    ask::*,
+    capture::*,
+    datum::{vocabulary as v, *},
+    sqlite::{read_ahead, Sqlite},
+    store::Store,
+};
+use std::{
+    collections::HashMap,
+    fs,
+    io::{BufRead, BufReader, Write},
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    thread::{self, sleep},
+    time::{Duration, Instant},
+};
+
+const START: i64 = 1_700_000_000_000_000;
+/// How many things, threads and starting points there are to ask about.
+const PROBES: usize = 300;
+const FACTS: usize = 100;
+const MESSAGES: usize = 100;
+/// Three steps out: 10, then 100, then 890.
+const REACHED: usize = 1000;
+const HUB_FACTS: usize = 100_000;
+const HUB_FIELDS: usize = 1000;
+const FIELDS: usize = 200;
+/// Members of one very large set (R275). Each membership also connects the set, so a million connect it.
+const LARGE: usize = 1_000_000;
+/// Members that one capture adds to it.
+const AT_ONCE: usize = 10;
+const AGENTS: usize = 32;
+/// Datums in each batch. Small batches slow down as the store grows (see design.md).
+const BATCH: usize = 1_000_000;
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).filter(|arg| arg != "--bench").collect();
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let number = |at: usize, or: usize| args.get(at).map_or(or, |arg| arg.parse().expect("a number"));
+    match args[..] {
+        ["load", folder, ..] => load(Path::new(folder), number(2, 10_000_000)),
+        ["ask", folder] => ask(Path::new(folder)),
+        ["capture", folder, ..] => capture(Path::new(folder), number(2, 1), number(3, 60)),
+        ["burst", folder, ..] => burst(Path::new(folder), number(2, 60)),
+        ["check", folder] => check(Path::new(folder)),
+        _ => eprintln!(
+            "load <folder> [datums] | ask <folder> | capture <folder> <group> [seconds] | burst <folder> [seconds] | check <folder>"
+        ),
+    }
+}
+
+/// Repeats exactly, so two forms of the store can be compared.
+struct Dice(u64);
+
+impl Dice {
+    fn roll(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
+    }
+
+    fn part(&mut self) -> f64 {
+        (self.roll() >> 11) as f64 / (1u64 << 53) as f64
+    }
+
+    fn below(&mut self, count: usize) -> usize {
+        (self.roll() % count as u64) as usize
+    }
+
+    /// A few are picked very often, and most are hardly ever picked.
+    fn skewed(&mut self, count: usize) -> usize {
+        ((self.part().powi(3) * count as f64) as usize).min(count - 1)
+    }
+}
+
+/// What the questions name. Kept beside the store, one list to a line.
+type Names = HashMap<String, Vec<Id>>;
+
+fn keep(folder: &Path, names: &Names) {
+    let line = |(name, ids): (&String, &Vec<Id>)| {
+        let ids: Vec<String> = ids.iter().map(|id| id.0.to_string()).collect();
+        format!("{name} {}\n", ids.join(" "))
+    };
+    fs::write(folder.join("names.txt"), names.iter().map(line).collect::<String>()).unwrap();
+}
+
+fn kept(folder: &Path) -> Names {
+    let text = fs::read_to_string(folder.join("names.txt")).expect("load a store first");
+    text.lines()
+        .map(|line| {
+            let mut words = line.split(' ');
+            let name = words.next().unwrap().to_owned();
+            (name, words.map(|id| Id(id.parse().unwrap())).collect())
+        })
+        .collect()
+}
+
+fn file(folder: &Path) -> PathBuf {
+    folder.join("dna.db")
+}
+
+/// Captures in large batches. It knows which identity each datum will get, so a batch can name its own datums.
+struct Loader {
+    store: Sqlite,
+    dice: Dice,
+    next: u64,
+    waiting: Vec<Capture>,
+    waiting_from: u64,
+    me: Id,
+    agents: Vec<Id>,
+}
+
+impl Loader {
+    fn put(&mut self, datums: Vec<NewDatum>) -> Id {
+        let first = Id(self.next);
+        self.next += datums.len() as u64 + 1;
+        // One person records everything, through agents of which some are far busier than others.
+        let from = self.dice.skewed(self.agents.len().max(1));
+        self.waiting.push(Capture {
+            datums,
+            by: Some(self.me.into()),
+            from: self.agents.get(from).map(|agent| Ref::Held(*agent)),
+            why: None,
+            unless: vec![],
+        });
+        if self.next - self.waiting_from >= BATCH as u64 {
+            self.flush();
+        }
+        first
+    }
+
+    fn named(&mut self, name: &str, count: usize) -> Vec<Id> {
+        let one = |at| vec![NewDatum::saying(format!("{name} {at}").as_str())];
+        (0..count).map(|at| self.put(one(at))).collect()
+    }
+
+    fn flush(&mut self) {
+        let captures = std::mem::take(&mut self.waiting);
+        let started = Instant::now();
+        let written = self.store.capture_all(&captures, START);
+        let last = written.last().expect("a batch is never empty");
+        assert!(written.iter().all(Result::is_ok));
+        assert_eq!(last.as_ref().unwrap().recording.id.0 + 1, self.next);
+        let count = self.next - self.waiting_from;
+        let speed = count as f64 / started.elapsed().as_secs_f64();
+        println!("{:>11} datums, {speed:>8.0} a second", self.next);
+        self.waiting_from = self.next;
+    }
+}
+
+/// Something a question will ask for. Each is captured at its own moment, so it is spread over the whole file.
+enum Piece {
+    Fact(usize, usize),
+    Message(usize, usize),
+    Large,
+    HubFact,
+    /// A step from the datum at one place to the one at another place.
+    Step(usize, usize, usize),
+}
+
+/// R11: a store goes on taking captures up to 10 million datums, and past it.
+fn load(folder: &Path, count: usize) {
+    fs::create_dir_all(folder).unwrap();
+    assert!(!file(folder).exists(), "there is a store already");
+    let mut store = Sqlite::open(&file(folder)).unwrap();
+    let me = Who::Named("me".into());
+    let first = NewInstance {
+        name: "first".into(),
+        by: Some(me.clone()),
+        voices: vec![me],
+        ..Default::default()
+    };
+    let me = store
+        .capture(&first.capture(&store).unwrap(), START)
+        .unwrap()
+        .recording
+        .by;
+    let next = store.last().unwrap().unwrap().id.0 + 1;
+    let mut loader = Loader {
+        store,
+        dice: Dice(7),
+        next,
+        waiting: vec![],
+        waiting_from: next,
+        me,
+        agents: vec![],
+    };
+    loader.agents = loader.named("agent", AGENTS);
+    let fields = loader.named("field", FIELDS);
+    let hub_fields = loader.named("hub field", HUB_FIELDS);
+    let (text, links) = (fields[0], fields[1]);
+    loader.flush();
+    let working = NewInstance {
+        name: "work".into(),
+        by: Some(Who::Held(me)),
+        voices: vec![Who::Held(me)],
+        reads: vec![(links, v::EVERY)],
+        ..Default::default()
+    };
+    let working = working.capture(&loader.store).unwrap();
+    let instance = loader.put(working.datums);
+
+    let things = loader.named("thing", PROBES);
+    let threads = loader.named("thread", PROBES);
+    let hub = loader.named("hub", 1)[0];
+    let large = loader.named("large", 1)[0];
+    // A small store gets a smaller one.
+    let members = LARGE.min(count / 10);
+    // Half of the walks go through facts, and half through memberships.
+    let starts = loader.named("start", PROBES);
+    let mut nodes: Vec<Vec<Id>> = starts
+        .iter()
+        .map(|start| [vec![*start], vec![Id(0); REACHED]].concat())
+        .collect();
+    let mut pieces: Vec<(f64, Piece)> = vec![];
+    for probe in 0..PROBES {
+        for fact in 0..FACTS {
+            pieces.push((loader.dice.part(), Piece::Fact(probe, fact)));
+        }
+        let mut moments: Vec<f64> = (0..MESSAGES).map(|_| loader.dice.part()).collect();
+        moments.sort_by(f64::total_cmp);
+        for (at, moment) in moments.into_iter().enumerate() {
+            pieces.push((moment, Piece::Message(probe, at)));
+        }
+        for to in 1..=REACHED {
+            let (from, third) = match to {
+                1..=10 => (0, 0.0),
+                11..=110 => (1 + (to - 11) / 10, 1.0),
+                _ => (11 + (to - 111) % 100, 2.0),
+            };
+            pieces.push(((third + loader.dice.part()) / 3.0, Piece::Step(probe, from, to)));
+        }
+    }
+    pieces.extend((0..HUB_FACTS).map(|_| (loader.dice.part(), Piece::HubFact)));
+    pieces.extend((0..members / AT_ONCE).map(|_| (loader.dice.part(), Piece::Large)));
+    pieces.sort_by(|(a, _), (b, _)| a.total_cmp(b));
+
+    let mut crowd = Crowd {
+        things: loader.named("crowd", 100),
+        threads: loader.named("talk", 10),
+        recent: vec![],
+        fields: fields.clone(),
+    };
+    let begun = Instant::now();
+    let from = loader.next;
+    let mut pieces = pieces.into_iter().peekable();
+    while loader.next < count as u64 || pieces.peek().is_some() {
+        let done = (loader.next - from) as f64 / (count as f64 * 0.98 - from as f64);
+        while let Some((_, piece)) = pieces.next_if(|(moment, _)| *moment <= done) {
+            match piece {
+                Piece::Fact(probe, at) => {
+                    let fact = NewDatum::fact(things[probe], fields[10 + at % 40]);
+                    loader.put(vec![fact.with(at as i64)]);
+                }
+                Piece::Message(probe, at) => {
+                    message(&mut loader, threads[probe], text, at);
+                }
+                Piece::HubFact => {
+                    // The busiest field has some thousands of facts, and most have a few dozen.
+                    let part = loader.dice.part();
+                    let field = hub_fields[((HUB_FIELDS as f64).powf(part) as usize).min(HUB_FIELDS) - 1];
+                    loader.put(vec![NewDatum::fact(hub, field).with(1)]);
+                }
+                Piece::Large => {
+                    // Places in no order, so that the order of the set is not the order of recording.
+                    let mut datums = vec![];
+                    for at in 0..AT_ONCE {
+                        let place = loader.dice.part();
+                        datums.push(NewDatum::new());
+                        let member = NewDatum::saying(place).link(v::MEMBER, Ref::New(2 * at));
+                        datums.push(member.link(v::SET, large));
+                    }
+                    loader.put(datums);
+                }
+                Piece::Step(probe, from, to) => {
+                    let near = nodes[probe][from];
+                    let step = if probe % 2 == 0 {
+                        NewDatum::fact(near, links).link(v::VALUE, Ref::New(0))
+                    } else {
+                        NewDatum::new().link(v::SET, near).link(v::MEMBER, Ref::New(0))
+                    };
+                    let title = NewDatum::fact(Ref::New(0), fields[2]).with("a thing on the way");
+                    nodes[probe][to] = loader.put(vec![NewDatum::new(), title, step]);
+                }
+            }
+        }
+        crowd.grow(&mut loader);
+    }
+    loader.flush();
+    println!("loaded in {:.0} s", begun.elapsed().as_secs_f64());
+    let names = [
+        ("fixed", vec![instance, me, text, links, hub, large]),
+        ("things", things),
+        ("threads", threads),
+        ("starts", starts),
+        ("hub_fields", hub_fields),
+        ("crowd", crowd.things),
+    ];
+    keep(folder, &names.map(|(name, ids)| (name.to_owned(), ids)).into());
+    drop(loader);
+    for entry in fs::read_dir(folder).unwrap().map(Result::unwrap) {
+        println!(
+            "{:?}: {} MB",
+            entry.file_name(),
+            entry.metadata().unwrap().len() / 1_000_000
+        );
+    }
+}
+
+fn message(loader: &mut Loader, thread: Id, text: Id, at: usize) -> Id {
+    let words = "I looked at it, and the check fails only when both run at once.";
+    loader.put(vec![
+        NewDatum::new(),
+        NewDatum::fact(Ref::New(0), text).with(words),
+        NewDatum::saying(at as i64)
+            .link(v::MEMBER, Ref::New(0))
+            .link(v::SET, thread),
+    ])
+}
+
+/// Everything else in the store: talks, things, facts, connections and corrections, a few of them very popular.
+struct Crowd {
+    things: Vec<Id>,
+    threads: Vec<Id>,
+    recent: Vec<(Id, Id, Id)>,
+    fields: Vec<Id>,
+}
+
+impl Crowd {
+    fn grow(&mut self, loader: &mut Loader) {
+        let thing = self.things[loader.dice.skewed(self.things.len())];
+        let field = self.fields[loader.dice.skewed(self.fields.len())];
+        let earlier = (!self.recent.is_empty()).then(|| self.recent[loader.dice.below(self.recent.len())]);
+        match loader.dice.below(100) {
+            0..=39 => {
+                if loader.dice.below(30) == 0 {
+                    let thread = loader.named("talk", 1);
+                    self.threads.extend(thread);
+                }
+                let thread = self.threads[loader.dice.skewed(self.threads.len())];
+                let at = loader.next as usize;
+                message(loader, thread, self.fields[0], at);
+            }
+            40..=69 => {
+                let fact = loader.put(vec![NewDatum::fact(thing, field).with("in review")]);
+                self.remember(fact, thing, field, loader);
+            }
+            70..=79 => {
+                let title = NewDatum::fact(Ref::New(0), self.fields[2]).with("The check fails now and then");
+                let typed = NewDatum::new()
+                    .link(v::TYPED, Ref::New(0))
+                    .link(v::TYPE, self.fields[3]);
+                self.things.push(loader.put(vec![NewDatum::new(), title, typed]));
+            }
+            80..=89 => {
+                let other = self.things[loader.dice.skewed(self.things.len())];
+                loader.put(vec![NewDatum::fact(thing, self.fields[1]).link(v::VALUE, other)]);
+            }
+            90..=97 => {
+                if let Some((fact, thing, field)) = earlier {
+                    let role = if loader.dice.below(2) == 0 {
+                        v::REPLACES
+                    } else {
+                        v::FOLLOWS
+                    };
+                    let edited = NewDatum::fact(thing, field).with("done").link(role, fact);
+                    let edited = loader.put(vec![edited]);
+                    self.remember(edited, thing, field, loader);
+                }
+            }
+            _ => {
+                if let Some((fact, ..)) = earlier {
+                    let role = if loader.dice.below(2) == 0 {
+                        v::WITHDRAWS
+                    } else {
+                        v::CONFIRMS
+                    };
+                    loader.put(vec![NewDatum::new().link(role, fact)]);
+                }
+            }
+        }
+    }
+
+    fn remember(&mut self, fact: Id, thing: Id, field: Id, loader: &mut Loader) {
+        if self.recent.len() < 1000 {
+            self.recent.push((fact, thing, field));
+        } else {
+            self.recent[loader.dice.below(1000)] = (fact, thing, field);
+        }
+    }
+}
+
+/// Makes the next read come from the disk. Linux only drops what is already written.
+fn forget_cached(path: &Path) {
+    let dropped = Command::new("dd")
+        .arg(format!("if={}", path.display()))
+        .args(["iflag=nocache", "count=0", "status=none"])
+        .status();
+    assert!(
+        dropped.is_ok_and(|dropped| dropped.success()),
+        "dd could not drop the cache"
+    );
+}
+
+type Question<'a> = Box<dyn Fn(&Sqlite, usize) -> usize + 'a>;
+
+fn ask(folder: &Path) {
+    let names = kept(folder);
+    let [instance, me, text, links, hub, large] = names["fixed"][..] else {
+        panic!("the names are not whole")
+    };
+    let settings = Settings::of(instance, START);
+    let crowd = &names["crowd"];
+    let spread = |at: usize| crowd[(at * 7919) % crowd.len()];
+    let questions: Vec<(&str, Question<'_>)> = vec![
+        (
+            "R230 thing with 100 facts",
+            Box::new(|store, at| {
+                let state = reading(store, &settings).state(names["things"][at]).unwrap();
+                assert_eq!(state.len(), 40);
+                state.len()
+            }),
+        ),
+        (
+            "R251 thread of 100 messages",
+            Box::new(|store, at| {
+                let reader = reading(store, &settings);
+                let members = reader.members(names["threads"][at]).unwrap().remove(0).members;
+                assert_eq!(members.len(), MESSAGES);
+                let says = |message| reader.field(message, text).unwrap()[0].reading.clone();
+                let texts = members.iter().map(|member| says(member.datum));
+                texts
+                    .filter(|text| matches!(text, Reading::Facts(facts) if facts.len() == 1))
+                    .count()
+            }),
+        ),
+        (
+            "R268 three steps, facts",
+            Box::new(|store, at| {
+                three_steps(
+                    &reading(store, &settings),
+                    names["starts"][at / 2 * 2],
+                    Way::Field(links),
+                )
+            }),
+        ),
+        (
+            "R268 three steps, sets",
+            Box::new(|store, at| {
+                three_steps(
+                    &reading(store, &settings),
+                    names["starts"][at / 2 * 2 + 1],
+                    Way::Pair(v::SET, v::MEMBER),
+                )
+            }),
+        ),
+        (
+            "R298 unread, end of large set",
+            Box::new(|store, at| {
+                let reader = reading(store, &settings);
+                let last = reader
+                    .members_part(large, None, None, Toward::Start, 100)
+                    .unwrap()
+                    .members;
+                let after = Some(last[99 - at % 50].1.datum);
+                let said = |role, others| Condition {
+                    role,
+                    others,
+                    step: None,
+                };
+                let without = vec![
+                    said(v::RECORDED, vec![(Some(v::BY), spread(at))]),
+                    said(v::ANSWERS, vec![]),
+                ];
+                let reader = reading(store, &settings).only(Only { without, after }).unwrap();
+                let left = reader
+                    .members_part(large, None, None, Toward::End, 100)
+                    .unwrap()
+                    .members;
+                assert_eq!(left.len(), 99 - at % 50);
+                left.len()
+            }),
+        ),
+        (
+            "R294 large set, all left out",
+            Box::new(|store, at| {
+                if at > 2 {
+                    return 0;
+                }
+                let without = vec![Condition {
+                    role: v::RECORDED,
+                    others: vec![(Some(v::BY), me)],
+                    step: None,
+                }];
+                let reader = reading(store, &settings).only(Only { without, after: None }).unwrap();
+                reader
+                    .members_part(large, None, None, Toward::End, 100)
+                    .unwrap()
+                    .members
+                    .len()
+            }),
+        ),
+        (
+            "R275 large set, 100 members",
+            Box::new(|store, at| {
+                let place = Place {
+                    position: Some(at as f64 / PROBES as f64),
+                    membership: Id(0),
+                };
+                let way = if at % 2 == 0 { Toward::End } else { Toward::Start };
+                // Every tenth begins at an end, and the others somewhere between.
+                let after = (at % 10 > 1).then_some((place, Id(0)));
+                let part = reading(store, &settings)
+                    .members_part(large, None, after, way, 100)
+                    .unwrap();
+                part.members.len()
+            }),
+        ),
+        (
+            "R275 connected a million times, 100",
+            Box::new(|store, at| {
+                let newest = store.last().unwrap().unwrap().id.0;
+                let after = Id(newest / PROBES as u64 * at as u64);
+                let way = if at % 2 == 0 { Toward::End } else { Toward::Start };
+                let after = (at % 10 > 1).then_some(after);
+                let named = [(None, large)];
+                let reader = reading(store, &settings);
+                reader
+                    .connecting_part(&named, false, None, after, way, 100)
+                    .unwrap()
+                    .matches
+                    .len()
+            }),
+        ),
+        (
+            "R320 100 changes, going back",
+            Box::new(|store, at| {
+                let things = &names["things"];
+                let near = store.recording(things[0]).unwrap().unwrap().id;
+                let newest = store.last().unwrap().unwrap().id;
+                let time = |id| store.recording(id).unwrap().unwrap().at;
+                let (from, to) = (time(near), time(newest));
+                let moment = from + (to - from) / PROBES as i64 * at as i64;
+                let before = store.last_until(moment).unwrap().map(|last| last.id);
+                store.changes_before(before, 100).unwrap().len()
+            }),
+        ),
+        (
+            "hub thing, one field",
+            Box::new(|store, at| {
+                let field = names["hub_fields"][(at * 37) % HUB_FIELDS];
+                reading(store, &settings).field(hub, field).unwrap().len()
+            }),
+        ),
+        (
+            "hub person, state",
+            Box::new(|store, _| reading(store, &settings).state(me).unwrap().len()),
+        ),
+        (
+            "hub person and a thing",
+            Box::new(|store, at| connecting(&reading(store, &settings), [(None, me), (None, spread(at))])),
+        ),
+        (
+            "field of every fact and a thing",
+            Box::new(|store, at| {
+                connecting(
+                    &reading(store, &settings),
+                    [(Some(v::FIELD), text), (Some(v::SUBJECT), spread(at))],
+                )
+            }),
+        ),
+        (
+            "most popular things, state",
+            Box::new(|store, at| reading(store, &settings).state(crowd[at % crowd.len()]).unwrap().len()),
+        ),
+        (
+            "any thing, state",
+            Box::new(|store, at| reading(store, &settings).state(spread(at)).unwrap().len()),
+        ),
+        (
+            "any thing, two steps",
+            Box::new(|store, at| {
+                let ways = [Way::Field(links)];
+                reading(store, &settings)
+                    .follow(spread(at), &ways, Some(2), REACHED)
+                    .unwrap()[0]
+                    .reached
+                    .len()
+            }),
+        ),
+    ];
+    let only = std::env::var("ONLY").unwrap_or_default();
+    println!(
+        "{:<34}{:>5}  {:>9} {:>9} {:>9}",
+        "", "asked", "p50 ms", "p99 ms", "most ms"
+    );
+    for (name, question) in questions.iter().filter(|(name, _)| name.contains(&only)) {
+        let mut most = PROBES;
+        // The service reads the file ahead when it starts. "From disk" is what the first questions meet without that.
+        for pass in ["from disk", "read ahead"] {
+            if pass == "from disk" {
+                forget_cached(&file(folder));
+            } else {
+                read_ahead(&file(folder)).unwrap();
+            }
+            let store = Sqlite::open(&file(folder)).unwrap();
+            // A slow question is asked for only so long. The second pass asks nothing that the first did not.
+            let begun = Instant::now();
+            let mut took: Vec<Duration> = vec![];
+            while took.len() < most && begun.elapsed() < Duration::from_secs(15) {
+                let started = Instant::now();
+                // As the service asks: from one view of the store.
+                let answer = store.at_one_moment(|store| question(store, took.len()));
+                std::hint::black_box(answer.unwrap());
+                took.push(started.elapsed());
+            }
+            most = took.len();
+            took.sort_unstable();
+            let at = |part: f64| took[((took.len() as f64 * part).ceil() as usize).max(1) - 1].as_secs_f64() * 1000.0;
+            println!(
+                "{:<34}{:>5}  {:>9.2} {:>9.2} {:>9.2}",
+                format!("{name}, {pass}"),
+                took.len(),
+                at(0.5),
+                at(0.99),
+                at(1.0)
+            );
+        }
+    }
+}
+
+fn reading<'n>(store: &'n Sqlite, settings: &Settings) -> Reader<'n, Sqlite> {
+    Reader::new(store, settings).unwrap()
+}
+
+fn three_steps(reader: &Reader<'_, Sqlite>, start: Id, way: Way) -> usize {
+    let steps = reader.follow(start, &[way], Some(3), 2 * REACHED).unwrap().remove(0);
+    assert_eq!(steps.reached.len(), REACHED);
+    steps.reached.len()
+}
+
+fn connecting(reader: &Reader<'_, Sqlite>, named: [(Option<Id>, Id); 2]) -> usize {
+    reader.connecting(&named, false).unwrap()[0].matches.len()
+}
+
+/// 300 captures a second arrive, and each group is confirmed after one flush. Then the same without waiting.
+fn capture(folder: &Path, group: usize, seconds: usize) {
+    const RATE: usize = 300;
+    let names = kept(folder);
+    let (me, field) = (names["fixed"][1], names["fixed"][2]);
+    let things = &names["things"];
+    let mut store = Sqlite::open(&file(folder)).unwrap();
+    let mut captures = |from: usize| {
+        let one = |at: usize| Capture {
+            datums: vec![NewDatum::fact(things[at % things.len()], field).with("a small fact")],
+            by: Some(me.into()),
+            ..Default::default()
+        };
+        let group: Vec<Capture> = (from..from + group).map(one).collect();
+        assert!(store.capture_all(&group, START).iter().all(Result::is_ok));
+    };
+    let all = RATE * seconds;
+    let (begun, mut done, mut waits) = (Instant::now(), 0, vec![]);
+    while done < all {
+        // The group is complete when its last capture has arrived.
+        let arrived = Duration::from_secs_f64((done + group) as f64 / RATE as f64);
+        sleep(arrived.saturating_sub(begun.elapsed()));
+        captures(done);
+        waits.push(begun.elapsed().saturating_sub(arrived));
+        done += group;
+    }
+    let took = begun.elapsed().as_secs_f64();
+    waits.sort_unstable();
+    println!(
+        "groups of {group}: {done} captures arriving at {RATE} a second, confirmed in {took:.2} s, {:.0} a second; group p50 {:.2} ms, p99 {:.2} ms",
+        done as f64 / took,
+        waits[waits.len() / 2].as_secs_f64() * 1000.0,
+        waits[waits.len() * 99 / 100].as_secs_f64() * 1000.0
+    );
+    let (begun, mut done) = (Instant::now(), 0);
+    while begun.elapsed() < Duration::from_secs(10) {
+        captures(done);
+        done += group;
+    }
+    println!(
+        "groups of {group}: {:.0} a second when none has to wait to arrive",
+        done as f64 / begun.elapsed().as_secs_f64()
+    );
+}
+
+/// R4: 32 processes capture through the service, as agents do, 300 times a second between them.
+fn burst(folder: &Path, seconds: usize) {
+    const RATE: usize = 300;
+    let names = kept(folder);
+    let (me, field, things) = (names["fixed"][1], names["fixed"][2], &names["things"]);
+    let mark = Sqlite::open(&file(folder)).unwrap().marks().unwrap().remove(0).1;
+    let text = |id: Id| format!("{mark}/{}", id.0);
+    let agent = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
+        command
+            .arg("--store")
+            .arg(file(folder))
+            .args(["mcp", "--by", &text(me)]);
+        command.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap()
+    };
+    let mut agents: Vec<_> = (0..AGENTS).map(|_| agent()).collect();
+    let capture = |agent: usize, at: usize| {
+        let connects = format!(
+            r#"{{"subject":"{}","field":"{}"}}"#,
+            text(things[(agent + at) % things.len()]),
+            text(field)
+        );
+        let datums = format!(r#"[{{"content":"burst {agent}.{at}","connects":{connects}}}]"#);
+        let params = format!(r#"{{"name":"dna_capture","arguments":{{"datums":{datums}}}}}"#);
+        format!(r#"{{"jsonrpc":"2.0","id":{at},"method":"tools/call","params":{params}}}"#)
+    };
+    // Each process has started and reached the service before the burst begins.
+    let mut ways: Vec<_> = agents
+        .iter_mut()
+        .map(|agent| {
+            (
+                agent.stdin.take().unwrap(),
+                BufReader::new(agent.stdout.take().unwrap()),
+            )
+        })
+        .collect();
+    let send = |way: &mut (_, BufReader<_>), line: String| {
+        let (to, from): (&mut std::process::ChildStdin, &mut BufReader<std::process::ChildStdout>) =
+            (&mut way.0, &mut way.1);
+        writeln!(to, "{line}").unwrap();
+        let mut heard = String::new();
+        from.read_line(&mut heard).unwrap();
+        assert!(heard.contains(r#""isError":false"#), "{heard}");
+    };
+    for (agent, way) in ways.iter_mut().enumerate() {
+        send(way, capture(agent, 0));
+    }
+    let all = RATE * seconds;
+    let begun = Instant::now();
+    let mut waits: Vec<Duration> = thread::scope(|scope| {
+        let working: Vec<_> = ways
+            .iter_mut()
+            .enumerate()
+            .map(|(agent, way)| {
+                let (send, capture) = (&send, &capture);
+                scope.spawn(move || {
+                    let mut waits = vec![];
+                    for at in (agent..all).step_by(AGENTS) {
+                        let due = Duration::from_secs_f64(at as f64 / RATE as f64);
+                        sleep(due.saturating_sub(begun.elapsed()));
+                        send(way, capture(agent, at + 1));
+                        waits.push(begun.elapsed().saturating_sub(due));
+                    }
+                    waits
+                })
+            })
+            .collect();
+        working.into_iter().flat_map(|one| one.join().unwrap()).collect()
+    });
+    let took = begun.elapsed();
+    waits.sort_unstable();
+    drop(ways);
+    for mut agent in agents {
+        agent.wait().unwrap();
+    }
+    assert_eq!(waits.len(), all);
+    let shown = |at: usize| waits[at].as_secs_f64() * 1000.0;
+    println!(
+        "{all} captures of {AGENTS} processes at {RATE} a second, confirmed in {:.2} s; p50 {:.1} ms, p99 {:.1} ms, most {:.1} ms",
+        took.as_secs_f64(),
+        shown(all / 2),
+        shown(all * 99 / 100),
+        shown(all - 1)
+    );
+    assert!(took <= Duration::from_secs(seconds as u64 + 1), "R4");
+}
+
+/// Checks the whole store, while someone else captures and asks (copy#R727, R728).
+fn check(folder: &Path) {
+    let names = kept(folder);
+    let (me, things) = (names["fixed"][1], &names["things"]);
+    let mut store = Sqlite::open(&file(folder)).unwrap();
+    let checking = Sqlite::open(&file(folder)).unwrap();
+    let begun = Instant::now();
+    let checker = thread::spawn(move || {
+        let checked = checking.at_one_moment(|store| store.check()).unwrap().unwrap();
+        (checked, begun.elapsed())
+    });
+    let mut waits = vec![];
+    while !checker.is_finished() {
+        let thing = things[waits.len() % things.len()];
+        let asked = Instant::now();
+        let capture = Capture {
+            datums: vec![NewDatum::saying("during a check")],
+            by: Some(me.into()),
+            ..Default::default()
+        };
+        store.capture(&capture, START + 1_000_000_000_000_000).unwrap();
+        store.find(thing).unwrap();
+        waits.push(asked.elapsed());
+        sleep(Duration::from_millis(5));
+    }
+    let (checked, took) = checker.join().unwrap();
+    waits.sort_unstable();
+    println!(
+        "checked {} datums in {:.1} s: {:?}; meanwhile {} captures, the slowest took {:.1} ms",
+        checked.datums,
+        took.as_secs_f64(),
+        checked.problems,
+        waits.len(),
+        waits.last().unwrap().as_secs_f64() * 1000.0
+    );
+    assert!(checked.is_whole());
+}

@@ -1,12 +1,23 @@
+<img src="apps/web/public/favicon.svg" alt="" width="96" height="96">
+
 # Datum Network Architecture
 
-DNA is a way to remember anything about the world as a network of facts. It began as a tool
-for writing fiction: each character, relationship, event and change was a datum, and a story
-was built by connecting them. Its unit, the datum, has an identity, a series of values that
-are never modified, a type, and relations. Events join datums in named roles, facts
-accumulate in world time, and corrections happen in author time. DNA leaves materialization
-to stores, so one network of datums can span GitHub, Asana, a manuscript and a local database
-at the same time.
+What DNA is, on one page: [the North Star](NORTH-STAR.md).
+
+DNA is a way to remember anything about the world as a network. It began as a tool for writing
+fiction, where each character, relationship and event was a datum, and a story was built by connecting
+them. Everything in DNA is a datum, and anything can be attached to a datum by attaching another datum.
+A datum never changes. What it means now, or meant at an earlier point, is a question asked of the
+network. It is designed to span GitHub, Asana, a manuscript and DNA's own store at the same time. Today it holds DNA's own
+store, and an example reads issues from GitHub.
+
+## Use it
+
+[`packages/dna`](packages/dna/) is DNA as one program, `dna`, built in Rust: a command line, a local service, an endpoint for
+agents over MCP, a dashboard, and a client for TypeScript. [Get started](apps/web/src/content/docs/start.mdx) builds it and walks through a
+first store, and the [examples](packages/dna/examples/) show agents talking, a story, and work on GitHub.
+
+## What is here
 
 - [`spec.md`](spec.md): the specification (draft), with its principles
 - [`vision.md`](vision.md): the owner's account of what DNA is for, and the analysis behind
@@ -18,8 +29,9 @@ at the same time.
 
 ## Implementations
 
-- [cynapse](https://github.com/cyberuni/cynapse): communication between agents, an
-  application on DNA.
+- [`packages/dna`](packages/dna/): the store and every way into it.
+- [cynapse](https://github.com/spikyuni/cynapse): a communication network for agents and people. It works on a store of its own, and moving it
+  to DNA is planned.
 
 ## History
 

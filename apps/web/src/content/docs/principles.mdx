@@ -1,92 +1,63 @@
 ---
-title: Principles
-description: The seven principles of Datum Network Architecture, each with what it rules out and an example.
+title: Rules
+description: The six rules of Datum Network Architecture, each with what it means in use and an example.
 ---
 
 import DatumGraph from '../../components/DatumGraph.astro'
 import SideBySide from '../../components/SideBySide.astro'
 import ViewTree from '../../components/ViewTree.astro'
-import { driftingCopy, library, perceivedTypes, relationDatum, twoEnds } from '../../lib/examples'
+import { driftingCopy, factsAboutMara, library, relationDatum } from '../../lib/examples'
 
-DNA has seven principles. Every other rule in the [specification](https://github.com/cyberuni/dna/blob/main/spec.md#principles) follows from them.
+DNA has six rules. The rest of the [specification](https://github.com/cyberuni/dna/blob/main/spec.md#rules) builds on them.
 
-## 1. A datum holds information about itself, and nothing more
+## 1. There is one kind of thing
 
-Information that belongs to two or more datums belongs to a relation or an event between them.
-
-A changeset shows the rule. A person changed some files, for a reason. The reason is not about the person, and it is not about the files. It belongs to the relation between them, so that relation is a datum of its own and carries the reason.
+Metadata, connections, events, types, sets, questions and answers are all datums. So whatever you can do to one, you can do to every other: name it, connect it, dispute it, ask who said it.
 
 <DatumGraph
 	graph={relationDatum}
-	caption="The pill is a relation that is itself a datum. It holds what neither end can hold."
+	caption="The changeset connects a person and some files. It is a datum too, so the reason for the change can be attached to it."
 />
 
-More on the [Datum](/dna/concepts/datum/) and [Events](/dna/concepts/events/) pages.
+More on the [Datum](/dna/concepts/datum/) and [Connections](/dna/concepts/connections/) pages.
 
-## 2. Relations are first-class
+## 2. A datum never changes
 
-A relation is recorded explicitly. It is never inferred from where something happens to be stored.
-
-Two files in one folder are not related because they share the folder. If they are related, something says so, by name.
+What is learned later is attached by a new datum. [Erasing](/dna/concepts/facts-and-edits/#erasing) and dropping remove content. They are the only exceptions, and both are recorded.
 
 <DatumGraph
-	graph={twoEnds}
-	caption="The relation is written down at both ends. Neither end depends on where the other is stored."
+	graph={factsAboutMara}
+	caption="Mara's job was recorded wrongly. The fix is a new fact that replaces the first. Both are still there."
 />
 
-More on the [Relations](/dna/concepts/relations/) page.
+## 3. Attaching changes only the network
 
-## 3. Hierarchy is a viewpoint, not identity
+A datum stays as it is when something is attached to it. So nobody needs permission to add, and nobody's datum is altered by what others say. Whether an addition counts is up to the [reader](/dna/concepts/asking/#voices).
 
-Parent and child, folder and file, epic and story are relations seen from one side. No datum's identity derives from its place in a hierarchy.
+## 4. State is a question, not a record
 
-Here is one small network seen from two starting points.
+What was captured and how it is read are separate. The same question over the same record always gets the same answer.
+
+A hierarchy is one way to read, so it is a question too. Here is one small network read from two starting points.
 
 <SideBySide>
 	<ViewTree graph={library} root="harbor" compact />
 	<ViewTree graph={library} root="ada" compact />
 </SideBySide>
 
-In the first tree a book sits under a library. In the second the library sits under the book. Both are correct, because each is a view. A path such as `Harbor Library/Tide Tables` would name the book from one view only, so DNA does not use a path as an identity.
+In the first tree a book sits under a library, and in the second the library sits under the book. Both are right. More on the [Asking](/dna/concepts/asking/) page.
 
-More on the [Views](/dna/concepts/views/) and [Identity](/dna/concepts/identity/) pages.
+## 5. A question can recover only what was captured
 
-## 4. A datum's type comes from its owner, and consumers add their own
+If a difference matters, capture it. Ann's age goes from 30 to 31. Was that a birthday, or a typo that was fixed? Nothing can tell later, unless the edit says so. That is why DNA asks for the meaning of [an edit](/dna/concepts/facts-and-edits/#two-kinds-of-edit).
 
-What a datum *is* is decided by the store that owns it. What it is *to someone* is that someone's to record.
+## 6. Each fact has one home
 
-<DatumGraph
-	graph={perceivedTypes}
-	caption="GitHub says the datum is a gh.issue. An agent workflow perceives it as its mission. Removing that perceived type affects no one else."
-/>
-
-More on the [Types](/dna/concepts/types/) page.
-
-## 5. Each fact has one home
-
-A fact is written in exactly one place. A copy can drift the moment the original is changed by someone who never sees the copy.
+A copy names its source, and can be rebuilt from it. A copy that does not is wrong as soon as the original changes.
 
 <DatumGraph
 	graph={driftingCopy}
 	caption="Two places hold the state of one issue. They disagree, and nothing says which one is right."
 />
 
-Under DNA the task in Asana would be a datum of its own, related to the issue. The state of the issue would be read from GitHub each time.
-
-More on the [Implementing DNA](/dna/implementing/) page.
-
-## 6. A value is never modified
-
-A change adds a new value to a datum. The datum keeps its identity, and every relation to it stays valid.
-
-A character is corrected from age 34 to age 35. The character's identity does not change, so every scene that refers to the character still resolves. The datum now has two values, and *latest* points at the second.
-
-A value may be overwritten in place until something depends on it. Then it is frozen. See [Values and change](/dna/concepts/values-and-change/).
-
-## 7. Facts accumulate; corrections replace
-
-What happens in the world adds facts. Fixing what was recorded replaces values. DNA keeps the two apart.
-
-When two characters become enemies, that is an event in world time, and it is kept. When the author decides the character was 35 all along, that is a correction in author time, and it adds a value to the corrected datum. The first is a new fact about the world. The second is a new version of what was written down.
-
-See [Time](/dna/concepts/time/).
+More on the [Datums in other stores](/dna/implementing/) page.

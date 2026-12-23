@@ -66,57 +66,22 @@ export const driftingCopy: Graph = {
 	edges: [{ from: 'issue', to: 'copy', flow: 'copied once', dashed: true }],
 }
 
-/** A relation between two stores, recorded on both ends. */
-export const twoEnds: Graph = {
-	title: 'A relation recorded on both ends, each in its own store',
-	width: 720,
-	height: 170,
-	regions: [
-		{ label: 'GitHub', store: 'github', x: 14, y: 14, w: 250, h: 142 },
-		{ label: 'Asana', store: 'asana', x: 456, y: 14, w: 250, h: 142 },
-	],
+/** A thing is nearly empty. What is known of it is attached, and a correction replaces a fact. */
+export const factsAboutMara: Graph = {
+	title: 'Mara is a datum. Her name and her job are facts attached to her, and one fact replaces another',
+	width: 760,
+	height: 300,
 	nodes: [
-		{
-			id: 'issue',
-			type: 'gh.issue',
-			label: 'Add CSV export',
-			store: 'github',
-			x: 139,
-			y: 84,
-			note: 'frontmatter key in the body',
-		},
-		{
-			id: 'task',
-			type: 'asana.task',
-			label: 'Export format',
-			store: 'asana',
-			x: 581,
-			y: 84,
-			note: 'custom field on the task',
-		},
-	],
-	edges: [{ from: 'issue', to: 'task', fromLabel: 'split into', toLabel: 'split from', labelAt: [0.33, 0.67] }],
-}
-
-/** The same relation with one end missing. A reader still treats it as present. */
-export const oneEnd: Graph = {
-	title: 'The same relation with only one end recorded',
-	width: 720,
-	height: 170,
-	regions: twoEnds.regions,
-	nodes: [
-		{ ...twoEnds.nodes[0], note: 'frontmatter key in the body' },
-		{ ...twoEnds.nodes[1], note: 'nothing written here' },
+		{ id: 'mara', type: 'a thing', label: 'Mara', x: 100, y: 150 },
+		{ id: 'name', type: 'fact, name', label: '“Mara”', shape: 'pill', x: 380, y: 50, w: 150 },
+		{ id: 'doctor', type: 'fact, job', label: '“doctor”', shape: 'pill', x: 380, y: 150, w: 150 },
+		{ id: 'nurse', type: 'fact, job', label: '“nurse”', shape: 'pill', faded: true, x: 660, y: 250, w: 150 },
 	],
 	edges: [
-		{
-			from: 'issue',
-			to: 'task',
-			fromLabel: 'split into',
-			toLabel: 'split from',
-			recorded: 'from',
-			labelAt: [0.33, 0.67],
-		},
+		{ from: 'name', to: 'mara', fromLabel: 'subject', labelAt: [0.5, 0.5] },
+		{ from: 'doctor', to: 'mara', fromLabel: 'subject', labelAt: [0.5, 0.5] },
+		{ from: 'nurse', to: 'mara', fromLabel: 'subject', labelAt: [0.5, 0.5] },
+		{ from: 'doctor', to: 'nurse', fromLabel: 'replaces', labelAt: [0.5, 0.5] },
 	],
 }
 
@@ -237,7 +202,7 @@ export const rolesPerRelation: Graph = {
 	],
 }
 
-/** Each datum lives in one context. A view can show datums from several. */
+/** Each datum lives in a context. A view can show datums from several. */
 export const contexts: Graph = {
 	title: 'Three contexts, and one view that shows a datum from each',
 	width: 720,
@@ -291,9 +256,9 @@ export const afterSplit: Graph = {
 	],
 }
 
-/** A duplicate is kept and related to the datum that replaces it. */
+/** A duplicate is kept and connected to the datum that stands for both. */
 export const merged: Graph = {
-	title: 'A duplicate issue related to the issue that replaces it',
+	title: 'A duplicate issue connected to the issue that stands for both',
 	width: 720,
 	height: 124,
 	nodes: [
@@ -309,35 +274,7 @@ export const merged: Graph = {
 		},
 		{ id: 'kept', type: 'gh.issue', label: 'Add CSV export', store: 'github', x: 570, y: 62 },
 	],
-	edges: [{ from: 'duplicate', to: 'kept', fromLabel: 'superseded by', toLabel: 'supersedes' }],
-}
-
-/** A view across stores is composed when it is read. Nothing is copied. */
-export const readFromSource: Graph = {
-	title: 'A consumer reads each datum from its owning store and composes a view',
-	width: 760,
-	height: 300,
-	nodes: [
-		{ id: 'issue', type: 'gh.issue', label: 'Add CSV export', store: 'github', x: 90, y: 60 },
-		{ id: 'task', type: 'asana.task', label: 'Export format', store: 'asana', x: 90, y: 150 },
-		{ id: 'talk', type: 'cynapse.channel', label: 'Conversation', store: 'cynapse', x: 90, y: 240 },
-		{ id: 'consumer', type: 'consumer', label: 'Board tool', store: 'consumer', x: 380, y: 150 },
-		{
-			id: 'view',
-			type: 'view, never stored',
-			label: 'Export board',
-			shape: 'pill',
-			x: 660,
-			y: 150,
-			w: 170,
-		},
-	],
-	edges: [
-		{ from: 'issue', to: 'consumer', flow: 'read' },
-		{ from: 'task', to: 'consumer', flow: 'read' },
-		{ from: 'talk', to: 'consumer', flow: 'read' },
-		{ from: 'consumer', to: 'view', flow: 'compose' },
-	],
+	edges: [{ from: 'duplicate', to: 'kept', fromLabel: 'duplicate of', labelAt: [0.5, 0.5] }],
 }
 
 /** Where a store lacks a capability, another store holds that fact for it. */
@@ -347,18 +284,18 @@ export const capabilityGap: Graph = {
 	height: 170,
 	regions: [
 		{ label: 'GitHub', store: 'github', x: 14, y: 14, w: 250, h: 142 },
-		{ label: 'cynapse', store: 'cynapse', x: 456, y: 14, w: 250, h: 142 },
+		{ label: 'DNA', store: 'cynapse', x: 456, y: 14, w: 250, h: 142 },
 	],
 	nodes: [
 		{ id: 'issue', type: 'gh.issue', label: 'Add CSV export', store: 'github', x: 139, y: 84 },
 		{
 			id: 'talk',
-			type: 'cynapse.channel',
+			type: 'thread',
 			label: 'Conversation',
 			store: 'cynapse',
 			x: 581,
 			y: 84,
-			note: 'ordered, never edited',
+			note: 'in order',
 		},
 	],
 	edges: [{ from: 'issue', to: 'talk', fromLabel: 'discussed in', toLabel: 'about', labelAt: [0.33, 0.67] }],
@@ -404,22 +341,22 @@ export const birthEvent: Graph = {
 	],
 }
 
-/** Events accumulate in world time. A correction in author time adds a value. */
+/** Events are placed in world time. A correction is placed in author time. */
 export const twoClocks: Graph = {
-	title: 'Events accumulate in world time, and a correction adds a value in author time',
+	title: 'Four events in world time, and in author time a fact that replaces another',
 	width: 760,
 	height: 340,
 	regions: [
-		{ label: 'World time: facts accumulate', kind: 'view', x: 14, y: 14, w: 732, h: 140 },
-		{ label: 'Author time: corrections replace', kind: 'view', x: 14, y: 176, w: 732, h: 150 },
+		{ label: 'World time: what happened', kind: 'view', x: 14, y: 14, w: 732, h: 140 },
+		{ label: 'Author time: what was written', kind: 'view', x: 14, y: 176, w: 732, h: 150 },
 	],
 	nodes: [
 		{ id: 'born', type: 'event', label: 'Mara is born', shape: 'pill', x: 100, y: 95, w: 150 },
 		{ id: 'meets', type: 'event', label: 'Mara meets Jon', shape: 'pill', x: 290, y: 95, w: 150 },
 		{ id: 'arm', type: 'event', label: 'Jon loses an arm', shape: 'pill', x: 480, y: 95, w: 150 },
 		{ id: 'fallout', type: 'event', label: 'They fall out', shape: 'pill', x: 670, y: 95, w: 150 },
-		{ id: 'old', type: 'value 1', label: 'Mara, age 30', faded: true, x: 220, y: 270 },
-		{ id: 'fixed', type: 'value 2, latest', label: 'Mara, age 32', x: 540, y: 270 },
+		{ id: 'old', type: 'fact, replaced', label: 'Mara, age 30', faded: true, x: 220, y: 270 },
+		{ id: 'fixed', type: 'fact', label: 'Mara, age 32', x: 540, y: 270 },
 	],
 	edges: [
 		{ from: 'born', to: 'meets', flow: '' },
@@ -429,25 +366,24 @@ export const twoClocks: Graph = {
 	],
 }
 
-/** A view is derived from events. Its latest value is stored and moves forward. */
+/** State is a question. Each answer is read from what holds at its point. */
 export const characterView: Graph = {
-	title: 'Two views of one character, each derived from the events up to a point',
+	title: 'Two answers about one character, each read from the events up to a point',
 	width: 760,
 	height: 300,
 	nodes: [
 		{ id: 'born', type: 'event', label: 'Mara is born', shape: 'pill', x: 100, y: 50, w: 150 },
 		{ id: 'meets', type: 'event', label: 'Mara meets Jon', shape: 'pill', x: 100, y: 150, w: 150 },
 		{ id: 'fallout', type: 'event', label: 'They fall out', shape: 'pill', x: 100, y: 250, w: 150 },
-		{ id: 'ch10', type: 'view, as of chapter 10', label: 'Mara at chapter 10', shape: 'pill', x: 560, y: 70, w: 200 },
+		{ id: 'ch10', type: 'answer, at chapter 10', label: 'Mara at chapter 10', shape: 'pill', x: 560, y: 70, w: 200 },
 		{
 			id: 'now',
-			type: 'stored view',
+			type: 'answer',
 			label: 'Mara now',
 			shape: 'pill',
 			x: 560,
 			y: 220,
 			w: 200,
-			note: 'latest moves to the next view',
 		},
 	],
 	edges: [
@@ -501,12 +437,91 @@ export const sourceSets: Graph = {
 	],
 }
 
+/** One message of cynapse on DNA, and everything that is attached to it. */
+export const messageParts: Graph = {
+	title: 'A message in a thread of cynapse, with its place, its words, its answer and who it waits for, each a datum',
+	width: 760,
+	height: 340,
+	nodes: [
+		{ id: 'issue', type: 'gh.issue', label: 'Issue 7', store: 'github', x: 90, y: 50 },
+		{ id: 'thread', type: 'thread', label: 'Card payments', store: 'cynapse', x: 90, y: 180 },
+		{ id: 'place', type: 'membership', label: 'place 12', store: 'cynapse', shape: 'pill', x: 300, y: 180, w: 120 },
+		{ id: 'message', type: 'message', label: 'Message 12', store: 'cynapse', x: 510, y: 180 },
+		{ id: 'text', type: 'fact', label: '"Shall we ship?"', store: 'cynapse', shape: 'pill', x: 420, y: 50, w: 160 },
+		{ id: 'waits', type: 'fact', label: 'awaits: council', store: 'cynapse', shape: 'pill', x: 640, y: 50, w: 160 },
+		{ id: 'answer', type: 'message', label: 'Message 13', store: 'cynapse', x: 420, y: 300 },
+		{ id: 'handled', type: 'fact', label: 'dealt with', store: 'cynapse', shape: 'pill', x: 640, y: 300, w: 140 },
+	],
+	edges: [
+		{ from: 'thread', to: 'issue', fromLabel: 'about', labelAt: [0.5, 0.5] },
+		{ from: 'place', to: 'thread', fromLabel: 'set', labelAt: [0.5, 0.5] },
+		{ from: 'place', to: 'message', fromLabel: 'member', labelAt: [0.5, 0.5] },
+		{ from: 'text', to: 'message', fromLabel: 'text of', labelAt: [0.5, 0.5] },
+		{ from: 'waits', to: 'message', fromLabel: 'subject', labelAt: [0.5, 0.5] },
+		{ from: 'answer', to: 'message', fromLabel: 'answers', labelAt: [0.5, 0.5] },
+		{ from: 'handled', to: 'message', fromLabel: 'subject', labelAt: [0.5, 0.5] },
+	],
+}
+
+/** What stands on what: tools, cynapse, DNA, and the stores that keep their own work. */
+export const cynapseOnDna: Graph = {
+	title: 'Agents, tools and people use cynapse, cynapse keeps everything in DNA, and work items stay in their stores',
+	width: 760,
+	height: 345,
+	nodes: [
+		{ id: 'agents', label: 'Agents', x: 120, y: 40 },
+		{ id: 'council', label: 'The council', x: 300, y: 40 },
+		{ id: 'runtime', type: 'cyberlegion', label: 'Runtime', x: 480, y: 40 },
+		{ id: 'tools', type: 'cyber-truss, SDD', label: 'Tools', x: 660, y: 40 },
+		{ id: 'cynapse', label: 'cynapse', store: 'consumer', x: 300, y: 165, w: 200, note: 'channels, claims, inbox' },
+		{ id: 'dna', label: 'DNA', store: 'cynapse', x: 300, y: 285, w: 200, note: 'one store on this machine' },
+		{
+			id: 'github',
+			label: 'GitHub, Asana, Linear',
+			store: 'github',
+			x: 640,
+			y: 225,
+			w: 180,
+			note: 'work items stay here',
+		},
+	],
+	edges: [
+		{ from: 'agents', to: 'cynapse', flow: '' },
+		{ from: 'council', to: 'cynapse', flow: '' },
+		{ from: 'runtime', to: 'cynapse', flow: '' },
+		{ from: 'cynapse', to: 'dna', flow: '' },
+		{ from: 'tools', to: 'cynapse', flow: '' },
+		{ from: 'tools', to: 'github', flow: 'own access' },
+	],
+}
+
+/** Where a message goes in cynapse. */
+export const whereItGoes: Graph = {
+	title: 'How cynapse decides which channel a message goes to',
+	width: 760,
+	height: 300,
+	nodes: [
+		{ id: 'start', label: 'A message', shape: 'pill', x: 90, y: 60 },
+		{ id: 'about', label: 'About a work item?', x: 330, y: 60, w: 170 },
+		{ id: 'work', type: 'work channel', label: 'Channel of the item', store: 'cynapse', x: 640, y: 60, w: 180 },
+		{ id: 'who', label: 'Who has the name?', x: 330, y: 180, w: 170 },
+		{ id: 'address', type: 'address channel', label: 'Their channel', store: 'cynapse', x: 640, y: 180, w: 180 },
+		{ id: 'refused', label: 'Refused, and told why', store: 'database', x: 330, y: 270, w: 190 },
+	],
+	edges: [
+		{ from: 'start', to: 'about', flow: '' },
+		{ from: 'about', to: 'work', flow: 'yes' },
+		{ from: 'about', to: 'who', flow: 'no' },
+		{ from: 'who', to: 'address', flow: 'one' },
+		{ from: 'who', to: 'refused', flow: 'none or several' },
+	],
+}
+
 /** Every graph, by name, for the layout tests. */
 export const graphs: Record<string, Graph> = {
 	acrossStores,
 	driftingCopy,
-	twoEnds,
-	oneEnd,
+	factsAboutMara,
 	relationDatum,
 	library,
 	group,
@@ -517,7 +532,6 @@ export const graphs: Record<string, Graph> = {
 	beforeSplit,
 	afterSplit,
 	merged,
-	readFromSource,
 	capabilityGap,
 	storyMemory,
 	birthEvent,
@@ -525,4 +539,7 @@ export const graphs: Record<string, Graph> = {
 	characterView,
 	storySets,
 	sourceSets,
+	messageParts,
+	cynapseOnDna,
+	whereItGoes,
 }

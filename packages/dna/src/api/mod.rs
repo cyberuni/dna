@@ -1,0 +1,780 @@
+//! One set of requests that every way into DNA carries, so the same request gives the same outcome everywhere.
+
+mod failure;
+mod names;
+mod part;
+mod request;
+mod shape;
+
+pub use failure::Failure;
+pub use request::Request;
+
+use crate::{
+    ask::{moment, Condition, Match, Member, Only, Place, Reader, Schema, Settings, Toward, Voices, Way, WorldTime},
+    capture::{instances, Capture, Edit, Meaning, NewDatum, NewInstance, Question, Ref, Start, Unless, Who, Written},
+    copy::{self, elsewhere},
+    datum::{vocabulary as v, Id, Link, Recording},
+    follow::BEGINNING,
+    forget::{self, Erasure},
+    store::Store,
+};
+use names::Names;
+use part::{After, Part};
+use request::{Asked, AskedCopy, AskedPart, AskedUnless, AskedWithout, OneOrMany};
+use serde_json::{json, Map, Value};
+use std::num::NonZeroUsize;
+
+type Answer = Result<Value, Failure>;
+
+/// The most datums or changes given at once when the request does not say.
+const MOST: usize = 1000;
+const MOST_RECENT: usize = 100;
+
+/// Does what a request asks, and gives the answer.
+pub fn run(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
+    let done = change(store, request, now);
+    done.map_err(|failure| named(store, failure))
+}
+
+/// Answers a request that changes nothing.
+pub fn read(store: &dyn Store, request: &Request, now: i64) -> Answer {
+    answer(store, request, now).map_err(|failure| named(store, failure))
+}
+
+/// Says what is wrong with the datums as an actor knows them.
+pub fn named(store: &dyn Store, failure: Failure) -> Failure {
+    match Names::of(store) {
+        Ok(names) => failure.named(&names),
+        Err(_) => failure,
+    }
+}
+
+fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
+    match request {
+        Request::Capture(asked) => {
+            let capture = to_capture(store, asked, now)?;
+            let written = store.capture(&capture, now)?;
+            captured(store, asked, &written)
+        }
+        Request::Post(asked) => {
+            let capture = to_post(store, asked, now)?;
+            let written = store.capture(&capture, now)?;
+            let names = Names::of(store)?;
+            Ok(json!({
+                "message": names.text(written.ids()[0]),
+                "by": names.text(written.recording.by),
+                "point": names.text(written.recording.id),
+                "at": moment::format(written.recording.at),
+            }))
+        }
+        Request::Edit(asked) => {
+            let (edit, settings) = {
+                let names = Names::of(store)?;
+                let mut edit = Edit::of(names.id(&asked.fact)?, Id(0));
+                edit.by = asked.by.as_deref().map(|by| names.id(by).map(Ref::Held)).transpose()?;
+                edit.from = asked
+                    .from
+                    .as_deref()
+                    .map(|from| names.id(from).map(Ref::Held))
+                    .transpose()?;
+                edit.why = asked
+                    .why
+                    .as_deref()
+                    .map(|why| names.id(why).map(Ref::Held))
+                    .transpose()?;
+                edit.content = asked.content.as_ref().map(shape::to_content).transpose()?.flatten();
+                edit.value = asked.value.as_deref().map(|value| names.id(value)).transpose()?;
+                edit.meaning = asked.meaning.as_deref().map(to_meaning).transpose()?;
+                edit.start = asked
+                    .starts
+                    .as_deref()
+                    .map(|starts| match moment::parse(starts) {
+                        Some(_) => Ok(Start::Date(starts.into())),
+                        None => names.id(starts).map(Start::Point),
+                    })
+                    .transpose()?;
+                let instance = names.instance(asked.instance.as_deref())?;
+                (
+                    edit,
+                    Settings {
+                        instance,
+                        ..Settings::of(Id(0), now)
+                    },
+                )
+            };
+            let capture = edit.capture(store, &settings)?;
+            let written = store.capture(&capture, now)?;
+            let names = Names::of(store)?;
+            Ok(json!({ "fact": names.text(written.ids()[0]), "point": names.text(written.recording.id) }))
+        }
+        Request::SetUp(asked) => {
+            let capture = {
+                let names = Names::of(store)?;
+                // A person is named by identity, or by a name that makes a new datum.
+                let who = |text: &String| {
+                    let held = held_or_named(&names, text)?;
+                    Ok::<_, Failure>(held.map_or_else(|| Who::Named(text.clone()), Who::Held))
+                };
+                let mut new = NewInstance {
+                    name: asked.name.clone(),
+                    by: asked.by.as_ref().map(who).transpose()?,
+                    ..Default::default()
+                };
+                new.voices = asked.voices.iter().map(who).collect::<Result<_, _>>()?;
+                new.may_erase = asked.may_erase.iter().map(who).collect::<Result<_, _>>()?;
+                for (field, rule) in &asked.reads {
+                    new.reads.push((names.id(field)?, names.id(rule)?));
+                }
+                for (field, meaning) in &asked.edits {
+                    new.edits.push((names.id(field)?, to_meaning(meaning)?));
+                }
+                new.may_drop = asked
+                    .may_drop
+                    .iter()
+                    .map(|field| names.id(field))
+                    .collect::<Result<_, _>>()?;
+                new.capture(store)?
+            };
+            let written = store.capture(&capture, now)?;
+            let names = Names::of(store)?;
+            let (instance, by) = (names.text(written.ids()[0]), names.text(written.recording.by));
+            Ok(json!({ "instance": instance, "by": by, "point": names.text(written.recording.id) }))
+        }
+        Request::Erase(asked) => {
+            let request = {
+                let names = Names::of(store)?;
+                forget::Request {
+                    datums: asked.datums.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?,
+                    fields: asked.fields.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?,
+                    by: names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?,
+                    why: asked.why.as_deref().map(|why| names.id(why)).transpose()?,
+                    instance: match &asked.instance {
+                        Some(instance) => names.instance(Some(instance))?,
+                        None => None,
+                    },
+                }
+            };
+            let erased = store.erase(&request, now)?;
+            let names = Names::of(store)?;
+            let marks = store.marks()?;
+            let own = marks.last().filter(|_| marks.len() > 1).map(|(first, _)| *first);
+            let elsewhere = elsewhere(store, &erased.named().collect::<Vec<_>>(), own)?;
+            let mut copies = vec![];
+            for copy in elsewhere.copies {
+                let at = store.recording(copy)?.map(|recording| moment::format(recording.at));
+                copies.push(json!({ "record": names.text(copy), "place": names.said(copy)?, "at": at }));
+            }
+            let mut left = vec![];
+            for one in &erased.left {
+                left.push(json!({
+                    "id": names.text(one.id),
+                    "role": names.said(one.role)?,
+                    "field": one.field.map(|field| names.said(field)).transpose()?.flatten(),
+                }));
+            }
+            Ok(json!({
+                "erased": names.texts(&erased.erased),
+                "already_erased": names.texts(&erased.already_erased),
+                "already_dropped": names.texts(&erased.already_dropped),
+                "record": erased.record.map(|id| names.text(id)),
+                "pending": erased.pending,
+                "left": left,
+                "more_left": erased.more_left,
+                "copies": copies,
+                "copied_from_another": elsewhere.copied_from,
+            }))
+        }
+        Request::Drop(asked) => {
+            let (instance, by) = {
+                let names = Names::of(store)?;
+                let by = names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?;
+                (names.instance(asked.instance.as_deref())?, by)
+            };
+            let dropped = store.drop_replaced(instance, by, now)?;
+            let names = Names::of(store)?;
+            Ok(json!({ "dropped": names.texts(&dropped.dropped), "record": dropped.record.map(|id| names.text(id)) }))
+        }
+        _ => answer(store, request, now),
+    }
+}
+
+/// A request for a copy, once it is known who asks. The place is not looked at yet.
+pub fn to_copy(store: &dyn Store, asked: &AskedCopy) -> Result<copy::Request, Failure> {
+    let names = Names::of(store)?;
+    let held = |text: &String| {
+        let id = names.id(text)?;
+        let datum = store.find(id)?.filter(|datum| !datum.is_dropped());
+        datum.map(|_| id).ok_or_else(|| Failure::not_held(id))
+    };
+    Ok(copy::Request {
+        by: held(asked.by.as_ref().ok_or_else(Failure::no_author)?)?,
+        why: asked.why.as_ref().map(held).transpose()?,
+        place: asked.place.clone().into(),
+    })
+}
+
+/// What is told of a copy that is at its place.
+pub fn copied(store: &dyn Store, record: Id, recording: &Recording) -> Answer {
+    let names = Names::of(store)?;
+    Ok(json!({
+        "copy": names.said(record)?,
+        "record": names.text(record),
+        "point": names.text(recording.id),
+        "at": moment::format(recording.at),
+    }))
+}
+
+fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
+    let names = Names::of(store)?;
+    // With an instance, the names are read as facts too.
+    let mut used = None;
+    let told = match request {
+        Request::About {} => json!({
+            "store": names.mark(),
+            "last": store.last()?.map(|recording| shape::recording(&names, &recording)),
+            "runner": crate::capture::runner(store)?.map(|id| names.text(id)),
+        }),
+        Request::Check {} => {
+            let checked = store.check()?;
+            let mut problems = vec![];
+            for problem in &checked.problems {
+                let name = |what: String, id: &Id| what.replacen("{}", &names.text(*id), 1);
+                problems.push(problem.about.iter().fold(problem.what.clone(), name));
+            }
+            json!({
+                "whole": checked.is_whole(),
+                "datums": checked.datums,
+                "problems": problems,
+                "more": checked.more,
+                "cannot_find": "content that was changed into other content that can be read",
+            })
+        }
+        Request::Instances {} => {
+            let mut found = vec![];
+            for id in instances(store)? {
+                let now = store.last()?.map_or(id, |last| last.id);
+                let mut voices: Vec<Id> = Schema::read(store, id, now)?.voices.into_iter().collect();
+                voices.sort_unstable();
+                found.push(json!({ "id": names.text(id), "name": names.said(id)?, "voices": names.texts(&voices) }));
+            }
+            json!({ "instances": found })
+        }
+        Request::Get { ids, instance } => {
+            used = names_in(store, &names, instance.as_deref(), now)?;
+            let mut found = vec![];
+            for id in ids {
+                let id = names.id(id)?;
+                let datum = store.find(id)?.ok_or_else(|| Failure::not_held(id))?;
+                let mut shown = shape::datum(&names, &datum);
+                shown["recording"] = store.recording(id)?.map(|by| shape::recording(&names, &by)).into();
+                shown["connected_as"] = names.texts(&store.roles(id)?).into();
+                shown["erasure"] = match store.erasure(id)? {
+                    Some(Erasure::Pending) => "pending".into(),
+                    Some(Erasure::Finished) => "finished".into(),
+                    None => Value::Null,
+                };
+                found.push(shown);
+            }
+            json!({ "datums": found })
+        }
+        Request::Recent {
+            before,
+            most,
+            within,
+            instance,
+        } => {
+            used = names_in(store, &names, instance.as_deref(), now)?;
+            let before = match before.as_deref() {
+                None => None,
+                Some("beginning") => Some(BEGINNING),
+                Some(point) => Some(names.id(point)?),
+            };
+            let most = most.map_or(MOST_RECENT, NonZeroUsize::get);
+            // One more than was asked for shows whether there is more.
+            let mut changes = store.changes_before(before, most.saturating_add(1))?;
+            let more = changes.len() > most;
+            changes.truncate(most);
+            let point = changes.last().map(|change| names.text(change.point()));
+            let changes: Vec<_> = changes
+                .iter()
+                .map(|change| shape::change(&names, change, *within))
+                .collect();
+            json!({ "changes": changes, "point": point, "more": more })
+        }
+        Request::Changes {
+            after,
+            most,
+            within,
+            instance,
+        } => {
+            used = names_in(store, &names, instance.as_deref(), now)?;
+            let after = match after.as_deref() {
+                None | Some("beginning") => BEGINNING,
+                Some("now") => store.last()?.map_or(BEGINNING, |last| last.id),
+                Some(point) => names.id(point)?,
+            };
+            let changes = store.changes(after, most.map_or(MOST, NonZeroUsize::get))?;
+            let point = changes.last().map_or(after, |change| change.point());
+            let point = if point == BEGINNING {
+                "beginning".into()
+            } else {
+                names.text(point)
+            };
+            let changes: Vec<_> = changes
+                .iter()
+                .map(|change| shape::change(&names, change, *within))
+                .collect();
+            json!({ "changes": changes, "point": point })
+        }
+        Request::State { thing, field, asked } => {
+            let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
+            let thing = names.id(thing)?;
+            let states = match field {
+                Some(field) => reader.field(thing, names.id(field)?)?,
+                None => reader.state(thing)?,
+            };
+            let told =
+                json!({ "state": states.iter().map(|state| shape::field(&names, &reader, state)).collect::<Vec<_>>() });
+            used = Some(reader);
+            told
+        }
+        Request::Members {
+            set,
+            fields,
+            without,
+            after,
+            part,
+            asked,
+        } => {
+            let settings = to_settings(&names, asked, now)?;
+            let only = to_only(&names, without, after.as_deref(), part.as_ref())?;
+            let reader = Reader::new(store, &settings)?.only(only.clone())?;
+            let set = names.id(set)?;
+            let fields = fields.iter().map(|field| names.id(field));
+            let fields = fields.collect::<Result<Vec<_>, _>>()?;
+            let mut sets = vec![];
+            let mut show = |scope: Option<Id>, members: Vec<Member>| -> Result<(), Failure> {
+                let mut shown = vec![];
+                for member in &members {
+                    shown.push(shape::member(&names, &reader, member, scope, &fields)?);
+                }
+                sets.push(json!({ "scope": scope.map(|id| names.text(id)), "members": shown }));
+                Ok(())
+            };
+            if let Some(part) = part {
+                let part = Part::of(&names, &settings, ("members", set, &only), part)?;
+                let mut nexts = vec![];
+                for scope in settings.scopes.iter().filter(|scope| part.is_of(**scope)) {
+                    let after = part.after.map(|after| (after.place, after.datum));
+                    let found = reader.members_part(set, *scope, after, part.toward, part.most)?;
+                    let last = found.members.last().filter(|_| found.more);
+                    nexts.push(last.map(|(place, member)| {
+                        part.next(&After {
+                            scope: *scope,
+                            place: *place,
+                            datum: member.datum,
+                        })
+                    }));
+                    show(*scope, found.members.into_iter().map(|(_, member)| member).collect())?;
+                }
+                for (set, next) in sets.iter_mut().zip(nexts) {
+                    set["more"] = next.is_some().into();
+                    set["next"] = next.into();
+                }
+            } else {
+                for found in reader.members(set)? {
+                    show(found.scope, found.members)?;
+                }
+            }
+            used = Some(reader);
+            json!({ "sets": sets })
+        }
+        Request::Timeline { scope, asked } => {
+            let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
+            let points = reader.points(names.id(scope)?)?;
+            let told = json!({ "points": points.map(|points| names.texts(&points)) });
+            used = Some(reader);
+            told
+        }
+        Request::Threads { most, asked } => {
+            let settings = to_settings(&names, asked, now)?;
+            let reader = Reader::new(store, &settings)?;
+            let mut answers = vec![];
+            for scope in &settings.scopes {
+                let (threads, more) = reader.threads(*scope, most.map_or(MOST_RECENT, NonZeroUsize::get))?;
+                let mut sets = vec![];
+                for one in threads {
+                    let by = store.recording(one.membership)?;
+                    sets.push(json!({
+                        "id": names.text(one.set),
+                        "membership": names.text(one.membership),
+                        "recording": by.map(|by| shape::recording(&names, &by)),
+                    }));
+                }
+                answers.push(json!({ "scope": scope.map(|id| names.text(id)), "threads": sets, "more": more }));
+            }
+            used = Some(reader);
+            json!({ "answers": answers })
+        }
+        Request::Handle { handle, asked } => {
+            let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
+            let told = json!({ "datums": names.texts(&reader.by_handle(handle)?) });
+            used = Some(reader);
+            told
+        }
+        Request::Connecting {
+            connects,
+            corrected_too,
+            without,
+            after,
+            part,
+            asked,
+        } => {
+            let settings = to_settings(&names, asked, now)?;
+            let only = to_only(&names, without, after.as_deref(), part.as_ref())?;
+            let reader = Reader::new(store, &settings)?.only(only.clone())?;
+            let named = to_named(&names, connects)?;
+            let mut answers = vec![];
+            let show = |scope: Option<Id>, matches: &[Match], history_dropped: bool| -> Answer {
+                let mut shown = vec![];
+                for one in matches {
+                    let datum = store.find(one.datum)?.ok_or_else(|| Failure::not_held(one.datum))?;
+                    let mut datum = shape::datum(&names, &datum);
+                    datum["roles"] = names.texts(&one.roles).into();
+                    datum["corrected"] = one.corrected.into();
+                    datum["corrected_by"] = names.texts(&reader.corrected_by(one.datum)?).into();
+                    let by = store.recording(one.datum)?;
+                    datum["recording"] = by.map(|by| shape::recording(&names, &by)).into();
+                    shown.push(datum);
+                }
+                let scope = scope.map(|id| names.text(id));
+                Ok(json!({ "scope": scope, "datums": shown, "history_dropped": history_dropped }))
+            };
+            if let Some(part) = part {
+                let part = Part::of(&names, &settings, ("connecting", &named, corrected_too, &only), part)?;
+                for scope in settings.scopes.iter().filter(|scope| part.is_of(**scope)) {
+                    let after = part.after.map(|after| after.datum);
+                    let found =
+                        reader.connecting_part(&named, *corrected_too, *scope, after, part.toward, part.most)?;
+                    let next = found.matches.last().filter(|_| found.more).map(|last| {
+                        let place = Place {
+                            position: None,
+                            membership: last.datum,
+                        };
+                        part.next(&After {
+                            scope: *scope,
+                            place,
+                            datum: last.datum,
+                        })
+                    });
+                    let mut answer = show(*scope, &found.matches, found.history_dropped)?;
+                    answer["more"] = next.is_some().into();
+                    answer["next"] = next.into();
+                    answers.push(answer);
+                }
+            } else {
+                for found in reader.connecting(&named, *corrected_too)? {
+                    answers.push(show(found.scope, &found.matches, found.history_dropped)?);
+                }
+            }
+            used = Some(reader);
+            json!({ "answers": answers })
+        }
+        Request::Steps {
+            from,
+            ways,
+            steps,
+            most,
+            asked,
+        } => {
+            let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
+            let ways = ways
+                .iter()
+                .map(|way| to_way(&names, way))
+                .collect::<Result<Vec<_>, _>>()?;
+            let mut answers = vec![];
+            for found in reader.follow(
+                names.id(from)?,
+                &ways,
+                steps.map(NonZeroUsize::get),
+                most.map_or(MOST, NonZeroUsize::get),
+            )? {
+                let reached =
+                    |one: &crate::ask::Reached| json!({ "datum": names.text(one.datum), "way": names.texts(&one.way) });
+                answers.push(json!({
+                    "scope": found.scope.map(|id| names.text(id)),
+                    "reached": found.reached.iter().map(reached).collect::<Vec<_>>(),
+                    "more": found.more,
+                    "history_dropped": found.history_dropped,
+                }));
+            }
+            let told = json!({ "answers": answers });
+            used = Some(reader);
+            told
+        }
+        _ => return Err(Failure::new("needs-writing", "this request changes the store")),
+    };
+    names.with_names(told, used.as_ref())
+}
+
+/// A person as a request names one: by identity, or, as `None`, by a name that makes a new datum. What looks like an
+/// identity is never taken for a name.
+fn held_or_named(names: &Names<'_>, text: &str) -> Result<Option<Id>, Failure> {
+    match names.id(text) {
+        Ok(id) => Ok(Some(id)),
+        Err(failure) if text.contains('/') || text.trim().is_empty() => Err(failure),
+        Err(_) => Ok(None),
+    }
+}
+
+/// A message, its text, and its place after every message the thread holds now.
+fn to_post(store: &dyn Store, asked: &request::NewPost, now: i64) -> Result<Capture, Failure> {
+    let names = Names::of(store)?;
+    let thread = names.id(&asked.thread)?;
+    if asked.text.trim().is_empty() {
+        return Err(Failure::new("no-text", "a message needs a text"));
+    }
+    let scope = asked.claimed_in.as_deref().map(|scope| names.id(scope)).transpose()?;
+    let mut message = NewDatum::new();
+    if let Some(answers) = &asked.answers {
+        message = message.link(v::ANSWERS, names.id(answers)?);
+    }
+    let last = store.placed(thread, None, Toward::Start, 1)?;
+    let place = last
+        .first()
+        .map_or(Some(0.0), |last| last.position)
+        .map(|last| last.floor() + 1.0);
+    let membership = match place {
+        // Those without a place come last, in recorded order. So does this one, after them.
+        None => NewDatum::new(),
+        Some(place) if place.abs() < 9e15 => NewDatum::saying(place as i64),
+        Some(_) => NewDatum::new(),
+    };
+    let mut datums = vec![
+        message,
+        NewDatum::fact(Ref::New(0), v::TEXT).with(asked.text.as_str()),
+        membership.link(v::MEMBER, Ref::New(0)).link(v::SET, thread),
+    ];
+    if asked.direction {
+        datums.push(NewDatum::new().link(v::TYPED, Ref::New(0)).link(v::TYPE, v::DIRECTION));
+    }
+    for person in &asked.awaits {
+        datums.push(NewDatum::fact(Ref::New(0), v::AWAITS).link(v::VALUE, names.id(person)?));
+    }
+    if let Some(scope) = scope {
+        datums = datums
+            .into_iter()
+            .map(|datum| datum.link(v::CLAIMED_IN, scope))
+            .collect();
+    }
+    let by = match asked.by.as_deref() {
+        None => return Err(Failure::no_author()),
+        Some(by) => match held_or_named(&names, by)? {
+            Some(id) => Ref::Held(id),
+            None => {
+                datums.push(NewDatum::saying(by));
+                Ref::New(datums.len() - 1)
+            }
+        },
+    };
+    let held = |text: &Option<String>| text.as_deref().map(|id| names.id(id).map(Ref::Held)).transpose();
+    Ok(Capture {
+        datums,
+        by: Some(by),
+        from: held(&asked.from)?,
+        why: held(&asked.why)?,
+        unless: to_unless(&names, &asked.unless, now)?,
+    })
+}
+
+/// The capture a request describes. A datum may be named by the key another one of the capture has.
+pub fn to_capture(store: &dyn Store, asked: &request::NewCapture, now: i64) -> Result<Capture, Failure> {
+    let names = Names::of(store)?;
+    let mut keys: Map<String, Value> = Map::new();
+    for (at, datum) in asked.datums.iter().enumerate() {
+        if let Some(key) = &datum.key {
+            if keys.insert(key.clone(), at.into()).is_some() {
+                return Err(Failure::new("key-used-twice", format!("two datums have the key {key}")));
+            }
+        }
+    }
+    let to_ref = |text: &str| -> Result<Ref, Failure> {
+        match text.strip_prefix('#') {
+            Some("recording") => Ok(Ref::Recording),
+            Some(key) => match keys.get(key).and_then(Value::as_u64) {
+                Some(at) => Ok(Ref::New(at as usize)),
+                None => Err(Failure::new(
+                    "no-such-key",
+                    format!("no datum of this capture has the key {key}"),
+                )),
+            },
+            None => names.id(text).map(Ref::Held),
+        }
+    };
+    let mut datums = vec![];
+    for datum in &asked.datums {
+        let mut new = NewDatum {
+            content: shape::to_content(&datum.content)?,
+            links: vec![],
+        };
+        for (role, to) in &datum.connects {
+            let role = to_ref(role)?;
+            let all = match to {
+                OneOrMany::One(to) => std::slice::from_ref(to),
+                OneOrMany::Many(all) => all,
+            };
+            for to in all {
+                new.links.push(Link { role, to: to_ref(to)? });
+            }
+        }
+        datums.push(new);
+    }
+    let named = |text: &Option<String>| text.as_deref().map(to_ref).transpose();
+    Ok(Capture {
+        datums,
+        by: named(&asked.by)?,
+        from: named(&asked.from)?,
+        why: named(&asked.why)?,
+        unless: to_unless(&names, &asked.unless, now)?,
+    })
+}
+
+fn to_named(names: &Names<'_>, connects: &[request::Connects]) -> Result<Vec<(Option<Id>, Id)>, Failure> {
+    let one = |one: &request::Connects| {
+        let role = one.role.as_deref().map(|role| names.id(role)).transpose()?;
+        Ok((role, names.id(&one.to)?))
+    };
+    connects.iter().map(one).collect()
+}
+
+fn to_only(
+    names: &Names<'_>,
+    without: &[AskedWithout],
+    after: Option<&str>,
+    part: Option<&AskedPart>,
+) -> Result<Only, Failure> {
+    if after.is_some() && part.and_then(|part| part.from.as_deref()) == Some("last") {
+        let why = "a question that begins after a datum goes forward, and cannot go back from the last";
+        return Err(Failure::new("after-and-last", why));
+    }
+    let condition = |one: &AskedWithout| {
+        Ok(Condition {
+            role: names.id(&one.role)?,
+            others: to_named(names, &one.connects)?,
+            step: one.step.as_deref().map(|step| names.id(step)).transpose()?,
+        })
+    };
+    Ok(Only {
+        without: without.iter().map(condition).collect::<Result<_, Failure>>()?,
+        after: after.map(|after| names.id(after)).transpose()?,
+    })
+}
+
+fn to_unless(names: &Names<'_>, asked: &[AskedUnless], now: i64) -> Result<Vec<Unless>, Failure> {
+    let one = |one: &AskedUnless| {
+        let (question, asked) = match one {
+            AskedUnless::Handle { handle, asked } => (Question::Handle(handle.clone()), asked),
+            AskedUnless::Connecting {
+                connects,
+                without,
+                after,
+                asked,
+            } => {
+                let only = to_only(names, without, after.as_deref(), None)?;
+                (Question::Connecting(to_named(names, connects)?, only), asked)
+            }
+            AskedUnless::State { thing, field, asked } => {
+                let field = field.as_deref().map(|field| names.id(field)).transpose()?;
+                let thing = names.id(thing)?;
+                (Question::State { thing, field }, asked)
+            }
+        };
+        let settings = to_settings(names, asked, now)?;
+        Ok(Unless { question, settings })
+    };
+    asked.iter().map(one).collect()
+}
+
+/// What an actor is told once a capture is held.
+pub fn captured(store: &dyn Store, asked: &request::NewCapture, written: &Written) -> Answer {
+    let names = Names::of(store)?;
+    let ids = written.ids();
+    let mut keys = Map::new();
+    for (datum, id) in asked.datums.iter().zip(&ids) {
+        if let Some(key) = &datum.key {
+            keys.insert(key.clone(), names.text(*id).into());
+        }
+    }
+    let point = names.text(written.recording.id);
+    Ok(json!({ "ids": names.texts(&ids), "keys": keys, "point": point, "at": moment::format(written.recording.at) }))
+}
+
+fn to_settings(names: &Names<'_>, asked: &Asked, now: i64) -> Result<Settings, Failure> {
+    let scopes = match &asked.scopes {
+        None => vec![None],
+        Some(scopes) => {
+            let scope = |scope: &Option<String>| scope.as_deref().map(|scope| names.id(scope)).transpose();
+            scopes.iter().map(scope).collect::<Result<_, _>>()?
+        }
+    };
+    let voices = match &asked.voices {
+        None => Voices::Schema,
+        Some(OneOrMany::One(every)) if every == "every" => Voices::Every,
+        Some(OneOrMany::One(voice)) => Voices::Only(vec![names.id(voice)?]),
+        Some(OneOrMany::Many(voices)) => Voices::Only(voices.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?),
+    };
+    let recorded_by = match asked.recorded_by.as_deref() {
+        None => None,
+        Some(text) => Some(match moment::parse(text) {
+            Some(at) => crate::ask::RecordedBy::Time(at),
+            None => crate::ask::RecordedBy::Datum(names.id(text)?),
+        }),
+    };
+    let world_time = match asked.at.as_deref() {
+        None => None,
+        Some(text) => Some(match moment::parse(text) {
+            Some(at) => WorldTime::Time(at),
+            None => WorldTime::Point(names.id(text)?),
+        }),
+    };
+    Ok(Settings {
+        instance: names.instance(asked.instance.as_deref())?,
+        recorded_by,
+        world_time,
+        scopes,
+        voices,
+        now,
+    })
+}
+
+/// Reads the names of datums as an instance does, for answers that give datums as they were captured.
+fn names_in<'s>(
+    store: &'s dyn Store,
+    names: &Names<'_>,
+    instance: Option<&str>,
+    now: i64,
+) -> Result<Option<Reader<'s, dyn Store + 's>>, Failure> {
+    let Some(instance) = names.instance(instance)? else {
+        return Ok(None);
+    };
+    Ok(Some(Reader::new(store, &Settings::of(instance, now))?))
+}
+
+fn to_way(names: &Names<'_>, way: &request::AskedWay) -> Result<Way, Failure> {
+    Ok(match way {
+        request::AskedWay::Role(role) => Way::Role(names.id(role)?),
+        request::AskedWay::Field(field) => Way::Field(names.id(field)?),
+        request::AskedWay::Pair(one, other) => Way::Pair(names.id(one)?, names.id(other)?),
+    })
+}
+
+fn to_meaning(text: &str) -> Result<Meaning, Failure> {
+    match v::named(&text.replace('-', " ")) {
+        Some(v::HAPPENED) => Ok(Meaning::Happened),
+        Some(v::RECORDED_WRONGLY) => Ok(Meaning::RecordedWrongly),
+        _ => Err(Failure::new(
+            "which-meaning",
+            format!("{text:?} is neither \"happened\" nor \"recorded wrongly\""),
+        )),
+    }
+}

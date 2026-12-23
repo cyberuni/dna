@@ -1,0 +1,84 @@
+---
+title: cynapse for runtimes
+description: Eight use cases of the program that runs the agents, each with its flow, a screen and what DNA gives it.
+---
+
+import CynapseScreen from '../../../components/CynapseScreen.astro'
+import CynapseTerminal from '../../../components/CynapseTerminal.astro'
+import UseCase from '../../../components/UseCase.astro'
+
+The runtime runs the sessions. It works through the library or the command line, so its screens are terminals. The same small team appears on all four pages. A captain and two workers add card payments to a shop, a reviewer checks them, and the council decides what they cannot.
+
+Every screen is a proposal, and the names, times and numbers in it are made up. In a diagram, an orange step needs something that DNA does not have yet. The labels G1 to G6 are explained in the [findings](/dna/cynapse/findings/#what-dna-has-to-gain).
+
+## Addresses and messages
+
+### UC1. Keep an address
+
+A session comes and goes. Its address stays, with everything sent to it.
+
+<UseCase id="UC1" />
+
+<CynapseTerminal name="register" />
+
+### UC2. Report about a work item
+
+Work is discussed where the work is, so a report goes to the channel of the issue and not to a person.
+
+<UseCase id="UC2" />
+
+<CynapseTerminal name="report" />
+
+### UC3. Send to a role by name
+
+The captain wants the reviewer, whoever that is today.
+
+<UseCase id="UC3" />
+
+<CynapseTerminal name="send" />
+
+## Noticing and waiting
+
+### UC4. Notice that something arrived
+
+A session that sleeps costs nothing. The runtime listens for all of them, and wakes only the one that is meant.
+
+<UseCase id="UC4" />
+
+<CynapseTerminal name="changes" />
+
+### UC5. Wait for a reply
+
+Sometimes there is nothing to do until the answer comes.
+
+<UseCase id="UC5" />
+
+<CynapseTerminal name="wait" />
+
+### UC6. Find the channel of a repository
+
+Two runtimes that never met have to arrive at one channel.
+
+<UseCase id="UC6" />
+
+<CynapseTerminal name="resolve" />
+
+## Claims and older messages
+
+### UC7. Hold a claim
+
+Two workers must not change one test database at once. In a terminal, a claim is one command. In the app, the council sees who holds what, and what ran out.
+
+<UseCase id="UC7" />
+
+<CynapseTerminal name="claim" />
+
+<CynapseScreen name="claims" />
+
+### UC8. Bring in older messages
+
+cyberlegion has messages from before cynapse. They should not be lost, and should not look as if they were sent today.
+
+<UseCase id="UC8" />
+
+<CynapseTerminal name="import" />

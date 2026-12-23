@@ -1,0 +1,185 @@
+---
+imports:
+  dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
+  store: ../README.md
+sources:
+  decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
+metadata:
+  ail: "1.0"
+---
+
+# Capture
+
+(assumed) Whatever an actor captures stays in DNA as it was captured.
+  <!-- ail -->
+
+The terms, actors, and non-goals of the parent design spec, [DNA store](../README.md), hold here.
+
+## Use cases
+
+### **UC3** (induced) — Capture datums together (A1.1, A5.3, A8.1, A10.1, A11.1)
+<!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D1, D3}; sdd.serves: store#{A1.1, A5.3, A8.1, A10.1, A11.1} -->
+
+- **Trigger:** an actor has something to record, such as a message, an event, or a fact.
+- **Entry node:** `C`
+- **Entry points:** the local service (primary); the command line; the endpoint for agents.
+- **Inputs:** the datums, each with its content and what it connects in which role; the author; and, when known, where it comes from and why. The author, the source, and the reason are datums too. When it matters, also questions that must find nothing, such as who holds a claim.
+- **Success:** the actor has the identity of each datum, and the datums and their recording are in DNA for good.
+- **Extensions:**
+  - **UC3.1** (assumed) The capture has no datum or no author: refused (E101).
+    <!-- ail -->
+  - **UC3.2** (assumed) A connection names a datum that is neither held nor in the capture: refused (E102).
+    <!-- ail -->
+  - **UC3.3** (assumed) The capture holds a record that only DNA may write: refused (E104).
+    <!-- ail -->
+  - **UC3.4** (assumed) The store cannot take more, such as when the disk is full: refused (E105).
+    <!-- ail -->
+  - **UC3.5** (induced) DNA or the machine stops before it confirms: the capture is kept whole or not at all (E106).
+    <!-- ail sdd.from: dna-spec -->
+  - **UC3.6** (assumed) A question that must find nothing finds something: refused, with what was found (E112).
+    <!-- ail sdd.decided-by: decisions#D86 -->
+  - **UC3.7** (assumed) A question that must find nothing cannot be answered, or its answer cannot tell: refused (E113).
+    <!-- ail sdd.decided-by: decisions#D86 -->
+
+### **UC4** (induced) — Correct what was recorded wrongly (A1.1, A6.1, A10.1)
+<!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D19, D37}; sdd.serves: store#{A1.1, A6.1, A10.1} -->
+
+- **Trigger:** an actor finds that a fact, or an earlier correction, was recorded wrongly.
+- **Entry node:** `C`
+- **Entry points:** the local service (primary); the command line; the endpoint for agents.
+- **Inputs:** the datum to correct, and a replacement or nothing in its place; the author.
+- **Success:** the correction is in DNA beside what it corrects, and both can be read. What an answer then says is in [Ask](../ask/README.md).
+- **Extensions:**
+  - **UC4.1** (induced) The correction names a datum of its own capture: refused (E103).
+    <!-- ail sdd.from: dna-spec -->
+
+### **UC5** (induced) — Edit a fact (A1.1, A10.1)
+<!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D21, D23}; sdd.serves: store#{A1.1, A10.1} -->
+
+- **Trigger:** an actor gives a fact a new value.
+- **Entry node:** `X`
+- **Entry points:** the local service (primary); the command line; the endpoint for agents.
+- **Inputs:** the fact the actor saw; the new value; the instance in use; the author; and, when known, where it comes from and why; and, when the actor says so, whether something happened or was recorded wrongly, and from which point.
+- **Success:** a new fact that either follows the named fact or replaces it, as the actor or the schema says.
+- **Extensions:**
+  - **UC5.1** (assumed) Neither the actor nor the schema says which of the two it is: refused (E109).
+    <!-- ail -->
+  - **UC5.2** (assumed) Something happened in a story, and no start is given: refused (E110).
+    <!-- ail -->
+  - **UC5.3** (assumed) The datum named is not a fact the store holds: refused (E111).
+    <!-- ail -->
+  - **UC5.4** (assumed) Someone else edited the same fact first: both edits are kept (E107, E108).
+    <!-- ail -->
+
+## Decision graph
+
+```mermaid
+flowchart TD
+  C([A capture])
+  C -->|E100: every part can be kept| kept[Confirmed, with the identity of each datum]
+  C -->|E101: it has no datum, or no author| empty[Refused, naming what is missing]
+  C -->|E102: a connection names a datum that is neither held nor in the capture| missing[Refused, naming that connection]
+  C -->|E103: a correction names a datum of the same capture| same[Refused, naming that datum]
+  C -->|E104: it holds a recording, or a record of an erasure, a drop, or a copy| own[Refused, naming that datum]
+  C -->|E105: the store cannot take it| full[Refused, and none of it held]
+  C -->|E106: DNA or the machine stops before confirming| cut[Kept whole or not at all]
+  C -->|E112: a question that must find nothing finds something| there[Refused, naming what was found]
+  C -->|E113: such a question cannot be answered, or cannot tell| unsure[Refused, saying why]
+  X([An edit of a fact])
+  X -->|E107: something happened| follows[A new fact follows the named one]
+  X -->|E108: it was recorded wrongly| replaces[A new fact replaces the named one]
+  X -->|E109: neither the actor nor the schema says which| which[Refused, asking which]
+  X -->|E110: something happened in a story, with no start given| start[Refused, asking when]
+  X -->|E111: the datum named is no fact the store holds| nofact[Refused, naming it]
+```
+
+## Criteria
+
+### UC3
+
+- **R100** (induced) Each datum of a confirmed capture can be read by its identity, with exactly the content and exactly the connections, each in its role, that were captured, unless it was erased or dropped (E100).
+  <!-- ail sdd.from: UC3, dna-spec; sdd.decided-by: decisions#D1 -->
+- **R101** (induced) The confirmation of a capture gives the identity of each of its datums, and no other datum of the store has or ever had that identity (E100).
+  <!-- ail sdd.from: UC3, dna-spec; sdd.decided-by: decisions#D7 -->
+- **R102** (induced) Two confirmed captures with equal content and equal connections make different datums, also when the second repeats the first (E100).
+  <!-- ail sdd.from: UC3, dna-spec; sdd.decided-by: decisions#D7 -->
+- **R103** (induced) Capturing a datum that connects another datum, a correction included, leaves the content and the connections of that other datum unchanged (E100).
+  <!-- ail sdd.from: UC3, UC4, dna-spec; sdd.decided-by: decisions#D1 -->
+- **R104** (induced) A later capture can connect any datum the store holds, including a fact, a field, a role, a recording, a correction, a membership, and a record of an erasure (E100).
+  <!-- ail sdd.from: UC3, dna-spec; sdd.decided-by: decisions#{D1, D4, D29} -->
+- **R105** (assumed) The datums of one capture can connect each other (E100).
+  <!-- ail sdd.from: UC3, dna-spec -->
+- **R106** (assumed) A datum can connect several datums in the same role, and all of those connections are kept (E100).
+  <!-- ail sdd.from: UC3 -->
+- **R107** (assumed) The author, the source, and the reason that a capture names are datums, each held by the store or made by that same capture. A capture that names one that is neither is refused, naming it (E100, E102).
+  <!-- ail sdd.from: UC3, dna-spec; sdd.decided-by: decisions#D1 -->
+- **R108** (induced) A new store holds every datum of the starting vocabulary, each with the same identity in every store (E100).
+  <!-- ail sdd.from: UC3, dna-spec; sdd.decided-by: decisions#D6 -->
+- **R109** (induced) Every datum of a confirmed capture has exactly one recording, shared by the whole capture, that gives the author, the time, and, when the actor gave them, where it came from and why (E100).
+  <!-- ail sdd.from: UC3, dna-spec; sdd.decided-by: decisions#D37 -->
+- **R110** (induced) The time DNA gives a recording is later than the time of every recording made before it, also when the clock of the machine was set back in between (E100).
+  <!-- ail sdd.from: UC3, dna-spec; sdd.decided-by: decisions#D37 -->
+- **R111** (assumed) A datum captured with empty text and a datum captured with no content are read back as different (E100).
+  <!-- ail sdd.from: UC3, store#K17 -->
+- **R112** (induced) A confirmed capture is held whole after the machine loses power at any moment after the confirmation (E100).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D33 -->
+- **R113** (induced) When DNA is stopped, or the machine loses power, before a capture is confirmed, the store afterwards holds every datum of that capture and its recording, or none of them (E106).
+  <!-- ail sdd.from: UC3, dna-spec; sdd.decided-by: decisions#D30 -->
+- **R114** (assumed) A capture with no datum is refused (E101).
+  <!-- ail sdd.from: UC3 -->
+- **R115** (assumed) A capture that names no author is refused (E101).
+  <!-- ail sdd.from: UC3, dna-spec -->
+- **R116** (assumed) A capture is refused when a connection names, as its role or as what it connects, a datum that the store does not hold and that is not in the capture, naming that connection (E102).
+  <!-- ail sdd.from: UC3 -->
+- **R117** (assumed) A capture that holds a recording, or a record of an erasure, a drop, or a copy (K35), is refused. Only DNA makes these (E104).
+  <!-- ail sdd.from: UC3, dna-spec; sdd.decided-by: decisions#D37 -->
+- **R118** (assumed) When the store cannot take a capture, such as when the disk is full, the capture is refused and none of its datums is held (E105).
+  <!-- ail sdd.from: UC3, dna-spec; sdd.decided-by: decisions#D30 -->
+- **R131** (assumed) A capture can name questions that must find nothing, and is refused when any question it names finds something. Each asks what a handle leads to, what connects the datums it names, or what holds for a thing, in one field or in all, and means what the same question means in Ask, with the same settings. A question for what connects may name the conditions, and the datum to begin after, that it may name in Ask (ask#{R294, R298}). A field read as a sum finds something when a fact is left to add up, also when no total can be given. An edit takes no such question (E112).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D86 -->
+- **R132** (assumed) The first question of a capture, in the order given, that finds something, that would be refused, or that cannot tell, decides why the capture is refused. When it found something, the refusal says which question it was and names what was found: the datums the handle leads to, the datums that connect, or the facts that hold, and for a sum the thing asked about. It names at most 100. None of the capture is held (E112, E113).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D86 -->
+- **R133** (assumed) When a question finds nothing, and several captures name it that nothing else would refuse, and each of them would make it find something, exactly one of them is kept, also when they arrive at the same moment, from any entry point (E100, E112).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D86 -->
+- **R134** (assumed) A question that must find nothing sees every capture confirmed before, and nothing of the capture that names it (E100, E112).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D86 -->
+- **R135** (assumed) A capture is refused, saying why, when one of its questions would be refused in Ask, or names a point or a moment for it to be recorded by (ask#R292) (E113).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D86 -->
+- **R136** (assumed) A capture is refused, saying that DNA cannot tell, when one of its questions finds nothing and its answer says that history was dropped, or that a fact has no place on the timeline (E113).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D86 -->
+- **R137** (assumed) A request that posts a message to a thread, through the local service, the command line, or the endpoint for agents, takes questions that must find nothing in the same way, and is refused in the same way (E112, E113).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D86 -->
+
+### UC4
+
+- **R119** (induced) A correction of a datum by someone who is not its author, and is no voice of any instance, is kept (E100).
+  <!-- ail sdd.from: UC4, dna-spec; sdd.decided-by: decisions#D19 -->
+- **R120** (induced) A capture in which a correction names a datum of the same capture is refused, naming that datum (E103).
+  <!-- ail sdd.from: UC4, dna-spec; sdd.decided-by: decisions#D35 -->
+- **R121** (assumed) A correction of a recording, or of a record of an erasure, a drop, or a copy (K35), is kept, and changes nothing that the recording gives and nothing that DNA reports as erased, dropped, or copied (E100).
+  <!-- ail sdd.from: UC4, dna-spec; sdd.decided-by: decisions#{D1, D37} -->
+
+### UC5
+
+- **R122** (assumed) An edit that is not refused is a capture of one fact, with a recording, and is refused when it names no author (E101, E107, E108).
+  <!-- ail sdd.from: UC5 -->
+- **R123** (induced) An edit adds a fact that follows the named fact when the actor says that something happened, or when the actor does not say and the schema of the instance in use says so for that field (E107).
+  <!-- ail sdd.from: UC5, dna-spec; sdd.decided-by: decisions#D23 -->
+- **R124** (induced) An edit adds a fact that replaces the named fact when the actor says that it was recorded wrongly, or when the actor does not say and the schema of the instance in use says so for that field (E108).
+  <!-- ail sdd.from: UC5, dna-spec; sdd.decided-by: decisions#{D23, D37} -->
+- **R125** (assumed) The fact an edit adds is about the same thing and field as the named fact, and in the same scope. When the edit replaces the named fact, the new fact also starts at the point the actor gives, if it gives one (E107, E108).
+  <!-- ail sdd.from: UC5, dna-spec; sdd.decided-by: decisions#D37 -->
+- **R126** (assumed) A fact that an edit adds because something happened starts at the point the actor gives. On the real timeline, with no point given, it starts at the time of its recording (E107).
+  <!-- ail sdd.from: UC5 -->
+- **R127** (assumed) An edit that means that something happened, by what the actor or the schema says, is refused when it gives no start and the scope of the fact has a timeline of its own (E110).
+  <!-- ail sdd.from: UC5 -->
+- **R128** (assumed) An edit is refused when neither the actor nor the schema of the instance in use says whether something happened or was recorded wrongly (E109).
+  <!-- ail sdd.from: UC5; sdd.decided-by: decisions#D2 -->
+- **R129** (assumed) Two edits that name the same fact are both kept, each as a fact of its own (E107, E108).
+  <!-- ail sdd.from: UC5; sdd.decided-by: decisions#D37 -->
+- **R130** (assumed) An edit that names a datum which is no fact, or which the store does not hold, is refused, naming it (E111).
+  <!-- ail sdd.from: UC5, dna-spec; sdd.decided-by: decisions#D21 -->
+
+## Open questions
+
+None open. The questions about this capability are in the parent, so the owner finds them in one place.

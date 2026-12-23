@@ -1,0 +1,10 @@
+---
+/** One of the proposed terminal screens of cynapse. */
+import { terminals } from '../lib/cynapse-terminals'
+import Terminal from './Terminal.astro'
+
+const shown = terminals[Astro.props.name as string]
+if (!shown) throw new Error(`no terminal screen is called ${Astro.props.name}`)
+---
+
+<Terminal caption={`Proposed: ${shown.caption}`} lines={shown.lines} />

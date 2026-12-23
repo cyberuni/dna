@@ -1,42 +1,54 @@
 ---
 title: Time
-description: DNA has two kinds of time. World time is when something holds in the world described. Author time is when it was recorded or corrected.
+description: World time is when something holds in the world described. Author time is when it was recorded. A question can choose a point in each.
 ---
 
 import DatumGraph from '../../../components/DatumGraph.astro'
 import { characterView, twoClocks } from '../../../lib/examples'
 
-DNA has two kinds of time.
+DNA has no built-in clock. Times are connected, like anything else, and there are two kinds.
 
 | | World time | Author time |
 | --- | --- | --- |
-| Question | When does this hold in the world being described? | When was this recorded or corrected? |
-| In fiction | Story time | The order in which the author wrote and revised |
-| What it holds | Events, which accumulate and are not edited | Corrections, which add values to a datum |
+| Question | When does it hold in the world described? | When was it recorded? |
+| In fiction | Chapter 5 | The evening the author wrote it |
+| Who sets it | Whoever captures the fact | The store, always going forward |
+| Ask with | `--at` | `--recorded-by` |
 
 Databases call these valid time and transaction time.
 
 <DatumGraph graph={twoClocks} />
 
-## State as of a point
+## Timelines
 
-The state of a datum can be asked for **as of any point in world time**. "Who is this character at chapter 10?" and "who owned this task last Tuesday?" are both such questions.
+World time is a point on a **timeline**. On the real one the points are dates. A story names its own: a set of points in order, such as its chapters.
 
-The answer is derived from the datum and the events related to it, up to that point. A single stored "current state" cannot answer for an earlier point. So the current state is never the home of the fact. It is a [derived datum](/dna/concepts/views/#stored-views).
+A fact holds from its `starts at`. With no start, it holds from the beginning. It holds until its own `ends at`, or until a later fact ends it:
+
+- a fact that `follows` it, whoever says so, or
+- for a field with one value at a time, a fact from the same source that starts later.
+
+A later fact from someone else that follows nothing does not end it. The two **disagree**, and DNA gives both.
+
+## As of a point
+
+"Who is Ann at chapter 10?" and "what was Mara's job in March?" are questions about world time. "What did we believe last week?" is about author time. A question can choose both.
 
 <DatumGraph graph={characterView} />
 
 ## An example
 
-Two characters, Ana and Ben, are friends in chapter 2 and enemies from chapter 8.
+Ann has two arms. In chapter 8 she loses one in a battle.
 
-- The event "Ben betrays Ana" is placed at chapter 8 in world time. It is a datum, and it is kept.
-- The relationship datum is not edited. Its state as of chapter 5 is derived from the events up to chapter 5, and its state as of chapter 10 from the events up to chapter 10.
-- Later the author decides the betrayal happened in chapter 9. That is a correction in author time. The event gets a new [value](/dna/concepts/values-and-change/), and every state derived from it is stale until rebuilt.
+- The battle is an event. The fact "one arm" starts at chapter 8 and names the battle as its cause.
+- At chapter 7 Ann has two arms. At chapter 10 she has one.
+- Later the author decides that it happened in chapter 9, and replaces the fact with one that starts there. Asked now, Ann has two arms at chapter 8. Asked as recorded before the correction, she has one.
 
-## Narrative order is separate
+The [fiction example](https://github.com/cyberuni/dna/tree/main/packages/dna/examples) does this with a store you can open.
 
-A story tells events in an order of its own, which need not match world time. A flashback is told late and happened early. The order of telling is a [view](/dna/concepts/views/#narratives), kept apart from world time.
+## The order of telling
+
+A story tells events in an order of its own, and a flashback tells late what happened early. The narrator chose that order, so it is captured, as a [set in order](/dna/concepts/sets-and-scope/#order). It is separate from world time.
 
 ## In the specification
 

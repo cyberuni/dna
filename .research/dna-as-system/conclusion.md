@@ -4,6 +4,10 @@
 
 December 2026
 
+## Where this stands (2026-12-22)
+
+The choices left open here were made on 2026-12-22, in the [decision log](../../packages/dna/docs/decisions.md): DNA keeps everything, connections included, in SQLite (D31, D40), and no log in git. [ADR-0001](../../docs/adr/0001-what-dna-owns.md) says what DNA owns.
+
 ## Question
 
 The owner has decided that DNA becomes a system (shape O12): a connection layer that owns

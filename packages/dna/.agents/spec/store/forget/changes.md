@@ -1,0 +1,201 @@
+# Changes
+
+The record of the statements of `README.md`.
+
+## Section: Forget
+
+Agent wording of the outcome, from the parent's table of children.
+
+## UC13
+
+Induced from the specification, "Forgetting", and D25.
+
+## UC13.1
+
+Induced from the source it names.
+
+## UC13.2
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC13.3
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC13.4
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC13.5
+
+Induced from the source it names.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+## UC14
+
+Induced from the specification, "Forgetting", dropping.
+
+## UC14.1
+
+From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC14.2
+
+Induced from the source it names.
+
+## R400
+
+The specification, "Forgetting". Store-fit finding F5 checked it by searching the bytes of the files.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+## R401
+
+A pending erasure must not leak.
+
+## R402
+
+The specification, "Asking": never as empty.
+
+## R403
+
+D25.
+
+## R404
+
+Council 2026-12-22, "yes to all your recommendations": the owner agreed that the specification wins over an earlier answer (decision log, T3).
+
+## R405
+
+Follows from D25: the connection `replaces` stays.
+
+## R406
+
+The specification: erasure is recorded.
+
+## R407
+
+Store-fit finding F5: one open reader kept the secret in the log.
+
+## R408
+
+No source gives a number. 1 minute is an agent choice. Asked in the parent, Q17.
+
+## R409
+
+The specification, "Forgetting". Who the runner is, is assumed; asked in the parent, Q20.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+## R410
+
+The specification, "Forgetting".
+
+## R411
+
+A secret that was edited sits in several facts. A half-done erasure would look done.
+
+## R412
+
+See UC13.2.
+
+## R413
+
+See UC13.3.
+
+decisions#D85 Updated through the command: text.
+
+## R414
+
+Without them no question could say whether the datums it covers count.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+## R415
+
+The specification: it never guesses.
+
+## R416
+
+The specification, "Forgetting", dropping. Its condition "nothing was derived from them" is covered, since what is derived is attached.
+
+## R417
+
+The specification, "Forgetting", dropping.
+
+## R418
+
+For that instance the fact is not replaced but current. The specification lets one instance drop it. Reported as a flaw of the specification.
+
+## R419
+
+The specification lets an instance drop facts that were replaced, and no others.
+
+## R420
+
+The specification, "Asking" and "Forgetting".
+
+## R421
+
+The laws in the plan.
+
+## R422
+
+Otherwise a story fact whose first version was dropped would read as real.
+
+## R423
+
+Otherwise a secret that was edited and then dropped could no longer be erased.
+
+## R424
+
+Told apart from a datum the store never held.
+
+## R425
+
+Withdrawing the replacement would bring the dropped fact back.
+
+## R426
+
+Without the identities, later answers could not say what is missing.
+
+## R427
+
+The specification says an instance may drop, and not who asks. Asked in the parent, Q21.
+
+## R428
+
+A contended state. Otherwise a connection would lead nowhere.
+
+## R429
+
+See the parent, Q21.
+
+## R430
+
+Written for the capability of copying a store, D70 to D72.
+
+First judge round, 2026-12-22. Updated through the command: text.
+
+Second judge round, 2026-12-22. Updated through the command: text.
+
+## R431
+
+decisions#D85
+
+decisions#D85 Updated through the command: text.
+
+## R432
+
+decisions#D85
+
+decisions#D85 Updated through the command: text.
+
+decisions#D85 Updated through the command: text.
+
+decisions#D85 Updated through the command: text.
+
+## UC13.6
+
+Added for decisions#D85. UC13 now takes fields and says what is left. The graph's E402 and E403 say how fields fit.

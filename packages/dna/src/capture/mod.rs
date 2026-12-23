@@ -1,0 +1,216 @@
+//! Whatever an actor captures stays in DNA as it was captured.
+
+mod edit;
+mod instance;
+mod unless;
+
+pub use edit::{Edit, Meaning, Start};
+pub use instance::{instances, runner, NewInstance, Who};
+pub use unless::{Question, Unless};
+
+use crate::{
+    ask::{moment, Network, Refusal},
+    datum::{vocabulary as v, Body, Content, Datum, Id, Link, Recording},
+};
+
+/// A datum that the store holds, or one made by the same capture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Ref {
+    Held(Id),
+    /// By its place in the capture.
+    New(usize),
+    /// The recording that this capture gets.
+    Recording,
+}
+
+impl From<Id> for Ref {
+    fn from(id: Id) -> Self {
+        Ref::Held(id)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct NewDatum {
+    pub content: Option<Content>,
+    pub links: Vec<Link<Ref>>,
+}
+
+impl NewDatum {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn saying(content: impl Into<Content>) -> Self {
+        NewDatum {
+            content: Some(content.into()),
+            links: vec![],
+        }
+    }
+
+    pub fn link(mut self, role: impl Into<Ref>, to: impl Into<Ref>) -> Self {
+        self.links.push(Link {
+            role: role.into(),
+            to: to.into(),
+        });
+        self
+    }
+
+    /// One field of a thing.
+    pub fn fact(thing: impl Into<Ref>, field: impl Into<Ref>) -> Self {
+        Self::new().link(v::SUBJECT, thing).link(v::FIELD, field)
+    }
+
+    pub fn with(mut self, content: impl Into<Content>) -> Self {
+        self.content = Some(content.into());
+        self
+    }
+}
+
+/// One or more datums, captured together: all or none.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Capture {
+    pub datums: Vec<NewDatum>,
+    pub by: Option<Ref>,
+    pub from: Option<Ref>,
+    pub why: Option<Ref>,
+    /// Nothing is captured when one of these finds something.
+    pub unless: Vec<Unless>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum CaptureRefusal {
+    NoDatum,
+    NoAuthor,
+    /// This connection, of this datum of the capture, names a datum that is not held. No datum means the recording.
+    Missing {
+        datum: Option<usize>,
+        role: Ref,
+        to: Ref,
+    },
+    /// A correction may name only datums of an earlier capture.
+    CorrectsItsOwnCapture(usize),
+    /// Only DNA writes recordings and the records of erasing, dropping and copying.
+    OnlyDnaWrites(usize),
+    /// Neither the actor nor the schema says whether something happened or was recorded wrongly.
+    WhichMeaning,
+    /// Something happened in a story, and nobody said when.
+    When,
+    NotAFact(Id),
+    NoVoice,
+    NameInUse(Id),
+    /// This question, which must find nothing, found these, or a total.
+    AlreadyThere {
+        question: usize,
+        found: Vec<Id>,
+    },
+    /// This question found nothing, and something may have been left out of its answer.
+    CannotTell {
+        question: usize,
+    },
+    /// This question must find nothing now, and asks about an earlier moment.
+    AboutThePast {
+        question: usize,
+    },
+    /// What asking needed could not be had.
+    Asking(Refusal),
+}
+
+impl From<Refusal> for CaptureRefusal {
+    fn from(refusal: Refusal) -> Self {
+        CaptureRefusal::Asking(refusal)
+    }
+}
+
+/// A capture that a store can write as it is. The recording is the last datum.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Written {
+    pub datums: Vec<Datum>,
+    pub recording: Recording,
+}
+
+impl Written {
+    /// The identities of the captured datums, in the order the actor gave them.
+    pub fn ids(&self) -> Vec<Id> {
+        self.datums
+            .iter()
+            .map(|datum| datum.id)
+            .filter(|id| *id != self.recording.id)
+            .collect()
+    }
+}
+
+/// Checks a capture and gives it identities from `next` on, and a time later than every earlier one.
+pub fn prepare<N: Network + ?Sized>(
+    network: &N,
+    next: Id,
+    now: i64,
+    capture: &Capture,
+) -> Result<Written, CaptureRefusal> {
+    if capture.datums.is_empty() {
+        return Err(CaptureRefusal::NoDatum);
+    }
+    let by = capture.by.ok_or(CaptureRefusal::NoAuthor)?;
+    let count = capture.datums.len();
+    let recording = Id(next.0 + count as u64);
+    let resolve = |datum: Option<usize>, role: Ref, named: Ref, to: Ref| -> Result<Id, CaptureRefusal> {
+        let missing = CaptureRefusal::Missing { datum, role, to };
+        match named {
+            Ref::New(at) if at < count => Ok(Id(next.0 + at as u64)),
+            Ref::New(_) => Err(missing),
+            Ref::Recording => Ok(recording),
+            Ref::Held(id) => match network.find(id)? {
+                Some(datum) if !datum.is_dropped() => Ok(id),
+                _ => Err(missing),
+            },
+        }
+    };
+    let mut datums = Vec::with_capacity(count + 1);
+    for (at, datum) in capture.datums.iter().enumerate() {
+        let mut links = Vec::with_capacity(datum.links.len());
+        for Link { role, to } in &datum.links {
+            let link = Link {
+                role: resolve(Some(at), *role, *role, *to)?,
+                to: resolve(Some(at), *role, *to, *to)?,
+            };
+            if [v::RECORDED, v::ERASED, v::DROPPED, v::COPIED].contains(&link.role) {
+                return Err(CaptureRefusal::OnlyDnaWrites(at));
+            }
+            if [v::REPLACES, v::WITHDRAWS].contains(&link.role) && link.to >= next {
+                return Err(CaptureRefusal::CorrectsItsOwnCapture(at));
+            }
+            links.push(link);
+        }
+        datums.push(Datum {
+            id: Id(next.0 + at as u64),
+            body: Body::Held(datum.content.clone()),
+            links,
+        });
+    }
+    let named = |role: Id, to: Ref| resolve(None, role.into(), to, to);
+    let recording = Recording {
+        id: recording,
+        at: network.last()?.map_or(now, |last| now.max(last.at + 1)),
+        by: named(v::BY, by)?,
+        from: capture.from.map(|from| named(v::FROM, from)).transpose()?,
+        why: capture.why.map(|why| named(v::WHY, why)).transpose()?,
+    };
+    unless::check(network, &capture.unless, now)?;
+    datums.push(as_datum(&recording, datums.iter().map(|datum| datum.id)));
+    Ok(Written { datums, recording })
+}
+
+/// A recording read as the datum it is. Its content is its time, so it can also serve as a point in time.
+pub fn as_datum(recording: &Recording, recorded: impl Iterator<Item = Id>) -> Datum {
+    let mut links = vec![Link {
+        role: v::BY,
+        to: recording.by,
+    }];
+    links.extend(recording.from.map(|to| Link { role: v::FROM, to }));
+    links.extend(recording.why.map(|to| Link { role: v::WHY, to }));
+    links.extend(recorded.map(|to| Link { role: v::RECORDED, to }));
+    Datum {
+        id: recording.id,
+        body: Body::Held(Some(Content::Text(moment::format(recording.at)))),
+        links,
+    }
+}

@@ -1,0 +1,279 @@
+//! The members of a set by list, and the datums a handle leads to.
+
+use super::{Condition, Network, Only, Place, Reader, Refusal, Toward};
+use crate::datum::{vocabulary as v, Id};
+use std::{
+    cmp::Ordering,
+    collections::{BinaryHeap, HashSet},
+};
+
+/// More than any set has, and still a number that a store can count to.
+const ALL: usize = 1 << 40;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Member {
+    pub datum: Id,
+    pub membership: Id,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Members {
+    pub scope: Option<Id>,
+    pub members: Vec<Member>,
+}
+
+/// A thread, and its newest membership that counts.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Thread {
+    pub set: Id,
+    pub membership: Id,
+}
+
+/// Some members, each with the place that the next part goes on from.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MembersPart {
+    pub scope: Option<Id>,
+    pub members: Vec<(Place, Member)>,
+    pub more: bool,
+}
+
+impl<N: Network + ?Sized> Reader<'_, N> {
+    /// The members of a set, in order, once for each scope the question names.
+    pub fn members(&self, set: Id) -> Result<Vec<Members>, Refusal> {
+        self.named(set)?;
+        if self.only != Only::default() {
+            return self.members_left(set);
+        }
+        let memberships = self.attached(set, v::SET)?;
+        self.scopes
+            .iter()
+            .map(|scope| {
+                let mut holding = vec![];
+                for id in &memberships {
+                    if self.holds(*id, *scope)? {
+                        holding.push(*id);
+                    }
+                }
+                Ok(Members {
+                    scope: *scope,
+                    members: self.in_order(holding)?,
+                })
+            })
+            .collect()
+    }
+
+    fn members_left(&self, set: Id) -> Result<Vec<Members>, Refusal> {
+        let all = |scope: &Option<Id>| {
+            let part = self.members_part(set, *scope, None, Toward::End, ALL)?;
+            let members = part.members.into_iter().map(|(_, member)| member).collect();
+            Ok(Members { scope: *scope, members })
+        };
+        self.scopes.iter().map(all).collect()
+    }
+
+    /// A part of the members of a set in one scope, beginning after a member that was given before.
+    pub fn members_part(
+        &self,
+        set: Id,
+        scope: Option<Id>,
+        after: Option<(Place, Id)>,
+        way: Toward,
+        most: usize,
+    ) -> Result<MembersPart, Refusal> {
+        self.named(set)?;
+        let after = match after {
+            None if self.only.after.is_some() => {
+                let begins = self.begins_after(set)?;
+                let at = self.scopes.iter().position(|one| *one == scope);
+                at.and_then(|at| begins[at])
+            }
+            after => after,
+        };
+        // The place where the last part ended may hold more members, so reading begins just before it.
+        let mut from = after.map(|(place, _)| place);
+        let mut waiting = match after {
+            Some((place, last)) if self.network.find(place.membership)?.is_some() => {
+                let here = self.members_at(set, place, scope, way)?;
+                let passed = here.iter().position(|(_, member)| member.datum == last);
+                here.into_iter().skip(passed.map_or(0, |passed| passed + 1)).collect()
+            }
+            _ => vec![],
+        };
+        let mut members = vec![];
+        loop {
+            for one in waiting.drain(..) {
+                if self.is_left_out(one.1.datum, scope)? {
+                    continue;
+                }
+                if members.len() == most {
+                    return Ok(MembersPart {
+                        scope,
+                        members,
+                        more: true,
+                    });
+                }
+                members.push(one);
+            }
+            // One more than is missing shows whether there is more.
+            let places = self
+                .network
+                .placed(set, from, way, (most - members.len() + 1).max(16))?;
+            let Some(last) = places.last() else {
+                return Ok(MembersPart {
+                    scope,
+                    members,
+                    more: false,
+                });
+            };
+            from = Some(*last);
+            for place in &places {
+                waiting.extend(self.members_at(set, *place, scope, way)?);
+            }
+        }
+    }
+
+    /// The threads in one scope, the one that gained a member last first, and whether there are more.
+    pub fn threads(&self, scope: Option<Id>, most: usize) -> Result<(Vec<Thread>, bool), Refusal> {
+        // The newest membership of a set may not count, so its true place can be further back.
+        let mut waiting: BinaryHeap<(Id, Id)> = BinaryHeap::new();
+        let (mut found, mut after, mut ended) = (vec![], None, false);
+        while found.len() <= most {
+            // What was not read yet comes after the last one read.
+            let is_next = waiting
+                .peek()
+                .zip(after.as_ref())
+                .is_some_and(|(first, after)| first >= after);
+            if is_next || ended {
+                let Some((membership, set)) = waiting.pop() else { break };
+                if self.is_thread(set, scope)? {
+                    found.push(Thread { set, membership });
+                }
+                continue;
+            }
+            let part = self.network.newest_memberships(after, 32)?;
+            after = part.last().copied().or(after);
+            ended = part.is_empty();
+            for (_, set) in part {
+                if let Some(membership) = self.newest_member(set, scope)? {
+                    waiting.push((membership, set));
+                }
+            }
+        }
+        let more = found.len() > most;
+        found.truncate(most);
+        Ok((found, more))
+    }
+
+    /// A set of anything else, such as the points of a timeline, is no thread (K30).
+    fn is_thread(&self, set: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+        let says = Condition {
+            role: v::SUBJECT,
+            others: vec![(Some(v::FIELD), v::TEXT)],
+            step: None,
+        };
+        // Mostly the last member is a message, and shows it.
+        for most in [1, 100] {
+            for (_, member) in self.members_part(set, scope, None, Toward::Start, most)?.members {
+                if self.meets(member.datum, &says, scope)? {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    fn newest_member(&self, set: Id, scope: Option<Id>) -> Result<Option<Id>, Refusal> {
+        let mut after = Some(Id(self.cut.0.saturating_add(1)));
+        loop {
+            let part = self
+                .network
+                .together_part(&[(Some(v::SET), set)], after, Toward::Start, 16)?;
+            let Some(last) = part.last() else { return Ok(None) };
+            after = Some(*last);
+            for id in part {
+                if self.held(id)?.one(v::MEMBER).is_some() && self.holds(id, scope)? {
+                    return Ok(Some(id));
+                }
+            }
+        }
+    }
+
+    /// The types attached to a datum, in recorded order.
+    pub fn types(&self, id: Id, scope: Option<Id>) -> Result<Vec<Id>, Refusal> {
+        let mut types = vec![];
+        for typing in self.attached(id, v::TYPED)? {
+            if self.holds(typing, scope)? {
+                types.extend(self.held(typing)?.all(v::TYPE));
+            }
+        }
+        Ok(types)
+    }
+
+    /// The members that one membership gives, without those that an earlier one gives already.
+    fn members_at(
+        &self,
+        set: Id,
+        place: Place,
+        scope: Option<Id>,
+        way: Toward,
+    ) -> Result<Vec<(Place, Member)>, Refusal> {
+        let membership = place.membership;
+        if !self.holds(membership, scope)? {
+            return Ok(vec![]);
+        }
+        let mut found: Vec<(Place, Member)> = vec![];
+        for datum in self.held(membership)?.all(v::MEMBER) {
+            let mut first = !found.iter().any(|(_, member)| member.datum == datum);
+            if first {
+                for other in self
+                    .network
+                    .together(&[(Some(v::MEMBER), datum), (Some(v::SET), set)])?
+                {
+                    if other != membership && self.holds(other, scope)? {
+                        first &= place.order(&Place::of(&*self.held(other)?)) == Ordering::Less;
+                    }
+                }
+            }
+            if first {
+                found.push((place, Member { datum, membership }));
+            }
+        }
+        if way == Toward::Start {
+            found.reverse();
+        }
+        Ok(found)
+    }
+
+    /// By position, lowest first. Those with no number for a position come last. Ties are in recorded order.
+    pub(super) fn in_order(&self, memberships: Vec<Id>) -> Result<Vec<Member>, Refusal> {
+        let mut places = vec![];
+        for membership in memberships {
+            places.push(Place::of(&*self.held(membership)?));
+        }
+        places.sort_by(Place::order);
+        let (mut seen, mut members) = (HashSet::new(), vec![]);
+        for Place { membership, .. } in places {
+            for datum in self.held(membership)?.all(v::MEMBER) {
+                if seen.insert(datum) {
+                    members.push(Member { datum, membership });
+                }
+            }
+        }
+        Ok(members)
+    }
+
+    /// Every datum that a handle, such as `cyberuni/dna#12`, leads to.
+    pub fn by_handle(&self, handle: &str) -> Result<Vec<Id>, Refusal> {
+        let mut found = vec![];
+        for handle in self.network.handles(handle)? {
+            for alias in self.attached(handle, v::ALIAS)? {
+                if self.stands(alias)? && self.holds_in_time(alias, None)? {
+                    found.extend(self.held(alias)?.all(v::OF));
+                }
+            }
+        }
+        found.sort_unstable();
+        found.dedup();
+        Ok(found)
+    }
+}

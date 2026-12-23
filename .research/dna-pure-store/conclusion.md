@@ -4,6 +4,10 @@
 
 December 2026
 
+## Where this stands (2026-12-22)
+
+"The spec" means the draft of October 2026. [`spec.md`](../../spec.md) was rewritten on 2026-12-22, and now has history, erasing and dropping.
+
 ## Question
 
 The owner holds that everything in DNA is a datum (a piece of data, a message, a relation

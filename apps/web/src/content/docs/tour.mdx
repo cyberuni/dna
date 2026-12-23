@@ -1,6 +1,6 @@
 ---
 title: DNA in ten slides
-description: A short presentation of Datum Network Architecture, from a story that needs a memory to remembering anything about the world, with one figure on each slide.
+description: A short presentation of Datum Network Architecture, from a story that needs a memory to a store that agents and people share, with one figure on each slide.
 ---
 
 import DatumCard from '../../components/DatumCard.astro'
@@ -11,6 +11,7 @@ import {
 	acrossStores,
 	birthEvent,
 	characterView,
+	factsAboutMara,
 	sourceSets,
 	storyMemory,
 	storySets,
@@ -22,18 +23,16 @@ This deck presents DNA in ten slides. Select the deck and use the arrow keys, or
 <Deck label="DNA in ten slides">
 <Slide title="Datum Network Architecture">
 
-A way to remember anything about the world as a network of facts.
+**Everything is a datum, and anything can be attached to a datum by attaching another datum.**
 
-DNA began as a tool for writing fiction. It was then generalized to any information: programming, trading, social life, project work.
-
-The next nine slides follow that path, from a story to the world.
+DNA is a way to remember anything about the world as a network. The next nine slides follow it from a story to the world.
 
 </Slide>
 <Slide title="1. A story needs a memory">
 
 A writer must remember who each character is, how characters relate, what happened, and how each of them changed.
 
-In DNA each character is a datum. So is each relationship, each event, and each change. A story is built by connecting them.
+In DNA each character is a datum. So is each relationship, and each event. A story is built by connecting them.
 
 <DatumGraph
 	graph={storyMemory}
@@ -43,51 +42,35 @@ In DNA each character is a datum. So is each relationship, each event, and each 
 Read [Datum](/dna/concepts/datum/).
 
 </Slide>
-<Slide title="2. One datum: an identity and its values">
+<Slide title="2. A datum never changes">
 
-A datum is an identity with a series of values. A value is never modified. A change adds a new value.
+A datum is an identity, some content, and the datums it connects, each in a role. It is fixed when it is written.
 
-**Latest** is a reference that moves from one value to the next, as a git branch moves from one commit to the next.
+Mara's datum is nearly empty. What is known of her is attached, so all of it can be corrected while she stays the same.
 
-<DatumCard
-	title="The datum “Mara” after the author corrects her age"
-	rows={[
-		{ term: 'Identity', values: [{ text: 'mara', note: 'stays the same, so every relation to it holds' }] },
-		{
-			term: 'Values',
-			values: [
-				{ text: 'v1: age 30', note: 'never modified' },
-				{ text: 'v2: age 32', note: 'added by the correction', state: 'new' },
-			],
-		},
-		{ term: 'Latest', values: [{ text: 'v2', note: 'moved from v1' }] },
-	]}
+<DatumGraph
+	graph={factsAboutMara}
+	caption="The author wrote the wrong job. The fix is a new fact that replaces the first."
 />
 
-A value freezes when something first depends on it. Until then it may be overwritten in place, so typing does not create a value per keystroke.
-
-Read [Values and change](/dna/concepts/values-and-change/) and [Identity](/dna/concepts/identity/).
+Read [Facts and edits](/dna/concepts/facts-and-edits/).
 
 </Slide>
 <Slide title="3. Events join datums in roles">
 
-An event is a datum that several datums take part in, each in a named role.
-
-A birth is one event. The child, the mother, the father and the place each take part in it. When it happened is its place in world time.
+An event is a datum that several others take part in, each in a named role. A birth has a child, a mother, a father and a place.
 
 <DatumGraph
 	graph={birthEvent}
-	caption="One event, five roles. A relation between two datums is an event with two roles."
+	caption="One event, four roles. It belongs to none of the four alone."
 />
 
-Read [Events](/dna/concepts/events/) and [Relations](/dna/concepts/relations/).
+Read [Events](/dna/concepts/events/) and [Connections](/dna/concepts/connections/).
 
 </Slide>
 <Slide title="4. Two kinds of time">
 
-**World time** is when something holds in the world being described. Events are placed in it, and facts accumulate.
-
-**Author time** is when something was recorded or corrected. A correction adds a value to the datum it fixes.
+**World time** is when something holds in the world described. **Author time** is when it was recorded.
 
 <DatumGraph
 	graph={twoClocks}
@@ -97,81 +80,69 @@ Read [Events](/dna/concepts/events/) and [Relations](/dna/concepts/relations/).
 Read [Time](/dna/concepts/time/).
 
 </Slide>
-<Slide title="5. Views answer “as of”">
+<Slide title="5. State is a question">
 
-"Who is this character at chapter 10?" has an answer derived from the events up to that point.
-
-Rebuilding it on every read is slow, so a view may be stored. A stored view is a derived datum. Its latest value moves forward as events are added.
+"Who is Mara at chapter 10?" is answered from what is attached to her, up to that point. Nothing holds the answer in advance, so a correction reaches every answer.
 
 <DatumGraph
 	graph={characterView}
-	caption="Each view reads the events it needs. Arrows show what each view was derived from."
+	caption="Two questions about one character, at two points in the story."
 />
 
-Read [Views](/dna/concepts/views/).
+Read [Asking](/dna/concepts/asking/).
 
 </Slide>
-<Slide title="6. Sets and scope">
+<Slide title="6. A claim holds in a scope">
 
-A set is a datum related to its members. Each story is a set. A claim holds in a scope: the set it belongs to.
-
-In one story the sun implodes in 3000. In another, in 5000. The real world contains the stories as members, not the union of their facts. Looking from outside, a reader finds both answers, each with its story.
+In one story the sun implodes in 3000. In another, in 5000. Each fact names its story, and a plain question about the real sun gets neither.
 
 <DatumGraph
 	graph={storySets}
-	caption="The sun is one datum shared by both stories. Each implosion stays in its own story."
+	caption="The sun is one datum shared by both stories. Each implosion is claimed in its own."
 />
 
-Read [Sets and scope](/dna/concepts/sets-and-scope/). A scope is not a [context](/dna/concepts/context/).
+Read [Sets and scope](/dna/concepts/sets-and-scope/).
 
 </Slide>
-<Slide title="7. From fiction to anything">
+<Slide title="7. A disagreement is an answer">
 
-Sources that disagree about a real event are scopes in the same way.
+Two sources give two dates for one bridge. DNA gives both, says that they disagree, and says who recorded each. You choose whose word counts.
 
 <DatumGraph
 	graph={sourceSets}
 	caption="Two sources, two dates, one bridge. Neither claim is dropped."
 />
 
-A datum derived from others records what it read, the part it used, and a version stamp of what it saw. It goes stale when the part it relied on changes.
+Read about [voices](/dna/concepts/asking/#voices).
+
+</Slide>
+<Slide title="8. Agents and people share one memory">
+
+A message is a datum, and a thread is a set in order. An agent captures, asks and answers over MCP. You read along in the dashboard, post, and give directions.
 
 <DatumCard
-	title="A summary derived from statement R7 of a specification"
+	title="A message in a thread"
 	rows={[
-		{ term: 'Derived from', values: [{ text: 'R7', note: 'the part it used, not the whole file' }] },
-		{ term: 'Version stamp', values: [{ text: '"a41f"', note: 'compared for equality only' }] },
-		{ term: 'Stale when', values: [{ text: 'R7 changes' }] },
-		{ term: 'Not stale when', values: [{ text: 'another statement in the file changes' }] },
+		{ term: 'Text', values: [{ text: 'Book the train', note: 'a fact, so it can be edited' }] },
+		{ term: 'Place', values: [{ text: '7', note: 'on its membership, so an edit does not move it' }] },
+		{ term: 'Type', values: [{ text: 'direction', note: 'agents are to act on it' }] },
+		{ term: 'Recorded by', values: [{ text: 'Ada', note: 'attached by DNA' }] },
 	]}
 />
 
-Read [Dependencies and change](/dna/concepts/dependencies-and-change/).
+Read [Agents](/dna/using/agents/) and [Dashboard](/dna/using/dashboard/).
 
 </Slide>
-<Slide title="8. Stores">
+<Slide title="9. One network, many stores">
 
-A store materializes a datum. A GitHub issue, an Asana task, a database row and a section of a file are materializations of datums.
-
-DNA does not say where datums are stored. One network can span several stores. Each fact has one home.
+An issue stays in GitHub, and a task in Asana. DNA keeps what it saw, and connects them.
 
 <DatumGraph
 	graph={acrossStores}
-	caption="Five datums in four stores. Nothing is copied from one store to another."
+	caption="Five datums in four stores. Reading GitHub works as an example today, and the rest is specified."
 />
 
-[cynapse](/dna/implementations/) is an application on DNA, for communication between agents.
-
-Read [Types](/dna/concepts/types/) and [Instances](/dna/concepts/instances/).
-
-</Slide>
-<Slide title="9. Where DNA stands">
-
-- The [specification](https://github.com/cyberuni/dna/blob/main/spec.md) is a draft from December 2026.
-- [vision.md](https://github.com/cyberuni/dna/blob/main/vision.md) records the owner's account of why DNA exists.
-- Some questions are [still open](/dna/open-questions/): semantic uniqueness, a shared vocabulary of relation names, repairing a one-ended relation, erasure, history detail, and membership versus assertion.
-
-Read [What is DNA](/dna/what-is-dna/) for the same material as prose, or go to the [principles](/dna/principles/).
+[Get started](/dna/start/), or read the [specification](https://github.com/cyberuni/dna/blob/main/spec.md).
 
 </Slide>
 </Deck>

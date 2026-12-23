@@ -1,0 +1,157 @@
+# How the core is built
+
+Draft, 2026-12-22. The [specification](../../../spec.md) says what DNA means, and the specs under `.agents/spec/` say what it must
+do. This page says how. It is the agent's design and can change while the core is built.
+
+## Shape
+
+One Rust crate at `packages/dna`, giving a library and one program, `dna`. Folders are named for what DNA does:
+
+| Folder | What it holds |
+| --- | --- |
+| `datum/` | The model: identity, content, connections, the starting vocabulary. Depends on nothing. |
+| `capture/` | Capture, correct, edit |
+| `ask/` | State, sets, handles, what connects a datum, several steps out |
+| `follow/` | The change feed |
+| `forget/` | Erase and drop |
+| `check/` | What a check of a store found to be wrong |
+| `copy/` | The record of a copy, and which copies may still hold what was erased |
+| `sqlite/`, `memory/` | The two adapters |
+| `api/` | The one set of requests that every way in carries |
+| `service/`, `cli/`, `agents/`, `browse/` | Ways in: the local service, the command line, the endpoint for agents over MCP, and the dashboard. They translate and hold no rules. |
+
+`store.rs` is the port that both adapters provide. Capability folders depend on `datum/` and on the port for asking. Capturing reads what is there
+through `ask/`, and forgetting uses both. Adapters depend on capabilities, never the reverse. `service/` opens the SQLite adapter, and `cli/` starts
+the rest. A test reads the imports, and fails on one that points the wrong way and on a folder it does not know.
+
+## Asking is a pure function
+
+`ask/` reads through a port that finds datums: by identity, by what they are attached to, by handle, and by their place in a set or in time.
+It holds every rule of the five steps. An adapter never decides whether a datum counts. Each question is tested two ways (D40): through
+the indexes of SQLite, and by the in-memory adapter, which scans everything. The finding and ordering are written twice, so it is the tests
+that show both agree.
+
+## Identity
+
+An identity is the **store's own random ID and a number that only goes up**. The number is never reused, also after a drop.
+
+- Inside a file, a datum is one 64-bit number, which keeps the indexes small.
+- Outside, both parts are written, so datums from two stores never collide.
+- The starting vocabulary has a reserved store ID, so it is the same everywhere.
+- A copy that DNA makes draws a store ID of its own when it is first opened (D70). The file lists each store ID with the first number it goes with, so an
+  identity from before the copy reads the same in both.
+- Weakness: a file that somebody duplicates by hand, after it was first opened, mints the same identities twice when both are written to.
+- Alternative: a random 128-bit ID for each datum. Rejected because every index entry holds several of them.
+
+## Storage
+
+- **`datum`**: number, content, and its connections packed inside the row. A datum never changes, so its connections can live in it. At 1 million
+  datums this took about a third less space, and following connections was about 3 times faster, than a separate table.
+- **`attached`**: for each connection, what it points at, the role, the field, and the datum that points. This index answers "what is
+  attached to this?"
+  The field is the one that the pointing datum names. So one field of a thing is found without reading its other facts.
+- **`recording`**: who, when, from where and why, for a run of datums. The change feed is this table in order (D49).
+- **`handle`** finds a datum by a text, **`place`** finds members by their order, **`newest`** finds the sets in which something
+  was said by their newest member (D90), **`erasing`** holds
+  what is not yet gone from every file, and **`mark`** holds the store's own ID.
+- A recording covers a run of numbers, because a capture is written in one go. It is read back as connected to each of them.
+
+One process, the service, owns the file (D32). It gathers waiting captures into one flush, and confirms each only after it (D33).
+
+## Copying a store
+
+1. The place is noted in the table `copying`. An empty file that only the user can read is made beside the place, as `<place>.copying-<token>`, and
+   `<place>.copying` is linked to it. That link can exist only once, so no two copies are made at one place, also by different stores.
+2. The copy is recorded, and a second connection holds on to the store as it is at that moment. Captures go on.
+3. Another thread writes the pages through SQLite's backup interface. In the copy it then empties the notes, and leaves the store ID blank.
+4. A hard link gives the file its own name. That is one step, and it fails when anything is there.
+5. The first two names and the note are removed.
+
+After a crash the note is still there. The number of names the file has tells whether step 4 happened. If not, the files are removed and the record
+is withdrawn, before the next request is answered. A drive without hard links is refused.
+
+A copy with a blank store ID was never opened, so a log beside it belongs to some earlier store, and DNA refuses to open it. When a copy was
+opened once and is then put by hand beside the log of another store, DNA cannot tell. SQLite would mix them.
+
+The service compares the file at its place with the one it opened, before each request and after each change. When another one is there, it folds the
+log into the file it has open and leaves, so that the next service opens the new file.
+
+## Loading many datums
+
+Small batches slow down as the store grows, because each one rewrites pages all over the `attached` index. Measured on 2026-12-22 on
+the real disk (SQLite through rusqlite 0.44, random data, one run each, other work running, loads not flushed at each commit):
+
+| Datums in each batch | Loaded in 60 s | Speed at the end |
+| --- | --- | --- |
+| 20,000 | 5 to 6 million, under three cache settings | 38,000 to 58,000 a second |
+| 1,000,000 | 16 million | about 190,000 a second |
+
+At 16 million datums (1 GB), everything about a thing took 0.03 ms (p99 0.08), and three steps out took 0.26 ms (p99 0.8), reaching
+23 things on average. So an import uses large batches. Everyday captures are small and far below these rates. Not measured yet: 100
+million datums, and a file larger than memory.
+
+## Speed of questions
+
+Measured on 2026-12-22 with `benches/scale.rs`, on a Ryzen 9 5900XT under WSL2 with other work running: 10 million datums (0.67 GB) with a few very popular
+things, one person who recorded everything, and one field used by 1.3 million facts. 300 questions of each kind, p99 in ms:
+
+| Question | First questions, from disk | After reading ahead |
+| --- | --- | --- |
+| A thing with 100 facts (R230) | 57 | 1.4 |
+| A thread of 100 messages (R251) | 57 | 2.6 |
+| Three steps out, reaching 1,000 (R268) | 401 | 15 |
+| One field of a thing with 100,000 facts | 112 | 4.3 |
+| What connects that person, or that field, and a thing | 4.3 | 0.2 |
+| Two steps out from any thing | 411 | 158 |
+
+- **A question that finds its datums on the disk misses the goal of 50 ms.** Each datum is on a page of its own, and three steps
+  need thousands of pages. So the service reads the whole file once when it starts, which took 0.3 s, and the system keeps it in memory. A file larger
+  than memory would meet the disk again.
+- **A question with `without` looks at each member until enough are left.** What is unread at the end of a set of 1 million takes 3 ms, and
+  the same set with every member left out took 26 s, on one of the four connections that answer questions. A part that ends early and says
+  that there is more would bound it, and needs a change to ask#R294.
+- **A walk through a very popular thing is slow,** because every datum it connects is looked at before the nearest can be told.
+- **A question runs inside one view of the store,** as the service does it. Without that, SQLite takes and gives back its locks for each datum, and three
+  steps took about 4 times as long.
+- **Through the service and the TypeScript client,** a question at this size took 0.6 to 2 ms at the median, and at most 8.5 ms at p99. The site's page on
+  speed has the figures, measured again on 2026-12-22.
+- **As a store grows** from 2 to 30 million datums (2.1 GB), the median of a thing with 100 facts went from 0.7 to 1.2 ms, a thread of 100
+  messages from 1.4 to 1.9, and three steps from 9.5 to 12.3. The most popular thing took 0.9 s at 30 million, and over 15 s
+  from the disk. Loading 30 million took 251 s, so large batches slow down too: 120,000 a second on average.
+- **Captures:** at this size, 300 a second for 60 seconds were all confirmed in time (R4), from 32 agent endpoints through the service (p50 3.4 ms, p99 8.7 ms), and
+  straight to the store with 1, 8 or 32 in each flush. With nothing to wait for, the store
+  confirmed 537, 3,525 and 9,664 a second.
+
+## Tests
+
+- The criteria of asking and capturing are tested by name against the in-memory adapter. Random histories then compare every answer of both adapters.
+- Random networks and random questions are answered by SQLite's indexes and by the in-memory adapter, which scans. Both must agree.
+- Uses U1 to U3 each have a test that reads as the use does. U5 is covered by the criteria of asking. U4 waits for staleness.
+- Crash tests stop the process during a capture, and then check that each is held whole or not at all. They do not test a loss of power.
+- **Nothing has run on macOS or Windows yet** (Q40). The program is written for them, and only Linux is tested.
+- **A deleted `-wal` file is not noticed** (Q41). It holds the newest captures until SQLite folds them into the store.
+
+## Ways in
+
+There is one set of requests, `api/`, and every way in carries it: the service, the command line and the endpoint for agents. So the same
+request gives the same outcome everywhere (R24), and each refusal has a fixed name that programs can test for (R23).
+
+- **The service** is `dna serve`, and any command starts it when it is not running. It holds a lock beside the store file, so there is only ever
+  one. It listens on this machine only, on a port the system picks. It writes the port and a random key into a file that only
+  the same user can read. A request without the key is refused, so a web page cannot reach the store through the browser.
+  Only this process has the files of the store open. Each start makes a new key of 256 random bits. The key travels in a header, never in
+  a request line, where logs and other programs could see it.
+- **One thread writes.** It takes every capture that is waiting, writes them together, and confirms them after one flush. Other
+  threads answer questions from their own connection, each from one unchanging view of the store.
+- **The command line** starts the service if needed, sends one request, and prints the answer.
+- **The endpoint for agents** is `dna mcp`. It speaks MCP over standard input and output, and passes requests to the service.
+- **The dashboard** is served by the service. It uses the same requests as everyone else.
+  It lives in `browse/` as plain files that are part of the program. Each part of a page is shown when its answer comes. Every
+  text of the store is put into the page as text, never as HTML, and the page may load nothing but its own files.
+
+On 10 million datums, a view shows its first part in 11 to 60 ms at the median, also a thread of 1 million messages. Measured on 2026-12-22 in a real
+browser. **Known limit:** the state of one thing with 100,000 facts takes about 7 seconds. The page shows the rest meanwhile. Four
+threads answer questions, so several such questions at once make others wait.
+
+In a request, a datum is named by its identity, such as `7f3k9m2q/1042`. The starting vocabulary is named by its words, such as `subject`.
+A datum made in the same capture is named by a key the caller chooses, such as `#message`.

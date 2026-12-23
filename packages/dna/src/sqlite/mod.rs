@@ -1,0 +1,906 @@
+//! A store in one SQLite file. It finds and keeps datums, and decides nothing about what they mean.
+
+mod checking;
+mod copying;
+mod packed;
+
+pub use copying::{Begun, Settled};
+
+use crate::{
+    ask::{Network, Place, Refusal, Toward},
+    capture::{as_datum, prepare, Capture, CaptureRefusal, Written},
+    check::Checked,
+    datum::{vocabulary as v, Body, Content, Datum, Id, Recording, FIRST_MINTED},
+    follow::{Change, BEGINNING},
+    forget::{plan_drop, plan_erasure, DropRefusal, Dropped, EraseRefusal, Erased, Erasure, Request},
+    store::Store,
+};
+use rusqlite::{ffi::ErrorCode, params, params_from_iter, Connection, OpenFlags, OptionalExtension, Row};
+use std::{
+    fs::File,
+    io::Read,
+    path::{Path, PathBuf},
+    time::Duration,
+};
+
+/// The form of the file. A store written in a later form is refused and left alone (R10).
+const FORM: i64 = 3;
+
+/// From the first form, whose stores have one mark and know no copies.
+const FROM_FIRST: &str = "
+alter table mark add column first integer not null default 1000;
+create table copying (token text primary key, place text not null, device integer, record integer, finished integer not null default 0) without rowid;
+";
+
+const TABLES: &str = "
+create table datum (id integer primary key, kind integer not null, content, links blob not null);
+create table attached (target integer, role integer, field integer, datum integer, primary key (target, role, field, datum)) without rowid;
+create table place (target integer, unplaced integer, position real, datum integer, primary key (target, unplaced, position, datum)) without rowid;
+create table newest (target integer primary key, membership integer not null);
+create index newest_first on newest (membership, target);
+create table recording (id integer primary key, first integer not null, at integer not null unique, by integer not null, source integer, why integer);
+create table handle (text text, datum integer, primary key (text, datum)) without rowid;
+create table erasing (datum integer primary key);
+create table mark (mark text not null, first integer not null default 1000);
+create table copying (token text primary key, place text not null, device integer, record integer, finished integer not null default 0) without rowid;
+";
+
+/// `attached.field` is the field that the pointing datum names, so one field of a thing with many facts is found at
+/// once. A datum that names several is looked at itself.
+const NO_FIELD: i64 = 0;
+const SEVERAL_FIELDS: i64 = -1;
+
+const MARKS: &[u8; 32] = b"0123456789abcdefghjkmnpqrstvwxyz";
+
+const HELD_EMPTY: i64 = 0;
+const TEXT: i64 = 1;
+const WHOLE: i64 = 2;
+const FRACTION: i64 = 3;
+const TRUTH: i64 = 4;
+const ERASED: i64 = 5;
+const DROPPED: i64 = 6;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum OpenRefusal {
+    /// A newer DNA wrote this store.
+    Newer,
+    /// Some other file is there.
+    NotAStore,
+    /// This is a copy that was never opened, and these files of an earlier store are beside it.
+    Leftovers(Vec<PathBuf>),
+    Damaged(String),
+    Trouble(String),
+}
+
+pub struct Sqlite {
+    file: Connection,
+    path: PathBuf,
+}
+
+impl From<rusqlite::Error> for Refusal {
+    fn from(error: rusqlite::Error) -> Self {
+        match error.sqlite_error_code() {
+            Some(ErrorCode::DiskFull) => Refusal::Full,
+            Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase) => Refusal::Damaged(error.to_string()),
+            _ => Refusal::Trouble(error.to_string()),
+        }
+    }
+}
+
+impl From<rusqlite::Error> for OpenRefusal {
+    fn from(error: rusqlite::Error) -> Self {
+        if error.sqlite_error_code() == Some(ErrorCode::NotADatabase) {
+            return OpenRefusal::NotAStore;
+        }
+        match Refusal::from(error) {
+            Refusal::Damaged(why) => OpenRefusal::Damaged(why),
+            other => OpenRefusal::Trouble(format!("{other:?}")),
+        }
+    }
+}
+
+impl Sqlite {
+    pub fn open(path: &Path) -> Result<Self, OpenRefusal> {
+        let is_new = std::fs::metadata(path).map_or(true, |file| file.len() == 0);
+        // A copy that was not opened yet. It draws its own mark, however often the file was duplicated before (R716).
+        let mut is_new_copy = false;
+        if !is_new {
+            let short = match whole(path) {
+                Ok(unopened) => {
+                    is_new_copy = unopened;
+                    None
+                }
+                Err(short) => Some(short),
+            };
+            if is_new_copy {
+                // SQLite would take the log of an earlier store for the log of this one.
+                let left: Vec<_> = ["-wal", "-journal"]
+                    .iter()
+                    .map(|ending| beside(path, ending))
+                    .filter(|file| std::fs::metadata(file).is_ok_and(|file| file.len() > 0))
+                    .collect();
+                if !left.is_empty() {
+                    return Err(OpenRefusal::Leftovers(left));
+                }
+            }
+            // Look before opening to write, so a store of a later form is not touched.
+            let mut file = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+            let form = |file: &Connection| file.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0));
+            let form = match form(&file) {
+                // A process that stopped while it made the store left a change half done. SQLite must undo it first.
+                Err(error) if error.sqlite_error_code() == Some(ErrorCode::ReadOnly) => {
+                    file = Connection::open(path)?;
+                    form(&file)?
+                }
+                form => form?,
+            };
+            // SQLite holds the files of many programs. One with no table yet is a store that was not finished.
+            let tables = "select count(*), count(*) filter (where name = 'mark') from sqlite_schema";
+            let (tables, marked): (i64, i64) = file.query_row(tables, [], |row| Ok((row.get(0)?, row.get(1)?)))?;
+            if marked == 0 && (tables > 0 || form != 0) {
+                return Err(OpenRefusal::NotAStore);
+            }
+            if form > FORM {
+                return Err(OpenRefusal::Newer);
+            }
+            // A process that stopped while it folded the log into the file leaves the file short, and loses nothing.
+            // SQLite reads both, so it can tell that from a file that was cut.
+            if let Some(short) = short {
+                let found: String = file.query_row("pragma quick_check(1)", [], |row| row.get(0))?;
+                if found != "ok" {
+                    return Err(short);
+                }
+            }
+        }
+        let file = Connection::open(path)?;
+        file.busy_timeout(Duration::from_secs(5))?;
+        file.set_prepared_statement_cache_capacity(64);
+        // A capture is confirmed only when it is safe on disk (D31).
+        file.pragma_update(None, "synchronous", "full")?;
+        if is_new_copy {
+            // Into the file itself and with nothing beside it, so what is beside a copy without a mark is never its own.
+            file.pragma_update(None, "journal_mode", "memory")?;
+            file.execute_batch("begin immediate")?;
+            file.execute("update mark set mark = ? where mark = ''", [new_mark(&file)?])?;
+            file.execute_batch("commit")?;
+        }
+        file.pragma_update(None, "journal_mode", "wal")?;
+        file.pragma_update(None, "secure_delete", "on")?;
+        file.pragma_update(None, "temp_store", "memory")?;
+        file.pragma_update(None, "cache_size", -262_144)?;
+        file.execute_batch("begin immediate")?;
+        let form: i64 = file.pragma_query_value(None, "user_version", |row| row.get(0))?;
+        if form == 0 {
+            file.execute_batch(TABLES)?;
+            file.execute("insert into mark (mark) values (?)", [new_mark(&file)?])?;
+        }
+        if form == 1 {
+            file.execute_batch(FROM_FIRST)?;
+        }
+        if form < FORM {
+            // A store of an earlier form lacks the words that came later. A word is never changed.
+            for (id, name) in v::ALL {
+                file.execute(
+                    "insert or ignore into datum values (?, ?, ?, x'')",
+                    params![id.0 as i64, TEXT, name],
+                )?;
+            }
+        }
+        let store = Sqlite {
+            file,
+            path: path.to_owned(),
+        };
+        if form < FORM {
+            if form > 0 {
+                store.forget_other_sets().map_err(|refusal| match refusal {
+                    Refusal::Damaged(why) => OpenRefusal::Damaged(why),
+                    refusal => OpenRefusal::Trouble(format!("{refusal:?}")),
+                })?;
+            }
+            store.file.pragma_update(None, "user_version", FORM)?;
+        }
+        store.file.execute_batch("commit")?;
+        Ok(store)
+    }
+
+    /// Runs a question against one unchanging view of the store, whatever is captured meanwhile.
+    pub fn at_one_moment<T>(&self, ask: impl FnOnce(&Self) -> T) -> Result<T, Refusal> {
+        self.file.execute_batch("begin")?;
+        let answer = ask(self);
+        self.file.execute_batch("commit")?;
+        Ok(answer)
+    }
+
+    fn next(&self) -> Result<Id, Refusal> {
+        Ok(self.last()?.map_or(Id(FIRST_MINTED), |last| Id(last.id.0 + 1)))
+    }
+
+    /// Runs one change to the file, all or none.
+    fn change<T, E: From<Refusal>>(&self, change: impl FnOnce() -> Result<T, E>) -> Result<T, E> {
+        let run = |sql| self.file.execute_batch(sql).map_err(|error| E::from(error.into()));
+        run("begin immediate")?;
+        let done = change().and_then(|done| run("commit").map(|()| done));
+        if done.is_err() && !self.file.is_autocommit() {
+            run("rollback")?;
+        }
+        done
+    }
+
+    fn write(&self, written: &Written) -> Result<(), Refusal> {
+        let Recording { id, at, by, from, why } = &written.recording;
+        let first = written.datums.first().map_or(*id, |datum| datum.id);
+        let number = |id: &Option<Id>| id.map(|id| id.0 as i64);
+        let mut keep = self.file.prepare_cached("insert into datum values (?, ?, ?, ?)")?;
+        let mut attach = self
+            .file
+            .prepare_cached("insert or ignore into attached values (?, ?, ?, ?)")?;
+        for datum in &written.datums {
+            let mut fields = datum.all(v::FIELD);
+            let field = match (fields.next(), fields.next()) {
+                (None, _) => NO_FIELD,
+                (Some(field), None) => field.0 as i64,
+                _ => SEVERAL_FIELDS,
+            };
+            for link in datum.links.iter().filter(|link| link.role != v::RECORDED) {
+                attach.execute(params![link.to.0 as i64, link.role.0 as i64, field, datum.id.0 as i64])?;
+            }
+            // The recording is kept in its own table, and read back as the datum it is.
+            if datum.id == *id {
+                continue;
+            }
+            // Most are no membership.
+            if datum.all(v::SET).next().is_some() {
+                self.place(datum)?;
+                let mut says = false;
+                for member in datum.all(v::MEMBER) {
+                    says |= self.says_something(member)?;
+                }
+                if datum.one(v::MEMBER).is_some() {
+                    let known = "update newest set membership = ? where target = ?";
+                    let new = "insert or replace into newest (membership, target) values (?, ?)";
+                    let mut newest = self.file.prepare_cached(if says { new } else { known })?;
+                    for set in datum.all(v::SET) {
+                        newest.execute([datum.id.0 as i64, set.0 as i64])?;
+                    }
+                }
+            }
+            let is_said = datum.all(v::FIELD).any(|field| field == v::TEXT) || field == SEVERAL_FIELDS;
+            let links = packed::pack(&datum.links);
+            let id = datum.id.0 as i64;
+            match datum.content() {
+                None => keep.execute(params![id, HELD_EMPTY, None::<i64>, links])?,
+                Some(Content::Text(text)) => keep.execute(params![id, TEXT, text, links])?,
+                Some(Content::Whole(number)) => keep.execute(params![id, WHOLE, number, links])?,
+                Some(Content::Fraction(number)) => keep.execute(params![id, FRACTION, number.to_be_bytes(), links])?,
+                Some(Content::Truth(truth)) => keep.execute(params![id, TRUTH, truth, links])?,
+            };
+            if is_said {
+                for thing in datum.all(v::SUBJECT) {
+                    self.may_be_threads(thing)?;
+                }
+            }
+        }
+        self.file
+            .prepare_cached("insert into recording values (?, ?, ?, ?, ?, ?)")?
+            .execute(params![
+                id.0 as i64,
+                first.0 as i64,
+                at,
+                by.0 as i64,
+                number(from),
+                number(why)
+            ])?;
+        for handle in written.datums.iter().flat_map(|datum| datum.all(v::ALIAS)) {
+            if let Some(Content::Text(text)) = self.find(handle)?.and_then(|datum| datum.content().cloned()) {
+                let mut keep = self.file.prepare_cached("insert or ignore into handle values (?, ?)")?;
+                keep.execute(params![text, handle.0 as i64])?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether a fact about it has the field `text`, or several fields, of which one may be that.
+    fn says_something(&self, id: Id) -> Result<bool, Refusal> {
+        let facts = "select 1 from attached where target = ? and role = ? and field in (?, ?)";
+        let mut find = self.file.prepare_cached(facts)?;
+        Ok(find.exists([id.0 as i64, v::SUBJECT.0 as i64, v::TEXT.0 as i64, SEVERAL_FIELDS])?)
+    }
+
+    /// Notes the sets that something is in, now that it says something. `newest` holds no other sets, so a list of
+    /// threads does not have to walk past every set of a store. Whether one is a thread is for the question to say.
+    fn may_be_threads(&self, member: Id) -> Result<(), Refusal> {
+        let connecting = "select datum from attached where target = ? and role = ? order by datum desc";
+        let mut memberships = self.file.prepare_cached(connecting)?;
+        let memberships = memberships.query_map([member.0 as i64, v::MEMBER.0 as i64], |row| number(row, 0))?;
+        // Collected, because what follows writes to the store.
+        for membership in memberships.collect::<Result<Vec<_>, _>>()? {
+            let Some(membership) = self.find(membership)? else {
+                continue;
+            };
+            for set in membership.all(v::SET) {
+                self.may_be_thread(set)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn may_be_thread(&self, set: Id) -> Result<(), Refusal> {
+        let mut known = self.file.prepare_cached("select 1 from newest where target = ?")?;
+        if known.exists([set.0 as i64])? {
+            return Ok(());
+        }
+        let connecting = "select datum from attached where target = ? and role = ? order by datum desc";
+        let mut find = self.file.prepare_cached(connecting)?;
+        // Read one by one: a set can have millions of members, and mostly the first will do.
+        for id in find.query_map([set.0 as i64, v::SET.0 as i64], |row| number(row, 0))? {
+            let id = id?;
+            if self.find(id)?.is_some_and(|one| one.one(v::MEMBER).is_some()) {
+                let mut keep = self.file.prepare_cached("insert into newest values (?, ?)")?;
+                keep.execute([set.0 as i64, id.0 as i64])?;
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    /// Before the third form, `newest` held every set.
+    fn forget_other_sets(&self) -> Result<(), Refusal> {
+        self.file.execute("delete from newest", [])?;
+        let saying = "select distinct target from attached where role = ? and field in (?, ?)";
+        let mut find = self.file.prepare(saying)?;
+        let found = find.query_map([v::SUBJECT.0 as i64, v::TEXT.0 as i64, SEVERAL_FIELDS], |row| {
+            number(row, 0)
+        })?;
+        for id in found {
+            self.may_be_threads(id?)?;
+        }
+        Ok(())
+    }
+
+    /// Removes content. `secure_delete` writes zeros over it, and `finish_erasing` clears the log.
+    fn empty(&self, ids: &[Id], left: i64) -> Result<(), Refusal> {
+        for id in ids {
+            let id = id.0 as i64;
+            let text: Option<String> = self
+                .file
+                .query_row(
+                    "select content from datum where id = ? and kind = ?",
+                    params![id, TEXT],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if let Some(text) = text {
+                self.file
+                    .execute("delete from handle where text = ? and datum = ?", params![text, id])?;
+            }
+            if let Some(was) = self.find(Id(id as u64))? {
+                self.unplace(&was)?;
+            }
+            self.file.execute(
+                "update datum set kind = ?, content = null where id = ?",
+                params![left, id],
+            )?;
+            self.file.execute("insert or ignore into erasing values (?)", [id])?;
+            if let Some(datum) = self.find(Id(id as u64))? {
+                self.place(&datum)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn recordings(&self, sql: &str, values: impl rusqlite::Params) -> Result<Vec<(Recording, Id)>, Refusal> {
+        let mut find = self.file.prepare_cached(sql)?;
+        let found = find.query_map(values, |row| {
+            let id = |at| row.get::<_, Option<i64>>(at).map(|id| id.map(|id| Id(id as u64)));
+            let (from, why) = (id(4)?, id(5)?);
+            let recording = Recording {
+                id: number(row, 0)?,
+                at: row.get(2)?,
+                by: number(row, 3)?,
+                from,
+                why,
+            };
+            Ok((recording, number(row, 1)?))
+        })?;
+        Ok(found.collect::<Result<_, _>>()?)
+    }
+
+    fn is_point(&self, point: Id) -> Result<(), Refusal> {
+        let given = point == BEGINNING || self.recording(point)?.is_some_and(|recording| recording.id == point);
+        given.then_some(()).ok_or(Refusal::NotHeld(point))
+    }
+
+    fn whole_changes(&self, found: Vec<(Recording, Id)>) -> Result<Vec<Change>, Refusal> {
+        let mut changes = Vec::with_capacity(found.len());
+        for (recording, first) in found {
+            let mut datums = vec![];
+            for id in first.0..recording.id.0 {
+                datums.extend(self.find(Id(id))?);
+            }
+            changes.push(Change::new(recording, datums));
+        }
+        Ok(changes)
+    }
+
+    /// Notes where a new membership puts its members.
+    fn place(&self, membership: &Datum) -> Result<(), Refusal> {
+        let mut keep = self
+            .file
+            .prepare_cached("insert or ignore into place values (?, ?, ?, ?)")?;
+        for set in membership.all(v::SET) {
+            keep.execute(place_key(set, &Place::of(membership)))?;
+        }
+        Ok(())
+    }
+
+    /// Forgets that place. It is named whole, because a set can have a million others.
+    fn unplace(&self, membership: &Datum) -> Result<(), Refusal> {
+        let mut forget = self
+            .file
+            .prepare_cached("delete from place where target = ? and unplaced = ? and position = ? and datum = ?")?;
+        for set in membership.all(v::SET) {
+            forget.execute(place_key(set, &Place::of(membership)))?;
+        }
+        Ok(())
+    }
+
+    /// The shortest of some lists. Each is counted only a little further than the shortest one is long.
+    fn fewest<'e>(&self, entries: &'e [Entries]) -> Result<Option<&'e Entries>, Refusal> {
+        if entries.len() < 2 {
+            return Ok(entries.first());
+        }
+        let mut most = 100;
+        loop {
+            for one in entries {
+                let (sql, mut values) = one.select("1");
+                values.push(most);
+                let mut count = self
+                    .file
+                    .prepare_cached(&format!("select count(*) from ({sql} limit ?)"))?;
+                let count: i64 = count.query_row(params_from_iter(values), |row| row.get(0))?;
+                if count < most {
+                    return Ok(Some(one));
+                }
+            }
+            most *= 10;
+        }
+    }
+
+    fn capture_each(&self, captures: &[Capture], now: i64) -> Result<Vec<Result<Written, CaptureRefusal>>, Refusal> {
+        self.change(|| {
+            let mut results = Vec::with_capacity(captures.len());
+            for capture in captures {
+                let written = prepare(self, self.next()?, now, capture);
+                if let Ok(written) = &written {
+                    self.write(written)?;
+                }
+                results.push(written);
+            }
+            Ok(results)
+        })
+    }
+}
+
+fn place_key(set: Id, place: &Place) -> (i64, bool, f64, i64) {
+    let position = place.position;
+    (
+        set.0 as i64,
+        position.is_none(),
+        position.unwrap_or(0.0),
+        place.membership.0 as i64,
+    )
+}
+
+/// The entries of `attached` for one datum: all of them, or those in one role, or those in one role and one field.
+struct Entries {
+    to: Id,
+    role: Option<Id>,
+    field: Option<Id>,
+}
+
+impl Entries {
+    /// The columns are named one after another as the index has them, so only the entries wanted are read.
+    fn select(&self, what: &str) -> (String, Vec<i64>) {
+        let mut sql = format!("select {what} from attached where target = ?");
+        let mut values = vec![self.to.0 as i64];
+        if let Some(role) = self.role {
+            sql += " and role = ?";
+            values.push(role.0 as i64);
+            if let Some(field) = self.field {
+                sql += " and field in (?, ?)";
+                values.extend([field.0 as i64, SEVERAL_FIELDS]);
+            }
+        }
+        (sql, values)
+    }
+}
+
+fn number(row: &Row<'_>, at: usize) -> rusqlite::Result<Id> {
+    row.get::<_, i64>(at).map(|id| Id(id as u64))
+}
+
+/// A file that lost its end is found here, before anything is captured into it (R9).
+///
+/// It reads through SQLite, which looks at the file alone and not at its log. It must not open the file by itself. A
+/// process loses all its locks on a file when it closes that file anywhere, also those of the connections it already
+/// has. Another program could then delete the log while DNA still writes to it, and lose captures that were confirmed.
+///
+/// Returns whether it is a copy that was never opened.
+fn whole(path: &Path) -> Result<bool, OpenRefusal> {
+    let mut name = String::from("file:");
+    for byte in path.as_os_str().as_encoded_bytes() {
+        match byte {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'/' | b'.' | b'-' | b'_' => name.push(*byte as char),
+            _ => name += &format!("%{byte:02x}"),
+        }
+    }
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI;
+    let file = Connection::open_with_flags(name + "?immutable=1", flags)?;
+    file.query_row("select count(*) from sqlite_schema", [], |_| Ok(()))?;
+    // Other files have no such table. Whether they are stores is found out later.
+    let unopened = file.query_row("select exists (select 1 from mark where mark = '')", [], |row| {
+        row.get(0)
+    });
+    Ok(unopened.unwrap_or(false))
+}
+
+fn beside(path: &Path, ending: &str) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(ending);
+    name.into()
+}
+
+/// 40 random bits, in letters and digits that are not mistaken for each other.
+fn new_mark(file: &Connection) -> rusqlite::Result<String> {
+    let random: Vec<u8> = file.query_row("select randomblob(8)", [], |row| row.get(0))?;
+    Ok(random
+        .iter()
+        .map(|byte| MARKS[usize::from(byte % 32)] as char)
+        .collect())
+}
+
+/// Reads the whole file once, so that the system holds it in memory. A question that goes to a disk for each of thousands
+/// of datums takes most of a second, and reading 10 million datums in order takes less than that.
+pub fn read_ahead(path: &Path) -> std::io::Result<()> {
+    let mut file = File::open(path)?;
+    let mut part = vec![0; 1 << 20];
+    while file.read(&mut part)? > 0 {}
+    // It stays open for as long as the process runs, because closing it would drop the locks of the store (see `whole`).
+    std::mem::forget(file);
+    Ok(())
+}
+
+impl Network for Sqlite {
+    fn find(&self, id: Id) -> Result<Option<Datum>, Refusal> {
+        let mut find = self
+            .file
+            .prepare_cached("select kind, content, links from datum where id = ?")?;
+        let found = find
+            .query_row([id.0 as i64], |row| {
+                let body = match row.get(0)? {
+                    TEXT => Body::Held(Some(Content::Text(row.get(1)?))),
+                    WHOLE => Body::Held(Some(Content::Whole(row.get(1)?))),
+                    FRACTION => Body::Held(Some(Content::Fraction(f64::from_be_bytes(row.get(1)?)))),
+                    TRUTH => Body::Held(Some(Content::Truth(row.get(1)?))),
+                    ERASED => Body::Erased,
+                    DROPPED => Body::Dropped,
+                    _ => Body::Held(None),
+                };
+                Ok((body, row.get::<_, Vec<u8>>(2)?))
+            })
+            .optional()?;
+        if let Some((body, links)) = found {
+            let links =
+                packed::unpack(&links).ok_or_else(|| Refusal::Damaged(format!("datum {} cannot be read", id.0)))?;
+            return Ok(Some(Datum { id, body, links }));
+        }
+        let own = self.recordings("select * from recording where id = ?", [id.0 as i64])?;
+        Ok(own
+            .first()
+            .map(|(recording, first)| as_datum(recording, (first.0..id.0).map(Id))))
+    }
+
+    fn attached(&self, to: Id, role: Option<Id>) -> Result<Vec<(Id, Id)>, Refusal> {
+        let mut found: Vec<(Id, Id)> = vec![];
+        if let Some(role) = role {
+            let mut find = self
+                .file
+                .prepare_cached("select datum from attached where target = ? and role = ?")?;
+            for id in find.query_map([to.0 as i64, role.0 as i64], |row| number(row, 0))? {
+                found.push((role, id?));
+            }
+        } else {
+            let mut find = self
+                .file
+                .prepare_cached("select role, datum from attached where target = ?")?;
+            for link in find.query_map([to.0 as i64], |row| Ok((number(row, 0)?, number(row, 1)?)))? {
+                found.push(link?);
+            }
+        }
+        if role.is_none_or(|role| role == v::RECORDED) {
+            found.extend(
+                self.recording(to)?
+                    .filter(|recording| recording.id != to)
+                    .map(|recording| (v::RECORDED, recording.id)),
+            );
+        }
+        found.sort_unstable_by_key(|(role, id)| (*id, *role));
+        Ok(found)
+    }
+
+    /// Goes from one role to the next in the index, so a datum that millions connect takes no longer.
+    fn roles(&self, to: Id) -> Result<Vec<Id>, Refusal> {
+        let mut next = self
+            .file
+            .prepare_cached("select role from attached where target = ? and role > ? order by role limit 1")?;
+        let mut roles: Vec<Id> = vec![];
+        loop {
+            let after = roles.last().map_or(0, |role| role.0 as i64);
+            match next.query_row([to.0 as i64, after], |row| number(row, 0)).optional()? {
+                Some(role) => roles.push(role),
+                None => return Ok(roles),
+            }
+        }
+    }
+
+    /// The entries for one datum lie in runs by role and field, each run by datum. So a part of the whole is found
+    /// among the first few of each run, however long the runs are.
+    fn together_part(
+        &self,
+        named: &[(Option<Id>, Id)],
+        after: Option<Id>,
+        way: Toward,
+        most: usize,
+    ) -> Result<Vec<Id>, Refusal> {
+        let [(role, to)] = named else {
+            let mut found = self.together(named)?;
+            return way.part(std::mem::take(&mut found), after, most, Id::cmp);
+        };
+        let mut found = vec![];
+        if role.is_none_or(|role| role == v::RECORDED) {
+            let by = self.recording(*to)?.filter(|recording| recording.id != *to);
+            found.extend(by.map(|recording| recording.id));
+        }
+        let (sql, from) = match way {
+            Toward::End => ("datum > ? order by datum", after.map_or(-1, |id| id.0 as i64)),
+            Toward::Start => (
+                "datum < ? order by datum desc",
+                after.map_or(i64::MAX, |id| id.0 as i64),
+            ),
+        };
+        let sql = format!("select datum from attached where target = ? and role = ? and field = ? and {sql} limit ?");
+        let mut find = self.file.prepare_cached(&sql)?;
+        // Two questions, because SQLite goes through the whole run when both columns are compared as one.
+        let mut next_field = self.file.prepare_cached(
+            "select role, field from attached where target = ? and role = ? and field > ? order by field limit 1",
+        )?;
+        let mut next_role = self.file.prepare_cached(
+            "select role, field from attached where target = ? and role > ? order by role, field limit 1",
+        )?;
+        let limit = i64::try_from(most).unwrap_or(i64::MAX);
+        let to = to.0 as i64;
+        let at = |row: &Row<'_>| Ok((row.get(0)?, row.get(1)?));
+        let mut run: (i64, i64) = (role.map_or(-1, |role| role.0 as i64), i64::MIN);
+        loop {
+            let mut found_run = next_field.query_row([to, run.0, run.1], at).optional()?;
+            if found_run.is_none() && role.is_none() {
+                found_run = next_role.query_row([to, run.0], at).optional()?;
+            }
+            let Some(at) = found_run else { break };
+            run = at;
+            for id in find.query_map([to, run.0, run.1, from, limit], |row| number(row, 0))? {
+                found.push(id?);
+            }
+        }
+        found.sort_unstable();
+        found.dedup();
+        way.part(found, after, most, Id::cmp)
+    }
+
+    fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal> {
+        let mut find = self.file.prepare_cached(
+            "select membership, target from newest where (membership, target) < (?, ?)
+             order by membership desc, target desc limit ?",
+        )?;
+        let after = after.map_or((i64::MAX, 0), |(membership, set)| (membership.0 as i64, set.0 as i64));
+        let most = i64::try_from(most).unwrap_or(i64::MAX);
+        let found = find.query_map([after.0, after.1, most], |row| Ok((number(row, 0)?, number(row, 1)?)))?;
+        Ok(found.collect::<Result<_, _>>()?)
+    }
+
+    fn placed(&self, set: Id, after: Option<Place>, way: Toward, most: usize) -> Result<Vec<Place>, Refusal> {
+        let (compare, order) = match way {
+            Toward::End => (">", ""),
+            Toward::Start => ("<", " desc"),
+        };
+        let from = match (after, way) {
+            (Some(Place { position, membership }), _) => (
+                i64::from(position.is_none()),
+                position.unwrap_or(0.0),
+                membership.0 as i64,
+            ),
+            (None, Toward::End) => (-1, 0.0, 0),
+            (None, Toward::Start) => (2, 0.0, 0),
+        };
+        let sql = format!(
+            "select unplaced, position, datum from place where target = ? and (unplaced, position, datum) {compare} (?, ?, ?)
+             order by unplaced{order}, position{order}, datum{order} limit ?"
+        );
+        let most = i64::try_from(most).unwrap_or(i64::MAX);
+        let mut find = self.file.prepare_cached(&sql)?;
+        let found = find.query_map(params![set.0 as i64, from.0, from.1, from.2, most], |row| {
+            let position = (!row.get::<_, bool>(0)?).then(|| row.get(1)).transpose()?;
+            Ok(Place {
+                position,
+                membership: number(row, 2)?,
+            })
+        })?;
+        Ok(found.collect::<Result<_, _>>()?)
+    }
+
+    fn together(&self, named: &[(Option<Id>, Id)]) -> Result<Vec<Id>, Refusal> {
+        let field = named
+            .iter()
+            .find(|(role, _)| *role == Some(v::FIELD))
+            .map(|(_, to)| *to);
+        let entries: Vec<Entries> = named
+            .iter()
+            .map(|(role, to)| Entries {
+                to: *to,
+                role: *role,
+                field: field.filter(|_| *role != Some(v::FIELD) && *role != Some(v::RECORDED)),
+            })
+            .collect();
+        let narrow = |entries: &&Entries| entries.role.is_some() && entries.field.is_some();
+        let first = match entries.iter().find(narrow) {
+            Some(first) if entries.len() == 2 => first,
+            _ => match self.fewest(&entries)? {
+                Some(first) => first,
+                None => return Ok(vec![]),
+            },
+        };
+        // Each with whether the index already shows that it connects them all.
+        let mut found: Vec<(Id, bool)> = if narrow(&first) {
+            let (sql, values) = first.select(&format!("datum, field <> {SEVERAL_FIELDS}"));
+            let mut find = self.file.prepare_cached(&sql)?;
+            let found = find.query_map(params_from_iter(values), |row| {
+                Ok((number(row, 0)?, row.get::<_, bool>(1)? && named.len() == 2))
+            })?;
+            found.collect::<Result<_, _>>()?
+        } else {
+            let found = self.attached(first.to, first.role)?;
+            found.into_iter().map(|(_, id)| (id, named.len() == 1)).collect()
+        };
+        found.sort_unstable();
+        found.dedup();
+        let mut fitting = Vec::with_capacity(found.len());
+        for (id, shown) in found {
+            let fits = |datum: Datum| named.iter().all(|(role, to)| datum.connects(*role, *to));
+            if shown || self.find(id)?.is_some_and(fits) {
+                fitting.push(id);
+            }
+        }
+        Ok(fitting)
+    }
+
+    fn recording(&self, id: Id) -> Result<Option<Recording>, Refusal> {
+        if id.is_vocabulary() {
+            return Ok(None);
+        }
+        let found = self.recordings(
+            "select * from recording where id >= ? order by id limit 1",
+            [id.0 as i64],
+        )?;
+        Ok(found.into_iter().next().map(|(recording, _)| recording))
+    }
+
+    fn last(&self) -> Result<Option<Recording>, Refusal> {
+        let found = self.recordings("select * from recording order by id desc limit 1", [])?;
+        Ok(found.into_iter().next().map(|(recording, _)| recording))
+    }
+
+    fn last_until(&self, at: i64) -> Result<Option<Recording>, Refusal> {
+        let found = self.recordings("select * from recording where at <= ? order by at desc limit 1", [at])?;
+        Ok(found.into_iter().next().map(|(recording, _)| recording))
+    }
+
+    fn handles(&self, text: &str) -> Result<Vec<Id>, Refusal> {
+        let mut find = self
+            .file
+            .prepare_cached("select datum from handle where text = ? order by datum")?;
+        let found = find
+            .query_map([text], |row| number(row, 0))?
+            .collect::<Result<_, _>>()?;
+        Ok(found)
+    }
+}
+
+impl Store for Sqlite {
+    fn marks(&self) -> Result<Vec<(Id, String)>, Refusal> {
+        let mut find = self
+            .file
+            .prepare_cached("select first, mark from mark order by first")?;
+        let found = find.query_map([], |row| Ok((number(row, 0)?, row.get(1)?)))?;
+        Ok(found.collect::<Result<_, _>>()?)
+    }
+
+    fn capture_all(&mut self, captures: &[Capture], now: i64) -> Vec<Result<Written, CaptureRefusal>> {
+        match self.capture_each(captures, now) {
+            Ok(results) => results,
+            // Nothing was kept, not even a capture that was fine by itself.
+            Err(refusal) => captures.iter().map(|_| Err(refusal.clone().into())).collect(),
+        }
+    }
+
+    fn changes(&self, after: Id, most: usize) -> Result<Vec<Change>, Refusal> {
+        self.is_point(after)?;
+        let most = i64::try_from(most).unwrap_or(i64::MAX);
+        let after = [after.0 as i64, most];
+        self.whole_changes(self.recordings("select * from recording where id > ? order by id limit ?", after)?)
+    }
+
+    fn changes_before(&self, before: Option<Id>, most: usize) -> Result<Vec<Change>, Refusal> {
+        before.map(|before| self.is_point(before)).transpose()?;
+        let most = i64::try_from(most).unwrap_or(i64::MAX);
+        let before = [before.map_or(i64::MAX, |before| before.0 as i64), most];
+        let found = self.recordings("select * from recording where id < ? order by id desc limit ?", before)?;
+        self.whole_changes(found)
+    }
+
+    fn erase(&mut self, request: &Request, now: i64) -> Result<Erased, EraseRefusal> {
+        let mut erased = self.change(|| {
+            let (erased, written) = plan_erasure(self, self.next()?, now, request)?;
+            self.empty(&erased.erased, ERASED)?;
+            written.iter().try_for_each(|written| self.write(written))?;
+            Ok::<_, EraseRefusal>(erased)
+        })?;
+        // The erasure is accepted. A failure to finish it now leaves it pending, and is not a refusal.
+        let _ = self.finish_erasing();
+        for id in erased.erased.iter().chain(&erased.already_erased) {
+            erased.pending |= self.erasure(*id)? == Some(Erasure::Pending);
+        }
+        Ok(erased)
+    }
+
+    fn erasure(&self, id: Id) -> Result<Option<Erasure>, Refusal> {
+        if !self.find(id)?.is_some_and(|datum| datum.is_erased()) {
+            return Ok(None);
+        }
+        let mut find = self.file.prepare_cached("select 1 from erasing where datum = ?")?;
+        Ok(Some(if find.exists([id.0 as i64])? {
+            Erasure::Pending
+        } else {
+            Erasure::Finished
+        }))
+    }
+
+    fn finish_erasing(&mut self) -> Result<bool, Refusal> {
+        let pending = "select exists (select 1 from erasing)";
+        if !self.file.query_row(pending, [], |row| row.get::<_, bool>(0))? {
+            return Ok(false);
+        }
+        // The log still holds the content until it is emptied, which another reader of the file can hold up.
+        let busy: i64 = self
+            .file
+            .query_row("pragma wal_checkpoint(truncate)", [], |row| row.get(0))?;
+        if busy == 0 {
+            self.file.execute("delete from erasing", [])?;
+        }
+        Ok(busy != 0)
+    }
+
+    fn check(&self) -> Result<Checked, Refusal> {
+        self.check_all()
+    }
+
+    fn drop_replaced(&mut self, instance: Option<Id>, by: Id, now: i64) -> Result<Dropped, DropRefusal> {
+        let dropped = self.change(|| {
+            let (dropped, written) = plan_drop(self, self.next()?, now, instance, by)?;
+            self.empty(&dropped.dropped, DROPPED)?;
+            written.iter().try_for_each(|written| self.write(written))?;
+            Ok::<_, DropRefusal>(dropped)
+        })?;
+        let _ = self.finish_erasing();
+        Ok(dropped)
+    }
+}

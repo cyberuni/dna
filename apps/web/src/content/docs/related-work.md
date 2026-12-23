@@ -27,17 +27,18 @@ No single earlier design matches DNA as a whole. Most of its parts have preceden
 
 Topic Maps treat an association as first-class and give each member a named role. That is the nearest standard to DNA's [events](/dna/concepts/events/) and to its roles per relation. The prior-art research lists it among the closest relatives.
 
-### Three choices with no direct precedent
+### Hypergraphs
 
-1. **Both ends of a relation, each in its own store, with either end enough and no coordinator.** Every system that came close ended up with a home end, a central party, or a fetch at read time.
-2. **Identity borrowed from the owning store, with a move recorded as an alias.** Most systems mint a stable ID of their own or resolve centrally.
-3. **A merge that keeps the duplicate and relates it.** Wikidata collapses a merged item into a redirect.
+A datum that joins any number of others, and can itself be joined, makes DNA a hypergraph in which links can point to links. HyperGraphDB and OpenCog's AtomSpace have the same shape, and TypeDB has named roles. DNA adds that nothing changes, that time and scope are part of asking, and that a correction is attached and never overwrites. The research on [HyperGraphDB](https://github.com/cyberuni/dna/blob/main/.research/hypergraphdb/conclusion.md), [AtomSpace](https://github.com/cyberuni/dna/blob/main/.research/atomspace/conclusion.md) and [TypeDB](https://github.com/cyberuni/dna/blob/main/.research/typedb/conclusion.md) says why DNA has a store of its own.
 
-The research also records the strongest evidence against the first choice. Two-ended relations without a coordinator were given up where they were tried at scale: Wikipedia moved its interlanguage links to Wikidata in 2013. That finding is one reason the rule is [under review](/dna/open-questions/#changes-under-review).
+### Two choices with no direct precedent
+
+1. **Identity borrowed from the owning store, with a move recorded as an alias.** Most systems mint a stable ID of their own or resolve centrally.
+2. **A merge that keeps the duplicate and connects it.** Wikidata collapses a merged item into a redirect.
 
 ## Immutable and bitemporal stores
 
-DNA's [values and change](/dna/concepts/values-and-change/) and [time](/dna/concepts/time/) follow stores that keep facts and never overwrite them. The [pure-store research](https://github.com/cyberuni/dna/blob/main/.research/dna-pure-store/conclusion.md) judges what that model buys and costs.
+DNA's [facts](/dna/concepts/facts-and-edits/) and [time](/dna/concepts/time/) follow stores that keep facts and never overwrite them. The [pure-store research](https://github.com/cyberuni/dna/blob/main/.research/dna-pure-store/conclusion.md) judges what that model buys and costs.
 
 - **Datomic** has run the model in production for a decade. A field edit is a new fact about one attribute, and the database can be read as of any time (F1).
 - **XTDB** is bitemporal. It stores transaction time and valid time, which are DNA's author time and world time. It keeps whole document versions, so a field edit writes a new document (F1, and E013 in the research's evidence).
@@ -45,7 +46,7 @@ DNA's [values and change](/dna/concepts/values-and-change/) and [time](/dna/conc
 - **Erasure.** Every store that tried has an erase step outside its timeline, such as Datomic's excision and XTDB's `ERASE` (F5).
 - **Keystrokes.** No product studied keeps every keystroke as a permanent fact. Figma, Notion and Google all coalesce (F4).
 
-Purity does not decide how concurrent edits merge, does not make derived views cheap, and cannot express erasure. DNA's [rule that a value freezes when something depends on it](/dna/concepts/values-and-change/#when-a-value-freezes) answers the keystroke case. It is DNA's own rule, and the research does not test it.
+Purity does not decide how concurrent edits merge, does not make derived views cheap, and cannot express erasure. DNA answers the keystroke case with a rule of its own: [typing is not capturing](/dna/concepts/facts-and-edits/#capturing).
 
 ## Neural networks and language models
 
@@ -63,15 +64,15 @@ Some measured failures of language models are things DNA's rules prevent by cons
 
 | Failure of a language model | DNA rule |
 | --- | --- |
-| It answers a relation in one direction and fails in the reverse direction. | A relation is recorded on both ends, so the reverse question is a lookup. |
+| It answers a relation in one direction and fails in the reverse direction. | A connection is a datum that is found from every end. |
 | An edited fact does not update the facts that depend on it. | A fact has one home, and dependent facts are views composed when read. |
 | It invents identifiers such as citations. | A store plus a native ID can be checked. |
-| It reconstructs where a fact came from as text. | Every datum is read from its owning store. |
+| It reconstructs where a fact came from as text. | A recording says who said it, and from where. |
 
 ### What language models add
 
 DNA has no inference. Three of its open problems are tasks that language models are measured to do well: detecting duplicates before a merge, assigning perceived types, and extracting relations from text.
 
-cynapse already combines the two. It is language-model agents communicating over a DNA network.
+cynapse is to combine the two: language-model agents communicating over a DNA network. Today it works on a store of its own.
 
 The evidence from combined systems is mixed, and none of it tests DNA's own choice. Every system studied uses a graph that a language model extracted and copied. DNA's graph is authored, borrows each store's IDs, and is read from the source. No study compares the two.

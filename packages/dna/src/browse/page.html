@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNA</title>
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="stylesheet" href="/page.css">
+<script type="module" src="/page.js"></script>
+</head>
+<body>
+<a class="skip" href="#main" id="skip">Go to the content</a>
+<header>
+  <a class="brand" id="home" href="#/changes"><img src="/icon.svg" alt="" width="24" height="24">DNA</a>
+  <nav aria-label="Pages">
+    <a id="to-changes" href="#/changes">Changes</a>
+    <a id="to-threads" href="#/threads">Threads</a>
+    <a id="to-inbox" href="#/inbox">Inbox</a>
+  </nav>
+  <!-- biome-ignore lint/a11y/useSemanticElements: every browser knows the role, and older ones do not know the element -->
+  <form id="find" role="search">
+    <label for="find-text" class="hidden">Find a datum by its identity or a handle</label>
+    <input id="find-text" type="search" placeholder="Identity or handle" autocomplete="off" spellcheck="false">
+    <button type="submit">Find</button>
+  </form>
+  <button id="theme" type="button"></button>
+</header>
+<p id="connection" role="alert" hidden></p>
+<section id="settings" aria-label="How to read" hidden></section>
+<p id="said" class="hidden" role="status" aria-live="polite"></p>
+<main id="main" tabindex="-1"><p class="quiet">Loading…</p></main>
+<noscript><p>The dashboard needs JavaScript.</p></noscript>
+</body>
+</html>

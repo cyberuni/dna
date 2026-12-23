@@ -1,0 +1,132 @@
+---
+title: Command line
+description: The commands of the dna program, by what you want to do, with the rules that hold for all of them.
+---
+
+Each command that sends a request answers with JSON, so programs can read it too. `dna help <command>` lists every option.
+
+## Commands
+
+| To | Command |
+| --- | --- |
+| Set up an instance | `dna set-up <name> --by <you>`. Only your datums count then. To count others, give `--voice <name>` for each one, yourself included |
+| List the instances and their voices | `dna instances` |
+| Capture several datums together | `dna capture`, with JSON as below |
+| Capture one text | `dna add` |
+| Edit a fact | `dna edit <fact> <value> --by <you> --meaning recorded-wrongly`, or `--meaning happened --starts <date>` |
+| Ask what holds for a thing | `dna state <thing>`, and `--field <field>` for one field |
+| Read a thread, or list the members of any set | `dna members <thread> --field text`. Add `--part last --most 20` for the newest |
+| Find what connects a datum | `dna connecting <datum>` |
+| Find a datum by its handle | `dna handle <handle>` |
+| List threads, or post in one | `dna threads`, `dna post <thread> <text> --by <you>` |
+| See what was recorded | `dna recent`, `dna changes --follow` |
+| See datums as they were captured | `dna get <identity>...` |
+| Erase content for good ([a message has two parts](#erase-a-message)) | `dna erase <identity>... --by <you>` |
+| Make a copy of the store | `dna copy <file> --by <you>`, as on [Copies](/dna/using/copies/) |
+| Check that the store is whole | `dna check`, as [below](#check-a-store) |
+| Drop replaced facts for good, in the fields that the schema names | `dna drop --by <you> --instance <instance>` |
+| Open the dashboard | `dna open` |
+| Show the store and the last thing recorded | `dna about` |
+| Give an agent the store | `dna mcp`, as on [Agents](/dna/using/agents/) |
+| Send any request, such as following steps | `dna do <json>` |
+
+## A capture
+
+```json
+{
+  "by": "7f3k9m2q/1002",
+  "datums": [
+    { "key": "ann" },
+    { "content": "Ann", "connects": { "subject": "#ann", "field": "name" } }
+  ]
+}
+```
+
+`by` is the identity of who says it. In `set-up` and `post`, `--by` also takes a name, which makes a new person. A `key` names a datum inside this capture, and `#ann` refers to it. In `connects`, each role has one identity or a list of them. Content is a text, a number, `true`, `false`, or nothing.
+
+All the datums of a capture are written, or none is.
+
+## Erase a message
+
+The words of a message are a fact attached to it. Name the field, and they go too, with every earlier version of them:
+
+```sh
+dna erase <message> --field text --by <you>
+```
+
+Erasing removes nothing else that is attached. The answer names it under `left`: each datum that is attached and can still be read, up to 100, such as a note about the message. An answer to the message is one more message, and may quote it, so look at that too.
+
+What someone else wrote about your message stays, unless you may erase it. It is named there as well.
+
+## Ask somebody
+
+A message can wait for one or more people or agents, each named by identity:
+
+```sh
+dna post <thread> "May I delete the old build?" --by <you> --awaits <person>
+```
+
+It stays in the [inbox](/dna/using/dashboard/#see-what-waits-for-you) of each of them until somebody answers it, or until that person says it is dealt with. DNA wakes nobody: an agent sees it when it asks.
+
+## Capture something only if it is not there yet
+
+Two agents that look first and capture then can both find nothing, and both capture. Give the question with the capture, and DNA does both as one step:
+
+```json
+{
+  "by": "7f3k9m2q/1002",
+  "unless": [{ "do": "state", "thing": "7f3k9m2q/1040", "field": "7f3k9m2q/1041", "asked": { "instance": "work" } }],
+  "datums": [{ "content": "unit 3", "connects": { "subject": "7f3k9m2q/1040", "field": "7f3k9m2q/1041" } }]
+}
+```
+
+When the question finds something, nothing is captured. The cause is `already-there`, and `found` names what is there. A question can ask for a handle (`"do": "handle"`), for what connects some datums (`"do": "connecting"`), or for what holds for a thing (`"do": "state"`). With several questions, all of them must find nothing. `dna post` takes one as `--unless <json>`. Each question names its instance under `asked`, also when `DNA_INSTANCE` is set.
+
+A claim that has an end is out of the way once it ends, because the question asks what holds now.
+
+## Ask for what is left
+
+`members` and `connecting` can leave out what something else is attached to:
+
+| To see | Add |
+| --- | --- |
+| What has no answer | `--without answers` |
+| What came after the last one you read | `--after <message>` |
+| What has no fact in some field, such as "dealt with" | `--without '{"role":"subject","connects":[{"role":"field","to":"<field>"}]}'` |
+| What others wrote | `--without '{"role":"recorded","connects":[{"role":"by","to":"<you>"}]}'` |
+
+Give `--without` more than once to leave out more. DNA leaves things out before it counts the parts, so `--most 20` gives 20 that are left.
+
+## Check a store
+
+`dna check` reads the whole store and says whether it is `whole`. If it is not, `problems` names what is wrong, up to 100 things. It repairs nothing, and others can go on using the store meanwhile. After damage, go back to a [copy](/dna/using/copies/).
+
+A check cannot find content that was changed into other content that can be read.
+
+## Settings of a question
+
+`state`, `members`, `connecting`, `handle` and `threads` take the four [settings](/dna/concepts/asking/#four-settings):
+
+| Option | Example |
+| --- | --- |
+| `--instance` | `--instance notebook` |
+| `--at` | `--at 2026-03-01`, or a point on a story's timeline |
+| `--recorded-by` | `--recorded-by 2026-12-01`, or a point from an earlier answer |
+| `--scope` | `--scope <story>`, with the identity of the story. Give it again for another story, or `--scope none` for the facts that belong to none |
+| `--voice` | `--voice every` |
+
+## Environment
+
+| Variable | What it sets |
+| --- | --- |
+| `DNA_STORE` | The file of the store. Without it, your own store in `$XDG_DATA_HOME/dna/store.dna`, which is `~/.local/share/dna/store.dna` unless you changed it |
+| `DNA_INSTANCE` | The instance, for each command that uses one. `dna drop` still asks for it by name |
+| `DNA_BY` | Who the agent is, for `dna mcp` only |
+
+## The service
+
+One small service has the store open, and the commands ask it. The first command starts it, and it stops by itself after an hour without a request. You do not need to manage it. While it runs, a file beside the store, ending in `.door`, tells the commands how to reach it.
+
+## When it refuses
+
+A refused request goes to standard error as JSON, with a `cause` that never changes and a `message` for people. Nothing was written, except when the cause is `result-not-known`: then the service stopped before it answered, so look before you send it again.

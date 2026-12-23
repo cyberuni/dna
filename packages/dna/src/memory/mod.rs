@@ -1,0 +1,236 @@
+//! A store in memory: the plainest thing that satisfies the ports. The SQLite store must agree with it.
+
+use crate::{
+    ask::{Network, Refusal},
+    capture::{prepare, Capture, CaptureRefusal, Written},
+    check::Checked,
+    datum::{vocabulary as v, Body, Content, Datum, Id, Recording, FIRST_MINTED},
+    follow::{Change, BEGINNING},
+    forget::{plan_drop, plan_erasure, DropRefusal, Dropped, EraseRefusal, Erased, Erasure, Request},
+    store::Store,
+};
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Debug)]
+pub struct Memory {
+    datums: BTreeMap<Id, Datum>,
+    recordings: BTreeMap<Id, Recording>,
+}
+
+impl Default for Memory {
+    fn default() -> Self {
+        let datum = |(id, name): &(Id, &str)| {
+            (
+                *id,
+                Datum {
+                    id: *id,
+                    body: Body::Held(Some((*name).into())),
+                    links: vec![],
+                },
+            )
+        };
+        Memory {
+            datums: v::ALL.iter().map(datum).collect(),
+            recordings: BTreeMap::new(),
+        }
+    }
+}
+
+impl Memory {
+    fn next(&self) -> Id {
+        self.recordings
+            .last_key_value()
+            .map_or(Id(FIRST_MINTED), |(last, _)| Id(last.0 + 1))
+    }
+
+    fn write(&mut self, written: &Written) {
+        self.datums
+            .extend(written.datums.iter().map(|datum| (datum.id, datum.clone())));
+        self.recordings.insert(written.recording.id, written.recording.clone());
+    }
+
+    fn empty(&mut self, ids: &[Id], left: Body) {
+        for id in ids {
+            if let Some(datum) = self.datums.get_mut(id) {
+                datum.body = left.clone();
+            }
+        }
+    }
+}
+
+impl Store for Memory {
+    fn marks(&self) -> Result<Vec<(Id, String)>, Refusal> {
+        Ok(vec![(Id(FIRST_MINTED), "memory".into())])
+    }
+
+    fn capture_all(&mut self, captures: &[Capture], now: i64) -> Vec<Result<Written, CaptureRefusal>> {
+        let mut results = vec![];
+        for capture in captures {
+            let written = prepare(self, self.next(), now, capture);
+            if let Ok(written) = &written {
+                self.write(written);
+            }
+            results.push(written);
+        }
+        results
+    }
+
+    fn changes(&self, after: Id, most: usize) -> Result<Vec<Change>, Refusal> {
+        if after != BEGINNING && !self.recordings.contains_key(&after) {
+            return Err(Refusal::NotHeld(after));
+        }
+        let mut before = after.max(Id(FIRST_MINTED - 1));
+        let mut changes = vec![];
+        for recording in self
+            .recordings
+            .values()
+            .filter(|recording| recording.id > after)
+            .take(most)
+        {
+            let datums = self
+                .datums
+                .range(Id(before.0 + 1)..recording.id)
+                .map(|(_, datum)| datum.clone())
+                .collect();
+            changes.push(Change::new(recording.clone(), datums));
+            before = recording.id;
+        }
+        Ok(changes)
+    }
+
+    fn changes_before(&self, before: Option<Id>, most: usize) -> Result<Vec<Change>, Refusal> {
+        let mut changes = self.changes(BEGINNING, usize::MAX)?;
+        if let Some(before) = before {
+            if before != BEGINNING && !self.recordings.contains_key(&before) {
+                return Err(Refusal::NotHeld(before));
+            }
+            changes.retain(|change| change.point() < before);
+        }
+        changes.reverse();
+        changes.truncate(most);
+        Ok(changes)
+    }
+
+    fn erase(&mut self, request: &Request, now: i64) -> Result<Erased, EraseRefusal> {
+        let (erased, written) = plan_erasure(self, self.next(), now, request)?;
+        self.empty(&erased.erased, Body::Erased);
+        written.iter().for_each(|written| self.write(written));
+        Ok(erased)
+    }
+
+    fn erasure(&self, id: Id) -> Result<Option<Erasure>, Refusal> {
+        Ok(self
+            .datums
+            .get(&id)
+            .filter(|datum| datum.is_erased())
+            .map(|_| Erasure::Finished))
+    }
+
+    fn finish_erasing(&mut self) -> Result<bool, Refusal> {
+        Ok(false)
+    }
+
+    fn check(&self) -> Result<Checked, Refusal> {
+        let mut checked = Checked {
+            datums: self.datums.range(Id(FIRST_MINTED)..).count() as u64 - self.recordings.len() as u64,
+            ..Checked::default()
+        };
+        for datum in self.datums.values() {
+            for to in datum.links.iter().flat_map(|link| [link.role, link.to]) {
+                if !self.datums.contains_key(&to) {
+                    checked.note("{} connects {}, which is not in the store", &[datum.id, to]);
+                }
+            }
+        }
+        Ok(checked)
+    }
+
+    fn drop_replaced(&mut self, instance: Option<Id>, by: Id, now: i64) -> Result<Dropped, DropRefusal> {
+        let (dropped, written) = plan_drop(self, self.next(), now, instance, by)?;
+        self.empty(&dropped.dropped, Body::Dropped);
+        written.iter().for_each(|written| self.write(written));
+        Ok(dropped)
+    }
+}
+
+impl Network for Memory {
+    fn find(&self, id: Id) -> Result<Option<Datum>, Refusal> {
+        Ok(self.datums.get(&id).cloned())
+    }
+
+    fn attached(&self, to: Id, role: Option<Id>) -> Result<Vec<(Id, Id)>, Refusal> {
+        let mut found = vec![];
+        for datum in self.datums.values() {
+            for link in datum
+                .links
+                .iter()
+                .filter(|link| link.to == to && role.is_none_or(|role| role == link.role))
+            {
+                found.push((link.role, datum.id));
+            }
+        }
+        found.sort_by_key(|(role, id)| (*id, *role));
+        found.dedup();
+        Ok(found)
+    }
+
+    /// A recording comes right after the datums it records.
+    fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal> {
+        let mut newest: BTreeMap<Id, Id> = BTreeMap::new();
+        for datum in self.datums.values().filter(|datum| datum.one(v::MEMBER).is_some()) {
+            newest.extend(datum.all(v::SET).map(|set| (set, datum.id)));
+        }
+        let said = |id: Id| {
+            self.datums
+                .values()
+                .any(|fact| fact.connects(Some(v::SUBJECT), id) && fact.connects(Some(v::FIELD), v::TEXT))
+        };
+        let saying: BTreeSet<Id> = self
+            .datums
+            .values()
+            .filter(|datum| datum.all(v::MEMBER).any(said))
+            .flat_map(|datum| datum.all(v::SET))
+            .collect();
+        newest.retain(|set, _| saying.contains(set));
+        let mut newest: Vec<(Id, Id)> = newest.into_iter().map(|(set, membership)| (membership, set)).collect();
+        newest.sort_unstable();
+        newest.reverse();
+        let newest = newest.into_iter().filter(|one| after.is_none_or(|after| *one < after));
+        Ok(newest.take(most).collect())
+    }
+
+    fn recording(&self, id: Id) -> Result<Option<Recording>, Refusal> {
+        if id.is_vocabulary() {
+            return Ok(None);
+        }
+        Ok(self
+            .recordings
+            .range(id..)
+            .next()
+            .map(|(_, recording)| recording.clone()))
+    }
+
+    fn last(&self) -> Result<Option<Recording>, Refusal> {
+        Ok(self.recordings.last_key_value().map(|(_, recording)| recording.clone()))
+    }
+
+    fn last_until(&self, at: i64) -> Result<Option<Recording>, Refusal> {
+        Ok(self
+            .recordings
+            .values()
+            .rev()
+            .find(|recording| recording.at <= at)
+            .cloned())
+    }
+
+    fn handles(&self, text: &str) -> Result<Vec<Id>, Refusal> {
+        let says = |datum: &&Datum| matches!(datum.content(), Some(Content::Text(said)) if said == text);
+        let mut found = vec![];
+        for datum in self.datums.values().filter(says) {
+            if !self.attached(datum.id, Some(v::ALIAS))?.is_empty() {
+                found.push(datum.id);
+            }
+        }
+        Ok(found)
+    }
+}

@@ -1,0 +1,91 @@
+---
+title: Speed and limits
+description: How fast a DNA store answers with 10 million datums, how it was measured, and what is known to be slow.
+---
+
+import BarChart from '../../../components/BarChart.astro'
+import LineChart from '../../../components/LineChart.astro'
+import RangeChart from '../../../components/RangeChart.astro'
+import { flushes, goal, questions, requests, sizes, sizeNames, sizePlaces, speedBySize } from '../../../lib/performance'
+
+Point at a mark, or move to it with the Tab key, to read its numbers. Each graph also has them as a table.
+
+## What a program waits for
+
+Each time is for one request through the [TypeScript client](/dna/using/programs/) and the service, on a store of 10 million datums (654 MB). 300 requests of each kind were asked, one after another.
+
+<RangeChart
+	title="Common requests take about 2 ms or less"
+	subtitle="Milliseconds for one request. Each line of the grid is ten times the one before."
+	unit="ms"
+	rows={requests}
+	goal={goal}
+/>
+
+A [copy](/dna/using/copies/) of the whole store took 1 to 2 seconds. Meanwhile, no request waited longer than 112 ms, with a capture and a question sent every 100 ms.
+
+## As a store grows
+
+A store of 30 million datums answers these questions almost as fast as one of 2 million, because each question reads only what it needs. The largest file was 2.1 GB, and all of them fit in memory. Very popular things are different: see the [known limits](#known-limits).
+
+<LineChart
+	title="16 times more datums, and at most 1.7 times slower"
+	subtitle="Milliseconds for half of the questions, asked inside the store, without the service"
+	across="Datums in the store"
+	places={sizePlaces}
+	names={sizeNames}
+	unit="ms"
+	series={speedBySize}
+/>
+
+## Larger questions
+
+These were measured inside the store, without the service, after the file was read into memory. The store held 10 million datums.
+
+<RangeChart
+	title="Of these, only walks through very popular things miss the goal"
+	subtitle="Milliseconds for one question. Each line of the grid is ten times the one before."
+	unit="ms"
+	rows={questions}
+	goal={goal}
+/>
+
+## Writing
+
+Every capture is on the disk before DNA confirms it. Captures that arrive together share one write to the disk, so a busy store confirms more of them.
+
+<BarChart
+	title="Captures that arrive together are confirmed faster"
+	subtitle="Captures confirmed in a second, on a store of 10 million datums, with nothing else to wait for"
+	of="Written together"
+	unit="captures a second"
+	bars={flushes}
+/>
+
+- One import wrote about 180,000 datums a second, 10 million in 55 seconds. Import in large captures: small ones slow down as the store grows.
+- 32 processes, as agents run, captured 300 times a second between them for a minute, on the same store. All 18,000 captures were confirmed in time: half within 3.4 ms, 99 of 100 within 9 ms, and the slowest in 81 ms.
+
+## Known limits
+
+- **Things with very many facts are slow.** The state of one thing with 100,000 facts takes about 7 seconds. Ask for one field instead.
+- **Going through very popular things is slow,** because everything they connect is looked at. The more a store holds, the more connects them: in a store of 30 million datums, the state of the most popular thing took 0.9 seconds, and more than 15 seconds while the file was not yet in memory.
+- **Asking for what is left is slow when almost everything is left out.** DNA looks at each member until it has enough. What is unread at the end of a set of 1 million takes 3 ms, because the question begins `after` the last one read. The same set with every member left out took 26 seconds. Use `after` where you can.
+- **The first questions after a start read from the disk,** and can take 50 ms to half a second. The service reads the file ahead when it starts, which takes less than a second at this size.
+- **A store larger than memory has not been measured.** The largest one measured held 30 million datums, in 2.1 GB.
+- **A store is more than one file.** The newest captures may be in the file ending in `-wal` beside the store. To copy a store, use [`dna copy`](/dna/using/copies/). To move one, close what uses it, wait for the service to stop (it does so after an hour without use), then take every file whose name starts with the name of the store. If the `-wal` file is lost, what it held is lost, and DNA does not notice.
+- **Linux only, so far.** DNA has not been tried on macOS or Windows.
+- **Not on a shared drive.** DNA refuses a store on a network drive, and from WSL on a Windows drive such as `/mnt/c`, because programs on both sides could damage it.
+- **How much at once.** A request holds at most 64 MiB. Without `most`, `changes` and `steps` give 1,000, and `recent`, `threads` and each part give 100. The answer says when there is more, except `changes`: ask again from its `point` until nothing comes.
+- **One machine.** A store cannot be shared between machines yet.
+
+## Measure it yourself
+
+The machine was a Ryzen 9 5900XT with 32 GB of memory, under WSL2, with other work running, on 2026-12-22. The data is made up, and the same each time.
+
+```sh
+cd packages/dna
+cargo bench --bench scale -- load /path/to/empty-folder 10000000
+cargo bench --bench scale -- ask /path/to/empty-folder
+cargo bench --bench scale -- capture /path/to/empty-folder 32
+cargo bench --bench scale -- burst /path/to/empty-folder
+```

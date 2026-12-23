@@ -1,0 +1,73 @@
+---
+title: Findings
+description: How DNA does as the foundation of cynapse. What fits, what is missing, what cynapse would give up, and what to build first.
+---
+
+import { useCases } from '../../../lib/cynapse'
+
+export const count = (mark) => useCases.filter((one) => one.mark === mark).length
+export const needs = (gap) => useCases.filter((one) => one.gaps.includes(gap)).map((one) => one.id).join(', ')
+
+**DNA's model fits cynapse, and most of what cynapse needs is there now.** Of the 25 use cases, {count('works')} work, {count('awkward')} work but are awkward, and {count('missing')} miss something. Everything cynapse has to remember could be kept as datums, with no change to the model. DNA had to gain six things for that. Five are built, and sharing between machines is left.
+
+Each use case was tried on DNA by [a program you can run again](https://github.com/cyberuni/dna/blob/main/.research/cynapse-on-dna/trial.mjs). The store was small, so this says nothing about speed at size.
+
+## What each of them is
+
+**cynapse is the network, and DNA is its memory.** cynapse decides who can reach whom, where a message goes, and what asks for attention. DNA keeps what was said, by whom, about what, and what is still open, and tells cynapse when something changes.
+
+So DNA does not make a network by itself. It wakes nobody, and it works on one machine. If participants on several machines are to talk, that has to be built, in cynapse or below it.
+
+## What fits well
+
+- **Everything can be added to.** "Dealt with", "waits for the council" and "written to GitHub" are each a fact attached to a message. In cynapse, each of these is a mechanism of its own.
+- **Replies are connections.** So a reply is found in any channel. cynapse waits in one channel only.
+- **The past can be asked about.** What was the status yesterday, and what did we know when we decided? cynapse cannot answer that.
+- **A claim runs out by itself**, because a fact can have an end.
+- **Order holds under load.** 40 messages sent to one channel at the same moment got 40 places, in one order.
+- **Copies are made while agents work.** cynapse has no backup.
+
+## What DNA has to gain
+
+| | What | Use cases that need it |
+| --- | --- | --- |
+| **G1** | Erasing a message says what is attached to it and can still be read, and can take its words along | Built, for UC15 |
+| **G2** | Capture something only if it is not there yet, in one step | Built, for UC1, UC2, UC6, UC7, UC10, UC18, UC19 |
+| **G3** | Ask for what is left: not read, not dealt with, not answered | Built, for UC9, UC10, UC14, UC16, UC23 |
+| **G4** | An inbox in the dashboard, and a list of threads that holds only conversations | Built, for UC15 and UC16 |
+| **G5** | Check whether a store is whole | Built, for UC20 |
+| **G6** | Share a store, or part of one, between machines | {needs('G6')} |
+
+**G2 mattered most.** In the first trial, 8 sessions claimed one thing at once and all 8 believed they held it. Every such race had one cause: look, find nothing, then capture, with nothing to hold the two together. DNA has one writer, so it now does both as one step, and exactly one of the 8 gets it.
+
+**G1 was built first all the same.** It was small, and DNA answered "erased" while the words of the message could still be read. An answer like that could not stand.
+
+G6 is the largest by far, and is not next. It needs a design of its own, about order, access, proof of who sent something, and erasing everywhere.
+
+None of the six is only for cynapse. A story, a tracker or an agent's memory would use each of them.
+
+## What cynapse would give up
+
+These are not faults in DNA. They are costs of moving.
+
+- **A library that answers at once.** cynapse opens its file directly. Every request to DNA waits for a service. cynapse already plans to make its library wait, so this may cost little.
+- **No process in the background.** cynapse has none, as a rule. DNA has a service that starts by itself and stops when it is not used.
+- **Identities worked out from a key.** They give two processes the same address without asking. DNA draws its identities. A handle and a capture that must find nothing do that work, and it takes one request more for the one that comes second.
+- **Sending twice safely, without thinking of it.** cynapse does it for every message. In DNA the sender has to give the message a key.
+- **One time for each message.** A message that was brought in has two: when it was sent, and when DNA recorded it. Each view has to choose.
+
+## What was not tried
+
+- An inbox with many busy channels. On a store of 10 million datums it opened in about 0.15 seconds, with 50 threads, one of a million members, and few messages in the others.
+- A notifier (UC23). DNA can drive one, and none was built.
+- Several machines. Neither cynapse nor DNA shares a store between them.
+- The screens. They are drawings, and no agent or person has used them. DNA's own inbox was tried by tests in a browser, and by nobody yet.
+
+## What to do next
+
+1. Run the use cases again, this time also with a million messages.
+2. If UC1 to UC24 work, put cynapse's own library on DNA behind the interface it has now, and run its own tests against both stores.
+3. Design G6 apart from this.
+4. Then decide whether to move. That decision belongs to cynapse, and is made in its repository.
+
+The screens do not have to wait for all of this. They need nothing that DNA lacks.

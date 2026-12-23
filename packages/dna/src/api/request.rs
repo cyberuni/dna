@@ -1,0 +1,333 @@
+//! The requests, as they are written in JSON.
+
+use serde::Deserialize;
+use serde_json::Value;
+use std::{collections::BTreeMap, num::NonZeroUsize};
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(tag = "do", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum Request {
+    /// What this store is.
+    About {},
+    /// Whether the store is whole.
+    Check {},
+    Instances {},
+    SetUp(SetUp),
+    Capture(NewCapture),
+    Post(NewPost),
+    Edit(AskedEdit),
+    /// Datums as they were captured.
+    Get {
+        ids: Vec<String>,
+        /// The instance to read names in.
+        instance: Option<String>,
+    },
+    /// What holds for a thing.
+    State {
+        thing: String,
+        field: Option<String>,
+        #[serde(default)]
+        asked: Asked,
+    },
+    Members {
+        set: String,
+        /// Fields to give the state of, for each member.
+        #[serde(default)]
+        fields: Vec<String>,
+        /// What leaves a member out.
+        #[serde(default)]
+        without: Vec<AskedWithout>,
+        /// Begin after this member.
+        after: Option<String>,
+        part: Option<AskedPart>,
+        #[serde(default)]
+        asked: Asked,
+    },
+    /// The points of the timeline that a scope has of its own, in order.
+    Timeline {
+        scope: String,
+        #[serde(default)]
+        asked: Asked,
+    },
+    /// The threads, the one that gained a member last first.
+    Threads {
+        most: Option<NonZeroUsize>,
+        #[serde(default)]
+        asked: Asked,
+    },
+    Handle {
+        handle: String,
+        #[serde(default)]
+        asked: Asked,
+    },
+    Connecting {
+        connects: Vec<Connects>,
+        #[serde(default)]
+        corrected_too: bool,
+        /// What leaves a match out.
+        #[serde(default)]
+        without: Vec<AskedWithout>,
+        /// Only what was recorded after this datum.
+        after: Option<String>,
+        part: Option<AskedPart>,
+        #[serde(default)]
+        asked: Asked,
+    },
+    Steps {
+        from: String,
+        ways: Vec<AskedWay>,
+        steps: Option<NonZeroUsize>,
+        most: Option<NonZeroUsize>,
+        #[serde(default)]
+        asked: Asked,
+    },
+    /// The newest changes first, or those before a point.
+    Recent {
+        before: Option<String>,
+        most: Option<NonZeroUsize>,
+        /// At most this many datums of each change. `count` tells how many it has.
+        within: Option<usize>,
+        instance: Option<String>,
+    },
+    Changes {
+        after: Option<String>,
+        most: Option<NonZeroUsize>,
+        /// At most this many datums of each change. `count` tells how many it has.
+        within: Option<usize>,
+        instance: Option<String>,
+    },
+    Erase(AskedErase),
+    Copy(AskedCopy),
+    Drop(AskedDrop),
+}
+
+impl Request {
+    pub fn changes_the_store(&self) -> bool {
+        use Request::{Capture, Copy, Drop, Edit, Erase, Post, SetUp};
+        matches!(
+            self,
+            SetUp(_) | Capture(_) | Post(_) | Edit(_) | Erase(_) | Drop(_) | Copy(_)
+        )
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(untagged)]
+pub enum OneOrMany {
+    One(String),
+    Many(Vec<String>),
+}
+
+/// Which part of a long list to give. Without it, the whole list is given.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedPart {
+    /// `"first"`, `"last"`, or the `next` of the part before.
+    pub from: Option<String>,
+    pub most: Option<NonZeroUsize>,
+}
+
+/// The instance in use, and the settings of a question. What is left out has its default.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Asked {
+    /// The name or the identity of an instance.
+    pub instance: Option<String>,
+    /// A time, or the identity of a recording.
+    pub recorded_by: Option<String>,
+    /// A date, or the identity of a point on a timeline.
+    pub at: Option<String>,
+    /// `null` in the list stands for the facts that belong to no scope.
+    pub scopes: Option<Vec<Option<String>>>,
+    /// `"every"`, or the identities of the voices to count.
+    pub voices: Option<OneOrMany>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SetUp {
+    pub name: String,
+    pub by: Option<String>,
+    #[serde(default)]
+    pub voices: Vec<String>,
+    /// Field to reading rule.
+    #[serde(default)]
+    pub reads: BTreeMap<String, String>,
+    /// Field to what an ordinary edit of it means.
+    #[serde(default)]
+    pub edits: BTreeMap<String, String>,
+    #[serde(default)]
+    pub may_drop: Vec<String>,
+    #[serde(default)]
+    pub may_erase: Vec<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewCapture {
+    #[serde(default)]
+    pub datums: Vec<AskedDatum>,
+    pub by: Option<String>,
+    pub from: Option<String>,
+    pub why: Option<String>,
+    #[serde(default)]
+    pub unless: Vec<AskedUnless>,
+}
+
+/// A question that must find nothing, or nothing is captured. It is written as the request that asks it.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(tag = "do", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum AskedUnless {
+    Handle {
+        handle: String,
+        #[serde(default)]
+        asked: Asked,
+    },
+    Connecting {
+        connects: Vec<Connects>,
+        #[serde(default)]
+        without: Vec<AskedWithout>,
+        after: Option<String>,
+        #[serde(default)]
+        asked: Asked,
+    },
+    State {
+        thing: String,
+        field: Option<String>,
+        #[serde(default)]
+        asked: Asked,
+    },
+}
+
+/// A message at the end of a thread.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewPost {
+    pub thread: String,
+    pub text: String,
+    /// Agents are to act on it.
+    #[serde(default)]
+    pub direction: bool,
+    /// The message it answers.
+    pub answers: Option<String>,
+    /// The people it waits for, each an author the store holds.
+    #[serde(default)]
+    pub awaits: Vec<String>,
+    pub claimed_in: Option<String>,
+    /// An identity, or the name of a new person.
+    pub by: Option<String>,
+    pub from: Option<String>,
+    pub why: Option<String>,
+    #[serde(default)]
+    pub unless: Vec<AskedUnless>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedDatum {
+    /// A name for this datum inside the capture. Others refer to it as `#key`.
+    pub key: Option<String>,
+    #[serde(default)]
+    pub content: Value,
+    /// Role to one datum or several, in the order they are written.
+    #[serde(default, deserialize_with = "in_order")]
+    pub connects: Vec<(String, OneOrMany)>,
+}
+
+fn in_order<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<(String, OneOrMany)>, D::Error> {
+    let connects = serde_json::Map::<String, Value>::deserialize(from)?;
+    let one = |(role, to)| Ok((role, OneOrMany::deserialize(to).map_err(serde::de::Error::custom)?));
+    connects.into_iter().map(one).collect()
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedEdit {
+    pub fact: String,
+    pub content: Option<Value>,
+    pub value: Option<String>,
+    /// `"happened"` or `"recorded wrongly"`.
+    pub meaning: Option<String>,
+    /// A date, or the identity of a point on a timeline.
+    pub starts: Option<String>,
+    pub instance: Option<String>,
+    pub by: Option<String>,
+    pub from: Option<String>,
+    pub why: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Connects {
+    pub role: Option<String>,
+    pub to: String,
+}
+
+/// Leaves out what some datum connects in `role`, when that datum also connects all of `connects`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedWithout {
+    pub role: String,
+    #[serde(default)]
+    pub connects: Vec<Connects>,
+    /// Look at what the member or match connects in this role, in place of itself.
+    pub step: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(try_from = "WrittenWay")]
+pub enum AskedWay {
+    Role(String),
+    Field(String),
+    Pair(String, String),
+}
+
+/// A way as it is written, so that a part that is not known is named.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WrittenWay {
+    role: Option<String>,
+    field: Option<String>,
+    pair: Option<(String, String)>,
+}
+
+impl TryFrom<WrittenWay> for AskedWay {
+    type Error = &'static str;
+
+    fn try_from(way: WrittenWay) -> Result<Self, Self::Error> {
+        match (way.role, way.field, way.pair) {
+            (Some(role), None, None) => Ok(AskedWay::Role(role)),
+            (None, Some(field), None) => Ok(AskedWay::Field(field)),
+            (None, None, Some((one, other))) => Ok(AskedWay::Pair(one, other)),
+            _ => Err("each of `ways` has one of `role`, `field` and `pair`"),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedErase {
+    pub datums: Vec<String>,
+    /// Facts about the datums in these fields go too, such as `text` for the words of a message.
+    #[serde(default)]
+    pub fields: Vec<String>,
+    pub by: Option<String>,
+    pub why: Option<String>,
+    pub instance: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedDrop {
+    pub instance: Option<String>,
+    pub by: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedCopy {
+    /// The full path of the file to make.
+    pub place: String,
+    pub by: Option<String>,
+    pub why: Option<String>,
+}

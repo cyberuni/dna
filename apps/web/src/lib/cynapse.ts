@@ -514,16 +514,16 @@ export const useCases: UseCase[] = [
 			lanes: ['Council', 'cynapse', 'DNA'],
 			steps: [
 				say('Council', 'cynapse', 'erase message 14'),
-				say('cynapse', 'DNA', 'erase message 14, with its words', 'G1'),
+				say('cynapse', 'DNA', 'erase message 14, with its words'),
 				say('DNA', 'DNA', 'overwrites the words in its files, and records who asked'),
 				reply('DNA', 'cynapse', 'gone. The copy of Monday still holds it'),
 				reply('cynapse', 'Council', 'gone here. Erase it in the copy too'),
 			],
 		},
-		mark: 'missing',
+		mark: 'awkward',
 		finding:
-			'The words of a message are a fact of their own. Erasing the message says "erased" and leaves the words readable, unless both are named. The list of threads also shows any other ordered set, such as the chapters of a book.',
-		gaps: ['G1', 'G4'],
+			'One request erases a message with its words, in every version, and the answer names what is still attached and can be read. The list of threads also shows any other ordered set, such as the chapters of a book.',
+		gaps: ['G4'],
 	},
 	{
 		id: 'UC16',

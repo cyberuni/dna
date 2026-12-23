@@ -214,9 +214,10 @@ try {
 		await ask({ do: 'capture', by: worker, datums: [{ connects: { withdraws: membership } }] })
 		const after = (await messages(work)).length
 		const threads = (await ask({ do: 'threads', most: 100, asked })).answers[0].threads.length
-		await ask({ do: 'erase', datums: [wrong], by: me })
+		const { left } = await ask({ do: 'erase', datums: [wrong], by: me })
+		await ask({ do: 'erase', datums: [wrong], fields: ['text'], by: me })
 		const { datums } = await ask({ do: 'get', ids: [wrong] })
-		const text = (await ask({ do: 'state', thing: wrong, field: 'text', asked })).state[0]?.facts?.[0]?.content
+		const text = (await ask({ do: 'state', thing: wrong, field: 'text', asked })).state[0]?.facts?.[0]?.gone
 		const line = await make('a timeline')
 		await ask({
 			do: 'capture',
@@ -227,7 +228,7 @@ try {
 			],
 		})
 		const now = (await ask({ do: 'threads', most: 100, asked })).answers[0].threads.length
-		return `withdrawn from the thread (${before} to ${after}). Erasing the message (${datums[0].gone}) leaves its text: ${JSON.stringify(text)}. A timeline counts as a thread (${threads} to ${now})`
+		return `withdrawn from the thread (${before} to ${after}). Erasing the message alone (${datums[0].gone}) says that its ${left[0]?.field} is left. With the field, the text is ${text}. A timeline counts as a thread (${threads} to ${now})`
 	})
 
 	await goal('Human: triage my own inbox', async () => 'the dashboard has no view of what is unread or not handled')

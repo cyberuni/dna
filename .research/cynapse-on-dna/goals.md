@@ -3,8 +3,9 @@
 Tried on 2026-12-22 with DNA at [7ea2278](https://github.com/cyberuni/dna/commit/7ea2278), through the TypeScript client. The first 20 goals are the rows of the use-case table in
 cynapse's specification at `dab3666`. Run it again with `node .research/cynapse-on-dna/trial.mjs` after `cargo build` in `packages/dna`.
 
-**13 work, 7 work but are awkward, and 5 miss something.** The last five rows were added the same day, after the owner said that cynapse is
-a network where agents and people communicate. Of the first 20, 10 work, 6 are awkward and 4 miss something. The store was small, so this says nothing about speed.
+**13 work, 8 work but are awkward, and 4 miss something.** The last five rows were added the same day, after the owner said that cynapse is
+a network where agents and people communicate. Of the first 20, 10 worked, 6 were awkward and 4 missed something at first. G1 was built the same day,
+and made one of the 4 awkward. The store was small, so this says nothing about speed.
 
 The same goals are described as use cases, with diagrams and proposed screens, on the site under "cynapse on DNA".
 
@@ -26,7 +27,7 @@ The same goals are described as use cases, with diagrams and proposed screens, o
 | Agent | Record a decision | works | `post` takes no type, so the type is a second capture |
 | Agent | Branch a discussion | works | |
 | Agent | Hold a question open past my own process | awkward | It lasts. Finding which are still open takes one more request for each (G3) |
-| Human | Browse and clean up | **missing** | Taking a message out of a thread works. Erasing a message leaves its words readable (G1). A timeline is listed as a thread (G4) |
+| Human | Browse and clean up | awkward | Taking a message out of a thread works. Erasing takes the words along when asked, and says what is left (G1, built). A timeline is listed as a thread (G4) |
 | Human | Triage my own inbox | **missing** | The dashboard does not show what is unread or not dealt with (G4) |
 | Observer | Watch without disturbing | works | Reading marks nothing |
 | Consumer | Its own types | works | Any datum can be a type. Nothing checks a payload, and cynapse does not either (its M6) |
@@ -40,7 +41,8 @@ The same goals are described as use cases, with diagrams and proposed screens, o
 
 ## What is missing
 
-**G1. Erasing a message leaves its words.** A message is a datum, and its text is a fact attached to it. `erase` with the identity that `post`
+**G1. Erasing a message leaves its words. Built on 2026-12-22:** `erase` takes `fields`, and its answer names what is `left` (D85). What was
+found: A message is a datum, and its text is a fact attached to it. `erase` with the identity that `post`
 gave answers "erased", and the text stays. Erasing removes nothing attached, by the owner's decision (R404), and that can stay. But the
 answer has to say what is attached and still holds content, and one request has to be able to name a message with its words.
 

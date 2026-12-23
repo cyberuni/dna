@@ -8,7 +8,7 @@ import { useCases } from '../../../lib/cynapse'
 export const count = (mark) => useCases.filter((one) => one.mark === mark).length
 export const needs = (gap) => useCases.filter((one) => one.gaps.includes(gap)).map((one) => one.id).join(', ')
 
-**DNA's model fits cynapse. DNA itself is not ready to carry it yet.** Of the 25 use cases, {count('works')} work, {count('awkward')} work but are awkward, and {count('missing')} miss something. Everything cynapse has to remember could be kept as datums, with no change to the model. What is missing is six things that DNA cannot do yet.
+**DNA's model fits cynapse. DNA itself is not ready to carry it yet.** Of the 25 use cases, {count('works')} work, {count('awkward')} work but are awkward, and {count('missing')} miss something. Everything cynapse has to remember could be kept as datums, with no change to the model. DNA had to gain six things for that. The first is built, and five are left.
 
 Each use case was tried on DNA by [a program you can run again](https://github.com/cyberuni/dna/blob/main/.research/cynapse-on-dna/trial.mjs). The store was small, so this says nothing about speed at size.
 
@@ -31,7 +31,7 @@ So DNA does not make a network by itself. It wakes nobody, and it works on one m
 
 | | What | Use cases that need it |
 | --- | --- | --- |
-| **G1** | Erasing a message says what is attached to it and can still be read, and can take its words along | {needs('G1')} |
+| **G1** | Erasing a message says what is attached to it and can still be read, and can take its words along | Built, for UC15 |
 | **G2** | Capture something only if it is not there yet, in one step | {needs('G2')} |
 | **G3** | Ask for what is left: not read, not dealt with, not answered | {needs('G3')} |
 | **G4** | An inbox in the dashboard, and a list of threads that holds only conversations | {needs('G4')} |
@@ -40,7 +40,7 @@ So DNA does not make a network by itself. It wakes nobody, and it works on one m
 
 **G2 matters most.** In the trial, 8 sessions claimed one thing at once and all 8 believed they held it. Every such race has one cause: look, find nothing, then capture, with nothing to hold the two together. DNA has one writer, so it can do both as one step.
 
-**G1 comes first all the same.** It is small, and today DNA answers "erased" while the words of the message can still be read. An answer like that must not stand.
+**G1 was built first all the same.** It was small, and DNA answered "erased" while the words of the message could still be read. An answer like that could not stand.
 
 G6 is the largest by far, and is not next. It needs a design of its own, about order, access, proof of who sent something, and erasing everywhere.
 
@@ -65,7 +65,7 @@ These are not faults in DNA. They are costs of moving.
 
 ## What to do next
 
-1. Build G1 to G5 in DNA, in that order, each with its specification first.
+1. Build G2 to G5 in DNA, in that order, each with its specification first.
 2. Run the use cases again, this time also with a million messages.
 3. If UC1 to UC24 work, put cynapse's own library on DNA behind the interface it has now, and run its own tests against both stores.
 4. Design G6 apart from this.

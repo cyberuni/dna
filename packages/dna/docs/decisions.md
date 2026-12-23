@@ -551,6 +551,10 @@ owner asked to bring the repository up to the standard of the others. The result
 `pnpm check`, on Linux only, as before. Alternative: keep a workflow of its own. Rejected because each repository would then
 drift. A check that the shared workflow cannot run would change this.
 
+**D100. The documentation site is published.** Owner, on 2026-12-22, who answered yes when asked whether it should go live now that the
+repository is public. This ends D46. Agent: it goes to GitHub Pages whenever it changes on `main`. Alternative: publish only
+by hand. Rejected because the site would then fall behind. What would change it: the repository becomes private again.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

@@ -623,6 +623,11 @@ test('what is not read is counted and can be marked, and looking marks nothing (
 	}
 	dna.ask({ do: 'post', thread, text: 'the last of many', by: bot })
 	await page.until(has('100 or more not read'), 5000)
+	// A mark goes as far as the page has shown, so the page is opened again to show the last post too.
+	await visit(`/thread/${thread}`)
+	await page.until(has('the last of many'))
+	await visit('/inbox')
+	await page.until(has('100 or more not read'))
 	await press(page, 'Release plan', 'Mark as read')
 	await page.until(has('Nothing waits for you'))
 	assert.deepEqual(page.errors, [])

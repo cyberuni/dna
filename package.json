@@ -4,9 +4,9 @@
 	"type": "module",
 	"scripts": {
 		"web": "pnpm --filter @cyberuni/web",
-		"lint": "biome check",
-		"lint:fix": "biome check --write",
-		"check": "pnpm lint && pnpm --filter @cyberuni/dna check && pnpm web test && pnpm web typecheck && pnpm web build"
+		"lint": "biome check && pnpm --filter @cyberuni/dna lint",
+		"lint:fix": "biome check --write && pnpm --filter @cyberuni/dna lint:fix",
+		"check": "biome check && pnpm --filter @cyberuni/dna check && pnpm web test && pnpm web typecheck && pnpm web build"
 	},
 	"packageManager": "pnpm@12.30.1+sha512.d097715d3b7b03933428fe0674dbcebd8feba73d08a05d9e0280138846b4aefecf56d8bf809fca0cd7e7362f28e16cb5fdd5fcd9effd5b44269da9895d4ac7a9",
 	"engines": {

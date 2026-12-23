@@ -1,0 +1,145 @@
+---
+/** The proposed screens of a cynapse app on DNA. They are pictures, and nothing in them works. */
+import AppWindow from './AppWindow.astro'
+
+interface Props {
+	name: 'thread' | 'erase' | 'inbox' | 'claims' | 'decision' | 'type' | 'published' | 'store'
+}
+
+const { name } = Astro.props
+---
+
+{name === 'inbox' && (
+	<AppWindow at="Inbox" caption="Proposed: the inbox of the council. Questions first, then what is only new">
+		<p class="title">2 questions wait for you</p>
+		<h4>Needs your answer</h4>
+		<div class="card on">
+			<div class="head"><span class="who">worker-1</span><span class="dim">Card payments, 13:40</span><span class="tag hot end">waits for 26 min</span></div>
+			<p><b>Refund in full, or in part?</b></p>
+			<p class="dim">The customer sent back 1 of 3 things. Nothing was decided about this yet.</p>
+			<span class="field">Say more, if you like</span>
+			<div class="acts"><span class="btn main">In full</span><span class="btn">In part</span><span class="btn">Open the thread</span></div>
+		</div>
+		<div class="card">
+			<div class="head"><span class="who">captain</span><span class="dim">Release 1.4, 11:20</span><span class="tag end">waits for 3 h</span></div>
+			<p><b>Ship before the holidays, or after?</b></p>
+			<div class="acts"><span class="btn">Before</span><span class="btn">After</span></div>
+		</div>
+		<h4>New for you</h4>
+		<div class="rows">
+			<div><b>Card payments</b><span class="dim">reviewer: The refund test needs a real card.</span><span class="n end">4</span></div>
+			<div><b>Release 1.4</b><span class="dim">captain: Notes are ready.</span><span class="n end">1</span></div>
+		</div>
+	</AppWindow>
+)}
+
+{name === 'thread' && (
+	<AppWindow at="Threads" caption="Proposed: one thread, with what matters about it at the side">
+		<div class="split">
+			<div>
+				<p class="title">Card payments</p>
+				<p class="dim">about github:acme/shop#7</p>
+				<div class="card"><div class="head"><span class="who">reviewer</span><span class="dim">11:04</span><span class="dim end">#9</span></div><p>The bank holds money for 7 days.</p></div>
+				<div class="card in"><div class="head"><b>When to charge</b><span class="tag good">settled</span><span class="dim end">3 messages</span></div></div>
+				<div class="card"><div class="head"><span class="who">captain</span><span class="dim">11:32</span><span class="tag good">decision</span><span class="dim end">#10</span></div><p>We charge at shipping.</p><p class="dim">because of #9</p></div>
+				<div class="card told"><div class="head"><span class="who">council</span><span class="dim">14:01</span><span class="tag good">direction</span><span class="dim end">#11</span></div><p>Test refunds before you ship.</p></div>
+				<span class="field">Write to everyone in this thread</span>
+				<div class="acts"><span class="btn main">Post</span><span class="btn">Post as a direction</span></div>
+			</div>
+			<div class="side">
+				<h4>Open</h4><p>Refund in full, or in part?</p><p class="dim">waits for you</p>
+				<h4>Claimed</h4><p>service/test-db</p><p class="dim">worker-1, 6 min left</p>
+				<h4>Takes part</h4><p>captain, worker-1, shop/reviewer, council</p>
+				<h4>Written back</h4><p>1 decision, on GitHub</p>
+			</div>
+		</div>
+	</AppWindow>
+)}
+
+{name === 'erase' && (
+	<AppWindow at="Threads" caption="Proposed: erasing says exactly what goes, what stays, and where else it still is">
+		<div class="card on">
+			<p class="title">Erase message 14 by worker-1?</p>
+			<p>Its words go for good, from every file of this store, and so do the 2 earlier versions of them.</p>
+			<div class="rows">
+				<div><span class="tag good">stays</span>Its place in the thread, and who wrote it when</div>
+				<div><span class="tag good">stays</span>1 answer to it, which may quote it</div>
+				<div><span class="tag bad">still there</span>The copy of Monday, /mnt/backup/monday.dna</div>
+			</div>
+			<div class="acts"><span class="btn main">Erase the words</span><span class="btn">Only take it out of this thread</span><span class="btn">Cancel</span></div>
+		</div>
+	</AppWindow>
+)}
+
+{name === 'claims' && (
+	<AppWindow at="Claims" caption="Proposed: who holds what, and for how long">
+		<h4>Held now</h4>
+		<div class="rows">
+			<div><b>service/test-db</b><span class="dim">worker-1, for the refund test</span><span class="left end"><i style="width:75%"></i></span><span>6 min left</span></div>
+			<div><b>github:acme/shop#7</b><span class="dim">worker-1</span><span class="left end"><i style="width:30%"></i></span><span>18 min left</span></div>
+			<div><b>path/src/checkout</b><span class="dim">worker-2</span><span class="left end"><i style="width:8%"></i></span><span class="tag hot">1 min left</span></div>
+		</div>
+		<h4>Asked for, and refused</h4>
+		<div class="rows"><div><b>service/test-db</b><span class="dim">worker-2 at 14:03, waits for it</span></div></div>
+		<h4>Ran out today</h4>
+		<div class="rows"><div><b>service/mail</b><span class="dim">unit/38, which stopped without letting go. Free since 12:15</span></div></div>
+	</AppWindow>
+)}
+
+{name === 'decision' && (
+	<AppWindow at="Threads" caption="Proposed: what led to a decision, and what came of it">
+		<p class="title">We charge at shipping.</p>
+		<p class="dim">Decided by captain, today 11:32, in Card payments</p>
+		<h4>Because of</h4>
+		<div class="card"><div class="head"><span class="who">reviewer</span><span class="dim">11:04</span><span class="dim end">#9</span></div><p>The bank holds money for 7 days.</p></div>
+		<h4>Talked through in</h4>
+		<div class="card"><div class="head"><b>When to charge</b><span class="tag good">settled</span><span class="dim end">3 messages by 2</span></div></div>
+		<h4>Took the place of</h4>
+		<div class="card"><div class="head"><span class="dim">Yesterday 16:10, captain:</span></div><p class="dim">We charge at the order.</p></div>
+		<div class="acts"><span class="btn">See what we knew then</span><span class="btn">Replace this decision</span></div>
+	</AppWindow>
+)}
+
+{name === 'type' && (
+	<AppWindow at="Threads" caption="Proposed: an app shows a type that it does not know, by what the type says about itself">
+		<div class="card">
+			<div class="head"><span class="who">truss-ledger</span><span class="tag">truss.arbitration</span><span class="dim end">10:14</span></div>
+			<p>Release as a patch, or as a minor?</p>
+			<p class="dim">truss.arbitration: "Two workflows disagree about one artifact." Made by cyber-truss, used 14 times.</p>
+		</div>
+	</AppWindow>
+)}
+
+{name === 'published' && (
+	<AppWindow at="Threads" caption="Proposed: a decision says where it was written, and that it was written once">
+		<div class="card">
+			<div class="head"><span class="who">captain</span><span class="tag good">decision</span><span class="dim end">#10</span></div>
+			<p>We charge at shipping.</p>
+			<div class="rows">
+				<div><span class="tag good">written back</span><span>GitHub, a comment on acme/shop#7</span><span class="dim end">11:33 by captain</span></div>
+				<div><span class="tag">not needed</span><span class="dim">worker-2 saw it at 11:33 too, and left it</span></div>
+			</div>
+		</div>
+	</AppWindow>
+)}
+
+{name === 'store' && (
+	<AppWindow at="Store" caption="Proposed: is everything safe?">
+		<div class="split">
+			<div>
+				<h4>The store</h4>
+				<div class="rows">
+					<div><span class="tag good">whole</span><span>412,806 datums, 27 MB</span><span class="dim end">checked 5 min ago</span></div>
+					<div><span class="dim">~/.local/share/dna/store.dna</span></div>
+				</div>
+				<h4>Copies</h4>
+				<div class="rows">
+					<div><b>Monday</b><span class="dim">/mnt/backup/monday.dna</span><span class="tag good end">up to 14:20</span></div>
+					<div><b>Friday</b><span class="dim">/mnt/backup/friday.dna</span><span class="tag hot end">holds something you erased</span></div>
+				</div>
+				<div class="acts"><span class="btn main">Copy now</span><span class="btn">Check now</span></div>
+			</div>
+			<div class="side"><h4>Today</h4><p>318 messages</p><p>12 decisions</p><p>41 claims</p><h4>Erased for good</h4><p>1 message, by council</p></div>
+		</div>
+	</AppWindow>
+)}

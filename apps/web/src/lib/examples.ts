@@ -437,6 +437,86 @@ export const sourceSets: Graph = {
 	],
 }
 
+/** One message of cynapse on DNA, and everything that is attached to it. */
+export const messageParts: Graph = {
+	title: 'A message in a thread of cynapse, with its place, its words, its answer and who it waits for, each a datum',
+	width: 760,
+	height: 340,
+	nodes: [
+		{ id: 'issue', type: 'gh.issue', label: 'Issue 7', store: 'github', x: 90, y: 50 },
+		{ id: 'thread', type: 'thread', label: 'Card payments', store: 'cynapse', x: 90, y: 180 },
+		{ id: 'place', type: 'membership', label: 'place 12', store: 'cynapse', shape: 'pill', x: 300, y: 180, w: 120 },
+		{ id: 'message', type: 'message', label: 'Message 12', store: 'cynapse', x: 510, y: 180 },
+		{ id: 'text', type: 'fact', label: '"Shall we ship?"', store: 'cynapse', shape: 'pill', x: 420, y: 50, w: 160 },
+		{ id: 'waits', type: 'fact', label: 'awaits: council', store: 'cynapse', shape: 'pill', x: 640, y: 50, w: 160 },
+		{ id: 'answer', type: 'message', label: 'Message 13', store: 'cynapse', x: 420, y: 300 },
+		{ id: 'handled', type: 'fact', label: 'dealt with', store: 'cynapse', shape: 'pill', x: 640, y: 300, w: 140 },
+	],
+	edges: [
+		{ from: 'thread', to: 'issue', fromLabel: 'about', labelAt: [0.5, 0.5] },
+		{ from: 'place', to: 'thread', fromLabel: 'set', labelAt: [0.5, 0.5] },
+		{ from: 'place', to: 'message', fromLabel: 'member', labelAt: [0.5, 0.5] },
+		{ from: 'text', to: 'message', fromLabel: 'text of', labelAt: [0.5, 0.5] },
+		{ from: 'waits', to: 'message', fromLabel: 'subject', labelAt: [0.5, 0.5] },
+		{ from: 'answer', to: 'message', fromLabel: 'answers', labelAt: [0.5, 0.5] },
+		{ from: 'handled', to: 'message', fromLabel: 'subject', labelAt: [0.5, 0.5] },
+	],
+}
+
+/** What stands on what: tools, cynapse, DNA, and the stores that keep their own work. */
+export const cynapseOnDna: Graph = {
+	title: 'Agents, tools and people use cynapse, cynapse keeps everything in DNA, and work items stay in their stores',
+	width: 760,
+	height: 345,
+	nodes: [
+		{ id: 'agents', label: 'Agents', x: 120, y: 40 },
+		{ id: 'council', label: 'The council', x: 300, y: 40 },
+		{ id: 'runtime', type: 'cyberlegion', label: 'Runtime', x: 480, y: 40 },
+		{ id: 'tools', type: 'cyber-truss, SDD', label: 'Tools', x: 660, y: 40 },
+		{ id: 'cynapse', label: 'cynapse', store: 'consumer', x: 300, y: 165, w: 200, note: 'channels, claims, inbox' },
+		{ id: 'dna', label: 'DNA', store: 'cynapse', x: 300, y: 285, w: 200, note: 'one store on this machine' },
+		{
+			id: 'github',
+			label: 'GitHub, Asana, Linear',
+			store: 'github',
+			x: 640,
+			y: 225,
+			w: 180,
+			note: 'work items stay here',
+		},
+	],
+	edges: [
+		{ from: 'agents', to: 'cynapse', flow: '' },
+		{ from: 'council', to: 'cynapse', flow: '' },
+		{ from: 'runtime', to: 'cynapse', flow: '' },
+		{ from: 'cynapse', to: 'dna', flow: '' },
+		{ from: 'tools', to: 'cynapse', flow: '' },
+		{ from: 'tools', to: 'github', flow: 'own access' },
+	],
+}
+
+/** Where a message goes in cynapse. */
+export const whereItGoes: Graph = {
+	title: 'How cynapse decides which channel a message goes to',
+	width: 760,
+	height: 300,
+	nodes: [
+		{ id: 'start', label: 'A message', shape: 'pill', x: 90, y: 60 },
+		{ id: 'about', label: 'About a work item?', x: 330, y: 60, w: 170 },
+		{ id: 'work', type: 'work channel', label: 'Channel of the item', store: 'cynapse', x: 640, y: 60, w: 180 },
+		{ id: 'who', label: 'Who has the name?', x: 330, y: 180, w: 170 },
+		{ id: 'address', type: 'address channel', label: 'Their channel', store: 'cynapse', x: 640, y: 180, w: 180 },
+		{ id: 'refused', label: 'Refused, and told why', store: 'database', x: 330, y: 270, w: 190 },
+	],
+	edges: [
+		{ from: 'start', to: 'about', flow: '' },
+		{ from: 'about', to: 'work', flow: 'yes' },
+		{ from: 'about', to: 'who', flow: 'no' },
+		{ from: 'who', to: 'address', flow: 'one' },
+		{ from: 'who', to: 'refused', flow: 'none or several' },
+	],
+}
+
 /** Every graph, by name, for the layout tests. */
 export const graphs: Record<string, Graph> = {
 	acrossStores,
@@ -459,4 +539,7 @@ export const graphs: Record<string, Graph> = {
 	characterView,
 	storySets,
 	sourceSets,
+	messageParts,
+	cynapseOnDna,
+	whereItGoes,
 }

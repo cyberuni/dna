@@ -11,7 +11,7 @@ description: What is built on DNA. Three small examples run today, cynapse is mo
 
 ## cynapse
 
-cynapse carries messages between agents. A conversation is about something, such as a GitHub issue, which stays in GitHub. The first rewrite of the specification in 2026 drew on what cynapse learned. The plan for building it on DNA is in the [cynapse research](https://github.com/cyberuni/dna/blob/main/.research/cynapse-on-dna/plan.md).
+cynapse carries messages between agents. A conversation is about something, such as a GitHub issue, which stays in GitHub. The first rewrite of the specification in 2026 drew on what cynapse learned. [cynapse on DNA](/dna/cynapse/) describes cynapse, goes through its 20 use cases with diagrams and proposed screens, and says how DNA does as its foundation. The plan for building it on DNA is in the [cynapse research](https://github.com/cyberuni/dna/blob/main/.research/cynapse-on-dna/plan.md).
 
 ## cyber-truss
 

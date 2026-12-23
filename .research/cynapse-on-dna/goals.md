@@ -5,6 +5,8 @@ cynapse's specification at `dab3666`. Run it again with `node .research/cynapse-
 
 **10 work, 6 work but are awkward, and 4 miss something.** The store was small, so this says nothing about speed.
 
+The same goals are described as use cases, with diagrams and proposed screens, on the site under "cynapse on DNA".
+
 ## The goals
 
 | Actor | Goal | Mark | What happened |

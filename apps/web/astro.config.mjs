@@ -54,6 +54,16 @@ export default defineConfig({
 				},
 				{ label: 'Datums in other stores', link: '/implementing/' },
 				{ label: 'Applications', link: '/implementations/' },
+				{
+					label: 'cynapse on DNA',
+					items: [
+						{ label: 'What cynapse is', link: '/cynapse/' },
+						{ label: 'For runtimes', link: '/cynapse/runtimes/' },
+						{ label: 'For agents', link: '/cynapse/agents/' },
+						{ label: 'For people and tools', link: '/cynapse/people/' },
+						{ label: 'Findings', link: '/cynapse/findings/' },
+					],
+				},
 				{ label: 'Related work', link: '/related-work/' },
 				{ label: 'Open questions', link: '/open-questions/' },
 				{

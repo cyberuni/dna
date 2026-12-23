@@ -1,0 +1,63 @@
+---
+title: Findings
+description: How DNA does as the foundation of cynapse. What fits, what is missing, what cynapse would give up, and what to build first.
+---
+
+import { useCases } from '../../../lib/cynapse'
+
+export const count = (mark) => useCases.filter((one) => one.mark === mark).length
+export const needs = (gap) => useCases.filter((one) => one.gaps.includes(gap)).map((one) => one.id).join(', ')
+
+**DNA's model fits cynapse. DNA itself is not ready to carry it yet.** Of the 20 use cases, {count('works')} work, {count('awkward')} work but are awkward, and {count('missing')} miss something. Everything cynapse has to remember could be kept as datums, with no change to the model. What is missing is five things that DNA cannot do yet.
+
+Each use case was run against DNA by [a program you can run again](https://github.com/cyberuni/dna/blob/main/.research/cynapse-on-dna/trial.mjs). The store was small, so this says nothing about speed at size.
+
+## What fits well
+
+- **Everything can be added to.** "Dealt with", "waits for the council" and "written to GitHub" are each a fact attached to a message. In cynapse, each of these is a mechanism of its own.
+- **Replies are connections.** So a reply is found in any channel. cynapse waits in one channel only.
+- **The past can be asked about.** What was the status yesterday, and what did we know when we decided? cynapse cannot answer that.
+- **A claim runs out by itself**, because a fact can have an end.
+- **Order holds under load.** 40 messages sent to one channel at the same moment got 40 places, in one order.
+- **Copies are made while agents work.** cynapse has no backup.
+
+## What DNA has to gain
+
+| | What | Use cases that need it |
+| --- | --- | --- |
+| **G1** | Erasing a message says what is attached to it and can still be read, and can take its words along | {needs('G1')} |
+| **G2** | Capture something only if it is not there yet, in one step | {needs('G2')} |
+| **G3** | Ask for what is left: not read, not dealt with, not answered | {needs('G3')} |
+| **G4** | An inbox in the dashboard, and a list of threads that holds only conversations | {needs('G4')} |
+| **G5** | Check whether a store is whole | {needs('G5')} |
+
+**G2 matters most.** In the trial, 8 sessions claimed one thing at once and all 8 believed they held it. Every such race has one cause: look, find nothing, then capture, with nothing to hold the two together. DNA has one writer, so it can do both as one step.
+
+**G1 comes first all the same.** It is small, and today DNA answers "erased" while the words of the message can still be read. An answer like that must not stand.
+
+None of the five is only for cynapse. A story, a tracker or an agent's memory would use each of them.
+
+## What cynapse would give up
+
+These are not faults in DNA. They are costs of moving.
+
+- **A library that answers at once.** cynapse opens its file directly. Every request to DNA waits for a service. cynapse already plans to make its library wait, so this may cost little.
+- **No process in the background.** cynapse has none, as a rule. DNA has a service that starts by itself and stops when it is not used.
+- **Identities worked out from a key.** They give two processes the same address without asking. DNA draws identities, so handles and G2 have to do that work.
+- **Sending twice safely.** cynapse does this today. DNA does not until it has G2.
+- **One time for each message.** A message that was brought in has two: when it was sent, and when DNA recorded it. Each view has to choose.
+
+## What was not tried
+
+- The unread count of a busy reader in a store with millions of messages. Today it reads each channel whole, so it would be slow.
+- Several machines. Neither cynapse nor DNA shares a store between them.
+- The screens. They are drawings, and no agent or person has used them.
+
+## What to do next
+
+1. Build G1 to G5 in DNA, in that order, each with its specification first.
+2. Run the 20 use cases again, this time also with a million messages.
+3. If all 20 work, put cynapse's own library on DNA behind the interface it has now, and run its own tests against both stores.
+4. Then decide whether to move. That decision belongs to cynapse, and is made in its repository.
+
+The screens do not have to wait for all of this. The thread, decision and type screens need nothing that DNA lacks. The inbox needs G3 first.

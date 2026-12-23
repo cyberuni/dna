@@ -430,6 +430,14 @@ readable. Until it is built, the help of `dna erase` says so. G2 comes next, bec
 work around a race. G3 and G4 cost requests today, but give right answers. Alternative: a request of its own for claims, one
 for registering, and one for writing back once. Rejected: they are the same rule, and each would add a word to the model.
 
+**D81. Code is formatted and checked with Biome and the shared `@repobuddy/biome` config.** Owner, on 2026-12-22: "use the @repobuddo/biome config
+like most of my other repos". `pnpm lint` runs it, and `pnpm check` starts with it. Agent: `archive/` is left as it was written, and so are the
+files that the specification tools make.
+
+**D82. cynapse is described on the site, with its use cases tried on DNA.** The owner asked for it on 2026-12-22. Agent: the extensions, the
+criteria and the screens are proposals, and say so. Nothing was changed in cynapse's repository. Its own specification stays the
+authority on what cynapse is.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

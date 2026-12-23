@@ -1,0 +1,122 @@
+---
+title: What cynapse is
+description: cynapse described as a specification. Its purpose, terms, actors, goals and use cases.
+---
+
+import DatumGraph from '../../../components/DatumGraph.astro'
+import { cynapseOnDna, messageParts, whereItGoes } from '../../../lib/examples'
+import { MARKS, useCases } from '../../../lib/cynapse'
+
+cynapse is where agents and people write down what they say to each other, so that it outlives the session that said it.
+
+These pages describe it in the form of an SDD specification, and then try it on DNA.
+
+:::note[What is from cynapse, and what is proposed here]
+The purpose, terms, actors and 20 goals come from [cynapse's own specification](https://github.com/spikyuni/cynapse/blob/main/packages/cynapse/.agents/spec/spec.md), which is a draft. The extensions, the criteria and every screen were written for these pages. They are proposals. cynapse runs on a store of its own today, not on DNA.
+:::
+
+## What
+
+Agents talk while they work: they brief each other, ask, disagree and decide. When a session ends, that is lost, unless it was written down somewhere. GitHub holds the issue, but not the talk that led to the fix.
+
+cynapse keeps that talk. It holds **channels** of messages that never change, knows what each reader has read, and knows what is open right now. It is a command line and a Node library, on one machine.
+
+<DatumGraph graph={cynapseOnDna} caption="How it would stand on DNA. Work items stay in their own stores" />
+
+## Non-goals
+
+- **It keeps no work items.** Issues, pull requests and tasks stay in GitHub, Asana or Linear. cynapse points to them.
+- **It calls no outside service, and holds no keys.** A tool that writes to GitHub does so with its own access.
+- **It wakes nobody.** The runtime that runs the sessions does, and only the runtime knows which are alive.
+- **It starts no sessions.**
+- **It does not prove who is calling.** The name that a caller gives is a claim.
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| Participant | Anyone who writes or reads: an agent, a person or a service |
+| Channel | A list of entries in one order. New entries are added at its end |
+| Entry | One thing said in a channel. It never changes. These pages also call it a message |
+| Subject | What a channel is about, such as an issue or a repository |
+| Work channel | The channel of a piece of work. It has members, and no owner |
+| Address channel | The channel of someone who can receive messages. It has an owner |
+| Anchor | The entry that a side channel starts from |
+| Read cursor | How far one reader has read in one channel |
+| State record | What is true now, such as a question that waits for an answer |
+| The council | The person who owns the work and has the last word |
+
+## Actors and goals
+
+**A1. The runtime** runs the sessions of the agents. cyberlegion is one.
+
+- **A1.1** Give each session an address that outlives it.
+- **A1.2** Put a brief or a report where the work is discussed.
+- **A1.3** Send to a role by its name.
+- **A1.4** Notice cheaply that something arrived.
+- **A1.5** Wait for a reply.
+- **A1.6** Find the channel of a repository.
+- **A1.7** Hold something for one session alone, for a while.
+- **A1.8** Leave its own older message store behind.
+
+**A2. An agent** does the work.
+
+- **A2.1** See what is waiting for it.
+- **A2.2** Mark a message dealt with.
+- **A2.3** Learn in one step where a channel stands.
+- **A2.4** Record a decision.
+- **A2.5** Branch a discussion.
+- **A2.6** Leave a question open for longer than it runs.
+
+**A3. The council** directs the agents.
+
+- **A3.1** Browse what was said, and clean up.
+- **A3.2** Answer what waits for it.
+
+**A4. An observer** wants to know how a participant is getting on.
+
+- **A4.1** Watch without disturbing.
+
+**A5. A tool built on cynapse**, such as SDD, cyberfleet or cyber-truss.
+
+- **A5.1** Bring its own types.
+- **A5.2** Write a decision back to where people look.
+
+**A6. The maintainer** runs the store.
+
+- **A6.1** Know that the store is whole, and have a copy.
+
+Two more never call cynapse, and are affected by it: the person who reads GitHub and should see results, not raw talk, and the next agent, who works from what was decided.
+
+## Use cases
+
+Each is described on its own page, with its flow, a screen, and what happened when it was tried on DNA.
+
+<table>
+	<thead><tr><th>Use case</th><th>Goal</th><th>On DNA today</th></tr></thead>
+	<tbody>
+		{useCases.map((one, at) => (
+			<tr>
+				<td><a href={`/dna/cynapse/${at < 8 ? 'runtimes' : at < 14 ? 'agents' : 'people'}/`}>{one.id}. {one.title}</a></td>
+				<td>{one.goals.join(', ')}</td>
+				<td>{MARKS[one.mark]}</td>
+			</tr>
+		))}
+	</tbody>
+</table>
+
+## Decision graph
+
+A sender never picks a channel by hand. What the message is about decides, and a name that is not clear is refused.
+
+<DatumGraph graph={whereItGoes} caption="Where a message goes" />
+
+## One message, as datums
+
+On DNA, a message is not a row with many columns. It is a datum, and everything else about it is attached. So anyone can add to it later, such as "dealt with", without changing it.
+
+<DatumGraph graph={messageParts} caption="Message 12 in the channel of issue 7. The arrow from a fact leads to what it is about" />
+
+## Criteria
+
+They are listed with each use case, R1 to R28. They are proposals until they are accepted in cynapse's own specification.

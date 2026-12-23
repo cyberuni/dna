@@ -1,0 +1,177 @@
+---
+/** Who sends what to whom, from top to bottom. A step in orange needs something that DNA does not have yet. */
+import {
+	describe,
+	isHeading,
+	LANE_HEIGHT,
+	LANE_WIDTH,
+	LINE,
+	laneAt,
+	layout,
+	type Sequence,
+	WIDTH,
+} from '../lib/sequence'
+
+interface Props {
+	sequence: Sequence
+}
+
+const { sequence } = Astro.props
+const { steps, headings, height } = layout(sequence)
+const uid = `sq-${crypto.randomUUID().slice(0, 8)}`
+const needs = sequence.steps.some((step) => !isHeading(step) && step.needs)
+---
+
+<figure class="sequence not-content">
+	<div class="scroll">
+		<svg viewBox={`0 0 ${WIDTH} ${height}`} role="img" aria-labelledby={`${uid}-title ${uid}-desc`}>
+			<title id={`${uid}-title`}>{sequence.title}</title>
+			<desc id={`${uid}-desc`}>{describe(sequence)}</desc>
+			<defs>
+				{['plain', 'needs'].map((kind) => (
+					<marker id={`${uid}-${kind}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+						<path class={kind} d="M0 0 L10 5 L0 10 z" />
+					</marker>
+				))}
+			</defs>
+			{sequence.lanes.map((lane) => (
+				<g class:list={['lane', { dna: lane === 'DNA' }]}>
+					<line x1={laneAt(sequence, lane)} x2={laneAt(sequence, lane)} y1={LANE_HEIGHT} y2={height} />
+					<rect x={laneAt(sequence, lane) - LANE_WIDTH / 2} y="1" width={LANE_WIDTH} height={LANE_HEIGHT} rx="8" />
+					<text x={laneAt(sequence, lane)} y={LANE_HEIGHT / 2 + 1}>{lane}</text>
+				</g>
+			))}
+			{headings.map((one) => (
+				<g class="heading">
+					<line x1="8" x2={WIDTH - 8} y1={one.y} y2={one.y} />
+					<text x={WIDTH / 2} y={one.y}>{one.heading}</text>
+				</g>
+			))}
+			{steps.map((placed) => {
+				const own = placed.step.from === placed.step.to
+				const tall = placed.lines.length * LINE + 12
+				return (
+					<g class:list={['step', { own, needs: placed.step.needs, answer: placed.step.answer }]}>
+						{own ? (
+							<rect x={placed.x1} y={placed.y - tall / 2} width={placed.x2 - placed.x1} height={tall} rx="6" />
+						) : (
+							<line x1={placed.x1} x2={placed.x2} y1={placed.y} y2={placed.y} marker-end={`url(#${uid}-${placed.step.needs ? 'needs' : 'plain'})`} />
+						)}
+						{placed.lines.map((line, at) => <text x={placed.textX} y={placed.textY + at * LINE}>{line}</text>)}
+					</g>
+				)
+			})}
+		</svg>
+	</div>
+	{needs && <figcaption><i></i>Needs something DNA does not have yet</figcaption>}
+</figure>
+
+<style>
+	.sequence {
+		margin: 1.25rem 0;
+	}
+
+	.scroll {
+		overflow-x: auto;
+	}
+
+	svg {
+		display: block;
+		width: 100%;
+		min-width: 36rem;
+		max-width: 47.5rem;
+		margin-inline: auto;
+		font-family: var(--sl-font);
+	}
+
+	text {
+		fill: var(--sl-color-white);
+		font-size: 12.5px;
+		text-anchor: middle;
+		dominant-baseline: central;
+	}
+
+	.lane line {
+		stroke: var(--sl-color-gray-5);
+	}
+
+	.lane rect {
+		fill: var(--sl-color-gray-6);
+		stroke: var(--sl-color-gray-3);
+	}
+
+	.lane.dna rect {
+		fill: var(--sl-color-green-low);
+		stroke: var(--sl-color-green);
+	}
+
+	.lane text {
+		font-size: 13px;
+		font-weight: 600;
+	}
+
+	.heading line {
+		stroke: var(--sl-color-gray-4);
+	}
+
+	.step line {
+		stroke: var(--sl-color-gray-2);
+		stroke-width: 1.5;
+	}
+
+	.step.answer line {
+		stroke-dasharray: 5 4;
+	}
+
+	.step rect {
+		fill: var(--sl-color-bg);
+		stroke: var(--sl-color-gray-3);
+	}
+
+	.step.needs line,
+	.step.needs rect {
+		stroke: var(--sl-color-orange);
+		stroke-width: 2;
+	}
+
+	.plain {
+		fill: var(--sl-color-gray-2);
+	}
+
+	.needs {
+		fill: var(--sl-color-orange);
+	}
+
+	/* The page-coloured outline keeps a text readable where a lane crosses it. */
+	.step:not(.own) text,
+	.heading text {
+		paint-order: stroke;
+		stroke: var(--sl-color-bg);
+		stroke-width: 6px;
+		stroke-linejoin: round;
+	}
+
+	.step.needs.own text {
+		fill: var(--sl-color-white);
+	}
+
+	.heading text {
+		fill: var(--sl-color-gray-2);
+		font-weight: 600;
+	}
+
+	figcaption {
+		margin-top: 0.4rem;
+		color: var(--sl-color-gray-3);
+		font-size: var(--sl-text-xs);
+		text-align: center;
+	}
+
+	figcaption i {
+		display: inline-block;
+		width: 1.2rem;
+		margin-inline-end: 0.4rem;
+		border-top: 2px solid var(--sl-color-orange);
+		vertical-align: middle;
+	}
+</style>

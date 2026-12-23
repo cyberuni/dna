@@ -90,6 +90,22 @@ The goals:
   <!-- ail sdd.decided-by: decisions#{D70, D72} -->
 - **N24** (assumed) Keeping identities apart when someone duplicates by hand the files of a store, or of a copy to which a request was already sent. Making a copy (K35) is the way that keeps them apart.
   <!-- ail sdd.decided-by: decisions#D70 -->
+- **N25** (assumed) Publishing the client for TypeScript to npm. It is released apart from the program.
+  <!-- ail sdd.decided-by: decisions#D102 -->
+- **N26** (assumed) Installing DNA through a package manager, such as Homebrew. A DNA that came through one is not changed by an update (install#R858).
+  <!-- ail sdd.decided-by: decisions#D101 -->
+- **N27** (assumed) Installing DNA by the install command on macOS or Windows, until DNA was tried there.
+  <!-- ail sdd.decided-by: decisions#D108 -->
+- **N28** (assumed) A command to go back to an older version of DNA. It could lock a person out of a store that was given a newer form.
+  <!-- ail sdd.decided-by: decisions#D109 -->
+- **N29** (assumed) Finding out that someone else took over a release, such as by a signature. The check of a download finds one that is broken.
+  <!-- ail sdd.decided-by: decisions#D108 -->
+- **N30** (assumed) Updating DNA, or looking for a newer version, when nobody asked for it.
+  <!-- ail sdd.decided-by: decisions#D108 -->
+- **N31** (assumed) A command that removes DNA from a machine.
+  <!-- ail -->
+- **N32** (assumed) Installing or updating DNA, and controlling a service, through the endpoint for agents or the dashboard.
+  <!-- ail -->
 
 ## Key terms
 
@@ -173,6 +189,14 @@ The goals:
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D95 -->
 - **K41** (assumed) Gives: a source that is a fact gives itself while it stands in the state of its field, or counts in the total of a sum. A reading gives the state of its field, or the datums that connect the thing in its role. Any other source gives itself, the state of each of its fields, and its memberships when it is a set, without what derive#R812 leaves out.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D94 -->
+- **K42** (assumed) Installed program: a DNA that the install command put on the machine, with the versions that an update put there after it. A DNA that came any other way, such as through cargo, is not one.
+  <!-- ail sdd.decided-by: decisions#D106 -->
+- **K43** (assumed) Current program: the DNA from which a service is started. For a process of the installed program (K42), it is the version that is the current one of that install at that moment, whatever version the process itself runs. For any other process, it is the file that is at that moment at the place from which the process was started.
+  <!-- ail sdd.decided-by: decisions#D106 -->
+- **K44** (assumed) Protocol number: a number for what a program and a service say to each other. It is not the version of DNA, and rises only when what they say changes. A program is the command line, the endpoint for agents, or the client for TypeScript. A program and a service each have such a number, and each know the lowest number of the other that they can work with. One whose number is below that is too old for the other. A service that tells no number is too old for every program, and a program that tells none is never too old for a service.
+  <!-- ail sdd.decided-by: decisions#D107 -->
+- **K45** (assumed) Supported system: Linux on an x64 or an arm64 processor, on its own or under WSL2.
+  <!-- ail sdd.decided-by: decisions#D108 -->
 
 ## Actors and goals
 
@@ -230,6 +254,8 @@ The goals:
   <!-- ail sdd.from: dna-spec -->
 - **A13** (tentative) An application that builds a knowledge network from very small facts.
   <!-- ail sdd.decided-by: Council 2026-12-22 -->
+- **A14** (induced) The owner of DNA, who decides when a version of it is published.
+  <!-- ail sdd.decided-by: decisions#{D101, D111} -->
 - **A8.1** (directed) Post its own messages into the agents' threads and give directions, and see them kept beside the agents' messages.
   <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
 
@@ -243,6 +269,10 @@ The goals:
   <!-- ail sdd.decided-by: decisions#D32 -->
 - **A9.5** (assumed) Have what the store held after its files are lost or damaged, or after a mistake.
   <!-- ail sdd.decided-by: decisions#D70 -->
+- **A9.6** (induced) Have a DNA that works and is current, without the tools for building it.
+  <!-- ail sdd.decided-by: decisions#D101 -->
+- **A9.7** (induced) Know whether the service of a store runs and is current, and have it stop or start anew when needed.
+  <!-- ail sdd.decided-by: decisions#{D107, D110} -->
 
 - **A10.1** (induced) Keep characters, relationships, and events for many stories, and ask who a character is at a point in one of them.
   <!-- ail sdd.from: plan; sdd.decided-by: decisions#D11 -->
@@ -258,6 +288,9 @@ The goals:
 - **A13.1** (induced) Learn what lies several steps away from a datum, and how it is reached.
   <!-- ail sdd.from: K21 -->
 
+- **A14.1** (assumed) Give people a version that was shown to work on their system, at a moment the owner chose.
+  <!-- ail sdd.decided-by: decisions#{D101, D108, D111} -->
+
 ## Use cases
 
 | Child | Outcome | Use cases |
@@ -267,9 +300,10 @@ The goals:
 | [follow](follow/README.md) | An application sees every change to the store once, in order. | UC12, UC16 |
 | [derive](derive/README.md) | An actor learns which of the answers it kept a change has reached. | UC34, UC35 |
 | [forget](forget/README.md) | What must go leaves DNA without a silent gap. | UC13, UC14 |
-| [reach](reach/README.md) | The programs and people of one user, and only they, reach a store that nobody has to look after. | UC17 to UC22 |
+| [reach](reach/README.md) | The programs and people of one user, and only they, reach a store that nobody has to look after. | UC17 to UC22, UC36 |
 | [browse](browse/README.md) | People work with what a store holds without writing requests. | UC23 to UC28, UC33 |
 | [copy](copy/README.md) | What a store holds outlives its files, in a copy that is itself a store. | UC29, UC30, UC32 |
+| [install](install/README.md) | A person has a DNA that works and is current, without the tools for building it. | UC37 to UC39 |
 
 Later work, with no criteria here. Each becomes a child spec of its own before it is built.
 
@@ -426,8 +460,7 @@ Each question asks the owner to confirm a choice the specs already make.
 - Q23: Is an edit refused when neither the actor nor the schema says whether something happened or was recorded wrongly (R128)? It is assumed.
 - Q25: Are cynapse, cyber-truss, project-tracker, cyberfleet, and the command center the applications the owner named for DNA (A1 to A5)? The record holds a summary of the owner's words and not the words. It is assumed.
 - Q26: Are `reach` and `browse` splits by capability, as N2 and N7 ask? `reach` covers the service, the command line, the endpoint for agents, and the client for TypeScript in one spec, by what an actor wants from them, and `browse` covers the dashboard. It is assumed.
-- Q27: Are these numbers right: 50 waiting messages and 50 threads in the inbox and a count up to 100 (R669, R670), the last 100 members to tell a thread (K30), 60 minutes until an unused service stops (R503), 64 MiB for a request (R513), 5 seconds for an endpoint to end (R538), 60 seconds for a wait (R546), 20 seconds to say that a service cannot be reached (R549), 5 minutes for an address that opens the dashboard once (R601), 10 seconds to say that DNA stopped (R606), 100 datums, changes, or messages in a part (R620, R320, R644, R285), 1,000 datums when following connections (R283), 10,000 characters of a text (R619), 20 datums of a capture (R639), 100 datums named as left by an erasure and 10,000 looked at (forget#R432), 1 second for a view (R621), 2 seconds for a change to show (R635, R640), and 50 ms for a part of the changes (R320) and for a part of a set of 1 million members (R275)? It is assumed.
-- Q28: Does a newer DNA take the place of the service of an older one by itself (R506)? Otherwise an update has no effect until the service stops. It is assumed.
+- Q27: Are these numbers right: 50 waiting messages and 50 threads in the inbox and a count up to 100 (R669, R670), the last 100 members to tell a thread (K30), 60 minutes until an unused service stops (R503), 64 MiB for a request (R513), 5 seconds for an endpoint to end (R538), 60 seconds for a wait (R546), 20 seconds to say that a service cannot be reached (R549) or did not end or start (reach#{R564, R568}, install#{R864, R865, R866, R872}), 5 minutes for an address that opens the dashboard once (R601), 10 seconds to say that DNA stopped (R606), 100 datums, changes, or messages in a part (R620, R320, R644, R285), 1,000 datums when following connections (R283), 10,000 characters of a text (R619), 20 datums of a capture (R639), 100 datums named as left by an erasure and 10,000 looked at (forget#R432), 1 second for a view (R621), 2 seconds for a change to show (R635, R640), and 50 ms for a part of the changes (R320) and for a part of a set of 1 million members (R275)? It is assumed.
 - Q29: Does the dashboard only read, post and mark (N21), while an agent can ask for everything, a drop included, which DNA then allows only to the runner (R532, R427)? It is assumed.
 - Q30: Is a thread any set that has a message with a text among its last 100 members (K30, R642), and is a direction a message with a type (K31, R652)? cynapse still decides for its own threads. It is assumed.
 - Q40: Is Linux enough for now (R22)? The program is written for macOS and Windows too, and nothing has run there. It is assumed.
@@ -450,6 +483,11 @@ Each question asks the owner to confirm a choice the specs already make.
 - Research: [dna-store-fit](../../../../../.research/dna-store-fit/conclusion.md) covers feasibility and speed, and its
   [brief](../../../../../.research/dna-store-fit/brief.md) the requirements and the expected scale.
 - Research: [mcp-protocol](../../../../../.research/mcp-protocol/conclusion.md) covers what each revision of MCP asks of DNA.
+- Research: [herdr-role-separation](../../../../../.research/herdr-role-separation/conclusion.md) covers how other tools update a program
+  that has a service. What the install rests on: Rust links a program for Linux [without a C library of the
+  system](https://doc.rust-lang.org/reference/linkage.html#static-and-dynamic-c-runtimes), GitHub runs a workflow on
+  [both processors](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), and a release that is a draft is
+  [never the latest](https://docs.github.com/en/rest/releases/releases).
 - Research on the idea and prior art: [dna-prior-art](../../../../../.research/dna-prior-art/conclusion.md),
   [dna-as-system](../../../../../.research/dna-as-system/conclusion.md),
   [dna-pure-store](../../../../../.research/dna-pure-store/conclusion.md),

@@ -20,9 +20,13 @@ From the decision graph: a path that does not reach the goal, which the sources 
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
 
+Revised on 2026-12-23 for D105 and D107: a service now also stops when a person or an update asks for it. Updated through the command: text.
+
 ## UC17.3
 
 Found by asking what happens when the person updates DNA while the service runs.
+
+Revised on 2026-12-23 for D107: being older is no longer enough to be replaced. Updated through the command: text; added sdd.decided-by decisions#D107.
 
 ## UC17.4
 
@@ -144,6 +148,8 @@ Forget asks that a pending erasure is finished within 1 minute after what held i
 
 The actor cannot see that the service was about to stop.
 
+Revised on 2026-12-23 for D105 and D107: the same holds for every reason to stop. Updated through the command: text; added sdd.decided-by decisions#D105; added sdd.decided-by decisions#D107.
+
 ## R506
 
 Without it, an update of DNA would have no effect until the service happens to stop. Asked in the parent, Q28.
@@ -152,9 +158,19 @@ Finding of the cold judge, second round, 2026-12-22. Without it, one waiting age
 
 Second judge round, 2026-12-22. Updated through the command: text.
 
+Revised on 2026-12-23 for D107. Before, any newer version of DNA replaced the service. How the older service ends moved to R553, because it holds for a stop and a restart too. Updated through the command: text; added sdd.decided-by decisions#D107.
+
+First cold judge, 2026-12-23. Control works whatever the numbers are (R565). Updated through the command: text.
+
+D111, 2026-12-23: the owner answered "I guess so", so Q28 of the parent is answered and gone. The answer is hedged, so the state stays. Updated through the command: added sdd.decided-by decisions#D111.
+
 ## R507
 
 Otherwise two versions in use on one machine would keep replacing each other.
+
+Edge added on 2026-12-23: a program that is too old is refused (R556), and the service goes on. Updated through the command: text.
+
+Second cold judge round, 2026-12-23. Control works whatever the versions are. Updated through the command: text.
 
 ## R508
 
@@ -354,6 +370,8 @@ Finding of the second cold judge, 2026-12-22. 20 seconds is an agent choice. Ask
 
 Finding of the cold judge, second round, 2026-12-22. It covers a takeover too, and is told apart from a wait of up to 60 seconds (R546). Updated through the command: text.
 
+Revised on 2026-12-23 for D106 and D107: what takes the place is a service of the current program. Updated through the command: text.
+
 ## UC22.3
 
 Finding of the second cold judge, 2026-12-22. Told apart from an actor that follows.
@@ -369,3 +387,147 @@ Written for the capability of copying a store, D70 to D72.
 ## R552
 
 Consistency review, 2026-12-22 (D74).
+
+## UC17.9
+
+Added on 2026-12-23 for D107, which tells three refusals apart.
+
+## UC17.10
+
+Added on 2026-12-23 for D107, which tells three refusals apart.
+
+## UC17.11
+
+Added on 2026-12-23 for D107, which tells three refusals apart.
+
+## UC21.2
+
+Added on 2026-12-23 for D107, which settles what D102 left open: how a client learns that the program is too old for it.
+
+## UC36
+
+Added on 2026-12-23 for D107: a person can see, start, stop and restart a service. The goal is A9.7 of the parent.
+
+Revised on 2026-12-23 for D110: the owner said that the commands should be there, so that a person can take control when needed. Updated through the command: state assumed to induced; added sdd.decided-by decisions#D110.
+
+## UC36.1
+
+From the decision graph: a path that does not reach the goal, which D107 leaves open.
+
+## UC36.2
+
+From the decision graph: a path that does not reach the goal, which D107 leaves open.
+
+## UC36.3
+
+From the decision graph: a path that does not reach the goal, which D107 leaves open.
+
+## UC36.4
+
+From the decision graph: a path that does not reach the goal, which D107 leaves open.
+
+## R553
+
+Moved out of R506 on 2026-12-23, where it was said only of a service that is replaced. That a stop and a restart by a person end a copy too is an agent choice, asked in the parent, Q48.
+
+Revised on 2026-12-23 for D110: a person also waits for a copy, unless they ask not to. Q48 of the parent is answered and gone. Updated through the command: text; added sdd.decided-by decisions#D110.
+
+## R554
+
+The other half of R506: most versions change nothing that the two say to each other.
+
+Second cold judge round, 2026-12-23. Control works whatever the versions are. Updated through the command: text.
+
+D111, 2026-12-23: the owner answered "I guess so", so Q28 of the parent is answered and gone. The answer is hedged, so the state stays. Updated through the command: added sdd.decided-by decisions#D111.
+
+## R555
+
+From D107. Replacing the service would not help, and would end its waits for nothing.
+
+First cold judge, 2026-12-23. Control works whatever the numbers are (R565). Updated through the command: text.
+
+## R556
+
+From D107. An endpoint for agents runs for days, and starting it again is enough when DNA was updated meanwhile.
+
+First cold judge, 2026-12-23. Control works whatever the numbers are (R565). Updated through the command: text.
+
+## R557
+
+From D107, which tells this case apart and does not replace the service for it. R514 is about a part that DNA does not know.
+
+## R558
+
+From D106. Tried on 2026-12-23 (dna#27): a running `dna mcp` started the old version again, or could start none.
+
+First cold judge, 2026-12-23. For any other DNA, a removed file leaves no current program (K43). Updated through the command: text.
+
+## R559
+
+From D107.
+
+## R560
+
+From D107. Starting is not a way to replace a service.
+
+## R561
+
+From D107. The next request starts a service, as UC1 of the parent asks. A stop does not wait for an erasure, unlike a stop for lack of use (R504), because the person asked for it.
+
+First cold judge, 2026-12-23. Said in the terms of forget#R408, which finishes an erasure once what held it up ends. Updated through the command: text.
+
+## R562
+
+From D107.
+
+Revised on 2026-12-23 for D110: a restart may first wait for a copy. Updated through the command: text.
+
+## R563
+
+What can be known before a service is ended is looked at first. D109: an older DNA cannot open a store that has a newer form.
+
+## R564
+
+The limit of R549. Asked in the parent, Q27.
+
+Revised on 2026-12-23 for D110: the time of a copy does not count. Updated through the command: text; added sdd.decided-by decisions#D110.
+
+## R565
+
+They are the way out when the two cannot work together.
+
+## R566
+
+The person has to ask for that copy again.
+
+Revised on 2026-12-23 for D110: only then does a copy end because of it. Updated through the command: text; added sdd.decided-by decisions#D110.
+
+## R567
+
+From D107: the client compares the same number.
+
+## R568
+
+First cold judge, 2026-12-23. A path that was missing. The limit is that of R549.
+
+## UC36.5
+
+First cold judge, 2026-12-23. A path that was missing.
+
+The decision it rests on was added, 2026-12-23. Updated through the command: added sdd.decided-by decisions#D107.
+
+## R569
+
+From D110: a copy that is being made is waited for. What becomes of a command that is ended while it waits is an agent choice: nothing was done yet, so nothing is.
+
+Cold judge on D109 and D110, 2026-12-23. It says what holds for a copy that is begun during the wait. Updated through the command: text.
+
+## UC36.6
+
+Added on 2026-12-23 for D110.
+
+The decision it rests on was added. Updated through the command: added sdd.decided-by decisions#D110.
+
+## R570
+
+Found by the cold judge, 2026-12-23. The program does so already, and no criterion said it. The form of R504.

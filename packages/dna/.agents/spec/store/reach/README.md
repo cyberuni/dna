@@ -30,10 +30,10 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Extensions:**
   - **UC17.1** (assumed) Another process is starting the service at that moment: that one answers (E502).
     <!-- ail -->
-  - **UC17.2** (assumed) The service is about to stop because nobody uses it: the request is answered all the same (E503).
+  - **UC17.2** (assumed) The service is stopping: the request is answered all the same (E503).
     <!-- ail -->
-  - **UC17.3** (assumed) The service that runs is of an older DNA: the newer one takes its place (E504).
-    <!-- ail -->
+  - **UC17.3** (assumed) The service that runs is too old for the program (K44): the current program takes its place (E504).
+    <!-- ail sdd.decided-by: decisions#D107 -->
   - **UC17.4** (induced) The answer is lost: the actor is told that the result is not known (E505).
     <!-- ail sdd.from: store#UC1.2 -->
   - **UC17.5** (assumed) The location holds a file that is no store, or is in a folder that does not exist: refused (E506).
@@ -44,6 +44,12 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail -->
   - **UC17.8** (assumed) The service cannot be started, or does not respond: the actor is told so (E532).
     <!-- ail -->
+  - **UC17.9** (assumed) The service is too old for the program, and so is the current program (K43): refused (E534).
+    <!-- ail sdd.decided-by: decisions#D107 -->
+  - **UC17.10** (assumed) The program is too old for the service (K44): refused (E535).
+    <!-- ail sdd.decided-by: decisions#D107 -->
+  - **UC17.11** (assumed) The program asks for something that DNA has and this service does not have yet: refused (E536).
+    <!-- ail sdd.decided-by: decisions#D107 -->
 
 ### **UC18** (assumed) — Keep others out of a store (A9.4)
 <!-- ail sdd.decided-by: decisions#D32; sdd.serves: store#A9.4 -->
@@ -108,6 +114,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Extensions:**
   - **UC21.1** (assumed) DNA is not on the machine: the application is told so (E527).
     <!-- ail -->
+  - **UC21.2** (assumed) The client and the service cannot work together: the application is told which of the two is too old (E534, E535).
+    <!-- ail sdd.decided-by: decisions#{D102, D107} -->
 
 ### **UC22** (induced) — Hear of changes as they come (A1.1, A5.2)
 <!-- ail sdd.from: store#A5.2; sdd.serves: store#{A1.1, A5.2} -->
@@ -125,24 +133,50 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
   - **UC22.3** (induced) A single request waits, and DNA stops: the actor is told that the result is not known (E533).
     <!-- ail sdd.from: store#UC1.2 -->
 
+### **UC36** (induced) — Control the service of a store (A9.7)
+<!-- ail sdd.decided-by: decisions#{D107, D110}; sdd.serves: store#A9.7 -->
+
+- **Trigger:** a person wants to know what serves a store, or to have its service stop or start anew, such as after a DNA that came through cargo was replaced.
+- **Entry node:** `S`
+- **Entry points:** the command line.
+- **Inputs:** what to do: tell the state, start, stop, or restart; for a stop or a restart, whether to go on without waiting for a copy (`--now`); and the location of the store, when it is not the own store of the person.
+- **Success:** the person knows the state of the service, or the service is in the state that the person asked for.
+- **Extensions:**
+  - **UC36.1** (assumed) The service is in that state already: the person is told so (E539, E541).
+    <!-- ail -->
+  - **UC36.2** (assumed) The current program cannot serve the store: refused, and a service that runs goes on (E543).
+    <!-- ail -->
+  - **UC36.3** (assumed) The service does not end in time: the person is told so (E544).
+    <!-- ail -->
+  - **UC36.4** (assumed) The new service does not start: the person is told so (E545).
+    <!-- ail -->
+  - **UC36.5** (assumed) The service runs, and does not answer when its state is asked for: the person is told so (E546).
+    <!-- ail sdd.decided-by: decisions#D107 -->
+  - **UC36.6** (assumed) The service is making a copy: DNA waits for it, or ends it when the person asks to go on without waiting (E547, E548).
+    <!-- ail sdd.decided-by: decisions#D110 -->
+
 ## Decision graph
 
 ```mermaid
 flowchart TD
   P([A process sends a request])
   P -->|E500: no service runs| p0[One is started, and answers]
-  P -->|E501: a service runs| p1[It answers]
+  P -->|E501: a service runs, and neither it nor the program is too old for the other| p1[It answers]
   P -->|E502: another process is starting one| p2[That one answers]
-  P -->|E503: the service is stopping because it is not used| p3[Answered all the same]
-  P -->|E504: the service is of an older DNA| p4[A newer one takes its place, and answers]
+  P -->|E503: the service is stopping| p3[Answered all the same]
+  P -->|E504: the service is too old for the program, and the current program is not| p4[A service of the current program takes its place, and answers]
   P -->|E505: the answer is lost| p5[Told that the result is not known]
   P -->|E506: the location holds no store, and none can be made there| p6[Refused, and nothing there changed]
   P -->|E507: too large, or not understood| p7[Refused, and nothing done]
   P -->|E531: it names no location| p8[The own store of the person is used]
   P -->|E532: the service cannot be started, or does not respond| p9[Told so, with the cause where it is known]
+  P -->|E534: the service and the current program are both too old for the program| p10[Refused, told that DNA is too old, and the service goes on]
+  P -->|E535: the program is too old for the service| p11[Refused, told that the program is too old, and the service goes on]
+  P -->|E536: neither is too old, and the service does not have what the program asks for| p12[Refused, naming what is missing, and the service goes on]
   V([A service that runs])
   V -->|E508: nobody uses it| v1[It stops]
   V -->|E509: an erasure is pending| v2[It goes on]
+  V -->|E549: it is making a copy| v3[It goes on]
   O([Someone tries to reach a store])
   O -->|E510: with the key, or for what needs none| o1[Answered]
   O -->|E511: with no key, or a wrong one| o2[Refused, and told nothing of the store]
@@ -170,6 +204,19 @@ flowchart TD
   H -->|E529: none does| h2[Told that there is none, with the point to go on from]
   H -->|E530: it follows, and DNA stops meanwhile| h3[Goes on when DNA runs again]
   H -->|E533: it sent a single request, and DNA stops meanwhile| h4[Told that the result is not known]
+  S([A person controls the service of a store])
+  S -->|E537: asks for its state| s1[Told it, and nothing is started or stopped]
+  S -->|E546: asks for its state, and it runs and does not answer| s10[Told so]
+  S -->|E538: starts or restarts it, and none runs| s2[One is started from the current program]
+  S -->|E539: starts it, and one runs| s3[Told so, and it goes on]
+  S -->|E540: stops it, and one runs that makes no copy| s4[It ends, and none runs]
+  S -->|E547: stops or restarts it, and it is making a copy| s11[Told so, and it goes on until the copy ended, and ends then]
+  S -->|E548: stops or restarts it without waiting, and it is making a copy| s12[The copy ends unfinished, the person is told so, and the service ends]
+  S -->|E541: stops it, and none runs| s5[Told so]
+  S -->|E542: restarts it, and one runs that makes no copy| s6[It ends, and one of the current program runs]
+  S -->|E543: starts or restarts it, and the current program cannot serve the store| s7[Refused, saying why, and one that runs goes on]
+  S -->|E544: the service that is to end does not end in time| s8[Told so]
+  S -->|E545: the new service does not start| s9[Told so, with the cause where it is known]
 ```
 
 ## Criteria
@@ -186,11 +233,11 @@ flowchart TD
   <!-- ail sdd.from: UC17 -->
 - **R504** (assumed) A service does not stop for lack of use while an erasure is pending (E509).
   <!-- ail sdd.from: UC17 -->
-- **R505** (assumed) A request sent while the service is stopping for lack of use is answered as any other request is, and is not reported as not known (E503).
-  <!-- ail sdd.from: UC17 -->
-- **R506** (assumed) A request sent with a newer DNA than the one that runs the service is answered by the newer one. Before that, the older service ends its waits for a change at once, each answered as a wait whose time is over, ends a copy it is making as one that cannot be finished (copy#R711), and answers every other request it had taken (E504).
-  <!-- ail sdd.from: UC17 -->
-- **R507** (assumed) A request sent with an older DNA than the one that runs the service does not stop or replace that service (E501).
+- **R505** (assumed) A request sent while the service is stopping, whether for lack of use, because the current program takes its place, or because a person or an update stops or restarts it, is answered as any other request is, and is not reported as not known (E503).
+  <!-- ail sdd.from: UC17; sdd.decided-by: decisions#{D105, D107} -->
+- **R506** (assumed) A request, other than one that controls the service (UC36), whose program the service is too old for (K44), while the current program (K43) is not too old for it, is answered by a service of the current program, which takes the place of the older one (E504).
+  <!-- ail sdd.from: UC17; sdd.decided-by: decisions#{D107, D111} -->
+- **R507** (assumed) A request, other than one that controls the service (UC36), sent with an older DNA than the one that runs the service does not stop or replace that service (E501, E535).
   <!-- ail sdd.from: UC17 -->
 - **R508** (induced) A process whose edit, set-up of an instance, erasure, drop, or copy (K35 of the parent) was cut short because DNA stopped is told that it is not known whether it was done (E505).
   <!-- ail sdd.from: UC17, store#UC1.2; sdd.decided-by: decisions#D33 -->
@@ -208,10 +255,24 @@ flowchart TD
   <!-- ail sdd.from: UC17 -->
 - **R522** (assumed) A request that names no location, through any entry point, uses the own store of the person who sends it. It is the same store from every folder, is made on first use, and is not the store of any other user (E531).
   <!-- ail sdd.from: UC17 -->
-- **R549** (assumed) When the service of a store cannot be started, cannot be replaced by that of a newer DNA, or does not take a request, the actor is told so within 20 seconds, with the cause where it is known. The time that a request waits for a change, once it was taken, does not count (E504, E532).
+- **R549** (assumed) When the service of a store cannot be started, cannot be replaced by one of the current program, or does not take a request, the actor is told so within 20 seconds, with the cause where it is known. The time that a request waits for a change, once it was taken, does not count (E504, E532).
   <!-- ail sdd.from: UC17 -->
 - **R552** (assumed) A request for at most 0 datums, changes, threads, or steps is refused as not understood, through every entry point, and nothing is done (E507).
   <!-- ail sdd.from: UC17, store#R24; sdd.decided-by: decisions#D74 -->
+- **R553** (assumed) A service whose place the current program takes, or that a person or an update stops or restarts, ends its waits for a change at once, each answered as a wait whose time is over, and answers every other request it had taken. A copy it is making ends as one that cannot be finished (copy#R711) when the current program takes its place, or when a person asked for the stop or the restart without waiting. In every other case the service is made to end only once it makes no copy (R569, install#R862) (E503, E504, E540, E542, E548).
+  <!-- ail sdd.from: UC17, UC36; sdd.decided-by: decisions#{D105, D107, D110} -->
+- **R554** (assumed) A request, other than one that controls the service (UC36), sent with a newer DNA than the one that runs the service is answered by that service, which is not replaced, when neither is too old for the other (E501).
+  <!-- ail sdd.from: UC17; sdd.decided-by: decisions#{D107, D111} -->
+- **R555** (assumed) When a service is too old for the program that sends a request, and the current program is too old for it too, the request, unless it controls the service (UC36), is refused with DNA named as what is too old. Nothing is done, and the service goes on (E534).
+  <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D107 -->
+- **R556** (assumed) When a program is too old for the service, its request, unless it controls the service (UC36), is refused with the program named as what is too old, and with the advice to start it again or to update it. Nothing is done, and the service goes on (E535).
+  <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D107 -->
+- **R557** (assumed) When neither is too old for the other, and a program asks for an action, a setting, or any other part that it knows and the service does not, the request is refused, naming that part. When the current program is newer than the service, the refusal says that a restart of the service may bring it. Nothing is done, and the service goes on (E536).
+  <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D107 -->
+- **R558** (assumed) A service that DNA starts runs the current program of that moment, also when the process that asks runs an earlier version of it, and also when the file of that process was replaced, or, for the installed program (K42), removed after it was started (E500, E504).
+  <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D106 -->
+- **R570** (assumed) A service does not stop for lack of use while it is making a copy (E549).
+  <!-- ail sdd.from: UC17, R553 -->
 
 ### UC18
 
@@ -282,6 +343,8 @@ flowchart TD
   <!-- ail sdd.from: UC21 -->
 - **R544** (assumed) The client works on every release of Node that Node itself still supports (E526).
   <!-- ail sdd.from: UC21 -->
+- **R567** (assumed) The client for TypeScript has a protocol number of its own, and R506, R554, R555, R556, and R557 hold for a request sent through it. The current program is then that of the DNA that the client finds on the machine (E501, E504, E534, E535, E536).
+  <!-- ail sdd.from: UC21; sdd.decided-by: decisions#{D102, D107} -->
 
 ### UC22
 
@@ -293,6 +356,29 @@ flowchart TD
   <!-- ail sdd.from: UC22, store#UC1.2 -->
 - **R550** (assumed) A single request that waits for a change and is cut off because DNA stopped is told that the result is not known. Sent again with the same point, it gives every change recorded after that point (E533).
   <!-- ail sdd.from: UC22, store#UC1.2; sdd.decided-by: decisions#D33 -->
+
+### UC36
+
+- **R559** (assumed) A person who asks for the state of a service is told whether one runs for that store and, when one does, its version of DNA, the version of the current program, and whether either of the two is too old for the other. Asking starts no service and stops none (E537).
+  <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D107 -->
+- **R560** (assumed) After a person started the service of a store, one runs. When one ran before, it goes on, and the person is told so (E538, E539).
+  <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D107 -->
+- **R561** (assumed) When a person is told that the service of a store is stopped, none runs for that store until the next request starts one. The person is also told when none ran, and when an erasure is still pending: the stop then holds it up until a service runs again (forget#R408) (E540, E541).
+  <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D107 -->
+- **R562** (assumed) When a person is told that the service of a store was restarted, a service runs for it that was started after the request, from the current program. This also holds when none ran before, and when the one before was of the same version (E538, E542).
+  <!-- ail sdd.from: UC36; sdd.decided-by: decisions#{D106, D107} -->
+- **R563** (assumed) A start or a restart is refused, naming the cause, when there is no current program that runs on this machine, or when it cannot read the form in which a newer DNA wrote the store (R10 of the parent). A service that runs goes on (E543).
+  <!-- ail sdd.from: UC36; sdd.decided-by: decisions#{D107, D109} -->
+- **R564** (assumed) When the service that is to end has not ended within 20 seconds, or a new one does not answer within 20 seconds after it was started, the person who asked for the stop or the restart is told which of the two it is, with the cause where it is known. The first 20 seconds count from the request or, when DNA waits for a copy (R569), from the end of that copy (E544, E545).
+  <!-- ail sdd.from: UC36; sdd.decided-by: decisions#{D107, D110} -->
+- **R565** (assumed) The state, a stop, and a restart can be asked of a service that is too old for the program, and of one that the program is too old for (E537, E540, E542).
+  <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D107 -->
+- **R566** (assumed) A person who asks for a stop or a restart without waiting is told of each copy that ended because of it (E548).
+  <!-- ail sdd.from: UC36; sdd.decided-by: decisions#{D107, D110} -->
+- **R568** (assumed) When the service of a store runs and does not answer within 20 seconds, a person who asks for its state is told so (E546).
+  <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D107 -->
+- **R569** (assumed) When a person stops or restarts a service that is making a copy, and did not ask to go on without waiting, the person is told for which store DNA waits. The service goes on answering, and ends once it makes no copy, also none that was begun meanwhile. When the person ends the command meanwhile, the service is neither stopped nor restarted (E547).
+  <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D110 -->
 
 ## Open questions
 

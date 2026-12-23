@@ -508,6 +508,8 @@ From the graph.
 
 On 2026-12-22 it was made to say that it is about the DNA that opens the store. An older client of a newer service is another case: that service answers it (E501, R507).
 
+On 2026-12-23 (D107) that service answers it unless the client is too old for it (reach#R556). The text of R10 did not change.
+
 ## R11
 
 Council 2026-12-22, on the scale of 10 million datums: "yes, and could be more." See K21.
@@ -691,3 +693,73 @@ Finding of the cold judge, 2026-12-22. An answer kept in the field that it read 
 What is compared, then and now.
 
 Finding of the cold judge, 2026-12-22. A fact of a sum is never in the state. Updated: text.
+
+## N25
+
+D102 sends only the client to npm, and leaves its publishing for after the program can be installed.
+
+## N26
+
+D101 names curl as the way to install.
+
+## N27
+
+From D108.
+
+## N28
+
+From D109.
+
+## N29
+
+From D108, which says what a checksum does not find.
+
+## N30
+
+From D108.
+
+## N31
+
+Agent choice, 2026-12-23. No decision names it, and a reader of the install spec would otherwise look for it.
+
+## N32
+
+Agent choice, 2026-12-23, as for copies (N23). D105 to D109 name only commands.
+
+## K42
+
+From D106, which lets an update change only a program that was installed this way.
+
+## K43
+
+From D106. The second case is an agent choice: a DNA that came another way has no versions beside each other.
+
+## K44
+
+From D107. That a service also knows the lowest number of a program is an agent choice, 2026-12-23: D107 tells a program that is too old apart, and something has to decide it. A request without a number comes from an application that uses the service without the client (UC17), and nothing can be said of its age.
+
+## K45
+
+From D108 and R22.
+
+## A9.6
+
+From D101: until then the only way was to build it from a clone, which needs Rust.
+
+## A9.7
+
+From D107, which lets a person see, start, stop and restart a service.
+
+Revised on 2026-12-23 for D110: the owner wants a person to be able to take control when needed. Updated through the command: state assumed to induced; added sdd.decided-by decisions#D110.
+
+## A14
+
+D101: publishing the first release still needs the yes of the owner.
+
+D111, 2026-12-23: the owner says yes to each release, and not only to the first. The text did not change. Updated through the command: added sdd.decided-by decisions#D111.
+
+## A14.1
+
+From D108, which has each file built and tested by a workflow, and D101.
+
+D111, 2026-12-23: the owner says yes to each release, and not only to the first. The text did not change. Updated through the command: added sdd.decided-by decisions#D111.

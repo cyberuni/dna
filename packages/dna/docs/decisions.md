@@ -570,6 +570,40 @@ program write it out, which has to be repeated after each update. Still to settl
 **D104. cynapse is to be rebuilt directly on DNA.** Owner, on 2026-12-23. The agent had first proposed DNA as a second store behind cynapse's interface, and changed that when the
 owner pointed out that cynapse is not fully built: it has one known consumer and little data, so there is little to protect. The work, and the decisions on cynapse itself, are in its own repository.
 
+**D105. `dna update` restarts running services as its last step.** Owner, on 2026-12-23, on [dna#27](https://github.com/cyberuni/dna/issues/27). The owner had first
+corrected the agent, on the same day: the service has its own start and stop, and whether it has to restart depends on the case. The reason for restarting is in the
+[research on herdr](../../../.research/herdr-role-separation/conclusion.md): all that must survive is in the store file, so restarting is cheap. Alternative: leave services running and say which need a
+restart. What would change it: a service that holds something which a restart loses.
+
+**D106. Each version has its own folder, and one link says which is current.** Agent, on 2026-12-23. The folders are in `~/.local/share/dna/versions`, and `~/.local/bin/dna` leads to the
+current one. Switching the link is one step, so a stopped update leaves a working program. The previous version is kept. A service is always started from the current program, never from the
+version of the process that asks: a `dna mcp` runs for days, and would start an old service again. Alternative: replace the file in place, rejected because on Linux a running `dna mcp` could then not start
+a service at all. `dna update` changes only a program that was installed this way. For any other, such as by cargo, it says so.
+
+**D107. What a program and a service say to each other has a number of its own.** Agent, on 2026-12-23. The service tells its number, and a program says the oldest number it can work
+with. Outside `dna update`, a newer program replaces a service only when that service is too old for it. Before, any newer version did (R506). The other cases are told apart too: a program that is too
+old for the service, and an action that the service does not have. A person can see, start, stop and restart a service with `dna service`. Alternative: compare versions, rejected because most
+versions change nothing that the two say to each other. This follows the owner's correction in D105, and settles what D102 left open: the client compares the same number.
+
+**D108. GitHub Releases hold the program, first for Linux on x64 and arm64.** Agent, on 2026-12-23. A workflow builds and tests each file, linked statically so that the age of the system does not
+matter. The site serves the install script. Each file is checked against a published SHA-256 before it is used. That finds a broken download, and not a release that someone
+took over. macOS and Windows wait until DNA was tried there. DNA looks for a new version only when asked. What would change it: users on other systems, or a need for signed releases.
+
+**D109. An update stays on the new version unless that version starts no service at all.** Agent, on 2026-12-23, after the owner answered D110. When the service of one store does not start on the new version and
+another does, the new version stays, and DNA names the store and the cause. When none starts, the version itself is likely broken, and DNA goes back to the previous one. It does so only if no store was given a
+newer form, because an older DNA cannot open such a store. There is no command to go back to an older version, because it could lock a person out of a store. To find the services, each one is listed in a
+folder of its user. Alternatives: go back for every store when one fails, which the owner thought likely wrong (D110); look through all processes, rejected because that differs on each system.
+
+**D110. Answers on installing and updating.** Owner, on 2026-12-23, to questions of the agent. The install command leaves a DNA that works as it is, and names `dna update`: "ok". A copy that is being
+made is waited for: "agree should wait". Going back for every store because the service of one does not start: "likely not". Without a network, `dna update` stops and restarts nothing: "yes". The commands that
+control the service "should be there so user can take control when needed". Agent: so a stop and a restart by a person wait for a copy too, as an update does, and `--now` ends the copy
+instead, so that the person keeps control.
+
+**D111. The owner approves every release, and a newer DNA leaves an older service running.** Owner, on 2026-12-23. On releases, the owner chose that each one needs a yes, and not only the first. Agent: `dna update` puts
+a release on the machines of others, so a person decides. Alternative: later releases go out once their tests pass. On the service, the agent asked whether a newer DNA, outside `dna update`, leaves an older service running
+unless it is too old (D107). The owner: "for development? I guess so". It mostly concerns someone who builds DNA or installs it with cargo. What would change it: people who are often surprised that an
+old service still answers.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

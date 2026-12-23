@@ -253,10 +253,39 @@ try {
 			],
 		})
 		const now = (await ask({ do: 'threads', most: 100, asked })).answers[0].threads.length
-		return `withdrawn from the thread (${before} to ${after}). Erasing the message alone (${datums[0].gone}) says that its ${left[0]?.field} is left. With the field, the text is ${text}. A timeline counts as a thread (${threads} to ${now})`
+		assert.equal(now, threads)
+		return `withdrawn from the thread (${before} to ${after}). Erasing the message alone (${datums[0].gone}) says that its ${left[0]?.field} is left. With the field, the text is ${text}. Threads listed, before and after a timeline was made: ${threads} and ${now}`
 	})
 
-	await goal('Human: triage my own inbox', async () => 'the dashboard has no view of what is unread or not handled')
+	await goal('Human: triage my own inbox', async () => {
+		// What the inbox of the dashboard asks. The page itself has its own tests, in a browser.
+		const waits = async () => {
+			const connects = [
+				{ role: 'value', to: me },
+				{ role: 'field', to: 'awaits' },
+			]
+			const { answers } = await ask({
+				do: 'connecting',
+				connects,
+				without: [{ role: 'answers', step: 'subject' }],
+				asked,
+			})
+			return answers[0].datums.length
+		}
+		const before = await waits()
+		const { message } = await ask({
+			do: 'post',
+			thread: work,
+			text: 'In full, or in part?',
+			by: worker,
+			awaits: [me],
+		})
+		const meanwhile = await waits()
+		await ask({ do: 'post', thread: work, text: 'In full.', by: me, answers: message, direction: true })
+		const after = await waits()
+		assert.deepEqual([meanwhile - before, after - before], [1, 0])
+		return `waiting for the council: ${before}, then ${meanwhile}, and ${after} once it was answered`
+	})
 
 	await goal('Observer: watch without disturbing', async () => {
 		const { changes } = await ask({ do: 'changes', after: 'beginning', most: 1000 })
@@ -327,11 +356,12 @@ try {
 
 	await goal('Human: start a conversation', async () => {
 		const { point } = await ask({ do: 'changes', after: 'now' })
-		const heard = ask({ do: 'changes', after: point, within: 5 })
+		const heard = ask({ do: 'changes', after: point }, { wait: 5000 })
 		const thread = await make('refunds', me, [{ connects: { subject: '#it', field: field.awaits }, content: 'worker' }])
 		await post(thread, me, 'Can you look at refunds?')
 		const { changes } = await heard
-		return `a person opened a channel and wrote. A waiting runtime heard ${changes.length > 0}`
+		assert(changes.length)
+		return 'a person opened a channel and wrote, and a waiting runtime heard of it'
 	})
 
 	await goal('Any: join and leave a channel', async () => {

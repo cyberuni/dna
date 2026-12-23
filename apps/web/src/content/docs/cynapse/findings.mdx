@@ -8,7 +8,7 @@ import { useCases } from '../../../lib/cynapse'
 export const count = (mark) => useCases.filter((one) => one.mark === mark).length
 export const needs = (gap) => useCases.filter((one) => one.gaps.includes(gap)).map((one) => one.id).join(', ')
 
-**DNA's model fits cynapse, and most of what cynapse needs is there now.** Of the 25 use cases, {count('works')} work, {count('awkward')} work but are awkward, and {count('missing')} miss something. Everything cynapse has to remember could be kept as datums, with no change to the model. DNA had to gain six things for that. Four are built, and the inbox and sharing between machines are left.
+**DNA's model fits cynapse, and most of what cynapse needs is there now.** Of the 25 use cases, {count('works')} work, {count('awkward')} work but are awkward, and {count('missing')} miss something. Everything cynapse has to remember could be kept as datums, with no change to the model. DNA had to gain six things for that. Five are built, and sharing between machines is left.
 
 Each use case was tried on DNA by [a program you can run again](https://github.com/cyberuni/dna/blob/main/.research/cynapse-on-dna/trial.mjs). The store was small, so this says nothing about speed at size.
 
@@ -34,7 +34,7 @@ So DNA does not make a network by itself. It wakes nobody, and it works on one m
 | **G1** | Erasing a message says what is attached to it and can still be read, and can take its words along | Built, for UC15 |
 | **G2** | Capture something only if it is not there yet, in one step | Built, for UC1, UC2, UC6, UC7, UC10, UC18, UC19 |
 | **G3** | Ask for what is left: not read, not dealt with, not answered | Built, for UC9, UC10, UC14, UC16, UC23 |
-| **G4** | An inbox in the dashboard, and a list of threads that holds only conversations | {needs('G4')} |
+| **G4** | An inbox in the dashboard, and a list of threads that holds only conversations | Built, for UC15 and UC16 |
 | **G5** | Check whether a store is whole | Built, for UC20 |
 | **G6** | Share a store, or part of one, between machines | {needs('G6')} |
 
@@ -58,17 +58,16 @@ These are not faults in DNA. They are costs of moving.
 
 ## What was not tried
 
-- The unread count of a busy reader in a store with millions of messages. It no longer reads each channel whole, but it was not timed at that size.
+- An inbox with many busy channels. On a store of 10 million datums it opened in about 0.15 seconds, with 50 threads, one of a million members, and few messages in the others.
 - A notifier (UC23). DNA can drive one, and none was built.
 - Several machines. Neither cynapse nor DNA shares a store between them.
-- The screens. They are drawings, and no agent or person has used them.
+- The screens. They are drawings, and no agent or person has used them. DNA's own inbox was tried by tests in a browser, and by nobody yet.
 
 ## What to do next
 
-1. Build G4 in DNA, with its specification first.
-2. Run the use cases again, this time also with a million messages.
-3. If UC1 to UC24 work, put cynapse's own library on DNA behind the interface it has now, and run its own tests against both stores.
-4. Design G6 apart from this.
-5. Then decide whether to move. That decision belongs to cynapse, and is made in its repository.
+1. Run the use cases again, this time also with a million messages.
+2. If UC1 to UC24 work, put cynapse's own library on DNA behind the interface it has now, and run its own tests against both stores.
+3. Design G6 apart from this.
+4. Then decide whether to move. That decision belongs to cynapse, and is made in its repository.
 
-The screens do not have to wait for all of this. The thread, decision and type screens need nothing that DNA lacks. Neither does the inbox, now that G3 is built.
+The screens do not have to wait for all of this. They need nothing that DNA lacks.

@@ -23,6 +23,7 @@ function novel({ ask }) {
 		by: mia,
 		datums: [
 			...named('bridge', 'Chapter 8: the bridge'),
+			...named('ending', 'Chapter 12: the ending'),
 			...named('story', 'The long night'),
 			{ key: 'timeline' },
 			{ connects: { subject: '#story', timeline: '#timeline' } },
@@ -50,7 +51,16 @@ function novel({ ask }) {
 	post(keys.bridge, researcher, 'She did. Chapter 8 says so, and nothing later gives it back.', { answers: asks })
 	const says = post(keys.bridge, mia, 'Good catch. Change chapter 9, and keep the arm lost.', { direction: true })
 	post(keys.bridge, editor, 'Done. She now ties the rope with her teeth.', { answers: says })
-	return keys
+	post(
+		keys.ending,
+		researcher,
+		'Chapter 12 opens at dawn, and chapter 11 ends at noon the same day. Which one moves?',
+		{
+			awaits: [mia],
+		},
+	)
+	post(keys.ending, editor, 'I would keep the dawn. It is the better scene.')
+	return { ...keys, mia }
 }
 
 const dna = store()
@@ -59,7 +69,8 @@ try {
 	const keys = novel(dna)
 	const page = await browser.page()
 	const shots = {
-		thread: { view: `/thread/${keys.bridge}`, shows: 'with her teeth', height: 1010 },
+		inbox: { view: '/inbox', person: keys.mia, shows: 'Which one moves?', height: 930 },
+		thread: { view: `/thread/${keys.bridge}`, shows: 'with her teeth', height: 1030 },
 		datum: {
 			view: `/datum/${keys.ann}?scopes=${encodeURIComponent(keys.story)}&at=${encodeURIComponent(keys.c10)}`,
 			shows: 'spy',
@@ -71,10 +82,16 @@ try {
 	await page.tell('Emulation.setScrollbarsHidden', { hidden: true })
 	for (const theme of ['light', 'dark']) {
 		await page.tell('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] })
-		for (const [name, { view, shows, height }] of Object.entries(shots)) {
+		for (const [name, { view, person, shows, height }] of Object.entries(shots)) {
 			await size(height)
 			await page.go('about:blank')
 			await page.go(dna.open(`#${view}`))
+			// The browser remembers who it is for the second theme.
+			if (person && theme === 'light') {
+				await page.until('document.getElementById("known")')
+				await page.run(`void (document.getElementById('known').value = ${JSON.stringify(person)})`)
+				await page.click('This is me')
+			}
 			await page.sees(shows)
 			await new Promise((settled) => setTimeout(settled, 300))
 			await page.run('document.activeElement?.blur(); scrollTo(0, 0)')

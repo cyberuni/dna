@@ -58,6 +58,16 @@ Erasing removes nothing else that is attached. The answer names it under `left`:
 
 What someone else wrote about your message stays, unless you may erase it. It is named there as well.
 
+## Ask somebody
+
+A message can wait for one or more people or agents, each named by identity:
+
+```sh
+dna post <thread> "May I delete the old build?" --by <you> --awaits <person>
+```
+
+It stays in the [inbox](/dna/using/dashboard/#see-what-waits-for-you) of each of them until somebody answers it, or until that person says it is dealt with. DNA wakes nobody: an agent sees it when it asks.
+
 ## Capture something only if it is not there yet
 
 Two agents that look first and capture then can both find nothing, and both capture. Give the question with the capture, and DNA does both as one step:

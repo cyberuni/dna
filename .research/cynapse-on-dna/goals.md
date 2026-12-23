@@ -3,8 +3,8 @@
 Tried on 2026-12-22 with DNA at [7ea2278](https://github.com/cyberuni/dna/commit/7ea2278), through the TypeScript client. The first 20 goals are the rows of the use-case table in
 cynapse's specification at `dab3666`. Run it again with `node .research/cynapse-on-dna/trial.mjs` after `cargo build` in `packages/dna`.
 
-**21 work, 2 work but are awkward, and 2 miss something.** The last five rows were added the same day, after the owner said that cynapse is
-a network where agents and people communicate. Of the first 20, 10 worked, 6 were awkward and 4 missed something at first. G1, G2, G3 and G5 were built the same day
+**23 work, 1 works but is awkward, and 1 misses something.** The last five rows were added the same day, after the owner said that cynapse is
+a network where agents and people communicate. Of the first 20, 10 worked, 6 were awkward and 4 missed something at first. G1 to G5 were built the same day
 because of what this found. The store was small, so this says nothing about speed.
 
 The same goals are described as use cases, with diagrams and proposed screens, on the site under "cynapse on DNA".
@@ -27,8 +27,8 @@ The same goals are described as use cases, with diagrams and proposed screens, o
 | Agent | Record a decision | works | `post` takes no type, so the type is a second capture |
 | Agent | Branch a discussion | works | |
 | Agent | Hold a question open past my own process | works | It lasts, and one question gives those that are still open (G3, built) |
-| Human | Browse and clean up | awkward | Taking a message out of a thread works. Erasing takes the words along when asked, and says what is left (G1, built). A timeline is listed as a thread (G4) |
-| Human | Triage my own inbox | **missing** | DNA can be asked for what is unread or not dealt with. The dashboard does not show it (G4) |
+| Human | Browse and clean up | works | Taking a message out of a thread works. Erasing takes the words along when asked, and says what is left (G1, built). A timeline is not listed as a thread (G4, built) |
+| Human | Triage my own inbox | works | The dashboard shows what waits for a person, answered in place, and then what is not read (G4, built) |
 | Observer | Watch without disturbing | works | Reading marks nothing |
 | Consumer | Its own types | works | Any datum can be a type. Nothing checks a payload, and cynapse does not either (its M6) |
 | Consumer | Write a decision back to GitHub, once | works | 8 tried at once, and 1 was allowed to write (G2, built) |
@@ -56,7 +56,7 @@ because its answer was lost (sent twice, a message is there twice today). cynaps
 found: Unread, not dealt with, and still open are the same kind of question: the members of a set, or what connects a
 datum, **without** those that something else is attached to, or only those after a place. Today a caller reads everything and filters.
 
-**G4. The dashboard for a person with an inbox.** Show what is unread, and list as threads only the sets that hold messages. It rests on G3.
+**G4. The dashboard for a person with an inbox. Built on 2026-12-22:** what waits for a person, what they have not read, and a list of threads that holds only sets with messages (D89, D90).
 
 **G5. Check a store. Built on 2026-12-22:** `dna check` (D88). A store of 10 million datums is checked in 8 to 10 seconds.
 

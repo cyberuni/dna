@@ -84,3 +84,10 @@
 - Why: DNA exists now, so the question can be tried and not only argued. The owner put serving cynapse first.
 - Conclusion changed materially: no. cynapse can be built on DNA, and five gaps are named (G1 to G5).
 - Triggered by: the run itself.
+
+## 2026-12-22 (G1 to G5 built)
+
+- What changed: 23 of the 25 use cases work, 1 is awkward (bringing in old messages) and 1 misses something (another machine).
+- Why: DNA gained G1 to G5. The last was the inbox of the dashboard, and a list of threads that holds only conversations.
+- Conclusion changed materially: no. What is left for cynapse in DNA is G6, sharing between machines.
+- Triggered by: the trial, run again.

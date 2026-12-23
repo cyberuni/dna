@@ -54,7 +54,8 @@ The owner decided on 2026-12-22 that serving cynapse comes first (D76). In order
    [the results](../../../.research/cynapse-on-dna/goals.md). Five more were added the same day (D84). Moving cynapse itself is a change to that repository, and is decided there.
 3. **What is missing,** each with its spec first, in this order (D80): say what an erasure leaves readable (G1, built), capture only if something is
    not there yet (G2, built), ask for what is left (G3, built), an inbox in the dashboard (G4, built), and check a store (G5, built). Sharing a store
-   between machines (G6) needs a design of its own, and comes later.
+   between machines (G6) needs a design of its own, and is planned once the obvious gaps are closed (D103).
+4. **Installing and updating.** With curl, and with `dna update` (D101). Next.
 
 After that, memory for agents (U5): finding things, then a fair test against an agent that searches plain files, with facts that change and
 sources that disagree.

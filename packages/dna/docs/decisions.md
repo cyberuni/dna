@@ -555,6 +555,21 @@ drift. A check that the shared workflow cannot run would change this.
 repository is public. This ends D46. Agent: it goes to GitHub Pages whenever it changes on `main`. Alternative: publish only
 by hand. Rejected because the site would then fall behind. What would change it: the repository becomes private again.
 
+**D101. The program is installed with curl, and updates itself with `dna update`.** Owner, on 2026-12-23: "I thought we are installing through
+curl and support `dna update`". Until then the only way was to build it from a clone, which needs Rust. The `dna` program does not go to npm.
+What is left to settle, such as the platforms and where the files are kept, is on the issue for this work. Publishing the first release still needs the owner's yes.
+
+**D102. Only the TypeScript client goes to npm.** Owner, on 2026-12-23, who first said that it depends on what the client does, and agreed to the agent's proposal
+after seeing it. What it does: it runs the `dna` program to start the service and learn how to reach it, sends requests over HTTP on the same machine, sends a
+request again only when it is certain that nothing was done, follows changes across a restart, and has a type for every request and answer. It holds no store, no rule of the model, and no
+copy of the program, and installs no other package. Node applications, cynapse among them, get their packages from npm. Alternatives: copy it into each application, which drifts from the program; or let the
+program write it out, which has to be repeated after each update. Still to settle: how a client learns that the program is too old for it. It is not published yet, and is of no use before the program can be installed (D101).
+
+**D103. Sharing between machines (G6) is planned after the obvious gaps are closed.** Owner, on 2026-12-23. Installing and updating (D101) comes first.
+
+**D104. cynapse is to be rebuilt directly on DNA.** Owner, on 2026-12-23. The agent had first proposed DNA as a second store behind cynapse's interface, and changed that when the
+owner pointed out that cynapse is not fully built: it has one known consumer and little data, so there is little to protect. The work, and the decisions on cynapse itself, are in its own repository.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

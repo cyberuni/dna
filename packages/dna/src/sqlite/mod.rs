@@ -15,7 +15,9 @@ use crate::{
     forget::{plan_drop, plan_erasure, DropRefusal, Dropped, EraseRefusal, Erased, Erasure, Request},
     store::Store,
 };
-use rusqlite::{ffi::ErrorCode, params, params_from_iter, Connection, OpenFlags, OptionalExtension, Row};
+use rusqlite::{
+    config::DbConfig, ffi::ErrorCode, params, params_from_iter, Connection, OpenFlags, OptionalExtension, Row,
+};
 use std::{
     fs::File,
     io::Read,
@@ -91,6 +93,13 @@ fn to_write(path: &Path) -> Result<Connection, rusqlite::Error> {
     Ok(file)
 }
 
+/// Closing the last connection empties the log into the file and removes it. Nothing may do that to a store that is refused,
+/// because the two may not belong together.
+fn keep_log(file: &Connection, is_kept: bool) -> Result<(), rusqlite::Error> {
+    file.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, is_kept)?;
+    Ok(())
+}
+
 /// The form of the store at a place. `None` when there is none. It changes nothing in the store.
 pub fn form_of(path: &Path) -> Result<Option<i64>, OpenRefusal> {
     if !path
@@ -164,6 +173,7 @@ impl Sqlite {
                 // A process that stopped while it made the store left a change half done. SQLite must undo it first.
                 Err(error) if error.sqlite_error_code() == Some(ErrorCode::ReadOnly) => {
                     file = to_write(path)?;
+                    keep_log(&file, true)?;
                     form(&file)?
                 }
                 form => form?,
@@ -187,6 +197,7 @@ impl Sqlite {
             }
         }
         let file = to_write(path)?;
+        keep_log(&file, true)?;
         file.busy_timeout(Duration::from_secs(5))?;
         file.set_prepared_statement_cache_capacity(64);
         // A capture is confirmed only when it is safe on disk (D31).
@@ -233,6 +244,9 @@ impl Sqlite {
             store.file.pragma_update(None, "user_version", FORM)?;
         }
         store.file.execute_batch("commit")?;
+        // Nothing can be done with a store whose marks cannot be read, so it is refused here.
+        store.marks()?;
+        keep_log(&store.file, false)?;
         Ok(store)
     }
 

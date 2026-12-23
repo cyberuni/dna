@@ -78,6 +78,7 @@ pub struct Engine {
     /// An erasure is not finished yet.
     pub erasing: Arc<AtomicBool>,
     pub copying: Copying,
+    place: Arc<Path>,
     /// The store had an earlier form until now.
     pub is_raised: bool,
     /// What tells this store from its copies.
@@ -85,8 +86,8 @@ pub struct Engine {
 }
 
 /// Says why the store at this place was not opened.
-fn not_opened(store: &Path, refusal: OpenRefusal) -> Failure {
-    let store = store.display();
+fn not_opened(place: &Path, refusal: OpenRefusal) -> Failure {
+    let store = place.display();
     match refusal {
         OpenRefusal::Newer => Failure::new(
             "newer-store",
@@ -94,8 +95,7 @@ fn not_opened(store: &Path, refusal: OpenRefusal) -> Failure {
         ),
         OpenRefusal::NotAStore => Failure::new("not-a-store", format!("the file at {store} is not a store of DNA")),
         OpenRefusal::Leftovers(files) => {
-            let files: Vec<_> = files.iter().map(|file| file.display().to_string()).collect();
-            let files = files.join(" and ");
+            let files = named(&files);
             Failure::new(
                 "leftovers",
                 format!(
@@ -104,14 +104,46 @@ fn not_opened(store: &Path, refusal: OpenRefusal) -> Failure {
                 ),
             )
         }
-        OpenRefusal::Damaged(why) => Failure::new("damaged", format!("the store at {store} is damaged: {why}")),
+        OpenRefusal::Damaged(why) => with_a_way_on(
+            place,
+            Failure::new("damaged", format!("the store at {store} is damaged: {why}")),
+        ),
         OpenRefusal::Trouble(why) => Failure::new("trouble", format!("the store at {store} cannot be opened: {why}")),
     }
+}
+
+fn named(files: &[PathBuf]) -> String {
+    let files: Vec<_> = files.iter().map(|file| file.display().to_string()).collect();
+    files.join(" and ")
+}
+
+/// A backup that was written into the file of a store is mixed with the log beside it, and nothing tells that apart from
+/// other damage. A service that stops empties its log, so the log has to be copied before.
+fn with_a_way_on(store: &Path, mut failure: Failure) -> Failure {
+    let logs = logs(store);
+    if failure.cause == "damaged" && !logs.is_empty() {
+        failure.message += &format!(
+            ". If a backup was just written over this store: first copy {} to another place and keep it, because it can hold \
+             captures that are nowhere else. Then stop the service, move away what is left of the log, and copy the backup \
+             again",
+            named(&logs)
+        );
+    }
+    failure
 }
 
 /// Refuses a store beside which a log is left that may be that of an earlier one, and not its own. SQLite would mix the two.
 /// A service that was killed, or could not empty its log, leaves its door, which tells whose log it was.
 pub fn has_its_own_log(store: &Path) -> Result<(), Failure> {
+    let mut left = logs(store);
+    if !left.is_empty() && store.try_exists().is_ok_and(|is_there| !is_there) {
+        let (left, store) = (named(&left), store.display());
+        let message = format!(
+            "no store is at {store}, but its log is: {left}. The log can hold captures that are nowhere else, so do not \
+             delete it. Put the store back beside it, or move the log away and keep it"
+        );
+        return Err(Failure::new("leftovers", message));
+    }
     let Some(door) = Door::find(store) else {
         return Ok(());
     };
@@ -121,15 +153,13 @@ pub fn has_its_own_log(store: &Path) -> Result<(), Failure> {
     if !has_other_mark && still.as_ref().is_none_or(|still| still.store) {
         return Ok(());
     }
-    let mut left = logs(store);
     // Another log than the one of that service came here with the store.
     if still.is_some_and(|still| !still.log) {
         left.retain(|log| !log.to_string_lossy().ends_with("-wal"));
     }
     // Every log beside a copy that was never opened is refused later.
     if !left.is_empty() && mark.as_deref() != Some("") {
-        let left: Vec<_> = left.iter().map(|file| file.display().to_string()).collect();
-        let (left, store) = (left.join(" and "), store.display());
+        let (left, store) = (named(&left), store.display());
         let message = format!(
             "{left} may belong to an earlier store that was at {store}, and would then be mixed into the one that is there \
              now. It can hold captures that are nowhere else, so do not delete it. If it is from the earlier store, move \
@@ -180,6 +210,7 @@ impl Engine {
             written,
             erasing,
             copying,
+            place: store.into(),
             is_raised,
             mark,
         })
@@ -216,7 +247,8 @@ impl Engine {
             let _ = tried.await;
         }
         to.send(Job::Asked(Asked { request, answer })).map_err(|_| gone())?;
-        told.await.map_err(|_| gone())?
+        let told = told.await.map_err(|_| gone())?;
+        told.map_err(|failure| with_a_way_on(&self.place, failure))
     }
 }
 

@@ -1169,10 +1169,88 @@ fn a_backup_is_not_mixed_with_the_log_of_the_store_it_replaces() {
 fn the_log_of_a_store_that_was_moved_away_is_kept_for_it() {
     let (place, [held, _]) = killed(["a.dna", "o.dna"]);
     moves(&place, "a.dna", "away");
-    may_be_mixed(&place);
-    assert!(!place.at("a.dna").exists());
+    let log = fs::read(place.at("a.dna-wal")).unwrap();
+    for step in ["killed", "door removed"] {
+        if step == "door removed" {
+            fs::remove_file(place.at("a.dna.door")).unwrap();
+        }
+        let before = files(place.0.path());
+        let refused = place.dna("a.dna", &["about"]).unwrap_err();
+        assert_eq!(refused["cause"], "leftovers", "R722: {step}: {refused}");
+        let message = refused["message"].as_str().unwrap();
+        for told in [
+            "no store is at",
+            "a.dna-wal",
+            "Put the store back",
+            "move the log away and keep it",
+        ] {
+            assert!(message.contains(told), "R722: {step}: {told}: {message}");
+        }
+        assert!(!message.contains(".door"), "R722: {step}: {message}");
+        assert_eq!(files(place.0.path()), before, "R722: {step}");
+        assert!(fs::read(place.at("a.dna-wal")).unwrap() == log, "R722: {step}");
+    }
     moves(&place, "away", "a.dna");
     assert_eq!(place.dna("a.dna", &["changes"]).unwrap(), held, "R5");
+}
+
+#[test]
+fn an_empty_log_keeps_no_new_store_away() {
+    let place = Place::new();
+    fs::write(place.at("a.dna-wal"), "").unwrap();
+    let me = place.me();
+    place.dna("a.dna", &["copy", "b.dna", "--by", &me]).unwrap();
+    place.dna("b.dna", &["about"]).expect("R716");
+}
+
+/// `cp` writes into the file that is there, so nothing tells that it is another store now.
+#[test]
+fn a_damaged_store_with_a_log_says_what_to_do_after_a_backup() {
+    let place = Place::new();
+    let me = place.me();
+    // More than a service reads when it starts.
+    for _ in 0..20 {
+        place.dna("a.dna", &["add", &"x".repeat(20_000), "--by", &me]).unwrap();
+    }
+    place.dna("a.dna", &["service", "stop"]).unwrap();
+    let damage = |place: &Place| {
+        let mut bytes = fs::read(place.at("a.dna")).unwrap();
+        bytes[4096..].fill(0x5a);
+        fs::write(place.at("a.dna"), bytes).unwrap();
+    };
+    let way = "If a backup was just written over this store";
+    let told = |typed: &[&str]| {
+        let refused = place.dna("a.dna", typed).unwrap_err();
+        assert_eq!(refused["cause"], "damaged", "R9: {refused}");
+        refused["message"].as_str().unwrap().to_owned()
+    };
+    let whole = fs::read(place.at("a.dna")).unwrap();
+    damage(&place);
+    assert!(!told(&["changes"]).contains(way), "R9: no log is there");
+    let _ = place.dna("a.dna", &["service", "stop"]);
+    fs::write(place.at("a.dna"), &whole).unwrap();
+    place.dna("a.dna", &["add", "in the log", "--by", &me]).unwrap();
+    place.kill("a.dna");
+    let log = fs::read(place.at("a.dna-wal")).unwrap();
+    for runs in [false, true] {
+        fs::write(place.at("a.dna"), &whole).unwrap();
+        if runs {
+            place.dna("a.dna", &["service", "start"]).unwrap();
+        }
+        damage(&place);
+        let message = told(&["changes"]);
+        for part in [
+            way,
+            "first copy",
+            "a.dna-wal",
+            "Then stop the service",
+            "copy the backup again",
+        ] {
+            assert!(message.contains(part), "R9: {runs}: {part}: {message}");
+        }
+        // What it says to keep is still there.
+        assert!(fs::read(place.at("a.dna-wal")).unwrap().starts_with(&log), "R9: {runs}");
+    }
 }
 
 /// Changes what the door tells, as another DNA or another drive would have.

@@ -91,3 +91,11 @@
 - Why: DNA gained G1 to G5. The last was the inbox of the dashboard, and a list of threads that holds only conversations.
 - Conclusion changed materially: no. What is left for cynapse in DNA is G6, sharing between machines.
 - Triggered by: the trial, run again.
+
+## 2026-12-22 (a million messages)
+
+- What changed: added `at-scale.mjs`, which times what cynapse asks on a store with a million messages.
+- Why: the trial used a small store, so nothing was known about speed.
+- Conclusion changed materially: no. All but one request took a few milliseconds, or 160 for 50 channels together. What waits for a
+  person takes longer with every question that this person answered: 330 milliseconds after 10,000 (D91).
+- Triggered by: two runs, which agreed.

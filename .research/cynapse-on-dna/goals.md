@@ -5,7 +5,8 @@ cynapse's specification at `dab3666`. Run it again with `node .research/cynapse-
 
 **23 work, 1 works but is awkward, and 1 misses something.** The last five rows were added the same day, after the owner said that cynapse is
 a network where agents and people communicate. Of the first 20, 10 worked, 6 were awkward and 4 missed something at first. G1 to G5 were built the same day
-because of what this found. The store was small, so this says nothing about speed.
+because of what this found. How it does with a million messages is
+timed by `at-scale.mjs`, and its result is on the site under "Findings".
 
 The same goals are described as use cases, with diagrams and proposed screens, on the site under "cynapse on DNA".
 

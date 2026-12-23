@@ -14,3 +14,4 @@
 | [dna-store-fit](dna-store-fit/conclusion.md) | Which general database should DNA sit on, and should it be written in TypeScript or Rust? |
 | [typedb](typedb/conclusion.md) | Should DNA reuse TypeDB 3 instead of its own layer on SQLite, and what should it learn from it? |
 | [mcp-protocol](mcp-protocol/conclusion.md) | Which revisions of MCP should DNA speak, and what does each one ask of a server? |
+| [herdr-role-separation](herdr-role-separation/conclusion.md) | How does herdr divide work between what a person sees and what keeps running, and what does DNA's service learn from it? |

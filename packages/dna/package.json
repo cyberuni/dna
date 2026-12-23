@@ -2,6 +2,7 @@
 	"name": "@cyberuni/dna",
 	"version": "0.1.0",
 	"private": true,
+	"license": "MIT",
 	"description": "Asks DNA, and starts it when it is not running. It needs the dna program on the same machine.",
 	"type": "module",
 	"exports": {

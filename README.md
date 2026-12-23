@@ -41,3 +41,7 @@ design notes and a Meteor package, after an earlier project, AgileControl2008. T
 [`2014`](https://github.com/cyberuni/dna/tree/2014) preserves that state. The specification
 was rewritten in 2026, first from what cynapse learned while implementing it, then from the
 owner's original vision.
+
+## License
+
+[MIT](LICENSE)

@@ -873,6 +873,10 @@ fn a_service_does_not_stop_before_an_erasure_is_finished() {
     reader.execute_batch("begin; select count(*) from datum").unwrap();
     assert_eq!(place.dna(&["erase", &secret, "--by", &me]).unwrap()["pending"], true);
     place.kill();
+    // The system takes a moment to end it. A service that starts meanwhile leaves, because the store has one.
+    let lock = fs::File::open(format!("{}.lock", place.store().display())).unwrap();
+    lock.lock().unwrap();
+    drop(lock);
     let mut service = place.command(&["serve", "--idle-minutes", "0"]).spawn().unwrap();
     thread::sleep(Duration::from_secs(1));
     assert!(

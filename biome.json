@@ -1,0 +1,23 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+	"extends": ["@repobuddy/biome/recommended"],
+	"files": {
+		"includes": ["!**/dist", "!**/node_modules", "!**/target", "!**/.astro", "!archive", "!**/.agents", "!.claude"]
+	},
+	"overrides": [
+		{
+			"includes": ["**/*.astro"],
+			"linter": { "rules": { "correctness": { "noUnusedVariables": "off", "noUnusedImports": "off" } } }
+		},
+		{
+			"includes": [".research/**", "apps/web/scripts/**", "packages/dna/examples/**", "packages/dna/tests/**"],
+			"linter": {
+				"rules": {
+					"suspicious": {
+						"noConsole": { "level": "error", "options": { "allow": ["log", "info", "warn", "error"] } }
+					}
+				}
+			}
+		}
+	]
+}

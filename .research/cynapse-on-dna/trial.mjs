@@ -29,7 +29,10 @@ try {
 	const { keys: field } = await ask({
 		do: 'capture',
 		by: me,
-		datums: ['status', 'handled', 'read to', 'awaits', 'published', 'holder'].map((name) => ({ key: name, content: name })),
+		datums: ['status', 'handled', 'read to', 'awaits', 'published', 'holder'].map((name) => ({
+			key: name,
+			content: name,
+		})),
 	})
 	/** A thing with a handle and a name. */
 	const make = async (text, by = captain, more = []) =>
@@ -47,16 +50,24 @@ try {
 			})
 		).keys.it
 	const fact = (subject, of, content, by, more = {}) =>
-		ask({ do: 'capture', by, datums: [{ key: 'it', content, connects: { subject, field: of, ...more } }] }).then((one) => one.keys.it)
-	const post = (thread, by, text, more = {}) => ask({ do: 'post', thread, by, text, ...more }).then((one) => one.message)
-	const messages = async (set, fields = ['text'], part) => (await ask({ do: 'members', set, fields, part, asked })).sets[0]?.members ?? []
+		ask({ do: 'capture', by, datums: [{ key: 'it', content, connects: { subject, field: of, ...more } }] }).then(
+			(one) => one.keys.it,
+		)
+	const post = (thread, by, text, more = {}) =>
+		ask({ do: 'post', thread, by, text, ...more }).then((one) => one.message)
+	const messages = async (set, fields = ['text']) =>
+		(await ask({ do: 'members', set, fields, asked })).sets[0]?.members ?? []
 
 	const [work, inbox] = [await make('github:acme/app#7'), await make('agent/worker')]
 
 	await goal('Runtime: a durable address, kept current', async () => {
 		const unit = await make('unit/1', captain)
 		await fact(unit, field.status, 'retired', captain)
-		await ask({ do: 'capture', by: captain, datums: [{ key: 'h', content: 'unit/one' }, { connects: { alias: '#h', of: unit } }] })
+		await ask({
+			do: 'capture',
+			by: captain,
+			datums: [{ key: 'h', content: 'unit/one' }, { connects: { alias: '#h', of: unit } }],
+		})
 		assert.deepEqual([await handle('unit/1'), await handle('unit/one')], [[unit], [unit]])
 		const find = async () => (await handle('unit/2'))[0] ?? (await make('unit/2', captain))
 		const made = new Set(await at_once(8, find))
@@ -96,11 +107,15 @@ try {
 		}
 	})
 
-	await goal('Runtime: find the channel of a repository', async () => `its handle leads to ${(await handle('github:acme/app#7')).length} datum`)
+	await goal(
+		'Runtime: find the channel of a repository',
+		async () => `its handle leads to ${(await handle('github:acme/app#7')).length} datum`,
+	)
 
 	await goal('Runtime: an exclusive claim', async () => {
 		const service = await make('service/db')
-		const held = async () => (await ask({ do: 'state', thing: service, field: field.holder, asked })).state[0]?.facts ?? []
+		const held = async () =>
+			(await ask({ do: 'state', thing: service, field: field.holder, asked })).state[0]?.facts ?? []
 		const got = await at_once(8, async (at) => {
 			if ((await held()).length) return false
 			await fact(service, field.holder, `unit ${at}`, captain)
@@ -136,13 +151,18 @@ try {
 	await goal('Agent: mark an inbox message dealt with', async () => {
 		const [first] = await messages(inbox)
 		await fact(first.id, field.handled, true, worker)
-		const open = (await messages(inbox, ['text', field.handled])).filter((one) => !one.state.some((state) => state.field === field.handled && state.facts?.length))
+		const open = (await messages(inbox, ['text', field.handled])).filter(
+			(one) => !one.state.some((state) => state.field === field.handled && state.facts?.length),
+		)
 		return `marked, and ${open.length} are left, after reading all of them`
 	})
 
 	await goal('Agent: brief myself on a channel in one call', async () => {
 		await fact(work, field.status, 'open', captain)
-		const [state, last] = await Promise.all([ask({ do: 'state', thing: work, asked }), ask({ do: 'members', set: work, fields: ['text'], part: { from: 'last', most: 20 }, asked })])
+		const [state, last] = await Promise.all([
+			ask({ do: 'state', thing: work, asked }),
+			ask({ do: 'members', set: work, fields: ['text'], part: { from: 'last', most: 20 }, asked }),
+		])
 		return `${state.state.length} fields and the last ${last.sets[0].members.length} messages`
 	})
 
@@ -167,8 +187,23 @@ try {
 		for (const question of [one, two]) await fact(question, field.awaits, null, worker, { value: captain })
 		await post(work, captain, '5432', { answers: one })
 		sent = 0
-		const waits = (await ask({ do: 'connecting', connects: [{ to: captain, role: 'value' }, { to: field.awaits, role: 'field' }], asked })).answers[0].datums
-		const open = await Promise.all(waits.map(async ({ connects }) => !(await ask({ do: 'connecting', connects: [{ to: connects.subject[0], role: 'answers' }], asked })).answers[0]?.datums.length))
+		const waits = (
+			await ask({
+				do: 'connecting',
+				connects: [
+					{ to: captain, role: 'value' },
+					{ to: field.awaits, role: 'field' },
+				],
+				asked,
+			})
+		).answers[0].datums
+		const open = await Promise.all(
+			waits.map(
+				async ({ connects }) =>
+					!(await ask({ do: 'connecting', connects: [{ to: connects.subject[0], role: 'answers' }], asked })).answers[0]
+						?.datums.length,
+			),
+		)
 		return `${waits.length} asked, ${open.filter(Boolean).length} still open, after looking for the answers of each`
 	})
 
@@ -183,7 +218,14 @@ try {
 		const { datums } = await ask({ do: 'get', ids: [wrong] })
 		const text = (await ask({ do: 'state', thing: wrong, field: 'text', asked })).state[0]?.facts?.[0]?.content
 		const line = await make('a timeline')
-		await ask({ do: 'capture', by: me, datums: [{ key: 'c1', content: 'chapter 1' }, { content: 1, connects: { member: '#c1', set: line } }] })
+		await ask({
+			do: 'capture',
+			by: me,
+			datums: [
+				{ key: 'c1', content: 'chapter 1' },
+				{ content: 1, connects: { member: '#c1', set: line } },
+			],
+		})
 		const now = (await ask({ do: 'threads', most: 100, asked })).answers[0].threads.length
 		return `withdrawn from the thread (${before} to ${after}). Erasing the message (${datums[0].gone}) leaves its text: ${JSON.stringify(text)}. A timeline counts as a thread (${threads} to ${now})`
 	})
@@ -196,7 +238,14 @@ try {
 	})
 
 	await goal('Consumer: its own types', async () => {
-		const { keys } = await ask({ do: 'capture', by: me, datums: [{ key: 'a', content: 'sdd.decision' }, { key: 'b', content: 'sdd.decision' }] })
+		const { keys } = await ask({
+			do: 'capture',
+			by: me,
+			datums: [
+				{ key: 'a', content: 'sdd.decision' },
+				{ key: 'b', content: 'sdd.decision' },
+			],
+		})
 		return `a type is any datum. Two called the same are two types: ${keys.a !== keys.b}. Nothing checks a payload`
 	})
 

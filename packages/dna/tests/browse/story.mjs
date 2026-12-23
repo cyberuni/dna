@@ -10,69 +10,79 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const program = process.env.DNA ?? join(root, 'target/debug/dna')
 
 export function store() {
-  const folder = mkdtempSync(join(tmpdir(), 'dna-browse-'))
-  const env = { ...process.env, DNA_STORE: join(folder, 'a.dna') }
-  const run = (...args) => execFileSync(program, args, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
-  const ask = (request) => JSON.parse(run('do', JSON.stringify(request)))
-  const door = () => JSON.parse(execFileSync('cat', [`${env.DNA_STORE}.door`], { encoding: 'utf8' }))
-  return {
-    ask,
-    run,
-    open: (...view) => run('open', '--no-browser', ...view).trim(),
-    refusal: (request) => JSON.parse(spawnSync(program, ['do', JSON.stringify(request)], { env, encoding: 'utf8' }).stderr),
-    door,
-    stop: () => process.kill(door().process),
-    remove() {
-      try {
-        process.kill(door().process)
-      } catch {}
-      rmSync(folder, { recursive: true, force: true, maxRetries: 5 })
-    },
-  }
+	const folder = mkdtempSync(join(tmpdir(), 'dna-browse-'))
+	const env = { ...process.env, DNA_STORE: join(folder, 'a.dna') }
+	const run = (...args) => execFileSync(program, args, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+	const ask = (request) => JSON.parse(run('do', JSON.stringify(request)))
+	const door = () => JSON.parse(execFileSync('cat', [`${env.DNA_STORE}.door`], { encoding: 'utf8' }))
+	return {
+		ask,
+		run,
+		open: (...view) => run('open', '--no-browser', ...view).trim(),
+		refusal: (request) =>
+			JSON.parse(spawnSync(program, ['do', JSON.stringify(request)], { env, encoding: 'utf8' }).stderr),
+		door,
+		stop: () => process.kill(door().process),
+		remove() {
+			try {
+				process.kill(door().process)
+			} catch {}
+			rmSync(folder, { recursive: true, force: true, maxRetries: 5 })
+		},
+	}
 }
 
 export function story({ ask }) {
-  const { by: ann } = ask({ do: 'set-up', name: 'chat', by: 'ann', voices: ['ann', 'bot'] })
-  const [, bot] = ask({ do: 'instances' }).instances[0].voices
-  const made = ask({
-    do: 'capture',
-    by: ann,
-    datums: [
-      { key: 'thread' },
-      { content: 'Release plan', connects: { subject: '#thread', field: 'name' } },
-      { key: 'age', content: 'age' },
-      { key: 'home', content: 'home' },
-      { key: 'eve' },
-      { content: 'Eve', connects: { subject: '#eve', field: 'name' } },
-      { content: 30, connects: { subject: '#eve', field: '#age' } },
-      { key: 'moved', content: 'Oslo', connects: { subject: '#eve', field: '#home' } },
-      { key: 'handle', content: 'people/eve' },
-      { connects: { alias: '#handle', of: '#eve' } },
-    ],
-  }).keys
-  ask({ do: 'capture', by: bot, datums: [{ content: 31, connects: { subject: made.eve, field: made.age } }] })
-  ask({ do: 'edit', fact: made.moved, content: 'Rome', meaning: 'recorded wrongly', by: ann, instance: 'chat' })
-  const first = ask({ do: 'post', thread: made.thread, text: 'Shall we ship?', by: ann })
-  const second = ask({ do: 'post', thread: made.thread, text: 'Yes, <b>today</b><img src=x onerror="window.hurt=1">', by: bot, answers: first.message })
-  ask({ do: 'post', thread: made.thread, text: 'Then run the checks.', by: ann, direction: true })
-  const tale = ask({
-    do: 'capture',
-    by: ann,
-    datums: [
-      { key: 'tale' },
-      { content: 'The long night', connects: { subject: '#tale', field: 'name' } },
-      { key: 'line' },
-      { connects: { subject: '#tale', timeline: '#line' } },
-      ...[1, 2, 3].flatMap((at) => [
-        { key: `c${at}`, content: `chapter ${at}` },
-        { content: at, connects: { member: `#c${at}`, set: '#line' } },
-      ]),
-      { content: 'whole', connects: { subject: made.eve, field: made.home, 'claimed in': '#tale', 'starts at': '#c1', 'ends at': '#c2' } },
-      { content: 'lost', connects: { subject: made.eve, field: made.home, 'claimed in': '#tale', 'starts at': '#c2' } },
-      { key: 'secret', content: 'a secret' },
-      { key: 'empty', content: '' },
-    ],
-  }).keys
-  ask({ do: 'erase', datums: [tale.secret], by: ann })
-  return { ann, bot, ...made, ...tale, first: first.message, second: second.message }
+	const { by: ann } = ask({ do: 'set-up', name: 'chat', by: 'ann', voices: ['ann', 'bot'] })
+	const [, bot] = ask({ do: 'instances' }).instances[0].voices
+	const made = ask({
+		do: 'capture',
+		by: ann,
+		datums: [
+			{ key: 'thread' },
+			{ content: 'Release plan', connects: { subject: '#thread', field: 'name' } },
+			{ key: 'age', content: 'age' },
+			{ key: 'home', content: 'home' },
+			{ key: 'eve' },
+			{ content: 'Eve', connects: { subject: '#eve', field: 'name' } },
+			{ content: 30, connects: { subject: '#eve', field: '#age' } },
+			{ key: 'moved', content: 'Oslo', connects: { subject: '#eve', field: '#home' } },
+			{ key: 'handle', content: 'people/eve' },
+			{ connects: { alias: '#handle', of: '#eve' } },
+		],
+	}).keys
+	ask({ do: 'capture', by: bot, datums: [{ content: 31, connects: { subject: made.eve, field: made.age } }] })
+	ask({ do: 'edit', fact: made.moved, content: 'Rome', meaning: 'recorded wrongly', by: ann, instance: 'chat' })
+	const first = ask({ do: 'post', thread: made.thread, text: 'Shall we ship?', by: ann })
+	const second = ask({
+		do: 'post',
+		thread: made.thread,
+		text: 'Yes, <b>today</b><img src=x onerror="window.hurt=1">',
+		by: bot,
+		answers: first.message,
+	})
+	ask({ do: 'post', thread: made.thread, text: 'Then run the checks.', by: ann, direction: true })
+	const tale = ask({
+		do: 'capture',
+		by: ann,
+		datums: [
+			{ key: 'tale' },
+			{ content: 'The long night', connects: { subject: '#tale', field: 'name' } },
+			{ key: 'line' },
+			{ connects: { subject: '#tale', timeline: '#line' } },
+			...[1, 2, 3].flatMap((at) => [
+				{ key: `c${at}`, content: `chapter ${at}` },
+				{ content: at, connects: { member: `#c${at}`, set: '#line' } },
+			]),
+			{
+				content: 'whole',
+				connects: { subject: made.eve, field: made.home, 'claimed in': '#tale', 'starts at': '#c1', 'ends at': '#c2' },
+			},
+			{ content: 'lost', connects: { subject: made.eve, field: made.home, 'claimed in': '#tale', 'starts at': '#c2' } },
+			{ key: 'secret', content: 'a secret' },
+			{ key: 'empty', content: '' },
+		],
+	}).keys
+	ask({ do: 'erase', datums: [tale.secret], by: ann })
+	return { ann, bot, ...made, ...tale, first: first.message, second: second.message }
 }

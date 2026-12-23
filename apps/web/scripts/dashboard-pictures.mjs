@@ -42,7 +42,11 @@ function novel({ ask }) {
 	})
 	ask({ do: 'edit', fact: keys.captain, content: 'spy', meaning: 'recorded wrongly', by: mia, instance: 'novel' })
 	const post = (thread, by, text, more) => ask({ do: 'post', thread, by, text, ...more }).message
-	const asks = post(keys.bridge, editor, 'Ann holds the bridge with both hands in chapter 9. Did she not lose an arm in chapter 8?')
+	const asks = post(
+		keys.bridge,
+		editor,
+		'Ann holds the bridge with both hands in chapter 9. Did she not lose an arm in chapter 8?',
+	)
 	post(keys.bridge, researcher, 'She did. Chapter 8 says so, and nothing later gives it back.', { answers: asks })
 	const says = post(keys.bridge, mia, 'Good catch. Change chapter 9, and keep the arm lost.', { direction: true })
 	post(keys.bridge, editor, 'Done. She now ties the rope with her teeth.', { answers: says })
@@ -56,7 +60,11 @@ try {
 	const page = await browser.page()
 	const shots = {
 		thread: { view: `/thread/${keys.bridge}`, shows: 'with her teeth', height: 1010 },
-		datum: { view: `/datum/${keys.ann}?scopes=${encodeURIComponent(keys.story)}&at=${encodeURIComponent(keys.c10)}`, shows: 'spy', height: 810 },
+		datum: {
+			view: `/datum/${keys.ann}?scopes=${encodeURIComponent(keys.story)}&at=${encodeURIComponent(keys.c10)}`,
+			shows: 'spy',
+			height: 810,
+		},
 	}
 	const size = (height) =>
 		page.tell('Emulation.setDeviceMetricsOverride', { width: WIDTH, height, deviceScaleFactor: SCALE, mobile: false })

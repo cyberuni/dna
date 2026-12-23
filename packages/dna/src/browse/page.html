@@ -16,10 +16,11 @@
     <a id="to-changes" href="#/changes">Changes</a>
     <a id="to-threads" href="#/threads">Threads</a>
   </nav>
+  <!-- biome-ignore lint/a11y/useSemanticElements: every browser knows the role, and older ones do not know the element -->
   <form id="find" role="search">
     <label for="find-text" class="hidden">Find a datum by its identity or a handle</label>
     <input id="find-text" type="search" placeholder="Identity or handle" autocomplete="off" spellcheck="false">
-    <button>Find</button>
+    <button type="submit">Find</button>
   </form>
   <button id="theme" type="button"></button>
 </header>

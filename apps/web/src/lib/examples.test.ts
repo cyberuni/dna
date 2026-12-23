@@ -26,10 +26,7 @@ const MARGIN = 2
 
 function inside(box: Box, graph: Graph): boolean {
 	return (
-		box.left >= MARGIN &&
-		box.top >= MARGIN &&
-		box.right <= graph.width - MARGIN &&
-		box.bottom <= graph.height - MARGIN
+		box.left >= MARGIN && box.top >= MARGIN && box.right <= graph.width - MARGIN && box.bottom <= graph.height - MARGIN
 	)
 }
 

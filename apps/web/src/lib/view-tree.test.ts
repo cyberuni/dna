@@ -47,15 +47,16 @@ describe('treeFrom', () => {
 	})
 
 	it('stops at the given depth', () => {
-		expect(outline(treeFrom(library, 'harbor', 1))).toEqual(['Harbor Library', '  has: Tide Tables', '  has: Salt Roads'])
+		expect(outline(treeFrom(library, 'harbor', 1))).toEqual([
+			'Harbor Library',
+			'  has: Tide Tables',
+			'  has: Salt Roads',
+		])
 		expect(treeFrom(library, 'harbor', 0).children).toEqual([])
 	})
 
 	it('does not follow a flow', () => {
-		const tree = treeFrom(
-			{ ...library, edges: [{ from: 'harbor', to: 'tide', flow: 'read' }] },
-			'harbor',
-		)
+		const tree = treeFrom({ ...library, edges: [{ from: 'harbor', to: 'tide', flow: 'read' }] }, 'harbor')
 		expect(tree.children).toEqual([])
 	})
 

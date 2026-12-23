@@ -10,354 +10,446 @@ let browser
 const stores = []
 before(async () => (browser = await launch()))
 after(async () => {
-  stores.forEach((one) => one.remove())
-  await browser?.close()
+	for (const one of stores) one.remove()
+	await browser?.close()
 })
 
 /** A page on a store of its own. */
 async function opened(view, fill = story) {
-  const dna = store()
-  stores.push(dna)
-  const told = fill(dna)
-  const page = await browser.page()
-  await page.size(1000, 800)
-  await page.go(dna.open(...(view ? [`#${view(told)}`] : [])))
-  const { port } = dna.door()
-  const visit = (to) => page.run(`void (location.hash = ${JSON.stringify(to)})`)
-  return { dna, told, page, visit, origin: `http://127.0.0.1:${port}` }
+	const dna = store()
+	stores.push(dna)
+	const told = fill(dna)
+	const page = await browser.page()
+	await page.size(1000, 800)
+	await page.go(dna.open(...(view ? [`#${view(told)}`] : [])))
+	const { port } = dna.door()
+	const visit = (to) => page.run(`void (location.hash = ${JSON.stringify(to)})`)
+	return { dna, told, page, visit, origin: `http://127.0.0.1:${port}` }
 }
 const datum = (id, query = '') => `/datum/${id}${query}`
 const main = 'document.getElementById("main").innerText'
 const has = (words) => `${main}.includes(${JSON.stringify(words)})`
 
 test('it opens without a key in sight, once, and asks nobody else (R600 to R605)', async () => {
-  const { dna, page, origin } = await opened()
-  await page.sees('erasure')
-  assert.equal(await page.run('location.href'), `${origin}/#/changes`.replace('#/changes', ''))
-  const { key } = dna.door()
-  assert.ok(!page.requests.some((one) => one.includes(key)))
-  assert.ok(page.requests.every((one) => one.startsWith(origin)), page.requests.join('\n'))
-  assert.equal(await page.run('document.cookie'), '', 'a script cannot read the session')
-  const address = dna.open()
-  await page.go(address)
-  await page.sees('erasure')
-  await page.go('about:blank')
-  await page.go(address)
-  await page.sees('This page is not open')
-  assert.ok(!(await page.run('document.body.innerText')).includes('Release plan'))
-  assert.deepEqual(page.errors.filter((one) => !one.includes('403')), [])
+	const { dna, page, origin } = await opened()
+	await page.sees('erasure')
+	assert.equal(await page.run('location.href'), `${origin}/#/changes`.replace('#/changes', ''))
+	const { key } = dna.door()
+	assert.ok(!page.requests.some((one) => one.includes(key)))
+	assert.ok(
+		page.requests.every((one) => one.startsWith(origin)),
+		page.requests.join('\n'),
+	)
+	assert.equal(await page.run('document.cookie'), '', 'a script cannot read the session')
+	const address = dna.open()
+	await page.go(address)
+	await page.sees('erasure')
+	await page.go('about:blank')
+	await page.go(address)
+	await page.sees('This page is not open')
+	assert.ok(!(await page.run('document.body.innerText')).includes('Release plan'))
+	assert.deepEqual(
+		page.errors.filter((one) => !one.includes('403')),
+		[],
+	)
 })
 
 test('it wears the same icon as the site', async () => {
-  const { page } = await opened()
-  await page.until(`document.querySelector('.brand img').naturalWidth > 0`)
-  const worn = await page.run(`fetch('/icon.svg').then((one) => one.text())`)
-  assert.equal(worn, readFileSync(new URL('../../../../apps/web/public/favicon.svg', import.meta.url), 'utf8'))
-  assert.deepEqual(page.errors, [])
+	const { page } = await opened()
+	await page.until(`document.querySelector('.brand img').naturalWidth > 0`)
+	const worn = await page.run(`fetch('/icon.svg').then((one) => one.text())`)
+	assert.equal(worn, readFileSync(new URL('../../../../apps/web/public/favicon.svg', import.meta.url), 'utf8'))
+	assert.deepEqual(page.errors, [])
 })
 
 test('a datum is shown whole, and everything on it leads on (R608 to R617, R664)', async () => {
-  const { told, page, visit } = await opened(({ eve }) => datum(eve))
-  await page.until(has('disagreement'))
-  const shown = await page.run(main)
-  for (const words of ['Eve', told.eve, 'no content', '30', '31', 'ann', 'bot', 'Rome', 'Oslo', 'corrected']) assert.ok(shown.includes(words), words)
-  await page.click('home')
-  await page.until(`location.hash.includes(${JSON.stringify(encodeURIComponent(told.home.split('/')[1]))})`)
-  await visit(datum(told.secret))
-  await page.until(has('erased'))
-  await visit(datum(told.empty))
-  await page.until(has('empty text'))
-  await visit(datum('subject'))
-  await page.until(has('part of the starting vocabulary'))
+	const { told, page, visit } = await opened(({ eve }) => datum(eve))
+	await page.until(has('disagreement'))
+	const shown = await page.run(main)
+	for (const words of ['Eve', told.eve, 'no content', '30', '31', 'ann', 'bot', 'Rome', 'Oslo', 'corrected'])
+		assert.ok(shown.includes(words), words)
+	await page.click('home')
+	await page.until(`location.hash.includes(${JSON.stringify(encodeURIComponent(told.home.split('/')[1]))})`)
+	await visit(datum(told.secret))
+	await page.until(has('erased'))
+	await visit(datum(told.empty))
+	await page.until(has('empty text'))
+	await visit(datum('subject'))
+	await page.until(has('part of the starting vocabulary'))
 })
 
 test('what an answer is unsure of is said beside its field, each in its own words (R615)', async () => {
-  const { told, page, visit } = await opened(({ shop }) => datum(shop), ({ ask }) => {
-    const { by, instance } = ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
-    const rule = (field, rule) => ({ connects: { instance, reads: field, 'by rule': rule } })
-    const about = (field, content, more) => ({ content, connects: { subject: '#shop', field, ...more } })
-    const told = ask({
-      do: 'capture',
-      by,
-      datums: [
-        ...['shop', 'order', 'stock', 'weight', 'owner', 'colour', 'place', 'tale'].map((key) => ({ key, content: key })),
-        rule('#stock', 'sum'),
-        rule('#weight', 'sum'),
-        rule('#colour', 'sum'),
-        rule('#colour', 'every'),
-        { ...about('#stock', 5, { because: '#order' }), key: 'bought' },
-        about('#stock', 2),
-        { ...about('#weight', 'heavy'), key: 'heavy' },
-        { ...about('#owner', 'Ann', { because: '#order' }), key: 'ann' },
-        about('#colour', 'red'),
-        { ...about('#place', 'Oslo', { 'starts at': '#tale' }), key: 'nowhere' },
-      ],
-    }).keys
-    ask({ do: 'capture', by, datums: [{ connects: { withdraws: told.order } }] })
-    return told
-  })
-  await page.until(has('the sum'))
-  const shown = await page.run(main)
-  for (const words of ['7 the sum', 'no total', 'these are no numbers', 'unplaced', 'not on the timeline', 'rule not usable']) assert.ok(shown.includes(words), `${words}\n${shown}`)
-  assert.equal(shown.split('in doubt').length - 1, 2, 'the total and the owner')
-  for (const cause of [told.bought, told.heavy, told.nowhere]) {
-    await visit(datum(told.shop))
-    await page.until(has('the sum'))
-    await page.run(`[...document.querySelectorAll('main a')].find((one) => one.hash.includes(${JSON.stringify(encodeURIComponent(cause.split('/')[1]))})).click()`)
-    await page.until(`location.hash.includes(${JSON.stringify(encodeURIComponent(cause.split('/')[1]))})`)
-  }
-  assert.deepEqual(page.errors, [])
+	const { told, page, visit } = await opened(
+		({ shop }) => datum(shop),
+		({ ask }) => {
+			const { by, instance } = ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
+			const rule = (field, rule) => ({ connects: { instance, reads: field, 'by rule': rule } })
+			const about = (field, content, more) => ({ content, connects: { subject: '#shop', field, ...more } })
+			const told = ask({
+				do: 'capture',
+				by,
+				datums: [
+					...['shop', 'order', 'stock', 'weight', 'owner', 'colour', 'place', 'tale'].map((key) => ({
+						key,
+						content: key,
+					})),
+					rule('#stock', 'sum'),
+					rule('#weight', 'sum'),
+					rule('#colour', 'sum'),
+					rule('#colour', 'every'),
+					{ ...about('#stock', 5, { because: '#order' }), key: 'bought' },
+					about('#stock', 2),
+					{ ...about('#weight', 'heavy'), key: 'heavy' },
+					{ ...about('#owner', 'Ann', { because: '#order' }), key: 'ann' },
+					about('#colour', 'red'),
+					{ ...about('#place', 'Oslo', { 'starts at': '#tale' }), key: 'nowhere' },
+				],
+			}).keys
+			ask({ do: 'capture', by, datums: [{ connects: { withdraws: told.order } }] })
+			return told
+		},
+	)
+	await page.until(has('the sum'))
+	const shown = await page.run(main)
+	for (const words of [
+		'7 the sum',
+		'no total',
+		'these are no numbers',
+		'unplaced',
+		'not on the timeline',
+		'rule not usable',
+	])
+		assert.ok(shown.includes(words), `${words}\n${shown}`)
+	assert.equal(shown.split('in doubt').length - 1, 2, 'the total and the owner')
+	for (const cause of [told.bought, told.heavy, told.nowhere]) {
+		await visit(datum(told.shop))
+		await page.until(has('the sum'))
+		await page.run(
+			`[...document.querySelectorAll('main a')].find((one) => one.hash.includes(${JSON.stringify(encodeURIComponent(cause.split('/')[1]))})).click()`,
+		)
+		await page.until(`location.hash.includes(${JSON.stringify(encodeURIComponent(cause.split('/')[1]))})`)
+	}
+	assert.deepEqual(page.errors, [])
 })
 
 test('a handle and an identity lead to a datum, and a wrong one is told apart (R608, R622)', async () => {
-  const { told, page } = await opened()
-  const find = async (words) => {
-    await page.run('document.getElementById("find-text").value = ""')
-    await page.type('#find-text', words)
-    await page.press('Enter')
-  }
-  await page.sees('erasure')
-  await find('people/eve')
-  await page.until(has('disagreement'))
-  await find('nobody/here')
-  await page.until(has('Nothing has the handle “nobody/here”'))
-  await find(told.eve.replace(/\d+$/, '99999'))
-  await page.until(has('The store does not hold'))
-  await find(told.first)
-  await page.until(has(told.first))
+	const { told, page } = await opened()
+	const find = async (words) => {
+		await page.run('document.getElementById("find-text").value = ""')
+		await page.type('#find-text', words)
+		await page.press('Enter')
+	}
+	await page.sees('erasure')
+	await find('people/eve')
+	await page.until(has('disagreement'))
+	await find('nobody/here')
+	await page.until(has('Nothing has the handle “nobody/here”'))
+	await find(told.eve.replace(/\d+$/, '99999'))
+	await page.until(has('The store does not hold'))
+	await find(told.first)
+	await page.until(has(told.first))
 })
 
 test('nothing that the store holds runs (R618)', async () => {
-  const { page, told, visit } = await opened(({ thread }) => `/thread/${thread}`)
-  await page.until(has('<b>today</b><img src=x'))
-  await visit('/changes')
-  await page.until(has('<b>today</b><img src=x'))
-  await visit(datum(told.second))
-  await page.until(has('<b>today</b><img src=x'))
-  assert.equal(await page.run('typeof window.hurt'), 'undefined')
-  assert.equal(await page.run('document.querySelectorAll("main img, main b").length'), 0)
-  assert.deepEqual(page.errors, [])
+	const { page, told, visit } = await opened(({ thread }) => `/thread/${thread}`)
+	await page.until(has('<b>today</b><img src=x'))
+	await visit('/changes')
+	await page.until(has('<b>today</b><img src=x'))
+	await visit(datum(told.second))
+	await page.until(has('<b>today</b><img src=x'))
+	assert.equal(await page.run('typeof window.hurt'), 'undefined')
+	assert.equal(await page.run('document.querySelectorAll("main img, main b").length'), 0)
+	assert.deepEqual(page.errors, [])
 })
 
 test('a long text is shown in part until the person asks (R619)', async () => {
-  const { page } = await opened(({ long }) => datum(long), ({ ask }) => {
-    const { by } = ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
-    return ask({ do: 'capture', by, datums: [{ key: 'long', content: `${'a'.repeat(10_000)}the end` }] }).keys
-  })
-  await page.until(has('This is not the whole text'))
-  assert.ok(!(await page.run(has('the end'))))
-  await page.click('This is not the whole text. Show all 10,007 characters')
-  await page.until(has('the end'))
+	const { page } = await opened(
+		({ long }) => datum(long),
+		({ ask }) => {
+			const { by } = ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
+			return ask({ do: 'capture', by, datums: [{ key: 'long', content: `${'a'.repeat(10_000)}the end` }] }).keys
+		},
+	)
+	await page.until(has('This is not the whole text'))
+	assert.ok(!(await page.run(has('the end'))))
+	await page.click('This is not the whole text. Show all 10,007 characters')
+	await page.until(has('the end'))
 })
 
 test('settings are in the address, mark what they change, and lead back (R623 to R631)', async () => {
-  const { dna, told, page } = await opened(({ eve }) => datum(eve))
-  await page.until(has('Rome'))
-  const bar = await page.run('document.getElementById("settings").innerText')
-  for (const words of ['Instance in use', 'Recorded by', 'World time', 'Scopes', 'Voices', 'ann', 'bot', 'Default: now']) assert.ok(bar.includes(words), words)
-  await page.type('#set-voices', told.bot)
-  await page.press('Enter')
-  await page.until(has('not in this view any more'))
-  await page.until(has('changed from the view before'))
-  const address = await page.run('location.href')
-  assert.ok(address.includes('voices='))
-  await page.run('history.back()')
-  await page.until(`${has('Rome')} && !location.hash.includes('voices')`)
+	const { dna, told, page } = await opened(({ eve }) => datum(eve))
+	await page.until(has('Rome'))
+	const bar = await page.run('document.getElementById("settings").innerText')
+	for (const words of [
+		'Instance in use',
+		'Recorded by',
+		'World time',
+		'Scopes',
+		'Voices',
+		'ann',
+		'bot',
+		'Default: now',
+	])
+		assert.ok(bar.includes(words), words)
+	await page.type('#set-voices', told.bot)
+	await page.press('Enter')
+	await page.until(has('not in this view any more'))
+	await page.until(has('changed from the view before'))
+	const address = await page.run('location.href')
+	assert.ok(address.includes('voices='))
+	await page.run('history.back()')
+	await page.until(`${has('Rome')} && !location.hash.includes('voices')`)
 
-  await page.click('when it was recorded')
-  await page.sees('This is a view of the past')
-  await page.until(`${has('Oslo')} && !${has('Rome')}`)
-  await page.click('Back to now')
-  await page.until(has('Rome'))
+	await page.click('when it was recorded')
+	await page.sees('This is a view of the past')
+	await page.until(`${has('Oslo')} && !${has('Rome')}`)
+	await page.click('Back to now')
+	await page.until(has('Rome'))
 
-  // The command leads to the same view again.
-  await page.go(dna.open(address))
-  await page.until(`location.hash.includes('voices=') && ${has('31')} && !${has('Rome')}`)
+	// The command leads to the same view again.
+	await page.go(dna.open(address))
+	await page.until(`location.hash.includes('voices=') && ${has('31')} && !${has('Rome')}`)
 })
 
 test('a story has a time of its own, and its points are offered in order (R626)', async () => {
-  const { page, told } = await opened(({ eve, tale }) => datum(eve, `?scopes=${encodeURIComponent(tale)}`))
-  await page.until(has('lost'))
-  await page.until('document.querySelector("select#set-at")')
-  assert.deepEqual(await page.run('[...document.querySelector("#set-at").options].map((one) => one.text)'), ['the last point', 'chapter 1', 'chapter 2', 'chapter 3'])
-  await page.run(`(() => { const one = document.querySelector('#set-at'); one.value = ${JSON.stringify(told.c1)}; one.dispatchEvent(new Event('change')) })()`)
-  await page.until(`${main}.split('As subject')[0].includes('whole')`)
+	const { page, told } = await opened(({ eve, tale }) => datum(eve, `?scopes=${encodeURIComponent(tale)}`))
+	await page.until(has('lost'))
+	await page.until('document.querySelector("select#set-at")')
+	assert.deepEqual(await page.run('[...document.querySelector("#set-at").options].map((one) => one.text)'), [
+		'the last point',
+		'chapter 1',
+		'chapter 2',
+		'chapter 3',
+	])
+	await page.run(
+		`(() => { const one = document.querySelector('#set-at'); one.value = ${JSON.stringify(told.c1)}; one.dispatchEvent(new Event('change')) })()`,
+	)
+	await page.until(`${main}.split('As subject')[0].includes('whole')`)
 })
 
 test('a setting that is refused or not known says so, and shows no answer (R631, R632)', async () => {
-  const { page, visit, told } = await opened(({ eve }) => datum(eve, '?at=chapter'))
-  await page.until('document.getElementById("wrong-at")?.textContent')
-  assert.ok(!(await page.run(has('Rome'))))
-  await visit(datum(told.eve, '?recorded_by=1999-01-01'))
-  await page.until(`document.getElementById('wrong-recorded_by')?.textContent.includes('not set up yet')`)
-  await visit(datum(told.eve, '?colour=red'))
-  await page.until(has('knows no setting “colour”'))
-  await visit(datum(told.eve, '?at='))
-  await page.until(has('“at” has no value'))
+	const { page, visit, told } = await opened(({ eve }) => datum(eve, '?at=chapter'))
+	await page.until('document.getElementById("wrong-at")?.textContent')
+	assert.ok(!(await page.run(has('Rome'))))
+	await visit(datum(told.eve, '?recorded_by=1999-01-01'))
+	await page.until(`document.getElementById('wrong-recorded_by')?.textContent.includes('not set up yet')`)
+	await visit(datum(told.eve, '?colour=red'))
+	await page.until(has('knows no setting “colour”'))
+	await visit(datum(told.eve, '?at='))
+	await page.until(has('“at” has no value'))
 })
 
 test('new changes come by themselves, and move nothing for a reader farther down (R634 to R639)', async () => {
-  const { dna, told, page } = await opened()
-  const add = (content) => dna.ask({ do: 'capture', by: told.ann, datums: [{ content }] })
-  await page.sees('erasure')
-  add('it came')
-  await page.until(`document.querySelector('main li').innerText.includes('it came')`, 2000)
-  await page.run('scrollTo(0, 600)')
-  const seen = await page.run('document.querySelectorAll("main li")[2].getBoundingClientRect().top')
-  add('one')
-  add('two')
-  await page.sees('Show 2 new changes', 2000)
-  assert.ok(Math.abs((await page.run('document.querySelectorAll("main li")[2].getBoundingClientRect().top')) - seen) < 60)
-  await page.click('Show 2 new changes')
-  await page.until(`scrollY === 0 && document.querySelector('main li').innerText.includes('two')`)
-  dna.ask({ do: 'capture', by: told.ann, datums: Array.from({ length: 25 }, (_, content) => ({ content })) })
-  await page.sees('20 of 25 datums')
+	const { dna, told, page } = await opened()
+	const add = (content) => dna.ask({ do: 'capture', by: told.ann, datums: [{ content }] })
+	await page.sees('erasure')
+	add('it came')
+	await page.until(`document.querySelector('main li').innerText.includes('it came')`, 2000)
+	await page.run('scrollTo(0, 600)')
+	const seen = await page.run('document.querySelectorAll("main li")[2].getBoundingClientRect().top')
+	add('one')
+	add('two')
+	await page.sees('Show 2 new changes', 2000)
+	assert.ok(
+		Math.abs((await page.run('document.querySelectorAll("main li")[2].getBoundingClientRect().top')) - seen) < 60,
+	)
+	await page.click('Show 2 new changes')
+	await page.until(`scrollY === 0 && document.querySelector('main li').innerText.includes('two')`)
+	dna.ask({ do: 'capture', by: told.ann, datums: Array.from({ length: 25 }, (_, content) => ({ content })) })
+	await page.sees('20 of 25 datums')
 })
 
 test('one can go back to the first change with none left out (R637)', async () => {
-  const { page } = await opened(undefined, ({ ask }) => {
-    const { by } = ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
-    for (let at = 0; at < 60; at++) ask({ do: 'capture', by, datums: [{ content: `change ${at}.` }] })
-  })
-  await page.sees('change 59.')
-  await page.click('Show earlier changes')
-  await page.sees('This is the first change of the store.')
-  const all = await page.run('[...document.querySelectorAll("main li")].map((one) => /change (\\d+)\\./.exec(one.innerText)?.[1])')
-  assert.deepEqual(all.slice(0, 60), Array.from({ length: 60 }, (_, at) => String(59 - at)))
-  assert.equal(all.length, 61)
+	const { page } = await opened(undefined, ({ ask }) => {
+		const { by } = ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
+		for (let at = 0; at < 60; at++) ask({ do: 'capture', by, datums: [{ content: `change ${at}.` }] })
+	})
+	await page.sees('change 59.')
+	await page.click('Show earlier changes')
+	await page.sees('This is the first change of the store.')
+	const all = await page.run(
+		'[...document.querySelectorAll("main li")].map((one) => /change (\\d+)\\./.exec(one.innerText)?.[1])',
+	)
+	assert.deepEqual(
+		all.slice(0, 60),
+		Array.from({ length: 60 }, (_, at) => String(59 - at)),
+	)
+	assert.equal(all.length, 61)
 })
 
 test('a view of now follows what is captured, and one of the past does not (R640)', async () => {
-  const { dna, told, page } = await opened(({ eve }) => datum(eve))
-  await page.until(has('Rome'))
-  const { state } = dna.ask({ do: 'state', thing: told.eve, field: told.home, asked: { instance: 'chat' } })
-  dna.ask({ do: 'edit', fact: state[0].facts[0].id, content: 'Lima', meaning: 'recorded wrongly', by: told.ann, instance: 'chat' })
-  await page.until(has('Lima'), 2000)
-  // A fact that begins later is shown when it does, with nothing recorded then.
-  const soon = new Date(Date.now() + 2500).toISOString()
-  dna.ask({ do: 'capture', by: told.ann, datums: [{ key: 'job', content: 'job' }, { key: 'soon', content: soon }, { content: 'cook', connects: { subject: told.eve, field: '#job', 'starts at': '#soon' } }] })
-  await page.until(`${main}.split('As subject')[0].includes('cook')`, 6000)
-  assert.ok(Date.now() - new Date(soon) < 2500 && Date.now() >= new Date(soon))
+	const { dna, told, page } = await opened(({ eve }) => datum(eve))
+	await page.until(has('Rome'))
+	const { state } = dna.ask({ do: 'state', thing: told.eve, field: told.home, asked: { instance: 'chat' } })
+	dna.ask({
+		do: 'edit',
+		fact: state[0].facts[0].id,
+		content: 'Lima',
+		meaning: 'recorded wrongly',
+		by: told.ann,
+		instance: 'chat',
+	})
+	await page.until(has('Lima'), 2000)
+	// A fact that begins later is shown when it does, with nothing recorded then.
+	const soon = new Date(Date.now() + 2500).toISOString()
+	dna.ask({
+		do: 'capture',
+		by: told.ann,
+		datums: [
+			{ key: 'job', content: 'job' },
+			{ key: 'soon', content: soon },
+			{ content: 'cook', connects: { subject: told.eve, field: '#job', 'starts at': '#soon' } },
+		],
+	})
+	await page.until(`${main}.split('As subject')[0].includes('cook')`, 6000)
+	assert.ok(Date.now() - new Date(soon) < 2500 && Date.now() >= new Date(soon))
 })
 
 test('a person says who they are and posts at the end of a thread (R647 to R653, R658)', async () => {
-  const { dna, told, page } = await opened(({ thread }) => `/thread/${thread}`)
-  await page.until(has('Then run the checks.'))
-  await page.type('#say', 'my words')
-  await page.click('Post')
-  await page.until(has('Say who you are first'))
-  dna.ask({ do: 'post', thread: told.thread, text: 'meanwhile', by: told.bot })
-  await page.until(has('meanwhile'), 2000)
-  assert.equal(await page.run('document.getElementById("say").value'), 'my words')
-  await page.run(`(() => { document.getElementById('known').value = ${JSON.stringify(told.ann)} })()`)
-  await page.click('This is me')
-  await page.run('document.getElementById("direct").click()')
-  // Pressed twice before the answer comes.
-  await page.run('(() => { const post = document.querySelector(".compose button.main"); post.click(); post.click() })()')
-  await page.until(`${has('my words')} && document.getElementById('say').value === ''`)
-  const { sets } = dna.ask({ do: 'members', set: told.thread, fields: ['text'], asked: { instance: 'chat' } })
-  const said = sets[0].members.map((one) => [one.state[0].facts[0].content, one.recording.by, one.types.join()])
-  assert.deepEqual(said.slice(-2), [['meanwhile', told.bot, ''], ['my words', told.ann, 'direction']])
-  assert.equal(said.length, 5)
-  await page.run('location.reload()')
-  await page.sees('Posting as ann')
+	const { dna, told, page } = await opened(({ thread }) => `/thread/${thread}`)
+	await page.until(has('Then run the checks.'))
+	await page.type('#say', 'my words')
+	await page.click('Post')
+	await page.until(has('Say who you are first'))
+	dna.ask({ do: 'post', thread: told.thread, text: 'meanwhile', by: told.bot })
+	await page.until(has('meanwhile'), 2000)
+	assert.equal(await page.run('document.getElementById("say").value'), 'my words')
+	await page.run(`(() => { document.getElementById('known').value = ${JSON.stringify(told.ann)} })()`)
+	await page.click('This is me')
+	await page.run('document.getElementById("direct").click()')
+	// Pressed twice before the answer comes.
+	await page.run(
+		'(() => { const post = document.querySelector(".compose button.main"); post.click(); post.click() })()',
+	)
+	await page.until(`${has('my words')} && document.getElementById('say').value === ''`)
+	const { sets } = dna.ask({ do: 'members', set: told.thread, fields: ['text'], asked: { instance: 'chat' } })
+	const said = sets[0].members.map((one) => [one.state[0].facts[0].content, one.recording.by, one.types.join()])
+	assert.deepEqual(said.slice(-2), [
+		['meanwhile', told.bot, ''],
+		['my words', told.ann, 'direction'],
+	])
+	assert.equal(said.length, 5)
+	await page.run('location.reload()')
+	await page.sees('Posting as ann')
 })
 
 test('a post that cannot be shown, or is not possible, says so first (R654 to R657)', async () => {
-  const { dna, told, page, visit } = await opened(({ thread }) => `/thread/${thread}`)
-  await page.until(has('Then run the checks.'))
-  await page.type('#other', 'a stranger')
-  await page.click('This is me')
-  await page.until(has('will not show the message'))
-  await visit(`/thread/${told.thread}?recorded_by=${encodeURIComponent(told.first)}`)
-  await page.until(has('Nothing can be posted in a view of the past'))
-  await visit(`/thread/${told.thread}?scopes=none,${encodeURIComponent(told.tale)}`)
-  await page.until(has('more than one scope'))
-  await visit(`/thread/${told.thread}?scopes=${encodeURIComponent(told.tale)}`)
-  await page.until(has('Post a message'))
-  await page.type('#say', 'inside')
-  await page.click('Post')
-  await page.until(`document.getElementById('say')?.value === ''`)
-  const { sets } = dna.ask({ do: 'members', set: told.thread, fields: ['text'], asked: { instance: 'chat', voices: 'every', scopes: [told.tale] } })
-  assert.deepEqual(sets[0].members.map((one) => one.state[0].facts[0].content), ['inside'])
+	const { dna, told, page, visit } = await opened(({ thread }) => `/thread/${thread}`)
+	await page.until(has('Then run the checks.'))
+	await page.type('#other', 'a stranger')
+	await page.click('This is me')
+	await page.until(has('will not show the message'))
+	await visit(`/thread/${told.thread}?recorded_by=${encodeURIComponent(told.first)}`)
+	await page.until(has('Nothing can be posted in a view of the past'))
+	await visit(`/thread/${told.thread}?scopes=none,${encodeURIComponent(told.tale)}`)
+	await page.until(has('more than one scope'))
+	await visit(`/thread/${told.thread}?scopes=${encodeURIComponent(told.tale)}`)
+	await page.until(has('Post a message'))
+	await page.type('#say', 'inside')
+	await page.click('Post')
+	await page.until(`document.getElementById('say')?.value === ''`)
+	const { sets } = dna.ask({
+		do: 'members',
+		set: told.thread,
+		fields: ['text'],
+		asked: { instance: 'chat', voices: 'every', scopes: [told.tale] },
+	})
+	assert.deepEqual(
+		sets[0].members.map((one) => one.state[0].facts[0].content),
+		['inside'],
+	)
 })
 
 test('a post whose answer is lost keeps its text and is not sent again (R654, R606)', async () => {
-  const { dna, told, page } = await opened(({ thread }) => `/thread/${thread}`)
-  await page.until(has('Then run the checks.'))
-  await page.run(`(() => { document.getElementById('known').value = ${JSON.stringify(told.ann)} })()`)
-  await page.click('This is me')
-  await page.type('#say', 'is it there')
-  dna.stop()
-  await page.until('!document.getElementById("connection").hidden', 10_000)
-  await page.click('Post')
-  await page.until(has('it is not known whether this was posted'))
-  assert.equal(await page.run('document.getElementById("say").value'), 'is it there')
-  assert.ok(await page.run(has('Then run the checks.')), 'what was shown stays')
-  assert.ok((await page.run('document.getElementById("connection").textContent')).includes('dna open'))
+	const { dna, told, page } = await opened(({ thread }) => `/thread/${thread}`)
+	await page.until(has('Then run the checks.'))
+	await page.run(`(() => { document.getElementById('known').value = ${JSON.stringify(told.ann)} })()`)
+	await page.click('This is me')
+	await page.type('#say', 'is it there')
+	dna.stop()
+	await page.until('!document.getElementById("connection").hidden', 10_000)
+	await page.click('Post')
+	await page.until(has('it is not known whether this was posted'))
+	assert.equal(await page.run('document.getElementById("say").value'), 'is it there')
+	assert.ok(await page.run(has('Then run the checks.')), 'what was shown stays')
+	assert.ok((await page.run('document.getElementById("connection").textContent')).includes('dna open'))
 })
 
 test('a long thread opens at its newest hundred, and an edited message says so (R643 to R646)', async () => {
-  const { page } = await opened(({ thread }) => `/thread/${thread}`, ({ ask }) => {
-    const { by } = ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
-    const datums = [{ key: 'thread' }]
-    for (let at = 0; at < 130; at++) {
-      datums.push({ key: `m${at}` }, { key: `t${at}`, content: `message ${at}.`, connects: { subject: `#m${at}`, field: 'text' } }, { content: at, connects: { member: `#m${at}`, set: '#thread' } })
-    }
-    const { keys } = ask({ do: 'capture', by, datums })
-    ask({ do: 'edit', fact: keys.t129, content: 'better words', meaning: 'recorded wrongly', by, instance: 'x' })
-    return keys
-  })
-  await page.until(has('better words'))
-  const count = 'document.querySelectorAll("main li").length'
-  assert.equal(await page.run(count), 100)
-  assert.ok(await page.run('scrollY > 0 && document.querySelector("main li:last-child").getBoundingClientRect().top < innerHeight'))
-  assert.ok(await page.run(has('edited, before: the earlier text')))
-  await page.click('Show earlier messages')
-  await page.until(`${count} === 130`)
-  assert.ok(await page.run(has('message 0.')))
+	const { page } = await opened(
+		({ thread }) => `/thread/${thread}`,
+		({ ask }) => {
+			const { by } = ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
+			const datums = [{ key: 'thread' }]
+			for (let at = 0; at < 130; at++) {
+				datums.push(
+					{ key: `m${at}` },
+					{ key: `t${at}`, content: `message ${at}.`, connects: { subject: `#m${at}`, field: 'text' } },
+					{ content: at, connects: { member: `#m${at}`, set: '#thread' } },
+				)
+			}
+			const { keys } = ask({ do: 'capture', by, datums })
+			ask({ do: 'edit', fact: keys.t129, content: 'better words', meaning: 'recorded wrongly', by, instance: 'x' })
+			return keys
+		},
+	)
+	await page.until(has('better words'))
+	const count = 'document.querySelectorAll("main li").length'
+	assert.equal(await page.run(count), 100)
+	assert.ok(
+		await page.run(
+			'scrollY > 0 && document.querySelector("main li:last-child").getBoundingClientRect().top < innerHeight',
+		),
+	)
+	assert.ok(await page.run(has('edited, before: the earlier text')))
+	await page.click('Show earlier messages')
+	await page.until(`${count} === 130`)
+	assert.ok(await page.run(has('message 0.')))
 })
 
 test('without an instance datums are shown as captured, and nothing else is (R633, R641, R665 to R667)', async () => {
-  const { dna, page, visit } = await opened(undefined, () => {})
-  await page.until(has('Nothing has been captured in this store yet.'))
-  await visit('/threads')
-  await page.until(has('An instance is needed'))
-  const { by: ann } = dna.ask({ do: 'set-up', name: 'one', by: 'ann', voices: ['ann'] })
-  await visit('/changes')
-  await page.until(has('capture'))
-  await visit('/threads')
-  await page.until(has('There is no thread here'))
-  dna.ask({ do: 'set-up', name: 'two', by: ann, voices: [ann] })
-  await page.run('location.reload()')
-  await page.until(has('Choose an instance'))
-  await page.click('two')
-  await page.until(has('There is no thread here'))
+	const { dna, page, visit } = await opened(undefined, () => {})
+	await page.until(has('Nothing has been captured in this store yet.'))
+	await visit('/threads')
+	await page.until(has('An instance is needed'))
+	const { by: ann } = dna.ask({ do: 'set-up', name: 'one', by: 'ann', voices: ['ann'] })
+	await visit('/changes')
+	await page.until(has('capture'))
+	await visit('/threads')
+	await page.until(has('There is no thread here'))
+	dna.ask({ do: 'set-up', name: 'two', by: ann, voices: [ann] })
+	await page.run('location.reload()')
+	await page.until(has('Choose an instance'))
+	await page.click('two')
+	await page.until(has('There is no thread here'))
 })
 
 test('it can be used by keyboard, in a narrow window, in light and dark (R659 to R663)', async () => {
-  const { told, page, visit } = await opened(({ thread }) => `/thread/${thread}`)
-  await page.until(has('Then run the checks.'))
-  await page.run('(() => { scrollTo(0, 0); document.activeElement.blur() })()')
-  const controls = 'document.querySelectorAll("a, button, input, select, textarea")'
-  const reached = new Set()
-  for (let at = 0; at < 60; at++) {
-    await page.press('Tab')
-    const found = await page.run(`(() => {
+	const { told, page, visit } = await opened(({ thread }) => `/thread/${thread}`)
+	await page.until(has('Then run the checks.'))
+	await page.run('(() => { scrollTo(0, 0); document.activeElement.blur() })()')
+	const controls = 'document.querySelectorAll("a, button, input, select, textarea")'
+	const reached = new Set()
+	for (let at = 0; at < 60; at++) {
+		await page.press('Tab')
+		const found = await page.run(`(() => {
       const one = document.activeElement
       const place = [...${controls}].indexOf(one)
       return [place, one === document.body || getComputedStyle(one).outlineStyle !== 'none']
     })()`)
-    assert.ok(found[1], 'the place of the keyboard can be seen')
-    if (found[0] >= 0) reached.add(found[0])
-  }
-  const all = await page.run(`[...${controls}].flatMap((one, at) => (one.checkVisibility() ? [at] : []))`)
-  assert.deepEqual(all.filter((one) => !reached.has(one)), [])
-  const unnamed = `[...${controls}].filter((one) => !(one.textContent.trim() || one.labels?.length || one.getAttribute('aria-label'))).length`
-  assert.equal(await page.run(unnamed), 0)
+		assert.ok(found[1], 'the place of the keyboard can be seen')
+		if (found[0] >= 0) reached.add(found[0])
+	}
+	const all = await page.run(`[...${controls}].flatMap((one, at) => (one.checkVisibility() ? [at] : []))`)
+	assert.deepEqual(
+		all.filter((one) => !reached.has(one)),
+		[],
+	)
+	const unnamed = `[...${controls}].filter((one) => !(one.textContent.trim() || one.labels?.length || one.getAttribute('aria-label'))).length`
+	assert.equal(await page.run(unnamed), 0)
 
-  // Each text against what is behind it.
-  const contrast = `(() => {
+	// Each text against what is behind it.
+	const contrast = `(() => {
     const read = (colour) => colour.match(/[\\d.]+/g).map(Number)
     const light = (colour) => read(colour).slice(0, 3).map((one) => one / 255).map((one) => (one <= 0.04045 ? one / 12.92 : ((one + 0.055) / 1.055) ** 2.4)).reduce((sum, one, at) => sum + one * [0.2126, 0.7152, 0.0722][at], 0)
     const behind = (one) => { for (; one; one = one.parentElement) { const back = read(getComputedStyle(one).backgroundColor); if (back[3] !== 0) return getComputedStyle(one).backgroundColor } }
@@ -367,16 +459,18 @@ test('it can be used by keyboard, in a narrow window, in light and dark (R659 to
       return ratio < 4.5 ? [one.textContent.slice(0, 30) + ' ' + ratio.toFixed(2)] : []
     })
   })()`
-  await page.size(320, 700)
-  for (const view of [`/thread/${told.thread}`, '/changes', '/threads', datum(told.eve)]) {
-    await visit(view)
-    await page.until(`!document.querySelector('main').innerText.includes('Loading') && document.querySelector('main h1')`)
-    await new Promise((soon) => setTimeout(soon, 150))
-    assert.ok((await page.run('document.documentElement.scrollWidth <= innerWidth')), `${view} scrolls sideways`)
-    for (const look of ['light', 'dark']) {
-      await page.run(`document.documentElement.dataset.theme = '${look}'`)
-      assert.deepEqual(await page.run(contrast), [], `${view} in ${look}`)
-    }
-  }
-  assert.deepEqual(page.errors, [])
+	await page.size(320, 700)
+	for (const view of [`/thread/${told.thread}`, '/changes', '/threads', datum(told.eve)]) {
+		await visit(view)
+		await page.until(
+			`!document.querySelector('main').innerText.includes('Loading') && document.querySelector('main h1')`,
+		)
+		await new Promise((soon) => setTimeout(soon, 150))
+		assert.ok(await page.run('document.documentElement.scrollWidth <= innerWidth'), `${view} scrolls sideways`)
+		for (const look of ['light', 'dark']) {
+			await page.run(`document.documentElement.dataset.theme = '${look}'`)
+			assert.deepEqual(await page.run(contrast), [], `${view} in ${look}`)
+		}
+	}
+	assert.deepEqual(page.errors, [])
 })

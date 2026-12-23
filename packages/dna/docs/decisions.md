@@ -555,6 +555,19 @@ drift. A check that the shared workflow cannot run would change this.
 repository is public. This ends D46. Agent: it goes to GitHub Pages whenever it changes on `main`. Alternative: publish only
 by hand. Rejected because the site would then fall behind. What would change it: the repository becomes private again.
 
+**D101. The program is installed with curl, and updates itself with `dna update`.** Owner, on 2026-12-23: "I thought we are installing through
+curl and support `dna update`". Until then the only way was to build it from a clone, which needs Rust. The `dna` program does not go to npm.
+What is left to settle, such as the platforms and where the files are kept, is on the issue for this work. Publishing the first release still needs the owner's yes.
+
+**D102. How the TypeScript client is given out depends on what it does.** Owner, on 2026-12-23. Not decided yet. What it does today: it runs the
+`dna` program to start the service and learn how to reach it, sends requests over HTTP on the same machine, sends a request again only when it is certain that nothing was done, follows
+changes across a restart, and has a type for every request and answer. It holds no store, no rule of the model, and no copy of the program. It
+installs no other package. So it is a convenience for Node applications, and useless without the program. Agent's proposal: publish the client alone to npm, because such applications, cynapse
+among them, get their packages there. Alternatives: copy it into each application, which drifts from the program; or let the program write it out, which always matches
+the program but has to be repeated after each update. To settle in any case: how a client learns that the program is too old for it.
+
+**D103. Sharing between machines (G6) is planned after the obvious gaps are closed.** Owner, on 2026-12-23. Installing and updating (D101) comes first.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

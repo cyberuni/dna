@@ -1,0 +1,229 @@
+//! What was derived from something that changed, or everything that was derived.
+
+use super::{given::joined, is_reading, FreshRefusal, Judge, Report, State};
+use crate::{
+    ask::{Network, Reader, Refusal},
+    datum::{vocabulary as v, Datum, Id},
+};
+use std::collections::BTreeSet;
+
+/// How many answers are looked at for one part (R834).
+const LOOKED_AT: usize = 1000;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Wanted {
+    /// What changed. `None` asks for every kept answer.
+    pub from: Option<Vec<Id>>,
+    /// Empty stands for all of them.
+    pub states: Vec<State>,
+    pub after: Option<Id>,
+    pub most: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Derived {
+    pub reports: Vec<Report>,
+    /// The last one that was looked at, when some are left.
+    pub next: Option<Id>,
+    /// An answer that would have been given is dropped.
+    pub history_dropped: bool,
+}
+
+impl<N: Network + ?Sized> Judge<'_, N> {
+    pub fn derived(&mut self, wanted: &Wanted) -> Result<Derived, FreshRefusal> {
+        for id in wanted.from.iter().flatten().chain(&wanted.after) {
+            // What was dropped can still be what a change is about.
+            match self.now().named(*id) {
+                Err(Refusal::Dropped(_)) => {}
+                held => drop(held?),
+            }
+        }
+        // One more than are looked at shows whether there is more.
+        let mut found = match &wanted.from {
+            None => self.now().network().derivations(wanted.after, LOOKED_AT + 1)?,
+            Some(from) => {
+                let mut found: Vec<Id> = reached(self.now(), from)?.into_iter().collect();
+                found.retain(|id| wanted.after.is_none_or(|after| *id > after));
+                found
+            }
+        };
+        let mut more = found.len() > LOOKED_AT;
+        found.truncate(LOOKED_AT);
+        let mut derived = Derived::default();
+        let mut last = None;
+        let mut given = 0;
+        for named_by in found {
+            let mut reports = vec![];
+            for version in versions(self.now(), named_by)? {
+                if self.is_given(version)? {
+                    if self.now().held(version)?.is_dropped() {
+                        derived.history_dropped = true;
+                        continue;
+                    }
+                    let report = self.report(version)?;
+                    if wanted.states.is_empty() || wanted.states.contains(&report.state) {
+                        reports.push(report);
+                    }
+                }
+            }
+            if !reports.is_empty() {
+                if given == wanted.most {
+                    more = true;
+                    break;
+                }
+                given += 1;
+                derived.reports.extend(reports);
+            }
+            last = Some(named_by);
+        }
+        derived.next = last.filter(|_| more);
+        Ok(derived)
+    }
+
+    /// Counted, not corrected, and of a scope that the question asks about.
+    fn is_given(&self, id: Id) -> Result<bool, Refusal> {
+        let now = self.now();
+        let mut is_about = false;
+        for scope in now.scopes() {
+            is_about = is_about || now.is_about(id, *scope)?;
+        }
+        Ok(is_about && now.stands(id)?)
+    }
+}
+
+/// An answer, and those that replaced it and name no source of their own.
+fn versions<N: Network + ?Sized>(reader: &Reader<'_, N>, named_by: Id) -> Result<Vec<Id>, Refusal> {
+    let mut all = vec![named_by];
+    let mut next = 0;
+    while next < all.len() {
+        for by in reader.attached(all[next], v::REPLACES)? {
+            let datum = reader.held(by)?;
+            // A datum that replaces several has the sources of the first.
+            if datum.one(v::DERIVED_FROM).is_none() && datum.one(v::REPLACES) == Some(all[next]) && !all.contains(&by) {
+                all.push(by);
+            }
+        }
+        next += 1;
+    }
+    Ok(all)
+}
+
+/// The answers that name sources which these datums touch, and those derived from them in turn. It may give one that
+/// the change did not touch, and leaves none out. Each is judged afterwards.
+fn reached<N: Network + ?Sized>(reader: &Reader<'_, N>, from: &[Id]) -> Result<BTreeSet<Id>, Refusal> {
+    let mut touched = BTreeSet::new();
+    for id in concerned(reader, from)? {
+        let datum = reader.held(id)?;
+        touched.extend(givers(reader, &datum)?);
+        for thing in joined(reader, id)? {
+            touched.insert(thing);
+            touched.extend(readings(reader, thing, |_| true)?);
+            touched.extend(reader.attached(thing, v::SUBJECT)?);
+        }
+        // A fact can end another one of its field, or let it hold again.
+        for subject in datum.all(v::SUBJECT) {
+            for thing in joined(reader, subject)? {
+                for field in datum.all(v::FIELD) {
+                    let named = [(Some(v::SUBJECT), thing), (Some(v::FIELD), field)];
+                    for fact in reader.network().together(&named)? {
+                        touched.extend(givers(reader, &*reader.held(fact)?)?);
+                    }
+                }
+            }
+        }
+    }
+    let mut found = BTreeSet::new();
+    let mut open: Vec<Id> = touched.iter().copied().collect();
+    while let Some(source) = open.pop() {
+        for named_by in reader.attached(source, v::DERIVED_FROM)? {
+            if !found.insert(named_by) {
+                continue;
+            }
+            for version in versions(reader, named_by)? {
+                for giver in givers(reader, &*reader.held(version)?)? {
+                    if touched.insert(giver) {
+                        open.push(giver);
+                    }
+                }
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// These datums, what they correct, confirm, follow, erase, drop or merge, and the facts that have one of all these as their
+/// value or their cause.
+fn concerned<N: Network + ?Sized>(reader: &Reader<'_, N>, from: &[Id]) -> Result<Vec<Id>, Refusal> {
+    let mut all = vec![];
+    let mut seen: BTreeSet<Id> = from.iter().copied().collect();
+    let mut open = from.to_vec();
+    while let Some(id) = open.pop() {
+        all.push(id);
+        let datum = reader.held(id)?;
+        let mut more = vec![];
+        for role in [
+            v::REPLACES,
+            v::WITHDRAWS,
+            v::CONFIRMS,
+            // A fact also ends the one it follows, for every thing that one is about.
+            v::FOLLOWS,
+            v::ERASED,
+            v::DROPPED,
+            v::DUPLICATE,
+        ] {
+            more.extend(datum.all(role));
+        }
+        if datum.one(v::DUPLICATE).is_some() {
+            more.extend(datum.all(v::OF));
+        }
+        open.extend(more.into_iter().filter(|id| seen.insert(*id)));
+    }
+    // One step only: a fact whose cause has a cause that changed is not in doubt itself.
+    for id in all.clone() {
+        for role in [v::VALUE, v::BECAUSE] {
+            for fact in reader.attached(id, role)? {
+                // A replacement takes over the cause.
+                let facts = [vec![fact], reader.correctors(fact)?].concat();
+                all.extend(facts.into_iter().filter(|id| seen.insert(*id)));
+            }
+        }
+    }
+    Ok(all)
+}
+
+/// The sources that can give a datum: itself, the thing or the set it is about, and readings of what it connects.
+fn givers<N: Network + ?Sized>(reader: &Reader<'_, N>, datum: &Datum) -> Result<Vec<Id>, Refusal> {
+    let mut found = vec![datum.id];
+    for subject in datum.all(v::SUBJECT) {
+        for thing in joined(reader, subject)? {
+            found.push(thing);
+            found.extend(readings(reader, thing, |part| {
+                part.is_none_or(|part| datum.all(v::FIELD).any(|field| field == part))
+            })?);
+        }
+    }
+    found.extend(datum.all(v::SET));
+    for link in &datum.links {
+        let fits = |part: Option<Id>| part == Some(link.role) || (part.is_none() && link.role == v::SET);
+        found.extend(readings(reader, link.to, fits)?);
+    }
+    Ok(found)
+}
+
+/// The readings of a thing that name a part which fits, or no part.
+fn readings<N: Network + ?Sized>(
+    reader: &Reader<'_, N>,
+    thing: Id,
+    fits: impl Fn(Option<Id>) -> bool,
+) -> Result<Vec<Id>, Refusal> {
+    let mut found = vec![];
+    for id in reader.attached(thing, v::OF)? {
+        let datum = reader.held(id)?;
+        let mut parts = datum.all(v::PART).map(Some).peekable();
+        let names_none = parts.peek().is_none();
+        if is_reading(&datum) && ((names_none && fits(None)) || parts.any(&fits)) {
+            found.push(id);
+        }
+    }
+    Ok(found)
+}

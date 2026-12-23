@@ -671,3 +671,23 @@ Agent choice, D89. The inbox needs one meaning of what is unread.
 Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text.
 
 Finding of the cold judge, second round, 2026-12-22, on D89. Updated through the command: text.
+
+## K38
+
+The specification, "Kept answers and staleness".
+
+## K39
+
+The specification: "what it read, down to the part that matters".
+
+## K40
+
+An agent reads, thinks, and then captures.
+
+Finding of the cold judge, 2026-12-22. An answer kept in the field that it read was stale at once. Updated: text.
+
+## K41
+
+What is compared, then and now.
+
+Finding of the cold judge, 2026-12-22. A fact of a sum is never in the state. Updated: text.

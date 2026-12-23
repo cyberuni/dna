@@ -1,0 +1,767 @@
+//! The criteria of `.agents/spec/store/derive`, by number.
+
+use dna::{
+    ask::*,
+    capture::*,
+    datum::{vocabulary as v, *},
+    derive::*,
+    forget,
+    memory::Memory,
+    store::Store,
+};
+
+const NOW: i64 = 1_800_000_000_000_000;
+const DAY: i64 = 86_400_000_000;
+
+struct World {
+    store: Memory,
+    instance: Id,
+    me: Id,
+    now: i64,
+}
+
+fn read(of: Id) -> NewDatum {
+    NewDatum::new().link(v::OF, of)
+}
+
+impl World {
+    fn new() -> Self {
+        Self::with(|_| {})
+    }
+
+    fn with(change: impl FnOnce(&mut NewInstance)) -> Self {
+        let mut store = Memory::default();
+        let mut set_up = NewInstance {
+            name: "work".into(),
+            by: Some(Who::Named("me".into())),
+            voices: vec![Who::Named("me".into())],
+            ..Default::default()
+        };
+        change(&mut set_up);
+        let set_up = set_up.capture(&store).unwrap();
+        let written = store.capture(&set_up, NOW).unwrap();
+        World {
+            instance: written.ids()[0],
+            me: written.recording.by,
+            store,
+            now: NOW + 1_000_000,
+        }
+    }
+
+    fn by(&mut self, who: Id, datums: Vec<NewDatum>) -> Vec<Id> {
+        let capture = Capture {
+            datums,
+            by: Some(who.into()),
+            ..Default::default()
+        };
+        self.now += 1_000_000;
+        self.store.capture(&capture, self.now).unwrap().ids()
+    }
+
+    fn put(&mut self, datum: NewDatum) -> Id {
+        self.by(self.me, vec![datum])[0]
+    }
+
+    fn named(&mut self, name: &str) -> Id {
+        self.put(NewDatum::saying(name))
+    }
+
+    fn fact(&mut self, thing: Id, field: Id, says: i64) -> Id {
+        self.put(NewDatum::fact(thing, field).with(says))
+    }
+
+    /// A conclusion that rests on these.
+    fn answer(&mut self, sources: &[Id]) -> Id {
+        self.put(derived(sources))
+    }
+
+    fn withdraw(&mut self, what: Id) -> Id {
+        self.put(NewDatum::new().link(v::WITHDRAWS, what))
+    }
+
+    fn point(&self) -> Id {
+        self.store.last().unwrap().unwrap().id
+    }
+
+    fn settings(&self) -> Settings {
+        Settings::of(self.instance, self.now)
+    }
+
+    fn report_with(&self, answer: Id, change: impl FnOnce(&mut Settings)) -> Result<Report, FreshRefusal> {
+        let mut settings = self.settings();
+        change(&mut settings);
+        let reader = Reader::new(&self.store, &settings)?;
+        Judge::new(&reader)?.report(answer)
+    }
+
+    fn report(&self, answer: Id) -> Report {
+        self.report_with(answer, |_| {}).unwrap()
+    }
+
+    fn state(&self, answer: Id) -> State {
+        self.report(answer).state
+    }
+
+    /// The only reason, without what differs.
+    fn why(&self, answer: Id) -> Cause {
+        let report = self.report(answer);
+        assert_eq!(report.because.len(), 1, "{report:?}");
+        report.because[0].cause
+    }
+
+    fn derived(&self, wanted: Wanted) -> Derived {
+        let reader = Reader::new(&self.store, &self.settings()).unwrap();
+        Judge::new(&reader).unwrap().derived(&wanted).unwrap()
+    }
+
+    fn found(&self, from: Option<&[Id]>) -> Vec<Id> {
+        let found = self.derived(all(from));
+        assert_eq!(found.next, None);
+        found.reports.iter().map(|report| report.answer).collect()
+    }
+
+    fn erase(&mut self, datum: Id) {
+        let request = forget::Request {
+            datums: vec![datum],
+            fields: vec![],
+            by: self.me,
+            why: None,
+            instance: None,
+        };
+        self.now += 1_000_000;
+        self.store.erase(&request, self.now).unwrap();
+    }
+}
+
+fn derived(sources: &[Id]) -> NewDatum {
+    let answer = NewDatum::saying("a conclusion");
+    sources
+        .iter()
+        .fold(answer, |answer, id| answer.link(v::DERIVED_FROM, *id))
+}
+
+fn all(from: Option<&[Id]>) -> Wanted {
+    Wanted {
+        from: from.map(<[Id]>::to_vec),
+        states: vec![],
+        after: None,
+        most: 100,
+    }
+}
+
+use State::{Fresh, Stale, Unknown};
+
+#[test]
+fn an_answer_is_stale_once_a_fact_it_rests_on_is_corrected() {
+    let mut w = World::new();
+    let (ann, age) = (w.named("ann"), w.named("age"));
+    let fact = w.fact(ann, age, 30);
+    let answer = w.answer(&[fact]);
+    assert_eq!(
+        w.report(answer),
+        Report {
+            answer,
+            state: Fresh,
+            because: vec![]
+        },
+        "R800"
+    );
+
+    let new = w.put(NewDatum::fact(ann, age).with(31).link(v::REPLACES, fact));
+    let reason = Reason {
+        source: fact,
+        cause: Cause::Corrected,
+        was: vec![fact],
+        now: vec![new],
+    };
+    assert_eq!(
+        w.report(answer),
+        Report {
+            answer,
+            state: Stale,
+            because: vec![reason]
+        },
+        "R801 R822"
+    );
+    // The correction taken back.
+    w.withdraw(new);
+    assert_eq!(w.state(answer), Fresh, "R837");
+}
+
+#[test]
+fn a_correction_made_while_its_author_was_thinking_is_noticed() {
+    let mut w = World::new();
+    let (ann, age) = (w.named("ann"), w.named("age"));
+    let fact = w.fact(ann, age, 30);
+    let before = w.point();
+    w.withdraw(fact);
+    let after = w.point();
+    let careless = w.answer(&[fact]);
+    assert_eq!(w.why(careless), Cause::Corrected, "R801");
+    let careful = w.put(derived(&[fact]).link(v::SEEN_AT, before));
+    assert_eq!(w.why(careful), Cause::Corrected, "R801");
+    let knowing = w.put(derived(&[fact]).link(v::SEEN_AT, after));
+    assert_eq!(w.state(knowing), Fresh, "R801: about what was withdrawn");
+
+    // One capture that corrects its own source.
+    let fact = w.fact(ann, age, 31);
+    let both = vec![derived(&[fact]), NewDatum::new().link(v::WITHDRAWS, fact)];
+    let answer = w.by(w.me, both)[0];
+    assert_eq!(w.why(answer), Cause::Corrected, "R801");
+}
+
+#[test]
+fn a_fact_that_another_one_ended_makes_an_answer_stale() {
+    let mut w = World::new();
+    let (issue, state) = (w.named("issue"), w.named("state"));
+    let open = w.put(NewDatum::fact(issue, state).with("open"));
+    let (note, before) = (w.answer(&[open]), w.point());
+    let closed = w.put(NewDatum::fact(issue, state).with("closed"));
+    let reason = Reason {
+        source: open,
+        cause: Cause::Changed,
+        was: vec![open],
+        now: vec![closed],
+    };
+    assert_eq!(w.report(note).because, [reason], "R802");
+
+    let late = w.answer(&[open]);
+    assert_eq!(w.why(late), Cause::CannotTell(Why::EndedBefore), "R820");
+    assert_eq!(w.state(late), Unknown, "R820");
+    let at = w.point();
+    let history = w.put(derived(&[open]).link(v::SEEN_AT, at));
+    assert_eq!(w.state(history), Fresh, "R820");
+    let slow = w.put(derived(&[open]).link(v::SEEN_AT, before));
+    assert_eq!(
+        w.state(slow),
+        Stale,
+        "R802: it ended between the moment read and the capture"
+    );
+}
+
+#[test]
+fn every_and_a_sum_have_their_own_ends() {
+    let mut w = World::new();
+    let (ann, trips, hours) = (w.named("ann"), w.named("trips"), w.named("hours"));
+    for (field, rule) in [(trips, v::EVERY), (hours, v::SUM)] {
+        w.put(
+            NewDatum::new()
+                .link(v::INSTANCE, w.instance)
+                .link(v::READS, field)
+                .link(v::BY_RULE, rule),
+        );
+    }
+    let end = w.put(NewDatum::saying(moment::format(w.now + DAY).as_str()));
+    let trip = w.put(NewDatum::fact(ann, trips).with(1).link(v::ENDS_AT, end));
+    let hour = w.put(NewDatum::fact(ann, hours).with(2).link(v::ENDS_AT, end));
+    let (on_trip, on_hour) = (w.answer(&[trip]), w.answer(&[hour]));
+    let total = w.put(read(ann).link(v::PART, hours));
+    let on_total = w.answer(&[total]);
+    for answer in [on_trip, on_hour, on_total] {
+        assert_eq!(w.state(answer), Fresh);
+    }
+    w.fact(ann, trips, 5);
+    assert_eq!(w.state(on_hour), Fresh);
+    w.now += 2 * DAY;
+    assert_eq!((w.state(on_trip), w.state(on_hour)), (Fresh, Stale), "R802");
+    assert_eq!(w.state(on_total), Stale, "R808 R837: another total");
+}
+
+#[test]
+fn erasing_reaches_what_was_derived() {
+    let mut w = World::new();
+    let (ann, home, rome) = (w.named("ann"), w.named("home"), w.named("rome"));
+    let fact = w.put(NewDatum::fact(ann, home).link(v::VALUE, rome));
+    let (on_fact, on_ann) = (w.answer(&[fact]), w.answer(&[ann]));
+    w.erase(rome);
+    assert_eq!(
+        (w.why(on_fact), w.why(on_ann)),
+        (Cause::Erased, Cause::Erased),
+        "R803: the value"
+    );
+    let after = w.point();
+    let later = w.put(derived(&[ann]).link(v::SEEN_AT, after));
+    assert_eq!(w.state(later), Fresh, "R803");
+
+    let secret = w.named("secret");
+    w.erase(secret);
+    let gone = w.point();
+    let careless = w.answer(&[secret]);
+    assert_eq!(w.why(careless), Cause::Erased, "R803: erased before the capture");
+    let knowing = w.put(derived(&[secret]).link(v::SEEN_AT, gone));
+    assert_eq!(w.state(knowing), Fresh, "R803");
+}
+
+#[test]
+fn a_new_fact_reaches_the_summary_of_a_thing_and_of_its_field() {
+    let mut w = World::new();
+    let (ann, age, home) = (w.named("ann"), w.named("age"), w.named("home"));
+    let old = w.fact(ann, age, 30);
+    let reading = w.put(read(ann).link(v::PART, age));
+    let (whole, part) = (w.answer(&[ann]), w.answer(&[reading]));
+    let new = w.fact(ann, home, 1);
+    assert_eq!((w.state(whole), w.state(part)), (Stale, Fresh), "R804 R805");
+    assert_eq!(w.report(whole).because[0].now, [new], "R822");
+    let next = w.fact(ann, age, 31);
+    let reason = Reason {
+        source: reading,
+        cause: Cause::Changed,
+        was: vec![old],
+        now: vec![next],
+    };
+    assert_eq!(w.report(part).because, [reason], "R805 R822");
+}
+
+#[test]
+fn a_merge_and_another_reading_rule_change_what_a_thing_gives() {
+    let mut w = World::new();
+    let (ann, anne, age) = (w.named("ann"), w.named("anne"), w.named("age"));
+    w.fact(ann, age, 30);
+    w.fact(anne, age, 40);
+    let answer = w.answer(&[ann]);
+    let merge = w.put(NewDatum::new().link(v::DUPLICATE, anne).link(v::OF, ann));
+    assert_eq!(w.state(answer), Stale, "R837");
+    assert!(w.found(Some(&[merge])).contains(&answer), "R829");
+    w.withdraw(merge);
+    assert_eq!(w.state(answer), Fresh, "R837");
+    w.put(
+        NewDatum::new()
+            .link(v::INSTANCE, w.instance)
+            .link(v::READS, age)
+            .link(v::BY_RULE, v::SUM),
+    );
+    assert_eq!(w.state(answer), Stale, "R837");
+}
+
+#[test]
+fn an_effect_reaches_the_answer_about_its_cause() {
+    let mut w = World::new();
+    let (ann, arms, battle) = (w.named("ann"), w.named("arms"), w.named("battle"));
+    let reading = w.put(read(battle).link(v::PART, v::BECAUSE));
+    let (effects, about) = (w.answer(&[reading]), w.answer(&[battle]));
+    assert_eq!(w.state(effects), Fresh, "R818: none is an answer");
+    let lost = w.put(NewDatum::fact(ann, arms).with(1).link(v::BECAUSE, battle));
+    assert_eq!((w.state(effects), w.state(about)), (Stale, Fresh), "R806 R811");
+    let later = w.answer(&[reading]);
+    w.withdraw(lost);
+    assert_eq!(w.state(later), Stale, "R806");
+}
+
+#[test]
+fn a_thread_gives_its_list() {
+    let mut w = World::new();
+    let (thread, first, second) = (w.named("thread"), w.named("first"), w.named("second"));
+    let join = |member, set, at: i64| NewDatum::saying(at).link(v::MEMBER, member).link(v::SET, set);
+    let place = w.put(join(first, thread, 1));
+    let said = w.put(NewDatum::fact(first, v::TEXT).with("hello"));
+    let reading = w.put(read(thread).link(v::PART, v::SET));
+    let answers = [w.answer(&[thread]), w.answer(&[reading])];
+    let named = w.answer(&[thread, first]);
+
+    // Reading it, and keeping something about it, is no news (R812).
+    w.put(NewDatum::fact(thread, v::READ_TO).link(v::VALUE, first));
+    let field = w.named("summary");
+    w.put(
+        NewDatum::fact(thread, field)
+            .with("greetings")
+            .link(v::DERIVED_FROM, reading),
+    );
+    w.put(NewDatum::fact(first, v::AWAITS).link(v::VALUE, w.me));
+    for answer in answers.into_iter().chain([named]) {
+        assert_eq!(w.state(answer), Fresh, "R812");
+    }
+    w.put(NewDatum::fact(first, v::TEXT).with("hello!").link(v::REPLACES, said));
+    assert_eq!(answers.map(|answer| w.state(answer)), [Fresh, Fresh], "R807");
+    assert_eq!(w.state(named), Stale, "R807");
+
+    let point = w.point();
+    let next = w.put(join(second, thread, 2));
+    assert_eq!(answers.map(|answer| w.state(answer)), [Stale, Stale], "R807");
+    w.withdraw(next);
+    assert_eq!(answers.map(|answer| w.state(answer)), [Fresh, Fresh]);
+    w.put(join(first, thread, 5).link(v::REPLACES, place));
+    assert_eq!(
+        answers.map(|answer| w.state(answer)),
+        [Stale, Stale],
+        "R807: another place"
+    );
+    let earlier = w.report_with(answers[0], |s| s.recorded_by = Some(RecordedBy::Datum(point)));
+    assert_eq!(earlier.unwrap().state, Fresh, "R823");
+}
+
+#[test]
+fn time_alone_makes_an_answer_stale() {
+    let mut w = World::new();
+    let (ann, job) = (w.named("ann"), w.named("job"));
+    w.fact(ann, job, 1);
+    let start = w.put(NewDatum::saying(moment::format(w.now + DAY).as_str()));
+    w.put(NewDatum::fact(ann, job).with(2).link(v::STARTS_AT, start));
+    let answer = w.answer(&[ann]);
+    let point = w.point();
+    assert_eq!(w.state(answer), Fresh);
+    w.now += 2 * DAY;
+    assert_eq!(w.state(answer), Stale, "R808");
+    let then = w.report_with(answer, |s| s.recorded_by = Some(RecordedBy::Datum(point)));
+    assert_eq!(then.unwrap().state, Fresh, "R823: the present is that of the point");
+}
+
+#[test]
+fn doubt_reaches_an_answer_until_the_fact_is_confirmed() {
+    let mut w = World::new();
+    let (ann, arms, battle) = (w.named("ann"), w.named("arms"), w.named("battle"));
+    let fact = w.put(NewDatum::fact(ann, arms).with(1).link(v::BECAUSE, battle));
+    let answers = [w.answer(&[fact]), w.answer(&[ann])];
+    let correction = w.withdraw(battle);
+    for answer in answers {
+        assert_eq!(w.why(answer), Cause::InDoubt, "R809");
+        assert!(w.found(Some(&[correction])).contains(&answer), "R830");
+    }
+    w.put(NewDatum::new().link(v::CONFIRMS, fact));
+    assert_eq!(answers.map(|answer| w.state(answer)), [Fresh, Fresh], "R809");
+}
+
+#[test]
+fn what_an_answer_rests_on_passes_on_its_state() {
+    let mut w = World::new();
+    let (ann, age, risk) = (w.named("ann"), w.named("age"), w.named("risk"));
+    let fact = w.fact(ann, age, 30);
+    let mut chain = vec![w.answer(&[fact])];
+    for _ in 0..3000 {
+        chain.push(w.by(w.me, vec![derived(&[*chain.last().unwrap()])])[0]);
+        if chain.len() > 60 {
+            break;
+        }
+    }
+    let last = *chain.last().unwrap();
+    // A fact that was worked out, read as part of its thing.
+    let bob = w.named("bob");
+    w.put(NewDatum::fact(bob, risk).with(1).link(v::DERIVED_FROM, fact));
+    let about = w.answer(&[bob]);
+    assert_eq!((w.state(last), w.state(about)), (Fresh, Fresh));
+    w.withdraw(fact);
+    assert_eq!(
+        (w.why(last), w.why(about)),
+        (Cause::Derived(Stale), Cause::Derived(Stale)),
+        "R810"
+    );
+
+    let bare = w.put(NewDatum::new());
+    let unsure = w.answer(&[bare]);
+    let on_it = w.answer(&[unsure]);
+    assert_eq!(w.why(on_it), Cause::Derived(Unknown), "R810");
+
+    let two = |one: usize, other: usize| NewDatum::saying(one as i64).link(v::DERIVED_FROM, Ref::New(other));
+    let me = w.me;
+    let loop_ = w.by(me, vec![two(0, 1), two(1, 0)]);
+    assert_eq!(w.state(loop_[0]), Fresh, "R810");
+    let fact = w.fact(ann, age, 32);
+    let loop_ = w.by(me, vec![two(0, 1), two(1, 0).link(v::DERIVED_FROM, fact)]);
+    w.withdraw(fact);
+    assert_eq!((w.state(loop_[0]), w.state(loop_[1])), (Stale, Stale), "R810");
+}
+
+#[test]
+fn only_voices_that_count_change_a_report() {
+    let mut w = World::new();
+    let (ann, age, stranger) = (w.named("ann"), w.named("age"), w.named("stranger"));
+    let fact = w.fact(ann, age, 30);
+    let answers = [w.answer(&[fact]), w.answer(&[ann])];
+    w.by(stranger, vec![NewDatum::new().link(v::WITHDRAWS, fact)]);
+    assert_eq!(answers.map(|answer| w.state(answer)), [Fresh, Fresh], "R813");
+    let every = w.report_with(answers[0], |s| s.voices = Voices::Every).unwrap();
+    assert_eq!(every.state, Stale, "R813");
+
+    let claim = w.by(stranger, vec![NewDatum::fact(ann, age).with(99)])[0];
+    let on_claim = w.answer(&[claim]);
+    assert_eq!(w.why(on_claim), Cause::CannotTell(Why::NotCounted), "R816");
+    let later = w.answer(&[ann]);
+    w.put(NewDatum::new().link(v::INSTANCE, w.instance).link(v::VOICE, stranger));
+    assert_eq!(w.state(later), Stale, "R813: what the new voice said before counts now");
+}
+
+#[test]
+fn who_ann_is_at_chapter_ten_stands_when_chapter_twelve_is_written() {
+    let mut w = World::new();
+    let (story, line) = (w.named("the long road"), w.named("chapters"));
+    w.put(NewDatum::new().link(v::SUBJECT, story).link(v::TIMELINE, line));
+    let mut chapters = vec![];
+    for at in 1..=12i64 {
+        let chapter = w.named(&format!("chapter-{at}"));
+        w.put(NewDatum::saying(at).link(v::MEMBER, chapter).link(v::SET, line));
+        chapters.push(chapter);
+    }
+    let (ann, arms) = (w.named("ann"), w.named("arms"));
+    let fact = |says: i64, at: usize| {
+        let fact = NewDatum::fact(ann, arms).with(says).link(v::CLAIMED_IN, story);
+        fact.link(v::STARTS_AT, chapters[at - 1])
+    };
+    w.put(fact(2, 1));
+    let reading = |w: &mut World| w.put(read(ann).link(v::PART, arms).link(v::CLAIMED_IN, story));
+    let latest = reading(&mut w);
+    let at_ten = w.put(read(ann).link(v::CLAIMED_IN, story).link(v::STARTS_AT, chapters[9]));
+    let (latest, at_ten) = (w.answer(&[latest]), w.answer(&[at_ten]));
+    let outside = w.answer(&[ann]);
+    let inside = w.put(derived(&[ann]).link(v::CLAIMED_IN, story));
+    w.put(fact(1, 12));
+    assert_eq!((w.state(latest), w.state(at_ten)), (Stale, Fresh), "R814");
+    assert_eq!((w.state(outside), w.state(inside)), (Fresh, Stale), "R814");
+    w.put(fact(1, 5));
+    assert_eq!(w.state(at_ten), Stale, "R814");
+    let elsewhere = w.named("chapter-99");
+    let wrong = w.put(read(ann).link(v::CLAIMED_IN, story).link(v::STARTS_AT, elsewhere));
+    let wrong = w.answer(&[wrong]);
+    assert_eq!(w.why(wrong), Cause::CannotTell(Why::UnclearMoment), "R821");
+}
+
+#[test]
+fn an_edited_answer_keeps_its_sources() {
+    let mut w = World::new();
+    let (ann, age, note) = (w.named("ann"), w.named("age"), w.named("note"));
+    let fact = w.fact(ann, age, 30);
+    let old = w.put(NewDatum::fact(ann, note).with("yung").link(v::DERIVED_FROM, fact));
+    let edit = Edit::of(old, w.me).to("young").meaning(Meaning::RecordedWrongly);
+    let edit = edit.capture(&w.store, &w.settings()).unwrap();
+    let new = w.store.capture(&edit, w.now).unwrap().ids()[0];
+    assert_eq!(w.state(new), Fresh, "R815");
+    assert_eq!(w.found(None), [new], "R832");
+    w.withdraw(fact);
+    assert_eq!(w.state(new), Stale, "R815");
+    assert_eq!(w.found(Some(&[fact])), [new], "R829");
+}
+
+#[test]
+fn an_answer_is_no_news_about_the_field_it_is_kept_in() {
+    let mut w = World::new();
+    let (ann, note) = (w.named("ann"), w.named("note"));
+    w.put(NewDatum::fact(ann, note).with("tall"));
+    let point = w.point();
+    let reading = w.put(read(ann).link(v::PART, note).link(v::SEEN_AT, point));
+    let answer = w.put(
+        NewDatum::fact(ann, note)
+            .with("very tall")
+            .link(v::DERIVED_FROM, reading),
+    );
+    assert_eq!(w.state(answer), Fresh, "K40");
+}
+
+#[test]
+fn dna_says_unknown_where_fresh_would_be_a_guess() {
+    let mut w = World::new();
+    let (ann, age) = (w.named("ann"), w.named("age"));
+    let bare = w.put(NewDatum::new());
+    let unused = w.named("section 3");
+    let section = w.put(read(ann).link(v::PART, unused));
+    let seen = w.put(NewDatum::new().link(v::OBSERVED, ann).link(v::VERSION, unused));
+    for (source, why) in [
+        (bare, Why::NothingKnown),
+        (section, Why::UnusedPart),
+        (seen, Why::AnotherStore),
+    ] {
+        let answer = w.answer(&[source]);
+        assert_eq!(
+            (w.state(answer), w.why(answer)),
+            (Unknown, Cause::CannotTell(why)),
+            "R817 R818 R819"
+        );
+    }
+    let bob = w.named("bob");
+    w.fact(bob, age, 3);
+    let none = w.put(read(ann).link(v::PART, age));
+    let none = w.answer(&[none]);
+    assert_eq!(w.state(none), Fresh, "R818: the field is used, and empty here");
+
+    let fact = w.fact(ann, age, 30);
+    assert_eq!(w.state(none), Stale, "R806");
+    let late = w.put(NewDatum::saying("2999-01-01"));
+    for moment in [unused, late] {
+        let answer = w.put(derived(&[fact]).link(v::SEEN_AT, moment));
+        assert_eq!(w.why(answer), Cause::CannotTell(Why::UnclearMoment), "R821");
+    }
+    let both = w.answer(&[bare, fact]);
+    w.withdraw(fact);
+    assert_eq!(
+        (w.state(both), w.why(both)),
+        (Stale, Cause::Corrected),
+        "R817: stale comes first"
+    );
+}
+
+#[test]
+fn dropped_history_makes_an_answer_stale() {
+    let mut w = World::new();
+    let (ann, age) = (w.named("ann"), w.named("age"));
+    w.put(NewDatum::new().link(v::INSTANCE, w.instance).link(v::MAY_DROP, age));
+    let fact = w.fact(ann, age, 30);
+    let answer = w.answer(&[ann]);
+    w.put(NewDatum::fact(ann, age).with(31).link(v::REPLACES, fact));
+    let dropped = w.store.drop_replaced(Some(w.instance), w.me, w.now).unwrap();
+    assert_eq!(dropped.dropped, [fact]);
+    assert_eq!(w.state(answer), Stale, "R838");
+    let found = w.found(Some(&[dropped.record.unwrap(), fact]));
+    assert_eq!(found, [answer], "R830");
+}
+
+#[test]
+fn a_question_that_makes_no_sense_is_refused_and_asking_changes_nothing() {
+    let mut w = World::new();
+    let ann = w.named("ann");
+    let answer = w.answer(&[ann]);
+    let point = w.point();
+    let ask = |id| w.report_with(id, |_| {});
+    assert_eq!(ask(ann), Err(FreshRefusal::NotDerived(ann)), "R825");
+    assert_eq!(
+        ask(Id(9999)),
+        Err(FreshRefusal::Asking(Refusal::NotHeld(Id(9999)))),
+        "R824"
+    );
+    let recording = w.store.recording(ann).unwrap().unwrap().id;
+    let early = w.report_with(answer, |s| s.recorded_by = Some(RecordedBy::Datum(recording)));
+    assert_eq!(early, Err(FreshRefusal::Asking(Refusal::NotHeld(answer))), "R824");
+    let reader = Reader::new(&w.store, &w.settings()).unwrap();
+    let missing = Judge::new(&reader).unwrap().derived(&all(Some(&[Id(9999)])));
+    assert_eq!(missing, Err(FreshRefusal::Asking(Refusal::NotHeld(Id(9999)))), "R824");
+    assert_eq!(w.point(), point, "R827");
+}
+
+#[test]
+fn what_was_derived_is_found_from_a_thing_and_from_a_change() {
+    let mut w = World::new();
+    let (issue, state, other) = (w.named("issue"), w.named("state"), w.named("other"));
+    let open = w.put(NewDatum::fact(issue, state).with("open"));
+    let note = w.answer(&[open]);
+    let on_note = w.answer(&[note]);
+    let apart = w.answer(&[other]);
+    assert_eq!(w.found(Some(&[issue])), [note, on_note], "R829");
+    assert_eq!(w.found(Some(&[open])), [note, on_note], "R829");
+    assert_eq!(w.found(None), [note, on_note, apart], "R831 R832");
+    let closed = w.put(NewDatum::fact(issue, state).with("closed"));
+    assert_eq!(w.found(Some(&[closed])), [note, on_note], "R830");
+    let empty = w.named("nothing");
+    assert_eq!(w.found(Some(&[empty])), [], "R836");
+    let stale = |state| {
+        let found = w.derived(Wanted {
+            states: vec![state],
+            ..all(None)
+        });
+        found.reports.iter().map(|one| one.answer).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        (stale(Stale), stale(Fresh), stale(Unknown)),
+        (vec![note, on_note], vec![apart], vec![]),
+        "R833"
+    );
+    let story = w.named("story");
+    let told = w.put(derived(&[open]).link(v::CLAIMED_IN, story));
+    assert!(!w.found(None).contains(&told), "R832");
+    w.withdraw(apart);
+    assert_eq!(w.found(None), [note, on_note], "R832");
+}
+
+#[test]
+fn everything_derived_is_read_in_parts() {
+    let mut w = World::new();
+    let (ann, age) = (w.named("ann"), w.named("age"));
+    let fact = w.fact(ann, age, 30);
+    let me = w.me;
+    let mut answers = w.by(me, (0..1100).map(|_| derived(&[ann])).collect());
+    let stale = w.answer(&[fact]);
+    answers.push(stale);
+    let read_all = |states: Vec<State>, most| {
+        let (mut found, mut parts, mut after) = (vec![], 0, None);
+        loop {
+            let part = w.derived(Wanted {
+                from: None,
+                states: states.clone(),
+                after,
+                most,
+            });
+            assert!(part.reports.len() <= most, "R834");
+            found.extend(part.reports.iter().map(|one| one.answer));
+            parts += 1;
+            after = part.next;
+            if after.is_none() {
+                return (found, parts);
+            }
+        }
+    };
+    assert_eq!(read_all(vec![], 400), (answers.clone(), 3), "R835");
+    assert_eq!(
+        read_all(vec![Stale], 10),
+        (vec![], 2),
+        "R834: a part that finds none says where to go on"
+    );
+}
+
+#[test]
+fn a_change_reaches_every_thing_that_the_ended_fact_was_about() {
+    let mut w = World::new();
+    let (ann, bob, home) = (w.named("ann"), w.named("bob"), w.named("home"));
+    let shared = w.put(NewDatum::fact(ann, home).link(v::SUBJECT, bob).with("rome"));
+    let answer = w.answer(&[bob]);
+    let moved = w.put(NewDatum::fact(ann, home).with("oslo").link(v::FOLLOWS, shared));
+    assert_eq!(w.state(answer), Stale, "R804");
+    assert_eq!(w.found(Some(&[moved])), [answer], "R829 R830");
+}
+
+#[test]
+fn a_dropped_answer_leaves_its_sources_to_its_replacement() {
+    let mut w = World::new();
+    let (ann, age, note) = (w.named("ann"), w.named("age"), w.named("note"));
+    w.put(NewDatum::new().link(v::INSTANCE, w.instance).link(v::MAY_DROP, note));
+    let fact = w.fact(ann, age, 30);
+    let old = w.put(NewDatum::fact(ann, note).with("yung").link(v::DERIVED_FROM, fact));
+    let point = w.point();
+    let new = w.put(NewDatum::fact(ann, note).with("young").link(v::REPLACES, old));
+    let dropped = w.store.drop_replaced(Some(w.instance), w.me, w.now).unwrap();
+    assert_eq!(dropped.dropped, [old]);
+    assert_eq!((w.state(new), w.found(None)), (Fresh, vec![new]), "R815");
+    assert_eq!(
+        w.report_with(old, |_| {}),
+        Err(FreshRefusal::Asking(Refusal::Dropped(old)))
+    );
+    assert!(!w.derived(all(None)).history_dropped);
+    let mut settings = w.settings();
+    settings.recorded_by = Some(RecordedBy::Datum(point));
+    let reader = Reader::new(&w.store, &settings).unwrap();
+    let then = Judge::new(&reader).unwrap().derived(&all(None)).unwrap();
+    assert_eq!((then.reports, then.history_dropped), (vec![], true), "R832");
+    w.withdraw(fact);
+    assert_eq!(w.state(new), Stale, "R815");
+}
+
+#[test]
+fn a_late_replacement_is_neither_lost_nor_given_twice() {
+    let mut w = World::new();
+    let ann = w.named("ann");
+    let (first, second) = (w.answer(&[ann]), w.answer(&[ann]));
+    let late = |w: &mut World| w.put(NewDatum::saying("better").link(v::REPLACES, first));
+    let (one, other) = (late(&mut w), late(&mut w));
+    let part = |after| {
+        w.derived(Wanted {
+            most: 1,
+            after,
+            ..all(None)
+        })
+    };
+    let ids = |part: &Derived| part.reports.iter().map(|one| one.answer).collect::<Vec<_>>();
+    let begin = part(None);
+    assert_eq!(
+        (ids(&begin), begin.next),
+        (vec![one, other], Some(first)),
+        "R834: one place is never split"
+    );
+    let rest = part(begin.next);
+    assert_eq!((ids(&rest), rest.next), (vec![second], None), "R835");
+}
+
+#[test]
+fn a_change_reaches_what_gave_the_fact_that_it_ended() {
+    let mut w = World::new();
+    let (ann, home, rome) = (w.named("ann"), w.named("home"), w.named("rome"));
+    w.put(NewDatum::fact(ann, home).link(v::VALUE, rome));
+    let who_lives_there = w.put(read(rome).link(v::PART, v::VALUE));
+    let answer = w.answer(&[who_lives_there]);
+    let moved = w.put(NewDatum::fact(ann, home).with("oslo"));
+    assert_eq!(w.state(answer), Stale, "R806");
+    assert_eq!(w.found(Some(&[moved])), [answer], "R830");
+}

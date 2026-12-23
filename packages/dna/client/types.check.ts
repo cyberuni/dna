@@ -24,6 +24,8 @@ export async function wrong(error: DnaError) {
 	await ask({ do: 'state', thing: 'a/1', asked: { recordedBy: 'now' } })
 	// @ts-expect-error: a part that this request does not have
 	await ask({ do: 'state', thing: 'a/1', set: 'a/2' })
+	// @ts-expect-error: kept answers are judged each for its own time
+	await ask({ do: 'fresh', answers: ['a/1'], asked: { at: '2026-01-01' } })
 	// @ts-expect-error: a condition needs a role
 	await ask({ do: 'members', set: 'a/1', without: [{ step: 'a/2' }] })
 	// @ts-expect-error: no such question for a capture

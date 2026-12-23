@@ -12,6 +12,7 @@ use dna::{
     ask::*,
     capture::*,
     datum::{vocabulary as v, *},
+    derive::{Judge, State, Wanted},
     sqlite::{read_ahead, Sqlite},
     store::Store,
 };
@@ -32,6 +33,8 @@ const FACTS: usize = 100;
 const MESSAGES: usize = 100;
 /// Three steps out: 10, then 100, then 890.
 const REACHED: usize = 1000;
+/// Things that one kept answer was derived from (derive#R828).
+const SOURCES: usize = 10;
 const HUB_FACTS: usize = 100_000;
 const HUB_FIELDS: usize = 1000;
 const FIELDS: usize = 200;
@@ -166,6 +169,7 @@ enum Piece {
     Message(usize, usize),
     Large,
     HubFact,
+    Answer(usize),
     /// A step from the datum at one place to the one at another place.
     Step(usize, usize, usize),
 }
@@ -234,6 +238,7 @@ fn load(folder: &Path, count: usize) {
         for (at, moment) in moments.into_iter().enumerate() {
             pieces.push((moment, Piece::Message(probe, at)));
         }
+        pieces.push((loader.dice.part(), Piece::Answer(probe)));
         for to in 1..=REACHED {
             let (from, third) = match to {
                 1..=10 => (0, 0.0),
@@ -247,6 +252,7 @@ fn load(folder: &Path, count: usize) {
     pieces.extend((0..members / AT_ONCE).map(|_| (loader.dice.part(), Piece::Large)));
     pieces.sort_by(|(a, _), (b, _)| a.total_cmp(b));
 
+    let mut answers = vec![Id(0); PROBES];
     let mut crowd = Crowd {
         things: loader.named("crowd", 100),
         threads: loader.named("talk", 10),
@@ -266,6 +272,13 @@ fn load(folder: &Path, count: usize) {
                 }
                 Piece::Message(probe, at) => {
                     message(&mut loader, threads[probe], text, at);
+                }
+                Piece::Answer(probe) => {
+                    let mut answer = NewDatum::saying("They are nearly done.");
+                    for at in 0..SOURCES {
+                        answer = answer.link(v::DERIVED_FROM, things[(probe + at) % PROBES]);
+                    }
+                    answers[probe] = loader.put(vec![answer]);
                 }
                 Piece::HubFact => {
                     // The busiest field has some thousands of facts, and most have a few dozen.
@@ -305,6 +318,7 @@ fn load(folder: &Path, count: usize) {
         ("things", things),
         ("threads", threads),
         ("starts", starts),
+        ("answers", answers),
         ("hub_fields", hub_fields),
         ("crowd", crowd.things),
     ];
@@ -558,6 +572,26 @@ fn ask(folder: &Path) {
             }),
         ),
         (
+            "derive#R828 kept answer, 10 things",
+            Box::new(|store, at| {
+                let answer = names["answers"][at];
+                let report = Judge::new(&reading(store, &settings)).unwrap().report(answer).unwrap();
+                usize::from(report.state == State::Stale)
+            }),
+        ),
+        (
+            "derived from a thing",
+            Box::new(|store, at| derived(store, &settings, Some(vec![names["things"][at]]))),
+        ),
+        (
+            "derived from the most popular",
+            Box::new(|store, at| derived(store, &settings, Some(vec![crowd[at % crowd.len()]]))),
+        ),
+        (
+            "every kept answer of the store",
+            Box::new(|store, _| derived(store, &settings, None)),
+        ),
+        (
             "hub thing, one field",
             Box::new(|store, at| {
                 let field = names["hub_fields"][(at * 37) % HUB_FIELDS];
@@ -643,6 +677,17 @@ fn ask(folder: &Path) {
 
 fn reading<'n>(store: &'n Sqlite, settings: &Settings) -> Reader<'n, Sqlite> {
     Reader::new(store, settings).unwrap()
+}
+
+fn derived(store: &Sqlite, settings: &Settings, from: Option<Vec<Id>>) -> usize {
+    let wanted = Wanted {
+        from,
+        states: vec![],
+        after: None,
+        most: 1000,
+    };
+    let derived = Judge::new(&reading(store, settings)).unwrap().derived(&wanted);
+    derived.unwrap().reports.len()
 }
 
 fn three_steps(reader: &Reader<'_, Sqlite>, start: Id, way: Way) -> usize {

@@ -507,6 +507,45 @@ could only say which waits have no answer from anyone. Alternatives, for when it
 fast; or that whoever asks remembers the oldest wait still open and begins there, which misses a wait whose answer is withdrawn.
 What would change it: an agent that is asked thousands of things, or an inbox that opens in more than a second (browse#R621).
 
+**D92. The North Star says that content can be forgotten.** Owner, on 2026-12-22, who agreed to the addition (Q43) and asked for better
+words than the agent first proposed. The words are the agent's: "You can make DNA forget what a datum said, but not that it was
+there." Before, the page said only that a datum never changes, while erasing and dropping do remove content. What stays is the datum's
+identity, its connections, and a record of who removed the content and when. Alternative: leave it to `spec.md`, rejected because a reader of
+the North Star alone would take erasing for a break with the model.
+
+**D93. What went stale is asked, not marked (U4).** Agent, on 2026-12-22. DNA reads each source of a kept answer twice, as it was when it was read and as it is
+now, and compares. Nothing is written when a source changes. So the answer follows from the record, needs no upkeep, and can be asked about the past like any
+other. Alternatives: marking answers stale when something is captured, rejected because each capture would have to find everything it reaches,
+because time makes answers stale with no capture, and because whose datums count differs by question; and keeping a fingerprint of what was read, rejected because it cannot
+say what changed, and an erasure would have to find it. What would change it: answers that rest on so much that reading it twice is too slow.
+
+**D94. A kept answer names the part it read, and not its question.** Agent, on 2026-12-22. The specification says that a kept answer names the question it
+answers. Questions cannot be kept yet, and most answers, such as a summary by an agent, answer none that DNA could ask again. So a source can be a
+*reading*: a datum that connects a thing in the role `of` and a field or a role in the role `part`. A new datum that belongs to that part makes the answer
+stale, which is what F35 asks for. Both words were in the vocabulary, and no new kind of thing is needed. Naming a thing without a part means all that holds for it, except who waits for it, who read it, and what
+was itself derived from it. Alternative: the request as a text, rejected because a text hides from the network what it connects. What would change it: kept questions, which a
+kept answer can then name in the role `answers`.
+
+**D95. A kept answer can say when it read, and otherwise its capture counts.** Agent, on 2026-12-22. An agent reads, thinks for minutes, and then captures. What
+changed meanwhile would never be noticed. The role `seen at` names the point that was read. Without it, DNA is careful where it can see a trace: a source that is corrected or erased
+makes the answer stale whenever that happened, and a fact that had already ended makes it unknown. A fact that was added to a thing meanwhile is missed, and only `seen at`
+prevents that. A replacement that names no source keeps the sources and the moment of what it replaced, because an edit cannot name any. Alternative: refuse a kept answer without `seen at`, rejected because
+DNA refuses nothing for being incomplete.
+
+**D96. DNA says "unknown" where "fresh" would be a guess.** Agent, on 2026-12-22. That is so for a source by an author who does not count, a datum of which nothing is recorded, a
+part that nothing uses, a version of another store, and a moment that cannot be read. A false "fresh" is the one mistake that makes the feature useless, because
+nobody looks again. Alternative: "stale" for all of these, rejected because it sends people to look for a change that nobody saw.
+
+**D97. A reading says which scope and which point in the world it was for.** Agent, on 2026-12-22. It uses `claimed in` and `starts at`, as a fact does. So "who is Ann at
+chapter 10" stays fresh when chapter 12 is written. The question itself takes no world time, because one cannot fit the answers of several stories. Alternative: the world time of the question,
+rejected for that reason.
+
+**D98. Everything derived can be listed, from what changed or from nothing.** Agent, on 2026-12-22. Whoever follows the feed hands over the datums of a change, and DNA finds what they
+touch. Without any, it goes through every kept answer, through a small index that holds only connections in the role `derived from`. An older DNA can still open such a store, so its form stays 3. A part looks at 1,000 answers at
+most, and says where to go on. DNA may also give answers that a change did not touch, each reported as it is: a
+change spreads in many ways, and a missed answer does harm while an extra one does not. Alternative: only the first way, rejected because time makes answers stale without a change. What would change it: stores with so
+many kept answers that going through them all is too slow. On 2026-12-22, 300 answers with 10 sources each took 1.2 s among 10 million datums.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

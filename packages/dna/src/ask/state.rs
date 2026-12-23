@@ -80,7 +80,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(states)
     }
 
-    fn field_in(&self, thing: Id, field: Id, scope: Option<Id>) -> Result<FieldState, Refusal> {
+    pub(crate) fn field_in(&self, thing: Id, field: Id, scope: Option<Id>) -> Result<FieldState, Refusal> {
         let (rule, rule_unusable) = self.schema.rule(field);
         let at = self.at(scope)?;
         let left = self.left(thing, field, scope)?;
@@ -229,7 +229,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(ids)
     }
 
-    fn in_doubt(&self, id: Id, recording: &Recording) -> Result<bool, Refusal> {
+    pub(crate) fn in_doubt(&self, id: Id, recording: &Recording) -> Result<bool, Refusal> {
         let mut settled = recording.id;
         for confirmation in self.attached(id, v::CONFIRMS)? {
             if self.stands(confirmation)? {

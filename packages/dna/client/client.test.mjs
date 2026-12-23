@@ -52,6 +52,7 @@ async function everything({ ask }) {
 			{ connects: { subject: '#thread', timeline: '#line' } },
 			{ content: 1, connects: { member: '#ann', set: '#line' } },
 			{ key: 'gone', content: 'gone' },
+			{ key: 'kept', content: 'She is called Ann.', connects: { 'derived from': '#fact' } },
 		],
 	})
 	await keep({ do: 'about' })
@@ -59,6 +60,8 @@ async function everything({ ask }) {
 	await keep({ do: 'instances' })
 	await keep({ do: 'post', thread: keys.thread, text: 'hello', by, direction: true })
 	await keep({ do: 'edit', fact: keys.fact, content: 'Anna', meaning: 'recorded wrongly', by, instance: 'x' })
+	await keep({ do: 'fresh', answers: [keys.kept], asked })
+	await keep({ do: 'derived', from: [keys.fact], states: ['stale'], asked })
 	await keep({ do: 'get', ids: [keys.ann, 'subject'], instance: 'x' })
 	await keep({ do: 'state', thing: keys.ann, asked })
 	await keep({ do: 'members', set: keys.thread, fields: ['text'], part: { from: 'last', most: 5 }, asked })
@@ -81,6 +84,8 @@ async function everything({ ask }) {
 test('it sends every request, starts the service, and its types are what DNA says (R539, R540, R543)', async () => {
 	const answers = await everything(opened())
 	assert.equal(answers.state.state[0].facts[0].content, 'Anna')
+	assert.equal(answers.fresh.answers[0].because[0].cause, 'corrected')
+	assert.deepEqual(answers.derived.answers, answers.fresh.answers)
 	assert.equal(answers.erase.copies[0].record, answers.copy.record)
 	assert.equal(answers.members.sets[0].members[0].types[0], 'direction')
 	// TypeScript refuses an answer that lacks a part, or has one that the types do not know.

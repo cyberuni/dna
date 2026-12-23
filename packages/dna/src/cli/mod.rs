@@ -167,6 +167,28 @@ enum What {
         #[command(flatten)]
         asked: Asked,
     },
+    /// Ask whether something worked out earlier, such as a summary, still stands. It must name what it was `derived from`
+    Fresh {
+        #[arg(required = true)]
+        answers: Vec<String>,
+        #[command(flatten)]
+        asked: Asked,
+    },
+    /// Find what was derived from some datums, and whether each still stands. Without any, everything that was derived
+    Derived {
+        from: Vec<String>,
+        /// Only what is `stale`, `unknown` or `fresh`
+        #[arg(long = "state")]
+        states: Vec<String>,
+        /// Go on after this one, the `next` of the last answer
+        #[arg(long)]
+        after: Option<String>,
+        /// At most this many
+        #[arg(long)]
+        most: Option<usize>,
+        #[command(flatten)]
+        asked: Asked,
+    },
     /// Show what changed since a point
     Changes {
         /// A point from an earlier answer, `beginning`, or `now`
@@ -492,6 +514,17 @@ fn act(typed: &Typed) -> Result<(), Value> {
             only.put(&mut request)?;
             request
         }
+        What::Fresh { answers, asked } => json!({ "do": "fresh", "answers": answers, "asked": asked.json() }),
+        What::Derived {
+            from,
+            states,
+            after,
+            most,
+            asked,
+        } => json!({
+            "do": "derived", "from": (!from.is_empty()).then_some(from), "states": states, "after": after, "most": most,
+            "asked": asked.json(),
+        }),
         What::Erase {
             ids,
             fields,

@@ -24,7 +24,8 @@ DNA succeeds if these work well, so each is also an acceptance test.
 Each stage ends with something that can be checked.
 
 On 2026-12-22, stages 1 to 3 are done. Stages 4 to 8 are built for capturing, asking, following, forgetting and copying, on Linux.
-Still to come: sets by rule; staleness (U4); and outside stores (U3), of which only an
+Staleness (U4) is built too, for what DNA holds itself.
+Still to come: sets by rule; and outside stores (U3), of which only an
 example that reads GitHub exists.
 
 1. **Research.** HyperGraphDB, AtomSpace, and the databases DNA could sit on, all scored
@@ -34,7 +35,7 @@ example that reads GitHub exists.
    a datum by attaching another". Work U1 to U5 through it by hand first. Done when all five can be
    written down with no special case.
 3. **Requirements.** Finish the sdd spec in `packages/dna/.agents/spec/`, judged and ready.
-4. **Core.** Built as decision D18 says: capability folders, with the engine behind a port. Datums, connections, queries, as of, sets, change feed, erasure, and later staleness. Done
+4. **Core.** Built as decision D18 says: capability folders, with the engine behind a port. Datums, connections, queries, as of, sets, change feed, erasure, and staleness. Done
    when property tests hold the model's laws and U1 to U5 pass as tests.
 5. **Ways in.** A library, a CLI, a local service, and an MCP endpoint for agents.
 6. **Dashboard.** Browse any datum and everything attached to it, move through time, watch the
@@ -81,7 +82,7 @@ Agreed by the owner on 2026-12-22 (D75). Not designed yet, and it gets a spec be
 - **Consolidation.** Many small facts are gathered into a summary, which is a datum that names what it came from. When one of those facts is corrected,
   the summary is reported as in doubt or stale.
 - Nothing is lost by either. They change what is shown first, not what is kept. This is not `dna drop`, which removes replaced facts.
-- They serve U5 first. Consolidation needs staleness (U4). Attention needs a way to record use that does not turn every question into a
+- They serve U5 first. Consolidation needs staleness (U4), which is built. Attention needs a way to record use that does not turn every question into a
   capture, which is the first thing to settle.
 
 ## Laws the tests must hold

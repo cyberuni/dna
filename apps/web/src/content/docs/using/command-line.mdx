@@ -20,6 +20,8 @@ Each command that sends a request answers with JSON, so programs can read it too
 | Find a datum by its handle | `dna handle <handle>` |
 | List threads, or post in one | `dna threads`, `dna post <thread> <text> --by <you>` |
 | Answer a message | `dna post <thread> <text> --by <you> --answers <message>` |
+| Ask whether something worked out earlier [still stands](/dna/concepts/kept-answers/) | `dna fresh <identity>...` |
+| Find what is stale, or what a change reached | `dna derived --state stale`, `dna derived <identity>...` |
 | See what was recorded | `dna recent`, `dna changes --follow` |
 | See datums as they were captured | `dna get <identity>...` |
 | Erase content for good ([a message has two parts](#erase-a-message)) | `dna erase <identity>... --by <you>` |
@@ -106,12 +108,12 @@ A check cannot find content that was changed into other content that can be read
 
 ## Settings of a question
 
-`state`, `members`, `connecting`, `handle` and `threads` take the four [settings](/dna/concepts/asking/#four-settings):
+`state`, `members`, `connecting`, `handle`, `threads`, `fresh` and `derived` take the four [settings](/dna/concepts/asking/#four-settings):
 
 | Option | Example |
 | --- | --- |
 | `--instance` | `--instance notebook` |
-| `--at` | `--at 2026-03-01`, or a point on a story's timeline |
+| `--at` | `--at 2026-03-01`, or a point on a story's timeline. Not for `fresh` and `derived` |
 | `--recorded-by` | `--recorded-by 2026-12-01`, or a point from an earlier answer |
 | `--scope` | `--scope <story>`, with the identity of the story. Give it again for another story, or `--scope none` for the facts that belong to none |
 | `--voice` | `--voice every` |

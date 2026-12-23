@@ -24,7 +24,8 @@ was built by connecting them. "Who is Ann at chapter 10?" is still its best test
 
 ## What follows from it
 
-- **A datum never changes.** You extend it. You do not edit it.
+- **A datum never changes.** You extend it. You do not edit it. You can make DNA forget what a datum said, but not
+  that it was there.
 - **What is captured and how it is read are separate.** The present, the past, a hierarchy and a type
   are ways of asking.
 - **Nothing connected is special.** Time, source, scope and type are connected like anything else.

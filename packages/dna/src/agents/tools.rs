@@ -29,6 +29,8 @@ const ACTIONS: &[&str] = &[
     "handle",
     "connecting",
     "steps",
+    "fresh",
+    "derived",
     "changes",
     "recent",
     "erase",
@@ -41,7 +43,7 @@ pub fn has_author(action: &str) -> bool {
 
 pub fn place_of_instance(action: &str) -> Place {
     match action {
-        "state" | "members" | "threads" | "handle" | "connecting" | "steps" => Place::Settings,
+        "state" | "members" | "threads" | "handle" | "connecting" | "steps" | "fresh" | "derived" => Place::Settings,
         "edit" | "erase" | "drop" | "get" | "changes" | "recent" => Place::Request,
         _ => Place::None,
     }
@@ -75,6 +77,15 @@ fn asked() -> Value {
             }
         }
     })
+}
+
+/// The settings of a question about kept answers, which takes no world time.
+fn asked_untimed() -> Value {
+    let mut asked = asked();
+    if let Some(settings) = asked["properties"].as_object_mut() {
+        settings.remove("at");
+    }
+    asked
 }
 
 fn part() -> Value {
@@ -167,7 +178,12 @@ pub fn all() -> Vec<Value> {
             "Capture datums",
             "Capture new datums, all or none. Use it to add things, facts, messages, members and connections. \
              Give a datum a `key` to connect others of the same capture to it as `#key`. Example, a titled note: \
-             [{\"key\":\"note\"},{\"content\":\"Launch plan\",\"connects\":{\"subject\":\"#note\",\"field\":\"<identity of the title field>\"}}]",
+             [{\"key\":\"note\"},{\"content\":\"Launch plan\",\"connects\":{\"subject\":\"#note\",\"field\":\"<identity of the title field>\"}}]. \
+             When you keep something you worked out, such as a summary, connect what you read in the role `derived from`, \
+             so dna_fresh can tell when it is out of date. Name facts, things or sets. For one field of a thing, or what \
+             connects it in one role, name a datum such as {\"key\":\"read\",\"connects\":{\"of\":\"<thing>\",\"part\":\"<field or role>\"}}. \
+             Before you start to read, take the `last.id` of dna_about, and connect it in the role `seen at`, so a change \
+             made while you were thinking is noticed.",
             &["datums"],
             json!({
                 "datums": {
@@ -312,6 +328,31 @@ pub fn all() -> Vec<Value> {
                 "steps": { "type": "integer", "minimum": 1, "description": "At most this many steps" },
                 "most": { "type": "integer", "minimum": 1, "description": "At most this many datums" },
                 "asked": asked()
+            }),
+            reads(),
+        ),
+        tool(
+            "dna_fresh",
+            "Does an answer still stand",
+            "Tell whether something worked out earlier, such as a summary, is fresh, stale or unknown, and which source \
+             makes it so. Use it before you rely on one. It needs a datum that names what it was `derived from`. Unknown \
+             means that DNA cannot tell, so look for yourself.",
+            &["answers"],
+            json!({ "answers": texts("The identities of the kept answers"), "asked": asked_untimed() }),
+            reads(),
+        ),
+        tool(
+            "dna_derived",
+            "What a change reaches",
+            "Find the kept answers that were derived from something, directly or through others, and whether each still \
+             stands. Without `from`, all of them, such as to list what is stale.",
+            &[],
+            json!({
+                "from": texts("What changed: a thing, a fact, or all datums of a change from dna_changes"),
+                "states": { "type": "array", "items": { "type": "string", "enum": ["fresh", "stale", "unknown"] }, "description": "Only these. All by default" },
+                "after": text("The `next` of the part before. When there is a `next`, go on, also when a part is empty"),
+                "most": { "type": "integer", "minimum": 1, "description": "At most this many. 100 by default" },
+                "asked": asked_untimed()
             }),
             reads(),
         ),

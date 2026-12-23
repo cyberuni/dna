@@ -1,0 +1,176 @@
+---
+imports:
+  dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
+  store: ../README.md
+  ask: ../ask/README.md
+  follow: ../follow/README.md
+  findings: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/model-findings.md
+  issue: https://github.com/cyberuni/dna/issues/16
+sources:
+  decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
+metadata:
+  ail: "1.0"
+---
+
+# Derive
+
+(assumed) An actor learns which of the answers it kept a change has reached.
+  <!-- ail -->
+
+The terms, actors, and non-goals of the parent design spec, [DNA store](../README.md), hold here.
+
+An answer is kept by capturing it (UC3) with its sources (K39). This spec says what DNA then tells of it.
+
+## Use cases
+
+### **UC34** (induced) — Learn whether a kept answer still stands (A2.2, A11.2)
+<!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D93; sdd.serves: store#{A2.2, A11.2} -->
+
+- **Trigger:** an actor is about to rely on an answer that was worked out earlier, such as a summary.
+- **Entry node:** `Q` for the question, `S` for each source, and `A` for the kept answer.
+- **Entry points:** the local service (primary); the command line; the endpoint for agents.
+- **Inputs:** one or more kept answers (K38); the instance in use; and, of the settings of a question, what it is recorded by and the voices.
+- **Success:** each is reported fresh, stale, or unknown, with each source that makes it so, and what that source gave then and gives now.
+- **Extensions:**
+  - **UC34.1** (induced) A source gives something else now: the answer is stale, and the source is named (E801 to E804).
+    <!-- ail sdd.from: dna-spec -->
+  - **UC34.2** (induced) DNA cannot tell for a source: the answer is unknown, unless another source makes it stale (E806, E808).
+    <!-- ail sdd.from: dna-spec -->
+  - **UC34.3** (assumed) The question names a datum that the store does not hold, or that is no kept answer: refused (E810, E811).
+    <!-- ail -->
+  - **UC34.4** (assumed) The question names a world time: refused (E812).
+    <!-- ail -->
+
+### **UC35** (induced) — Find what a change reaches (A2.2, A5.2, A11.2)
+<!-- ail sdd.from: dna-spec, issue; sdd.decided-by: decisions#D98; sdd.serves: store#{A2.2, A5.2, A11.2} -->
+
+- **Trigger:** a source changed, or an actor wants to know what went stale.
+- **Entry node:** `D` for the question, and `S` and `A` as in UC34.
+- **Entry points:** the local service (primary); the command line; the endpoint for agents.
+- **Inputs:** the datums that changed, such as those of one change of the feed (K7), or none for every kept answer; which of fresh, stale, and unknown are wanted; the instance in use; what the question is recorded by, the scopes, and the voices; how many to give, and the kept answer to begin after.
+- **Success:** every kept answer that was derived from them, directly or through others, each as UC34 reports it.
+- **Extensions:**
+  - **UC35.1** (assumed) Nothing was derived from them, or nothing in a wanted state: the answer says so (E815).
+    <!-- ail -->
+  - **UC35.2** (assumed) There are more than asked for: a part is given, with where to go on (E816).
+    <!-- ail -->
+  - **UC35.3** (assumed) The question names a datum that the store does not hold and has not dropped, or a world time: refused (E817).
+    <!-- ail -->
+
+## Decision graph
+
+```mermaid
+flowchart TD
+  S([A source, as it was read and as it is now])
+  S -->|E800: it gives the same| s1[It leaves the answer as it is]
+  S -->|E801: it is corrected| s2[It makes the answer stale]
+  S -->|E802: it gives something else| s2
+  S -->|E803: content that it gave was erased| s2
+  S -->|E804: a fact that it gives came to be in doubt| s2
+  S -->|E805: it is a kept answer, or gives one, that is itself stale or unknown| s3[It makes the answer the same]
+  S -->|E806: DNA cannot tell what it gave or gives| s4[It makes the answer unknown]
+  A([A kept answer])
+  A -->|E807: a source makes it stale| a1[Stale, naming each such source]
+  A -->|E808: no source makes it stale, and one makes it unknown| a2[Unknown, naming each such source]
+  A -->|E809: every source leaves it as it is| a3[Fresh]
+  Q([A question whether kept answers stand])
+  Q -->|E810: it names a datum the store does not hold| q1[Refused, naming it]
+  Q -->|E811: it names a datum that is no kept answer| q2[Refused, naming it]
+  Q -->|E812: it names a world time| q3[Refused]
+  Q -->|E813: any other| q4[Each kept answer is reported]
+  D([A question for what was derived])
+  D -->|E817: it names a datum the store does not hold and has not dropped, or a world time| q1
+  D -->|E814: kept answers in a wanted state| d1[Each of them, as reported]
+  D -->|E815: none| d2[Told that there is none]
+  D -->|E816: more than asked for, or more than are looked at at once| d3[A part, and where to go on]
+```
+
+## Criteria
+
+### UC34
+
+- **R800** (induced) A kept answer is fresh when each of its sources (K39) gives (K41) now what it gave at the moment it was read (K40), and none of them is, or gives, a kept answer that is stale or unknown (E800, E809).
+  <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D93 -->
+- **R837** (induced) A kept answer is stale when what a source gives (K41) now is not what it gave at the moment read, whatever made it differ: a capture, a correction, a correction that was taken back, a merge, another reading rule, or time (E802, E807).
+  <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D93 -->
+- **R801** (induced) A kept answer is stale when a source that is no reading (K39) is corrected (K24), also when the correction was captured before the answer was or together with it, unless the answer names a moment read, and what was recorded by that moment itself had corrected the source already (E801, E807).
+  <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#{D93, D95} -->
+- **R802** (induced) A kept answer is stale when a source that is a fact stood in the state of its field, or counted in the total of a sum, at the moment read and does not now, such as because its end was reached or another fact ended it (ask#R211, ask#R213, ask#R218). A fact of a field read as "every" stays in the state after its end (ask#R217), so its end changes nothing. The facts that now stand in its field are named (E800, E802, E807).
+  <!-- ail sdd.from: UC34, dna-spec, ask#{R211, R213}; sdd.decided-by: decisions#D93 -->
+- **R803** (induced) A kept answer is stale when the content of a source, or of a fact that a source gives, or of the value of either, was erased after the moment read. Without a moment read that the answer names, a source that is erased always makes it stale (E803, E807).
+  <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D95 -->
+- **R804** (induced) A kept answer whose source is a thing, such as a person or a message, is stale when a fact about the thing was added, corrected, or ended after the moment read, so that the state of the thing (ask#R201) is another one (E802, E807).
+  <!-- ail sdd.from: UC34, dna-spec, ask#R201; sdd.decided-by: decisions#D94 -->
+- **R805** (induced) A kept answer whose source is a reading of one field of a thing is stale when the state of that field is another one, and stays fresh when only other fields of the thing change (E800, E802).
+  <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D94 -->
+- **R806** (induced) A kept answer whose source is a reading of a thing in one role is stale when a datum that asking would return for that role (ask#R258) was added, or is returned no more, such as an effect that names a battle as its cause (E802, E807).
+  <!-- ail sdd.from: UC34, dna-spec, findings, ask#R258; sdd.decided-by: decisions#D94 -->
+- **R807** (assumed) A kept answer whose source is a set, or a reading of a set in the role `set`, is stale when a member was added, taken away, or given another place. A new fact about a member, such as an edited text, does not make it stale, unless that member is a source too (E800, E802).
+  <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D94 -->
+- **R808** (induced) A kept answer goes stale without any capture when a fact or a membership that a source gives starts or ends as time passes (E802, E807).
+  <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D93 -->
+- **R809** (assumed) A kept answer is stale when a fact that is or that a source gives came to be in doubt (ask#R224) after the moment read, and is not stale for that reason once the fact is confirmed (E804).
+  <!-- ail sdd.from: UC34, ask#R224; sdd.decided-by: decisions#D93 -->
+- **R838** (assumed) A kept answer is stale when a fact that a source gave at the moment read was replaced and then dropped. It is unknown, when nothing makes it stale, for each source of which dropped history hides what it gave or what it gives while nothing shows a difference (E802, E806).
+  <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D96 -->
+- **R810** (induced) A kept answer is stale when a source is, or gives, a stale kept answer, and unknown when nothing makes it stale and a source is, or gives, an unknown one, through any number of steps. Kept answers that are derived from each other in a loop are fresh when nothing else makes one of them stale or unknown (E805).
+  <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D93 -->
+- **R811** (induced) A change to a datum that only connects a source, such as a scene that mentions Ann, does not make an answer derived from that source stale, unless the source is a reading in that role (E800).
+  <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D94 -->
+- **R812** (assumed) For a source that is a thing or a set and no reading, two kinds of facts about it change nothing: those in the fields `awaits`, `read to`, and `dealt with`, and those that are themselves derived from it, from a reading of it, or from a fact about it (E800).
+  <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D94 -->
+- **R813** (induced) A correction or a fact whose author counts at neither moment, and that is no source itself (R816), changes no report. Voices that the question names count for what a source gave and for what it gives. Without any, those count that the schema of the instance in use had at each of the two moments (ask#R286), or that it has now when it was set up after the moment read. So a voice that was added since makes an answer stale when what it recorded, however early, changes what a source gives (E800, E802).
+  <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D93 -->
+- **R814** (assumed) A source is read in the scopes that it names, and one that names none in the scopes of the kept answer, or in none when that has none either. A thing or a set that names a scope is read in the scopes of the kept answer too, or in none. A reading that names a start is read as of that point in world time, then and now, so an answer about Ann at chapter 10 stays fresh when something happens to her at chapter 12 (E800, E802).
+  <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D97 -->
+- **R815** (assumed) A replacement of a kept answer that names no source of its own has the sources and the moment read of the one it replaced, so an edited wording does not hide that the answer is stale. This stays so after the replaced answer was dropped (E800, E807).
+  <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D95 -->
+- **R816** (assumed) A kept answer is unknown, when nothing makes it stale, for each source that is a datum whose author the question does not count, except a datum that connects nothing (E806, E808).
+  <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D96 -->
+- **R817** (induced) A kept answer is unknown, when nothing makes it stale, for each source that has no content and connects nothing, and of which nothing is recorded then or now, such as a file that DNA only has a handle for (E806, E808).
+  <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D96 -->
+- **R818** (assumed) A kept answer is unknown, when nothing makes it stale, for each reading of a part that gives nothing then or now, unless the part is a word of the starting vocabulary or a field in which the store holds a fact (E806, E808).
+  <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D96 -->
+- **R819** (assumed) A kept answer is unknown, when nothing makes it stale, for each source that names a version or what it observed in another store (E806, E808).
+  <!-- ail sdd.from: UC34, store#K6; sdd.decided-by: decisions#D96 -->
+- **R820** (assumed) A kept answer that names no moment read is unknown, when nothing makes it stale, for each source that is a fact that had started and no longer held when the answer was captured. When the answer or a reading names a moment read, and the fact had ended by then already, that source leaves the answer as it is (E800, E806).
+  <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D95 -->
+- **R821** (assumed) A kept answer is unknown, when nothing makes it stale, when the moment read that it or a reading names is neither a point of this store nor a date, or is later than its capture, and for each reading whose start is not on the timeline of its scope (E806, E808).
+  <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D96 -->
+- **R822** (assumed) The report of a kept answer that is stale or unknown names every source that makes it so, apart by the causes E801 to E806, and, where the facts or other datums that it gives differ, those given only then and those given only now (E807, E808).
+  <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D93 -->
+- **R823** (induced) A question that is recorded by an earlier point or moment reports a kept answer as the same question did then, with the time of that point or moment as the present, unless something was erased or dropped since (E813).
+  <!-- ail sdd.from: UC34, ask#R231 -->
+- **R824** (assumed) A question that names a datum which the store does not hold, or did not hold at the point or moment it is recorded by, is refused, naming it. One that was dropped is refused too, and the refusal says that it was dropped (forget#R424), except where the question names it as what changed or to begin after (E810, E817).
+  <!-- ail sdd.from: UC34, UC35, ask#R222 -->
+- **R825** (assumed) A question whether a datum stands that is no kept answer (K38) is refused, naming it, and told apart from one that the store does not hold (E811).
+  <!-- ail sdd.from: UC34 -->
+- **R826** (assumed) A question that names a world time is refused, since each reading says for itself which point it was for (R814) (E812, E817).
+  <!-- ail sdd.from: UC34, UC35; sdd.decided-by: decisions#D97 -->
+- **R827** (induced) Asking changes nothing in the store: neither the kept answer nor its sources, and no change is given to those who follow (follow#R300) (E813, E814).
+  <!-- ail sdd.from: UC34, UC35, dna-spec, follow#R300; sdd.decided-by: decisions#D93 -->
+- **R828** (assumed) On the reference machine (K13) at the expected scale (K12), 99 of every 100 single questions, asked one at a time, whether a kept answer stands whose 10 sources are facts of things with 100 facts are answered within 50 ms (E813).
+  <!-- ail sdd.from: UC34, store#{K12, K13} -->
+
+### UC35
+
+- **R829** (induced) A question for what was derived from a datum gives every kept answer of which a source is that datum, is a reading of it, or gave or gives (K41) it or a fact about it, and every one that is derived from one of these through any number of steps, each once. When that datum was dropped, only those are promised of which it, or a reading of it, is a source, and those derived from them. Which other kept answers are given as well is not specified, and each is reported as it is (E814).
+  <!-- ail sdd.from: UC35, issue; sdd.decided-by: decisions#D98 -->
+- **R830** (assumed) A question that names all the datums of one change of the feed (K7), and asks about all scopes concerned, gives every kept answer that this change made stale and that is counted and not corrected. A change to the schema of an instance or to the order of a timeline is the exception, and a question that names no datum finds what it reached (E814).
+  <!-- ail sdd.from: UC35, follow#R306; sdd.decided-by: decisions#D98 -->
+- **R831** (assumed) A question that names no datum gives every kept answer of the store, so an actor can ask what is stale without knowing what changed (E814).
+  <!-- ail sdd.from: UC35; sdd.decided-by: decisions#D98 -->
+- **R832** (assumed) Only kept answers are given that are counted, not corrected, and of a scope (K33) that the question asks about. Each has a place, and they are given in the order of their places: the place of an answer is where it was recorded, and that of a replacement that names no source (R815) is where the answer was recorded that names them. A part says that history was dropped when it would have held, had every state been wanted, an answer that was dropped after the point the question is recorded by (E814).
+  <!-- ail sdd.from: UC35, ask#R258 -->
+- **R833** (assumed) Each is reported fresh, stale, or unknown exactly as UC34 reports it under the same settings, and a question that names which of these it wants is given no other (E814).
+  <!-- ail sdd.from: UC35, UC34 -->
+- **R834** (assumed) A question gives at most the kept answers of as many places (R832) as it asks for, or of 100 when it names none, and looks at no more than 1,000 places. A place is never split between parts. When some are left to look at, it says so and names the answer that was recorded at the last place it looked at, also when it gives fewer than were asked for, or none. A question can begin after any datum that it can name (R824), and is then given only kept answers whose place comes after where that datum was recorded (E816).
+  <!-- ail sdd.from: UC35; sdd.decided-by: decisions#D98 -->
+- **R835** (assumed) Going on after the one that each part names, until none is left, gives every kept answer in a wanted state that nothing changed meanwhile, each once (E816).
+  <!-- ail sdd.from: UC35 -->
+- **R836** (assumed) When a question for what was derived has no kept answer to give, because nothing was derived from the datums, or nothing that is in a state the question wants, it is answered as having none (E815).
+  <!-- ail sdd.from: UC35 -->
+
+## Open questions
+
+None open. The questions about this capability are in the parent, so the owner finds them in one place.

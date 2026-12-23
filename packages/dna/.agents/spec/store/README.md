@@ -165,6 +165,14 @@ The goals:
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D89 -->
 - **K37** (assumed) Reading mark: a fact about a thread in the field `read to` of the starting vocabulary, whose author is the person who read and whose value is a message of the thread. A message of a thread is unread for a person when the person is not its author, and either the person has no reading mark in that thread, or the message comes after the place that ask#R298 gives to the message that the mark of that person recorded last, among those counted and not corrected, names.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D89 -->
+- **K38** (assumed) Kept answer: a datum that names, in the role `derived from`, what it was worked out from, such as a summary, an index entry, or a conclusion. A replacement that names nothing in that role is one when what it replaced is.
+  <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D93, D95} -->
+- **K39** (assumed) Source: a datum that a kept answer names in the role `derived from`. A source that connects a thing in the role `of`, and is neither an alias nor a merge, is a reading. It stands for what holds for that thing, or, when it names one in the role `part`, for one field of it or for what connects it in one role.
+  <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D94 -->
+- **K40** (assumed) Moment read: the moment as of which a source was read. A reading, or else the kept answer, names it in the role `seen at`, as a point (K14) or a date. When neither does, it is the capture of the kept answer. The capture that holds the kept answer, and those of the answers it replaced (K38), always count as read, so an answer is no news about the field or the set that it is kept in.
+  <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D95 -->
+- **K41** (assumed) Gives: a source that is a fact gives itself while it stands in the state of its field, or counts in the total of a sum. A reading gives the state of its field, or the datums that connect the thing in its role. Any other source gives itself, the state of each of its fields, and its memberships when it is a set, without what derive#R812 leaves out.
+  <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D94 -->
 
 ## Actors and goals
 
@@ -257,6 +265,7 @@ The goals:
 | [capture](capture/README.md) | Whatever an actor captures stays in DNA as it was captured. | UC3 to UC5 |
 | [ask](ask/README.md) | An actor learns what holds, as of any moment it names. | UC6 to UC11, UC15, UC31 |
 | [follow](follow/README.md) | An application sees every change to the store once, in order. | UC12, UC16 |
+| [derive](derive/README.md) | An actor learns which of the answers it kept a change has reached. | UC34, UC35 |
 | [forget](forget/README.md) | What must go leaves DNA without a silent gap. | UC13, UC14 |
 | [reach](reach/README.md) | The programs and people of one user, and only they, reach a store that nobody has to look after. | UC17 to UC22 |
 | [browse](browse/README.md) | People work with what a store holds without writing requests. | UC23 to UC28, UC33 |
@@ -267,8 +276,7 @@ Later work, with no criteria here. Each becomes a child spec of its own before i
 | Later capability | What an actor will get | Goals it serves |
 | --- | --- | --- |
 | Sets by rule, frozen sets, and kept questions | Members picked by a question, a set fixed as it was, and a question that can be named, shared, and asked again. | A2.1 |
-| Kept answers and staleness | An answer that need not be worked out again, and is reported fresh, stale, or unknown. | G3, A2.2 |
-| Outside stores | Datums that live in GitHub, Asana, or Linear under one identity, their observations read "newest from its owner" and refreshed by DNA, contexts that say who may read, and changes written back. | G2, G5, A2.2, A3.1, A7.1 |
+| Outside stores | Datums that live in GitHub, Asana, or Linear under one identity, their observations read "newest from its owner", reported fresh, stale, or unknown by version (K6), and refreshed by DNA, contexts that say who may read, and changes written back. | G2, G3, G5, A2.2, A3.1, A7.1 |
 | Finding by words | The datums whose text holds the words an actor gives (N14). | A6.1, A11.2 |
 
 ### **UC1** (induced) — Use one store from several processes at once (A1.1, A5.1, A9.1)
@@ -425,6 +433,10 @@ Each question asks the owner to confirm a choice the specs already make.
 - Q40: Is Linux enough for now (R22)? The program is written for macOS and Windows too, and nothing has run there. It is assumed.
 - Q41: Is it enough that DNA promises to notice a store cut to half its length (R9), and no other damage? Damage inside a file that can still be read, and the loss of the newest captures when a part of the store is deleted or not copied, may go unnoticed. It is assumed.
 - Q42: Is it enough that an erasure names the copies that may still hold the content, and leaves erasing there to the person (N16, forget#R430)? It is assumed.
+- Q43: Does a set give only its list, so that a summary of a thread goes stale when a message is added, and not when one is edited unless the summary names that message too (derive#R807)? It is assumed.
+- Q44: Is it right that an answer names what it read and not the question it answers, until questions can be kept (K39)? It is assumed.
+- Q45: Is an answer unknown, and not fresh, when it rests on a fact that had ended before the answer was captured and it does not say when it was read (derive#R820)? It is assumed.
+- Q46: Are these numbers right: 50 ms for a kept answer with 10 sources (derive#R828), and 1,000 kept answers looked at for one part (derive#R834)? It is assumed.
 
 ## References
 

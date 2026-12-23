@@ -70,7 +70,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             .collect()
     }
 
-    fn connecting_in(
+    pub(crate) fn connecting_in(
         &self,
         named: &[(Option<Id>, Id)],
         corrected_too: bool,

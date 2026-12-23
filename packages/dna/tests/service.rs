@@ -409,7 +409,7 @@ fn an_agent_uses_the_store_as_itself() {
     assert_eq!(found["supportedVersions"], json!(["2026-07-28"]));
     assert!(found["instructions"].as_str().unwrap().contains(&me));
     let listed = agent.ask("tools/list", &modern);
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 17);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 19);
 
     let datums = json!([{ "key": "thing" }, { "key": "field" },
         { "content": "plan", "connects": { "subject": "#thing", "field": "#field" } }]);
@@ -1677,6 +1677,8 @@ fn each_tool_says_whether_it_reads_adds_or_removes_for_good() {
                 "about",
                 "changes",
                 "connecting",
+                "derived",
+                "fresh",
                 "get",
                 "handle",
                 "instances",
@@ -1969,4 +1971,39 @@ fn the_command_line_asks_for_what_is_left_and_posts_only_once() {
         instance.as_str().unwrap(),
     ]);
     assert!(answers.unwrap()["answers"][0]["datums"].is_array());
+}
+
+#[test]
+fn a_person_and_an_agent_ask_what_went_stale() {
+    let place = Place::new();
+    let me = place.me();
+    let mut agent = Agent::new(&place, &["--by", &me, "--instance", "chat"]);
+    let datums = json!([{ "key": "ann" }, { "content": "Ann", "connects": { "subject": "#ann", "field": "name" } }]);
+    let ann = agent.call("dna_capture", &json!({ "datums": datums }))["structuredContent"]["keys"]["ann"].clone();
+    let datums = json!([{ "content": "She is called Ann.", "connects": { "derived from": ann } }]);
+    let kept = agent.call("dna_capture", &json!({ "datums": datums }))["structuredContent"]["ids"][0].clone();
+    let state = |answer: &Value| answer["answers"][0]["state"].clone();
+    let told = agent.call("dna_fresh", &json!({ "answers": [kept] }));
+    assert_eq!(state(&told["structuredContent"]), "fresh", "{told}");
+
+    let id = |id: &Value| id.as_str().unwrap().to_owned();
+    let (ann, kept) = (id(&ann), id(&kept));
+    let to = format!("subject={ann}");
+    place
+        .dna(&["add", "Anne", "--by", &me, "--connect", &to, "--connect", "field=name"])
+        .unwrap();
+    let typed = place.dna(&["fresh", &kept, "--instance", "chat"]).unwrap();
+    assert_eq!(state(&typed), "stale", "{typed}");
+    let stale = place
+        .dna(&["derived", "--state", "stale", "--instance", "chat"])
+        .unwrap();
+    let reached = place.dna(&["derived", &ann, "--instance", "chat"]).unwrap();
+    assert_eq!(
+        (&stale["answers"], &reached["answers"]),
+        (&typed["answers"], &typed["answers"])
+    );
+    let told = agent.call("dna_derived", &json!({ "states": ["stale"] }));
+    assert_eq!(told["structuredContent"]["answers"], typed["answers"]);
+    agent.process.kill().unwrap();
+    agent.process.wait().unwrap();
 }

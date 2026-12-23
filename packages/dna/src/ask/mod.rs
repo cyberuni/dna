@@ -10,7 +10,7 @@ mod state;
 
 pub use connect::{Match, Matches, MatchesPart, Reached, Steps, Way};
 pub use left::{Condition, Only};
-pub use reader::Reader;
+pub use reader::{Moment, Reader};
 pub use schema::Schema;
 pub use sets::{Member, Members, MembersPart, Thread};
 pub use state::{FieldState, Reading, Standing};
@@ -137,6 +137,8 @@ pub trait Network {
         found.sort_by(Place::order);
         way.part(found, after, most, Place::order)
     }
+    /// Datums that connect something in the role `derived from`, beginning after a datum, in recorded order.
+    fn derivations(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal>;
     /// Sets with their newest membership, the newest first, beginning after one that was given before.
     fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal>;
     /// The recording of a datum. A recording is its own. The starting vocabulary has none.

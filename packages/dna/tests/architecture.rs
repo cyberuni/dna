@@ -4,7 +4,10 @@ use std::{fs, path::Path};
 
 /// Each folder, and what it may use from the rest of the crate.
 const MAY_USE: &[(&str, &[&str])] = &[
-    ("api", &["datum", "ask", "capture", "copy", "follow", "forget", "store"]),
+    (
+        "api",
+        &["datum", "ask", "capture", "copy", "derive", "follow", "forget", "store"],
+    ),
     ("datum", &[]),
     ("browse", &[]),
     ("service", &["api", "ask", "browse", "copy", "datum", "sqlite", "store"]),
@@ -14,6 +17,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
     ("capture", &["datum", "ask"]),
     ("check", &["datum"]),
     ("copy", &["datum", "ask", "capture"]),
+    ("derive", &["datum", "ask"]),
     ("follow", &["datum"]),
     ("forget", &["datum", "ask", "capture"]),
     (

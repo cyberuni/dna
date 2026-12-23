@@ -4,6 +4,7 @@ use super::{names::Names, Failure};
 use crate::{
     ask::{moment, FieldState, Member, Network, Reader, Reading},
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
+    derive::{Cause, Reason, Report, State, Why},
     follow::{Change, Kind},
 };
 use serde_json::{json, Map, Value};
@@ -124,6 +125,58 @@ pub fn field<N: Network + ?Sized>(names: &Names<'_>, reader: &Reader<'_, N>, sta
     shown["unplaced"] = names.texts(&state.unplaced).into();
     shown["history_dropped"] = state.history_dropped.into();
     shown
+}
+
+/// A kept answer as it was captured, with whether it still stands.
+pub fn report<N: Network + ?Sized>(
+    names: &Names<'_>,
+    reader: &Reader<'_, N>,
+    report: &Report,
+) -> Result<Value, Failure> {
+    let network = reader.network();
+    let held = network
+        .find(report.answer)?
+        .ok_or_else(|| Failure::not_held(report.answer))?;
+    let mut shown = datum(names, &held);
+    let by = network.recording(report.answer)?;
+    shown["recording"] = by.map(|by| recording(names, &by)).into();
+    shown["state"] = match report.state {
+        State::Fresh => "fresh",
+        State::Stale => "stale",
+        State::Unknown => "unknown",
+    }
+    .into();
+    shown["because"] = report.because.iter().map(|one| reason(names, one)).collect();
+    Ok(shown)
+}
+
+fn reason(names: &Names<'_>, reason: &Reason) -> Value {
+    let (cause, why) = match reason.cause {
+        Cause::Corrected => ("corrected", None),
+        Cause::Changed => ("changed", None),
+        Cause::Erased => ("erased", None),
+        Cause::InDoubt => ("in-doubt", None),
+        Cause::Derived(_) => ("derived", None),
+        Cause::CannotTell(why) => (
+            "cannot-tell",
+            Some(match why {
+                Why::NotCounted => "not-counted",
+                Why::NothingKnown => "nothing-known",
+                Why::UnusedPart => "unused-part",
+                Why::AnotherStore => "another-store",
+                Why::EndedBefore => "ended-before",
+                Why::UnclearMoment => "unclear-moment",
+                Why::HistoryDropped => "history-dropped",
+            }),
+        ),
+    };
+    json!({
+        "source": names.text(reason.source),
+        "cause": cause,
+        "why": why,
+        "was": names.texts(&reason.was),
+        "now": names.texts(&reason.now),
+    })
 }
 
 pub fn change(names: &Names<'_>, change: &Change, within: Option<usize>) -> Value {

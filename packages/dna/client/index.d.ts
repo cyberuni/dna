@@ -110,6 +110,19 @@ export interface Requests {
 		asked?: Asked
 	}
 	steps: { from: Id; ways: Way[]; steps?: number; most?: number; asked?: Asked }
+	/** Whether kept answers still stand. Each must name what it was `derived from`. */
+	fresh: { answers: Id[]; asked?: Omit<Asked, 'at'> }
+	derived: {
+		/** What changed, such as every datum of a change. Without it, every kept answer is looked at. */
+		from?: Id[]
+		/** All by default. */
+		states?: Freshness[]
+		/** The `next` of the part before. */
+		after?: Id
+		/** 100 by default. */
+		most?: number
+		asked?: Omit<Asked, 'at'>
+	}
 	recent: { before?: Id | 'beginning'; most?: number; within?: number; instance?: string }
 	changes: { after?: Id | 'beginning' | 'now'; most?: number; within?: number; instance?: string }
 	erase: {
@@ -188,6 +201,37 @@ export interface Match extends Datum {
 	recording: Recording | null
 }
 
+/** `unknown` means that DNA cannot tell. */
+export type Freshness = 'fresh' | 'stale' | 'unknown'
+
+/** One source that makes a kept answer stale or unknown. */
+export interface Reason {
+	source: Id
+	/** `derived` means that the source is, or gives, a kept answer that is stale or unknown itself. */
+	cause: 'corrected' | 'changed' | 'erased' | 'in-doubt' | 'derived' | 'cannot-tell'
+	/** Set when the cause is `cannot-tell`. */
+	why:
+		| 'not-counted'
+		| 'nothing-known'
+		| 'unused-part'
+		| 'another-store'
+		| 'ended-before'
+		| 'unclear-moment'
+		| 'history-dropped'
+		| null
+	/** What the source gave only when it was read. */
+	was: Id[]
+	/** What it gives only now. */
+	now: Id[]
+}
+
+export interface KeptAnswer extends Datum {
+	recording: Recording
+	state: Freshness
+	/** Empty when it is fresh. */
+	because: Reason[]
+}
+
 export interface Change {
 	kind: 'captured' | 'erased' | 'dropped'
 	point: Id
@@ -242,6 +286,15 @@ export interface Answers {
 			history_dropped: boolean
 		}[]
 	} & Named
+	fresh: { answers: KeptAnswer[] } & Named
+	/** Go on while there is a `next`, also when a part has no answer: DNA looks at 1,000 at once. */
+	derived: {
+		answers: KeptAnswer[]
+		more: boolean
+		next: Id | null
+		/** An answer that would have been given is dropped. */
+		history_dropped: boolean
+	} & Named
 	recent: { changes: Change[]; point: Id | null; more: boolean } & Named
 	changes: { changes: Change[]; point: Id | 'beginning' } & Named
 	erase: {
@@ -295,6 +348,7 @@ export type Cause =
 	| 'no-such-key'
 	| 'no-text'
 	| 'no-voice'
+	| 'no-world-time'
 	| 'not-a-fact'
 	| 'not-a-store'
 	| 'not-allowed'
@@ -303,6 +357,7 @@ export type Cause =
 	| 'not-an-instance'
 	| 'not-an-instance-yet'
 	| 'not-content'
+	| 'not-derived'
 	| 'not-held'
 	| 'not-on-timeline'
 	| 'not-reached'

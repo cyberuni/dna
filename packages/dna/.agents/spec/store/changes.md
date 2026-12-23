@@ -758,6 +758,8 @@ From D108 and R22.
 
 The owner, 2026-12-23: "will need to support macOS too. Need to update dna release CI to also build for macOS" (D116). The owner named macOS only. The processors and the oldest version are the agent's, so the state stays assumed: macOS 15 is the oldest that GitHub has a runner for, on both processors. Updated through the command: text. Updated through the command: text; added sdd.decided-by decisions#D116.
 
+Asked on 2026-12-23: "Q4: keep macOS 15 as the oldest version, on both Intel and Apple chips? I suggest yes." The owner, 2026-12-23: "q4: ok". The question was about macOS only. So that part is K48 now, with the state approved. The part on Linux stays assumed, because the owner was not asked about it. What is supported did not change. Updated through the command: text. Updated through the command: text.
+
 ## A9.6
 
 From D101: until then the only way was to build it from a clone, which needs Rust.
@@ -799,3 +801,7 @@ Fourth cold judge for D116, 2026-12-23. A reader may expect it, and nothing asks
 ## K47
 
 Sixth cold judge for D116, 2026-12-23. UC39 turns on it, and it had no definition.
+
+## K48
+
+Asked on 2026-12-23: "Q4: keep macOS 15 as the oldest version, on both Intel and Apple chips? I suggest yes." The owner, 2026-12-23: "q4: ok". The proposal was the agent's, and the owner approved it, so the state is approved. It was a part of K45 before.

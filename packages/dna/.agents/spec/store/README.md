@@ -199,12 +199,14 @@ The goals:
   <!-- ail sdd.decided-by: decisions#D106 -->
 - **K44** (assumed) Protocol number: a number for what a program and a service say to each other. It is not the version of DNA, and rises only when what they say changes. The program here is what sends a request: the command line, the endpoint for agents, or the client for TypeScript. A program and a service each have such a number, and each know the lowest number of the other that they can work with. One whose number is below that is too old for the other. A service that tells no number is too old for every program, and a program that tells none is never too old for a service.
   <!-- ail sdd.decided-by: decisions#D107 -->
-- **K45** (assumed) Supported system: Linux on an x64 or an arm64 processor, on its own or under WSL2; or macOS 15 or later, on an Apple (arm64) or an Intel (x64) processor.
+- **K45** (assumed) Supported system: Linux on an x64 or an arm64 processor, on its own or under WSL2; or a supported macOS (K48).
   <!-- ail sdd.decided-by: decisions#{D108, D116} -->
 - **K46** (assumed) Place for DNA: the one place in the home folder of a person where the install command puts the name `dna`, which leads to the current version of the installed program (K42).
   <!-- ail sdd.decided-by: decisions#D106 -->
 - **K47** (assumed) Offered: a version is offered once the install command and an update can get it. The release of a version is the work that leads to that.
   <!-- ail sdd.decided-by: decisions#{D108, D111} -->
+- **K48** (approved) Supported macOS: macOS 15 or later, on an Apple (arm64) or an Intel (x64) processor.
+  <!-- ail sdd.from: Council 2026-12-23; sdd.decided-by: decisions#D116 -->
 
 ## Actors and goals
 
@@ -471,7 +473,7 @@ Each question asks the owner to confirm a choice the specs already make.
 - Q27: Are these numbers right: 50 waiting messages and 50 threads in the inbox and a count up to 100 (R669, R670), the last 100 members to tell a thread (K30), 60 minutes until an unused service stops (R503), 64 MiB for a request (R513), 5 seconds for an endpoint to end (R538), 60 seconds for a wait (R546), 20 seconds to say that a service cannot be reached (R549) or did not end or start (reach#{R564, R568}, install#{R864, R865, R866, R872}), 5 minutes for an address that opens the dashboard once (R601), 10 seconds to say that DNA stopped (R606), 100 datums, changes, or messages in a part (R620, R320, R644, R285), 1,000 datums when following connections (R283), 10,000 characters of a text (R619), 20 datums of a capture (R639), 100 datums named as left by an erasure and 10,000 looked at (forget#R432), 1 second for a view (R621), 2 seconds for a change to show (R635, R640), and 50 ms for a part of the changes (R320) and for a part of a set of 1 million members (R275)? It is assumed.
 - Q29: Does the dashboard only read, post and mark (N21), while an agent can ask for everything, a drop included, which DNA then allows only to the runner (R532, R427)? It is assumed.
 - Q30: Is a thread any set that has a message with a text among its last 100 members (K30, R642), and is a direction a message with a type (K31, R652)? cynapse still decides for its own threads. It is assumed.
-- Q40: Is macOS 15 the right oldest version, are Intel processors supported for as long as GitHub offers a machine to test on, and does Windows wait (K45, N27)? The owner asked for macOS and named neither a version nor a processor. It is assumed.
+- Q40: Does Windows wait until DNA was tried there (N27)? It is assumed.
 - Q41: Is it enough that DNA promises to notice a store cut to half its length (R9), and no other damage? Damage inside a file that can still be read, and the loss of the newest captures when a part of the store is deleted or not copied, may go unnoticed. It is assumed.
 - Q42: Is it enough that an erasure names the copies that may still hold the content, and leaves erasing there to the person (N16, forget#R430)? It is assumed.
 - Q43: Does a set give only its list, so that a summary of a thread goes stale when a message is added, and not when one is edited unless the summary names that message too (derive#R807)? It is assumed.

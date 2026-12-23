@@ -142,9 +142,12 @@ flowchart TD
 
 ## Criteria
 
+A result that a criterion says a command reaches is promised when the command is not stopped before its end. What a command never
+does, and what holds at any moment, is promised also when it is stopped. R847, R852, R853, R854, and R855 say what else holds then.
+
 ### UC37
 
-- **R839** (induced) On a supported system (K45) that has curl, `sha256sum` or `shasum`, and nothing at the place for DNA, and that can reach the releases of DNA, one curl command that a person runs with their own rights puts the newest version of DNA on the machine for the person who runs it, and that DNA answers a request to a store. The person needs no rights of an administrator, no Rust, no Node, and no clone of the repository (E818).
+- **R839** (induced) On a supported system (K45) that has curl, `sha256sum` or `shasum`, and nothing at the place for DNA, and on which no other install or update is running and the newest version can be got, checked, run, and written, one curl command that a person runs with their own rights puts the newest version of DNA on the machine for the person who runs it, and that DNA answers a request to a store. The person needs no rights of an administrator, no Rust, no Node, and no clone of the repository (E818).
   <!-- ail sdd.from: UC37; sdd.decided-by: decisions#{D101, D108} -->
 - **R840** (assumed) On Linux, a DNA from the install command runs on a supported system (K45) whatever the age of its C library, and whatever kind of C library it has, such as musl (E818).
   <!-- ail sdd.from: UC37; sdd.decided-by: decisions#D108 -->
@@ -152,15 +155,15 @@ flowchart TD
   <!-- ail sdd.from: UC37; sdd.decided-by: decisions#D108 -->
 - **R842** (assumed) When a `dna` that the install command did not put there is at the place where it would put its own, the install is refused, naming that place, and nothing on the machine is changed (E820).
   <!-- ail sdd.from: UC37; sdd.decided-by: decisions#D106 -->
-- **R843** (induced) When an installed program (K42) that runs is at the place for DNA (K46), an install that is not refused (R878) changes nothing, and tells its version and the command that updates it. That command names the place for DNA when the name `dna` does not lead there (E821).
+- **R843** (induced) When an installed program (K42) that runs is at the place for DNA (K46), an install that is not refused (R841, R878), and not held back by another install or update (R850), changes nothing, and tells its version and the command that updates it. That command names the place for DNA when the name `dna` does not lead there (E821).
   <!-- ail sdd.from: UC37; sdd.decided-by: decisions#{D106, D110} -->
-- **R844** (assumed) When an installed program is at the place for DNA (K46) and does not run, such as when one of its files is missing, an install that is not refused (R878) installs the newest version, and restarts no service (E822).
+- **R844** (assumed) When an installed program is at the place for DNA (K46) and does not run, such as when one of its files is missing, an install that is not refused (R841, R878), and not held back by another install or update (R850), installs the newest version unless R846 holds, and restarts no service (E822).
   <!-- ail sdd.from: UC37; sdd.decided-by: decisions#D106 -->
 - **R845** (assumed) A program that is incomplete, that does not match the checksum published for it, or that cannot be checked, such as when the machine has no tool for it, is never installed and never run, neither by the install command nor by an update (E823, E834).
   <!-- ail sdd.from: UC37, UC38; sdd.decided-by: decisions#D108 -->
 - **R846** (assumed) When the newest version cannot be got, checked, run once, or written, the install command tells the cause, and what was at the place for DNA is as it was (E823).
   <!-- ail sdd.from: UC37; sdd.decided-by: decisions#D108 -->
-- **R847** (assumed) An install that is not refused (R841, R842, R878) and is stopped at any moment leaves at the place for DNA what was there or a whole program, and running it again ends with a whole program installed, unless the newest version is needed and R846 holds for it (E824).
+- **R847** (assumed) An install that is not refused (R841, R842, R878) and is stopped at any moment leaves at the place for DNA what was there or a whole program, and running it again, when no other install or update holds it back (R850), ends with a whole program installed, unless the newest version is needed and R846 holds for it (E824).
   <!-- ail sdd.from: UC37; sdd.decided-by: decisions#D106 -->
 - **R848** (assumed) When the folder of the place for DNA (K46) is not on PATH, and the name `dna` leads to no other program, the person is told at the end of an install that installed a version what to do so that `dna` is found (E826).
   <!-- ail sdd.from: UC37; sdd.decided-by: decisions#D101 -->
@@ -189,9 +192,9 @@ flowchart TD
   <!-- ail sdd.from: UC38; sdd.decided-by: decisions#D106 -->
 - **R854** (assumed) A `dna` that is started at any moment of an update is a whole program, the previous version or the new one (E833).
   <!-- ail sdd.from: UC38; sdd.decided-by: decisions#D106 -->
-- **R855** (assumed) An update that is stopped after the new version became the current one leaves an installed program that runs on this machine. When it can be learned which version is the newest, running the update again, with nothing that refuses it or holds it back (R850, R858, R878), restarts each service that is still older, except one whose store has lost its file (R857) (E832, E840).
+- **R855** (assumed) An update that is stopped after the new version became the current one leaves an installed program that runs on this machine. When it can be learned which version is the newest, and R852 does not hold for it, running the update again, with nothing that refuses it or holds it back (R850, R858, R878), restarts each service that is still older, except one whose store has lost its file (R857) or that does not end in time (R866) (E832, E840).
   <!-- ail sdd.from: UC38; sdd.decided-by: decisions#{D105, D106} -->
-- **R856** (assumed) When the newest version that is offered is the current one or an older one, an update that is not refused (R858, R878), and not held back by another install or update (R850), says so, installs nothing, and restarts each service that is older than the installed program, except one whose store has lost its file (R857) (E832).
+- **R856** (assumed) When the newest version that is offered is the current one or an older one, an update that is not refused (R858, R878), and not held back by another install or update (R850), says so, installs nothing, and restarts each service that is older than the installed program, except one whose store has lost its file (R857) or that does not end in time (R866) (E832).
   <!-- ail sdd.from: UC38; sdd.decided-by: decisions#{D105, D109, D115} -->
 - **R857** (assumed) Except when it goes back (R864), an update restarts no service whose version is that of the installed program or a newer one. It also restarts none whose store has lost its file: that one ends by itself, and no new store is made in its place (E832, E835, E847).
   <!-- ail sdd.from: UC38; sdd.decided-by: decisions#{D105, D115} -->
@@ -203,9 +206,9 @@ flowchart TD
   <!-- ail sdd.from: UC38, UC37; sdd.decided-by: decisions#D108 -->
 - **R861** (assumed) After an update that installed a version and restarted every older service, the previous version is still on the machine, and every version before that one is gone (E833, E835).
   <!-- ail sdd.from: UC38; sdd.decided-by: decisions#D106 -->
-- **R862** (induced) An update never ends a copy that a service is making. It says for which store it waits, that service goes on answering, and it is restarted once it makes no copy, also none that was begun meanwhile, unless its store has lost its file (R857). A person who stops that service meanwhile without waiting, or restarts it so and is not refused (reach#R571), and a request for which the current program takes the place of that service (reach#R506), still end the copy (reach#R553) (E836).
+- **R862** (induced) An update never ends a copy that a service is making. It says for which store it waits, that service goes on answering, and it is restarted once it makes no copy, also none that was begun meanwhile, unless its store has lost its file (R857) or it does not end in time (R866). A person who stops that service meanwhile without waiting, or restarts it so and is not refused (reach#R571), and a request for which the current program takes the place of that service (reach#R506), still end the copy (reach#R553) (E836).
   <!-- ail sdd.from: UC38, reach#UC17; sdd.decided-by: decisions#D110 -->
-- **R864** (assumed) After an update has tried each older service, it goes back to the previous version when all of these hold: this update installed the new version; at least one service did not answer within 20 seconds after the update started it; no service of that person that runs the new version or a newer one answers; and no service gave a store a newer form since the new version became the current one. The previous version is then the current one again, each service that did not answer is ended and started from it, and the person is told that DNA went back, for which stores, and the cause. A service that has not ended in time (R866) counts neither as one that answers nor as one that does not (E837).
+- **R864** (assumed) After an update has tried each older service, it goes back to the previous version when all of these hold: this update installed the new version; at least one service did not answer within 20 seconds after the update started it; no service of that person that runs the new version or a newer one answers; and no service gave a store a newer form since the new version became the current one. The previous version is then the current one again, each service that did not answer is ended and started from it, except one that does not end in time (R866), and the person is told that DNA went back, for which stores, and the cause. A service that has not ended in time (R866) counts neither as one that answers nor as one that does not (E837).
   <!-- ail sdd.from: UC38; sdd.decided-by: decisions#{D109, D110} -->
 - **R865** (assumed) When a service does not answer within 20 seconds after an update started it, and the update does not go back (R864), the new version stays the current one, the update restarts the other older services all the same, and the person is told the store and the cause (E838).
   <!-- ail sdd.from: UC38; sdd.decided-by: decisions#{D109, D110} -->
@@ -218,7 +221,7 @@ flowchart TD
 
 ### UC39
 
-- **R867** (assumed) The install command and an update get only a version of which the program for each supported system (K45) passed the tests of DNA on such a system before it was offered. A run on Linux itself counts for WSL2 too. For macOS, the tests ran on the oldest version that K45 names, on a processor of the kind that the program is for (E841, E842).
+- **R867** (assumed) The install command and an update get only a version of which the program for each supported system (K45) passed the tests of DNA on such a system before it was offered. A run on Linux itself counts for WSL2 too. For macOS, the tests ran on the oldest version that K48 names, on a processor of the kind that the program is for (E841, E842).
   <!-- ail sdd.from: UC39; sdd.decided-by: decisions#{D108, D116} -->
 - **R868** (induced) A version for which the owner of DNA did not say yes can neither be installed by the install command nor be found by an update (E841, E843).
   <!-- ail sdd.from: UC39; sdd.decided-by: decisions#{D101, D111} -->

@@ -647,6 +647,9 @@ version then becomes 26. Intel can end sooner than Apple processors: Rust [no lo
 taken off the supported systems before the next release, because a system without a test would hold back the release for all. The programs carry the signature that the linker makes, and none by Apple. That is enough for
 a program that curl brought, and likely not for one that a browser brought. No run on a Mac has shown this yet, so the first release build has to. Alternatives: Apple processors only, which leaves out Macs that still get
 macOS 15 or 26; promise macOS 11, which nobody could test; or a signature by Apple, which needs a paid account of the owner. What would change it: people with an older macOS, or a Mac that refuses the program.
+Later on the same day, the agent asked the owner about three proposals of its own (these labels are of that session, not of the spec). "Q4: keep macOS 15 as the oldest version, on both Intel and Apple chips? I suggest yes." The owner: "q4: ok". "Q5: get an Apple developer account for
+signing? I suggest not now". The owner: "q5: later". "Q6: run the pull request tests on macOS too? I suggest yes, on macos-15 only". The owner: "q6: yes". So another oldest version, or an end of Intel, needs the owner's
+word again. Agent: the check of a pull request runs on `macos-15`, which has an Apple processor. Intel is tested only in a release.
 
 ## Known tensions
 

@@ -114,6 +114,8 @@ Third cold judge for D116, 2026-12-23. The tools are those of D115. Updated thro
 
 Cold judge for R571, 2026-12-23. R878 refuses the rights of another user. Updated through the command: text. Updated through the command: text.
 
+Cold judge for K48, 2026-12-23. R846 and R850 were not excepted. Updated through the command: text. Updated through the command: text.
+
 ## R840
 
 From D108: linked statically so that the age of the system does not matter.
@@ -142,6 +144,10 @@ Fourth cold judge for D116, 2026-12-23. R848, R849, and R870 say so. Updated thr
 
 Second cold judge for R571, 2026-12-23. R878 was not excepted. Updated through the command: text. Updated through the command: text.
 
+Cold judge for K48, 2026-12-23. R850 was not excepted. Updated through the command: text. Updated through the command: text.
+
+Fourth cold judge for K48, 2026-12-23. R841 was not excepted. Updated through the command: text. Updated through the command: text.
+
 ## R844
 
 Otherwise a person with a broken install has no way out that DNA names.
@@ -151,6 +157,10 @@ First cold judge, 2026-12-23. What happens to services is left to the next reque
 Third cold judge for D116, 2026-12-23. The place was not named. Updated through the command: text. Updated through the command: text.
 
 Cold judge for R571, 2026-12-23. R878 refuses too. Updated through the command: text. Updated through the command: text.
+
+Cold judge for K48, 2026-12-23. R846 and R850 were not excepted. Updated through the command: text. Updated through the command: text.
+
+Fourth cold judge for K48, 2026-12-23. R841 was not excepted. Updated through the command: text. Updated through the command: text.
 
 ## R845
 
@@ -171,6 +181,8 @@ Fifth cold judge for D116, 2026-12-23. R846 was not excepted. Updated through th
 Sixth cold judge for D116, 2026-12-23. A refused install is no such case. Updated through the command: text. Updated through the command: text.
 
 Cold judge for R571, 2026-12-23. R878 refuses too. Updated through the command: text. Updated through the command: text.
+
+Third cold judge for K48, 2026-12-23. R850 was not excepted. Updated through the command: text. Updated through the command: text.
 
 ## R848
 
@@ -266,6 +278,10 @@ Fifth cold judge for D116, 2026-12-23. Without it, R859 holds. Updated through t
 
 Fourth cold judge for R571, 2026-12-23. R850, R858 and R878 were not excepted. Updated through the command: text. Updated through the command: text.
 
+Cold judge for K48, 2026-12-23. R852 was not excepted. Updated through the command: text. Updated through the command: text.
+
+Third cold judge for K48, 2026-12-23. R866 was not excepted. Updated through the command: text. Updated through the command: text.
+
 ## R856
 
 Otherwise nobody finishes an update that was stopped. An older version could be unable to open a store (D109).
@@ -277,6 +293,8 @@ Sixth cold judge for D116, 2026-12-23. One term, the current version. Updated th
 Second cold judge for R571, 2026-12-23. R858 and R878 were not excepted. Updated through the command: text. Updated through the command: text.
 
 Fourth cold judge for R571, 2026-12-23. R850 was not excepted. Updated through the command: text. Updated through the command: text.
+
+Third cold judge for K48, 2026-12-23. R866 was not excepted. Updated through the command: text. Updated through the command: text.
 
 ## R857
 
@@ -328,6 +346,8 @@ Cold judge for R571, 2026-12-23. reach#R571 refuses a restart when the file is g
 
 Second cold judge for R571, 2026-12-23. R857 was not excepted. Updated through the command: text. Updated through the command: text.
 
+Third cold judge for K48, 2026-12-23. R866 was not excepted. Updated through the command: text. Updated through the command: text.
+
 ## R864
 
 From D109. An older DNA can then still open every store. That the other services go back too is an agent choice, asked in the parent, Q49. The limit is that of reach#R549, Q27.
@@ -337,6 +357,8 @@ Revised on 2026-12-23 for D109 as rewritten, and D110: one store that cannot be 
 Cold judge on D109 and D110, 2026-12-23. A service that runs and never answers is no sign that the new version works. Updated through the command: text.
 
 Cold judge for D116, 2026-12-23. One term, the previous version. Updated through the command: text. Updated through the command: text.
+
+Fourth cold judge for K48, 2026-12-23. R866 was not excepted. Updated through the command: text. Updated through the command: text.
 
 ## R865
 
@@ -367,6 +389,8 @@ D116, 2026-12-23: a program for Intel also runs on an Apple processor through a 
 Cold judge for D116, 2026-12-23. It was open whether WSL2 needs a run of its own. No runner offers it, and the program is the same file. Updated through the command: text. Updated through the command: text.
 
 Third cold judge for D116, 2026-12-23. One term, offered. Updated through the command: text. Updated through the command: text.
+
+Cold judge, 2026-12-23: the versions of macOS are in K48 now, which was a part of K45. Updated through the command: text. Updated through the command: text.
 
 ## R868
 

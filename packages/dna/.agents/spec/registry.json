@@ -10883,6 +10883,20 @@
 						}
 					]
 				},
+				"K48": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "Council 2026-12-23",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D116",
+							"resolved": []
+						}
+					]
+				},
 				"N1": {
 					"references": [
 						{

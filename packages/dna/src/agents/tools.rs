@@ -305,10 +305,11 @@ pub fn all() -> Vec<Value> {
         tool(
             "dna_erase",
             "Erase for good",
-            "Erase the content of datums for good. It cannot be undone. Use it only when a person asks for it; to correct something, use dna_edit. What is attached stays: the words of a message are the fact of its `text`, so name that fact too. When the answer names `copies`, or says `copied_from_another`, tell the person: those stores may still hold the content.",
+            "Erase the content of datums for good. It cannot be undone. Use it only when a person asks for it; to correct something, use dna_edit. What is attached stays, and the answer names under `left` what can still be read. The words of a message are attached to it: give `fields` as [\"text\"] to erase them too. When the answer names `copies`, or says `copied_from_another`, tell the person: those stores may still hold the content.",
             &["datums"],
             json!({
                 "datums": texts("Identities to erase"),
+                "fields": texts("Erase the facts about the datums in these fields too, in every version, such as `text`"),
                 "by": by(),
                 "why": text("Why: an identity"),
                 "instance": text("The instance that allows you to erase what others captured")

@@ -1741,6 +1741,14 @@ fn an_erasure_uses_the_instance_that_was_fixed_for_an_agent() {
     let mut agent = Agent::new(&place, &["--by", keeper, "--instance", "kept"]);
     let erased = agent.call("dna_erase", &json!({ "datums": [secret] }));
     assert_eq!(erased["structuredContent"]["erased"], json!([secret]), "R24: {erased}");
+    // A message goes with its words (forget#R431), and what is left is told (forget#R432).
+    let thread = place.dna(&["add", "a thread", "--by", keeper]).unwrap()["ids"][0].clone();
+    let post = json!({ "thread": thread, "text": "a secret" });
+    let message = agent.call("dna_post", &post)["structuredContent"]["message"].clone();
+    let alone = agent.call("dna_erase", &json!({ "datums": [message] }));
+    assert_eq!(alone["structuredContent"]["left"][0]["field"], "text", "{alone}");
+    let whole = agent.call("dna_erase", &json!({ "datums": [message], "fields": ["text"] }));
+    assert_eq!(whole["structuredContent"]["left"], json!([]), "{whole}");
     agent.process.kill().unwrap();
     agent.process.wait().unwrap();
 }

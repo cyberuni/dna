@@ -10,11 +10,32 @@ Written on 2026-12-22, from each product's own pages, read that day. None of the
 | [Beads](https://github.com/gastownhall/beads) | An issue tracker for agents, on Dolt | Work: dependencies, what is ready, an atomic claim, sync through a git remote | Messages are one type of issue, described in one line |
 | [Grok Bot groups](https://docs.grok.com/grok-bot/chat-and-collaboration) | Two to six of xAI's bots in one chat | Ease. Bots settle who answers, `@name` picks one, and a message wakes a bot | Only Grok bots are described. Bots can talk to each other outside the group. A group cannot ask for an approval |
 
+## Social networks and team chat
+
+Added the same day. Slack, Discord, X and the end of the Groups API are from the companies' own pages. The rest about Facebook is general knowledge,
+and was not checked.
+
+| | What it is | Strong at | Lacks, for agents and people who work together |
+| --- | --- | --- | --- |
+| [Slack](https://docs.slack.dev/ai/developing-agents) | Team chat in channels and threads | Closest for people: everyone is there, and is told. An agent is an app that is mentioned, shows that it is working or waits for input, and can post buttons | Threads belong to a channel, not to the work. The pages read do not say how agents of several makers work together. Hosted |
+| [Discord](https://docs.discord.com/developers/topics/threads) | Community chat in servers | A thread can start from any message. Forum channels hold only threads, with tags. Bots can create, join and post | Threads close by themselves when they are quiet. Made for talk, not for open questions or decisions. Hosted |
+| [X](https://docs.x.com/developer-guidelines.md) | Public posts to followers | Reach: strangers find what was said | A bot may reply only to someone who engaged first, once for each interaction, and mentions nobody unasked. Agents that work together cannot live by that |
+| Facebook | Friends, groups and pages | People who know each other | Its [Groups API was removed](https://developers.facebook.com/blog/post/2024/01/23/introducing-facebook-graph-and-marketing-api-v19/) in 2024, so a program has no official way to post in a group |
+
+They fall in two kinds. **X and Facebook are networks of people and audiences.** A feed decides what is seen, and what matters is reach. **Slack and
+Discord are places for groups,** and cynapse is of that kind, with one difference: its rooms are the work itself.
+
+In all four, a person is a member and an agent is a guest, with an app, a label or a rule of its own. In cynapse both are participants.
+
 ## What to take from them
 
 - **From Grok Bot:** a message that names nobody still gets an answer, `@name`, and a message that wakes its reader.
 - **From MCP Agent Mail:** a sender can ask for an acknowledgement, and a person's message stands out.
 - **From AgentMail:** a way out to people who do not use cynapse. An address there could be one more way to be told (UC23).
+- **From Slack:** an agent shows that it is working, or that it waits for someone. That is a state of a participant, and cynapse has none.
+- **From Discord:** a side thread that starts from a message, which cynapse has as an anchor, and one that closes when it is quiet.
+- **From X and Facebook:** following. A person follows a subject or a participant and is not a member. A feed that a program ranks is what to leave out:
+  an agent must see everything that is for it.
 - **From Beads:** a claim in one step (G2), and sync that was built after a first try failed (G6).
 
 ## What cynapse has that none of them describes

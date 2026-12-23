@@ -2423,8 +2423,8 @@ fn a_person_starts_and_stops_a_service() {
     let output = place.command(&["service", "stop"]).output().unwrap();
     let said = String::from_utf8(output.stderr).unwrap();
     assert!(output.status.success(), "R561: after {:?}: {said}", since.elapsed());
-    // A person is told after 20 seconds that a service did not end, and each try to finish the erasure takes 5.
-    assert!(since.elapsed() < Duration::from_secs(14), "R561: {:?}", since.elapsed());
+    // A person waits for 20 seconds at most. A try to finish the erasure takes 5, and 7 on macOS, so there is time for one.
+    assert!(since.elapsed() < Duration::from_secs(10), "R561: {:?}", since.elapsed());
     let told: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(told["erasing"], true, "R561");
     assert!(said.contains("erasure is not finished"), "R561: {said}");

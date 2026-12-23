@@ -20,7 +20,7 @@ use std::{
         Arc, Mutex, PoisonError,
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tokio::sync::{oneshot, watch};
 
@@ -354,6 +354,7 @@ impl Work {
 
 fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, erasing: &AtomicBool, work: &mut Work) {
     let mut pending = store.finish_erasing().unwrap_or(true);
+    let mut tried = Instant::now();
     loop {
         erasing.store(pending, Ordering::SeqCst);
         let first = match jobs.recv_timeout(TRY_AGAIN) {
@@ -362,12 +363,14 @@ fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, e
             Err(RecvTimeoutError::Timeout) => {
                 if pending {
                     pending = store.finish_erasing().unwrap_or(true);
+                    tried = Instant::now();
                 }
                 continue;
             }
         };
         let mut waiting = vec![first];
         waiting.extend(jobs.try_iter().take(TOGETHER - 1));
+        let is_only_asked_to_clear_up = waiting.iter().all(|job| matches!(job, Job::ClearUp(_)));
         let mut captures = vec![];
         let before = last(store);
         work.clear_up(store);
@@ -379,7 +382,7 @@ fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, e
                     match other {
                         Job::Written(written) => work.finish(store, written),
                         Job::End(done) => {
-                            // While an erasure is pending, this was tried for 5 seconds just now.
+                            // While an erasure is pending, this was tried for 5 seconds a moment ago.
                             let is_empty = if pending { store.fold_at_once() } else { store.fold() };
                             let _ = done.send(is_empty.unwrap_or(false));
                             return;
@@ -412,8 +415,10 @@ fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, e
         if last(store) != before {
             count.send_modify(|count| *count += 1);
         }
-        if pending {
+        // Each try can take 5 seconds or more, and a service that is told to stop would wait for one more.
+        if pending && !(is_only_asked_to_clear_up && tried.elapsed() < TRY_AGAIN) {
             pending = store.finish_erasing().unwrap_or(true);
+            tried = Instant::now();
         }
     }
 }

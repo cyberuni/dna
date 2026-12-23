@@ -1,6 +1,6 @@
 //! The members of a set by list, and the datums a handle leads to.
 
-use super::{Network, Only, Place, Reader, Refusal, Toward};
+use super::{Condition, Network, Only, Place, Reader, Refusal, Toward};
 use crate::datum::{vocabulary as v, Id};
 use std::{
     cmp::Ordering,
@@ -22,9 +22,9 @@ pub struct Members {
     pub members: Vec<Member>,
 }
 
-/// A set, and its newest membership that counts.
+/// A thread, and its newest membership that counts.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Gained {
+pub struct Thread {
     pub set: Id,
     pub membership: Id,
 }
@@ -132,8 +132,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         }
     }
 
-    /// The sets that gained a member in one scope, the one with the newest first, and whether there are more.
-    pub fn gained(&self, scope: Option<Id>, most: usize) -> Result<(Vec<Gained>, bool), Refusal> {
+    /// The threads in one scope, the one that gained a member last first, and whether there are more.
+    pub fn threads(&self, scope: Option<Id>, most: usize) -> Result<(Vec<Thread>, bool), Refusal> {
         // The newest membership of a set may not count, so its true place can be further back.
         let mut waiting: BinaryHeap<(Id, Id)> = BinaryHeap::new();
         let (mut found, mut after, mut ended) = (vec![], None, false);
@@ -145,7 +145,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 .is_some_and(|(first, after)| first >= after);
             if is_next || ended {
                 let Some((membership, set)) = waiting.pop() else { break };
-                found.push(Gained { set, membership });
+                if self.is_thread(set, scope)? {
+                    found.push(Thread { set, membership });
+                }
                 continue;
             }
             let part = self.network.newest_memberships(after, 32)?;
@@ -160,6 +162,24 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let more = found.len() > most;
         found.truncate(most);
         Ok((found, more))
+    }
+
+    /// A set of anything else, such as the points of a timeline, is no thread (K30).
+    fn is_thread(&self, set: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+        let says = Condition {
+            role: v::SUBJECT,
+            others: vec![(Some(v::FIELD), v::TEXT)],
+            step: None,
+        };
+        // Mostly the last member is a message, and shows it.
+        for most in [1, 100] {
+            for (_, member) in self.members_part(set, scope, None, Toward::Start, most)?.members {
+                if self.meets(member.datum, &says, scope)? {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
     }
 
     fn newest_member(&self, set: Id, scope: Option<Id>) -> Result<Option<Id>, Refusal> {

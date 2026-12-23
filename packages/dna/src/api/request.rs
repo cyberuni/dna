@@ -49,7 +49,7 @@ pub enum Request {
         #[serde(default)]
         asked: Asked,
     },
-    /// The sets that gained a member, the one with the newest first.
+    /// The threads, the one that gained a member last first.
     Threads {
         most: Option<NonZeroUsize>,
         #[serde(default)]
@@ -210,6 +210,9 @@ pub struct NewPost {
     pub direction: bool,
     /// The message it answers.
     pub answers: Option<String>,
+    /// The people it waits for, each an author the store holds.
+    #[serde(default)]
+    pub awaits: Vec<String>,
     pub claimed_in: Option<String>,
     /// An identity, or the name of a new person.
     pub by: Option<String>,

@@ -584,6 +584,8 @@ Finding of the cold judge, second round, 2026-12-22. It states the whole excepti
 
 Issue 18 names four uses, and none of these is among them. Asked in Q29.
 
+decisions#D89: the inbox adds two marks. Updated through the command: text.
+
 ## K27
 
 D32.
@@ -599,6 +601,10 @@ Agent wording. The four settings are those of the specification, "Asking".
 ## K30
 
 The specification, "Sets and scope": a thread is a set in order.
+
+decisions#D89: the list of threads needs a meaning of message. Updated through the command: text.
+
+Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text.
 
 ## K31
 
@@ -651,3 +657,17 @@ Written for the capability of copying a store, D70 to D72.
 ## N24
 
 Written for the capability of copying a store, D70 to D72.
+
+## K36
+
+Agent choice, D89. The inbox needs one meaning of what waits.
+
+Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text.
+
+## K37
+
+Agent choice, D89. The inbox needs one meaning of what is unread.
+
+Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text.
+
+Finding of the cold judge, second round, 2026-12-22, on D89. Updated through the command: text.

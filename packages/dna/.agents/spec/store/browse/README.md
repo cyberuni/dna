@@ -112,8 +112,26 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Entry node:** `U`
 - **Entry points:** the dashboard.
 - **Inputs:** the keys of the person, the width of the window, and light or dark.
-- **Success:** everything UC23 to UC27 offer can be read and done.
-- **Extensions:** none, UC23 to UC27 hold every path that misses the goal.
+- **Success:** everything UC23 to UC27 and UC33 offer can be read and done.
+- **Extensions:** none, UC23 to UC27 and UC33 hold every path that misses the goal.
+
+### **UC33** (assumed) — See what waits for me, and clear it (A5.4, A5.5, A8.1)
+<!-- ail sdd.serves: store#{A5.4, A5.5, A8.1} -->
+
+- **Trigger:** a person comes back to the store and wants to know what needs them.
+- **Entry node:** `W`
+- **Entry points:** the dashboard.
+- **Inputs:** who the person is; for an answer, its text.
+- **Success:** the messages that wait for the person (K36) come first, then the threads with messages they have not read, and what they answer, deal with, or mark as read leaves the list.
+- **Extensions:**
+  - **UC33.1** (assumed) The person has not said who they are: they are asked first (E634).
+    <!-- ail -->
+  - **UC33.2** (assumed) Nothing waits and everything is read: the person is told so (E636).
+    <!-- ail -->
+  - **UC33.3** (assumed) DNA refuses the answer or the mark, or its answer is lost: the text stays, and the person is told what happened (E639).
+    <!-- ail sdd.from: store#UC1.2 -->
+  - **UC33.4** (assumed) The store has no instance, or has several and none is chosen: the person is told that one is needed (E640).
+    <!-- ail -->
 
 ## Decision graph
 
@@ -158,6 +176,14 @@ flowchart TD
   M -->|E624: DNA refuses it| m3[The text stays, with the cause]
   M -->|E625: the answer is lost| m4[The text stays, and the result is not known]
   M -->|E626: the view would not show it| m5[Told before posting]
+  W([A person opens the inbox])
+  W -->|E634: no person is chosen| w1[Asked who they are]
+  W -->|E635: a message waits for the person, or a thread has unread messages| w2[What waits, then what is unread]
+  W -->|E636: nothing waits, and nothing is unread| w3[Told so]
+  W -->|E637: the person answers or deals with a message that waits| w4[Kept, and gone from the inbox]
+  W -->|E638: the person marks a thread as read| w5[Kept, and gone from the inbox until a new message comes]
+  W -->|E639: DNA refuses it, or its answer is lost| w6[The text stays, with what happened]
+  W -->|E640: the store has no instance, or has several and none is chosen| w7[Told that one is needed]
   U([A person uses the dashboard])
   U -->|E627: by keyboard, or with a screen reader| u1[Everything can be reached, and is named]
   U -->|E628: in a narrow window| u2[Everything can be read and done]
@@ -211,8 +237,8 @@ flowchart TD
   <!-- ail sdd.from: UC24, UC27 -->
 - **R620** (assumed) When more than 100 datums are attached in one role, the first 100 are shown, the page says that there are more, and the person can go on to each next 100 (E606).
   <!-- ail sdd.from: UC24, store#K21, ask#{R270, R271, R275}; sdd.decided-by: decisions#D57 -->
-- **R621** (assumed) On the reference machine (K13) at the expected scale (K12), 99 of every 100 views show their first part within 1 second, also of a datum to which 1 million others are attached and of a thread of 1 million messages (E604, E606, E614, E617, E621).
-  <!-- ail sdd.from: UC24, UC25, UC26, UC27, store#{K12, K13, K21}, ask#R275, follow#R320; sdd.decided-by: decisions#D57 -->
+- **R621** (assumed) On the reference machine (K13) at the expected scale (K12), 99 of every 100 views show their first part within 1 second, also of a datum to which 1 million others are attached, of a thread of 1 million messages, and of the inbox when it looks at 50 threads, one of them of 1 million messages (E604, E606, E614, E617, E621, E635).
+  <!-- ail sdd.from: UC24, UC25, UC26, UC27, UC33, store#{K12, K13, K21}, ask#R275, follow#R320; sdd.decided-by: decisions#D57 -->
 - **R622** (assumed) A person who names a datum that the store does not hold, or a handle that nothing has, is told so, and the two are told apart (E605).
   <!-- ail sdd.from: UC24 -->
 - **R664** (induced) Wherever the dashboard names a datum, it shows what holds for its field `name`, all of them when several do; without a name, its own content; and without either, its identity. With no instance, it shows its own content, else its identity (E604, E631).
@@ -221,7 +247,7 @@ flowchart TD
 ### UC25
 
 - **R623** (induced) Each view whose answer depends on them always shows the instance in use and all four settings (recorded by, world time, scope, and voices), those left at their default included, with what each default stands for (E614).
-  <!-- ail sdd.from: UC24, UC25, UC26, UC27, dna-spec; sdd.decided-by: decisions#D2 -->
+  <!-- ail sdd.from: UC24, UC25, UC26, UC27, UC33, dna-spec; sdd.decided-by: decisions#D2 -->
 - **R624** (induced) A person can set the instance in use and each of the four settings, and the view then gives the answer that a question with those settings gets (E614).
   <!-- ail sdd.from: UC25, issue, dna-spec; sdd.decided-by: decisions#D2 -->
 - **R625** (induced) Recorded by can be set to a time, and, from any recording on the page, to that recording and to the moment before it (E614).
@@ -266,7 +292,7 @@ flowchart TD
 
 ### UC27
 
-- **R642** (induced) A person can list the sets that gained a member, the one with the newest member first, and open each as a thread (K30). The list counts only memberships that the settings of the view count (E621).
+- **R642** (induced) A person can list the threads (K30), the one that gained a member most recently first, and open each. A set that is not a thread, such as a timeline whose points have no text, is not listed. The list counts only memberships and facts that the settings of the view count (E621).
   <!-- ail sdd.from: UC27, issue, ask#R243 -->
 - **R643** (induced) A thread is shown with its messages in the order of the set, each with its text, its author, and its time, and opens at the newest message (E621).
   <!-- ail sdd.from: UC27, issue, ask#R246 -->
@@ -298,7 +324,7 @@ flowchart TD
   <!-- ail sdd.from: UC27, dna-spec; sdd.decided-by: decisions#D19 -->
 - **R658** (induced) Text typed and not posted stays as it is while new messages arrive, and is not in the store (E621, E622).
   <!-- ail sdd.from: UC27, store#N17; sdd.decided-by: decisions#D36 -->
-- **R666** (assumed) When no set gained a member that the settings of the view count, the list of threads says that there is none, and says that a set becomes a thread when a message is made a member of it (E632).
+- **R666** (assumed) When no set is a thread to list (R642), the list of threads says that there is none, and says that a set becomes a thread when a message with a text is made a member of it (E632).
   <!-- ail sdd.from: UC27 -->
 - **R667** (assumed) With no instance to ask with, no threads are listed and nothing can be posted. The page says that an instance is needed and how to choose one or set one up, and does not say that there are no threads (E633).
   <!-- ail sdd.from: UC27, store#R16 -->
@@ -306,15 +332,42 @@ flowchart TD
 ### UC28
 
 - **R659** (assumed) Every action of the dashboard can be done with the keyboard alone, in the order the page is read, and the place of the keyboard can always be seen (E627).
-  <!-- ail sdd.from: UC28, UC24, UC25, UC26, UC27 -->
+  <!-- ail sdd.from: UC28, UC24, UC25, UC26, UC27, UC33 -->
 - **R660** (assumed) Every control, and every mark such as erased, corrected, or in doubt, has a name in text, so none is told by colour or shape alone, and a new change or message is announced to a screen reader (E627).
-  <!-- ail sdd.from: UC28, UC24, UC25, UC26, UC27 -->
+  <!-- ail sdd.from: UC28, UC24, UC25, UC26, UC27, UC33 -->
 - **R661** (assumed) In a window 320 pixels wide everything can be read and done, with no scrolling sideways other than inside a long text or a table (E628).
-  <!-- ail sdd.from: UC28, UC24, UC25, UC26, UC27 -->
+  <!-- ail sdd.from: UC28, UC24, UC25, UC26, UC27, UC33 -->
 - **R662** (assumed) The dashboard follows the light or dark setting of the machine, and the person can choose the other one (E629).
-  <!-- ail sdd.from: UC28, UC24, UC25, UC26, UC27 -->
+  <!-- ail sdd.from: UC28, UC24, UC25, UC26, UC27, UC33 -->
 - **R663** (assumed) In light and in dark, text stands out from what is behind it by a contrast of at least 4.5 to 1 (E629).
-  <!-- ail sdd.from: UC28, UC24, UC25, UC26, UC27 -->
+  <!-- ail sdd.from: UC28, UC24, UC25, UC26, UC27, UC33 -->
+
+### UC33
+
+- **R668** (assumed) When a message is posted, through any entry point, its author can name the people it waits for (K36), each an author that the store holds. The message and its waits are kept together or not at all, and the thread shows for whom a message still waits. In a view of the dashboard that names a scope nobody can be named, because the inbox does not show the waits of a scope (R675), and the page says so (E622, E635).
+  <!-- ail sdd.from: UC33, store#A5.5; sdd.decided-by: decisions#D89 -->
+- **R669** (assumed) A person sees every message that waits for them in no scope (K36), the one whose wait was recorded first coming first, each with its text, its author, its time, and the threads it is in. A message is shown once, however many of its waits name the person. Of more than 50, the first 50 are shown, and that there are more (E635).
+  <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->
+- **R670** (assumed) After what waits, a person sees which of the first 50 threads that R642 lists hold messages unread for them (K37), in that order, and how many. A count that reaches 100 is given as 100 or more, and the inbox says when there are more than 50 threads (E635).
+  <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->
+- **R671** (assumed) A person can answer a message that waits for them, in the inbox and in a thread that holds it. The answer says which message it answers, is posted in the thread of that message as any message is (R647, R649, R650, R653), and the message no longer waits, for anyone. In the inbox, with the message in several threads the person chooses the one that the answer goes to, and with it in none the answer is in no set. A message posted in a thread without choosing one to answer answers none (E637).
+  <!-- ail sdd.from: UC33, store#A5.5; sdd.decided-by: decisions#D89 -->
+- **R672** (assumed) A person can deal, in the inbox, with a message that waits for them without an answer. It then no longer waits for that person, however many of its waits name them, and still waits for every other person it waited for (E637).
+  <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->
+- **R673** (assumed) A person can mark a thread as read, in the inbox and in the thread, up to the last message that the thread had when what the page shows was answered, also when the count shown is 100 or more. A message that came later stays unread. In a thread with no person chosen, the person is asked first, as R648 asks, and in a view where nothing can be posted (R655), or one that names a scope, nothing can be marked, and the page says why (E638).
+  <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->
+- **R674** (assumed) Looking at the inbox, a thread, or a datum captures nothing. Only what a person does with a control of R671 to R673 or posts is captured, as said by that person (E635, E638).
+  <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->
+- **R675** (assumed) The inbox follows the store as R640 asks, asks about now and about the facts in no scope, and counts the person beside the voices of the instance, also when the schema does not name them. The person can choose the instance in use there and no other setting, so R624 to R627 do not apply to it, and the page says what it asks with (E635).
+  <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->
+- **R676** (assumed) Until a person says who they are, as R648 asks, the inbox asks for that and says nothing about what waits. Who the inbox is for is always shown, and can be changed there (E634).
+  <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->
+- **R677** (assumed) When nothing waits and nothing is unread in the threads that the inbox looked at, it says so, which can be told from a page that is still loading or has failed (E636).
+  <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->
+- **R678** (assumed) When DNA refuses an answer or a mark, or its result is not known, the inbox keeps the text and the message, says what happened, and does not send it again by itself (E639).
+  <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->
+- **R679** (assumed) With no instance to ask with, the inbox says that one is needed and how to choose one or set one up, and does not say that nothing waits (E640).
+  <!-- ail sdd.from: UC33, store#R16; sdd.decided-by: decisions#D89 -->
 
 ## Open questions
 

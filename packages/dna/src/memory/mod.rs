@@ -9,7 +9,7 @@ use crate::{
     forget::{plan_drop, plan_erasure, DropRefusal, Dropped, EraseRefusal, Erased, Erasure, Request},
     store::Store,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug)]
 pub struct Memory {
@@ -180,6 +180,18 @@ impl Network for Memory {
         for datum in self.datums.values().filter(|datum| datum.one(v::MEMBER).is_some()) {
             newest.extend(datum.all(v::SET).map(|set| (set, datum.id)));
         }
+        let said = |id: Id| {
+            self.datums
+                .values()
+                .any(|fact| fact.connects(Some(v::SUBJECT), id) && fact.connects(Some(v::FIELD), v::TEXT))
+        };
+        let saying: BTreeSet<Id> = self
+            .datums
+            .values()
+            .filter(|datum| datum.all(v::MEMBER).any(said))
+            .flat_map(|datum| datum.all(v::SET))
+            .collect();
+        newest.retain(|set, _| saying.contains(set));
         let mut newest: Vec<(Id, Id)> = newest.into_iter().map(|(set, membership)| (membership, set)).collect();
         newest.sort_unstable();
         newest.reverse();

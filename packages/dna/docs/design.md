@@ -51,7 +51,8 @@ An identity is the **store's own random ID and a number that only goes up**. The
   attached to this?"
   The field is the one that the pointing datum names. So one field of a thing is found without reading its other facts.
 - **`recording`**: who, when, from where and why, for a run of datums. The change feed is this table in order (D49).
-- **`handle`** finds a datum by a text, **`place`** and **`newest`** find members by their order and sets by their newest member, **`erasing`** holds
+- **`handle`** finds a datum by a text, **`place`** finds members by their order, **`newest`** finds the sets in which something
+  was said by their newest member (D90), **`erasing`** holds
   what is not yet gone from every file, and **`mark`** holds the store's own ID.
 - A recording covers a run of numbers, because a capture is written in one go. It is read back as connected to each of them.
 
@@ -106,6 +107,9 @@ things, one person who recorded everything, and one field used by 1.3 million fa
 - **A question that finds its datums on the disk misses the goal of 50 ms.** Each datum is on a page of its own, and three steps
   need thousands of pages. So the service reads the whole file once when it starts, which took 0.3 s, and the system keeps it in memory. A file larger
   than memory would meet the disk again.
+- **A question with `without` looks at each member until enough are left.** What is unread at the end of a set of 1 million takes 3 ms, and
+  the same set with every member left out took 26 s, on one of the four connections that answer questions. A part that ends early and says
+  that there is more would bound it, and needs a change to ask#R294.
 - **A walk through a very popular thing is slow,** because every datum it connects is looked at before the nearest can be told.
 - **A question runs inside one view of the store,** as the service does it. Without that, SQLite takes and gives back its locks for each datum, and three
   steps took about 4 times as long.

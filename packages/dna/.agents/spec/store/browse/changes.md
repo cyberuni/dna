@@ -90,6 +90,8 @@ Induced from "Asking": a question counts only its voices, and only what was reco
 
 Agent choice: the dashboard is for the owner and for other people, who differ in how they read and type.
 
+D89: the inbox has to be usable in the same ways.
+
 ## R600
 
 A9.1 of the parent: nothing to start or look after.
@@ -178,6 +180,8 @@ The dashboard stays usable at the scale DNA is for, so it cannot load everything
 
 Rests on the speed of a part of the members, the matches, and the changes. Updated through the command: added sdd.from ask#R275; added sdd.from follow#R320; added sdd.decided-by decisions#D57.
 
+Finding of the cold judge, 2026-12-22, on D89: the inbox is a view too. Updated through the command: text.
+
 ## R622
 
 See UC24.1.
@@ -265,6 +269,14 @@ See UC26.2.
 ## R642
 
 Issue 18: read ongoing threads. A set that keeps gaining members is ongoing, and no agreed type for threads is needed. Asked in the parent, Q30. Accepted under D41 by the agent that asked for these specs, on 2026-12-22. It is not the word of the owner, so it stays assumed.
+
+decisions#D89: a timeline was listed as a thread. Updated through the command: text.
+
+Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text.
+
+Finding of the cold judge, second round, 2026-12-22, on D89. Updated through the command: text.
+
+Finding of the cold judge, second round, 2026-12-22, on D89. Updated through the command: text.
 
 ## R643
 
@@ -376,6 +388,8 @@ Finding of the second cold judge, 2026-12-22. A path that does not reach the goa
 
 Finding of the second cold judge, 2026-12-22. An empty list alone looks like a fault.
 
+decisions#D89: the same meaning as R642. Updated through the command: text.
+
 ## UC27.6
 
 Finding of the cold judge, second round, 2026-12-22. A path that does not reach the goal and was missing.
@@ -385,3 +399,95 @@ Finding of the cold judge, third round, 2026-12-22. A store with one instance us
 ## R667
 
 Finding of the cold judge, second round, 2026-12-22. Without an instance nobody has looked for threads, so "there are none" would be a guess.
+
+## UC33
+
+Agent choice, D89. The trial of cynapse on DNA found that a person cannot see what waits for them (G4).
+
+## UC33.1
+
+Agent choice, D89. What waits depends on who asks.
+
+## UC33.2
+
+Agent choice, D89. An empty page alone looks like a fault.
+
+## UC33.3
+
+Agent choice, D89. The same as for a post (UC27.2, UC27.3).
+
+## UC33.4
+
+Agent choice, D89. The same as for threads (UC27.6).
+
+## R668
+
+decisions#D89
+
+Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text.
+
+## R669
+
+decisions#D89
+
+Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text.
+
+## R670
+
+decisions#D89
+
+Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text.
+
+## R671
+
+decisions#D89
+
+Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text.
+
+## R672
+
+decisions#D89
+
+Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text.
+
+Finding of the cold judge, second round, 2026-12-22, on D89. Updated through the command: text.
+
+## R673
+
+decisions#D89
+
+Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text.
+
+Finding of the cold judge, second round, 2026-12-22, on D89. Updated through the command: text.
+
+Finding of the cold judge, second round, 2026-12-22, on D89. Updated through the command: text.
+
+Finding of the cold judge, third round, 2026-12-22, on D89. Updated through the command: text.
+
+## R674
+
+decisions#D89
+
+## R675
+
+decisions#D89
+
+Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text.
+
+## R676
+
+decisions#D89
+
+## R677
+
+decisions#D89
+
+Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text.
+
+## R678
+
+decisions#D89
+
+## R679
+
+decisions#D89

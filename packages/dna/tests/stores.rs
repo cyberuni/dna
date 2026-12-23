@@ -129,7 +129,9 @@ fn set_up(store: &mut dyn Store) -> Cast {
     };
     let others = named(&["ann", "bob"]);
     let things = named(&["t0", "t1", "t2", "t3"]);
-    let fields = named(&["current", "every", "sum", "edited"]);
+    let mut fields = named(&["current", "every", "sum", "edited"]);
+    // So that some of the sets are threads (K30).
+    fields[3] = v::TEXT;
     let days = named(&["2020-01-01", "2021-01-01", "2022-01-01", "not a day"]);
     let story = named(&["story"])[0];
     let second = NewInstance {
@@ -298,7 +300,7 @@ fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
                         continue;
                     }
                 };
-                gained(&reader, &cast.things, cast.story);
+                threads(&reader, &cast.things, cast.story);
                 for thing in &cast.things {
                     answers.push(format!("{:?}", reader.state(*thing)));
                     answers.push(format!("{:?}", reader.members(*thing)));
@@ -417,9 +419,9 @@ fn in_parts<N: dna::ask::Network + ?Sized>(reader: &Reader<'_, N>, thing: Id, st
 }
 
 /// The sets by their newest member are what a look at every set finds (R642).
-fn gained<N: dna::ask::Network + ?Sized>(reader: &Reader<'_, N>, sets: &[Id], story: Id) {
+fn threads<N: dna::ask::Network + ?Sized>(reader: &Reader<'_, N>, sets: &[Id], story: Id) {
     for (at, scope) in [None, Some(story)].into_iter().enumerate() {
-        let Ok((found, more)) = reader.gained(scope, 100) else {
+        let Ok((found, more)) = reader.threads(scope, 100) else {
             continue;
         };
         assert!(!more);
@@ -430,7 +432,18 @@ fn gained<N: dna::ask::Network + ?Sized>(reader: &Reader<'_, N>, sets: &[Id], st
                 .clone();
             let all = memberships.iter().map(|one| one.datum);
             let member = |id: &Id| reader.network().find(*id).unwrap().unwrap().one(v::MEMBER).is_some();
-            newest.extend(all.filter(member).max().map(|membership| (membership, *set)));
+            // With so few members, all of them are among the last 100 (K30).
+            let says = |id: Id| {
+                let text = [(Some(v::SUBJECT), id), (Some(v::FIELD), v::TEXT)];
+                !reader.connecting(&text, false).unwrap()[at].matches.is_empty()
+            };
+            if reader.members(*set).unwrap()[at]
+                .members
+                .iter()
+                .any(|one| says(one.datum))
+            {
+                newest.extend(all.filter(member).max().map(|membership| (membership, *set)));
+            }
         }
         newest.sort_unstable();
         newest.reverse();
@@ -439,7 +452,7 @@ fn gained<N: dna::ask::Network + ?Sized>(reader: &Reader<'_, N>, sets: &[Id], st
             .map(|one| (one.membership, one.set))
             .filter(|(_, set)| sets.contains(set));
         assert_eq!(known.collect::<Vec<_>>(), newest);
-        let (first, more) = reader.gained(scope, 1).unwrap();
+        let (first, more) = reader.threads(scope, 1).unwrap();
         assert_eq!((&first[..], more), (&found[..found.len().min(1)], found.len() > 1));
     }
 }

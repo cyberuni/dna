@@ -394,30 +394,35 @@ fn a_copy_is_not_mixed_with_what_an_earlier_store_left() {
     assert!(Sqlite::open(&at("a.dna")).is_ok(), "R722");
 }
 
-/// A store of the first form, as DNA wrote it before it could copy.
+/// A store of each earlier form: before DNA could copy, and before it had words for an inbox.
 #[test]
-fn a_store_of_the_first_form_goes_on() {
-    let folder = tempfile::tempdir().unwrap();
-    let place = folder.path().join("a.dna");
-    let (store, me) = new(&place);
-    let before = (store.marks().unwrap(), store.changes(BEGINNING, usize::MAX).unwrap());
-    drop(store);
-    let file = rusqlite::Connection::open(&place).unwrap();
-    file.execute_batch(
-        "drop table copying; alter table mark drop column first; delete from datum where id = 92; pragma user_version = 1;",
-    )
-    .unwrap();
-    drop(file);
-    let mut store = Sqlite::open(&place).unwrap();
-    assert_eq!(
-        (store.marks().unwrap(), store.changes(BEGINNING, usize::MAX).unwrap()),
-        before
-    );
-    assert_eq!(
-        store.find(v::COPIED).unwrap().unwrap().content(),
-        Some(&"copied".into())
-    );
-    copy(&mut store, &folder.path().join("b.dna"), me);
+fn a_store_of_an_earlier_form_goes_on() {
+    for (form, back) in [
+        (1, "drop table copying; alter table mark drop column first; delete from datum where id in (92, 140, 141, 142);"),
+        (2, "delete from datum where id in (140, 141, 142);"),
+    ] {
+        let folder = tempfile::tempdir().unwrap();
+        let place = folder.path().join("a.dna");
+        let (store, me) = new(&place);
+        let before = (store.marks().unwrap(), store.changes(BEGINNING, usize::MAX).unwrap());
+        drop(store);
+        let file = rusqlite::Connection::open(&place).unwrap();
+        // They listed every set beside its newest member, also where nothing was said.
+        let sets = "insert or replace into newest values (1, 1);";
+        file.execute_batch(&format!("{back} {sets} pragma user_version = {form};"))
+            .unwrap();
+        drop(file);
+        let mut store = Sqlite::open(&place).unwrap();
+        assert_eq!(
+            (store.marks().unwrap(), store.changes(BEGINNING, usize::MAX).unwrap()),
+            before
+        );
+        for (id, name) in v::ALL {
+            assert_eq!(store.find(*id).unwrap().unwrap().content(), Some(&(*name).into()), "{form}");
+        }
+        assert!(store.check().unwrap().is_whole());
+        copy(&mut store, &folder.path().join("b.dna"), me);
+    }
 }
 
 fn beside(path: &Path, ending: &str) -> PathBuf {
@@ -440,6 +445,7 @@ fn a_check_names_what_is_wrong_and_changes_nothing() {
             NewDatum::saying(1i64).link(v::MEMBER, it).link(v::SET, set),
             NewDatum::new().link(v::ALIAS, it).link(v::OF, set),
             NewDatum::fact(it, v::NAME).with("x"),
+            NewDatum::fact(it, v::TEXT).with("said in the set"),
         ],
         by: Some(me.into()),
         ..Default::default()
@@ -491,6 +497,7 @@ fn a_check_names_what_is_wrong_and_changes_nothing() {
             "update newest set membership = membership - 1".into(),
             "the newest members",
         ),
+        ("delete from newest".into(), "the newest members"),
         ("delete from handle".into(), "the handles"),
         ("update handle set text = 'another'".into(), "the handles"),
     ]

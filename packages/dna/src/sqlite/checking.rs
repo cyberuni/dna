@@ -22,6 +22,7 @@ const TABLES_IN_WORDS: [(&str, &str); 8] = [
 ];
 
 /// A set of numbers, one bit for each. A store of 30 million datums needs 4 MB.
+#[derive(Default)]
 struct Marked(Vec<u64>);
 
 impl Marked {
@@ -72,7 +73,9 @@ fn place_row((set, unplaced, position, datum): (i64, bool, f64, i64)) -> [u64; 4
 struct Expected {
     attached: Rows,
     placed: Rows,
-    newest: HashMap<u64, u64>,
+    /// The newest membership of each set, and whether some member says something.
+    newest: HashMap<u64, (u64, bool)>,
+    saying: Marked,
 }
 
 impl Expected {
@@ -91,7 +94,9 @@ impl Expected {
     }
 
     fn place(&mut self, id: u64, position: Option<f64>, links: &[Link]) {
-        let is_member = links.iter().any(|link| link.role == v::MEMBER);
+        let mut members = links.iter().filter(|link| link.role == v::MEMBER).peekable();
+        let is_member = members.peek().is_some();
+        let says = members.any(|link| self.saying.has(link.to.0));
         for (at, link) in links.iter().enumerate() {
             if link.role != v::SET || links[..at].contains(link) {
                 continue;
@@ -102,8 +107,9 @@ impl Expected {
             };
             self.placed.add(&place_row(place_key(link.to, &place)));
             if is_member {
-                let newest = self.newest.entry(link.to.0).or_default();
+                let (newest, is_said) = self.newest.entry(link.to.0).or_default();
                 *newest = id.max(*newest);
+                *is_said |= says;
             }
         }
     }
@@ -162,7 +168,10 @@ impl Sqlite {
     fn check_datums(&self, checked: &mut Checked) -> Result<(), Refusal> {
         let last = self.next()?.0;
         let (mut held, mut texts, mut handles) = (Marked::up_to(last), Marked::up_to(last), Marked::up_to(last));
-        let mut expected = Expected::default();
+        let mut expected = Expected {
+            saying: Marked::up_to(last),
+            ..Expected::default()
+        };
 
         let mut find = self.file.prepare("select id, kind from datum")?;
         let mut rows = find.query([])?;
@@ -224,6 +233,18 @@ impl Sqlite {
             checked.note("the recording {} connects {}, which is not in the store", &[Id(id), to]);
         }
 
+        let mut attached = Rows::default();
+        let mut find = self.file.prepare("select target, role, field, datum from attached")?;
+        let mut rows = find.query([])?;
+        while let Some(row) = rows.next()? {
+            let part = |at| row.get::<_, i64>(at).map(|part| part as u64);
+            let row = [part(0)?, part(1)?, part(2)?, part(3)?];
+            attached.add(&row);
+            if row[1] == v::SUBJECT.0 && (row[2] == v::TEXT.0 || row[2] == SEVERAL_FIELDS as u64) {
+                expected.saying.mark(row[0]);
+            }
+        }
+
         let mut find = self.file.prepare("select id, kind, content, links from datum")?;
         let mut rows = find.query([])?;
         while let Some(row) = rows.next()? {
@@ -262,7 +283,13 @@ impl Sqlite {
                 expected.place(id, position, &links);
             }
         }
-        self.check_found_by(checked, &expected, |id| handles.has(id) && texts.has(id), last)
+        self.check_found_by(
+            checked,
+            &expected,
+            &attached,
+            |id| handles.has(id) && texts.has(id),
+            last,
+        )
     }
 
     /// The tables that only serve to find datums. Asking goes wrong when one of them does not agree with the datums.
@@ -270,17 +297,11 @@ impl Sqlite {
         &self,
         checked: &mut Checked,
         expected: &Expected,
+        attached: &Rows,
         is_handle: impl Fn(u64) -> bool,
         last: u64,
     ) -> Result<(), Refusal> {
-        let mut attached = Rows::default();
-        let mut find = self.file.prepare("select target, role, field, datum from attached")?;
-        let mut rows = find.query([])?;
-        while let Some(row) = rows.next()? {
-            let part = |at| row.get::<_, i64>(at).map(|part| part as u64);
-            attached.add(&[part(0)?, part(1)?, part(2)?, part(3)?]);
-        }
-        if attached != expected.attached {
+        if *attached != expected.attached {
             checked.note(
                 "the table of what connects each datum does not agree with the datums",
                 &[],
@@ -306,9 +327,9 @@ impl Sqlite {
         while let Some(row) = rows.next()? {
             let (set, membership) = (row.get::<_, i64>(0)? as u64, row.get::<_, i64>(1)? as u64);
             newest += 1;
-            agrees &= expected.newest.get(&set) == Some(&membership);
+            agrees &= expected.newest.get(&set) == Some(&(membership, true));
         }
-        if !agrees || newest != expected.newest.len() {
+        if !agrees || newest != expected.newest.values().filter(|(_, is_said)| *is_said).count() {
             checked.note("the table of the newest members does not agree with the datums", &[]);
         }
 

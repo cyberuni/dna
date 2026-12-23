@@ -467,6 +467,52 @@ fn ask(folder: &Path) {
             }),
         ),
         (
+            "R298 unread, end of large set",
+            Box::new(|store, at| {
+                let reader = reading(store, &settings);
+                let last = reader
+                    .members_part(large, None, None, Toward::Start, 100)
+                    .unwrap()
+                    .members;
+                let after = Some(last[99 - at % 50].1.datum);
+                let said = |role, others| Condition {
+                    role,
+                    others,
+                    step: None,
+                };
+                let without = vec![
+                    said(v::RECORDED, vec![(Some(v::BY), spread(at))]),
+                    said(v::ANSWERS, vec![]),
+                ];
+                let reader = reading(store, &settings).only(Only { without, after }).unwrap();
+                let left = reader
+                    .members_part(large, None, None, Toward::End, 100)
+                    .unwrap()
+                    .members;
+                assert_eq!(left.len(), 99 - at % 50);
+                left.len()
+            }),
+        ),
+        (
+            "R294 large set, all left out",
+            Box::new(|store, at| {
+                if at > 2 {
+                    return 0;
+                }
+                let without = vec![Condition {
+                    role: v::RECORDED,
+                    others: vec![(Some(v::BY), me)],
+                    step: None,
+                }];
+                let reader = reading(store, &settings).only(Only { without, after: None }).unwrap();
+                reader
+                    .members_part(large, None, None, Toward::End, 100)
+                    .unwrap()
+                    .members
+                    .len()
+            }),
+        ),
+        (
             "R275 large set, 100 members",
             Box::new(|store, at| {
                 let place = Place {
@@ -744,7 +790,7 @@ fn burst(folder: &Path, seconds: usize) {
 /// Checks the whole store, while someone else captures and asks (copy#R727, R728).
 fn check(folder: &Path) {
     let names = kept(folder);
-    let (me, field, things) = (names["fixed"][1], names["fixed"][2], &names["things"]);
+    let (me, things) = (names["fixed"][1], &names["things"]);
     let mut store = Sqlite::open(&file(folder)).unwrap();
     let checking = Sqlite::open(&file(folder)).unwrap();
     let begun = Instant::now();
@@ -757,7 +803,7 @@ fn check(folder: &Path) {
         let thing = things[waits.len() % things.len()];
         let asked = Instant::now();
         let capture = Capture {
-            datums: vec![NewDatum::fact(thing, field).with("during a check")],
+            datums: vec![NewDatum::saying("during a check")],
             by: Some(me.into()),
             ..Default::default()
         };

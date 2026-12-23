@@ -82,7 +82,7 @@ The goals:
   <!-- ail sdd.decided-by: Council 2026-12-22, decisions#D42 -->
 - **N20** (directed) Deciding who may read a connection. When contexts come with outside stores, a connection is readable only by someone who may read everything it connects.
   <!-- ail sdd.decided-by: Council 2026-12-22, decisions#D42 -->
-- **N21** (assumed) Editing, correcting, erasing, dropping, and setting up an instance in the dashboard. A person reads and posts there, and does the rest at another entry point.
+- **N21** (assumed) Editing, correcting, erasing, dropping, and setting up an instance in the dashboard. A person reads and posts there, marks what they have read or dealt with, and does the rest at another entry point.
   <!-- ail -->
 - **N22** (assumed) Listing in a schema which types, fields, and roles the instance uses. The specification has it, and it comes as a later capability. Until then a schema holds what UC2 names, a field in it only by its rule, its edits, or its dropping, and anything else can be captured without being listed (R17).
   <!-- ail sdd.from: dna-spec -->
@@ -149,7 +149,7 @@ The goals:
   <!-- ail sdd.decided-by: decisions#D32 -->
 - **K29** (assumed) View: a page of the dashboard, with everything that decides what it shows: the datum or the list, the instance in use, and the four settings of a question.
   <!-- ail sdd.from: dna-spec -->
-- **K30** (assumed) Thread: a set by list whose members are read in order, as messages.
+- **K30** (assumed) Thread: a set by list whose members are read in order, as messages, and that has, among the last 100 of its members in the order of the set, at least one with a fact in the field `text` of the starting vocabulary. Every member of a thread is a message. What it says is that fact, or its own content where it has none.
   <!-- ail sdd.from: dna-spec -->
 - **K31** (assumed) Direction: a message to which its author attached a type that says agents are to act on it.
   <!-- ail sdd.from: dna-spec, A5.5 -->
@@ -161,6 +161,10 @@ The goals:
   <!-- ail sdd.from: dna-spec -->
 - **K35** (assumed) Copy: a file that DNA made from a store when an actor asked for it, with everything that was recorded in the store up to the record of that copy, and nothing later. It is a store itself. A copy is finished at the moment it is at its place, which happens in one step. Until then DNA controls the file it writes for it. From then on, or while the disk with an unfinished one cannot be reached, it is not a file that DNA controls for the store it was made from.
   <!-- ail sdd.decided-by: decisions#{D70, D71} -->
+- **K36** (assumed) Wait: a fact about a message in the field `awaits` of the starting vocabulary, with a person as its value. The message waits for that person while the wait is counted and not corrected, no message that is counted and not corrected connects it in the role `answers`, and no fact in the field `dealt with` that is counted and not corrected is about that wait. An answer or such a fact that is withdrawn brings the wait back.
+  <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D89 -->
+- **K37** (assumed) Reading mark: a fact about a thread in the field `read to` of the starting vocabulary, whose author is the person who read and whose value is a message of the thread. A message of a thread is unread for a person when the person is not its author, and either the person has no reading mark in that thread, or the message comes after the place that ask#R298 gives to the message that the mark of that person recorded last, among those counted and not corrected, names.
+  <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D89 -->
 
 ## Actors and goals
 
@@ -255,7 +259,7 @@ The goals:
 | [follow](follow/README.md) | An application sees every change to the store once, in order. | UC12, UC16 |
 | [forget](forget/README.md) | What must go leaves DNA without a silent gap. | UC13, UC14 |
 | [reach](reach/README.md) | The programs and people of one user, and only they, reach a store that nobody has to look after. | UC17 to UC22 |
-| [browse](browse/README.md) | People work with what a store holds without writing requests. | UC23 to UC28 |
+| [browse](browse/README.md) | People work with what a store holds without writing requests. | UC23 to UC28, UC33 |
 | [copy](copy/README.md) | What a store holds outlives its files, in a copy that is itself a store. | UC29, UC30, UC32 |
 
 Later work, with no criteria here. Each becomes a child spec of its own before it is built.
@@ -414,10 +418,10 @@ Each question asks the owner to confirm a choice the specs already make.
 - Q23: Is an edit refused when neither the actor nor the schema says whether something happened or was recorded wrongly (R128)? It is assumed.
 - Q25: Are cynapse, cyber-truss, project-tracker, cyberfleet, and the command center the applications the owner named for DNA (A1 to A5)? The record holds a summary of the owner's words and not the words. It is assumed.
 - Q26: Are `reach` and `browse` splits by capability, as N2 and N7 ask? `reach` covers the service, the command line, the endpoint for agents, and the client for TypeScript in one spec, by what an actor wants from them, and `browse` covers the dashboard. It is assumed.
-- Q27: Are these numbers right: 60 minutes until an unused service stops (R503), 64 MiB for a request (R513), 5 seconds for an endpoint to end (R538), 60 seconds for a wait (R546), 20 seconds to say that a service cannot be reached (R549), 5 minutes for an address that opens the dashboard once (R601), 10 seconds to say that DNA stopped (R606), 100 datums, changes, or messages in a part (R620, R320, R644, R285), 1,000 datums when following connections (R283), 10,000 characters of a text (R619), 20 datums of a capture (R639), 100 datums named as left by an erasure and 10,000 looked at (forget#R432), 1 second for a view (R621), 2 seconds for a change to show (R635, R640), and 50 ms for a part of the changes (R320) and for a part of a set of 1 million members (R275)? It is assumed.
+- Q27: Are these numbers right: 50 waiting messages and 50 threads in the inbox and a count up to 100 (R669, R670), the last 100 members to tell a thread (K30), 60 minutes until an unused service stops (R503), 64 MiB for a request (R513), 5 seconds for an endpoint to end (R538), 60 seconds for a wait (R546), 20 seconds to say that a service cannot be reached (R549), 5 minutes for an address that opens the dashboard once (R601), 10 seconds to say that DNA stopped (R606), 100 datums, changes, or messages in a part (R620, R320, R644, R285), 1,000 datums when following connections (R283), 10,000 characters of a text (R619), 20 datums of a capture (R639), 100 datums named as left by an erasure and 10,000 looked at (forget#R432), 1 second for a view (R621), 2 seconds for a change to show (R635, R640), and 50 ms for a part of the changes (R320) and for a part of a set of 1 million members (R275)? It is assumed.
 - Q28: Does a newer DNA take the place of the service of an older one by itself (R506)? Otherwise an update has no effect until the service stops. It is assumed.
-- Q29: Does the dashboard only read and post (N21), while an agent can ask for everything, a drop included, which DNA then allows only to the runner (R532, R427)? It is assumed.
-- Q30: Is a thread any set that keeps gaining members (R642), and is a direction a message with a type (K31, R652)? cynapse still decides for its own threads. It is assumed.
+- Q29: Does the dashboard only read, post and mark (N21), while an agent can ask for everything, a drop included, which DNA then allows only to the runner (R532, R427)? It is assumed.
+- Q30: Is a thread any set that has a message with a text among its last 100 members (K30, R642), and is a direction a message with a type (K31, R652)? cynapse still decides for its own threads. It is assumed.
 - Q40: Is Linux enough for now (R22)? The program is written for macOS and Windows too, and nothing has run there. It is assumed.
 - Q41: Is it enough that DNA promises to notice a store cut to half its length (R9), and no other damage? Damage inside a file that can still be read, and the loss of the newest captures when a part of the store is deleted or not copied, may go unnoticed. It is assumed.
 - Q42: Is it enough that an erasure names the copies that may still hold the content, and leaves erasing there to the person (N16, forget#R430)? It is assumed.

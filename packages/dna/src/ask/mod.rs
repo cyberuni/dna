@@ -12,7 +12,7 @@ pub use connect::{Match, Matches, MatchesPart, Reached, Steps, Way};
 pub use left::{Condition, Only};
 pub use reader::Reader;
 pub use schema::Schema;
-pub use sets::{Gained, Member, Members, MembersPart};
+pub use sets::{Member, Members, MembersPart, Thread};
 pub use state::{FieldState, Reading, Standing};
 
 use crate::datum::{vocabulary as v, Content, Datum, Id, Recording};

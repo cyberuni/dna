@@ -401,9 +401,9 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             let reader = Reader::new(store, &settings)?;
             let mut answers = vec![];
             for scope in &settings.scopes {
-                let (gained, more) = reader.gained(*scope, most.map_or(MOST_RECENT, NonZeroUsize::get))?;
+                let (threads, more) = reader.threads(*scope, most.map_or(MOST_RECENT, NonZeroUsize::get))?;
                 let mut sets = vec![];
-                for one in gained {
+                for one in threads {
                     let by = store.recording(one.membership)?;
                     sets.push(json!({
                         "id": names.text(one.set),
@@ -557,6 +557,9 @@ fn to_post(store: &dyn Store, asked: &request::NewPost, now: i64) -> Result<Capt
     ];
     if asked.direction {
         datums.push(NewDatum::new().link(v::TYPED, Ref::New(0)).link(v::TYPE, v::DIRECTION));
+    }
+    for person in &asked.awaits {
+        datums.push(NewDatum::fact(Ref::New(0), v::AWAITS).link(v::VALUE, names.id(person)?));
     }
     if let Some(scope) = scope {
         datums = datums

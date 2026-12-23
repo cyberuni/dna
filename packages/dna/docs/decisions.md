@@ -481,6 +481,25 @@ because it changes the file and slows every write; and a check at each start, re
 Measured on 2026-12-22 on the reference machine, with 10 million datums: a check took 8 to 10 seconds, and the slowest of 1,135 captures made
 meanwhile took 72 ms.
 
+**D89. The dashboard has an inbox, and lists only conversations as threads (G4).** Agent, on 2026-12-22. A person could see
+everything and not what waits for them. Three fields join the starting vocabulary: `awaits`, on a message, with a person as its value;
+`read to`, on a thread, with the last message that its author read; and `dealt with`, on a fact that says a message awaits someone.
+They are facts like any other, so agents and applications can ask for them, take them back, and see who said them. Nothing is marked
+by looking: a person who only watches leaves no trace. "Dealt with" is attached to the wait and not to the message, because one
+message can wait for two people, and one of them cannot speak for the other. A set is listed as a thread when a message with a text
+is among the last 100 of its members. Before, a timeline was listed too. Alternatives: let each instance name the fields, rejected because
+the dashboard would then show nothing until somebody configured it; keep what was read in the browser, rejected because agents have an
+inbox too, and a person has more than one machine; and a type for threads, rejected because every set made so far would vanish from
+the list. A store gets a new form for this, so an older DNA cannot open it. What would change it: cynapse needs other words.
+
+**D90. The index of newest members holds only sets in which something was said.** Agent, on 2026-12-22. It held every set, so once a
+list of threads left out other sets (D89), it had to walk past each of them: 4 seconds in a store of 10 million datums with 42,000
+sets. A set now enters the index when one of its members gets a text, whichever of the two is captured first, and the question still
+decides whether it is a thread. The same list takes 3 to 8 ms. A store of an earlier form is changed when it is first opened, which took
+1.2 seconds for that store. Alternatives: stop looking after some number of sets, rejected because the list would then miss threads
+and say nothing; and an index of threads exactly as K30 defines them, rejected because every new member would have to look at 100
+others. What would change it: a store in which most sets have a text and are still no threads.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

@@ -70,6 +70,10 @@ function scope(view, { scope, threads }, isNamed) {
 		isNamed && el('h2', {}, scope ? link(scope) : 'In no scope'),
 		threads.length
 			? el('ol', { class: 'plain' }, threads.map(item))
-			: el('p', {}, 'There is no thread here. A set becomes a thread when a message is made a member of it.'),
+			: el(
+					'p',
+					{},
+					'There is no thread here. A set becomes a thread when a message with a text is made a member of it.',
+				),
 	)
 }

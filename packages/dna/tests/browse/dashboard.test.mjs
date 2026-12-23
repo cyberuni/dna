@@ -330,7 +330,7 @@ test('a person says who they are and posts at the end of a thread (R647 to R653,
 	])
 	assert.equal(said.length, 5)
 	await page.run('location.reload()')
-	await page.sees('Posting as ann')
+	await page.sees('You are ann')
 })
 
 test('a post that cannot be shown, or is not possible, says so first (R654 to R657)', async () => {
@@ -340,7 +340,7 @@ test('a post that cannot be shown, or is not possible, says so first (R654 to R6
 	await page.click('This is me')
 	await page.until(has('will not show the message'))
 	await visit(`/thread/${told.thread}?recorded_by=${encodeURIComponent(told.first)}`)
-	await page.until(has('Nothing can be posted in a view of the past'))
+	await page.until(has('Nothing can be posted or marked in a view of the past'))
 	await visit(`/thread/${told.thread}?scopes=none,${encodeURIComponent(told.tale)}`)
 	await page.until(has('more than one scope'))
 	await visit(`/thread/${told.thread}?scopes=${encodeURIComponent(told.tale)}`)
@@ -369,7 +369,7 @@ test('a post whose answer is lost keeps its text and is not sent again (R654, R6
 	dna.stop()
 	await page.until('!document.getElementById("connection").hidden', 10_000)
 	await page.click('Post')
-	await page.until(has('it is not known whether this was posted'))
+	await page.until(has('it is not known whether this was kept'))
 	assert.equal(await page.run('document.getElementById("say").value'), 'is it there')
 	assert.ok(await page.run(has('Then run the checks.')), 'what was shown stays')
 	assert.ok((await page.run('document.getElementById("connection").textContent')).includes('dna open'))
@@ -424,11 +424,9 @@ test('without an instance datums are shown as captured, and nothing else is (R63
 	await page.until(has('There is no thread here'))
 })
 
-test('it can be used by keyboard, in a narrow window, in light and dark (R659 to R663)', async () => {
-	const { told, page, visit } = await opened(({ thread }) => `/thread/${thread}`)
-	await page.until(has('Then run the checks.'))
+/** With the Tab key alone every control is reached, and each has a name. */
+async function reachesAll(page, controls) {
 	await page.run('(() => { scrollTo(0, 0); document.activeElement.blur() })()')
-	const controls = 'document.querySelectorAll("a, button, input, select, textarea")'
 	const reached = new Set()
 	for (let at = 0; at < 60; at++) {
 		await page.press('Tab')
@@ -447,7 +445,18 @@ test('it can be used by keyboard, in a narrow window, in light and dark (R659 to
 	)
 	const unnamed = `[...${controls}].filter((one) => !(one.textContent.trim() || one.labels?.length || one.getAttribute('aria-label'))).length`
 	assert.equal(await page.run(unnamed), 0)
+}
 
+test('it can be used by keyboard, in a narrow window, in light and dark (R659 to R663)', async () => {
+	const { dna, told, page, visit } = await opened(({ thread }) => `/thread/${thread}`)
+	await page.until(has('Then run the checks.'))
+	const controls = 'document.querySelectorAll("a, button, input, select, textarea")'
+	await reachesAll(page, controls)
+	await isAnn(page, told)
+	dna.ask({ do: 'post', thread: told.thread, text: 'Does it wait?', by: told.bot, awaits: [told.ann] })
+	await visit('/inbox')
+	await page.until(has('Does it wait?'))
+	await reachesAll(page, controls)
 	// Each text against what is behind it.
 	const contrast = `(() => {
     const read = (colour) => colour.match(/[\\d.]+/g).map(Number)
@@ -460,7 +469,7 @@ test('it can be used by keyboard, in a narrow window, in light and dark (R659 to
     })
   })()`
 	await page.size(320, 700)
-	for (const view of [`/thread/${told.thread}`, '/changes', '/threads', datum(told.eve)]) {
+	for (const view of [`/thread/${told.thread}`, '/changes', '/threads', '/inbox', datum(told.eve)]) {
 		await visit(view)
 		await page.until(
 			`!document.querySelector('main').innerText.includes('Loading') && document.querySelector('main h1')`,
@@ -473,4 +482,247 @@ test('it can be used by keyboard, in a narrow window, in light and dark (R659 to
 		}
 	}
 	assert.deepEqual(page.errors, [])
+})
+
+const card = (words) =>
+	`[...document.querySelectorAll('#main li.card')].find((one) => one.innerText.includes(${JSON.stringify(words)}))`
+const press = (page, words, button) =>
+	page.run(
+		`[...${card(words)}.querySelectorAll('button')].find((one) => one.textContent === ${JSON.stringify(button)}).click()`,
+	)
+const DEALT = 'Dealt with, no answer needed'
+const isAnn = async (page, { ann }) => {
+	await page.until('document.getElementById("known")')
+	await page.run(`(() => { document.getElementById('known').value = ${JSON.stringify(ann)} })()`)
+	await page.click('This is me')
+}
+const chat = { instance: 'chat' }
+
+test('the inbox shows what waits for a person first, and what they answer or deal with leaves it (R668 to R672, R676)', async () => {
+	const { dna, told, page } = await opened(() => '/inbox')
+	const { ann, bot, thread } = told
+	const post = (text, more) => dna.ask({ do: 'post', thread, text, by: bot, ...more }).message
+	const first = post('May I delete the old build?', { awaits: [ann, bot] })
+	const second = post('Which port?', { awaits: [ann] })
+	post('Only the bot is asked', { awaits: [bot] })
+	const none = dna.ask({
+		do: 'capture',
+		by: bot,
+		datums: [
+			{ key: 'it' },
+			{ content: 'Said in no thread', connects: { subject: '#it', field: 'text' } },
+			{ connects: { subject: '#it', field: 'awaits', value: ann } },
+		],
+	}).keys.it
+	await page.until(has('Say who you are to see what waits for you'))
+	assert.ok(!(await page.run(main)).includes('Nothing waits'))
+	await isAnn(page, told)
+	await page.until(has('Said in no thread'))
+	const shown = await page.run(main)
+	const at = ['May I delete', 'Which port?', 'Said in no thread', 'Not read yet'].map((one) => shown.indexOf(one))
+	assert.deepEqual(
+		at,
+		at.toSorted((one, other) => one - other),
+	)
+	assert.ok(at[0] > 0 && !shown.includes('Only the bot is asked'))
+
+	// What is typed stays while something new comes.
+	await page.type(`[id="answer-${second}"]`, '5432')
+	post('And which host?', { awaits: [ann] })
+	await page.until(has('And which host?'), 3000)
+	assert.equal(await page.run(`document.getElementById('answer-${second}').value`), '5432')
+	await press(page, 'Which port?', 'Answer')
+	await page.until(`!${has('Which port?')}`)
+	const { sets } = dna.ask({
+		do: 'members',
+		set: thread,
+		fields: ['text'],
+		part: { from: 'last', most: 1 },
+		asked: chat,
+	})
+	const [message] = sets[0].members
+	assert.deepEqual(
+		[message.state[0].facts[0].content, message.recording.by, message.connects.answers],
+		['5432', ann, [second]],
+	)
+
+	await press(page, 'May I delete', DEALT)
+	await page.until(`!${has('May I delete')}`)
+	const waits = dna.ask({
+		do: 'connecting',
+		connects: [
+			{ role: 'subject', to: first },
+			{ role: 'field', to: 'awaits' },
+		],
+		without: [{ role: 'subject', connects: [{ role: 'field', to: 'dealt with' }] }],
+		asked: chat,
+	})
+	assert.deepEqual(
+		waits.answers[0].datums.flatMap((one) => one.connects.value),
+		[bot],
+		'it still waits for the bot',
+	)
+
+	await page.type(`[id="answer-${none}"]`, 'heard')
+	await press(page, 'Said in no thread', 'Answer')
+	await page.until(`!${has('Said in no thread')}`)
+	const { answers } = dna.ask({ do: 'connecting', connects: [{ role: 'answers', to: none }], asked: chat })
+	assert.equal(answers[0].datums.length, 1)
+	assert.deepEqual(page.errors, [])
+})
+
+test('a message in two threads is answered in the one that the person chooses (R671)', async () => {
+	const { dna, told, page } = await opened(() => '/inbox')
+	const { ann, bot, thread } = told
+	const other = dna.ask({
+		do: 'capture',
+		by: ann,
+		datums: [{ key: 'it' }, { content: 'Side talk', connects: { subject: '#it', field: 'name' } }],
+	}).keys.it
+	const { message } = dna.ask({ do: 'post', thread, text: 'Which one?', by: bot, awaits: [ann] })
+	dna.ask({ do: 'capture', by: bot, datums: [{ content: 1, connects: { member: message, set: other } }] })
+	await isAnn(page, told)
+	await page.until(has('Answer in'))
+	await page.run(`(() => { document.getElementById('where-${message}').value = ${JSON.stringify(other)} })()`)
+	await page.type(`[id="answer-${message}"]`, 'this one')
+	await press(page, 'Which one?', 'Answer')
+	await page.until(`!${has('Which one?')}`)
+	const { sets } = dna.ask({ do: 'members', set: other, fields: ['text'], asked: chat })
+	assert.equal(sets[0].members[1].state[0].facts[0].content, 'this one')
+})
+
+test('what is not read is counted and can be marked, and looking marks nothing (R670, R673, R674, R677)', async () => {
+	const { dna, told, page, visit } = await opened(() => '/inbox')
+	const { bot, thread } = told
+	const last = () => dna.ask({ do: 'about' }).last.id
+	const before = last()
+	await isAnn(page, told)
+	await page.until(has('1 not read'))
+	await visit(`/thread/${thread}`)
+	await page.until(has('Mark this thread as read'))
+	await visit('/inbox')
+	await page.until(has('1 not read'))
+	assert.equal(last(), before, 'nothing was captured by looking')
+	await press(page, 'Release plan', 'Mark as read')
+	await page.until(has('Nothing waits for you, and you have read everything here.'))
+	for (const text of ['new one', 'new two']) dna.ask({ do: 'post', thread, text, by: bot })
+	await page.until(has('2 not read'), 3000)
+	// The mark of the thread page moves the same place on.
+	await visit(`/thread/${thread}`)
+	await page.until(has('new two'))
+	await page.click('Mark this thread as read')
+	await page.until(has('Marked as read'))
+	await visit('/inbox')
+	await page.until(has('Nothing waits for you'))
+	for (let at = 0; at < 12; at++) {
+		const datums = Array.from({ length: 10 }, (_, one) => [
+			{ key: `m${one}`, content: `${at} ${one}` },
+			{ content: 100 + at * 10 + one, connects: { member: `#m${one}`, set: thread } },
+		]).flat()
+		dna.ask({ do: 'capture', by: bot, datums })
+	}
+	dna.ask({ do: 'post', thread, text: 'the last of many', by: bot })
+	await page.until(has('100 or more not read'), 5000)
+	await press(page, 'Release plan', 'Mark as read')
+	await page.until(has('Nothing waits for you'))
+	assert.deepEqual(page.errors, [])
+})
+
+test('a person who is new, or whom the instance does not count, has an inbox too (R675)', async () => {
+	const { dna, told, page } = await opened(() => '/inbox')
+	await page.until('document.getElementById("other")')
+	await page.type('#other', 'zoe')
+	await page.click('This is me')
+	await page.until(has('not read'))
+	await press(page, 'Release plan', 'Mark as read')
+	await page.until(has('Nothing waits for you'))
+	const { answers } = dna.ask({
+		do: 'connecting',
+		connects: [{ role: 'field', to: 'read to' }],
+		asked: { ...chat, voices: 'every' },
+	})
+	const zoe = answers[0].datums[0].recording.by
+	dna.ask({ do: 'post', thread: told.thread, text: 'Hello Zoe?', by: told.bot, awaits: [zoe] })
+	await page.until(has('Hello Zoe?'), 3000)
+	await page.type('textarea', 'hello')
+	await press(page, 'Hello Zoe?', 'Answer')
+	await page.until(`!${has('Hello Zoe?')}`)
+	assert.ok(await page.run(has('1 not read')), 'an answer does not say that the thread was read')
+})
+
+test('in a thread one can answer what waits, and say who a message waits for (R668, R671, R673)', async () => {
+	const { dna, told, page, visit } = await opened(({ thread }) => `/thread/${thread}`)
+	const { ann, bot, thread } = told
+	const { message } = dna.ask({ do: 'post', thread, text: 'Ready?', by: bot, awaits: [ann] })
+	await page.until(has('waits for ann'))
+	await page.click('Mark this thread as read')
+	await page.until(has('Say who you are first'))
+	await isAnn(page, told)
+	await page.until(has('Answer this'))
+	await page.click('Answer this')
+	await page.until(has('This answers'))
+	await page.type('#say', 'Ready. And you?')
+	await page.run(`(() => { document.querySelector('details').open = true
+		document.querySelector('.compose input[value="${bot}"]').click() })()`)
+	await page.click('Post')
+	await page.until(`${has('waits for bot')} && !${has('waits for ann')}`)
+	const { answers } = dna.ask({ do: 'connecting', connects: [{ role: 'answers', to: message }], asked: chat })
+	assert.equal(answers[0].datums[0].recording.by, ann)
+	await visit(`/thread/${thread}?scopes=${encodeURIComponent(told.tale)}`)
+	await page.until(has('a message can wait for nobody'))
+	assert.ok(!(await page.run(main)).includes('Mark this thread'))
+})
+
+test('an answer that is lost keeps its text, and is not sent again (R678)', async () => {
+	const { dna, told, page } = await opened(() => '/inbox')
+	const { message } = dna.ask({
+		do: 'post',
+		thread: told.thread,
+		text: 'Still there?',
+		by: told.bot,
+		awaits: [told.ann],
+	})
+	await isAnn(page, told)
+	await page.until(has('Still there?'))
+	await page.type(`[id="answer-${message}"]`, 'yes')
+	dna.stop()
+	await page.until('!document.getElementById("connection").hidden', 10_000)
+	await press(page, 'Still there?', 'Answer')
+	await page.until(has('it is not known whether this was kept'))
+	assert.equal(await page.run(`document.getElementById('answer-${message}').value`), 'yes')
+	assert.equal(
+		dna.ask({ do: 'connecting', connects: [{ role: 'answers', to: message }], asked: chat }).answers[0].datums.length,
+		0,
+	)
+})
+
+test('the inbox needs an instance, and a timeline is no thread (R642, R679)', async () => {
+	const { page } = await opened(
+		() => '/inbox',
+		({ ask }) => ask({ do: 'about' }),
+	)
+	await page.until(has('An instance is needed'))
+	assert.ok(!(await page.run(main)).includes('Nothing waits'))
+	const { page: threads } = await opened(() => '/threads')
+	await threads.until(has('Release plan'))
+	assert.equal(await threads.run("document.querySelectorAll('#main li.card').length"), 1)
+})
+
+test('the inbox shows the first 50 of each part, and says that there are more (R669, R670)', async () => {
+	const { dna, told, page } = await opened(() => '/inbox')
+	const { ann, bot } = told
+	const datums = Array.from({ length: 51 }, (_, at) => [
+		{ key: `t${at}` },
+		{ key: `m${at}` },
+		{ content: `question ${at}.`, connects: { subject: `#m${at}`, field: 'text' } },
+		{ content: 1, connects: { member: `#m${at}`, set: `#t${at}` } },
+		{ connects: { subject: `#m${at}`, field: 'awaits', value: ann } },
+	]).flat()
+	dna.ask({ do: 'capture', by: bot, datums })
+	await isAnn(page, told)
+	await page.until(has('These are the first 50. More messages wait for you.'), 10_000)
+	await page.until(has('Only the 50 threads that gained a message last are looked at.'))
+	const shown = await page.run(main)
+	assert.ok(shown.includes('question 0.') && shown.includes('question 49.') && !shown.includes('question 50.'))
+	assert.equal(await page.run('document.querySelectorAll("#main li.card").length'), 100)
 })

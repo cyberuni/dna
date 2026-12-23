@@ -81,6 +81,8 @@ export interface Requests {
 		by: string
 		direction?: boolean
 		answers?: Id
+		/** The people it waits for. It shows in the inbox of each until it is answered. */
+		awaits?: Id[]
 		claimed_in?: Id
 		unless?: Unless[]
 	} & Why

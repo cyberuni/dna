@@ -35,7 +35,7 @@ const ICON: File = File {
     text: include_str!("icon.svg"),
 };
 const SCRIPTS: &[(&str, File)] = scripts! {
-    "address.js" "ask.js" "changes.js" "datum.js" "instance.js" "page.js" "person.js" "settings.js" "show.js" "thread.js" "threads.js"
+    "address.js" "ask.js" "changes.js" "datum.js" "inbox.js" "instance.js" "page.js" "person.js" "settings.js" "show.js" "thread.js" "threads.js" "waits.js"
 };
 
 pub fn file(path: &str) -> Option<&'static File> {

@@ -24,7 +24,7 @@ use std::{
 };
 
 /// The form of the file. A store written in a later form is refused and left alone (R10).
-const FORM: i64 = 2;
+const FORM: i64 = 3;
 
 /// From the first form, whose stores have one mark and know no copies.
 const FROM_FIRST: &str = "
@@ -172,29 +172,35 @@ impl Sqlite {
         let form: i64 = file.pragma_query_value(None, "user_version", |row| row.get(0))?;
         if form == 0 {
             file.execute_batch(TABLES)?;
-            for (id, name) in v::ALL {
-                file.execute(
-                    "insert into datum values (?, ?, ?, x'')",
-                    params![id.0 as i64, TEXT, name],
-                )?;
-            }
             file.execute("insert into mark (mark) values (?)", [new_mark(&file)?])?;
         }
         if form == 1 {
             file.execute_batch(FROM_FIRST)?;
-            file.execute(
-                "insert into datum values (?, ?, ?, x'')",
-                params![v::COPIED.0 as i64, TEXT, v::named_as(v::COPIED)],
-            )?;
         }
         if form < FORM {
-            file.pragma_update(None, "user_version", FORM)?;
+            // A store of an earlier form lacks the words that came later. A word is never changed.
+            for (id, name) in v::ALL {
+                file.execute(
+                    "insert or ignore into datum values (?, ?, ?, x'')",
+                    params![id.0 as i64, TEXT, name],
+                )?;
+            }
         }
-        file.execute_batch("commit")?;
-        Ok(Sqlite {
+        let store = Sqlite {
             file,
             path: path.to_owned(),
-        })
+        };
+        if form < FORM {
+            if form > 0 {
+                store.forget_other_sets().map_err(|refusal| match refusal {
+                    Refusal::Damaged(why) => OpenRefusal::Damaged(why),
+                    refusal => OpenRefusal::Trouble(format!("{refusal:?}")),
+                })?;
+            }
+            store.file.pragma_update(None, "user_version", FORM)?;
+        }
+        store.file.execute_batch("commit")?;
+        Ok(store)
     }
 
     /// Runs a question against one unchanging view of the store, whatever is captured meanwhile.
@@ -245,15 +251,20 @@ impl Sqlite {
             // Most are no membership.
             if datum.all(v::SET).next().is_some() {
                 self.place(datum)?;
+                let mut says = false;
+                for member in datum.all(v::MEMBER) {
+                    says |= self.says_something(member)?;
+                }
                 if datum.one(v::MEMBER).is_some() {
-                    let mut newest = self
-                        .file
-                        .prepare_cached("insert or replace into newest values (?, ?)")?;
+                    let known = "update newest set membership = ? where target = ?";
+                    let new = "insert or replace into newest (membership, target) values (?, ?)";
+                    let mut newest = self.file.prepare_cached(if says { new } else { known })?;
                     for set in datum.all(v::SET) {
-                        newest.execute([set.0 as i64, datum.id.0 as i64])?;
+                        newest.execute([datum.id.0 as i64, set.0 as i64])?;
                     }
                 }
             }
+            let is_said = datum.all(v::FIELD).any(|field| field == v::TEXT) || field == SEVERAL_FIELDS;
             let links = packed::pack(&datum.links);
             let id = datum.id.0 as i64;
             match datum.content() {
@@ -263,6 +274,11 @@ impl Sqlite {
                 Some(Content::Fraction(number)) => keep.execute(params![id, FRACTION, number.to_be_bytes(), links])?,
                 Some(Content::Truth(truth)) => keep.execute(params![id, TRUTH, truth, links])?,
             };
+            if is_said {
+                for thing in datum.all(v::SUBJECT) {
+                    self.may_be_threads(thing)?;
+                }
+            }
         }
         self.file
             .prepare_cached("insert into recording values (?, ?, ?, ?, ?, ?)")?
@@ -279,6 +295,64 @@ impl Sqlite {
                 let mut keep = self.file.prepare_cached("insert or ignore into handle values (?, ?)")?;
                 keep.execute(params![text, handle.0 as i64])?;
             }
+        }
+        Ok(())
+    }
+
+    /// Whether a fact about it has the field `text`, or several fields, of which one may be that.
+    fn says_something(&self, id: Id) -> Result<bool, Refusal> {
+        let facts = "select 1 from attached where target = ? and role = ? and field in (?, ?)";
+        let mut find = self.file.prepare_cached(facts)?;
+        Ok(find.exists([id.0 as i64, v::SUBJECT.0 as i64, v::TEXT.0 as i64, SEVERAL_FIELDS])?)
+    }
+
+    /// Notes the sets that something is in, now that it says something. `newest` holds no other sets, so a list of
+    /// threads does not have to walk past every set of a store. Whether one is a thread is for the question to say.
+    fn may_be_threads(&self, member: Id) -> Result<(), Refusal> {
+        let connecting = "select datum from attached where target = ? and role = ? order by datum desc";
+        let mut memberships = self.file.prepare_cached(connecting)?;
+        let memberships = memberships.query_map([member.0 as i64, v::MEMBER.0 as i64], |row| number(row, 0))?;
+        // Collected, because what follows writes to the store.
+        for membership in memberships.collect::<Result<Vec<_>, _>>()? {
+            let Some(membership) = self.find(membership)? else {
+                continue;
+            };
+            for set in membership.all(v::SET) {
+                self.may_be_thread(set)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn may_be_thread(&self, set: Id) -> Result<(), Refusal> {
+        let mut known = self.file.prepare_cached("select 1 from newest where target = ?")?;
+        if known.exists([set.0 as i64])? {
+            return Ok(());
+        }
+        let connecting = "select datum from attached where target = ? and role = ? order by datum desc";
+        let mut find = self.file.prepare_cached(connecting)?;
+        // Read one by one: a set can have millions of members, and mostly the first will do.
+        for id in find.query_map([set.0 as i64, v::SET.0 as i64], |row| number(row, 0))? {
+            let id = id?;
+            if self.find(id)?.is_some_and(|one| one.one(v::MEMBER).is_some()) {
+                let mut keep = self.file.prepare_cached("insert into newest values (?, ?)")?;
+                keep.execute([set.0 as i64, id.0 as i64])?;
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    /// Before the third form, `newest` held every set.
+    fn forget_other_sets(&self) -> Result<(), Refusal> {
+        self.file.execute("delete from newest", [])?;
+        let saying = "select distinct target from attached where role = ? and field in (?, ?)";
+        let mut find = self.file.prepare(saying)?;
+        let found = find.query_map([v::SUBJECT.0 as i64, v::TEXT.0 as i64, SEVERAL_FIELDS], |row| {
+            number(row, 0)
+        })?;
+        for id in found {
+            self.may_be_threads(id?)?;
         }
         Ok(())
     }

@@ -862,3 +862,97 @@ fn a_question_begins_after_a_datum() {
         "one was withdrawn, and one is new"
     );
 }
+
+#[test]
+fn only_a_set_with_a_message_among_its_last_hundred_is_a_thread() {
+    // browse#R642, by the parent's K30.
+    let store = &mut Memory::default();
+    let (me, _, _) = a_message(store);
+    let capture = |datums: Value| json!({ "do": "capture", "by": me, "datums": datums });
+    let place = |member: &str, at: i64| json!({ "content": at, "connects": { "member": member, "set": "#set" } });
+    let threads = |store: &mut Memory| {
+        let answer = ok(store, json!({ "do": "threads", "asked": { "instance": "chat" } }));
+        let id = |one: &Value| one["id"].clone();
+        answer["answers"][0]["threads"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(id)
+            .collect::<Vec<_>>()
+    };
+    let before = threads(store);
+    let line = ok(
+        store,
+        capture(json!([{ "key": "set" }, { "key": "c", "content": "chapter 1" }, place("#c", 1)])),
+    );
+    let line = line["keys"]["set"].clone();
+    assert_eq!(threads(store), before, "a timeline is none");
+    ok(
+        store,
+        json!({ "do": "post", "thread": line, "text": "about chapter 1", "by": me }),
+    );
+    assert_eq!(threads(store)[0], line);
+    let many = |count: i64| {
+        let mut datums = vec![];
+        for at in 0..count {
+            datums.push(json!({ "key": format!("p{at}"), "content": at }));
+            datums.push(json!({ "content": 10 + at, "connects": { "member": format!("#p{at}"), "set": line } }));
+        }
+        json!(datums)
+    };
+    ok(store, capture(many(99)));
+    assert_eq!(threads(store)[0], line, "the message is the first of the last 100");
+    ok(store, capture(many(1)));
+    let one_more =
+        json!([{ "key": "z", "content": "z" }, { "content": 1000, "connects": { "member": "#z", "set": line } }]);
+    ok(store, capture(one_more));
+    assert_eq!(threads(store), before);
+}
+
+#[test]
+fn a_post_says_who_it_waits_for() {
+    // browse#R668, by the parent's K36.
+    let store = &mut Memory::default();
+    let (me, other, thing) = a_message(store);
+    let post = |text: &str, more: Value| {
+        let mut request = json!({ "do": "post", "thread": thing, "text": text, "by": me });
+        request
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        request
+    };
+    let asks = ok(store, post("Shall we?", json!({ "awaits": [other, me] })))["message"].clone();
+    let waits = |store: &mut Memory, person: &Value| {
+        let request = json!({
+            "do": "connecting",
+            "connects": [{ "role": "value", "to": person }, { "role": "field", "to": "awaits" }],
+            "without": [
+                { "role": "answers", "step": "subject" },
+                { "role": "subject", "connects": [{ "role": "field", "to": "dealt with" }] },
+            ],
+            "asked": { "instance": "chat" },
+        });
+        ok(store, request)["answers"][0]["datums"].as_array().unwrap().clone()
+    };
+    assert_eq!(waits(store, &other)[0]["connects"]["subject"], json!([asks]));
+    let mine = waits(store, &me)[0]["id"].clone();
+    let deal = json!([{ "content": true, "connects": { "subject": mine, "field": "dealt with" } }]);
+    let dealt = ok(store, json!({ "do": "capture", "by": me, "datums": deal }))["ids"][0].clone();
+    assert_eq!(
+        (waits(store, &me).len(), waits(store, &other).len()),
+        (0, 1),
+        "it still waits for the other"
+    );
+    let back = json!([{ "connects": { "withdraws": dealt } }]);
+    ok(store, json!({ "do": "capture", "by": me, "datums": back }));
+    assert_eq!(waits(store, &me).len(), 1);
+    ok(store, post("Yes", json!({ "answers": asks })));
+    assert_eq!(
+        (waits(store, &me).len(), waits(store, &other).len()),
+        (0, 0),
+        "an answer ends it for all"
+    );
+    let nobody = post("Well?", json!({ "awaits": ["nobody"] }));
+    assert!(ask(store, nobody).is_err());
+}

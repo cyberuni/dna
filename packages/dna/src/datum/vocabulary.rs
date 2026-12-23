@@ -68,6 +68,10 @@ vocabulary! {
 
     DIRECTION = 130, "direction";
 
+    AWAITS = 140, "awaits";
+    READ_TO = 141, "read to";
+    DEALT_WITH = 142, "dealt with";
+
     CURRENT = 200, "current";
     EVERY = 201, "every";
     SUM = 202, "sum";

@@ -4,6 +4,7 @@ import { read, write } from './address.js'
 import { ask, Lost, Refused } from './ask.js'
 import * as changes from './changes.js'
 import * as datum from './datum.js'
+import * as inbox from './inbox.js'
 import { noInstance } from './instance.js'
 import { recall, remember } from './person.js'
 import * as settings from './settings.js'
@@ -11,7 +12,7 @@ import { el, forget, know, link, note, say } from './show.js'
 import * as thread from './thread.js'
 import * as threads from './threads.js'
 
-const VIEWS = { changes, threads, thread, datum }
+const VIEWS = { changes, threads, thread, datum, inbox }
 const main = document.getElementById('main')
 const at = (id) => document.getElementById(id)
 
@@ -28,8 +29,10 @@ async function show() {
 	current = undefined
 	const wrong = Object.values(address.wrong)
 	const kind = VIEWS[address.page]
-	for (const page of ['changes', 'threads']) {
-		at(`to-${page}`).href = write({ page, settings: address.settings })
+	for (const page of ['changes', 'threads', 'inbox']) {
+		const { instance } = address.settings
+		// The inbox takes no other setting.
+		at(`to-${page}`).href = write({ page, settings: page === 'inbox' ? { instance } : address.settings })
 		at(`to-${page}`).toggleAttribute(
 			'aria-current',
 			address.page === page || (page === 'threads' && address.page === 'thread'),

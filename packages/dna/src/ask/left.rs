@@ -52,7 +52,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(false)
     }
 
-    fn meets(&self, id: Id, condition: &Condition, scope: Option<Id>) -> Result<bool, Refusal> {
+    pub(super) fn meets(&self, id: Id, condition: &Condition, scope: Option<Id>) -> Result<bool, Refusal> {
         if condition.role == v::RECORDED {
             // A recording says who captured what. That holds whoever counts, and in every scope (R296).
             let Some(recording) = self.recording(id)?.filter(|recording| recording.id <= self.cut) else {

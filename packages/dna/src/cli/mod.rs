@@ -199,6 +199,9 @@ enum What {
         /// The message it answers
         #[arg(long)]
         answers: Option<String>,
+        /// Somebody it waits for, by identity. It then shows in that person's inbox
+        #[arg(long, value_name = "PERSON")]
+        awaits: Vec<String>,
         /// The story or supposition it belongs to
         #[arg(long)]
         claimed_in: Option<String>,
@@ -456,11 +459,12 @@ fn act(typed: &Typed) -> Result<(), Value> {
             by,
             direction,
             answers,
+            awaits,
             claimed_in,
             unless,
         } => json!({
             "do": "post", "thread": thread, "text": text, "by": by, "direction": direction,
-            "answers": answers, "claimed_in": claimed_in,
+            "answers": answers, "awaits": awaits, "claimed_in": claimed_in,
             "unless": unless.iter().map(|question| from_input(question)).collect::<Result<Vec<_>, _>>()?,
         }),
         What::Open { view, no_browser } => return open(&Client::of(&store)?, view.as_deref(), *no_browser),

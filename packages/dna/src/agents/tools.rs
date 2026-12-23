@@ -204,6 +204,7 @@ pub fn all() -> Vec<Value> {
                 "text": text("What the message says"),
                 "direction": { "type": "boolean", "description": "Say true when agents are to act on it" },
                 "answers": text("The identity of the message it answers"),
+                "awaits": texts("The people it waits for, by identity, such as when you ask something. It then shows in the inbox of each until it is answered"),
                 "claimed_in": text("The story or supposition it belongs to"),
                 "by": by(),
                 "from": text("Where it comes from: an identity"),

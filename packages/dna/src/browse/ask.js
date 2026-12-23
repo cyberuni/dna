@@ -12,6 +12,15 @@ export class Refused extends Error {
 /** The request may or may not have been done. */
 export class Lost extends Error {}
 
+/** What to tell a person whose words or mark may not have been kept. `where` says where to look for it. */
+export function unkept(error, where) {
+	if (error instanceof Refused) return `Not kept. ${error.message}.`
+	if (error instanceof Lost)
+		return `DNA did not answer, so it is not known whether this was kept. Look at ${where} before you do it again.`
+	console.error(error)
+	return `Something failed on this page. Look at ${where} before you do it again.`
+}
+
 function connected(is) {
 	if (connection.hidden === is) return
 	connection.textContent = is
@@ -31,7 +40,7 @@ export async function ask(request, wait = 0) {
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify(request),
 			// Something that never answers is as good as gone.
-			signal: request.do === 'post' ? undefined : AbortSignal.timeout(wait + 8000),
+			signal: ['post', 'capture', 'edit'].includes(request.do) ? undefined : AbortSignal.timeout(wait + 8000),
 		})
 		told = await answer.json()
 	} catch {

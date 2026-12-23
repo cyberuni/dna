@@ -124,8 +124,9 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
     };
     // Only the system lets go of it, when it has closed the files of the store too. The next service would share them.
     std::mem::forget(owned);
-    keep_private(&store)?;
+    // Before there is a new file, because SQLite removes a log that is beside an empty one.
     has_its_own_log(&store)?;
+    keep_private(&store)?;
     // Before the store is opened, so that a file that takes its place meanwhile is noticed.
     let file = Kept::of(&store);
     // Before the store is opened, so that an update sees every store that may get a newer form (D115).
@@ -171,12 +172,13 @@ fn serve_with(engine: Engine, file: Kept, store: &Path, idle: Duration) -> Resul
         let (erasing, copying) = (engine.erasing.clone(), engine.copying.clone());
         let door = Door::new(port, key.clone(), engine.mark.clone());
         let ending = engine.clone();
+        let file = Arc::new(file);
         let service = Service {
             engine,
             key: key.as_str().into(),
             life: life.clone(),
             port,
-            file: Arc::new(file),
+            file: file.clone(),
             visits: Arc::default(),
         };
         let app = Router::new()
@@ -186,7 +188,7 @@ fn serve_with(engine: Engine, file: Kept, store: &Path, idle: Duration) -> Resul
             .route("/open/{ticket}", get(enter))
             .fallback(get(page))
             .with_state(service);
-        door.put_up(store)?;
+        door.put_up(store, || file.is_still_there() == Some(true))?;
         let until_unused = async move {
             unused(&life, &erasing, &copying, idle).await;
             // A copy that is being made ends as one that cannot be finished, and is cleared up (R506).

@@ -876,7 +876,8 @@ fn a_service_does_not_stop_before_an_erasure_is_finished() {
     // The system takes a moment to end it. A service that starts meanwhile leaves, because the store has one.
     let lock = fs::File::open(format!("{}.lock", place.store().display())).unwrap();
     lock.lock().unwrap();
-    drop(lock);
+    // A program that another test starts at this moment has the file open too for a short time, so closing it is not enough.
+    lock.unlock().unwrap();
     let mut service = place.command(&["serve", "--idle-minutes", "0"]).spawn().unwrap();
     thread::sleep(Duration::from_secs(1));
     assert!(
@@ -892,6 +893,23 @@ fn a_service_does_not_stop_before_an_erasure_is_finished() {
         place.dna(&["get", &secret]).unwrap()["datums"][0]["erasure"],
         "finished"
     );
+}
+
+/// SQLite waits 5 seconds for a lock, and an erasure that another program holds up keeps the file locked as long. A service
+/// that opened the store meanwhile always waited, and gave up now and then.
+#[test]
+fn a_service_starts_at_once_while_another_program_holds_up_an_erasure() {
+    let place = Place::new();
+    place.me();
+    place.dna(&["service", "stop"]).unwrap();
+    let [writer, reader] = [(); 2].map(|()| rusqlite::Connection::open(place.store()).unwrap());
+    // As a service leaves it that was killed before the content was gone from the log.
+    writer.execute("insert into erasing values (1000)", []).unwrap();
+    reader.execute_batch("begin; select count(*) from datum").unwrap();
+    let since = Instant::now();
+    let started = place.dna(&["service", "start"]).expect("R504, R5");
+    assert_eq!(started["started"], true, "R504");
+    assert!(since.elapsed() < Duration::from_secs(4), "R504: {:?}", since.elapsed());
 }
 
 #[test]

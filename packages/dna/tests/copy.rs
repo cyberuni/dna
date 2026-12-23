@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 use std::{
     collections::HashSet,
     fs,
-    os::unix::fs::PermissionsExt,
+    os::unix::fs::{MetadataExt, PermissionsExt},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     thread,
@@ -623,6 +623,12 @@ impl Place {
     fn kill(&self, store: &str) {
         let process = self.door(store)["process"].to_string();
         assert!(Command::new("kill").args(["-9", &process]).status().unwrap().success());
+        // The system takes a moment to end it. A service that starts meanwhile leaves, because the store has one.
+        let lock = fs::File::open(self.at(&format!("{store}.lock"))).unwrap();
+        lock.lock().unwrap();
+        // A program that another test starts at this moment has the file open too for a short time, so closing it is not
+        // enough.
+        lock.unlock().unwrap();
     }
 
     /// Until something of the copy is written. Tells whether it was seen before the copy was finished.
@@ -985,10 +991,13 @@ fn nothing_of_an_earlier_store_gets_into_the_copy_when_its_service_ends() {
                     .dna("a.dna", &["erase", secret.as_str().unwrap(), "--by", me])
                     .unwrap();
                 place.kill("a.dna");
-                let service = place.start("a.dna", &["serve", "--idle-minutes", "0"]);
+                let mut service = place.start("a.dna", &["serve", "--idle-minutes", "0"]);
                 let until = Instant::now() + Duration::from_secs(20);
                 while !place.at("a.dna.door").exists() || place.door("a.dna")["process"] != service.id() {
-                    assert!(Instant::now() < until);
+                    if service.try_wait().unwrap().is_some() {
+                        panic!("it ended: {:?}", service.wait_with_output());
+                    }
+                    assert!(Instant::now() < until, "it has no door");
                     thread::sleep(Duration::from_millis(5));
                 }
                 (reader, service)
@@ -1049,6 +1058,159 @@ fn the_log_of_a_store_itself_is_no_leftover() {
         let changes = place.dna("a.dna", &["changes"]).unwrap().to_string();
         assert!(changes.contains("\"kept\""), "R5, R722");
     }
+}
+
+/// Two stores whose services were killed, each with confirmed captures in its log only. Gives what each holds.
+fn killed(names: [&str; 2]) -> (Place, [Value; 2]) {
+    let place = Place::new();
+    let held = names.map(|name| {
+        let me = place.dna(name, &["set-up", name, "--by", "me"]).unwrap()["by"].clone();
+        place.dna(name, &["service", "stop"]).unwrap();
+        for at in 0..30 {
+            let text = format!("{name} {at} {}", "x".repeat(3000));
+            place.dna(name, &["add", &text, "--by", me.as_str().unwrap()]).unwrap();
+        }
+        let held = place.dna(name, &["changes"]).unwrap();
+        place.kill(name);
+        held
+    });
+    (place, held)
+}
+
+fn moves(place: &Place, from: &str, to: &str) {
+    fs::rename(place.at(from), place.at(to)).unwrap();
+}
+
+/// Refused with what a person can do in either case. Nothing is changed.
+fn may_be_mixed(place: &Place) {
+    let seen = || {
+        let all = files(place.0.path())
+            .into_iter()
+            .filter(|name| !name.ends_with("-shm") && !name.ends_with(".lock"));
+        all.map(|name| (fs::read(place.at(&name)).unwrap(), name))
+            .collect::<Vec<_>>()
+    };
+    let before = seen();
+    let refused = place.dna("a.dna", &["about"]).unwrap_err();
+    assert_eq!(refused["cause"], "leftovers", "R722: {refused}");
+    let message = refused["message"].as_str().unwrap();
+    for told in [
+        "a.dna-wal may belong",
+        "do not delete it",
+        "move it away and keep it",
+        "a.dna.door",
+    ] {
+        assert!(message.contains(told), "R722: {told}: {message}");
+    }
+    assert!(seen() == before, "R722");
+}
+
+#[test]
+fn a_store_that_came_with_its_log_is_opened_with_all_of_it() {
+    let (place, [_, held]) = killed(["a.dna", "o.dna"]);
+    moves(&place, "a.dna", "old.dna");
+    moves(&place, "a.dna-wal", "old.dna-wal");
+    moves(&place, "o.dna", "a.dna");
+    moves(&place, "o.dna-wal", "a.dna-wal");
+    for _ in 0..3 {
+        assert_eq!(place.dna("a.dna", &["changes"]).unwrap(), held, "R5, R722");
+        place.kill("a.dna");
+    }
+
+    // Written over the log that was there, it cannot be told from that one, so a person has to say.
+    let (place, [_, held]) = killed(["a.dna", "o.dna"]);
+    for ending in ["", "-wal"] {
+        fs::copy(place.at(&format!("o.dna{ending}")), place.at(&format!("a.dna{ending}"))).unwrap();
+    }
+    may_be_mixed(&place);
+    fs::remove_file(place.at("a.dna.door")).unwrap();
+    assert_eq!(place.dna("a.dna", &["changes"]).unwrap(), held, "R5, R722");
+}
+
+/// A backup is the same store, so nothing in the two files tells them apart.
+#[test]
+fn a_backup_is_not_mixed_with_the_log_of_the_store_it_replaces() {
+    let ways: [fn(&Place); 2] = [
+        |place| moves(place, "backup", "a.dna"),
+        // The new file can get the number of the one that is gone.
+        |place| {
+            fs::remove_file(place.at("a.dna")).unwrap();
+            fs::copy(place.at("backup"), place.at("a.dna")).unwrap();
+            let number = fs::metadata(place.at("a.dna")).unwrap().ino();
+            tells(place, |door| {
+                // Without the moment when it was made, nothing could tell.
+                if !door["files"]["store"]["made"].is_null() {
+                    door["files"]["store"]["number"] = number.into();
+                }
+            });
+        },
+    ];
+    for put_back in ways {
+        let place = Place::new();
+        let me = place.me();
+        let held = place.dna("a.dna", &["changes"]).unwrap();
+        place.dna("a.dna", &["service", "stop"]).unwrap();
+        fs::copy(place.at("a.dna"), place.at("backup")).unwrap();
+        for at in 0..90 {
+            let text = format!("{at} {}", "x".repeat(3000));
+            place.dna("a.dna", &["add", &text, "--by", &me]).unwrap();
+        }
+        place.kill("a.dna");
+        put_back(&place);
+        may_be_mixed(&place);
+        moves(&place, "a.dna-wal", "kept-wal");
+        assert_eq!(place.dna("a.dna", &["changes"]).unwrap(), held, "R722");
+        assert_eq!(place.dna("a.dna", &["check"]).unwrap()["whole"], true, "R722");
+    }
+}
+
+/// SQLite removes a log that is beside an empty file.
+#[test]
+fn the_log_of_a_store_that_was_moved_away_is_kept_for_it() {
+    let (place, [held, _]) = killed(["a.dna", "o.dna"]);
+    moves(&place, "a.dna", "away");
+    may_be_mixed(&place);
+    assert!(!place.at("a.dna").exists());
+    moves(&place, "away", "a.dna");
+    assert_eq!(place.dna("a.dna", &["changes"]).unwrap(), held, "R5");
+}
+
+/// Changes what the door tells, as another DNA or another drive would have.
+fn tells(place: &Place, change: impl FnOnce(&mut Value)) {
+    let mut door = place.door("a.dna");
+    change(&mut door);
+    fs::write(place.at("a.dna.door"), door.to_string()).unwrap();
+}
+
+#[test]
+fn a_killed_service_never_keeps_the_next_one_from_its_store() {
+    let (place, [held, _]) = killed(["a.dna", "o.dna"]);
+    let changes: [fn(&mut Value); 5] = [
+        |_| (),
+        // From a DNA that did not write all of it.
+        |door| drop(door.as_object_mut().unwrap().remove("files")),
+        |door| {
+            door.as_object_mut().unwrap().remove("files");
+            door.as_object_mut().unwrap().remove("mark");
+        },
+        // The drive gives its files other numbers each time, and one of them fits by chance.
+        |door| {
+            for file in ["store", "door"] {
+                door["files"][file]["number"] = 1.into();
+            }
+        },
+        |door| door["files"]["store"]["made"] = Value::Null,
+    ];
+    for (at, change) in changes.into_iter().enumerate() {
+        tells(&place, change);
+        assert!(fs::metadata(place.at("a.dna-wal")).unwrap().len() > 0);
+        assert_eq!(place.dna("a.dna", &["changes"]).unwrap(), held, "R5: {at}");
+        place.kill("a.dna");
+    }
+    // Where nothing but the marks can tell, a doubt is told.
+    tells(&place, |door| drop(door.as_object_mut().unwrap().remove("files")));
+    moves(&place, "o.dna", "a.dna");
+    may_be_mixed(&place);
 }
 
 #[test]

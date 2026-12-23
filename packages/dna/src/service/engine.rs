@@ -98,7 +98,10 @@ fn not_opened(store: &Path, refusal: OpenRefusal) -> Failure {
             let files = files.join(" and ");
             Failure::new(
                 "leftovers",
-                format!("an earlier store left {files} beside the copy that is at {store} now. Move that away first"),
+                format!(
+                    "an earlier store left {files} beside the copy that is at {store} now. Move that away first, and keep it \
+                     with that store, because it can hold captures that are nowhere else"
+                ),
             )
         }
         OpenRefusal::Damaged(why) => Failure::new("damaged", format!("the store at {store} is damaged: {why}")),
@@ -106,17 +109,34 @@ fn not_opened(store: &Path, refusal: OpenRefusal) -> Failure {
     }
 }
 
-/// Refuses a store beside which the log of an earlier one is left. SQLite would take it for that of the store. The service
-/// of the earlier one could not empty it, such as when it was killed after a copy took the place, and its door is left.
+/// Refuses a store beside which a log is left that may be that of an earlier one, and not its own. SQLite would mix the two.
+/// A service that was killed, or could not empty its log, leaves its door, which tells whose log it was.
 pub fn has_its_own_log(store: &Path) -> Result<(), Failure> {
-    let left = Door::find(store).zip(mark_in(store));
-    // A door from before the marks tells none.
-    if !left.is_some_and(|(door, mark)| !door.mark.is_empty() && door.mark != mark) {
+    let Some(door) = Door::find(store) else {
+        return Ok(());
+    };
+    let (mark, still) = (mark_in(store), door.still_there(store));
+    // The file of a new store has no mark yet, and a door from before the marks tells none.
+    let has_other_mark = !door.mark.is_empty() && mark.as_ref().is_some_and(|mark| *mark != door.mark);
+    if !has_other_mark && still.as_ref().is_none_or(|still| still.store) {
         return Ok(());
     }
-    let logs = logs(store);
-    if !logs.is_empty() {
-        return Err(not_opened(store, OpenRefusal::Leftovers(logs)));
+    let mut left = logs(store);
+    // Another log than the one of that service came here with the store.
+    if still.is_some_and(|still| !still.log) {
+        left.retain(|log| !log.to_string_lossy().ends_with("-wal"));
+    }
+    // Every log beside a copy that was never opened is refused later.
+    if !left.is_empty() && mark.as_deref() != Some("") {
+        let left: Vec<_> = left.iter().map(|file| file.display().to_string()).collect();
+        let (left, store) = (left.join(" and "), store.display());
+        let message = format!(
+            "{left} may belong to an earlier store that was at {store}, and would then be mixed into the one that is there \
+             now. It can hold captures that are nowhere else, so do not delete it. If it is from the earlier store, move \
+             it away and keep it with that store. If it came here together with the store that is there now, leave it, \
+             and remove {store}.door"
+        );
+        return Err(Failure::new("leftovers", message));
     }
     // What is written from here on belongs to this store.
     Door::take_down(store);
@@ -130,6 +150,9 @@ impl Engine {
         let (count, written) = watch::channel(0);
         let open = || Sqlite::open(store).map_err(|refusal| not_opened(store, refusal));
         let mut writer = open()?;
+        // Before anything is written. An erasure that another program holds up keeps the file locked for seconds, and a
+        // reader that opens it meanwhile would give up.
+        let readers = (0..READERS).map(|_| open()).collect::<Result<Vec<_>, _>>()?;
         let is_raised = writer.is_raised;
         let marks = writer.marks().map_err(|refusal| not_opened(store, refusal.into()))?;
         let mark = marks.last().map(|(_, mark)| mark.clone()).unwrap_or_default();
@@ -147,8 +170,8 @@ impl Engine {
         let place = store.to_owned();
         thread::spawn(move || read_ahead(&place));
         let to_read = Arc::new(Mutex::new(to_read));
-        for _ in 0..READERS {
-            let (reader, to_read) = (open()?, to_read.clone());
+        for reader in readers {
+            let to_read = to_read.clone();
             thread::spawn(move || read(&reader, &to_read));
         }
         Ok(Engine {

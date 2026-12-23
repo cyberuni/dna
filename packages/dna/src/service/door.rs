@@ -4,12 +4,59 @@ use super::{location::refused, Program};
 use crate::api::Failure;
 use serde::{Deserialize, Serialize};
 use std::{
-    fs::{self, File, OpenOptions, TryLockError},
+    fs::{self, File, Metadata, OpenOptions, TryLockError},
     io::Write,
     net::{Ipv4Addr, TcpStream},
     path::{Path, PathBuf},
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
+
+/// What tells a file from every other one on its drive. The number of a file that is gone can be given again, so the
+/// moment when it was made counts too, where the system knows it. The number of the drive does not count, because it can
+/// change when the machine starts again.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct Which {
+    number: u64,
+    made: Option<u64>,
+}
+
+impl Which {
+    #[cfg(unix)]
+    fn of(file: &Metadata) -> Option<Which> {
+        let made = file.created().ok();
+        let made = made.and_then(|made| made.duration_since(SystemTime::UNIX_EPOCH).ok());
+        Some(Which {
+            number: std::os::unix::fs::MetadataExt::ino(file),
+            made: made.and_then(|made| u64::try_from(made.as_nanos()).ok()),
+        })
+    }
+
+    #[cfg(not(unix))]
+    fn of(_: &Metadata) -> Option<Which> {
+        None
+    }
+
+    fn is_at(&self, place: &Path) -> bool {
+        let there = fs::metadata(place).ok().and_then(|file| Which::of(&file));
+        there.is_some_and(|there| {
+            self.number == there.number && (self.made.is_none() || there.made.is_none() || self.made == there.made)
+        })
+    }
+}
+
+/// The files of a service. SQLite keeps one log for as long as a service has the store open.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct Files {
+    store: Which,
+    log: Which,
+    door: Which,
+}
+
+/// Which files of a service that is gone are still at their places.
+pub struct Still {
+    pub store: bool,
+    pub log: bool,
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Door {
@@ -20,6 +67,9 @@ pub struct Door {
     /// The mark of the store that is served. A door that was left tells whose log is beside it.
     #[serde(default)]
     pub mark: String,
+    /// `None` where the system does not tell files apart, and from a DNA that did not write it.
+    #[serde(default)]
+    files: Option<Files>,
     /// What the DNA that serves tells of itself.
     #[serde(flatten)]
     pub program: Program,
@@ -46,6 +96,7 @@ impl Door {
             key,
             process: std::process::id(),
             mark,
+            files: None,
             program: Program::this(),
         }
     }
@@ -66,12 +117,33 @@ impl Door {
         TcpStream::connect_timeout(&place, left.max(Duration::from_millis(1)))
     }
 
-    /// Puts the door up in one move, so nobody reads half of it.
-    pub fn put_up(&self, store: &Path) -> Result<(), Failure> {
+    /// `None` when it cannot be known. The door itself is looked at too: when it is another file than it was, a whole folder
+    /// was put back from a backup, or the drive gives its files new numbers each time.
+    pub fn still_there(&self, store: &Path) -> Option<Still> {
+        let files = self.files.as_ref()?;
+        files.door.is_at(&beside(store, ".door")).then(|| Still {
+            store: files.store.is_at(store),
+            log: files.log.is_at(&beside(store, "-wal")),
+        })
+    }
+
+    /// Puts the door up in one move, so nobody reads half of it. `is_open` tells whether the store that is open is the one
+    /// at its place.
+    pub fn put_up(mut self, store: &Path, is_open: impl Fn() -> bool) -> Result<(), Failure> {
         let (new, place) = (beside(store, ".door.new"), beside(store, ".door"));
-        let write = || {
+        let mut write = || {
             let _ = fs::remove_file(&new);
-            private().open(&new)?.write_all(&serde_json::to_vec(self)?)?;
+            let mut door = private().open(&new)?;
+            let which = |file: std::io::Result<Metadata>| Which::of(&file.ok()?);
+            let files = || {
+                Some(Files {
+                    store: which(fs::metadata(store))?,
+                    log: which(fs::metadata(beside(store, "-wal")))?,
+                    door: which(door.metadata())?,
+                })
+            };
+            self.files = files().filter(|_| is_open());
+            door.write_all(&serde_json::to_vec(&self)?)?;
             fs::rename(&new, &place)
         };
         write().map_err(|error: std::io::Error| refused(&place, &error.to_string()))

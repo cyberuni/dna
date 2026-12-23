@@ -72,9 +72,11 @@ After a crash the note is still there. The number of names the file has tells wh
 is withdrawn, before the next request is answered. A drive without hard links is refused.
 
 A copy with a blank store ID was never opened, so a log beside it belongs to some earlier store, and DNA refuses to open it. A copy that was opened has
-a store ID of its own. A service writes the ID of its store into its door, and takes the door down only when its log is empty. So when a door was left with
-another ID than that of the file, the log beside them is that of an earlier store, and DNA refuses this too. Without a door, such as when a person
-removed it, DNA cannot tell, and SQLite would mix the two.
+a store ID of its own. A service writes the ID of its store into its door, and takes the door down only when its log is empty. The door also tells the store file and the log
+themselves, by the number that the drive gave each and the moment when it was made, because an older backup has the same ID. So when a door was left, the
+log of that service is still there, and another store is, DNA refuses this too. A log that came with its store is another file, and is opened. Where the
+files cannot be told apart, as on Windows or in a folder that was put back from a backup, only the ID counts. DNA cannot tell without a door, such as when
+a person removed it, nor when an older backup was written into the store file itself, as `cp` does. SQLite would then mix the two.
 
 The service compares the file at its place with the one it opened, before each request and after each change. When another one is there, it leaves, so
 that the next service opens the new file. Every service empties its log into the file it has open as the last thing it does, whatever ends it and

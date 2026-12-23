@@ -556,6 +556,15 @@ fn a_check_finds_a_part_of_the_file_that_was_overwritten() {
     assert!(named > refused, "{named} named, {refused} refused");
 }
 
+/// The program, with a home of its own, so that it finds and changes nothing of the person who runs the tests.
+fn program() -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
+    command
+        .env("HOME", concat!(env!("CARGO_TARGET_TMPDIR"), "/home"))
+        .env_remove("XDG_DATA_HOME");
+    command
+}
+
 struct Place(tempfile::TempDir);
 
 impl Place {
@@ -568,7 +577,7 @@ impl Place {
     }
 
     fn start(&self, store: &str, typed: &[&str]) -> Child {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
+        let mut command = program();
         command
             .current_dir(self.0.path())
             .env_remove("DNA_INSTANCE")
@@ -597,7 +606,7 @@ impl Place {
             .collect();
         let request = json!({ "do": "capture", "by": me, "datums": datums }).to_string();
         fs::write(self.at("request"), request).unwrap();
-        let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
+        let mut command = program();
         command.arg("--store").arg(self.at("a.dna")).args(["do", "-"]);
         command
             .stdin(fs::File::open(self.at("request")).unwrap())
@@ -901,7 +910,7 @@ fn agents_and_the_dashboard_make_no_copy() {
     use std::io::{BufRead, BufReader, Read, Write};
     let place = Place::new();
     let me = place.me();
-    let mut agent = Command::new(env!("CARGO_BIN_EXE_dna"));
+    let mut agent = program();
     agent.arg("--store").arg(place.at("a.dna")).args(["mcp", "--by", &me]);
     let mut agent = agent.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
     let mut heard = BufReader::new(agent.stdout.take().unwrap());
@@ -962,4 +971,118 @@ fn agents_and_the_dashboard_make_no_copy() {
     let body = json!({ "do": "copy", "place": to, "by": me }).to_string();
     assert!(send(head, &body).starts_with("HTTP/1.1 403"), "D72");
     assert!(!place.at("b.dna").exists(), "R551");
+}
+
+/// Tells whether a copy was finished, and checks that it was either finished or named as ended.
+fn is_finished(place: &Place, name: &str, asked: Child) -> bool {
+    match told(asked) {
+        Ok(_) => true,
+        Err(refused) => {
+            assert_eq!(refused["cause"], "copy-not-finished", "R553, R711");
+            assert!(!place.at(name).exists(), "R711");
+            false
+        }
+    }
+}
+
+#[test]
+fn a_stop_waits_for_a_copy_and_the_service_goes_on_meanwhile() {
+    use std::io::{BufRead, BufReader, Read};
+    let place = Place::new();
+    let me = place.me();
+    place.fill(&me);
+    let mut waited = 0;
+    for at in 0..8 {
+        // One of them is from before the numbers, and does not tell that it makes a copy.
+        if at % 4 == 3 {
+            let mut door = place.door("a.dna");
+            door["speaks"] = 0.into();
+            fs::write(place.at("a.dna.door"), door.to_string()).unwrap();
+        }
+        let (name, second) = (format!("b{at}.dna"), format!("c{at}.dna"));
+        let asked = place.start("a.dna", &["copy", &name, "--by", &me]);
+        if !place.is_being_written(&name) {
+            told(asked).unwrap();
+            continue;
+        }
+        let before = place.door("a.dna")["process"].clone();
+        let what = if at % 2 == 0 { "stop" } else { "restart" };
+        let mut stop = place.start("a.dna", &["service", what]);
+        let mut said = BufReader::new(stop.stderr.take().unwrap());
+        let mut line = String::new();
+        said.read_line(&mut line).unwrap();
+        if line.is_empty() {
+            // The copy ended before the service was asked.
+            assert!(stop.wait().unwrap().success());
+            assert!(is_finished(&place, &name, asked), "R569");
+            continue;
+        }
+        assert!(line.contains(place.at("a.dna").to_str().unwrap()), "R569: {line}");
+        assert!(place.dna("a.dna", &["about"]).is_ok(), "R569: it goes on answering");
+        if at % 4 == 2 {
+            // The person ends the command.
+            stop.kill().unwrap();
+            stop.wait().unwrap();
+            assert!(is_finished(&place, &name, asked), "R569");
+            assert!(place.dna("a.dna", &["about"]).is_ok());
+            assert_eq!(
+                place.door("a.dna")["process"],
+                before,
+                "R569: neither stopped nor restarted"
+            );
+        } else {
+            let meanwhile = place.start("a.dna", &["copy", &second, "--by", &me]);
+            let mut told = String::new();
+            stop.stdout.take().unwrap().read_to_string(&mut told).unwrap();
+            said.read_to_string(&mut line).unwrap();
+            assert!(stop.wait().unwrap().success(), "R569: {line}");
+            let told: Value = serde_json::from_str(&told).unwrap();
+            assert_eq!(
+                (&told["stopped"], &told["copies_ended"]),
+                (&json!(true), &json!([])),
+                "R569"
+            );
+            assert!(is_finished(&place, &name, asked), "R553, R569");
+            // One from before the numbers cannot be kept from beginning another one in the last moment.
+            assert!(
+                is_finished(&place, &second, meanwhile) || at % 4 == 3,
+                "R569: begun meanwhile"
+            );
+        }
+        waited += 1;
+        // A stopped one starts again here.
+        place.dna("a.dna", &["about"]).unwrap();
+    }
+    assert!(waited > 3, "R569: too few copies were waited for, {waited}");
+}
+
+#[test]
+fn a_stop_without_waiting_names_the_copies_it_ended() {
+    let place = Place::new();
+    let me = place.me();
+    place.fill(&me);
+    let mut ended = 0;
+    for at in 0..6 {
+        let name = format!("b{at}.dna");
+        let asked = place.start("a.dna", &["copy", &name, "--by", &me]);
+        place.is_being_written(&name);
+        // One of them is from before the numbers.
+        if at % 3 == 2 {
+            let mut door = place.door("a.dna");
+            door["speaks"] = 0.into();
+            fs::write(place.at("a.dna.door"), door.to_string()).unwrap();
+        }
+        let what = if at % 2 == 0 { "stop" } else { "restart" };
+        let told = place.dna("a.dna", &["service", what, "--now"]).expect("R566");
+        assert_eq!(told["stopped"], true, "R566");
+        let expected = if is_finished(&place, &name, asked) {
+            json!([])
+        } else {
+            ended += 1;
+            json!([fs::canonicalize(place.0.path()).unwrap().join(&name)])
+        };
+        assert_eq!(told["copies_ended"], expected, "R553, R566: {at}");
+        place.dna("a.dna", &["about"]).unwrap();
+    }
+    assert!(ended > 2, "R566: too few copies were ended, {ended}");
 }

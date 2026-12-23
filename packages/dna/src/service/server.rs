@@ -3,10 +3,10 @@
 use super::{
     door::{keep_private, make_private, own, same, Door},
     engine::{Copying, Engine},
-    location,
+    listed, location,
     location::Kept,
     visits::Visits,
-    LARGEST, LONGEST_WAIT,
+    LARGEST, LONGEST_WAIT, LOOK_AGAIN,
 };
 use crate::{
     api::{Failure, Request},
@@ -26,7 +26,7 @@ use std::{
     net::Ipv4Addr,
     path::Path,
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
         Arc, Mutex, MutexGuard, PoisonError,
     },
     time::{Duration, Instant},
@@ -35,7 +35,6 @@ use tokio::sync::watch;
 
 /// How long a service that stops still tells latecomers so. They then start the next one.
 const GRACE: Duration = Duration::from_millis(300);
-const LOOK_AGAIN: Duration = Duration::from_millis(20);
 
 #[derive(Clone)]
 struct Service {
@@ -76,6 +75,15 @@ impl Life {
         Some(Taken(self.clone()))
     }
 
+    /// Counts something that a service must not leave behind, unless it is stopping.
+    fn stay_for(&self, count: &AtomicUsize) -> bool {
+        let _used = self.now();
+        !*self.leaving.borrow() && {
+            count.fetch_add(1, Ordering::SeqCst);
+            true
+        }
+    }
+
     /// Stops taking requests, when `may` says so of the use at this moment.
     fn leave(&self, may: impl FnOnce(&Use) -> bool) -> bool {
         let used = self.now();
@@ -99,6 +107,13 @@ struct Waiting {
     /// How long to wait for the next change when there is none yet, in milliseconds.
     #[serde(default)]
     wait: u64,
+}
+
+#[derive(Deserialize)]
+struct Leaving {
+    /// Stay as long as a copy is being made. Without it, that copy ends as one that cannot be finished.
+    #[serde(default)]
+    after_copies: bool,
 }
 
 /// Serves a store until nobody has used it for `idle`. Returns at once when another process already does.
@@ -146,6 +161,7 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
             .route("/open/{ticket}", get(enter))
             .fallback(get(page))
             .with_state(service);
+        listed::add(&store);
         Door::new(port, key).put_up(&store)?;
         let place = store.clone();
         let until_unused = async move {
@@ -156,6 +172,7 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
                 tokio::time::sleep(LOOK_AGAIN).await;
             }
             Door::take_down(&place);
+            listed::remove(&place);
             tokio::time::sleep(GRACE).await;
         };
         axum::serve(listener, app)
@@ -176,8 +193,8 @@ async fn unused(life: &Life, erasing: &AtomicBool, copying: &Copying, idle: Dura
         {
             return;
         }
-        let is_busy = erasing.load(Ordering::SeqCst) || copying.now.load(Ordering::SeqCst) > 0;
-        life.leave(|used| used.taken == 0 && used.last.elapsed() >= idle && !is_busy);
+        let is_busy = || erasing.load(Ordering::SeqCst) || copying.now.load(Ordering::SeqCst) > 0;
+        life.leave(|used| used.taken == 0 && used.last.elapsed() >= idle && !is_busy());
     }
 }
 
@@ -238,10 +255,12 @@ async fn open(State(service): State<Service>, headers: HeaderMap) -> Response {
     if let Err(refusal) = service.admits(&headers) {
         return refusal;
     }
+    // Someone is about to come, so the service does not stop now.
+    let Some(_taken) = service.life.take() else {
+        return leaving();
+    };
     match service.visits.ticket() {
         Ok(ticket) => {
-            // Someone is about to come, so the service does not stop now.
-            drop(service.life.take());
             Json(json!({ "address": format!("http://127.0.0.1:{}/open/{ticket}", service.port) })).into_response()
         }
         Err(error) => refuse(
@@ -301,13 +320,30 @@ fn guard(response: &mut Response) {
     }
 }
 
-/// A newer DNA asks this one to make room (R506).
-async fn leave(State(service): State<Service>, headers: HeaderMap) -> Response {
+/// The current program is to take the place of this one, or a person or an update stops it (R553). It is told once
+/// everything that was taken is answered.
+async fn leave(State(service): State<Service>, Query(asked): Query<Leaving>, headers: HeaderMap) -> Response {
     if let Err(refusal) = service.admits(&headers) {
         return refusal;
     }
-    service.life.leave(|_| true);
-    Json(json!({})).into_response()
+    let copying = &service.engine.copying;
+    let is_copying = || copying.now.load(Ordering::SeqCst) > 0;
+    if !service.life.leave(|_| !(asked.after_copies && is_copying())) {
+        let failure = Failure::new("copying", "this service is making a copy");
+        return refuse(StatusCode::CONFLICT, &failure);
+    }
+    while service.life.now().taken > 0 || is_copying() {
+        tokio::time::sleep(LOOK_AGAIN).await;
+    }
+    let erasing = service.engine.is_erasing().await;
+    let ended = copying.ended.lock().unwrap_or_else(PoisonError::into_inner);
+    let ended: Vec<_> = ended.iter().map(|place| place.to_string_lossy()).collect();
+    Json(json!({ "erasing": erasing, "copies_ended": ended })).into_response()
+}
+
+fn leaving() -> Response {
+    let failure = Failure::new("leaving", "this service is stopping, and the next one answers");
+    refuse(StatusCode::SERVICE_UNAVAILABLE, &failure)
 }
 
 // Everything before the body is read happens before the client sends it, so a request refused here did nothing.
@@ -330,10 +366,6 @@ async fn answer(
     if length.is_some_and(|length| length > LARGEST) {
         return refuse(StatusCode::PAYLOAD_TOO_LARGE, &Failure::too_large(LARGEST));
     }
-    let leaving = || {
-        let failure = Failure::new("leaving", "this service is stopping, and the next one answers");
-        refuse(StatusCode::SERVICE_UNAVAILABLE, &failure)
-    };
     let Some(_taken) = service.life.take() else {
         return leaving();
     };
@@ -365,6 +397,9 @@ async fn answer(
             "a copy is made from the command line, not from the dashboard",
         );
         return refuse(StatusCode::FORBIDDEN, &failure);
+    }
+    if matches!(request, Request::Copy(_)) && !service.life.stay_for(&service.engine.copying.now) {
+        return leaving();
     }
     let changes = request.changes_the_store();
     let told = until_changed(&service, request, Duration::from_millis(waiting.wait).min(LONGEST_WAIT)).await;
@@ -410,6 +445,26 @@ fn refuse(status: StatusCode, failure: &Failure) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_service_that_makes_a_copy_does_not_stop_for_lack_of_use() {
+        let life = Life {
+            use_of: Mutex::new(Use {
+                last: Instant::now(),
+                taken: 0,
+            }),
+            leaving: watch::channel(false).0,
+        };
+        let (erasing, copying) = (AtomicBool::new(false), Copying::default());
+        assert!(life.stay_for(&copying.now));
+        let stops = || unused(&life, &erasing, &copying, Duration::ZERO);
+        let waited = tokio::time::timeout(Duration::from_millis(500), stops()).await;
+        assert!(waited.is_err(), "R570: it goes on");
+        copying.now.store(0, Ordering::SeqCst);
+        let waited = tokio::time::timeout(Duration::from_secs(5), stops()).await;
+        assert!(waited.is_ok(), "R570: it stops once the copy ended");
+        assert!(!life.stay_for(&copying.now), "R553: no copy is begun any more");
+    }
 
     /// The clock stands still while anything runs, and jumps to the next moment that something waits for.
     #[tokio::test(start_paused = true)]

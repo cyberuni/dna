@@ -318,7 +318,10 @@ export interface Answers {
 
 export type Action = keyof Requests
 
-/** Why DNA refused, or could not be asked. `no-dna` means that the program is not on this machine. */
+/**
+ * Why DNA refused, or could not be asked. `no-dna` means that the program is not on this machine, `dna-too-old` that it
+ * has to be updated, and `program-too-old` that this client has to be.
+ */
 export type Cause =
 	| 'about-the-past'
 	| 'after-and-last'
@@ -330,6 +333,7 @@ export type Cause =
 	| 'copy-not-finished'
 	| 'corrects-its-own-capture'
 	| 'damaged'
+	| 'dna-too-old'
 	| 'dropped'
 	| 'full'
 	| 'key-used-twice'
@@ -365,6 +369,7 @@ export type Cause =
 	| 'nothing-may-drop'
 	| 'only-dna-writes'
 	| 'place-taken'
+	| 'program-too-old'
 	| 'result-not-known'
 	| 'store-gone'
 	| 'too-large'

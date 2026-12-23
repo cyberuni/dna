@@ -1,11 +1,12 @@
 //! Asks the service of a store, and starts it when it is not running.
 
-use super::{location, Door, LARGEST};
-use crate::api::Failure;
+use super::{location, place, refused, Door, Program, LARGEST};
+use crate::api::{Failure, Request};
+use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
     io::{BufRead, BufReader, ErrorKind, Read, Write},
-    net::{Ipv4Addr, TcpStream},
+    net::TcpStream,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     time::{Duration, Instant},
@@ -17,21 +18,19 @@ const PATIENCE: Duration = Duration::from_secs(15);
 
 #[derive(Clone)]
 pub struct Client {
-    store: PathBuf,
+    pub(super) store: PathBuf,
+    /// The program that asks.
+    program: Program,
 }
 
 /// A refusal as the service told it: its cause and a message.
 pub type Refused = Value;
 
-fn refused(cause: &str, message: impl Into<String>) -> Refused {
-    json!({ "cause": cause, "message": message.into() })
-}
-
-fn as_refused(failure: &Failure) -> Refused {
+pub(super) fn as_refused(failure: &Failure) -> Refused {
     serde_json::to_value(failure).unwrap_or_default()
 }
 
-enum Heard {
+pub(super) enum Heard {
     Answer(u16, Value),
     /// The service did not take the request, so nothing was done, and it can be sent again.
     NotTaken,
@@ -40,7 +39,13 @@ enum Heard {
 impl Client {
     pub fn of(store: &Path) -> Result<Client, Refused> {
         let store = location::checked(store).map_err(|failure| as_refused(&failure))?;
-        Ok(Client { store })
+        let program = Program::this();
+        Ok(Client { store, program })
+    }
+
+    /// Asks for another program, such as the client for TypeScript.
+    pub fn on_behalf_of(self, program: Program) -> Client {
+        Client { program, ..self }
     }
 
     /// Sends one request. With `wait`, a request for changes waits that long for the next one.
@@ -69,13 +74,18 @@ impl Client {
         let mut left = None;
         while Instant::now() < until {
             let (door, line) = self.connect(left.as_ref(), until)?;
-            let is_older = door.is_older();
-            let path = if is_older { "/leave" } else { path };
-            let body = if is_older { "{}" } else { &body };
-            match send(&door, line, path, body, until)? {
-                Heard::Answer(200, told) if !is_older => return Ok(told),
+            if self.program.is_too_old_for(&door.program) {
+                return Err(self.program_too_old());
+            }
+            if self.program.finds_too_old(&door.program) {
+                left = self.replace(&door, line, until)?.then_some(door);
+                continue;
+            }
+            match send(&door, line, path, &body, until, None)? {
+                Heard::Answer(200, told) => return Ok(told),
                 // The service of this store is gone or going, or another store got its port. It did nothing.
-                Heard::Answer(200 | 401 | 503, _) => left = Some(door),
+                Heard::Answer(401 | 503, _) => left = Some(door),
+                Heard::Answer(400, refusal) => return Err(lacking(request, &door, refusal, until)),
                 Heard::Answer(_, refusal) => return Err(refusal),
                 Heard::NotTaken => std::thread::sleep(Duration::from_millis(20)),
             }
@@ -83,11 +93,58 @@ impl Client {
         Err(refused("not-reached", "the service does not take requests"))
     }
 
+    /// Has a service that is too old make room for one of the current program. Tells whether it is gone or going.
+    fn replace(&self, door: &Door, line: TcpStream, until: Instant) -> Result<bool, Refused> {
+        let current = self.successor(Some(door), until)?;
+        if self.program.finds_too_old(&current) {
+            let (serves, version) = (&door.program.version, &current.version);
+            let message = format!(
+                "DNA is too old for the program that asks. DNA {serves} serves the store, and DNA {version} is the one \
+                 on this machine. Update DNA"
+            );
+            return Err(refused("dna-too-old", message));
+        }
+        if self.program.is_too_old_for(&current) {
+            return Err(self.program_too_old());
+        }
+        match send(door, line, "/leave", "{}", until, Some(until)) {
+            Ok(Heard::Answer(200 | 401 | 503, _)) => Ok(true),
+            Ok(Heard::Answer(_, refusal)) => Err(refusal),
+            Ok(Heard::NotTaken) => {
+                std::thread::sleep(Duration::from_millis(20));
+                Ok(false)
+            }
+            // It stopped before it answered.
+            Err(refusal) if refusal["cause"] == "result-not-known" => Ok(true),
+            Err(refusal) => Err(refusal),
+        }
+    }
+
+    /// The current program, when it can serve the store in place of the service behind this door.
+    pub(super) fn successor(&self, door: Option<&Door>, until: Instant) -> Result<Program, Refused> {
+        let current = Program::current(until)?;
+        // One from before the numbers does not tell which forms it reads.
+        if door.is_some_and(|door| current.speaks != 0 && door.program.form > current.form) {
+            let (store, version) = (self.store.display(), &current.version);
+            let message = format!("a newer DNA wrote the store at {store}, and DNA {version} cannot read it");
+            return Err(refused("newer-store", message));
+        }
+        Ok(current)
+    }
+
+    fn program_too_old(&self) -> Refused {
+        let message = format!(
+            "the program that asks is too old for the service of the store at {}. Start the program again, or update it",
+            self.store.display()
+        );
+        refused("program-too-old", message)
+    }
+
     /// The door of a service that answers, started now if there was none. `left` leads to one that is gone.
-    fn connect(&self, left: Option<&Door>, until: Instant) -> Result<(Door, TcpStream), Refused> {
+    pub(super) fn connect(&self, left: Option<&Door>, until: Instant) -> Result<(Door, TcpStream), Refused> {
         let reach = || {
             let door = Door::find(&self.store).filter(|door| Some(door) != left)?;
-            let line = TcpStream::connect((Ipv4Addr::LOCALHOST, door.port)).ok()?;
+            let line = door.line(until).ok()?;
             Some((door, line))
         };
         let mut service: Option<Child> = None;
@@ -120,7 +177,7 @@ impl Client {
 
     fn start(&self) -> Result<Child, Refused> {
         let trouble = |error: std::io::Error| refused("trouble", format!("the service cannot be started: {error}"));
-        let mut service = Command::new(std::env::current_exe().map_err(trouble)?);
+        let mut service = Command::new(place()?);
         service.arg("--store").arg(&self.store).arg("serve");
         service
             .stdin(Stdio::null())
@@ -138,6 +195,19 @@ impl Client {
     }
 }
 
+/// A refusal that names a part which the service did not understand. When this program does, the service lacks it.
+fn lacking(request: &Value, door: &Door, refusal: Refused, until: Instant) -> Refused {
+    if Request::deserialize(request).is_err() {
+        return refusal;
+    }
+    let (version, why) = (&door.program.version, refusal["message"].as_str().unwrap_or_default());
+    let mut message = format!("the service of this store, DNA {version}, does not have this: {why}");
+    if Program::current(until).is_ok_and(|current| current.is_newer_than(&door.program)) {
+        message += ". A restart of the service may bring it: `dna service restart`";
+    }
+    refused("not-understood", message)
+}
+
 /// What a service said before it ended. One that was killed said nothing, and another can be started.
 fn why_it_failed(service: Option<Child>) -> Option<Refused> {
     let mut said = String::new();
@@ -149,7 +219,15 @@ fn why_it_failed(service: Option<Child>) -> Option<Refused> {
 }
 
 /// Sends the head, and the body only once the service says that it takes the request. Until then, nothing was done.
-fn send(door: &Door, mut line: TcpStream, path: &str, body: &str, until: Instant) -> Result<Heard, Refused> {
+/// With `answered`, the answer has to come by then too.
+pub(super) fn send(
+    door: &Door,
+    mut line: TcpStream,
+    path: &str,
+    body: &str,
+    until: Instant,
+    answered: Option<Instant>,
+) -> Result<Heard, Refused> {
     let head = format!(
         "POST {path} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\n\
          Content-Type: application/json\r\nContent-Length: {}\r\nExpect: 100-continue\r\nConnection: close\r\n\r\n",
@@ -157,15 +235,17 @@ fn send(door: &Door, mut line: TcpStream, path: &str, body: &str, until: Instant
         door.key,
         body.len()
     );
-    let patience = until
-        .saturating_duration_since(Instant::now())
-        .max(Duration::from_millis(1));
+    let left = |until: Instant| {
+        until
+            .saturating_duration_since(Instant::now())
+            .max(Duration::from_millis(1))
+    };
     let Ok(back) = line.try_clone() else {
         return Ok(Heard::NotTaken);
     };
     let mut back = BufReader::new(back);
     let ready = line
-        .set_read_timeout(Some(patience))
+        .set_read_timeout(Some(left(until)))
         .and_then(|()| line.write_all(head.as_bytes()));
     if ready.is_err() {
         return Ok(Heard::NotTaken);
@@ -181,7 +261,7 @@ fn send(door: &Door, mut line: TcpStream, path: &str, body: &str, until: Instant
     let lost = || refused("result-not-known", "DNA stopped before it answered");
     let (status, length) = if first.0 == 100 {
         let sent = line
-            .set_read_timeout(None)
+            .set_read_timeout(answered.map(left))
             .and_then(|()| line.write_all(body.as_bytes()));
         sent.and_then(|()| head_of(&mut back))
             .map_err(|_| lost())?

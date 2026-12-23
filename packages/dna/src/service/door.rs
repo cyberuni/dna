@@ -1,12 +1,14 @@
 //! How a process finds the service of a store: a file beside it that only the same user can read.
 
-use super::location::refused;
+use super::{location::refused, Program};
 use crate::api::Failure;
 use serde::{Deserialize, Serialize};
 use std::{
     fs::{self, File, OpenOptions, TryLockError},
     io::Write,
+    net::{Ipv4Addr, TcpStream},
     path::{Path, PathBuf},
+    time::{Duration, Instant},
 };
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -15,15 +17,9 @@ pub struct Door {
     /// Every request carries it, so a web page or another user cannot reach the store.
     pub key: String,
     pub process: u32,
-    /// The version of the DNA that serves.
-    #[serde(default)]
-    pub version: String,
-}
-
-/// The parts of a version, in order. What is no version is older than any.
-fn parts(version: &str) -> Vec<u64> {
-    let release = version.split(['-', '+']).next().unwrap_or_default();
-    release.split('.').map_while(|part| part.parse().ok()).collect()
+    /// What the DNA that serves tells of itself.
+    #[serde(flatten)]
+    pub program: Program,
 }
 
 fn beside(store: &Path, ending: &str) -> PathBuf {
@@ -32,7 +28,7 @@ fn beside(store: &Path, ending: &str) -> PathBuf {
     name.into()
 }
 
-fn private() -> OpenOptions {
+pub fn private() -> OpenOptions {
     let mut options = OpenOptions::new();
     options.write(true).create(true);
     #[cfg(unix)]
@@ -42,18 +38,12 @@ fn private() -> OpenOptions {
 
 impl Door {
     pub fn new(port: u16, key: String) -> Self {
-        let version = env!("CARGO_PKG_VERSION").into();
         Door {
             port,
             key,
             process: std::process::id(),
-            version,
+            program: Program::this(),
         }
-    }
-
-    /// An older DNA than this one serves the store.
-    pub fn is_older(&self) -> bool {
-        parts(&self.version) < parts(env!("CARGO_PKG_VERSION"))
     }
 
     /// Only the process that owns the store may do this.
@@ -63,6 +53,13 @@ impl Door {
 
     pub fn find(store: &Path) -> Option<Door> {
         serde_json::from_slice(&fs::read(beside(store, ".door")).ok()?).ok()
+    }
+
+    /// A line to the service. One that takes nothing any more may leave its callers waiting, so it ends by `until`.
+    pub fn line(&self, until: Instant) -> Result<TcpStream, std::io::Error> {
+        let left = until.saturating_duration_since(Instant::now());
+        let place = (Ipv4Addr::LOCALHOST, self.port).into();
+        TcpStream::connect_timeout(&place, left.max(Duration::from_millis(1)))
     }
 
     /// Puts the door up in one move, so nobody reads half of it.
@@ -91,6 +88,20 @@ pub fn own(store: &Path) -> Result<Option<File>, Failure> {
     match file.try_lock() {
         Ok(()) => Ok(Some(file)),
         Err(TryLockError::WouldBlock) => Ok(None),
+        Err(TryLockError::Error(error)) => Err(refused(&place, &error.to_string())),
+    }
+}
+
+/// Whether a process owns a store now. It makes no file.
+pub fn is_owned(store: &Path) -> Result<bool, Failure> {
+    let place = beside(store, ".lock");
+    let file = match OpenOptions::new().write(true).open(&place) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        file => file.map_err(|error| refused(&place, &error.to_string()))?,
+    };
+    match file.try_lock() {
+        Ok(()) => Ok(false),
+        Err(TryLockError::WouldBlock) => Ok(true),
         Err(TryLockError::Error(error)) => Err(refused(&place, &error.to_string())),
     }
 }

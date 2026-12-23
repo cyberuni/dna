@@ -13,7 +13,7 @@ use serde_json::Value;
 use std::{
     collections::HashSet,
     panic::{catch_unwind, AssertUnwindSafe},
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, AtomicUsize, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, Sender},
@@ -34,6 +34,7 @@ struct Asked {
 /// A copy that was written, or could not be.
 struct Written {
     token: String,
+    place: PathBuf,
     record: Id,
     recording: Recording,
     made: Result<(), CopyRefusal>,
@@ -52,9 +53,12 @@ enum Job {
 /// What is known of the copies that are being made.
 #[derive(Clone, Default)]
 pub struct Copying {
+    /// How many there are. Whoever asks for one counts it, so that none is missed before it is begun.
     pub now: Arc<AtomicUsize>,
     /// Those that are being made must end.
     pub end: Arc<AtomicBool>,
+    /// The places of those that ended for that reason, unfinished.
+    pub ended: Arc<Mutex<Vec<PathBuf>>>,
     /// Something of an earlier one may be left.
     left: Arc<AtomicBool>,
 }
@@ -140,6 +144,16 @@ impl Engine {
         }
     }
 
+    /// Whether an erasure is still pending after everything that was asked before.
+    pub async fn is_erasing(&self) -> bool {
+        let (done, tried) = oneshot::channel();
+        if self.writes.send(Job::ClearUp(done)).is_ok() {
+            let _ = tried.await;
+        }
+        self.erasing.load(Ordering::SeqCst)
+    }
+
+    /// Asks for one thing. A copy is counted in `copying` before.
     pub async fn ask(&self, request: Request) -> Answer {
         let (answer, told) = oneshot::channel();
         let to = if request.changes_the_store() {
@@ -214,17 +228,22 @@ impl Work {
         self.copying.left.store(true, Ordering::SeqCst);
         let begun = match begun {
             Ok(begun) => begun,
-            Err(failure) => return drop(answer.send(Err(failure))),
+            Err(failure) => {
+                let _ = answer.send(Err(failure));
+                self.copying.now.fetch_sub(1, Ordering::SeqCst);
+                return;
+            }
         };
         self.being_made.insert(begun.token.clone());
-        self.copying.now.fetch_add(1, Ordering::SeqCst);
         let (back, end) = (self.back.clone(), self.copying.end.clone());
         thread::spawn(move || {
-            let (token, record, recording) = (begun.token.clone(), begun.record, begun.recording.clone());
+            let (token, place) = (begun.token.clone(), begun.place.clone());
+            let (record, recording) = (begun.record, begun.recording.clone());
             let write = AssertUnwindSafe(|| begun.write(|| !end.load(Ordering::SeqCst)));
             let made = catch_unwind(write).unwrap_or_else(|_| Err(CopyRefusal::NotFinished("DNA failed".into())));
             let _ = back.send(Job::Written(Written {
                 token,
+                place,
                 record,
                 recording,
                 made,
@@ -238,6 +257,11 @@ impl Work {
         let settled = store.settle_copy(&written.token, now());
         if !matches!(settled, Ok(Settled::Finished | Settled::Withdrawn)) {
             self.copying.left.store(true, Ordering::SeqCst);
+        }
+        let is_ended = written.made.is_err() && self.copying.end.load(Ordering::SeqCst);
+        if is_ended && !matches!(settled, Ok(Settled::Finished)) {
+            let mut ended = self.copying.ended.lock().unwrap_or_else(PoisonError::into_inner);
+            ended.push(written.place);
         }
         let told = match written.made {
             Ok(()) => api::copied(store, written.record, &written.recording),

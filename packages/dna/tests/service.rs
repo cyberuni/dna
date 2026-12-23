@@ -12,6 +12,15 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// The program, with a home of its own, so that it finds and changes nothing of the person who runs the tests.
+fn program() -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
+    command
+        .env("HOME", concat!(env!("CARGO_TARGET_TMPDIR"), "/home"))
+        .env_remove("XDG_DATA_HOME");
+    command
+}
+
 struct Place {
     folder: tempfile::TempDir,
 }
@@ -28,7 +37,7 @@ impl Place {
     }
 
     fn command(&self, typed: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
+        let mut command = program();
         command
             .env_remove("DNA_INSTANCE")
             .arg("--store")
@@ -55,6 +64,13 @@ impl Place {
 
     fn door(&self) -> Value {
         serde_json::from_slice(&fs::read(self.folder.path().join("a.dna.door")).unwrap()).unwrap()
+    }
+
+    /// Has the service tell something else of itself, as one of another DNA would.
+    fn tell(&self, part: &str, told: &Value) {
+        let mut door = self.door();
+        door[part] = told.clone();
+        fs::write(self.folder.path().join("a.dna.door"), door.to_string()).unwrap();
     }
 
     /// Stops the service this test started, as abruptly as a crash.
@@ -128,7 +144,13 @@ fn commands_that_race_to_start_the_service_reach_the_same_one() {
 #[test]
 fn dna_needs_no_other_program() {
     let place = Place::new();
-    let output = place.command(&["about"]).env_clear().output().unwrap();
+    let home = place.folder.path().join("home");
+    let output = place
+        .command(&["about"])
+        .env_clear()
+        .env("HOME", home)
+        .output()
+        .unwrap();
     told(&output).unwrap();
 }
 
@@ -309,7 +331,7 @@ fn what_cannot_be_a_store_is_refused_and_left_alone() {
         );
     }
     let nowhere = Place::new();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
+    let mut command = program();
     let output = command
         .arg("--store")
         .arg(nowhere.folder.path().join("no/such/a.dna"))
@@ -516,31 +538,32 @@ fn a_service_that_stops_for_lack_of_use_refuses_nobody() {
 }
 
 #[test]
-fn a_newer_dna_takes_over_and_an_older_one_does_not() {
+fn a_service_is_replaced_when_it_is_too_old_and_not_for_its_version() {
     let place = Place::new();
     let me = place.me();
     let first = place.door();
-    let door_file = place.folder.path().join("a.dna.door");
     let mut waiting = Agent::new(&place, &[]);
     let wait = json!({ "name": "dna_changes", "arguments": { "after": "now", "wait_seconds": 50 } });
     waiting.send(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": wait }));
     thread::sleep(Duration::from_millis(300));
 
-    let put = |version: &str| {
-        let mut door = place.door();
-        door["version"] = version.into();
-        fs::write(&door_file, door.to_string()).unwrap();
-    };
-    put("999.0.0");
+    place.tell("version", &json!("999.0.0"));
     place.dna(&["add", "one", "--by", &me]).expect("R507");
     assert_eq!(place.door()["process"], first["process"], "R507");
+    place.tell("version", &json!("0.0.0-old"));
+    place.dna(&["about"]).expect("R554");
+    assert_eq!(
+        place.door()["process"],
+        first["process"],
+        "R554: being older is no reason"
+    );
     // The wait of the agent heard that change. It waits again.
     assert_eq!(waiting.hear()["id"], 1);
     waiting.send(&json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": wait }));
     thread::sleep(Duration::from_millis(300));
-    put("0.0.0-old");
+    place.tell("speaks", &json!(0));
     place.dna(&["add", "two", "--by", &me]).unwrap();
-    assert_ne!(place.door()["process"], first["process"]);
+    assert_ne!(place.door()["process"], first["process"], "R506");
     let heard = waiting.hear();
     assert_eq!(
         (&heard["id"], &heard["result"]["structuredContent"]["changes"]),
@@ -653,7 +676,7 @@ fn different_paths_to_one_store_reach_one_service() {
     let link = other.path().join("link.dna");
     std::os::unix::fs::symlink(place.store(), &link).unwrap();
     for path in [link.as_path(), std::path::Path::new("./a.dna")] {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
+        let mut command = program();
         command
             .current_dir(place.folder.path())
             .arg("--store")
@@ -1041,11 +1064,9 @@ fn what_was_confirmed_is_answered_however_the_service_changed_in_between() {
     let me = place.me();
     let mut confirmed = BTreeSet::new();
     let older = || {
-        let mut door = place.door();
-        door["version"] = "0.0.0-old".into();
-        fs::write(place.folder.path().join("a.dna.door"), door.to_string()).unwrap();
+        place.tell("speaks", &json!(0));
     };
-    // Stopped and started again, then replaced by a newer one.
+    // Stopped and started again, then replaced because it was too old.
     let changes: [&dyn Fn(); 2] = [&|| place.kill(), &older];
     for (at, change) in changes.into_iter().enumerate() {
         let text = format!("note {at}");
@@ -1090,7 +1111,7 @@ fn held_request(door: &Value, body: &str) -> BufReader<TcpStream> {
 }
 
 #[test]
-fn a_newer_dna_answers_once_the_older_one_answered_what_it_had_taken() {
+fn the_current_dna_answers_once_the_too_old_one_answered_what_it_had_taken() {
     let place = Place::new();
     let me = place.me();
     let door_file = place.folder.path().join("a.dna.door");
@@ -1102,7 +1123,8 @@ fn a_newer_dna_answers_once_the_older_one_answered_what_it_had_taken() {
     let older = door["process"].clone();
     let body = r#"{"do":"about"}"#;
     let mut taken = held_request(&door, body);
-    door["version"] = "0.0.0-old".into();
+    // One from before the numbers.
+    door.as_object_mut().unwrap().remove("speaks");
     fs::write(&door_file, door.to_string()).unwrap();
 
     let asked = Instant::now();
@@ -1139,18 +1161,19 @@ struct StandIn {
 }
 
 impl StandIn {
-    fn new(version: &str) -> Self {
+    /// It tells the version 0.0.0 and this protocol number, where 0 stands for none.
+    fn new(speaks: u32) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         // No process can have this number.
-        let door = json!({ "port": port, "key": "k", "process": 999_999_999, "version": version });
+        let door = json!({ "port": port, "key": "k", "process": 999_999_999, "version": "0.0.0", "speaks": speaks });
         fs::write(folder.path().join("a.dna.door"), door.to_string()).unwrap();
         StandIn { folder, listener }
     }
 
     fn command(&self, typed: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
+        let mut command = program();
         command
             .env_remove("DNA_INSTANCE")
             .arg("--store")
@@ -1192,7 +1215,7 @@ impl StandIn {
 
 #[test]
 fn a_change_whose_answer_is_lost_is_not_known_and_is_not_sent_again() {
-    let service = StandIn::new(env!("CARGO_PKG_VERSION"));
+    let service = StandIn::new(1);
     for typed in [
         &["add", "x", "--by", "a/1"][..],
         &["edit", "a/1", "x", "--by", "a/1"],
@@ -1235,7 +1258,7 @@ fn an_actor_is_told_in_time_when_the_service_cannot_be_reached() {
         // It cannot be started.
         scope.spawn(|| {
             let folder = tempfile::tempdir().unwrap();
-            let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
+            let mut command = program();
             command.arg("--store").arg(folder.path().join("no/a.dna")).arg("about");
             let refused = in_time(command);
             assert_eq!(refused["cause"], "bad-location", "R549");
@@ -1246,12 +1269,12 @@ fn an_actor_is_told_in_time_when_the_service_cannot_be_reached() {
         });
         // It does not take the request.
         scope.spawn(|| {
-            let silent = StandIn::new(env!("CARGO_PKG_VERSION"));
+            let silent = StandIn::new(1);
             assert_eq!(in_time(silent.command(&["about"]))["cause"], "not-reached", "R549");
         });
-        // It is older, agrees to leave, and keeps the store all the same.
+        // It is too old, agrees to leave, and keeps the store all the same.
         scope.spawn(|| {
-            let older = StandIn::new("0.0.0");
+            let older = StandIn::new(0);
             let lock = fs::File::create(older.folder.path().join("a.dna.lock")).unwrap();
             lock.try_lock().unwrap();
             thread::scope(|scope| {
@@ -2007,4 +2030,521 @@ fn a_person_and_an_agent_ask_what_went_stale() {
     assert_eq!(told["structuredContent"]["answers"], typed["answers"]);
     agent.process.kill().unwrap();
     agent.process.wait().unwrap();
+}
+
+/// What a DNA before or after this one would tell of itself, in place of the program that is the current one.
+fn script(place: &std::path::Path, does: &str) {
+    fs::create_dir_all(place.parent().unwrap()).unwrap();
+    // Another process writes it. A file that this one has open to write could not be run yet.
+    let mut write = Command::new("sh")
+        .args(["-c", "cat > \"$0.new\" && chmod 755 \"$0.new\" && mv \"$0.new\" \"$0\""])
+        .arg(place)
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let text = format!("#!/bin/sh\ncase \"$*\" in\n{does}\nesac\n");
+    write.stdin.take().unwrap().write_all(text.as_bytes()).unwrap();
+    assert!(write.wait().unwrap().success());
+}
+
+/// A home with an installed program in several versions, as `dna update` leaves it (D106).
+struct Home(tempfile::TempDir);
+
+impl Home {
+    fn new() -> Self {
+        let home = Home(tempfile::tempdir().unwrap());
+        fs::create_dir_all(home.0.path().join(".local/bin")).unwrap();
+        home.install("1");
+        home.lead_to("1");
+        home
+    }
+
+    fn at(&self, version: &str) -> PathBuf {
+        let versions = self.0.path().canonicalize().unwrap().join(".local/share/dna/versions");
+        versions.join(version).join("dna")
+    }
+
+    fn install(&self, version: &str) {
+        fs::create_dir_all(self.at(version).parent().unwrap()).unwrap();
+        copy_program(&self.at(version));
+    }
+
+    fn link(&self) -> PathBuf {
+        self.0.path().join(".local/bin/dna")
+    }
+
+    fn lead_to(&self, version: &str) {
+        let new = self.0.path().join(".local/bin/dna.new");
+        std::os::unix::fs::symlink(self.at(version), &new).unwrap();
+        fs::rename(new, self.link()).unwrap();
+    }
+
+    /// Runs one version, whichever is the current one.
+    fn command(&self, version: &str, place: &Place, typed: &[&str]) -> Command {
+        run_from(&self.at(version), self.0.path(), place, typed)
+    }
+}
+
+fn copy_program(to: &std::path::Path) {
+    let copied = Command::new("cp").arg(env!("CARGO_BIN_EXE_dna")).arg(to).status();
+    assert!(copied.unwrap().success());
+}
+
+fn run_from(program: &std::path::Path, home: &std::path::Path, place: &Place, typed: &[&str]) -> Command {
+    let mut command = Command::new(program);
+    command.env("HOME", home).env_remove("XDG_DATA_HOME");
+    command.arg("--store").arg(place.store()).args(typed);
+    command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    command
+}
+
+fn agent_of(mut command: Command) -> Agent {
+    let mut process = command.spawn().unwrap();
+    let lines = BufReader::new(process.stdout.take().unwrap()).lines();
+    let mut agent = Agent { process, lines };
+    // It runs now, so whatever happens to its file comes later.
+    assert_eq!(agent.ask("ping", &json!({}))["id"], "ping");
+    agent
+}
+
+impl Agent {
+    /// The cause and the message of a call that is refused.
+    fn refusal(&mut self, tool: &str, arguments: &Value) -> (String, String) {
+        let refused = self.call(tool, arguments)["structuredContent"].clone();
+        let text = |part: &str| refused[part].as_str().unwrap_or_else(|| panic!("{refused}")).to_owned();
+        (text("cause"), text("message"))
+    }
+
+    fn end(mut self) {
+        self.process.kill().unwrap();
+        self.process.wait().unwrap();
+    }
+}
+
+/// The file that the service of a store runs.
+#[cfg(target_os = "linux")]
+fn runs(place: &Place) -> PathBuf {
+    fs::read_link(format!("/proc/{}/exe", place.door()["process"])).unwrap()
+}
+
+fn message(refused: &Value) -> &str {
+    refused["message"].as_str().unwrap()
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_service_is_started_from_the_program_that_is_the_current_one_then() {
+    // A program that was not installed: the file that is at its place now, also when the first one is gone.
+    let (place, folder) = (Place::new(), tempfile::tempdir().unwrap());
+    let program = folder.path().canonicalize().unwrap().join("dna");
+    copy_program(&program);
+    let mut agent = agent_of(run_from(&program, folder.path(), &place, &["mcp"]));
+    copy_program(&folder.path().join("newer"));
+    fs::rename(folder.path().join("newer"), &program).unwrap();
+    assert_eq!(agent.call("dna_about", &json!({}))["isError"], false, "R558");
+    assert_eq!(runs(&place), program, "R558: replaced");
+    agent.end();
+
+    // An installed one: the version that the link leads to, also when the version of the process is gone.
+    let (home, place) = (Home::new(), Place::new());
+    let mut agent = agent_of(home.command("1", &place, &["mcp"]));
+    assert_eq!(agent.call("dna_about", &json!({}))["isError"], false);
+    assert_eq!(runs(&place), home.at("1"));
+    home.install("2");
+    home.lead_to("2");
+    place.kill();
+    agent.call("dna_about", &json!({}));
+    assert_eq!(runs(&place), home.at("2"), "R558: an earlier version asks");
+    fs::remove_dir_all(home.at("1").parent().unwrap()).unwrap();
+    place.kill();
+    agent.call("dna_about", &json!({}));
+    assert_eq!(runs(&place), home.at("2"), "R558: its own file is gone");
+    // One that is too old gives way to the current program too, and not to the one that asks.
+    home.install("3");
+    home.lead_to("3");
+    place.tell("speaks", &json!(0));
+    agent.call("dna_about", &json!({}));
+    assert_eq!(runs(&place), home.at("3"), "R506, R558");
+    agent.end();
+}
+
+#[test]
+fn a_service_goes_on_when_it_cannot_work_with_a_program() {
+    let (home, place) = (Home::new(), Place::new());
+    let me = place.me();
+    let first = place.door()["process"].clone();
+    let mut agent = agent_of(home.command("1", &place, &["mcp"]));
+    let add = json!({ "by": me, "datums": [{ "content": "refused" }] });
+
+    // The program is too old.
+    place.tell("oldest_program", &json!(999));
+    let (told, why) = agent.refusal("dna_capture", &add);
+    assert_eq!(told, "program-too-old", "R556");
+    assert!(
+        why.contains("the program") && why.contains("Start") && why.contains("update"),
+        "R556: {why}"
+    );
+    let refused = place.dna(&["add", "refused", "--by", &me]);
+    assert_eq!(cause(refused), "program-too-old", "R507, R556");
+    place.tell("oldest_program", &json!(0));
+
+    // The service is too old, and so is the current program: one with a low number, and one that tells none.
+    place.tell("speaks", &json!(0));
+    home.lead_to("2");
+    for does in [
+        "speaks) echo '{\"version\":\"0.0.1\",\"speaks\":0}' ;;",
+        "speaks) exit 2 ;;\n--version) echo 'dna 0.0.1' ;;",
+    ] {
+        script(&home.at("2"), does);
+        let (told, why) = agent.refusal("dna_capture", &add);
+        assert_eq!(told, "dna-too-old", "R555: {why}");
+        assert!(why.contains("DNA is too old") && why.contains("0.0.1"), "R555: {why}");
+    }
+    // The current program cannot take its place.
+    let refusals = [
+        ("speaks) exit 1 ;;", "trouble", "does not run"),
+        (
+            "speaks) echo '{\"version\":\"0.5.0\",\"speaks\":1,\"form\":2}' ;;",
+            "newer-store",
+            "0.5.0",
+        ),
+    ];
+    for (does, expected, named) in refusals {
+        script(&home.at("2"), does);
+        let (told, why) = agent.refusal("dna_capture", &add);
+        assert!(told == expected && why.contains(named), "R549: {told}: {why}");
+    }
+    fs::remove_file(home.link()).unwrap();
+    let (told, why) = agent.refusal("dna_capture", &add);
+    assert!(told == "trouble" && why.contains(".local/bin/dna"), "R549: {why}");
+    agent.end();
+
+    place.tell("speaks", &json!(1));
+    let held = place.texts();
+    assert!(!held.contains(&"refused".into()), "R555, R556: nothing is done");
+    assert_eq!(place.door()["process"], first, "R507, R555, R556: the service goes on");
+}
+
+#[test]
+fn what_a_service_does_not_have_is_named() {
+    let service = StandIn::new(1);
+    let answer = |typed: &[&str]| {
+        let running = service.command(typed).spawn().unwrap();
+        let mut line = service.take();
+        let body = r#"{"cause":"not-understood","message":"unknown variant `threads`, expected `about`"}"#;
+        write!(
+            line,
+            "HTTP/1.1 400 Bad Request\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        )
+        .unwrap();
+        let refused = told(&running.wait_with_output().unwrap()).unwrap_err();
+        assert!(!service.was_asked_again(), "R557: it is not asked to leave");
+        assert_eq!(refused["cause"], "not-understood");
+        message(&refused).to_owned()
+    };
+    let why = answer(&["threads"]);
+    assert!(why.contains("0.0.0") && why.contains("`threads`"), "R557: {why}");
+    assert!(
+        why.contains("dna service restart"),
+        "R557: a newer program is here: {why}"
+    );
+    let why = answer(&["do", r#"{"do":"fly"}"#]);
+    assert!(
+        !why.contains("restart"),
+        "R557: this program does not know it either: {why}"
+    );
+    let door_file = service.folder.path().join("a.dna.door");
+    let door = fs::read_to_string(&door_file).unwrap().replace("0.0.0", "999.0.0");
+    fs::write(&door_file, door).unwrap();
+    let why = answer(&["threads"]);
+    assert!(why.contains("`threads`") && !why.contains("restart"), "R557: {why}");
+}
+
+fn is_running(process: &Value) -> bool {
+    Command::new("kill")
+        .args(["-0", &process.to_string()])
+        .stderr(Stdio::null())
+        .status()
+        .unwrap()
+        .success()
+}
+
+#[test]
+fn a_person_asks_for_the_state_of_a_service() {
+    let place = Place::new();
+    let state = || place.dna(&["service", "status"]).expect("R559");
+    assert_eq!(state()["running"], false, "R559");
+    assert_eq!(
+        fs::read_dir(place.folder.path()).unwrap().count(),
+        0,
+        "R559: none starts"
+    );
+    place.me();
+    let first = place.door()["process"].clone();
+    let this = env!("CARGO_PKG_VERSION");
+    let told = state();
+    let parts = ["running", "version", "current_version", "too_old"].map(|part| told[part].clone());
+    assert_eq!(parts, [json!(true), json!(this), json!(this), Value::Null], "R559");
+    place.tell("version", &json!("0.0.9"));
+    let told = state();
+    assert_eq!(
+        (&told["version"], &told["current_version"], &told["current_is_newer"]),
+        (&json!("0.0.9"), &json!(this), &json!(true)),
+        "R559"
+    );
+    place.tell("speaks", &json!(0));
+    assert_eq!(state()["too_old"], "service", "R559, R565");
+    place.tell("speaks", &json!(1));
+    place.tell("oldest_program", &json!(999));
+    assert_eq!(state()["too_old"], "current program", "R559, R565");
+    assert_eq!(place.door()["process"], first, "R559: none stops");
+    assert!(is_running(&first), "R559: none stops");
+    place.kill();
+    assert_eq!(state()["running"], false, "R559: its door is still there");
+}
+
+#[test]
+fn a_person_starts_and_stops_a_service() {
+    let place = Place::new();
+    let me = place.me();
+    place.kill();
+    let service = |what: &str| {
+        place
+            .dna(&["service", what])
+            .unwrap_or_else(|why| panic!("{what}: {why}"))
+    };
+    assert_eq!(service("start")["started"], true, "R560");
+    let first = place.door()["process"].clone();
+    assert!(is_running(&first), "R560");
+    assert_eq!(service("start")["started"], false, "R560: told that one ran");
+    assert_eq!(place.door()["process"], first, "R560: it goes on");
+
+    let told = service("stop");
+    assert_eq!(
+        (&told["stopped"], &told["erasing"]),
+        (&json!(true), &json!(false)),
+        "R561"
+    );
+    assert!(!place.folder.path().join("a.dna.door").exists(), "R561");
+    assert!(!is_running(&first), "R561");
+    assert_eq!(service("stop")["stopped"], false, "R561: told that none ran");
+
+    // A program that reads the file holds up an erasure.
+    let secret = place.dna(&["add", "secret", "--by", &me]).unwrap()["ids"][0].clone();
+    let secret = secret.as_str().unwrap();
+    let reader = rusqlite::Connection::open(place.store()).unwrap();
+    reader.execute_batch("begin; select count(*) from datum").unwrap();
+    assert_eq!(place.dna(&["erase", secret, "--by", &me]).unwrap()["pending"], true);
+    let output = place.command(&["service", "stop"]).output().unwrap();
+    let told: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(told["erasing"], true, "R561");
+    let said = String::from_utf8(output.stderr).unwrap();
+    assert!(said.contains("erasure is not finished"), "R561: {said}");
+}
+
+#[test]
+fn a_restart_brings_a_new_service_of_the_current_program() {
+    let (home, place) = (Home::new(), Place::new());
+    let restart = |typed: &[&str]| told(&home.command("1", &place, typed).output().unwrap());
+    let told = restart(&["service", "restart"]).expect("R562");
+    assert_eq!(
+        (&told["running"], &told["stopped"]),
+        (&json!(true), &json!(false)),
+        "R562"
+    );
+    let first = place.door()["process"].clone();
+    // Of the same version, too old for the program, and one that the program is too old for.
+    for (part, number) in [("speaks", 1), ("speaks", 0), ("oldest_program", 999)] {
+        let before = place.door()["process"].clone();
+        place.tell(part, &json!(number));
+        let told = restart(&["service", "restart"]).expect("R562, R565");
+        assert_eq!(told["stopped"], true, "R562");
+        assert!(!is_running(&before), "R562, R565: {part}");
+        assert!(is_running(&place.door()["process"]), "R562, R565: {part}");
+        place.tell(part, &json!(number));
+        assert_eq!(
+            restart(&["service", "stop"]).expect("R565")["stopped"],
+            true,
+            "R565: {part}"
+        );
+        assert_eq!(restart(&["service", "start"]).expect("R560")["started"], true);
+    }
+    assert!(!is_running(&first));
+    #[cfg(target_os = "linux")]
+    {
+        home.install("2");
+        home.lead_to("2");
+        restart(&["service", "restart"]).expect("R562");
+        assert_eq!(runs(&place), home.at("2"), "R562: from the current program");
+    }
+
+    // The current program cannot serve the store.
+    let last = place.door()["process"].clone();
+    for (does, expected) in [
+        ("speaks) exit 1 ;;", "trouble"),
+        (
+            "speaks) echo '{\"version\":\"0.5.0\",\"speaks\":1,\"form\":2}' ;;",
+            "newer-store",
+        ),
+    ] {
+        script(&home.at("3"), does);
+        home.lead_to("3");
+        for what in ["start", "restart"] {
+            assert_eq!(cause(restart(&["service", what])), expected, "R563: {what}");
+            assert_eq!(place.door()["process"], last, "R563: {what}");
+            assert!(is_running(&last), "R563: it goes on");
+        }
+    }
+}
+
+#[test]
+fn a_service_that_does_not_do_as_it_is_told_is_reported_in_time() {
+    let in_time = |mut command: Command, id: &str| {
+        let since = Instant::now();
+        let refused = told(&command.output().unwrap()).unwrap_err();
+        let took = since.elapsed();
+        assert!(took < Duration::from_secs(23), "{id}: {took:?}");
+        (refused, took)
+    };
+    let held = |service: &StandIn| {
+        let lock = fs::File::create(service.folder.path().join("a.dna.lock")).unwrap();
+        lock.try_lock().unwrap();
+        lock
+    };
+    thread::scope(|scope| {
+        // It runs, and does not answer.
+        scope.spawn(|| {
+            let silent = StandIn::new(1);
+            let _held = held(&silent);
+            let (refused, _) = in_time(silent.command(&["service", "status"]), "R568");
+            assert_eq!(refused["cause"], "not-reached", "R568");
+            assert!(
+                message(&refused).contains("runs, and does not answer"),
+                "R568: {refused}"
+            );
+        });
+        // It agrees to end, and does not.
+        scope.spawn(|| {
+            let stays = StandIn::new(1);
+            let _held = held(&stays);
+            thread::scope(|scope| {
+                scope.spawn(|| {
+                    let mut line = stays.take();
+                    write!(line, "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{{}}").unwrap();
+                });
+                let (refused, took) = in_time(stays.command(&["service", "stop"]), "R564");
+                assert_eq!(refused["cause"], "not-ended", "R564: {refused}");
+                assert!(took >= Duration::from_secs(19), "R564: {took:?}");
+            });
+        });
+        // The new one does not start, and says nothing or says why.
+        for (serves, named) in [
+            ("exec sleep 25", "did not start"),
+            (
+                "echo '{\"cause\":\"trouble\",\"message\":\"no way\"}' >&2; exit 1",
+                "no way",
+            ),
+        ] {
+            scope.spawn(move || {
+                let (home, place) = (Home::new(), Place::new());
+                let tells = "speaks) echo '{\"version\":\"9.0.0\",\"speaks\":1,\"form\":3}' ;;";
+                script(&home.at("2"), &format!("{tells}\n*serve) {serves} ;;"));
+                home.lead_to("2");
+                let (refused, _) = in_time(home.command("1", &place, &["service", "restart"]), "R564");
+                let why = message(&refused);
+                assert!(
+                    why.contains("the new service did not start") && why.contains(named),
+                    "R564: {why}"
+                );
+            });
+        }
+    });
+}
+
+#[test]
+fn a_stop_ends_waits_and_answers_what_was_taken() {
+    let place = Place::new();
+    place.me();
+    let mut waiting = Agent::new(&place, &[]);
+    let wait = json!({ "name": "dna_changes", "arguments": { "after": "now", "wait_seconds": 50 } });
+    waiting.send(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": wait }));
+    thread::sleep(Duration::from_millis(300));
+    let body = r#"{"do":"about"}"#;
+    let mut taken = held_request(&place.door(), body);
+    let asked = Instant::now();
+    let mut stop = place.command(&["service", "stop"]).spawn().unwrap();
+    let heard = waiting.hear()["result"].clone();
+    assert!(asked.elapsed() < Duration::from_secs(5), "R553: the wait ends at once");
+    assert_eq!(
+        (&heard["isError"], &heard["structuredContent"]["changes"]),
+        (&json!(false), &json!([])),
+        "R553"
+    );
+    assert!(stop.try_wait().unwrap().is_none(), "R553: what was taken comes first");
+    taken.get_mut().write_all(body.as_bytes()).unwrap();
+    let mut answer = String::new();
+    taken.read_to_string(&mut answer).unwrap();
+    assert!(answer.starts_with("HTTP/1.1 200"), "R553: {answer}");
+    assert_eq!(told(&stop.wait_with_output().unwrap()).unwrap()["stopped"], true);
+    waiting.end();
+}
+
+#[test]
+fn a_service_that_is_stopped_and_restarted_refuses_nobody() {
+    let place = Place::new();
+    let me = place.me();
+    let is_done = std::sync::atomic::AtomicBool::new(false);
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            let ways = [
+                &["service", "stop"][..],
+                &["service", "restart"],
+                &["service", "stop", "--now"],
+            ];
+            for way in ways.iter().cycle() {
+                if is_done.load(std::sync::atomic::Ordering::Relaxed) {
+                    break;
+                }
+                place.dna(way).expect("R505");
+            }
+        });
+        let writers: Vec<_> = (0..4)
+            .map(|writer| {
+                let (place, me) = (&place, &me);
+                scope.spawn(move || {
+                    for at in 0..15 {
+                        place
+                            .dna(&["add", &format!("w{writer}.{at}"), "--by", me])
+                            .expect("R505");
+                    }
+                })
+            })
+            .collect();
+        let done: Vec<_> = writers.into_iter().map(|writer| writer.join()).collect();
+        is_done.store(true, std::sync::atomic::Ordering::Relaxed);
+        done.into_iter().for_each(|one| one.unwrap());
+    });
+    let held = place.texts();
+    assert_eq!(
+        held.iter().filter(|text| text.starts_with('w')).count(),
+        60,
+        "R500, R505"
+    );
+}
+
+#[test]
+fn a_service_is_listed_for_its_user_while_it_runs() {
+    let (home, place) = (Home::new(), Place::new());
+    let listed = || {
+        let services = fs::read_dir(home.0.path().join(".local/share/dna/services")).unwrap();
+        services.count()
+    };
+    told(&home.command("1", &place, &["about"]).output().unwrap()).unwrap();
+    assert_eq!(listed(), 1, "D109");
+    told(&home.command("1", &place, &["service", "stop"]).output().unwrap()).unwrap();
+    assert_eq!(listed(), 0, "D109");
 }

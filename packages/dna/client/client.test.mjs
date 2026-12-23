@@ -14,6 +14,8 @@ import { dna } from './index.js'
 const here = dirname(fileURLToPath(import.meta.url))
 const program = process.env.DNA ?? join(here, '../target/debug/dna')
 const folder = mkdtempSync(join(tmpdir(), 'dna-client-'))
+// Nothing of the person who runs the tests is found or changed.
+process.env.HOME = folder
 let count = 0
 const places = []
 function opened() {
@@ -200,10 +202,10 @@ test('a change whose answer is lost is not known, and is not sent again (R508, R
 	})
 	await new Promise((listening) => service.listen(0, '127.0.0.1', listening))
 	const store = join(folder, 'stand-in.dna')
-	// No process can have this number, and no DNA this version, so nothing takes its place.
+	// No process can have this number, and it can work with every program, so nothing takes its place.
 	writeFileSync(
 		`${store}.door`,
-		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0' }),
+		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 1 }),
 	)
 	const { ask } = dna({ store, program })
 	try {
@@ -238,7 +240,7 @@ test('an application is told in time when the service stops taking requests (R54
 	const store = join(folder, 'silent.dna')
 	writeFileSync(
 		`${store}.door`,
-		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0' }),
+		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 1 }),
 	)
 	const since = Date.now()
 	try {
@@ -327,4 +329,80 @@ test('what must not be there yet is named, and what is left can be asked for', a
 	assert.deepEqual(await left({ without: [{ role: 'answers' }] }), [second.message, message])
 	assert.deepEqual(await left({ after: second.message }), [message])
 	assert.equal((await ask({ do: 'check' })).whole, true)
+})
+
+/** A place whose service tells something else of itself, as one of another DNA would. */
+function told() {
+	const place = opened()
+	const door = () => JSON.parse(readFileSync(`${place.store}.door`, 'utf8'))
+	const tell = (parts) => writeFileSync(`${place.store}.door`, JSON.stringify({ ...door(), ...parts }))
+	// Each one finds the service anew.
+	return { ...place, door, tell, ask: (request) => dna({ store: place.store, program }).ask(request) }
+}
+
+test('numbers decide whether the client and the service work together (R506, R507, R554, R556, R567)', async () => {
+	const { ask, door, tell } = told()
+	const { by } = await ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
+	const first = door().process
+	for (const version of ['0.0.1', '999.0.0']) {
+		tell({ version })
+		await ask({ do: 'about' })
+		assert.equal(door().process, first, `R507, R554: ${version}`)
+	}
+	tell({ oldest_program: 999 })
+	await assert.rejects(ask({ do: 'capture', by, datums: [{ content: 'refused' }] }), (error) => {
+		assert.equal(error.cause, 'program-too-old', 'R556')
+		assert.match(error.message, /Start the program again, or update it/, 'R556')
+		return true
+	})
+	assert.equal(door().process, first, 'R556: the service goes on')
+	tell({ oldest_program: 0, speaks: 0 })
+	const { changes } = await ask({ do: 'changes' })
+	assert.notEqual(door().process, first, 'R506')
+	assert.equal(changes.length, 1, 'R500, R556: nothing was done')
+})
+
+test('a DNA that is too old for the client is named (R555, R567)', async () => {
+	const { ask, door, store } = told()
+	await ask({ do: 'about' })
+	const first = door().process
+	// A client of a later time, which needs more than the service and the program have.
+	const env = { ...process.env, DNA_CLIENT_SPEAKS: 999, DNA_CLIENT_OLDEST_SERVICE: 999 }
+	const { status, stderr } = spawnSync(program, ['--store', store, 'door'], { env, encoding: 'utf8' })
+	assert.equal(status, 1, 'R555')
+	assert.equal(JSON.parse(stderr).cause, 'dna-too-old', 'R555')
+	assert.equal(door().process, first, 'R555: the service goes on')
+	// A program from before the numbers gives a door that tells none.
+	const old = join(folder, 'old-dna')
+	writeFileSync(old, `#!/bin/sh\necho '{"port":1,"key":"k","process":1,"version":"0.1.0"}'\n`, { mode: 0o755 })
+	await assert.rejects(dna({ store, program: old }).ask({ do: 'about' }), { cause: 'dna-too-old' }, 'R555')
+})
+
+test('what a service does not have is named, and what may bring it (R557, R567)', async () => {
+	const why = 'unknown variant `threads`, expected `about`'
+	const service = createServer((request, answer) => {
+		let body = ''
+		request.on('data', (part) => (body += part))
+		request.on('end', () => {
+			if (request.url === '/open' || JSON.parse(body).do === 'about') return answer.end('{}')
+			answer.writeHead(400).end(JSON.stringify({ cause: 'not-understood', message: why }))
+		})
+	})
+	await new Promise((listening) => service.listen(0, '127.0.0.1', listening))
+	const store = join(folder, 'lacking.dna')
+	const refusal = async (version) => {
+		const door = { port: service.address().port, key: 'k', process: 999_999_999, version, speaks: 1 }
+		writeFileSync(`${store}.door`, JSON.stringify(door))
+		const error = await dna({ store, program })
+			.ask({ do: 'threads' })
+			.catch((error) => error)
+		assert.equal(error.cause, 'not-understood', 'R557')
+		return error.message
+	}
+	try {
+		assert.equal(await refusal('0.0.1'), `${why}. A restart of the service may bring it: \`dna service restart\``)
+		assert.equal(await refusal('999.0.0'), why, 'R557: a restart would not bring it')
+	} finally {
+		service.close()
+	}
 })

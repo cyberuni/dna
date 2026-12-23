@@ -130,6 +130,17 @@ A check cannot find content that was changed into other content that can be read
 
 One small service has the store open, and the commands ask it. The first command starts it, and it stops by itself after an hour without a request. You do not need to manage it. While it runs, a file beside the store, ending in `.door`, tells the commands how to reach it.
 
+When you want to, such as after you built a newer DNA, you can control it:
+
+| Command | What it does |
+| --- | --- |
+| `dna service status` | Tells whether the service runs, its version, and the version that a restart would bring |
+| `dna service start` | Starts it, when none runs |
+| `dna service stop` | Stops it. The next request to the store starts one again |
+| `dna service restart` | Stops it, and starts one from the DNA that is on the machine now |
+
+A stop and a restart wait for a [copy](/dna/using/copies/) that is being made. With `--now` they do not. That copy ends unfinished, and `copies_ended` names it.
+
 ## When it refuses
 
 A refused request goes to standard error as JSON, with a `cause` that never changes and a `message` for people. Nothing was written, except when the cause is `result-not-known`: then the service stopped before it answered, so look before you send it again.

@@ -1,14 +1,19 @@
 //! One process owns a store, and every other one asks it. It starts by itself when it is needed.
 
 mod client;
+mod control;
 mod door;
 mod engine;
+mod listed;
 mod location;
+mod program;
 mod server;
 mod visits;
 
 pub use client::Client;
 pub use door::Door;
+pub use listed::running;
+pub use program::{place, Program};
 pub use server::serve;
 
 pub use crate::api::Failure;
@@ -20,6 +25,13 @@ use std::{
 /// The largest request, in bytes.
 const LARGEST: usize = 64 * 1024 * 1024;
 const LONGEST_WAIT: Duration = Duration::from_secs(60);
+
+/// How often a service that is about to change is looked at again.
+const LOOK_AGAIN: Duration = Duration::from_millis(20);
+
+fn refused(cause: &str, message: impl Into<String>) -> client::Refused {
+    serde_json::json!({ "cause": cause, "message": message.into() })
+}
 
 /// Where the store is kept when nobody says: one for each person on a machine.
 pub fn usual_place() -> Result<PathBuf, Failure> {

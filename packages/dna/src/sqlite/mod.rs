@@ -24,7 +24,7 @@ use std::{
 };
 
 /// The form of the file. A store written in a later form is refused and left alone (R10).
-const FORM: i64 = 3;
+pub const FORM: i64 = 3;
 
 /// From the first form, whose stores have one mark and know no copies.
 const FROM_FIRST: &str = "

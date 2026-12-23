@@ -609,6 +609,13 @@ so there was nothing quick to run after an edit. GitHub runs `pnpm verify`. Agen
 them. The rule that a wait ends after 60 seconds (R546) is tested with a clock that can be moved, and not by waiting. Alternative: cargo-nextest, rejected for now because everyone who works on DNA would have to
 install it. What would change it: tests that fail only when they run together.
 
+**D113. How a program and a service compare numbers, and how a service is asked to end.** Agent, on 2026-12-23, while building D105 to D110. The service writes its numbers beside its port, so every program judges
+before it sends anything, and a refused request was never sent. The client for TypeScript gives its numbers to `dna door` in the environment, because a DNA from before the numbers ignores them there and would refuse an
+argument. A person or an update asks a service to end again and again while it makes a copy, and the service says yes or no each time. So nothing happens when the one who asks goes away. A service from before the
+numbers cannot say that it makes a copy, so DNA looks at which files that process has open, and where the system does not tell, it asks for `--now`. The list of services (D109) is in `~/.local/share/dna/services`,
+beside the versions, and does not follow `XDG_DATA_HOME`, because an update must find a service whatever the settings of the process that started it. Alternative for the numbers: the service checks each request, which
+leaves the refusal to a service that an old program may not understand. What would change it: a program that reaches a service without its door.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

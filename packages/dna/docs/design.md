@@ -145,6 +145,12 @@ request gives the same outcome everywhere (R24), and each refusal has a fixed na
   the same user can read. A request without the key is refused, so a web page cannot reach the store through the browser.
   Only this process has the files of the store open. Each start makes a new key of 256 random bits. The key travels in a header, never in
   a request line, where logs and other programs could see it.
+- **A program and a service compare numbers, and not versions** (D107). The door tells what the service speaks and the lowest number of a
+  program it works with. Each program compares them with its own, and only a service that is too old for it is replaced. `dna speaks` tells the same of the
+  program itself. The numbers are in `service/program.rs`, and those of the client for TypeScript in `client/index.js`. Raise one only when what the two say to
+  each other changes.
+- **A service is started from the current program** (D106), and not from the file of the process that asks. A person controls it with `dna service`. Each one is listed
+  in `~/.local/share/dna/services` while it runs, so that an update finds them all (D109).
 - **One thread writes.** It takes every capture that is waiting, writes them together, and confirms them after one flush. Other
   threads answer questions from their own connection, each from one unchanging view of the store.
 - **The command line** starts the service if needed, sends one request, and prints the answer.

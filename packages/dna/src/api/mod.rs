@@ -145,6 +145,7 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                 let names = Names::of(store)?;
                 forget::Request {
                     datums: asked.datums.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?,
+                    fields: asked.fields.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?,
                     by: names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?,
                     why: asked.why.as_deref().map(|why| names.id(why)).transpose()?,
                     instance: match &asked.instance {
@@ -157,11 +158,19 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             let names = Names::of(store)?;
             let marks = store.marks()?;
             let own = marks.last().filter(|_| marks.len() > 1).map(|(first, _)| *first);
-            let elsewhere = elsewhere(store, &request.datums, own)?;
+            let elsewhere = elsewhere(store, &erased.named().collect::<Vec<_>>(), own)?;
             let mut copies = vec![];
             for copy in elsewhere.copies {
                 let at = store.recording(copy)?.map(|recording| moment::format(recording.at));
                 copies.push(json!({ "record": names.text(copy), "place": names.said(copy)?, "at": at }));
+            }
+            let mut left = vec![];
+            for one in &erased.left {
+                left.push(json!({
+                    "id": names.text(one.id),
+                    "role": names.said(one.role)?,
+                    "field": one.field.map(|field| names.said(field)).transpose()?.flatten(),
+                }));
             }
             Ok(json!({
                 "erased": names.texts(&erased.erased),
@@ -169,6 +178,8 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                 "already_dropped": names.texts(&erased.already_dropped),
                 "record": erased.record.map(|id| names.text(id)),
                 "pending": erased.pending,
+                "left": left,
+                "more_left": erased.more_left,
                 "copies": copies,
                 "copied_from_another": elsewhere.copied_from,
             }))

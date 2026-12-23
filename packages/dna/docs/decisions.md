@@ -448,6 +448,15 @@ on 2026-12-22: "Yes add more use cases." Agent: they are UC21 to UC25 on the sit
 four fit G1 to G5. The fifth is a new gap, G6, and is not next, because order, access, proof of the sender and erasing across
 machines have to be settled together.
 
+**D85. An erasure says what is left, and can take the facts of named fields along (G1).** Agent, on 2026-12-22. Erasing a message answered "erased" while its
+words, a fact attached to it, stayed readable. The owner's rule stays: erasing removes nothing that is attached (R404), unless the request
+names it. A request names the fields, as reading the members of a set does, so the word is not new. Every version of such a fact goes, because an
+earlier version holds the same secret. A fact that the actor may not erase stays and is named. Refusing the whole request instead would let anyone keep
+a person from erasing their own words, by attaching a fact to them. The answer names up to 100 attached datums that can still be read, and looks at
+no more than 10,000, because a thing can have millions and the only writer waits meanwhile.
+Alternatives: always erase the facts too, rejected because a fact can be by someone else and still be needed; a request only for messages,
+rejected because a character or an issue has the same need; and a warning in the help alone, which is what there was.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

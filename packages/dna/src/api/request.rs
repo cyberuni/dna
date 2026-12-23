@@ -253,6 +253,9 @@ impl TryFrom<WrittenWay> for AskedWay {
 #[serde(deny_unknown_fields)]
 pub struct AskedErase {
     pub datums: Vec<String>,
+    /// Facts about the datums in these fields go too, such as `text` for the words of a message.
+    #[serde(default)]
+    pub fields: Vec<String>,
     pub by: Option<String>,
     pub why: Option<String>,
     pub instance: Option<String>,

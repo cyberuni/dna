@@ -47,14 +47,15 @@ All the datums of a capture are written, or none is.
 
 ## Erase a message
 
-Erasing a datum removes nothing that is attached to it. The words of a message are a fact attached to the message, so erasing the message alone leaves them readable. With `DNA_INSTANCE` set, or `--instance` on each command, find the fact, then erase both:
+The words of a message are a fact attached to it. Name the field, and they go too, with every earlier version of them:
 
 ```sh
-dna state <message> --field text      # the `id` under `facts` is the fact with the words
-dna erase <message> <fact> --by <you>
+dna erase <message> --field text --by <you>
 ```
 
-If the text was edited, erase each version. `dna connecting <message> --corrected-too` lists them all.
+Erasing removes nothing else that is attached. The answer names it under `left`: each datum that is attached and can still be read, up to 100, such as a note about the message. An answer to the message is one more message, and may quote it, so look at that too.
+
+What someone else wrote about your message stays, unless you may erase it. It is named there as well.
 
 ## Settings of a question
 

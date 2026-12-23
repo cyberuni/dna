@@ -196,11 +196,14 @@ enum What {
         #[arg(long, short, env = "DNA_INSTANCE")]
         instance: Option<String>,
     },
-    /// Erase the content of datums for good. The words of a message are a datum of their own: see its `text` with
-    /// `dna state`, and erase that one too
+    /// Erase the content of datums for good. The words of a message are a fact about it: `--field text` erases them
+    /// too. The answer says what is attached and still holds content
     Erase {
         #[arg(required = true)]
         ids: Vec<String>,
+        /// Erase the facts about the datums in this field too, in every version
+        #[arg(long = "field")]
+        fields: Vec<String>,
         #[arg(long)]
         by: String,
         /// The instance in use, by name or identity
@@ -439,7 +442,12 @@ fn act(typed: &Typed) -> Result<(), Value> {
             "do": "connecting", "connects": [{ "role": role, "to": to }],
             "corrected_too": corrected_too, "part": part.json(), "asked": asked.json(),
         }),
-        What::Erase { ids, by, instance } => json!({ "do": "erase", "datums": ids, "by": by, "instance": instance }),
+        What::Erase {
+            ids,
+            fields,
+            by,
+            instance,
+        } => json!({ "do": "erase", "datums": ids, "fields": fields, "by": by, "instance": instance }),
         What::Copy { place, by, why } => {
             // From here, because the service runs in another folder (R708).
             let full = std::path::absolute(place).map_err(|error| not_understood(&error.to_string()))?;

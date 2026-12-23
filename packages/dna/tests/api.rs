@@ -427,3 +427,156 @@ fn a_question_with_no_number_has_a_stated_one() {
     let reached = |at: usize| count(&steps["answers"][at]["reached"]);
     assert_eq!((reached(0), reached(1)), (0, 5), "R266: for each scope");
 }
+
+/// A store with a message in a thread, whose words were corrected once, and what others attached to it.
+fn a_message(store: &mut Memory) -> (Value, Value, Value) {
+    let set_up = json!({ "do": "set-up", "name": "chat", "by": "me", "voices": ["me", "other"] });
+    let me = ok(store, set_up)["by"].clone();
+    let voices = ok(store, json!({ "do": "instances" }))["instances"][0]["voices"].clone();
+    let thread = ok(
+        store,
+        json!({ "do": "capture", "by": me, "datums": [{ "content": "launch" }] }),
+    );
+    let post = json!({ "do": "post", "thread": thread["ids"][0], "by": me, "text": "the key is 1234" });
+    (me, voices[1].clone(), ok(store, post)["message"].clone())
+}
+
+fn the_text(store: &mut Memory, message: &Value) -> Value {
+    let state = json!({ "do": "state", "thing": message, "field": "text", "asked": { "instance": "chat" } });
+    ok(store, state)["state"][0]["facts"][0].clone()
+}
+
+#[test]
+fn an_erasure_says_what_still_holds_content() {
+    // R404, R432.
+    let store = &mut Memory::default();
+    let (me, other, message) = a_message(store);
+    let words = the_text(store, &message)["id"].clone();
+    let note = json!({ "do": "capture", "by": other, "datums": [{ "content": "a note", "connects": { "derived from": message } }] });
+    let note = ok(store, note)["ids"][0].clone();
+    let erase = json!({ "do": "erase", "datums": [message], "by": me });
+    let left = json!([
+        { "id": words, "role": "subject", "field": "text" },
+        { "id": note, "role": "derived from", "field": null },
+    ]);
+    // Neither the place in the thread nor a recording is named. Asked again, the answer is the same.
+    for _ in 0..2 {
+        let answer = ok(store, erase.clone());
+        assert_eq!((&answer["left"], &answer["more_left"]), (&left, &json!(false)), "R432");
+    }
+    assert_eq!(the_text(store, &message)["content"], "the key is 1234", "R404");
+}
+
+#[test]
+fn an_erasure_takes_the_facts_of_the_named_fields_along() {
+    // R431.
+    let store = &mut Memory::default();
+    let (me, _, message) = a_message(store);
+    let first = the_text(store, &message)["id"].clone();
+    let edit = json!({
+        "do": "edit", "fact": first, "content": "the key is gone", "by": me, "instance": "chat", "meaning": "recorded-wrongly",
+    });
+    let second = ok(store, edit)["fact"].clone();
+    let name = json!({ "do": "capture", "by": me, "datums": [{ "content": "kept", "connects": { "subject": message, "field": "name" } }] });
+    let name = ok(store, name)["ids"][0].clone();
+    let answer = ok(
+        store,
+        json!({ "do": "erase", "datums": [message], "fields": ["text"], "by": me }),
+    );
+    assert_eq!(answer["erased"], json!([message, first, second]), "every version");
+    assert_eq!(
+        answer["left"],
+        json!([{ "id": name, "role": "subject", "field": "name" }])
+    );
+    let held = ok(store, json!({ "do": "get", "ids": [first, second, name] }));
+    let gone = |at: usize| held["datums"][at]["gone"].clone();
+    assert_eq!(
+        (gone(0), gone(1), gone(2)),
+        (json!("erased"), json!("erased"), json!(null))
+    );
+}
+
+#[test]
+fn an_erasure_through_a_field_leaves_what_is_not_theirs_and_names_it() {
+    // R431, R432.
+    let store = &mut Memory::default();
+    let (me, other, _) = a_message(store);
+    let mine = ok(
+        store,
+        json!({ "do": "capture", "by": other, "datums": [{ "key": "it", "content": "x" }, { "content": "said by me", "connects": { "subject": "#it", "field": "text" } }] }),
+    );
+    let theirs = json!({ "do": "capture", "by": me, "datums": [{ "content": "said by another", "connects": { "subject": mine["ids"][0], "field": "text" } }] });
+    let theirs = ok(store, theirs);
+    let erase = json!({ "do": "erase", "datums": [mine["ids"][0]], "fields": ["text"], "by": other });
+    let answer = ok(store, erase.clone());
+    assert_eq!(answer["erased"], json!([mine["ids"][0], mine["ids"][1]]));
+    let left = json!([{ "id": theirs["ids"][0], "role": "subject", "field": "text" }]);
+    assert_eq!(answer["left"], left, "it is by someone else, so it stays");
+    let mut named = erase.clone();
+    named["datums"] = theirs["ids"].clone();
+    assert_eq!(ask(store, named), Err("not-allowed".into()), "R410");
+    let mut misspelled = erase;
+    misspelled["fields"] = json!(["memory/99999"]);
+    assert_eq!(ask(store, misspelled), Err("not-held".into()));
+}
+
+#[test]
+fn an_erasure_names_no_more_than_a_hundred() {
+    // R432.
+    for (count, more) in [(100, false), (101, true)] {
+        let store = &mut Memory::default();
+        let (me, _, message) = a_message(store);
+        ok(
+            store,
+            json!({ "do": "erase", "datums": [message], "fields": ["text"], "by": me }),
+        );
+        let notes: Vec<_> = (0..count)
+            .map(|at| json!({ "content": at, "connects": { "part": message } }))
+            .collect();
+        ok(store, json!({ "do": "capture", "by": me, "datums": notes }));
+        let answer = ok(store, json!({ "do": "erase", "datums": [message], "by": me }));
+        assert_eq!(answer["left"].as_array().unwrap().len(), 100);
+        assert_eq!(answer["more_left"], json!(more), "{count}");
+    }
+}
+
+#[test]
+fn what_was_left_can_be_erased_by_asking_again_with_the_field() {
+    // R413, R431: also a fact about a fact stays, and a fact with a value is named.
+    let store = &mut Memory::default();
+    let (me, other, message) = a_message(store);
+    let words = the_text(store, &message)["id"].clone();
+    let more = json!({ "do": "capture", "by": me, "datums": [
+        { "content": "in French", "connects": { "subject": words, "field": "text" } },
+        { "connects": { "subject": message, "field": "name", "value": other } },
+    ]});
+    let more = ok(store, more)["ids"].clone();
+    ok(store, json!({ "do": "erase", "datums": [message], "by": me }));
+    let again = json!({ "do": "erase", "datums": [message], "fields": ["text"], "by": me });
+    let answer = ok(store, again);
+    assert_eq!(
+        (&answer["already_erased"], &answer["erased"]),
+        (&json!([message]), &json!([words]))
+    );
+    let left = json!([
+        { "id": more[0], "role": "subject", "field": "text" },
+        { "id": more[1], "role": "subject", "field": "name" },
+    ]);
+    assert_eq!(answer["left"], left);
+}
+
+#[test]
+fn an_erasure_looks_at_ten_thousand_attached_datums() {
+    // R432. The recording of the message is one of those that connect it, and so is its place.
+    let store = &mut Memory::default();
+    let (me, _, message) = a_message(store);
+    let erase = json!({ "do": "erase", "datums": [message], "fields": ["text"], "by": me });
+    let attach = |count: usize| {
+        let empty: Vec<_> = (0..count).map(|_| json!({ "connects": { "part": message } })).collect();
+        json!({ "do": "capture", "by": me, "datums": empty })
+    };
+    ok(store, attach(9_900));
+    assert_eq!(ok(store, erase.clone())["more_left"], json!(false));
+    ok(store, attach(200));
+    assert_eq!(ok(store, erase)["more_left"], json!(true));
+}

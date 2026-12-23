@@ -5890,6 +5890,38 @@
 						}
 					]
 				},
+				"R431": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D85",
+							"resolved": []
+						}
+					]
+				},
+				"R432": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/store/forget/README.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D85",
+							"resolved": []
+						}
+					]
+				},
 				"UC13": {
 					"references": [
 						{
@@ -5936,6 +5968,15 @@
 						{
 							"list": "sdd.from",
 							"item": "store-fit",
+							"resolved": []
+						}
+					]
+				},
+				"UC13.6": {
+					"references": [
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D85",
 							"resolved": []
 						}
 					]

@@ -161,6 +161,7 @@ fn what_was_erased_is_not_in_a_copy() {
             assert!(reader.find(secret).unwrap().is_some());
             let request = forget::Request {
                 datums: vec![secret, same],
+                fields: vec![],
                 by: me,
                 why: None,
                 instance: None,
@@ -341,6 +342,7 @@ fn an_erasure_names_the_copies_that_may_hold_the_content() {
     assert_eq!(store.capture(&role, NOW), Err(CaptureRefusal::OnlyDnaWrites(0)), "R117");
     let request = |id| forget::Request {
         datums: vec![id],
+        fields: vec![],
         by: me,
         why: None,
         instance: None,

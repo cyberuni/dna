@@ -76,7 +76,14 @@ export interface Requests {
 	steps: { from: Id; ways: Way[]; steps?: number; most?: number; asked?: Asked }
 	recent: { before?: Id | 'beginning'; most?: number; within?: number; instance?: string }
 	changes: { after?: Id | 'beginning' | 'now'; most?: number; within?: number; instance?: string }
-	erase: { datums: Id[]; by: Id; why?: Id; instance?: string }
+	erase: {
+		datums: Id[]
+		/** The facts about the datums in these fields go too, in every version. `text` for the words of a message. */
+		fields?: Id[]
+		by: Id
+		why?: Id
+		instance?: string
+	}
 	drop: { by: Id; instance?: string }
 	/** `place` is the full path of the file to make. */
 	copy: { place: string; by: Id; why?: Id }
@@ -197,6 +204,10 @@ export interface Answers {
 		already_dropped: Id[]
 		record: Id | null
 		pending: boolean
+		/** What is attached and still holds content, at most 100. */
+		left: { id: Id; role: string | null; field: string | null }[]
+		/** There may be more than `left` names. */
+		more_left: boolean
 		/** Copies of the store that may still hold the content. */
 		copies: { record: Id; place: string; at: string }[]
 		/** This store is a copy, and the one it was made from may still hold the content. */

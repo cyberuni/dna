@@ -261,6 +261,7 @@ fn act(step: &Step, cast: &Cast, store: &Memory, facts: &[Id], all: &[Id]) -> Ac
         Step::Erase { by, what } => pick(all, *what).map_or(Act::Nothing, |id| {
             Act::Erase(Request {
                 datums: vec![id],
+                fields: vec![],
                 by: cast.people[*by],
                 why: None,
                 instance: None,
@@ -606,6 +607,7 @@ fn an_erased_secret_is_in_no_file() {
 
     let request = |by, datums: &[Id]| Request {
         datums: datums.to_vec(),
+        fields: vec![],
         by,
         why: None,
         instance: None,

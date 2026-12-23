@@ -104,6 +104,8 @@ See UC13.2.
 
 See UC13.3.
 
+decisions#D85 Updated through the command: text.
+
 ## R414
 
 Without them no question could say whether the datums it covers count.
@@ -177,3 +179,23 @@ Written for the capability of copying a store, D70 to D72.
 First judge round, 2026-12-22. Updated through the command: text.
 
 Second judge round, 2026-12-22. Updated through the command: text.
+
+## R431
+
+decisions#D85
+
+decisions#D85 Updated through the command: text.
+
+## R432
+
+decisions#D85
+
+decisions#D85 Updated through the command: text.
+
+decisions#D85 Updated through the command: text.
+
+decisions#D85 Updated through the command: text.
+
+## UC13.6
+
+Added for decisions#D85. UC13 now takes fields and says what is left. The graph's E402 and E403 say how fields fit.

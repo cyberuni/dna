@@ -10,6 +10,18 @@ import { allowed, ask } from './check.mjs'
 /** The program for each supported system. */
 export const programs = ['dna-linux-x64', 'dna-linux-arm64', 'dna-macos-x64', 'dna-macos-arm64']
 
+/** The pages that have to name the install command, as install#R869 says. Until the first release, it installs nothing. */
+export const pages = ['README.md', 'apps/web/src/content/docs/start.mdx']
+
+/** What is left to do once a version is offered. Nothing when every page names the install command. */
+export function leftToDo(read) {
+	const command = 'curl -fsSL https://cyberuni.github.io/dna/install.sh | sh'
+	const without = pages.filter((page) => !read(page).includes(command))
+	return without.length
+		? `A version is offered, so these have to name the install command now (install#R869): ${without.join(', ')}\n  ${command}`
+		: ''
+}
+
 export const checksum = (file) => createHash('sha256').update(readFileSync(file)).digest('hex')
 
 function main() {
@@ -36,6 +48,8 @@ function main() {
 	execFileSync('gh', ['release', 'create', `v${version}`, ...files, ...about, '--repo', repository], {
 		stdio: 'inherit',
 	})
+	const left = leftToDo((page) => readFileSync(new URL(`../../../${page}`, import.meta.url), 'utf8'))
+	if (left) process.stdout.write(`${left}\n`)
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main()

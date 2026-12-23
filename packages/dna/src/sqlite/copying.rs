@@ -266,9 +266,11 @@ impl Sqlite {
         Ok(is_left)
     }
 
-    /// Moves everything from the log into the file that is open here, also when that file was moved or replaced.
-    pub fn fold(&self) -> Result<(), Refusal> {
-        Ok(self.file.query_row("pragma wal_checkpoint(truncate)", [], |_| Ok(()))?)
+    /// Empties the log into the file that is open here, also when that file was moved or replaced. `false` when another
+    /// reader of the file held it up.
+    pub fn fold(&self) -> Result<bool, Refusal> {
+        let is_busy = "pragma wal_checkpoint(truncate)";
+        Ok(self.file.query_row(is_busy, [], |row| row.get::<_, i64>(0))? == 0)
     }
 }
 

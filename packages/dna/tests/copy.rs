@@ -18,6 +18,7 @@ use std::{
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
+    thread,
     time::{Duration, Instant},
 };
 
@@ -903,6 +904,151 @@ fn a_copy_takes_the_place_of_a_store_whose_service_still_runs() {
     let changes = place.dna("a.dna", &["changes"]).unwrap().to_string();
     assert!(changes.contains("kept") && !changes.contains("lost"), "R722, R724");
     assert!(changes.contains(added["point"].as_str().unwrap()), "R724");
+}
+
+/// A store with a service, whose log holds a lot. A copy that went on by itself takes its place, once `before` had the
+/// store. Gives the place, what the copy holds, and what `before` gave.
+fn replaced<T>(before: impl FnOnce(&Place, &str) -> T) -> (Place, Value, T) {
+    let place = Place::new();
+    let me = place.me();
+    place.dna("a.dna", &["copy", "b.dna", "--by", &me]).unwrap();
+    for store in ["a.dna", "b.dna"] {
+        for at in 0..10 {
+            let datums: Vec<_> = (0..20)
+                .map(|one| json!({ "content": format!("{store} {at} {one} {}", "x".repeat(500)) }))
+                .collect();
+            let request = json!({ "do": "capture", "by": me, "datums": datums }).to_string();
+            fs::write(place.at("request"), request).unwrap();
+            let mut command = program();
+            command.arg("--store").arg(place.at(store)).args(["do", "-"]);
+            let asked = fs::File::open(place.at("request")).unwrap();
+            assert!(command.stdin(asked).stdout(Stdio::null()).status().unwrap().success());
+        }
+    }
+    let held = place.dna("b.dna", &["changes"]).unwrap();
+    place.dna("b.dna", &["service", "stop"]).unwrap();
+    // Only the file itself is moved, so everything has to be in it.
+    let file = rusqlite::Connection::open(place.at("b.dna")).unwrap();
+    file.query_row("pragma wal_checkpoint(truncate)", [], |_| Ok(()))
+        .unwrap();
+    drop(file);
+    let log = fs::metadata(place.at("a.dna-wal")).unwrap();
+    assert!(log.len() > 0, "there is something to mix in");
+    let given = before(&place, &me);
+    fs::rename(place.at("b.dna"), place.at("a.dna")).unwrap();
+    (place, held, given)
+}
+
+/// Refused, naming the log of the earlier store, until a person moves it away. Nothing is changed.
+fn is_refused_until_the_log_is_gone(place: &Place, held: &Value, typed: &[&str]) {
+    let log = place.at("a.dna-wal");
+    let files = || (fs::read(place.at("a.dna")).unwrap(), fs::read(&log).unwrap());
+    let before = files();
+    for typed in [typed, &["about"]] {
+        let refused = place.dna("a.dna", typed).unwrap_err();
+        assert_eq!(refused["cause"], "leftovers", "R722: {typed:?}: {refused}");
+        assert!(
+            refused["message"].as_str().unwrap().contains(log.to_str().unwrap()),
+            "R722: {refused}"
+        );
+        assert!(files() == before, "R722: {typed:?}");
+    }
+    fs::remove_file(&log).unwrap();
+    assert_eq!(place.dna("a.dna", &["changes"]).unwrap(), *held, "R722, R724");
+}
+
+#[test]
+fn nothing_of_an_earlier_store_gets_into_the_copy_when_its_service_ends() {
+    thread::scope(|scope| {
+        for typed in [
+            &["service", "restart"][..],
+            &["service", "stop"],
+            &["service", "restart", "--now"],
+        ] {
+            scope.spawn(move || {
+                let (place, held, ()) = replaced(|_, _| ());
+                place.dna("a.dna", typed).unwrap();
+                assert_eq!(place.dna("a.dna", &["changes"]).unwrap(), held, "R722, R724: {typed:?}");
+            });
+        }
+        // Also when the copy comes only after the end.
+        scope.spawn(|| {
+            let (place, held, _) = replaced(|place, _| place.dna("a.dna", &["service", "stop"]).unwrap());
+            assert_eq!(place.dna("a.dna", &["changes"]).unwrap(), held, "R722, R724");
+        });
+        // It ends by itself once an erasure is finished, which another reader holds up until the copy is there.
+        scope.spawn(|| {
+            let (place, held, (reader, mut service)) = replaced(|place, me| {
+                let secret = place.dna("a.dna", &["add", "secret", "--by", me]).unwrap()["ids"][0].clone();
+                let reader = reads(&place.at("a.dna"));
+                place
+                    .dna("a.dna", &["erase", secret.as_str().unwrap(), "--by", me])
+                    .unwrap();
+                place.kill("a.dna");
+                let service = place.start("a.dna", &["serve", "--idle-minutes", "0"]);
+                let until = Instant::now() + Duration::from_secs(20);
+                while !place.at("a.dna.door").exists() || place.door("a.dna")["process"] != service.id() {
+                    assert!(Instant::now() < until);
+                    thread::sleep(Duration::from_millis(5));
+                }
+                (reader, service)
+            });
+            drop(reader);
+            assert!(service.wait().unwrap().success());
+            assert_eq!(fs::metadata(place.at("a.dna-wal")).unwrap().len(), 0, "R724");
+            assert_eq!(place.dna("a.dna", &["changes"]).unwrap(), held, "R722, R724");
+        });
+    });
+}
+
+/// Another program that reads a store, and holds up that its log is emptied.
+fn reads(store: &Path) -> rusqlite::Connection {
+    let reader = rusqlite::Connection::open(store).unwrap();
+    reader.execute_batch("begin; select count(*) from datum").unwrap();
+    reader
+}
+
+#[test]
+fn a_log_that_its_service_could_not_empty_is_not_taken_for_that_of_the_copy() {
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            let (place, held, ()) = replaced(|_, _| ());
+            place.kill("a.dna");
+            is_refused_until_the_log_is_gone(&place, &held, &["add", "lost", "--by", "me"]);
+        });
+        scope.spawn(|| {
+            // The reader is older than the last datums, so they cannot leave the log.
+            let (place, held, reader) = replaced(|place, me| {
+                let reader = reads(&place.at("a.dna"));
+                place.dna("a.dna", &["add", "later", "--by", me]).unwrap();
+                reader
+            });
+            let refused = place.dna("a.dna", &["service", "restart"]).unwrap_err();
+            assert_eq!(refused["cause"], "leftovers", "R722: {refused}");
+            drop(reader);
+            is_refused_until_the_log_is_gone(&place, &held, &["service", "restart"]);
+        });
+    });
+}
+
+/// A store whose service was killed has its own log beside it, also where the whole folder was put back from a backup.
+#[test]
+fn the_log_of_a_store_itself_is_no_leftover() {
+    let place = Place::new();
+    let me = place.me();
+    // This puts everything so far into the file, the mark too.
+    place.dna("a.dna", &["service", "stop"]).unwrap();
+    place.dna("a.dna", &["add", "kept", "--by", &me]).unwrap();
+    place.kill("a.dna");
+    let backup = Place::new();
+    for file in files(place.0.path()) {
+        fs::copy(place.at(&file), backup.at(&file)).unwrap();
+    }
+    for place in [&place, &backup] {
+        assert!(fs::metadata(place.at("a.dna-wal")).unwrap().len() > 0);
+        let changes = place.dna("a.dna", &["changes"]).unwrap().to_string();
+        assert!(changes.contains("\"kept\""), "R5, R722");
+    }
 }
 
 #[test]

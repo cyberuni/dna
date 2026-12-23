@@ -20,8 +20,9 @@ use std::{
 /// What begins the names of the folders in which a version is made ready. The install script uses them too. They are
 /// among the versions, because a person may keep stores beside that folder.
 const INCOMING: &str = ".incoming.";
-/// The one that holds it is the only install or update that runs. The system takes it back from one that was killed.
-const LOCK: &str = "install.lock";
+/// The one that holds it is the only install or update that runs. The system takes it back from one that was killed. It is
+/// among the versions, and has no name before the point, because beside that folder it could be the lock of a store.
+const LOCK: &str = ".lock";
 
 /// Where the installed program of a person is.
 struct Home {
@@ -111,7 +112,8 @@ impl Home {
         if !is_own(&home)? {
             let message = format!(
                 "the home folder {} does not belong to the user who runs this. Run it without sudo, as the person who \
-                 uses DNA. Nothing was changed",
+                 uses DNA. Where it has to be so, as in some containers, set HOME to a folder of your own, which DNA \
+                 then needs each time. Nothing was changed",
                 home.display()
             );
             return Err(refused("not-your-home", message));
@@ -128,8 +130,9 @@ impl Home {
 
     /// Keeps every other install and update away, until the file is closed.
     fn hold(&self) -> Result<File, Refused> {
-        let place = self.folder.join(LOCK);
-        fs::create_dir_all(&self.folder).map_err(at(&self.folder))?;
+        let versions = self.versions();
+        let place = versions.join(LOCK);
+        fs::create_dir_all(&versions).map_err(at(&versions))?;
         let own = || OpenOptions::new().append(true).create(true).open(&place);
         let file = handed_over(&place).map_or_else(own, Ok).map_err(at(&place))?;
         match file.try_lock() {

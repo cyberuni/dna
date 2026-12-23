@@ -71,11 +71,14 @@ One process, the service, owns the file (D32). It gathers waiting captures into 
 After a crash the note is still there. The number of names the file has tells whether step 4 happened. If not, the files are removed and the record
 is withdrawn, before the next request is answered. A drive without hard links is refused.
 
-A copy with a blank store ID was never opened, so a log beside it belongs to some earlier store, and DNA refuses to open it. When a copy was
-opened once and is then put by hand beside the log of another store, DNA cannot tell. SQLite would mix them.
+A copy with a blank store ID was never opened, so a log beside it belongs to some earlier store, and DNA refuses to open it. A copy that was opened has
+a store ID of its own. A service writes the ID of its store into its door, and takes the door down only when its log is empty. So when a door was left with
+another ID than that of the file, the log beside them is that of an earlier store, and DNA refuses this too. Without a door, such as when a person
+removed it, DNA cannot tell, and SQLite would mix the two.
 
-The service compares the file at its place with the one it opened, before each request and after each change. When another one is there, it folds the
-log into the file it has open and leaves, so that the next service opens the new file.
+The service compares the file at its place with the one it opened, before each request and after each change. When another one is there, it leaves, so
+that the next service opens the new file. Every service empties its log into the file it has open as the last thing it does, whatever ends it and
+whatever is at the place by then. So a copy can also be put there after the service ended.
 
 ## Loading many datums
 

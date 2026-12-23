@@ -1,12 +1,12 @@
 //! One thread writes and a few read. Captures that wait together are kept together, with one flush.
 
-use super::{location, now};
+use super::{location, now, Door};
 use crate::{
     api::{self, Failure, Request},
     ask::Network,
     copy::CopyRefusal,
     datum::{Id, Recording},
-    sqlite::{read_ahead, Begun, OpenRefusal, Settled, Sqlite},
+    sqlite::{logs, mark_in, read_ahead, Begun, OpenRefusal, Settled, Sqlite},
     store::Store,
 };
 use serde_json::Value;
@@ -46,8 +46,8 @@ enum Job {
     Written(Written),
     /// Clears up after copies that were cut short, and tells when that was tried.
     ClearUp(oneshot::Sender<()>),
-    /// Leaves nothing in the log.
-    Fold(oneshot::Sender<()>),
+    /// The last one. Tells whether nothing is left in the log.
+    End(oneshot::Sender<bool>),
 }
 
 /// What is known of the copies that are being made.
@@ -80,6 +80,8 @@ pub struct Engine {
     pub copying: Copying,
     /// The store had an earlier form until now.
     pub is_raised: bool,
+    /// What tells this store from its copies.
+    pub mark: String,
 }
 
 /// Says why the store at this place was not opened.
@@ -96,12 +98,29 @@ fn not_opened(store: &Path, refusal: OpenRefusal) -> Failure {
             let files = files.join(" and ");
             Failure::new(
                 "leftovers",
-                format!("{store} is a copy, and an earlier store left {files} beside it. Move that away first"),
+                format!("an earlier store left {files} beside the copy that is at {store} now. Move that away first"),
             )
         }
         OpenRefusal::Damaged(why) => Failure::new("damaged", format!("the store at {store} is damaged: {why}")),
         OpenRefusal::Trouble(why) => Failure::new("trouble", format!("the store at {store} cannot be opened: {why}")),
     }
+}
+
+/// Refuses a store beside which the log of an earlier one is left. SQLite would take it for that of the store. The service
+/// of the earlier one could not empty it, such as when it was killed after a copy took the place, and its door is left.
+pub fn has_its_own_log(store: &Path) -> Result<(), Failure> {
+    let left = Door::find(store).zip(mark_in(store));
+    // A door from before the marks tells none.
+    if !left.is_some_and(|(door, mark)| !door.mark.is_empty() && door.mark != mark) {
+        return Ok(());
+    }
+    let logs = logs(store);
+    if !logs.is_empty() {
+        return Err(not_opened(store, OpenRefusal::Leftovers(logs)));
+    }
+    // What is written from here on belongs to this store.
+    Door::take_down(store);
+    Ok(())
 }
 
 impl Engine {
@@ -112,6 +131,8 @@ impl Engine {
         let open = || Sqlite::open(store).map_err(|refusal| not_opened(store, refusal));
         let mut writer = open()?;
         let is_raised = writer.is_raised;
+        let marks = writer.marks().map_err(|refusal| not_opened(store, refusal.into()))?;
+        let mark = marks.last().map(|(_, mark)| mark.clone()).unwrap_or_default();
         let erasing = Arc::new(AtomicBool::new(true));
         let pending = erasing.clone();
         let copying = Copying::default();
@@ -137,15 +158,15 @@ impl Engine {
             erasing,
             copying,
             is_raised,
+            mark,
         })
     }
 
-    /// Puts what the log holds into the file that is open, before another one takes its place.
-    pub async fn fold(&self) {
+    /// Empties the log into the file that is open, whatever is at its place now, and writes nothing after that. A log that
+    /// is left would be taken for that of a copy which is put there. Tells whether it is empty.
+    pub async fn end(&self) -> bool {
         let (done, told) = oneshot::channel();
-        if self.writes.send(Job::Fold(done)).is_ok() {
-            let _ = told.await;
-        }
+        self.writes.send(Job::End(done)).is_ok() && told.await.unwrap_or(false)
     }
 
     /// Whether an erasure is still pending after everything that was asked before.
@@ -302,9 +323,9 @@ fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, e
                     capture(store, std::mem::take(&mut captures));
                     match other {
                         Job::Written(written) => work.finish(store, written),
-                        Job::Fold(done) => {
-                            let _ = store.fold();
-                            let _ = done.send(());
+                        Job::End(done) => {
+                            let _ = done.send(store.fold().unwrap_or(false));
+                            return;
                         }
                         // It was tried above.
                         Job::ClearUp(done) => drop(done.send(())),

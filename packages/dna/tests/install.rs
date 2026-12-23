@@ -327,7 +327,8 @@ impl Home {
 
     fn versions(&self) -> BTreeSet<String> {
         let all = fs::read_dir(self.at(".local/share/dna/versions")).unwrap();
-        all.map(|one| one.unwrap().file_name().into_string().unwrap()).collect()
+        let names = all.map(|one| one.unwrap().file_name().into_string().unwrap());
+        names.filter(|name| name != ".lock").collect()
     }
 
     /// Puts a script before a tool of the same name. `real` in it stands for that tool.
@@ -427,8 +428,9 @@ impl Home {
     /// What is at the place for DNA, and the versions, as `seen` gives it. `versions` names also what was made ready.
     fn installed(&self) -> BTreeMap<PathBuf, String> {
         let (mut seen, versions) = (self.seen(), self.at(".local/share/dna/versions"));
-        let is_version =
-            |rest: &Path| !rest.as_os_str().is_empty() && !rest.to_string_lossy().starts_with(".incoming.");
+        let is_version = |rest: &Path| {
+            !["", ".lock"].contains(&&*rest.to_string_lossy()) && !rest.to_string_lossy().starts_with(".incoming.")
+        };
         seen.retain(|file, _| file.strip_prefix(&versions).is_ok_and(is_version) || *file == self.link());
         seen
     }
@@ -1141,7 +1143,7 @@ fn an_install_holds_the_lock_with_what_the_system_has() {
     assert!(home.install(&site).status.success(), "R839");
     assert_eq!(home.runs(), Some(later(1)));
     fs::remove_file(home.link()).unwrap();
-    let held = fs::File::open(home.at(".local/share/dna/install.lock")).unwrap();
+    let held = fs::File::open(home.at(".local/share/dna/versions/.lock")).unwrap();
     held.lock().unwrap();
     let output = home.install(&site);
     assert!(
@@ -1149,6 +1151,59 @@ fn an_install_holds_the_lock_with_what_the_system_has() {
         "R850: {output:?}"
     );
     assert_eq!(home.runs(), None, "R850");
+}
+
+/// Beside the usual store, a person can give a store any name.
+#[test]
+fn no_store_keeps_an_install_or_an_update_away() {
+    let (site, home) = (Site::with(THIS), Home::new());
+    assert!(home.install(&site).status.success());
+    let stores = ["install", "update", "versions.dna"].map(|name| home.at(".local/share/dna").join(name));
+    for store in &stores {
+        home.ask(store, &["about"]).unwrap();
+    }
+    fs::remove_file(home.link()).unwrap();
+    let output = home.install(&site);
+    assert!(output.status.success(), "R839, R850: {output:?}");
+    site.offer(&later(1), &program(&later(1)));
+    let told = home.updated(&site);
+    assert_eq!(told["restarted"], paths(&stores.each_ref()), "R850, R851");
+}
+
+/// A copy can be put at the place of a store at any time, and it can have gone on by itself before.
+#[test]
+fn an_update_mixes_no_earlier_store_into_a_copy() {
+    let (site, home, [a, b]) = installed_with_services(["a.dna", "b.dna"]);
+    let me = home.ask(&a, &["set-up", "copying", "--by", "me"]).unwrap()["by"].clone();
+    let me = me.as_str().unwrap();
+    let copies = ["used", "new"].map(|name| {
+        let copy = home.store(name);
+        home.ask(&a, &["copy", copy.to_str().unwrap(), "--by", me]).unwrap();
+        copy
+    });
+    let set_up = home.ask(&b, &["set-up", "earlier", "--by", "other"]).unwrap();
+    for at in 0..20 {
+        let text = format!("{at} {}", "x".repeat(2000));
+        home.ask(&copies[0], &["add", &text, "--by", me]).unwrap();
+        home.ask(&a, &["add", &text, "--by", me]).unwrap();
+        home.ask(&b, &["add", &text, "--by", set_up["by"].as_str().unwrap()])
+            .unwrap();
+    }
+    let held = home.ask(&copies[0], &["changes"]).unwrap();
+    home.ask(&copies[0], &["service", "stop"]).unwrap();
+    for (copy, store) in copies.iter().zip([&a, &b]) {
+        assert!(fs::metadata(beside(store, "-wal")).unwrap().len() > 0);
+        fs::rename(copy, store).unwrap();
+    }
+    site.offer(&later(1), &program(&later(1)));
+    let told = home.updated(&site);
+    assert_eq!(told["restarted"], paths(&[&a, &b]), "R851");
+    assert_eq!(home.ask(&a, &["changes"]).unwrap(), held, "R851, copy#R724");
+    let other = home.ask(&b, &["changes"]).unwrap().to_string();
+    assert!(
+        other.contains("copying") && !other.contains("earlier"),
+        "R851, copy#R722"
+    );
 }
 
 /// What macOS has in place of sha256sum also finds a program that is not the one that was published.
@@ -2314,7 +2369,9 @@ fn an_install_into_the_home_of_somebody_else_is_refused() {
     }
     let output = home.install_command(&site).env("HOME", "/").output().unwrap();
     assert!(!output.status.success(), "R878: {output:?}");
-    assert!(said(&output).contains("without sudo"), "R878: {output:?}");
+    for way in ["without sudo", "set HOME to a folder of your own"] {
+        assert!(said(&output).contains(way), "R878: {output:?}");
+    }
     assert_eq!(site.asked(), ["/install.sh"], "R878: nothing was got");
 }
 
@@ -2328,7 +2385,9 @@ fn an_update_in_the_home_of_somebody_else_is_refused() {
     let output = home.update(&site);
     let why = trouble(&output);
     assert_eq!(why["cause"], "not-your-home", "R878: {why}");
-    assert!(why["message"].as_str().unwrap().contains("without sudo"), "R878: {why}");
+    for way in ["without sudo", "set HOME to a folder of your own"] {
+        assert!(why["message"].as_str().unwrap().contains(way), "R878: {why}");
+    }
     assert_eq!((home.seen(), process(&a)), (before, service), "R878");
     assert!(site.asked().is_empty(), "R878: nothing was got");
 }

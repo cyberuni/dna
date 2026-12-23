@@ -17,6 +17,9 @@ pub struct Door {
     /// Every request carries it, so a web page or another user cannot reach the store.
     pub key: String,
     pub process: u32,
+    /// The mark of the store that is served. A door that was left tells whose log is beside it.
+    #[serde(default)]
+    pub mark: String,
     /// What the DNA that serves tells of itself.
     #[serde(flatten)]
     pub program: Program,
@@ -37,11 +40,12 @@ pub fn private() -> OpenOptions {
 }
 
 impl Door {
-    pub fn new(port: u16, key: String) -> Self {
+    pub fn new(port: u16, key: String, mark: String) -> Self {
         Door {
             port,
             key,
             process: std::process::id(),
+            mark,
             program: Program::this(),
         }
     }

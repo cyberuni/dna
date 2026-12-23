@@ -2,7 +2,7 @@
 
 use super::{
     door::{keep_private, make_private, own, same, Door},
-    engine::{Copying, Engine},
+    engine::{has_its_own_log, Copying, Engine},
     listed, location,
     location::Kept,
     visits::Visits,
@@ -119,10 +119,15 @@ struct Leaving {
 /// Serves a store until nobody has used it for `idle`. Returns at once when another process already does.
 pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
     let store = location::checked(store)?;
-    let Some(_owned) = own(&store)? else {
+    let Some(owned) = own(&store)? else {
         return Ok(());
     };
+    // Only the system lets go of it, when it has closed the files of the store too. The next service would share them.
+    std::mem::forget(owned);
     keep_private(&store)?;
+    has_its_own_log(&store)?;
+    // Before the store is opened, so that a file that takes its place meanwhile is noticed.
+    let file = Kept::of(&store);
     // Before the store is opened, so that an update sees every store that may get a newer form (D115).
     listed::add(&store);
     let engine = Engine::start(&store).inspect_err(|failure| {
@@ -132,7 +137,7 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
         }
     })?;
     let is_raised = engine.is_raised;
-    serve_with(engine, &store, idle)?;
+    serve_with(engine, file, &store, idle)?;
     // The entry of a store that got a newer form stays until its next service ends. No process owns it, so it does not
     // count as running.
     if !is_raised {
@@ -141,7 +146,7 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
     Ok(())
 }
 
-fn serve_with(engine: Engine, store: &Path, idle: Duration) -> Result<(), Failure> {
+fn serve_with(engine: Engine, file: Kept, store: &Path, idle: Duration) -> Result<(), Failure> {
     make_private(store)?;
     let trouble = |error: std::io::Error| Failure::new("trouble", error.to_string());
     let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -164,12 +169,14 @@ fn serve_with(engine: Engine, store: &Path, idle: Duration) -> Result<(), Failur
             leaving: watch::channel(false).0,
         });
         let (erasing, copying) = (engine.erasing.clone(), engine.copying.clone());
+        let door = Door::new(port, key.clone(), engine.mark.clone());
+        let ending = engine.clone();
         let service = Service {
             engine,
             key: key.as_str().into(),
             life: life.clone(),
             port,
-            file: Arc::new(Kept::of(store)),
+            file: Arc::new(file),
             visits: Arc::default(),
         };
         let app = Router::new()
@@ -179,8 +186,7 @@ fn serve_with(engine: Engine, store: &Path, idle: Duration) -> Result<(), Failur
             .route("/open/{ticket}", get(enter))
             .fallback(get(page))
             .with_state(service);
-        Door::new(port, key).put_up(store)?;
-        let place = store.to_owned();
+        door.put_up(store)?;
         let until_unused = async move {
             unused(&life, &erasing, &copying, idle).await;
             // A copy that is being made ends as one that cannot be finished, and is cleared up (R506).
@@ -188,13 +194,17 @@ fn serve_with(engine: Engine, store: &Path, idle: Duration) -> Result<(), Failur
             while copying.now.load(Ordering::SeqCst) > 0 {
                 tokio::time::sleep(LOOK_AGAIN).await;
             }
-            Door::take_down(&place);
             tokio::time::sleep(GRACE).await;
         };
         axum::serve(listener, app)
             .with_graceful_shutdown(until_unused)
             .await
-            .map_err(trouble)
+            .map_err(trouble)?;
+        // Everything is answered, so this is the last that is written. When it fails, the door stays, as after a crash.
+        if ending.end().await {
+            Door::take_down(store);
+        }
+        Ok(())
     })
 }
 
@@ -393,7 +403,6 @@ async fn answer(
     match service.file.is_still_there() {
         Some(true) => {}
         Some(false) => {
-            service.engine.fold().await;
             service.life.leave(|_| true);
             return leaving();
         }

@@ -9,7 +9,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { isForMacos, isStatic } from './build.mjs'
 import { reasons } from './check.mjs'
-import { checksum, programs } from './offer.mjs'
+import { checksum, leftToDo, pages, programs } from './offer.mjs'
 
 const asked = { name: 'release', protection_rules: [{ type: 'required_reviewers', reviewers: [{ type: 'User' }] }] }
 const good = { ref: 'refs/heads/main', version: '0.10.0', tags: ['2014', 'v0.9.1', 'v0.2.0'], environments: [asked] }
@@ -110,8 +110,11 @@ test('R867, R877: every program that was tested is offered in one step, or none'
 		isRefused()
 		writeFileSync(last, programs.at(-1))
 
-		const { status, stderr, changed } = offer()
+		const { status, stdout, stderr, changed } = offer()
 		assert.equal(status, 0, stderr)
+		const root = new URL('../../../', import.meta.url)
+		const left = leftToDo((page) => readFileSync(new URL(page, root), 'utf8'))
+		assert.equal(stdout.trim(), left, 'R869')
 		// What a stopped release left goes first.
 		assert.match(changed[0], /DELETE repos\/a\/b\/releases\/7$/)
 		assert.match(changed[1], /DELETE repos\/a\/b\/releases\/8$/)
@@ -123,6 +126,19 @@ test('R867, R877: every program that was tested is offered in one step, or none'
 		for (const name of programs) assert.ok(sums.includes(`${checksum(join(folder, name))}  ${name}\n`))
 	} finally {
 		rmSync(folder, { recursive: true, force: true })
+	}
+})
+
+test('R869: after a release, each page that does not name the install command is named', () => {
+	const names = 'Run `curl -fsSL https://cyberuni.github.io/dna/install.sh | sh`.'
+	assert.equal(
+		leftToDo(() => names),
+		'',
+	)
+	for (const page of pages) {
+		const left = leftToDo((one) => (one === page ? 'Build it with cargo.' : names))
+		for (const one of pages) assert.equal(left.includes(one), one === page, one)
+		assert.match(left, /install\.sh \| sh/)
 	}
 })
 

@@ -124,7 +124,13 @@ impl From<rusqlite::Error> for OpenRefusal {
         if error.sqlite_error_code() == Some(ErrorCode::NotADatabase) {
             return OpenRefusal::NotAStore;
         }
-        match Refusal::from(error) {
+        Refusal::from(error).into()
+    }
+}
+
+impl From<Refusal> for OpenRefusal {
+    fn from(refusal: Refusal) -> Self {
+        match refusal {
             Refusal::Damaged(why) => OpenRefusal::Damaged(why),
             other => OpenRefusal::Trouble(format!("{other:?}")),
         }
@@ -146,11 +152,7 @@ impl Sqlite {
             };
             if is_new_copy {
                 // SQLite would take the log of an earlier store for the log of this one.
-                let left: Vec<_> = ["-wal", "-journal"]
-                    .iter()
-                    .map(|ending| beside(path, ending))
-                    .filter(|file| std::fs::metadata(file).is_ok_and(|file| file.len() > 0))
-                    .collect();
+                let left = logs(path);
                 if !left.is_empty() {
                     return Err(OpenRefusal::Leftovers(left));
                 }
@@ -226,10 +228,7 @@ impl Sqlite {
         };
         if form < FORM {
             if form > 0 {
-                store.forget_other_sets().map_err(|refusal| match refusal {
-                    Refusal::Damaged(why) => OpenRefusal::Damaged(why),
-                    refusal => OpenRefusal::Trouble(format!("{refusal:?}")),
-                })?;
+                store.forget_other_sets()?;
             }
             store.file.pragma_update(None, "user_version", FORM)?;
         }
@@ -561,6 +560,32 @@ fn number(row: &Row<'_>, at: usize) -> rusqlite::Result<Id> {
 ///
 /// Returns whether it is a copy that was never opened.
 fn whole(path: &Path) -> Result<bool, OpenRefusal> {
+    let file = without_log(path)?;
+    file.query_row("select count(*) from sqlite_schema", [], |_| Ok(()))?;
+    // Other files have no such table. Whether they are stores is found out later.
+    let unopened = file.query_row("select exists (select 1 from mark where mark = '')", [], |row| {
+        row.get(0)
+    });
+    Ok(unopened.unwrap_or(false))
+}
+
+/// The mark that the file of a store holds itself, without its log. `None` when it is still in the log, so the store is
+/// no copy. Nothing may have the store open here, for the same reason as in `whole`.
+pub fn mark_in(path: &Path) -> Option<String> {
+    let file = without_log(path).ok()?;
+    let last = "select mark from mark order by rowid desc limit 1";
+    file.query_row(last, [], |row| row.get(0)).ok()
+}
+
+/// The logs beside a store that hold something.
+pub fn logs(path: &Path) -> Vec<PathBuf> {
+    let all = ["-wal", "-journal"].map(|ending| beside(path, ending));
+    let holds = |file: &PathBuf| std::fs::metadata(file).is_ok_and(|file| file.len() > 0);
+    all.into_iter().filter(holds).collect()
+}
+
+/// Opens the file alone, whatever is beside it.
+fn without_log(path: &Path) -> rusqlite::Result<Connection> {
     let mut name = String::from("file:");
     for byte in path.as_os_str().as_encoded_bytes() {
         match byte {
@@ -569,13 +594,7 @@ fn whole(path: &Path) -> Result<bool, OpenRefusal> {
         }
     }
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI;
-    let file = Connection::open_with_flags(name + "?immutable=1", flags)?;
-    file.query_row("select count(*) from sqlite_schema", [], |_| Ok(()))?;
-    // Other files have no such table. Whether they are stores is found out later.
-    let unopened = file.query_row("select exists (select 1 from mark where mark = '')", [], |row| {
-        row.get(0)
-    });
-    Ok(unopened.unwrap_or(false))
+    Connection::open_with_flags(name + "?immutable=1", flags)
 }
 
 fn beside(path: &Path, ending: &str) -> PathBuf {
@@ -923,14 +942,12 @@ impl Store for Sqlite {
         if !self.file.query_row(pending, [], |row| row.get::<_, bool>(0))? {
             return Ok(false);
         }
-        // The log still holds the content until it is emptied, which another reader of the file can hold up.
-        let busy: i64 = self
-            .file
-            .query_row("pragma wal_checkpoint(truncate)", [], |row| row.get(0))?;
-        if busy == 0 {
+        // The log still holds the content until it is emptied.
+        let is_empty = self.fold()?;
+        if is_empty {
             self.file.execute("delete from erasing", [])?;
         }
-        Ok(busy != 0)
+        Ok(!is_empty)
     }
 
     fn check(&self) -> Result<Checked, Refusal> {

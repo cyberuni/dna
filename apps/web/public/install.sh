@@ -52,7 +52,8 @@ main() {
 	[ -n "${HOME:-}" ] || fail 'HOME is not set, so it is not known where to install DNA.'
 	# With sudo and the HOME of the person, all of it would belong to root, and neither DNA nor an update would work.
 	[ -O "$HOME" ] || fail "The home folder $HOME does not belong to the user who runs this. Nothing was changed." \
-		'Run it without sudo, as the person who is to use DNA.'
+		'Run it without sudo, as the person who is to use DNA.' \
+		'Where it has to be so, as in some containers, set HOME to a folder of your own, which DNA then needs each time.'
 	folder=${HOME%/}/.local/share/dna
 	place=${HOME%/}/.local/bin/dna
 
@@ -88,8 +89,10 @@ main() {
 	command -v sha256sum >/dev/null || command -v shasum >/dev/null ||
 		fail 'This needs sha256sum or shasum to check DNA, and neither is on this machine. Nothing was installed.'
 
-	mkdir -p "$folder" && (: >>"$folder/install.lock") || fail "DNA cannot be written into $folder. Nothing was installed."
-	exec 9>>"$folder/install.lock"
+	# Only DNA uses the folder of the versions. A person may have a store beside it, which has a lock of its own there.
+	mkdir -p "$folder/versions" && (: >>"$folder/versions/.lock") ||
+		fail "DNA cannot be written into $folder. Nothing was installed."
+	exec 9>>"$folder/versions/.lock"
 	lock || [ $? -ne 1 ] || fail 'An install or an update of DNA is running. Nothing was changed.'
 
 	if installed=$("$place" --version 2>/dev/null 9>&-); then
@@ -107,8 +110,7 @@ main() {
 	esac
 
 	say "Getting DNA $version."
-	# Only DNA uses the folder of the versions. A person may have a store beside it.
-	mkdir -p "$folder/versions" && new=$(mktemp -d "$folder/versions/.incoming.XXXXXX") || fail "DNA cannot be written into $folder. Nothing was installed."
+	new=$(mktemp -d "$folder/versions/.incoming.XXXXXX") || fail "DNA cannot be written into $folder. Nothing was installed."
 	trap 'rm -f "$new/SHA256SUMS" "$new/dna-$system"; rmdir "$new" 2>/dev/null || true' EXIT
 	trap 'exit 1' HUP INT TERM
 	for file in SHA256SUMS "dna-$system"; do

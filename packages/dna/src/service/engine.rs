@@ -204,6 +204,8 @@ impl Engine {
             copying: copying.clone(),
             being_made: HashSet::new(),
         };
+        // Before the first request, so that no question has to ask for it, and then wait for a step of preparing.
+        work.clear_up(&mut writer);
         thread::spawn(move || write(&mut writer, &to_write, &count, &pending, &mut work));
         // Questions can be asked meanwhile. When this fails, they are only slower.
         let place = store.to_owned();

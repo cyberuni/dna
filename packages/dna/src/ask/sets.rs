@@ -183,7 +183,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     }
 
     fn newest_member(&self, set: Id, scope: Option<Id>) -> Result<Option<Id>, Refusal> {
-        let mut after = Some(Id(self.cut.0.saturating_add(1)));
+        let mut after = Some(self.cut.later(1));
         loop {
             let part = self
                 .network

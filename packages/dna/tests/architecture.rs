@@ -100,6 +100,11 @@ fn check(folder: &str, path: &Path, is_first: bool, wrong: &mut Vec<String>) {
     let source = fs::read_to_string(path).unwrap();
     let found = forbidden(folder, &source, is_first);
     wrong.extend(found.iter().map(|used| format!("{} uses {used}", path.display())));
+    // D117: how an identity is a number in a file concerns the adapter alone. The vocabulary checks itself in its tests.
+    let numbers = ["numbered(", ".number()"];
+    if numbers.iter().any(|used| source.contains(used)) && !["sqlite", "datum"].contains(&folder) {
+        wrong.push(format!("{} uses the numbers of the words", path.display()));
+    }
     if source.contains("rusqlite") && folder != "sqlite" {
         wrong.push(format!("{} uses the database", path.display()));
     }

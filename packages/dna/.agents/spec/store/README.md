@@ -110,6 +110,8 @@ The goals:
   <!-- ail sdd.decided-by: decisions#D114 -->
 - **N34** (assumed) Choosing the place for DNA (K46), or installing DNA once for every user of a machine.
   <!-- ail sdd.decided-by: decisions#D106 -->
+- **N35** (assumed) Finding out whom a name in a text means, and telling somebody that a message mentions them (K49). The app that captures the message knows the first, and an app that asks or follows can do the second.
+  <!-- ail sdd.decided-by: decisions#D119 -->
 
 ## Key terms
 
@@ -181,8 +183,8 @@ The goals:
   <!-- ail sdd.from: dna-spec -->
 - **K35** (assumed) Copy: a file that DNA made from a store when an actor asked for it, with everything that was recorded in the store up to the record of that copy, and nothing later. It is a store itself. A copy is finished at the moment it is at its place, which happens in one step. Until then DNA controls the file it writes for it. From then on, or while the disk with an unfinished one cannot be reached, it is not a file that DNA controls for the store it was made from.
   <!-- ail sdd.decided-by: decisions#{D70, D71} -->
-- **K36** (assumed) Wait: a fact about a message in the field `awaits` of the starting vocabulary, with a person as its value. The message waits for that person while the wait is counted and not corrected, no message that is counted and not corrected connects it in the role `answers`, and no fact in the field `dealt with` that is counted and not corrected is about that wait. An answer or such a fact that is withdrawn brings the wait back.
-  <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D89 -->
+- **K36** (assumed) Wait: a fact about a message in the field `awaits` of the starting vocabulary, with a person as its value. The message waits for that person while the wait is counted, is not corrected, and holds at the chosen world time (ask#R258), no message that is counted and not corrected connects it in the role `answers`, and no fact in the field `dealt with` that is counted and not corrected is about that wait. An answer or such a fact that is withdrawn brings the wait back. A message can wait for several people, each by a wait of its own, and by the default rule (ask#R216) a later wait ends an earlier one only when it follows it.
+  <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D89, D120} -->
 - **K37** (assumed) Reading mark: a fact about a thread in the field `read to` of the starting vocabulary, whose author is the person who read and whose value is a message of the thread. A message of a thread is unread for a person when the person is not its author, and either the person has no reading mark in that thread, or the message comes after the place that ask#R298 gives to the message that the mark of that person recorded last, among those counted and not corrected, names.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D89 -->
 - **K38** (assumed) Kept answer: a datum that names, in the role `derived from`, what it was worked out from, such as a summary, an index entry, or a conclusion. A replacement that names nothing in that role is one when what it replaced is.
@@ -207,6 +209,8 @@ The goals:
   <!-- ail sdd.decided-by: decisions#{D108, D111} -->
 - **K48** (approved) Supported macOS: macOS 15 or later, on an Apple (arm64) or an Intel (x64) processor.
   <!-- ail sdd.from: Council 2026-12-23; sdd.decided-by: decisions#D116 -->
+- **K49** (assumed) Mention: a fact about a message in the field `mentions` of the starting vocabulary, with a participant as its value, such as a person or an agent. It says that whoever captured it takes the message to refer to that participant. A message can have none, one, or many, each a fact of its own. It is no wait (K36).
+  <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D119 -->
 
 ## Actors and goals
 
@@ -345,6 +349,8 @@ Later work, with no criteria here. Each becomes a child spec of its own before i
     <!-- ail -->
   - **UC1.5** (assumed) The DNA that would open the store is older than the form a newer one wrote it in, and cannot read it: the request is refused (E4).
     <!-- ail -->
+  - **UC1.6** (assumed) A DNA from before the first release wrote the store, in a form older than that of the first release: the request is refused (E11).
+    <!-- ail sdd.decided-by: decisions#D117 -->
 
 ### **UC2** (induced) — Set up an instance (A5.1, A10.1)
 <!-- ail sdd.from: dna-spec; sdd.serves: A5.1, A10.1 -->
@@ -358,7 +364,7 @@ Later work, with no criteria here. Each becomes a child spec of its own before i
 - **Success:** a question, an edit, a drop, or an erasure that names the instance uses its schema. The schema is changed later by capturing and correcting
   its datums (UC3, UC4).
 - **Extensions:**
-  - **UC2.1** (assumed) The schema names no voice, the request names no author, or either names an identity that the store does not hold: refused (E7).
+  - **UC2.1** (assumed) The schema names no voice, the request names no author, or an author, a voice, or who else may erase is an identity that the store does not hold or a word of the starting vocabulary: refused (E7).
     <!-- ail -->
   - **UC2.2** (assumed) The store already has an instance of that name: refused (E8).
     <!-- ail -->
@@ -374,10 +380,11 @@ flowchart TD
   S -->|E2: the location cannot be shared safely, or cannot be written| loc[Refused, naming the location]
   S -->|E3: the store is damaged in a way DNA must notice| dmg[Reported as damaged, and nothing captured]
   S -->|E4: no service runs, and the DNA that would open it cannot read the form a newer one wrote| newer[Refused, and the store unchanged]
+  S -->|E11: no service runs, and a DNA from before the first release wrote the store in a form older than that of the first release| early[Refused, and the store unchanged]
   S -->|E5: DNA stops before it answers| stop[Told that the result is not known]
   I([Set up an instance])
   I -->|E6: a new name, an author, and at least one voice| made[The instance can be used]
-  I -->|E7: no voice, no author, or one not held| novoice[Refused]
+  I -->|E7: no voice, no author, or a person who is not held or is a word of the starting vocabulary| novoice[Refused]
   I -->|E8: a name in use| taken[Refused, and the instance that has it unchanged]
   U([A request that needs or names an instance])
   U -->|E9: the store holds the instance| by[Its schema is used]
@@ -410,6 +417,8 @@ flowchart TD
   <!-- ail sdd.from: UC1 -->
 - **R11** (directed) A store that holds 10 million datums takes further captures (E1).
   <!-- ail sdd.from: UC1, K21; sdd.decided-by: Council 2026-12-22 -->
+- **R26** (assumed) When no service runs, and a DNA from before the first release wrote the store, in a form older than that of the first release, the request is refused, naming that cause and no other, and the store is unchanged (E11).
+  <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D117 -->
 
 ### UC2
 
@@ -431,7 +440,7 @@ flowchart TD
   <!-- ail sdd.from: UC2, dna-spec; sdd.decided-by: decisions#D23 -->
 - **R20** (assumed) The author that set up the first instance in a store is the runner of that store, and stays so when others set up more (E6).
   <!-- ail sdd.from: UC2, K20 -->
-- **R25** (assumed) In setting up an instance, the author, a voice, and who else may erase are each a datum that the store holds or a new one by name. A name used more than once in the request is one datum. An empty text is never a name, and neither is a text that has the form of an identity. An identity that the store does not hold is refused, and so is such a text, naming it (E6, E7).
+- **R25** (assumed) In setting up an instance, the author, a voice, and who else may erase are each a datum that the store holds or a new one by name. A name used more than once in the request is one datum. An empty text is never a name, and neither is a text that has the form of an identity, nor a word of the starting vocabulary (R27). An identity that the store does not hold is refused, and so is such a text, naming it (E6, E7).
   <!-- ail sdd.from: UC2 -->
 
 ### UC*: every entry point
@@ -444,6 +453,8 @@ flowchart TD
   <!-- ail sdd.from: UC* -->
 - **R24** (assumed) The same request gives the same outcome through every entry point that offers it, with one exception. Where the way of a program into DNA was set up with a fixed author or a fixed instance, the author is always that one, whatever the request names, and the instance is that one when the request names none.
   <!-- ail sdd.from: UC*; sdd.decided-by: decisions#{D9, D52} -->
+- **R27** (assumed) A request that takes a person, as its author, as a voice, as who else may erase, or as whom a message waits for, is refused when it gives a word of the starting vocabulary there, by its text or by its identity. The refusal has a cause of its own, names the word, and says to use another name or the identity of the person. When something else is wrong with the request as well, either cause may be the one given. What the datums of a capture connect is not checked for this, so neither is a wait that is captured as datums.
+  <!-- ail sdd.from: UC*; sdd.decided-by: decisions#D118 -->
 
 ## Open questions
 

@@ -2,7 +2,7 @@
 #![cfg(unix)]
 
 use dna::{
-    ask::Network,
+    ask::{Network, Refusal},
     capture::*,
     copy::{elsewhere, CopyRefusal, Request},
     datum::{vocabulary as v, *},
@@ -395,34 +395,11 @@ fn a_copy_is_not_mixed_with_what_an_earlier_store_left() {
     assert!(Sqlite::open(&at("a.dna")).is_ok(), "R722");
 }
 
-/// A store of each earlier form: before DNA could copy, and before it had words for an inbox.
-#[test]
-fn a_store_of_an_earlier_form_goes_on() {
-    for (form, back) in [
-        (1, "drop table copying; alter table mark drop column first; delete from datum where id in (92, 140, 141, 142);"),
-        (2, "delete from datum where id in (140, 141, 142);"),
-    ] {
-        let folder = tempfile::tempdir().unwrap();
-        let place = folder.path().join("a.dna");
-        let (store, me) = new(&place);
-        let before = (store.marks().unwrap(), store.changes(BEGINNING, usize::MAX).unwrap());
-        drop(store);
-        let file = rusqlite::Connection::open(&place).unwrap();
-        // They listed every set beside its newest member, also where nothing was said.
-        let sets = "insert or replace into newest values (1, 1);";
-        file.execute_batch(&format!("{back} {sets} pragma user_version = {form};"))
-            .unwrap();
-        drop(file);
-        let mut store = Sqlite::open(&place).unwrap();
-        assert_eq!(
-            (store.marks().unwrap(), store.changes(BEGINNING, usize::MAX).unwrap()),
-            before
-        );
-        for (id, name) in v::ALL {
-            assert_eq!(store.find(*id).unwrap().unwrap().content(), Some(&(*name).into()), "{form}");
-        }
-        assert!(store.check().unwrap().is_whole());
-        copy(&mut store, &folder.path().join("b.dna"), me);
+/// The number by which the file holds a datum.
+fn in_file(id: Id) -> i64 {
+    match id.kind() {
+        Kind::Word(word) => -i64::from(word.number()),
+        Kind::Minted(number) => number.try_into().unwrap(),
     }
 }
 
@@ -466,7 +443,11 @@ fn a_check_names_what_is_wrong_and_changes_nothing() {
     assert!(copied.check().unwrap().is_whole(), "a copy can be checked too");
     drop((store, copied));
 
-    let it = it.0;
+    let member = in_file(v::MEMBER);
+    let it = in_file(it);
+    let last_recording = "update recording";
+    let mut missed = vec![];
+    let is_last = "where id = (select max(id) from recording)";
     for (at, (damage, said)) in [
         (format!("delete from datum where id = {it}"), "is not in the store"),
         (
@@ -486,19 +467,58 @@ fn a_check_names_what_is_wrong_and_changes_nothing() {
             "cannot be read",
         ),
         (
-            format!("update datum set links = x'01ffff7f' where id = {it}"),
+            format!("update datum set links = x'03feff7f' where id = {it}"),
             "is not in the store",
         ),
         (
-            format!("delete from attached where target = {it} and role = {}", v::MEMBER.0),
+            format!("delete from attached where target = {it} and role = {member}"),
             "what connects each datum",
         ),
+        // A number below 0 that is no word of this DNA.
+        (
+            format!("update datum set links = x'030b' where id = {it}"),
+            "cannot be read",
+        ),
+        ("insert into datum values (-5, 0, null, x'')".into(), "no identity"),
         ("update place set position = 7".into(), "the order in sets"),
         (
             "update newest set membership = membership - 1".into(),
             "the newest members",
         ),
         ("delete from newest".into(), "the newest members"),
+        (
+            "update newest set target = 0, membership = 0 where target = (select max(target) from newest)".into(),
+            "the newest members",
+        ),
+        // No word was ever recorded, so none is a recording, a first datum or a membership.
+        (format!("update newest set membership = {member}"), "the newest members"),
+        (
+            "update newest set target = -9223372036854775808".into(),
+            "the newest members",
+        ),
+        (
+            format!("{last_recording} set first = -1 {is_last}"),
+            "belong to another recording",
+        ),
+        (
+            format!("{last_recording} set first = 1 {is_last}"),
+            "belong to another recording",
+        ),
+        (format!("{last_recording} set id = -1 {is_last}"), "as a recording"),
+        (
+            format!("{last_recording} set id = 4611686018427387904 {is_last}"),
+            "is not in the store",
+        ),
+        (
+            format!("{last_recording} set id = 9223372036854775807 {is_last}"),
+            "is not in the store",
+        ),
+        (
+            format!("{last_recording} set id = 4611686018427387904, first = 4611686018427387904 {is_last}"),
+            "nothing recorded",
+        ),
+        ("update mark set first = -1".into(), "the marks"),
+        ("update mark set first = 2".into(), "the marks"),
         ("delete from handle".into(), "the handles"),
         ("update handle set text = 'another'".into(), "the handles"),
     ]
@@ -514,9 +534,16 @@ fn a_check_names_what_is_wrong_and_changes_nothing() {
         let before = store.changes(BEGINNING, 99);
         let checked = store.check().unwrap();
         let found = checked.problems.iter().any(|problem| problem.what.contains(said));
-        assert!(found, "{damage}: {checked:?}");
+        if !found {
+            missed.push((damage.clone(), checked));
+        }
         assert_eq!(store.changes(BEGINNING, 99), before);
+        // Asking may be refused, and never fails in another way.
+        if let Err(refusal) = store.newest_memberships(None, 99) {
+            assert!(matches!(refusal, Refusal::Damaged(_)), "{damage}: {refusal:?}");
+        }
     }
+    assert!(missed.is_empty(), "{missed:#?}");
 }
 
 #[test]

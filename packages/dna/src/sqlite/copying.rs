@@ -1,7 +1,7 @@
 //! Writes a copy of the store while it stays in use. The copy is a private file under another name until it is whole.
 //! Then it gets its own name in one step that replaces nothing.
 
-use super::{beside, to_write, Sqlite};
+use super::{beside, number_if_any, stored::stored, to_write, Sqlite};
 use crate::{
     ask::Refusal,
     copy::{plan_copy, plan_withdrawal, CopyRefusal, Request},
@@ -166,7 +166,7 @@ impl Sqlite {
                 self.write(&written)?;
                 self.file.execute(
                     "update copying set record = ? where token = ?",
-                    params![written.datums[0].id.0 as i64, token],
+                    params![stored(written.datums[0].id), token],
                 )?;
                 Ok::<_, Refusal>(written)
             })?;
@@ -209,11 +209,10 @@ impl Sqlite {
                 "select place, device, record, finished from copying where token = ?",
                 [token],
                 |row| {
-                    let record: Option<i64> = row.get(2)?;
                     Ok((
                         PathBuf::from(row.get::<_, String>(0)?),
                         row.get::<_, Option<i64>>(1)?,
-                        record.map(|id| Id(id as u64)),
+                        number_if_any(row, 2)?,
                         row.get::<_, bool>(3)?,
                     ))
                 },
@@ -312,7 +311,7 @@ impl Begun {
             // Whoever opens it first draws the mark for what it records from here on.
             copy.execute(
                 "insert into mark (mark, first) values ('', ?)",
-                [self.recording.id.0 as i64 + 1],
+                [stored(self.recording.id.later(1))],
             )?;
             copy.execute_batch("commit")
         };

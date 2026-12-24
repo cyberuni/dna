@@ -157,6 +157,8 @@ pub enum Refusal {
     /// The store never held this datum, or did not hold it yet at the chosen point.
     NotHeld(Id),
     Dropped(Id),
+    /// A person has to be named here, and this is a word of the vocabulary.
+    NotAPerson(Id),
     LaterThanNow,
     /// The world time is not on the timeline the question is about.
     NotOnTimeline(Option<Id>),
@@ -172,6 +174,15 @@ pub enum Refusal {
     Damaged(String),
     /// The store itself failed.
     Trouble(String),
+}
+
+/// Somebody may think that they give a name, and give a word of the vocabulary. DNA itself records nothing as said by a
+/// word (D118).
+pub fn person(id: Id) -> Result<Id, Refusal> {
+    if id.is_vocabulary() {
+        return Err(Refusal::NotAPerson(id));
+    }
+    Ok(id)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

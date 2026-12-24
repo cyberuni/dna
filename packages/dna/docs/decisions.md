@@ -651,6 +651,46 @@ Later on the same day, the agent asked the owner about three proposals of its ow
 signing? I suggest not now". The owner: "q5: later". "Q6: run the pull request tests on macOS too? I suggest yes, on macos-15 only". The owner: "q6: yes". So another oldest version, or an end of Intel, needs the owner's
 word again. Agent: the check of a pull request runs on `macos-15`, which has an Apple processor. Intel is tested only in a release.
 
+**D117. There are two kinds of identity: a word, and a number that a store mints.** Agent, on 2026-12-23. Until then an identity was one number: words had those below 1,000, and a store minted from 1,000 on. The owner:
+"That 1000 is a magic number. Is there a way to prevent thay by structure or convention?" The agent proposed structure, in the code and in the file, and the owner said: "no consumer yet. If we want to fix it, this is the right
+time". The rest is the agent's. In the code an identity is one of two kinds, and only the vocabulary makes words. In the file a word is below 0 and a minted number above it, so either kind can grow without end. Minted numbers begin at 1.
+Words keep their numbers. The form of the file rises from 3 to 4 and does not begin again at 1, because an old store would then be read wrongly. Forms 1 to 3 are refused, because only a DNA from before the first release wrote them, and
+converting them would be code that nobody needs. The general way to raise a store of an earlier form stays, because D115 and install#R864 rest on it, and a unit test plays the later DNA. A store of 135,000 datums became 1.1% larger, and
+one of 1.4 million 2.7% smaller, since the people and things recorded first have small numbers now. In the program an identity was an enum at first, which takes 16 bytes. Going
+through every kept answer of a store of 1.4 million datums then took 15 to 18% longer than before. So it is one private number of 8 bytes now, whose sign tells the kind, which took back about 14%. A profile then showed that SQLite compiled
+the same questions again for each role they were asked for, already before this decision. That is turned off, and the question went from 1,046, 1,036 and 1,051 ms before this decision to 838, 844 and 860 ms, both programs running at the
+same moment on a core each. No other question of `benches/scale.rs` became slower than before. Alternatives: a named constant and a rule to keep below it, which is still a border that can be reached; a border so high that nobody
+reaches it, which makes every minted number long; a separate column for the kind, which makes each index larger; or words without numbers in the file, which takes more space in every connection. What would change it: a third
+kind of identity, such as one from another store.
+
+**D118. A word of DNA is never a person.** Agent, on 2026-12-23, who found that `--by awaits` recorded the word `awaits` as the author, while `--by mentions` made a person with that name. A request that takes a person, as its author, as a
+voice, as who else may erase, or as whom a message waits for, now refuses a word, and says to use another name or the identity of the person. The voices of a question are included: the list `["every"]` counted only what the word
+`every` had recorded, which is nothing. The refusal is in the core, where a change gets its author, so it holds for every way in. DNA writes no word as an author itself. What somebody captures as plain datums is not
+checked, such as a fact in the field `awaits` whose value is a word, because anything may be connected to anything (D1). Alternatives: make a person with the name of the word, which leaves two datums that a request cannot tell apart
+by that name; or ask for a sign before a name, which makes every ordinary use longer. What would change it: names of people that are often words of DNA.
+
+**D119. `mentions` is a word of DNA, and is read as "every".** The agent asked the owner whether to build `mentions` in, with the rule `every` as part of it, as one of three things to do now. The owner, on 2026-12-23: "merge and continue here".
+Earlier in the same session the owner had said: "`mention` is essentially a one-way link. The relation datum is two-way. we can consider it.", and: "dna wouldn't know which `Ben` it is referring to. It can be zero, one, or many. And generally, the application code that in the
+logic to change the message to a markdown or html before sending that in." The rest is the agent's.
+A mention is a fact about a message in the field `mentions`, with a participant as its value: whoever captured it takes the message to refer to that one. The app finds out whom a name means. DNA reads no text, says nothing about how it was
+decided, and tells nobody. It is apart from `awaits`, which waits for an answer. It is taken back with `withdraws`.
+The rule is part of it, because with the ordinary rule `current` two mentions captured together were said to disagree, and one added later hid the first. So a field can have a rule by default, which holds until the schema of an instance names a
+usable one. It is one line where the schema gives the rule, so asking, kept answers and both stores follow it. Only `mentions` has such a rule. A mention that is edited as `happened` stays in the state of the message, and the later one names it as `follows`. What connects a person
+gives only the later one. To take somebody out of a message, withdraw the mention or edit it as `recorded wrongly`. A new mention is news for a kept answer that was worked out from the message, unlike a wait or a reading mark, because it says what the message is about.
+The word has the number 143. The form of the file stays 4, because no release has that form yet.
+Alternatives: let each app make a field of its own, so no two apps find each other's mentions; a role on the message itself, which nobody else could add or take back; one fact with several values, which can only be changed as a whole; or a rule written into the
+schema at set-up, which a person can forget, and which an instance from before lacks. What would change it: a second field of the vocabulary that needs a rule of its own, or an owner who wants DNA to tell the ones who are mentioned.
+
+**D120. `awaits` is read as "every".** The agent asked the owner, on 2026-12-23: "Should I add the `awaits` fix, then push the branch ... and open a pull request ...?" It had described the fix as: "P1. Give `awaits` the `every` rule? Today, if a message waits
+for Ben and Ana later adds Cy, it disappears from Ben's inbox unanswered. I suggest yes, before the first release." The owner answered: "yes to both". The rest is the agent's.
+With the rule `current`, a wait that the same author added later ended the first one, in the state of the message and in the question that the inbox asks. Two waits captured together were said to disagree. A message can wait for several people, and each wait is a
+fact of its own, so none of them says anything about another. Now `mentions` and `awaits` have a rule by default, where D119 says that only `mentions` has one. An instance can still name another rule.
+What ends a wait stays as it was: an answer ends it for everyone, a fact in the field `dealt with` ends the one it names, and `withdraws` takes one back. A wait that is edited as `happened`, to wait for somebody else, has ended. The message leaves the inbox of
+the first person and comes into that of the other. The state of the message still gives both waits, and the later one names the earlier as `follows`. So ask what connects the message or the person to learn whom it still waits for.
+`read to` and `dealt with` stay read as `current`.
+Alternatives: leave the rule out and tell every app to put all the people into one capture, which does not help a person who is added later; or one fact with all the people as its values, which can only be answered or taken back as a whole. What would change it: a use
+in which naming somebody new is meant to release the one named before, without an edit.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

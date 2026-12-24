@@ -1,6 +1,6 @@
 use super::record;
 use crate::{
-    ask::{Network, Refusal, Schema, Toward},
+    ask::{person, Network, Refusal, Schema, Toward},
     capture::{runner, Written},
     datum::{vocabulary as v, Datum, Id, Recording},
 };
@@ -87,6 +87,7 @@ pub fn plan_erasure<N: Network + ?Sized>(
     if datums.is_empty() {
         return Err(EraseRefusal::NoDatum);
     }
+    person(request.by)?;
     for named in [Some(request.by), request.why]
         .into_iter()
         .flatten()
@@ -142,13 +143,13 @@ pub fn plan_erasure<N: Network + ?Sized>(
     }
     let at = last.map_or(now, |last| now.max(last.at + 1));
     let recording = Recording {
-        id: Id(next.0 + 1),
+        id: next.later(1),
         at,
         by: request.by,
         from: None,
         why: request.why,
     };
-    let (datums, recording) = record(v::ERASED, &planned.erased, recording);
+    let (datums, recording) = record(next, v::ERASED, &planned.erased, recording);
     planned.record = Some(next);
     Ok((planned, Some(Written { datums, recording })))
 }

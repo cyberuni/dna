@@ -76,7 +76,10 @@ pub fn read_at<N: Network + ?Sized>(
                 _ => None,
             };
             let Some(present) = at else { return Ok(None) };
-            let cut = reader.network().last_until(present)?.map_or(Id(0), |last| last.id);
+            let cut = reader
+                .network()
+                .last_until(present)?
+                .map_or(Id::BEFORE_MINTED, |last| last.id);
             Moment { cut, present }
         }
     };

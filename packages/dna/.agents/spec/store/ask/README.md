@@ -33,7 +33,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail sdd.from: dna-spec -->
   - **UC6.3** (assumed) A field is read as a sum and a fact is no number: no total is given (E212).
     <!-- ail -->
-  - **UC6.4** (assumed) The schema gives the field more than one reading rule, or one that asking does not offer: it is read as "current", and the answer says so (E213).
+  - **UC6.4** (assumed) The schema gives the field more than one reading rule, or one that asking does not offer: it is read by its default rule (R216), and the answer says so (E213).
     <!-- ail -->
   - **UC6.5** (assumed) The start or the end of a fact is not on the timeline of its scope: the fact is reported as unplaced (E205).
     <!-- ail -->
@@ -167,12 +167,12 @@ flowchart TD
   B -->|E206: the cause is corrected, and neither the fact nor a confirmation of it was captured with the correction or since| b1[Reported as in doubt, on the fact or on its total]
   B -->|E207: the cause is not corrected, or the fact or a confirmation of it was captured with the correction or since| b2[Not in doubt]
   L([What is left for a field])
-  L -->|E208: read as current, or no reading rule, one fact or more| l1[All of them, each with its recording]
+  L -->|E208: read as current, by the schema or by default, one fact or more| l1[All of them, each with its recording]
   L -->|E209: no fact| l2[Nothing holds]
-  L -->|E210: read as every| l3[All that started]
+  L -->|E210: read as every, by the schema or by default| l3[All that started]
   L -->|E211: read as a sum of numbers| l4[The total, naming each fact in doubt]
   L -->|E212: read as a sum, and a fact is no number| l5[No total, and that fact named]
-  L -->|E213: more than one reading rule, or one other than current, every and a sum| l6[Read as current, and the answer says so]
+  L -->|E213: more than one reading rule, or one other than current, every and a sum| l6[Read by its default rule, and the answer says so]
   Q([A question])
   Q -->|E214: it names a datum the store does not hold, or a point it never gave| q1[Refused, naming it]
   Q -->|E215: recorded by a moment later than now| q2[Refused]
@@ -243,15 +243,15 @@ flowchart TD
   <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D37 -->
 - **R215** (induced) The state does not return a fact that starts after the chosen world time (E203).
   <!-- ail sdd.from: UC6, dna-spec -->
-- **R216** (induced) A field with no reading rule is read as "current", and the answer does not say that a rule could not be used (E208).
-  <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D23 -->
+- **R216** (assumed) A field to which the schema gives no reading rule is read by its default rule, which is "every" for `mentions` (K49 of the parent) and `awaits` (K36 of the parent), and "current" for every other field, and the answer does not say that a rule could not be used (E208, E210).
+  <!-- ail sdd.from: UC6, dna-spec, store#{K49, K36}; sdd.decided-by: decisions#{D23, D119, D120} -->
 - **R217** (induced) A field read as "every" returns each counted, uncorrected fact that has started, also when it has ended (E204, E210).
   <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D23 -->
 - **R218** (induced) A field read as a sum returns only the total, without the facts themselves except as R219, R223, and R287 name them, of the counted, uncorrected facts that have started, without those whose own end is reached. A fact that follows or comes later ends none of them (E204, E211).
   <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D23 -->
 - **R219** (assumed) A field read as a sum gives no total when a fact that it would add up (R218) is no number, and names each such fact (E212).
   <!-- ail sdd.from: UC6 -->
-- **R220** (assumed) A field to which the schema of the instance in use gives more than one reading rule, or one other than "current", "every", and a sum, is read as "current", and the answer says that the rule could not be used (E213).
+- **R220** (assumed) A field to which the schema of the instance in use gives more than one reading rule, or one other than "current", "every", and a sum, is read by its default rule (R216), and the answer says that the rule could not be used (E213).
   <!-- ail sdd.from: UC6; sdd.decided-by: decisions#D23 -->
 - **R221** (induced) A field with no fact left is answered as one in which nothing holds, which can be told apart from a thing the store does not hold (E209).
   <!-- ail sdd.from: UC6, dna-spec -->
@@ -275,6 +275,8 @@ flowchart TD
   <!-- ail sdd.from: UC6, store-fit, store#{K12, K13, K21}; sdd.decided-by: decisions#D13 -->
 - **R287** (assumed) A total is reported as in doubt, naming each fact in it that rests on a corrected cause as R224 has it. The total is given all the same (E206, E211).
   <!-- ail sdd.from: UC6 -->
+- **R300** (assumed) The state of a field says that its facts disagree when the field is read as "current" and more than one fact is left, and never when it is read by another rule. So several mentions (K49 of the parent) of one message do not disagree, and neither do several of its waits (K36 of the parent), by the default rule (E208, E210).
+  <!-- ail sdd.from: UC6, store#{K49, K36}; sdd.decided-by: decisions#{D119, D120} -->
 
 ### UC7
 

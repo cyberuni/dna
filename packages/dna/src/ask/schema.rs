@@ -16,6 +16,15 @@ pub struct Schema {
     pub may_erase: HashSet<Id>,
 }
 
+/// The rule of a field for which the schema names none that can be used (R216). A message mentions several people,
+/// and waits for them, each by a fact of its own. So none of these ends another or disagrees with it (D119, D120).
+fn default_rule(field: Id) -> Id {
+    match field {
+        v::MENTIONS | v::AWAITS => v::EVERY,
+        _ => v::CURRENT,
+    }
+}
+
 impl Schema {
     /// The schema as recorded up to `cut`. A change has effect only when its author was a voice when it was
     /// recorded, so nobody can admit themselves (R18).
@@ -23,7 +32,7 @@ impl Schema {
         let set_up = match network.recording(instance)? {
             Some(recording) if recording.id <= cut => recording.id,
             Some(_) => {
-                let is_one = Schema::read(network, instance, Id(u64::MAX)).is_ok();
+                let is_one = Schema::read(network, instance, Id::AFTER_ALL).is_ok();
                 let refusal = if is_one {
                     Refusal::NotYetAnInstance
                 } else {
@@ -114,9 +123,9 @@ impl Schema {
             .map(|rules| rules.iter().copied().collect::<Vec<_>>())
             .as_deref()
         {
-            None | Some([]) => (v::CURRENT, false),
+            None | Some([]) => (default_rule(field), false),
             Some([rule @ (v::CURRENT | v::EVERY | v::SUM)]) => (*rule, false),
-            Some(_) => (v::CURRENT, true),
+            Some(_) => (default_rule(field), true),
         }
     }
 

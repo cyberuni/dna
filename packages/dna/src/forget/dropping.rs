@@ -1,6 +1,6 @@
 use super::record;
 use crate::{
-    ask::{Network, Reader, Refusal, Settings},
+    ask::{person, Network, Reader, Refusal, Settings},
     capture::{instances, runner, Written},
     datum::{vocabulary as v, Id, Recording},
 };
@@ -38,6 +38,7 @@ pub fn plan_drop<N: Network + ?Sized>(
 ) -> Result<(Dropped, Option<Written>), DropRefusal> {
     let instance = instance.ok_or(Refusal::NoInstance)?;
     let reader = Reader::new(network, &Settings::of(instance, now))?;
+    person(by)?;
     if network.find(by)?.is_none() {
         return Err(Refusal::NotHeld(by).into());
     }
@@ -81,13 +82,13 @@ pub fn plan_drop<N: Network + ?Sized>(
     }
     let at = network.last()?.map_or(now, |last| now.max(last.at + 1));
     let recording = Recording {
-        id: Id(next.0 + 1),
+        id: next.later(1),
         at,
         by,
         from: None,
         why: None,
     };
-    let (datums, recording) = record(v::DROPPED, &plan.dropped, recording);
+    let (datums, recording) = record(next, v::DROPPED, &plan.dropped, recording);
     plan.record = Some(next);
     Ok((plan, Some(Written { datums, recording })))
 }

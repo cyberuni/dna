@@ -1,7 +1,7 @@
 //! A copy of a store is a store of its own. DNA records each one it makes, so that an erasure can name it (D71).
 
 use crate::{
-    ask::{Network, Refusal},
+    ask::{person, Network, Refusal},
     capture::{as_datum, Written},
     datum::{vocabulary as v, Body, Content, Datum, Id, Link, Recording},
 };
@@ -41,7 +41,7 @@ fn written<N: Network + ?Sized>(
     why: Option<Id>,
 ) -> Result<Written, Refusal> {
     let recording = Recording {
-        id: Id(datums[datums.len() - 1].id.0 + 1),
+        id: datums[datums.len() - 1].id.later(1),
         at: network.last()?.map_or(now, |last| now.max(last.at + 1)),
         by,
         from: None,
@@ -62,6 +62,7 @@ pub fn plan_copy<N: Network + ?Sized>(
     by: Id,
     why: Option<Id>,
 ) -> Result<Written, Refusal> {
+    person(by)?;
     for named in [Some(by), why].into_iter().flatten() {
         if network.find(named)?.is_none_or(|datum| datum.is_dropped()) {
             return Err(Refusal::NotHeld(named));
@@ -75,7 +76,7 @@ pub fn plan_copy<N: Network + ?Sized>(
         links: vec![link(v::COPIED, last.id)],
     };
     let typed = Datum {
-        id: Id(next.0 + 1),
+        id: next.later(1),
         body: Body::Held(None),
         links: vec![link(v::TYPED, next), link(v::TYPE, v::COPIED)],
     };
@@ -145,7 +146,7 @@ pub fn elsewhere<N: Network + ?Sized>(network: &N, datums: &[Id], own: Option<Id
         let is_itself = own.is_some_and(|own| {
             network
                 .recording(record)
-                .is_ok_and(|by| by.is_some_and(|by| by.id.0 + 1 == own.0))
+                .is_ok_and(|by| by.is_some_and(|by| by.id.later(1) == own))
         });
         let held_it = |(id, gone): &(Id, Option<Id>)| *id < record && gone.is_none_or(|gone| record < gone);
         if !is_itself && held.iter().any(held_it) {

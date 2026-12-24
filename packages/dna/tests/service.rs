@@ -895,6 +895,22 @@ fn a_service_does_not_stop_before_an_erasure_is_finished() {
     );
 }
 
+#[test]
+fn a_store_from_before_the_first_release_is_named_as_such() {
+    let place = Place::new();
+    place.me();
+    place.dna(&["service", "stop"]).unwrap();
+    let file = rusqlite::Connection::open(place.store()).unwrap();
+    file.pragma_update(None, "user_version", 3).unwrap();
+    drop(file);
+    let before = fs::read(place.store()).unwrap();
+    let refused = place.dna(&["about"]).unwrap_err();
+    assert_eq!(refused["cause"], "too-early-store", "R26, R23: {refused}");
+    let why = refused["message"].as_str().unwrap();
+    assert!(why.contains("before the first release"), "R26: {why}");
+    assert!(fs::read(place.store()).unwrap() == before, "R26: it is left as it was");
+}
+
 /// SQLite waits 5 seconds for a lock, and an erasure that another program holds up keeps the file locked as long. A service
 /// that opened the store meanwhile always waited, and gave up now and then.
 #[test]
@@ -904,7 +920,7 @@ fn a_service_starts_at_once_while_another_program_holds_up_an_erasure() {
     place.dna(&["service", "stop"]).unwrap();
     let [writer, reader] = [(); 2].map(|()| rusqlite::Connection::open(place.store()).unwrap());
     // As a service leaves it that was killed before the content was gone from the log.
-    writer.execute("insert into erasing values (1000)", []).unwrap();
+    writer.execute("insert into erasing values (1)", []).unwrap();
     reader.execute_batch("begin; select count(*) from datum").unwrap();
     let since = Instant::now();
     let started = place.dna(&["service", "start"]).expect("R504, R5");
@@ -2315,7 +2331,7 @@ fn a_service_whose_store_is_gone_is_not_replaced() {
         place.tell("speaks", &json!(speaks));
         for typed in [
             &["about"][..],
-            &["add", "x", "--by", "1000"],
+            &["add", "x", "--by", "1"],
             &["open", "--no-browser"],
             &["door"],
         ] {
@@ -2535,7 +2551,7 @@ fn a_service_that_does_not_do_as_it_is_told_is_reported_in_time() {
         ] {
             scope.spawn(move || {
                 let (home, place) = (Home::new(), Place::new());
-                let tells = "speaks) echo '{\"version\":\"9.0.0\",\"speaks\":1,\"form\":3}' ;;";
+                let tells = "speaks) echo '{\"version\":\"9.0.0\",\"speaks\":1,\"form\":4}' ;;";
                 script(&home.at("2"), &format!("{tells}\n*serve) {serves} ;;"));
                 home.lead_to("2");
                 let (refused, _) = in_time(home.command("1", &place, &["service", "restart"]), "R564");
@@ -2631,4 +2647,52 @@ fn a_service_is_listed_for_its_user_while_it_runs() {
     assert_eq!(listed(), 1, "D109");
     told(&home.command("1", &place, &["service", "stop"]).output().unwrap()).unwrap();
     assert_eq!(listed(), 0, "D109");
+}
+
+/// R27, on the command line and to an agent.
+#[test]
+fn a_word_of_dna_is_refused_as_a_person_on_each_way_in() {
+    let place = Place::new();
+    let me = place.me();
+    let made = place.dna(&["add", "plan", "--by", &me]).unwrap();
+    let thread = made["ids"][0].as_str().unwrap();
+    let store = place.store().with_extension("copy.dna");
+    let copy = store.to_str().unwrap();
+    let typed: [&[&str]; 11] = [
+        &["set-up", "other", "--by", "awaits"],
+        &["set-up", "other", "--by", "read-to"],
+        &["set-up", "other", "--by", &me, "--voice", "awaits"],
+        &["post", thread, "hi", "--by", "awaits"],
+        &["post", thread, "hi", "--by", "read-to"],
+        &["post", thread, "hi", "--by", &me, "--awaits", "awaits"],
+        &["add", "x", "--by", "awaits"],
+        &["erase", thread, "--by", "awaits"],
+        &["drop", "--by", "awaits", "-i", "chat"],
+        &["copy", copy, "--by", "awaits"],
+        &["state", thread, "--voice", "awaits", "-i", "chat"],
+    ];
+    for typed in typed {
+        let refused = place.dna(typed).unwrap_err();
+        assert_eq!(refused["cause"], "not-a-person", "{typed:?}: {refused}");
+        assert!(
+            message(&refused).contains("Use another name, or the identity"),
+            "{refused}"
+        );
+    }
+    assert!(!store.exists());
+
+    let mut agent = Agent::new(&place, &["--by", "awaits", "--instance", "chat"]);
+    let datums = json!([{ "content": "x" }]);
+    let (cause, told) = agent.refusal("dna_capture", &json!({ "datums": datums }));
+    assert_eq!(cause, "not-a-person", "{told}");
+    assert!(told.starts_with("awaits is a word"), "{told}");
+    let post = json!({ "thread": thread, "text": "hi" });
+    assert_eq!(agent.refusal("dna_post", &post).0, "not-a-person");
+    agent.end();
+    let mut agent = Agent::new(&place, &["--by", &me, "--instance", "chat"]);
+    let waits = json!({ "thread": thread, "text": "hi", "awaits": ["awaits"] });
+    assert_eq!(agent.refusal("dna_post", &waits).0, "not-a-person");
+    let voices = json!({ "thing": thread, "asked": { "voices": ["awaits"] } });
+    assert_eq!(agent.refusal("dna_state", &voices).0, "not-a-person");
+    agent.end();
 }

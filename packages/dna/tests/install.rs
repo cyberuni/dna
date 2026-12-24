@@ -2142,20 +2142,13 @@ fn an_update_stays_when_a_store_was_given_a_newer_form() {
     is_back(&home, &home.update(&site), &[&a], "R864");
 }
 
-/// The service of a store that gets the form of this DNA stays in the list, so that an update can see it.
+/// So that an update sees only the stores that may have got a newer form (D115).
 #[test]
-fn a_store_that_was_given_a_newer_form_stays_in_the_list() {
+fn a_store_that_was_given_no_newer_form_leaves_the_list() {
     let (_site, home, [a]) = installed_with_services(["a.dna"]);
     let listed = || fs::read_dir(home.at(".local/share/dna/services")).unwrap().count();
     home.ask(&a, &["service", "stop"]).unwrap();
     assert_eq!(listed(), 0);
-    let store = rusqlite::Connection::open(&a).unwrap();
-    let earlier = "delete from datum where id in (140, 141, 142); pragma user_version = 2";
-    store.execute_batch(earlier).unwrap();
-    drop(store);
-    home.ask(&a, &["service", "start"]).unwrap();
-    home.ask(&a, &["service", "stop"]).unwrap();
-    assert_eq!(listed(), 1, "R864");
     home.ask(&a, &["service", "start"]).unwrap();
     home.ask(&a, &["service", "stop"]).unwrap();
     assert_eq!(listed(), 0, "R864");

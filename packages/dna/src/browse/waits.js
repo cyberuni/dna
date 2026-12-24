@@ -1,6 +1,7 @@
 // What waits for somebody, and what they have not read. All of it is asked, and only `answer`, `dealWith` and `markRead` say anything.
 
 import { ask, Refused } from './ask.js'
+import { checkName } from './person.js'
 
 /** An answer ends a wait for everyone. Dealing with it ends that one wait. */
 const OVER = [
@@ -91,6 +92,8 @@ export async function unread(thread, person, asked) {
 /** A capture or a post by somebody who may be new to the store. Gives who it was recorded as. */
 async function capture(who, datums) {
 	if (who.by.includes('/')) return ask({ do: 'capture', by: who.by, datums })
+	// DNA cannot tell that this new datum is meant as a person, so the name is looked at first.
+	await checkName(who.name)
 	return ask({ do: 'capture', by: '#who', datums: [{ key: 'who', content: who.name }, ...datums] })
 }
 const isNow = (who, told) => (who.by.includes('/') ? who : { ...who, by: told.keys.who })

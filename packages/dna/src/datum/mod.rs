@@ -2,17 +2,87 @@
 
 pub mod vocabulary;
 
-/// A datum's identity inside one store: a number that only goes up and is never reused.
-/// Because it only goes up, it is also the recorded order (K25).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct Id(pub u64);
+/// A datum's identity inside one store: a word of the starting vocabulary, or a number that the store minted. `kind`
+/// tells which. The order of the two kinds matters: every word was there before the first datum that a store mints, so
+/// identities compare in recorded order (K25).
+///
+/// The sign keeps the kinds apart: words are below 0. It is one number and not an enum, because a question can look up very
+/// many identities, and an enum takes twice the memory (D117). Only this module knows the number.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Id(i64);
 
-/// The first number a store mints. Everything below it is the starting vocabulary, the same in every store.
-pub const FIRST_MINTED: u64 = 1000;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// A word of the starting vocabulary, the same in every store.
+    Word(Word),
+    /// The number that the store gave. It begins at 1, only goes up, and is never reused.
+    Minted(u64),
+}
+
+/// One word of the starting vocabulary. Only the vocabulary makes these, so no number that comes from outside becomes one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Word(u16);
+
+impl Word {
+    /// For the adapter that writes identities to a file.
+    pub fn number(self) -> u16 {
+        self.0
+    }
+}
 
 impl Id {
+    /// Stands for no datum. It is after every word and before everything that a store records.
+    pub const BEFORE_MINTED: Id = Id(0);
+    pub const FIRST_MINTED: Id = Id(1);
+    /// Stands for no datum. It is after everything that a store records.
+    pub const AFTER_ALL: Id = Id(i64::MAX);
+
+    /// Among each other, words keep the order of their numbers.
+    const fn word(number: u16) -> Id {
+        Id(i64::MIN + number as i64)
+    }
+
+    /// The identity with this number. It is never a word. `None` when no store ever gives this number.
+    pub fn minted(number: u64) -> Option<Id> {
+        i64::try_from(number).ok().filter(|number| *number > 0).map(Id)
+    }
+
+    pub fn kind(self) -> Kind {
+        if self.is_vocabulary() {
+            Kind::Word(Word((self.0 - i64::MIN) as u16))
+        } else {
+            Kind::Minted(self.0 as u64)
+        }
+    }
+
     pub fn is_vocabulary(self) -> bool {
-        self.0 < FIRST_MINTED
+        self.0 < 0
+    }
+
+    /// The identity that a store mints this many after it. The first one comes right after the words.
+    pub fn later(self, by: usize) -> Id {
+        Id(self.0.max(0).saturating_add_unsigned(by as u64))
+    }
+
+    /// Every identity that a store mints from this one on, up to `end` and without it.
+    pub fn until(self, end: Id) -> impl Iterator<Item = Id> {
+        (self.0.max(1)..end.0).map(Id)
+    }
+}
+
+impl std::fmt::Debug for Id {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.kind().fmt(f)
+    }
+}
+
+/// For a message about the store itself. Actors see the mark of the store too.
+impl std::fmt::Display for Id {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.kind() {
+            Kind::Word(_) => f.write_str(vocabulary::named_as(*self)),
+            Kind::Minted(number) => number.fmt(f),
+        }
     }
 }
 
@@ -130,4 +200,43 @@ pub struct Recording {
     pub by: Id,
     pub from: Option<Id>,
     pub why: Option<Id>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_word_comes_before_everything_that_a_store_mints() {
+        for (word, name) in vocabulary::ALL {
+            assert!(word.is_vocabulary(), "{name}");
+            for minted in [Id::BEFORE_MINTED, Id::FIRST_MINTED, Id(60), Id::AFTER_ALL] {
+                assert!(*word < minted, "{name} and {minted:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn words_keep_the_order_of_their_numbers() {
+        assert!(vocabulary::ALL.windows(2).all(|pair| pair[0].0 < pair[1].0));
+    }
+
+    #[test]
+    fn no_number_makes_a_word() {
+        let word = |number: u16| Id::word(number).0 as u64;
+        for number in [0, word(1), word(u16::MAX), u64::MAX, i64::MAX as u64 + 1] {
+            assert_eq!(Id::minted(number), None, "{number}");
+        }
+        assert_eq!(Id::minted(1), Some(Id::FIRST_MINTED));
+        assert_eq!(Id::minted(1).map(Id::kind), Some(Kind::Minted(1)));
+    }
+
+    #[test]
+    fn identities_go_on_from_one_to_the_next() {
+        assert_eq!(vocabulary::SUBJECT.later(1), Id::FIRST_MINTED);
+        assert_eq!(Id::BEFORE_MINTED.later(1), Id::FIRST_MINTED);
+        assert_eq!(Id::AFTER_ALL.later(1), Id::AFTER_ALL);
+        let run: Vec<_> = Id::FIRST_MINTED.until(Id(4)).collect();
+        assert_eq!(run, [Id(1), Id(2), Id(3)]);
+    }
 }

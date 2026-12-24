@@ -10,7 +10,9 @@ pub use failure::Failure;
 pub use request::Request;
 
 use crate::{
-    ask::{moment, Condition, Match, Member, Only, Place, Reader, Schema, Settings, Toward, Voices, Way, WorldTime},
+    ask::{
+        moment, person, Condition, Match, Member, Only, Place, Reader, Schema, Settings, Toward, Voices, Way, WorldTime,
+    },
     capture::{instances, Capture, Edit, Meaning, NewDatum, NewInstance, Question, Ref, Start, Unless, Who, Written},
     copy::{self, elsewhere},
     datum::{vocabulary as v, Id, Link, Recording},
@@ -71,7 +73,7 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
         Request::Edit(asked) => {
             let (edit, settings) = {
                 let names = Names::of(store)?;
-                let mut edit = Edit::of(names.id(&asked.fact)?, Id(0));
+                let mut edit = Edit::of(names.id(&asked.fact)?, Id::BEFORE_MINTED);
                 edit.by = asked.by.as_deref().map(|by| names.id(by).map(Ref::Held)).transpose()?;
                 edit.from = asked
                     .from
@@ -99,7 +101,7 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                     edit,
                     Settings {
                         instance,
-                        ..Settings::of(Id(0), now)
+                        ..Settings::of(Id::BEFORE_MINTED, now)
                     },
                 )
             };
@@ -208,7 +210,7 @@ pub fn to_copy(store: &dyn Store, asked: &AskedCopy) -> Result<copy::Request, Fa
         datum.map(|_| id).ok_or_else(|| Failure::not_held(id))
     };
     Ok(copy::Request {
-        by: held(asked.by.as_ref().ok_or_else(Failure::no_author)?)?,
+        by: person(held(asked.by.as_ref().ok_or_else(Failure::no_author)?)?)?,
         why: asked.why.as_ref().map(held).transpose()?,
         place: asked.place.clone().into(),
     })
@@ -600,8 +602,9 @@ fn to_post(store: &dyn Store, asked: &request::NewPost, now: i64) -> Result<Capt
     if asked.direction {
         datums.push(NewDatum::new().link(v::TYPED, Ref::New(0)).link(v::TYPE, v::DIRECTION));
     }
-    for person in &asked.awaits {
-        datums.push(NewDatum::fact(Ref::New(0), v::AWAITS).link(v::VALUE, names.id(person)?));
+    for awaited in &asked.awaits {
+        let awaited = person(names.id(awaited)?)?;
+        datums.push(NewDatum::fact(Ref::New(0), v::AWAITS).link(v::VALUE, awaited));
     }
     if let Some(scope) = scope {
         datums = datums
@@ -759,11 +762,12 @@ fn to_settings(names: &Names<'_>, asked: &Asked, now: i64) -> Result<Settings, F
             scopes.iter().map(scope).collect::<Result<_, _>>()?
         }
     };
+    let voice = |voice: &String| Ok::<_, Failure>(person(names.id(voice)?)?);
     let voices = match &asked.voices {
         None => Voices::Schema,
         Some(OneOrMany::One(every)) if every == "every" => Voices::Every,
-        Some(OneOrMany::One(voice)) => Voices::Only(vec![names.id(voice)?]),
-        Some(OneOrMany::Many(voices)) => Voices::Only(voices.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?),
+        Some(OneOrMany::One(one)) => Voices::Only(vec![voice(one)?]),
+        Some(OneOrMany::Many(voices)) => Voices::Only(voices.iter().map(voice).collect::<Result<_, _>>()?),
     };
     let recorded_by = match asked.recorded_by.as_deref() {
         None => None,

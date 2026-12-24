@@ -149,6 +149,10 @@ flowchart TD
   <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D86 -->
 - **R137** (assumed) A request that posts a message to a thread, through the local service, the command line, or the endpoint for agents, takes questions that must find nothing in the same way, and is refused in the same way (E112, E113).
   <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D86 -->
+- **R138** (assumed) A text read as the identity of a datum that a store recorded never names a datum of the starting vocabulary (E100).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D117 -->
+- **R139** (assumed) DNA adds no mention (K49 of the parent) that a request does not give as a fact of its own: none for a post, and none for a text that names a participant (E100).
+  <!-- ail sdd.from: UC3, store#K49; sdd.decided-by: decisions#D119 -->
 
 ### UC4
 

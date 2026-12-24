@@ -1,9 +1,13 @@
 //! Where the next part of a long list goes on, as a text that only its own question can use again (R274).
 
-use super::{names::Names, request::AskedPart, Failure};
+use super::{
+    names::{word, Names},
+    request::AskedPart,
+    Failure,
+};
 use crate::{
     ask::{Place, Settings, Toward},
-    datum::Id,
+    datum::{vocabulary as v, Id, Kind},
 };
 use std::fmt::Debug;
 use std::num::NonZeroUsize;
@@ -71,13 +75,32 @@ impl Part {
     fn text(&self, toward: Toward, after: &After) -> String {
         let After { scope, place, datum } = after;
         let toward = if toward == Toward::End { 'e' } else { 's' };
-        let scope = scope.map_or(String::new(), |scope| format!("{:x}", scope.0));
+        let scope = scope.map_or(String::new(), written);
         let position = place
             .position
             .map_or(String::new(), |position| format!("{:x}", position.to_bits()));
-        let plain = format!("{toward}.{scope}.{position}.{:x}.{:x}", place.membership.0, datum.0);
+        let plain = format!(
+            "{toward}.{scope}.{position}.{}.{}",
+            written(place.membership),
+            written(*datum)
+        );
         let check = hash(&[self.question.as_bytes(), plain.as_bytes()].concat());
         format!("{plain}.{check:x}")
+    }
+}
+
+/// A word by its name, after a sign that no number has.
+fn written(id: Id) -> String {
+    match id.kind() {
+        Kind::Word(_) => format!("-{}", v::named_as(id).replace(' ', "-")),
+        Kind::Minted(number) => format!("{number:x}"),
+    }
+}
+
+fn given(text: &str) -> Option<Id> {
+    match text.strip_prefix('-') {
+        Some(name) => word(name),
+        None => u64::from_str_radix(text, 16).ok().and_then(Id::minted),
     }
 }
 
@@ -88,17 +111,19 @@ fn read(text: &str) -> Option<(Toward, After)> {
         "s" => Toward::Start,
         _ => return None,
     };
-    let mut number = || match parts.next()? {
-        "" => Some(None),
-        text => u64::from_str_radix(text, 16).ok().map(Some),
+    let scope = match parts.next()? {
+        "" => None,
+        text => Some(given(text)?),
     };
-    let scope = number()?.map(Id);
-    let position = number()?.map(f64::from_bits);
+    let position = match parts.next()? {
+        "" => None,
+        text => Some(f64::from_bits(u64::from_str_radix(text, 16).ok()?)),
+    };
     let place = Place {
         position,
-        membership: Id(number()??),
+        membership: given(parts.next()?)?,
     };
-    let datum = Id(number()??);
+    let datum = given(parts.next()?)?;
     Some((toward, After { scope, place, datum }))
 }
 

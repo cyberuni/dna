@@ -434,7 +434,7 @@ fn connections_and_steps() {
 #[test]
 fn what_is_refused() {
     let mut w = World::new();
-    let never = Id(999_999);
+    let never = Id::minted(999_999).unwrap();
     assert_eq!(w.ask().state(never), Err(Refusal::NotHeld(never)), "R222");
     assert_eq!(w.with(|s| s.instance = None).err(), Some(Refusal::NoInstance), "R16");
     assert_eq!(
@@ -1164,7 +1164,7 @@ fn what_a_question_leaves_out() {
         one(&reader.unwrap(), ann, age)
     };
     assert_eq!((at("2899-01-01"), at("2901-01-01")), (vec![now], vec![later]), "R288");
-    let never = Id(999_999);
+    let never = Id::minted(999_999).unwrap();
     let refused = w.with(|s| s.recorded_by = Some(RecordedBy::Datum(never))).err();
     assert_eq!(refused, Some(Refusal::NotHeld(never)), "R289");
     assert!(w.ask().connecting(&[], false).unwrap()[0].matches.is_empty(), "R290");

@@ -1,5 +1,6 @@
 //! Requests as a caller writes them.
 
+use dna::ask::Network;
 use dna::{api, memory::Memory};
 use serde_json::{json, Value};
 
@@ -82,7 +83,7 @@ fn content_is_kept_exactly() {
         json!(-1.5),
         json!(true),
         json!(i64::MIN),
-        json!("memory/1000"),
+        json!("memory/1"),
     ];
     for content in all {
         let id = ok(
@@ -115,7 +116,7 @@ fn each_refusal_has_its_own_cause() {
             "missing",
         ),
         (
-            json!({ "do": "capture", "by": "other/1000", "datums": one }),
+            json!({ "do": "capture", "by": "other/1", "datums": one }),
             "another-store",
         ),
         (json!({ "do": "capture", "by": "me", "datums": one }), "not-an-identity"),
@@ -144,7 +145,7 @@ fn each_refusal_has_its_own_cause() {
             "missing",
         ),
         (
-            json!({ "do": "set-up", "name": "z", "by": me, "voices": ["other/1000"] }),
+            json!({ "do": "set-up", "name": "z", "by": me, "voices": ["other/1"] }),
             "another-store",
         ),
         (json!({ "do": "drop", "by": me, "instance": "x" }), "nothing-may-drop"),
@@ -226,6 +227,34 @@ fn a_long_thread_is_read_in_parts_from_its_end() {
     assert_eq!(ask_cause(store, going_on("set", true)), "another-question", "R274");
 }
 
+/// A word can be in a list too, and can be where a part ends.
+#[test]
+fn a_part_goes_on_after_a_word() {
+    let store = &mut Memory::default();
+    let me = ok(
+        store,
+        json!({ "do": "set-up", "name": "x", "by": "me", "voices": ["me"] }),
+    )["by"]
+        .clone();
+    let words = ["starts at", "subject", "newest from its owner"];
+    let mut datums = vec![json!({ "key": "set" })];
+    for (at, word) in words.iter().enumerate() {
+        datums.push(json!({ "content": at, "connects": { "member": word, "set": "#set", "claimed in": "type" } }));
+    }
+    let set = ok(store, json!({ "do": "capture", "by": me, "datums": datums }))["keys"]["set"].clone();
+    let (mut read, mut from) = (vec![], json!("first"));
+    while !from.is_null() {
+        let answer = ok(
+            store,
+            json!({ "do": "members", "set": set, "part": { "from": from, "most": 1 },
+                "asked": { "instance": "x", "scopes": ["type"] } }),
+        );
+        read.push(answer["sets"][0]["members"][0]["id"].clone());
+        from = answer["sets"][0]["next"].clone();
+    }
+    assert_eq!(read, words, "R274");
+}
+
 fn ask_cause(store: &mut Memory, request: Value) -> String {
     ask(store, request).unwrap_err()
 }
@@ -264,7 +293,7 @@ fn the_newest_changes_come_first() {
     let rest = ok(store, json!({ "do": "recent", "most": 2, "before": newest["point"] }));
     assert_eq!((said(&rest)[0].clone(), &rest["more"]), (json!(0), &json!(false)));
     assert_eq!(
-        ask(store, json!({ "do": "recent", "before": "memory/5" })),
+        ask(store, json!({ "do": "recent", "before": "memory/1" })),
         Err("not-held".into())
     );
 }
@@ -1034,4 +1063,64 @@ fn what_went_stale_is_named_with_the_reason() {
     assert_eq!(fresh(kept("test"), dated.clone()), Err("no-world-time".into()), "R826");
     let listed = ask(store, json!({ "do": "derived", "asked": dated }));
     assert_eq!(listed, Err("no-world-time".into()), "R826");
+}
+
+/// R27. A word has a text that somebody may take for a free name.
+#[test]
+fn a_word_of_dna_is_never_a_person() {
+    let store = &mut Memory::default();
+    let set_up = json!({ "do": "set-up", "name": "chat", "by": "me", "voices": ["me"] });
+    let made = ok(store, set_up);
+    let (me, chat) = (made["by"].clone(), made["instance"].clone());
+    let thread = ok(
+        store,
+        json!({ "do": "capture", "by": me, "datums": [{ "content": "plan" }] }),
+    )["ids"][0]
+        .clone();
+    let said = ok(store, json!({ "do": "post", "thread": thread, "text": "hi", "by": me }))["message"].clone();
+    let before = Network::last(store).unwrap();
+    for word in ["awaits", "read-to", "every"] {
+        let capture = json!({ "do": "capture", "by": word, "datums": [{ "content": "x" }] });
+        let post = |by: &Value, awaits: Value| json!({ "do": "post", "thread": thread, "text": "hi", "by": by, "awaits": awaits });
+        let new = |by: &Value, voices: Value, may_erase: Value| json!({ "do": "set-up", "name": "other", "by": by, "voices": voices, "may_erase": may_erase });
+        let refused = [
+            capture,
+            post(&json!(word), json!([])),
+            post(&me, json!([word])),
+            new(&json!(word), json!([me]), json!([])),
+            new(&me, json!([me, word]), json!([])),
+            new(&me, json!([me]), json!([word])),
+            json!({ "do": "erase", "datums": [said], "by": word }),
+            json!({ "do": "drop", "instance": chat, "by": word }),
+            json!({ "do": "state", "thing": thread, "asked": { "instance": "chat", "voices": [word] } }),
+        ];
+        for request in refused {
+            let read: api::Request = serde_json::from_value(request.clone()).unwrap();
+            let failure = api::run(store, &read, NOW).unwrap_err();
+            assert_eq!(failure.cause, "not-a-person", "{request}");
+            assert!(
+                failure
+                    .message
+                    .starts_with(&format!("{} is a word", word.replace('-', " "))),
+                "{}",
+                failure.message
+            );
+            assert!(
+                failure.message.contains("Use another name, or the identity"),
+                "{}",
+                failure.message
+            );
+        }
+    }
+    assert_eq!(Network::last(store).unwrap(), before, "nothing was recorded");
+
+    // One voice that is the word `every` still means everyone, and what is captured as datums is not checked.
+    let all = json!({ "do": "state", "thing": thread, "asked": { "instance": "chat", "voices": "every" } });
+    ok(store, all);
+    let wait = json!([{ "connects": { "subject": said, "field": "awaits", "value": "awaits" } }]);
+    ok(store, json!({ "do": "capture", "by": me, "datums": wait }));
+    ok(
+        store,
+        json!({ "do": "set-up", "name": "third", "by": "mentioned", "voices": ["Awaits"] }),
+    );
 }

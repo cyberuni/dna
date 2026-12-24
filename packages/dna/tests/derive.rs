@@ -610,16 +610,22 @@ fn a_question_that_makes_no_sense_is_refused_and_asking_changes_nothing() {
     let ask = |id| w.report_with(id, |_| {});
     assert_eq!(ask(ann), Err(FreshRefusal::NotDerived(ann)), "R825");
     assert_eq!(
-        ask(Id(9999)),
-        Err(FreshRefusal::Asking(Refusal::NotHeld(Id(9999)))),
+        ask(Id::minted(9999).unwrap()),
+        Err(FreshRefusal::Asking(Refusal::NotHeld(Id::minted(9999).unwrap()))),
         "R824"
     );
     let recording = w.store.recording(ann).unwrap().unwrap().id;
     let early = w.report_with(answer, |s| s.recorded_by = Some(RecordedBy::Datum(recording)));
     assert_eq!(early, Err(FreshRefusal::Asking(Refusal::NotHeld(answer))), "R824");
     let reader = Reader::new(&w.store, &w.settings()).unwrap();
-    let missing = Judge::new(&reader).unwrap().derived(&all(Some(&[Id(9999)])));
-    assert_eq!(missing, Err(FreshRefusal::Asking(Refusal::NotHeld(Id(9999)))), "R824");
+    let missing = Judge::new(&reader)
+        .unwrap()
+        .derived(&all(Some(&[Id::minted(9999).unwrap()])));
+    assert_eq!(
+        missing,
+        Err(FreshRefusal::Asking(Refusal::NotHeld(Id::minted(9999).unwrap()))),
+        "R824"
+    );
     assert_eq!(w.point(), point, "R827");
 }
 

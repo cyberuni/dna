@@ -448,6 +448,10 @@ Induced from the specification, "Instances" and "Asking".
 
 With no first voice nobody could ever be admitted, since only a voice that counts can add another.
 
+From D118, 2026-12-23. Updated through the command: text.
+
+Cold judge for D118, 2026-12-23. Who else may erase was left out. Updated through the command: text.
+
 ## UC2.2
 
 From the graph.
@@ -632,6 +636,8 @@ Consistency review, 2026-12-22: the same rule as in posting (D74). Updated throu
 
 Fifth cold judge for D116, 2026-12-23. How an identity is written is for the build. Updated through the command: text. Updated through the command: text.
 
+From D118, 2026-12-23. Updated through the command: text.
+
 ## K33
 
 Added on 2026-12-22, from the text of R258, because R261 and R264 rest on it too.
@@ -671,6 +677,12 @@ Written for the capability of copying a store, D70 to D72.
 Agent choice, D89. The inbox needs one meaning of what waits.
 
 Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text.
+
+Waits are read as every by default, so one that is added later leaves the earlier ones; one that a later wait follows has ended Updated through the command: text.
+
+Waits are read as every by default, so one that is added later leaves the earlier ones Updated through the command: text.
+
+Updated through the command: added sdd.decided-by decisions#D120.
 
 ## K37
 
@@ -805,3 +817,35 @@ Sixth cold judge for D116, 2026-12-23. UC39 turns on it, and it had no definitio
 ## K48
 
 Asked on 2026-12-23: "Q4: keep macOS 15 as the oldest version, on both Intel and Apple chips? I suggest yes." The owner, 2026-12-23: "q4: ok". The proposal was the agent's, and the owner approved it, so the state is approved. It was a part of K45 before.
+
+## UC1.6
+
+From D117, 2026-12-23. Nothing was released with the forms 1 to 3.
+
+Cold judge for D117, 2026-12-23. As R26. Updated through the command: text.
+
+## R26
+
+From D117, 2026-12-23. The forms 1 to 3 were never released, so DNA reads none of them and converts none.
+
+Cold judge for D117, 2026-12-23. It could be read as if some of those forms were still read. Updated through the command: text.
+
+## R27
+
+From D118, 2026-12-23. The author `awaits` was recorded as the word, and the author `mentions` became a new person.
+
+Cold judge for D118, 2026-12-23. It did not say which text is meant, when the refusal comes, and that captured datums are left out. Updated through the command: text.
+
+Second round of the same judge. How the identity of a word is written is no part of this. Updated through the command: text.
+
+Review of the change, 2026-12-23. It also said where among other refusals this one comes, which was not so for setting up an instance under a used name, a post without an author, or the voices of a question. Updated through the command: text.
+
+Cold judge, 2026-12-23. The order among causes was left open without saying so. Updated through the command: text.
+
+## K49
+
+From D119, 2026-12-23.
+
+## N35
+
+From D119, 2026-12-23.

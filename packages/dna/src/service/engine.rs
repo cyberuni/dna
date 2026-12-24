@@ -93,6 +93,13 @@ fn not_opened(place: &Path, refusal: OpenRefusal) -> Failure {
             "newer-store",
             format!("a newer DNA wrote the store at {store}, and this one cannot read it"),
         ),
+        OpenRefusal::BeforeRelease => Failure::new(
+            "too-early-store",
+            format!(
+                "an early DNA, from before the first release, wrote the store at {store}, and this one cannot read it. The \
+                 store is left as it was"
+            ),
+        ),
         OpenRefusal::NotAStore => Failure::new("not-a-store", format!("the file at {store} is not a store of DNA")),
         OpenRefusal::Leftovers(files) => {
             let files = named(&files);

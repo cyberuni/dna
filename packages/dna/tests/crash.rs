@@ -112,7 +112,7 @@ fn child_that_captures_until_it_is_killed() {
         // The test runner may have begun a line.
         let mut told = String::from("\n");
         for written in store.capture_all(&group, NOW) {
-            told += &format!("confirmed {next} {} .\n", written.unwrap().recording.id.0);
+            told += &format!("confirmed {next} {} .\n", written.unwrap().recording.id);
             next += 1;
         }
         out.write_all(told.as_bytes()).unwrap();
@@ -198,7 +198,7 @@ fn a_capture_outlives_a_kill_whole_or_not_at_all() {
             .filter(|line| line.starts_with("confirmed ") && line.ends_with(" ."))
         {
             let words: Vec<u64> = line.split(' ').filter_map(|word| word.parse().ok()).collect();
-            let (number, recording) = (words[0] as usize, Id(words[1]));
+            let (number, recording) = (words[0] as usize, Id::minted(words[1]).unwrap());
             assert_eq!(
                 held.get(number),
                 Some(&(number, recording)),

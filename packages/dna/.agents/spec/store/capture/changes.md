@@ -235,3 +235,19 @@ decisions#D86
 decisions#D86
 
 decisions#D86 Updated through the command: text.
+
+## R138
+
+From D117, 2026-12-23. The owner of the same day: "That 1000 is a magic number. Is there a way to prevent thay by structure or convention?"
+
+Reworded on the same day. Until then the identity with a small number, such as 11, led to a word. Updated through the command: text.
+
+Cold judge for D117, 2026-12-23. What it said beside this follows from R101 and R108, and no test could show it without end. Updated through the command: text.
+
+Second round of the same judge. A store also gives the identities of words. Updated through the command: text.
+
+## R139
+
+From D119, 2026-12-23. The app knows whom a name means, and DNA does not.
+
+Cold judge, 2026-12-23. That a mention is no wait is said by K49. Updated through the command: text.

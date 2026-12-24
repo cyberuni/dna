@@ -12,6 +12,7 @@ use dna::{
     store::Store,
 };
 use proptest::prelude::*;
+use serde_json::{json, Value};
 use std::{fs, path::Path};
 
 const NOW: i64 = 1_800_000_000_000_000;
@@ -633,7 +634,10 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
         let after = kept(&memory, &cast, None, Voices::Schema, None);
         let change: Vec<Id> = match memory.changes(point, 9999).unwrap().as_slice() {
             [] => vec![],
-            changes => (point.0 + 1..=changes[changes.len() - 1].point().0).map(Id).collect(),
+            changes => point
+                .later(1)
+                .until(changes[changes.len() - 1].point().later(1))
+                .collect(),
         };
         // A change of the schema is the exception, also by a correction of what it says.
         if schema(&memory) == schema_before {
@@ -708,7 +712,9 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
         }
         prop_assert_eq!(&read, &whole);
         prop_assert_eq!(store.changes_before(Some(BEGINNING), 2), Ok(vec![]));
-        prop_assert_eq!(store.changes_before(Some(Id(7)), 2), Err(Refusal::NotHeld(Id(7))));
+        for other in [Id::FIRST_MINTED, v::SUBJECT] {
+            prop_assert_eq!(store.changes_before(Some(other), 2), Err(Refusal::NotHeld(other)));
+        }
     }
     drop(file);
     let file = Sqlite::open(path).unwrap();
@@ -881,7 +887,9 @@ fn a_store_that_cannot_be_used_is_refused() {
     let path = folder.path().join("dna.db");
     let mut store = Sqlite::open(&path).unwrap();
     set_up(&mut store);
-    assert_eq!(store.changes(Id(7), 1), Err(Refusal::NotHeld(Id(7))), "R312");
+    for other in [Id::FIRST_MINTED, v::SUBJECT] {
+        assert_eq!(store.changes(other, 1), Err(Refusal::NotHeld(other)), "R312");
+    }
     drop(store);
     let bytes = fs::read(&path).unwrap();
     fs::write(&path, &bytes[..bytes.len() / 2]).unwrap();
@@ -894,6 +902,148 @@ fn a_store_that_cannot_be_used_is_refused() {
     let newer = fs::read(&path).unwrap();
     assert_eq!(Sqlite::open(&path).err(), Some(OpenRefusal::Newer), "R10");
     assert_eq!(fs::read(&path).unwrap(), newer, "R10: left as it was");
+}
+
+#[test]
+fn a_store_from_before_the_first_release_is_refused_and_left_alone() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("dna.db");
+    set_up(&mut Sqlite::open(&path).unwrap());
+    for form in 1..=3 {
+        let file = rusqlite::Connection::open(&path).unwrap();
+        file.pragma_update(None, "user_version", form).unwrap();
+        drop(file);
+        let before = fs::read(&path).unwrap();
+        assert_eq!(
+            Sqlite::open(&path).err(),
+            Some(OpenRefusal::BeforeRelease),
+            "R26: {form}"
+        );
+        assert!(fs::read(&path).unwrap() == before, "R26: {form}: it is left as it was");
+    }
+}
+
+/// Words and what a store mints are two kinds of identity. In the file one lies below 0, and nobody may see that.
+fn words_among_others(store: &mut dyn Store) -> Vec<String> {
+    let cast = set_up(store);
+    let me = cast.people[0];
+    let put = |store: &mut dyn Store, datums: Vec<NewDatum>| {
+        let capture = Capture {
+            datums,
+            by: Some(me.into()),
+            ..Default::default()
+        };
+        store.capture(&capture, NOW).unwrap().ids()
+    };
+    let thing = put(store, vec![NewDatum::saying("a thing")])[0];
+    // Several roles that are words, one that is not, and datums that name no field, one field and several.
+    let mut pointing = vec![
+        NewDatum::fact(thing, v::NAME).with("x"),
+        NewDatum::fact(thing, v::NAME).link(v::FIELD, v::TEXT).with("y"),
+        NewDatum::fact(thing, cast.fields[0]).link(v::FIELD, v::NAME).with("z"),
+        NewDatum::new().link(cast.fields[1], thing),
+        NewDatum::new().link(v::SUBJECT, thing),
+    ];
+    for role in [v::ANSWERS, v::OF, v::SUBJECT, v::DEALT_WITH, v::DERIVED_FROM] {
+        pointing.push(NewDatum::new().link(role, thing).link(v::FIELD, v::TYPE));
+    }
+    put(store, pointing);
+    // One membership of three sets, of which two are words.
+    let join = NewDatum::new().link(v::MEMBER, thing);
+    let join = [v::NAME, thing, v::SUBJECT, v::CURRENT]
+        .iter()
+        .fold(join, |join, set| join.link(v::SET, *set));
+    put(store, vec![join]);
+
+    let mut told = vec![format!("{:?}", store.roles(thing).unwrap())];
+    assert!(
+        store.roles(thing).unwrap().is_sorted(),
+        "words come first, by their numbers"
+    );
+    for role in [None, Some(v::SUBJECT), Some(v::DERIVED_FROM), Some(cast.fields[1])] {
+        for to in [thing, v::NAME, v::TEXT] {
+            let whole = store.together(&[(role, to)]).unwrap();
+            for way in [Toward::End, Toward::Start] {
+                let (mut read, mut after) = (vec![], None);
+                loop {
+                    let part = store.together_part(&[(role, to)], after, way, 2).unwrap();
+                    let Some(last) = part.last() else { break };
+                    after = Some(*last);
+                    read.extend(part);
+                }
+                if way == Toward::Start {
+                    read.reverse();
+                }
+                assert_eq!(read, whole, "{role:?} {to:?} {way:?}");
+            }
+            told.push(format!("{whole:?}"));
+        }
+    }
+    let (mut sets, mut after) = (vec![], None);
+    while let Some(next) = store.newest_memberships(after, 1).unwrap().pop() {
+        after = Some(next);
+        sets.push(next.1);
+    }
+    assert_eq!(
+        sets[..4],
+        [thing, v::CURRENT, v::NAME, v::SUBJECT],
+        "the last set first"
+    );
+    told.push(format!("{sets:?}"));
+    assert_eq!(store.derivations(None, 9).unwrap().len(), 1);
+    assert!(store.check().unwrap().is_whole());
+    told
+}
+
+#[test]
+fn words_and_what_a_store_mints_are_told_apart_alike() {
+    let mut memory = Memory::default();
+    let folder = tempfile::tempdir().unwrap();
+    let mut file = Sqlite::open(&folder.path().join("dna.db")).unwrap();
+    assert_eq!(words_among_others(&mut file), words_among_others(&mut memory), "R108");
+}
+
+/// No number that comes from outside is ever a word, whatever number the word has in the file.
+#[test]
+fn a_number_from_outside_is_never_a_word() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut file = Sqlite::open(&folder.path().join("dna.db")).unwrap();
+    for store in [&mut file as &mut dyn Store, &mut Memory::default()] {
+        let first = set_up(store);
+        let mark = store.marks().unwrap()[0].1.clone();
+        let ask = |number: &str| {
+            let get = json!({ "do": "get", "ids": [format!("{mark}/{number}")] });
+            let told = dna::api::read(store, &serde_json::from_value(get).unwrap(), NOW);
+            told.map(|told| told["datums"][0]["id"].clone())
+                .map_err(|failure| failure.cause)
+        };
+        // Every number that a word has is one that the store minted here, or did not reach.
+        let last = store.last().unwrap().unwrap().id;
+        for (word, name) in v::ALL {
+            let dna::datum::Kind::Word(word) = word.kind() else {
+                unreachable!()
+            };
+            let number = word.number();
+            let expected = if Id::minted(number.into()).unwrap() <= last {
+                Ok(json!(format!("{mark}/{number}")))
+            } else {
+                Err("not-held")
+            };
+            assert_eq!(ask(&number.to_string()), expected, "R101, R138: {name}");
+        }
+        // No store gives these. As a signed number of 64 bits, the first is that of a word in the file.
+        for number in [
+            "18446744073709551615",
+            "18446744073709551614",
+            "9223372036854775809",
+            "0",
+            "-1",
+        ] {
+            assert_eq!(ask(number), Err("not-an-identity"), "R138");
+        }
+        assert_eq!(ask("9223372036854775807"), Err("not-held"), "R138");
+        assert_eq!(first.people.len(), 3);
+    }
 }
 
 fn dropping(store: &mut dyn Store) {
@@ -1071,4 +1221,325 @@ fn a_store_that_was_only_half_made_is_made_again() {
     assert_eq!(fs::read_dir(copy.path()).unwrap().count(), 2);
     let mut store = Sqlite::open(&copy.path().join("dna.db")).unwrap();
     set_up(&mut store);
+}
+
+/// R27: the core refuses it, whoever calls it.
+#[test]
+fn neither_store_records_a_word_as_a_person() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut memory, mut file) = (
+        Memory::default(),
+        Sqlite::open(&folder.path().join("people.dna")).unwrap(),
+    );
+    for store in [&mut memory as &mut dyn Store, &mut file] {
+        let cast = set_up(store);
+        let before = store.last().unwrap();
+        let word = v::AWAITS;
+        let capture = Capture {
+            datums: vec![NewDatum::saying("x")],
+            by: Some(word.into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            store.capture(&capture, NOW).unwrap_err(),
+            Refusal::NotAPerson(word).into()
+        );
+        let me = Who::Held(cast.people[0]);
+        for (by, voice, eraser) in [(1, 0, 0), (0, 1, 0), (0, 0, 1)] {
+            let who = |which| if which == 1 { Who::Held(word) } else { me.clone() };
+            let new = NewInstance {
+                name: "three".into(),
+                by: Some(who(by)),
+                voices: vec![who(voice)],
+                may_erase: vec![who(eraser)],
+                ..Default::default()
+            };
+            assert_eq!(new.capture(&*store).unwrap_err(), Refusal::NotAPerson(word).into());
+        }
+        let erase = Request {
+            datums: vec![cast.things[0]],
+            fields: vec![],
+            by: word,
+            why: None,
+            instance: None,
+        };
+        assert_eq!(store.erase(&erase, NOW).unwrap_err(), Refusal::NotAPerson(word).into());
+        let dropped = store.drop_replaced(Some(cast.instance), word, NOW);
+        assert_eq!(dropped.unwrap_err(), Refusal::NotAPerson(word).into());
+        assert_eq!(store.last().unwrap(), before, "nothing was recorded");
+    }
+}
+
+/// R252, R725: a recording is a datum, and what it says is its time. So that can be a handle, as any text can.
+#[test]
+fn the_time_of_a_recording_can_be_a_handle() {
+    let folder = tempfile::tempdir().unwrap();
+    let place = folder.path().join("dna.db");
+    let (mut memory, mut file) = (Memory::default(), Sqlite::open(&place).unwrap());
+    for store in [&mut memory as &mut dyn Store, &mut file] {
+        let cast = set_up(store);
+        let point = store.last().unwrap().unwrap().id;
+        let alias = NewDatum::default().link(v::ALIAS, point).link(v::OF, cast.people[1]);
+        let capture = Capture {
+            datums: vec![alias],
+            by: Some(cast.people[0].into()),
+            ..Default::default()
+        };
+        store.capture(&capture, NOW).unwrap();
+        let time = store.find(point).unwrap().unwrap();
+        let Some(Content::Text(time)) = time.content() else {
+            panic!("{time:?}")
+        };
+        assert_eq!(store.handles(time).unwrap(), [point]);
+        assert_eq!(store.check().unwrap().problems, vec![]);
+    }
+    drop(file);
+    let damaged = rusqlite::Connection::open(&place).unwrap();
+    damaged.execute("update handle set text = 'another'", []).unwrap();
+    drop(damaged);
+    assert!(!Sqlite::open(&place).unwrap().check().unwrap().is_whole());
+}
+
+type Ask<'a> = dyn FnMut(Value) -> Value + 'a;
+
+/// K36, R216, R300, R668, R669: each wait of a message stands on its own, as the inbox and the thread ask for them.
+#[test]
+fn a_message_waits_for_each_person_on_its_own() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut file = Sqlite::open(&folder.path().join("dna.db")).unwrap();
+    for store in [&mut file as &mut dyn Store, &mut Memory::default()] {
+        let mut ask = |request: Value| {
+            let read = serde_json::from_value(request.clone()).unwrap();
+            dna::api::run(store, &read, NOW).unwrap_or_else(|failure| panic!("{failure:?}: {request}"))
+        };
+        let ana = ask(json!({ "do": "set-up", "name": "chat", "by": "Ana", "voices": ["Ana"] }))["by"].clone();
+        ask(json!({ "do": "set-up", "name": "one", "by": ana, "voices": [ana], "reads": { "awaits": "current" } }));
+        let made = ask(json!({ "do": "capture", "by": ana, "datums": [
+            { "key": "ben" }, { "key": "cy" }, { "key": "dee" }, { "key": "thread" },
+        ] }));
+        let key = |key: &str| made["keys"][key].clone();
+        let (ben, cy, dee) = (key("ben"), key("cy"), key("dee"));
+
+        // Whether the waits in the state of a message disagree, and whom they name.
+        let state = |ask: &mut Ask, message: &Value, instance| {
+            let asked = json!({ "instance": instance });
+            let told = ask(json!({ "do": "state", "thing": message, "field": "awaits", "asked": asked }));
+            let field = &told["state"][0];
+            let facts = field["facts"].as_array().cloned().unwrap_or_default();
+            let named: Value = facts.iter().map(|fact| fact["connects"]["value"][0].clone()).collect();
+            (field["disagree"] == json!(true), named)
+        };
+        // What still waits, asked from the side of a person or of a message.
+        let waits = |ask: &mut Ask, role: &str, to: &Value, instance: &str| {
+            let told = ask(json!({
+                "do": "connecting",
+                "connects": [{ "role": role, "to": to }, { "role": "field", "to": "awaits" }],
+                "without": [
+                    { "role": "answers", "step": "subject" },
+                    { "role": "subject", "connects": [{ "role": "field", "to": "dealt with" }] },
+                ],
+                "asked": { "instance": instance },
+            }));
+            told["answers"][0]["datums"].as_array().unwrap().clone()
+        };
+        let inbox = |ask: &mut Ask, person: &Value| {
+            let found = waits(ask, "value", person, "chat");
+            found
+                .iter()
+                .map(|one| one["connects"]["subject"][0].clone())
+                .collect::<Value>()
+        };
+        let still = |ask: &mut Ask, message: &Value, instance: &str| {
+            let found = waits(ask, "subject", message, instance);
+            found
+                .iter()
+                .map(|one| one["connects"]["value"][0].clone())
+                .collect::<Value>()
+        };
+        let say = |ask: &mut Ask, datum: Value| {
+            ask(json!({ "do": "capture", "by": ana, "datums": [datum] }))["ids"][0].clone()
+        };
+        let wait = |ask: &mut Ask, message: &Value, person: &Value| {
+            say(
+                ask,
+                json!({ "connects": { "subject": message, "field": "awaits", "value": person } }),
+            )
+        };
+        let post = |ask: &mut Ask, more: Value| {
+            let mut request = json!({ "do": "post", "thread": key("thread"), "text": "Shall we?", "by": ana });
+            request
+                .as_object_mut()
+                .unwrap()
+                .extend(more.as_object().unwrap().clone());
+            ask(request)["message"].clone()
+        };
+
+        // Two together do not disagree.
+        let both = post(&mut ask, json!({ "awaits": [ben, cy] }));
+        assert_eq!(state(&mut ask, &both, "chat"), (false, json!([ben, cy])));
+        assert_eq!(still(&mut ask, &both, "chat"), json!([ben, cy]));
+
+        // One that is added later leaves the first.
+        let message = post(&mut ask, json!({ "awaits": [ben] }));
+        let for_cy = wait(&mut ask, &message, &cy);
+        assert_eq!(state(&mut ask, &message, "chat"), (false, json!([ben, cy])));
+        assert_eq!(inbox(&mut ask, &ben), json!([both, message]));
+        assert_eq!(inbox(&mut ask, &cy), json!([both, message]));
+        // An instance can read them by a rule of its own.
+        assert!(state(&mut ask, &both, "one").0);
+        assert_eq!(state(&mut ask, &message, "one"), (false, json!([cy])));
+        assert_eq!(still(&mut ask, &message, "one"), json!([cy]));
+
+        // One that is taken back is gone for that person only.
+        say(&mut ask, json!({ "connects": { "withdraws": for_cy } }));
+        assert_eq!(state(&mut ask, &message, "chat"), (false, json!([ben])));
+        assert_eq!(still(&mut ask, &message, "chat"), json!([ben]));
+        assert_eq!(inbox(&mut ask, &cy), json!([both]));
+
+        // Dealing with one ends it for the one it names, and taking that back brings it back.
+        let for_cy = wait(&mut ask, &message, &cy);
+        let dealt = json!({ "content": true, "connects": { "subject": for_cy, "field": "dealt with" } });
+        let dealt = say(&mut ask, dealt);
+        assert_eq!(still(&mut ask, &message, "chat"), json!([ben]));
+        say(&mut ask, json!({ "connects": { "withdraws": dealt } }));
+        assert_eq!(still(&mut ask, &message, "chat"), json!([ben, cy]));
+
+        // One that is moved to somebody else has ended for the first, and does not come back when another is added.
+        let moved =
+            json!({ "do": "edit", "fact": for_cy, "value": dee, "meaning": "happened", "by": ana, "instance": "chat" });
+        ask(moved);
+        assert_eq!(still(&mut ask, &message, "chat"), json!([ben, dee]));
+        assert_eq!(state(&mut ask, &message, "chat"), (false, json!([ben, cy, dee])));
+        wait(&mut ask, &message, &ana);
+        assert_eq!(inbox(&mut ask, &cy), json!([both]));
+        assert_eq!(still(&mut ask, &message, "chat"), json!([ben, dee, ana]));
+
+        // An answer ends the wait for all, and only of the message that it answers.
+        post(&mut ask, json!({ "answers": message }));
+        assert_eq!(still(&mut ask, &message, "chat"), json!([]));
+        assert_eq!(inbox(&mut ask, &ben), json!([both]));
+        assert_eq!(inbox(&mut ask, &dee), json!([]));
+    }
+}
+
+/// K49, R216, R300, R139, through the requests that an app makes.
+#[test]
+fn a_message_mentions_whom_the_app_names() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut file = Sqlite::open(&folder.path().join("dna.db")).unwrap();
+    for store in [&mut file as &mut dyn Store, &mut Memory::default()] {
+        let mut ask = |request: Value| {
+            let read = serde_json::from_value(request.clone()).unwrap();
+            dna::api::run(store, &read, NOW).unwrap_or_else(|failure| panic!("{failure:?}: {request}"))
+        };
+        let me = ask(json!({ "do": "set-up", "name": "chat", "by": "me", "voices": ["me"] }))["by"].clone();
+        ask(json!({ "do": "set-up", "name": "one", "by": me, "voices": [me], "reads": { "mentions": "current" } }));
+        let made = ask(json!({ "do": "capture", "by": me, "datums": [
+            { "key": "ben" }, { "content": "Ben", "connects": { "subject": "#ben", "field": "name" } },
+            { "key": "other" }, { "content": "Ben", "connects": { "subject": "#other", "field": "name" } },
+            { "key": "thread" },
+            { "key": "both" }, { "content": "Both of you", "connects": { "subject": "#both", "field": "text" } },
+            { "key": "first", "connects": { "subject": "#both", "field": "mentions", "value": "#ben" } },
+            { "connects": { "subject": "#both", "field": "mentions", "value": "#other" } },
+        ] }));
+        let key = |key: &str| made["keys"][key].clone();
+        let (ben, other, both) = (key("ben"), key("other"), key("both"));
+
+        // For each field of the state, whether it disagrees, and whom its facts name.
+        let state = |ask: &mut Ask, message: &Value, instance| {
+            let asked = json!({ "instance": instance });
+            let told = ask(json!({ "do": "state", "thing": message, "field": "mentions", "asked": asked }));
+            let field = &told["state"][0];
+            let facts = field["facts"].as_array().cloned().unwrap_or_default();
+            let named: Value = facts.iter().map(|fact| fact["connects"]["value"][0].clone()).collect();
+            (field["disagree"] == json!(true), named, facts)
+        };
+        let whole = |ask: &mut Ask, message: &Value| {
+            let (disagree, named, _) = state(ask, message, "chat");
+            assert!(!disagree, "{named:?}");
+            named
+        };
+        // The messages that mention somebody.
+        let naming = |ask: &mut Ask, person: &Value| {
+            let connects = json!([{ "role": "value", "to": person }, { "role": "field", "to": "mentions" }]);
+            let told = ask(json!({ "do": "connecting", "connects": connects, "asked": { "instance": "chat" } }));
+            let found = told["answers"][0]["datums"].as_array().unwrap().clone();
+            found
+                .iter()
+                .map(|one| one["connects"]["subject"][0].clone())
+                .collect::<Value>()
+        };
+        let mention = |ask: &mut Ask, message: &Value, person: &Value| {
+            let fact = json!([{ "connects": { "subject": message, "field": "mentions", "value": person } }]);
+            ask(json!({ "do": "capture", "by": me, "datums": fact }))["ids"][0].clone()
+        };
+
+        // Two together, who have one name.
+        assert_eq!(whole(&mut ask, &both), json!([ben, other]));
+        assert_eq!(naming(&mut ask, &ben), json!([both]));
+        // An instance can read them by a rule of its own.
+        assert!(state(&mut ask, &both, "one").0);
+
+        // DNA reads no text, and a mention waits for nothing.
+        let post = json!({ "do": "post", "thread": key("thread"), "text": "@Ben, have a look", "by": me });
+        let message = ask(post)["message"].clone();
+        assert_eq!(whole(&mut ask, &message), json!([]));
+        assert_eq!(naming(&mut ask, &ben), json!([both]));
+
+        // One is added later, and another after it.
+        let first = mention(&mut ask, &message, &ben);
+        let waits = json!([{ "role": "subject", "to": message }, { "role": "field", "to": "awaits" }]);
+        let waits = ask(json!({ "do": "connecting", "connects": waits, "asked": { "instance": "chat" } }));
+        assert_eq!(waits["answers"][0]["datums"], json!([]));
+        mention(&mut ask, &message, &other);
+        assert_eq!(whole(&mut ask, &message), json!([ben, other]));
+        assert_eq!(naming(&mut ask, &other), json!([both, message]));
+        assert_eq!(
+            state(&mut ask, &message, "one").1,
+            json!([other]),
+            "the later one hides the first"
+        );
+
+        // A kept answer that was worked out from the message has to look again when one more is mentioned (R837).
+        let kept = json!([{ "content": "it is for Ben", "connects": { "derived from": message } }]);
+        let kept = ask(json!({ "do": "capture", "by": me, "datums": kept }))["ids"][0].clone();
+        let stands = |ask: &mut Ask| {
+            let told = ask(json!({ "do": "fresh", "answers": [kept], "asked": { "instance": "chat" } }));
+            told["answers"][0]["state"].clone()
+        };
+        assert_eq!(stands(&mut ask), "fresh");
+        let third = mention(&mut ask, &message, &me);
+        assert_eq!(stands(&mut ask), "stale");
+        ask(json!({ "do": "capture", "by": me, "datums": [{ "connects": { "withdraws": third } }] }));
+        assert_eq!(stands(&mut ask), "fresh");
+
+        // One is taken back.
+        ask(json!({ "do": "capture", "by": me, "datums": [{ "connects": { "withdraws": first } }] }));
+        assert_eq!(whole(&mut ask, &message), json!([other]));
+        assert_eq!(naming(&mut ask, &ben), json!([both]));
+
+        // An edit that says that the world changed leaves the earlier one in the state, and the later one names it.
+        let first = key("first");
+        let edit =
+            json!({ "do": "edit", "fact": first, "value": me, "meaning": "happened", "by": me, "instance": "chat" });
+        ask(edit);
+        let (disagree, named, facts) = state(&mut ask, &both, "chat");
+        assert_eq!((disagree, named), (false, json!([ben, other, me])));
+        assert_eq!(facts[2]["connects"]["follows"], json!([first]));
+        // Asked from the side of the person, only what still holds is given.
+        assert_eq!(naming(&mut ask, &ben), json!([]));
+        assert_eq!(naming(&mut ask, &me), json!([both]));
+        // One that says that it was a mistake takes its place.
+        let edit = json!({ "do": "edit", "fact": facts[1]["id"], "value": ben, "meaning": "recorded wrongly", "by": me,
+            "instance": "chat" });
+        ask(edit);
+        assert_eq!(whole(&mut ask, &both), json!([ben, me, ben]));
+        assert_eq!(naming(&mut ask, &ben), json!([both]));
+
+        // R220: a rule that cannot be used leaves the default one.
+        let chat = ask(json!({ "do": "instances" }))["instances"][0]["id"].clone();
+        let rule = json!([{ "connects": { "instance": chat, "reads": "mentions", "by rule": "happened" } }]);
+        ask(json!({ "do": "capture", "by": me, "datums": rule }));
+        assert_eq!(whole(&mut ask, &both).as_array().unwrap().len(), 3);
+    }
 }

@@ -38,7 +38,7 @@ Each command that sends a request answers with JSON, so programs can read it too
 
 ```json
 {
-  "by": "7f3k9m2q/1002",
+  "by": "7f3k9m2q/3",
   "datums": [
     { "key": "ann" },
     { "content": "Ann", "connects": { "subject": "#ann", "field": "name" } }
@@ -46,7 +46,7 @@ Each command that sends a request answers with JSON, so programs can read it too
 }
 ```
 
-`by` is the identity of who says it. In `set-up` and `post`, `--by` also takes a name, which makes a new person. A `key` names a datum inside this capture, and `#ann` refers to it. In `connects`, each role has one identity or a list of them. Content is a text, a number, `true`, `false`, or nothing.
+`by` is the identity of who says it. In `set-up` and `post`, `--by` also takes a name, which makes a new person. A built-in word, such as `awaits` or `read-to`, is refused there: use another name, or the identity of the person. A `key` names a datum inside this capture, and `#ann` refers to it. In `connects`, each role has one identity or a list of them. Content is a text, a number, `true`, `false`, or nothing.
 
 All the datums of a capture are written, or none is.
 
@@ -72,13 +72,26 @@ dna post <thread> "May I delete the old build?" --by <you> --awaits <person>
 
 It stays in the [inbox](/dna/using/dashboard/#see-what-waits-for-you) of each of them until somebody answers it, or until that person says it is dealt with. DNA wakes nobody: an agent sees it when it asks.
 
+## Say whom a message mentions
+
+To say only that a message refers to somebody, capture a fact in the field `mentions`, one for each person:
+
+```json
+{
+  "by": "7f3k9m2q/3",
+  "datums": [{ "connects": { "subject": "<message>", "field": "mentions", "value": "<person>" } }]
+}
+```
+
+It waits for nothing, and tells nobody. DNA does not read the text: your app knows which Ben `@Ben` is. A message can mention several people, and they do not disagree. To take one back, capture a datum that connects the fact as `withdraws`. An edit that says `happened` keeps the earlier one in the state of the message too.
+
 ## Capture something only if it is not there yet
 
 Two agents that look first and capture then can both find nothing, and both capture. Give the question with the capture, and DNA does both as one step:
 
 ```json
 {
-  "by": "7f3k9m2q/1002",
+  "by": "7f3k9m2q/3",
   "unless": [{ "do": "state", "thing": "7f3k9m2q/1040", "field": "7f3k9m2q/1041", "asked": { "instance": "work" } }],
   "datums": [{ "content": "unit 3", "connects": { "subject": "7f3k9m2q/1040", "field": "7f3k9m2q/1041" } }]
 }

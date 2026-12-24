@@ -60,6 +60,16 @@ pub enum Request {
         #[serde(default)]
         asked: Asked,
     },
+    /// The datums that say some words.
+    Words {
+        words: String,
+        #[serde(default)]
+        corrected_too: bool,
+        /// Without it, at most 100 for each scope.
+        part: Option<AskedPart>,
+        #[serde(default)]
+        asked: Asked,
+    },
     Connecting {
         connects: Vec<Connects>,
         #[serde(default)]

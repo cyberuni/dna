@@ -54,6 +54,19 @@ impl<'a> Steps<'a> {
         self.add(line);
     }
 
+    /// A search for a text that names nothing. One that begins like a flag is put after `--`.
+    pub fn search(&mut self, words: &str, instance: &str) {
+        match words.starts_with('-') {
+            true => {
+                let mut line = Self::line(self.typed.store, &["datum", "search"], Some(instance));
+                line += " -- ";
+                line += &quoted(words);
+                self.add(line);
+            }
+            false => self.offer(&["datum", "search", words], Some(instance)),
+        }
+    }
+
     /// A command on another store.
     pub fn offer_in(&mut self, store: &str, words: &[&str]) {
         let line = Self::line(Some(store), words, None);

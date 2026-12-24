@@ -1,6 +1,7 @@
 //! What an answer shows as TOON and as text: the few parts of each item, or all of them with `--full`.
 
 use super::steps::{called, Steps, IDENTITY, YOU};
+use crate::service::has_word;
 use serde_json::{json, Map, Value};
 
 /// The most of a content that is shown without `--full`.
@@ -60,6 +61,7 @@ pub fn show(action: &str, answer: &Value, how: &How<'_>, view: &mut View<'_>) {
         "members" => members(answer, how, view),
         "connecting" => connecting(answer, how, view),
         "handle" => handle(answer, how, view),
+        "words" => words(answer, how, view),
         "state" => state(answer, how, view),
         "get" => get(answer, how, view),
         "derived" | "fresh" => derived(action, answer, how, view),
@@ -504,6 +506,71 @@ fn connecting(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
     }
 }
 
+/// The datums that say some words. A fact is shown with the thing it is about.
+fn words(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
+    let asked = text(&how.request["words"]);
+    let instance = how.request["asked"]["instance"].as_str();
+    let mut items = vec![];
+    let mut nexts = vec![];
+    let (mut more, mut dropped, mut first) = (false, false, None);
+    for scope in each(answer, "answers") {
+        more |= scope["more"] == true;
+        dropped |= scope["history_dropped"] == true;
+        nexts.extend(scope["next"].as_str());
+        for one in each(scope, "datums") {
+            let of = |role: &str| &one["connects"][role][0];
+            let is_fact = !of("subject").is_null() && !of("field").is_null();
+            let thing = if is_fact { of("subject") } else { &one["id"] };
+            first = first.or_else(|| thing.as_str().map(str::to_owned));
+            let mut item = match how.full {
+                true => one.as_object().cloned().unwrap_or_default(),
+                false => row([
+                    ("id", one["id"].clone()),
+                    (
+                        "thing",
+                        if is_fact {
+                            who(answer, of("subject"))
+                        } else {
+                            Value::Null
+                        },
+                    ),
+                    ("field", if is_fact { who(answer, of("field")) } else { Value::Null }),
+                    ("text", cut(one["content"].clone())),
+                    ("by", who(answer, &one["recording"]["by"])),
+                    ("at", one["recording"]["at"].clone()),
+                    ("marks", marks(one).join("; ").into()),
+                ]),
+            };
+            if !scope["scope"].is_null() {
+                item.insert("scope".into(), scope["scope"].clone());
+            }
+            items.push(item);
+        }
+    }
+    if items.iter().any(|item| item.contains_key("scope")) {
+        for item in &mut items {
+            item.entry("scope").or_insert(Value::Null);
+        }
+    }
+    let none = match more {
+        true => format!("0 datums say {asked} among those looked at so far"),
+        false => format!("0 datums say {asked}"),
+    };
+    view.list("datums", filled(items, &["thing", "field", "marks"]), &none);
+    if dropped {
+        view.put("history_dropped", true);
+    }
+    if let Some(first) = first {
+        view.steps.offer(&["datum", "show", &(how.typed)(&first)], instance);
+    }
+    if more {
+        view.put("more", true);
+        for next in nexts {
+            view.steps.go_on("--part", next);
+        }
+    }
+}
+
 fn handle(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
     let items: Vec<Value> = each(answer, "datums")
         .map(|id| json!({ "id": id, "name": answer["names"][id.as_str().unwrap_or_default()] }))
@@ -512,7 +579,11 @@ fn handle(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
         view.steps
             .offer(&["datum", "show", first], how.request["asked"]["instance"].as_str());
     } else {
-        view.steps.offer(&["change", "recent"], None);
+        let text = text(&how.request["handle"]);
+        match how.request["asked"]["instance"].as_str() {
+            Some(instance) if has_word(&text) => view.steps.search(&text, instance),
+            _ => view.steps.offer(&["change", "recent"], None),
+        }
     }
     view.list("datums", items, "0 datums have this handle");
 }

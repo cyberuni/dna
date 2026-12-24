@@ -239,6 +239,16 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(self.is_recorded(id)? && self.heeds(id)?)
     }
 
+    /// The same, where who recorded it is at hand.
+    pub(super) fn counted_by(&self, id: Id, by: Option<Id>) -> Result<bool, Refusal> {
+        match by {
+            Some(by) if !id.is_vocabulary() => {
+                Ok(self.is_recorded(id)? && self.counts.as_ref().is_none_or(|counts| counts.contains(&by)))
+            }
+            _ => self.counted(id),
+        }
+    }
+
     /// Everything that corrects a datum, whoever wrote it. A replacement also corrects what the replaced one corrected.
     pub(crate) fn correctors(&self, id: Id) -> Result<Vec<Id>, Refusal> {
         correctors(|to, role| self.attached(to, role), id)

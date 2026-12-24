@@ -59,6 +59,8 @@ pub enum Told {
     WithdrawFact(Vec<String>, String, String),
     /// The topics that are near the one that no page has.
     Pages(Vec<&'static str>),
+    /// The words that name nothing, and the instance.
+    Search(String, String),
 }
 
 impl Stop {
@@ -343,6 +345,7 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
         Told::Add([thing, field, value], by, instance) => {
             steps.offer(&["fact", "add", &thing, &field, &value, "--by", &by], Some(&instance));
         }
+        Told::Search(words, instance) => steps.search(&words, &instance),
         Told::History([thing, field], instance) => {
             steps.offer(&["fact", "history", &thing, &field], Some(&instance));
         }
@@ -711,6 +714,19 @@ fn datum_command(cli: &Cli<'_>, what: &DatumDo, input: Input) -> Result<(), Stop
             let request = json!({ "do": "handle", "handle": handle, "asked": asked.resolved(&names)? });
             cli.answer(request, &names, false)
         }
+        DatumDo::Search {
+            words,
+            corrected_too,
+            part,
+            asked,
+        } => {
+            let names = cli.names(asked.instance.as_deref());
+            let request = json!({
+                "do": "words", "words": words.join(" "), "corrected_too": corrected_too, "part": part.json(),
+                "asked": asked.resolved(&names)?,
+            });
+            cli.answer(request, &names, false)
+        }
         DatumDo::Connections {
             to,
             role,
@@ -748,7 +764,9 @@ fn datum_command(cli: &Cli<'_>, what: &DatumDo, input: Input) -> Result<(), Stop
 /// Asks for no more than is shown, when the command says nothing of how many.
 fn limit(request: &mut Value) {
     match request["do"].as_str() {
-        Some("members" | "connecting") if request["part"].is_null() => request["part"] = json!({ "most": SHOWN }),
+        Some("members" | "connecting" | "words") if request["part"].is_null() => {
+            request["part"] = json!({ "most": SHOWN })
+        }
         Some("threads" | "derived" | "recent" | "changes") if request["most"].is_null() => {
             request["most"] = SHOWN.into()
         }

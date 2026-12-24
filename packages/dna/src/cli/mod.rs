@@ -290,6 +290,20 @@ enum DatumDo {
         #[command(flatten)]
         asked: Asked,
     },
+    /// Find the datums that say some words, the one recorded last first
+    ///
+    /// A datum matches when its own text holds every word. A word also finds longer words that begin with it.
+    Search {
+        #[arg(required = true)]
+        words: Vec<String>,
+        /// Also find what was corrected, such as the old words of an edited fact
+        #[arg(long)]
+        corrected_too: bool,
+        #[command(flatten)]
+        part: Part,
+        #[command(flatten)]
+        asked: Asked,
+    },
     /// Find what connects a datum
     Connections {
         to: String,

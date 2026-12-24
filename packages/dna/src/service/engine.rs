@@ -66,6 +66,8 @@ pub struct Copying {
 const READERS: usize = 4;
 /// The most captures kept with one flush, so that the first of them does not wait long.
 const TOGETHER: usize = 256;
+/// The most datums made ready to find by their words in one step, so that a capture does not wait long for it.
+const PREPARED_AT_ONCE: usize = 1_000;
 /// How often an erasure that something held up is tried again.
 const TRY_AGAIN: Duration = Duration::from_secs(5);
 
@@ -362,12 +364,21 @@ impl Work {
 fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, erasing: &AtomicBool, work: &mut Work) {
     let mut pending = store.finish_erasing().unwrap_or(true);
     let mut tried = Instant::now();
+    // A store of an earlier form has datums to make ready. It is done between the requests.
+    let mut preparing = true;
     loop {
         erasing.store(pending, Ordering::SeqCst);
-        let first = match jobs.recv_timeout(TRY_AGAIN) {
+        let wait = if preparing { Duration::ZERO } else { TRY_AGAIN };
+        let first = match jobs.recv_timeout(wait) {
             Ok(job) => job,
             Err(RecvTimeoutError::Disconnected) => return,
+            Err(RecvTimeoutError::Timeout) if preparing => {
+                preparing = prepare(store);
+                continue;
+            }
             Err(RecvTimeoutError::Timeout) => {
+                // After a failure to prepare, such as a full disk, it is tried again.
+                preparing = true;
                 if pending {
                     pending = store.finish_erasing().unwrap_or(true);
                     tried = Instant::now();
@@ -418,6 +429,8 @@ fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, e
             let _ = job.answer.send(answer);
         }
         capture(store, captures);
+        // Requests that keep coming do not stop it.
+        preparing = preparing && prepare(store);
         // Every change ends with a recording. Those who follow are not woken for nothing.
         if last(store) != before {
             count.send_modify(|count| *count += 1);
@@ -428,6 +441,11 @@ fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, e
             tried = Instant::now();
         }
     }
+}
+
+fn prepare(store: &mut Sqlite) -> bool {
+    let step = catch_unwind(AssertUnwindSafe(|| store.prepare_words(PREPARED_AT_ONCE)));
+    matches!(step, Ok(Ok(true)))
 }
 
 fn capture(store: &mut Sqlite, jobs: Vec<Asked>) {

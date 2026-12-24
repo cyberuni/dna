@@ -32,7 +32,7 @@ pub struct FieldState {
     pub field: Id,
     pub scope: Option<Id>,
     pub reading: Reading,
-    /// The schema gave a rule that could not be used, so the field was read as "current".
+    /// The schema gave a rule that could not be used, so the field was read by its default one.
     pub rule_unusable: bool,
     /// The facts of a total whose cause was corrected (R287). Listed facts say it themselves.
     pub total_in_doubt: Vec<Id>,

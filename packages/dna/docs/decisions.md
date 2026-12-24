@@ -669,6 +669,18 @@ voice, as who else may erase, or as whom a message waits for, now refuses a word
 checked, such as a fact in the field `awaits` whose value is a word, because anything may be connected to anything (D1). Alternatives: make a person with the name of the word, which leaves two datums that a request cannot tell apart
 by that name; or ask for a sign before a name, which makes every ordinary use longer. What would change it: names of people that are often words of DNA.
 
+**D119. `mentions` is a word of DNA, and is read as "every".** The agent asked the owner whether to build `mentions` in, with the rule `every` as part of it, as one of three things to do now. The owner, on 2026-12-23: "merge and continue here".
+Earlier in the same session the owner had said: "`mention` is essentially a one-way link. The relation datum is two-way. we can consider it.", and: "dna wouldn't know which `Ben` it is referring to. It can be zero, one, or many. And generally, the application code that in the
+logic to change the message to a markdown or html before sending that in." The rest is the agent's.
+A mention is a fact about a message in the field `mentions`, with a participant as its value: whoever captured it takes the message to refer to that one. The app finds out whom a name means. DNA reads no text, says nothing about how it was
+decided, and tells nobody. It is apart from `awaits`, which waits for an answer. It is taken back with `withdraws`.
+The rule is part of it, because with the ordinary rule `current` two mentions captured together were said to disagree, and one added later hid the first. So a field can have a rule by default, which holds until the schema of an instance names a
+usable one. It is one line where the schema gives the rule, so asking, kept answers and both stores follow it. Only `mentions` has such a rule. A mention that is edited as `happened` stays in the state of the message, and the later one names it as `follows`. What connects a person
+gives only the later one. To take somebody out of a message, withdraw the mention or edit it as `recorded wrongly`. A new mention is news for a kept answer that was worked out from the message, unlike a wait or a reading mark, because it says what the message is about.
+The word has the number 143. The form of the file stays 4, because no release has that form yet.
+Alternatives: let each app make a field of its own, so no two apps find each other's mentions; a role on the message itself, which nobody else could add or take back; one fact with several values, which can only be changed as a whole; or a rule written into the
+schema at set-up, which a person can forget, and which an instance from before lacks. What would change it: a second field of the vocabulary that needs a rule of its own, or an owner who wants DNA to tell the ones who are mentioned.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

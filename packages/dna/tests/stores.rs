@@ -12,7 +12,7 @@ use dna::{
     store::Store,
 };
 use proptest::prelude::*;
-use serde_json::json;
+use serde_json::{json, Value};
 use std::{fs, path::Path};
 
 const NOW: i64 = 1_800_000_000_000_000;
@@ -1298,4 +1298,128 @@ fn the_time_of_a_recording_can_be_a_handle() {
     damaged.execute("update handle set text = 'another'", []).unwrap();
     drop(damaged);
     assert!(!Sqlite::open(&place).unwrap().check().unwrap().is_whole());
+}
+
+type Ask<'a> = dyn FnMut(Value) -> Value + 'a;
+
+/// K49, R216, R300, R139, through the requests that an app makes.
+#[test]
+fn a_message_mentions_whom_the_app_names() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut file = Sqlite::open(&folder.path().join("dna.db")).unwrap();
+    for store in [&mut file as &mut dyn Store, &mut Memory::default()] {
+        let mut ask = |request: Value| {
+            let read = serde_json::from_value(request.clone()).unwrap();
+            dna::api::run(store, &read, NOW).unwrap_or_else(|failure| panic!("{failure:?}: {request}"))
+        };
+        let me = ask(json!({ "do": "set-up", "name": "chat", "by": "me", "voices": ["me"] }))["by"].clone();
+        ask(json!({ "do": "set-up", "name": "one", "by": me, "voices": [me], "reads": { "mentions": "current" } }));
+        let made = ask(json!({ "do": "capture", "by": me, "datums": [
+            { "key": "ben" }, { "content": "Ben", "connects": { "subject": "#ben", "field": "name" } },
+            { "key": "other" }, { "content": "Ben", "connects": { "subject": "#other", "field": "name" } },
+            { "key": "thread" },
+            { "key": "both" }, { "content": "Both of you", "connects": { "subject": "#both", "field": "text" } },
+            { "key": "first", "connects": { "subject": "#both", "field": "mentions", "value": "#ben" } },
+            { "connects": { "subject": "#both", "field": "mentions", "value": "#other" } },
+        ] }));
+        let key = |key: &str| made["keys"][key].clone();
+        let (ben, other, both) = (key("ben"), key("other"), key("both"));
+
+        // For each field of the state, whether it disagrees, and whom its facts name.
+        let state = |ask: &mut Ask, message: &Value, instance| {
+            let asked = json!({ "instance": instance });
+            let told = ask(json!({ "do": "state", "thing": message, "field": "mentions", "asked": asked }));
+            let field = &told["state"][0];
+            let facts = field["facts"].as_array().cloned().unwrap_or_default();
+            let named: Value = facts.iter().map(|fact| fact["connects"]["value"][0].clone()).collect();
+            (field["disagree"] == json!(true), named, facts)
+        };
+        let whole = |ask: &mut Ask, message: &Value| {
+            let (disagree, named, _) = state(ask, message, "chat");
+            assert!(!disagree, "{named:?}");
+            named
+        };
+        // The messages that mention somebody.
+        let naming = |ask: &mut Ask, person: &Value| {
+            let connects = json!([{ "role": "value", "to": person }, { "role": "field", "to": "mentions" }]);
+            let told = ask(json!({ "do": "connecting", "connects": connects, "asked": { "instance": "chat" } }));
+            let found = told["answers"][0]["datums"].as_array().unwrap().clone();
+            found
+                .iter()
+                .map(|one| one["connects"]["subject"][0].clone())
+                .collect::<Value>()
+        };
+        let mention = |ask: &mut Ask, message: &Value, person: &Value| {
+            let fact = json!([{ "connects": { "subject": message, "field": "mentions", "value": person } }]);
+            ask(json!({ "do": "capture", "by": me, "datums": fact }))["ids"][0].clone()
+        };
+
+        // Two together, who have one name.
+        assert_eq!(whole(&mut ask, &both), json!([ben, other]));
+        assert_eq!(naming(&mut ask, &ben), json!([both]));
+        // An instance can read them by a rule of its own.
+        assert!(state(&mut ask, &both, "one").0);
+
+        // DNA reads no text, and a mention waits for nothing.
+        let post = json!({ "do": "post", "thread": key("thread"), "text": "@Ben, have a look", "by": me });
+        let message = ask(post)["message"].clone();
+        assert_eq!(whole(&mut ask, &message), json!([]));
+        assert_eq!(naming(&mut ask, &ben), json!([both]));
+
+        // One is added later, and another after it.
+        let first = mention(&mut ask, &message, &ben);
+        let waits = json!([{ "role": "subject", "to": message }, { "role": "field", "to": "awaits" }]);
+        let waits = ask(json!({ "do": "connecting", "connects": waits, "asked": { "instance": "chat" } }));
+        assert_eq!(waits["answers"][0]["datums"], json!([]));
+        mention(&mut ask, &message, &other);
+        assert_eq!(whole(&mut ask, &message), json!([ben, other]));
+        assert_eq!(naming(&mut ask, &other), json!([both, message]));
+        assert_eq!(
+            state(&mut ask, &message, "one").1,
+            json!([other]),
+            "the later one hides the first"
+        );
+
+        // A kept answer that was worked out from the message has to look again when one more is mentioned (R837).
+        let kept = json!([{ "content": "it is for Ben", "connects": { "derived from": message } }]);
+        let kept = ask(json!({ "do": "capture", "by": me, "datums": kept }))["ids"][0].clone();
+        let stands = |ask: &mut Ask| {
+            let told = ask(json!({ "do": "fresh", "answers": [kept], "asked": { "instance": "chat" } }));
+            told["answers"][0]["state"].clone()
+        };
+        assert_eq!(stands(&mut ask), "fresh");
+        let third = mention(&mut ask, &message, &me);
+        assert_eq!(stands(&mut ask), "stale");
+        ask(json!({ "do": "capture", "by": me, "datums": [{ "connects": { "withdraws": third } }] }));
+        assert_eq!(stands(&mut ask), "fresh");
+
+        // One is taken back.
+        ask(json!({ "do": "capture", "by": me, "datums": [{ "connects": { "withdraws": first } }] }));
+        assert_eq!(whole(&mut ask, &message), json!([other]));
+        assert_eq!(naming(&mut ask, &ben), json!([both]));
+
+        // An edit that says that the world changed leaves the earlier one in the state, and the later one names it.
+        let first = key("first");
+        let edit =
+            json!({ "do": "edit", "fact": first, "value": me, "meaning": "happened", "by": me, "instance": "chat" });
+        ask(edit);
+        let (disagree, named, facts) = state(&mut ask, &both, "chat");
+        assert_eq!((disagree, named), (false, json!([ben, other, me])));
+        assert_eq!(facts[2]["connects"]["follows"], json!([first]));
+        // Asked from the side of the person, only what still holds is given.
+        assert_eq!(naming(&mut ask, &ben), json!([]));
+        assert_eq!(naming(&mut ask, &me), json!([both]));
+        // One that says that it was a mistake takes its place.
+        let edit = json!({ "do": "edit", "fact": facts[1]["id"], "value": ben, "meaning": "recorded wrongly", "by": me,
+            "instance": "chat" });
+        ask(edit);
+        assert_eq!(whole(&mut ask, &both), json!([ben, me, ben]));
+        assert_eq!(naming(&mut ask, &ben), json!([both]));
+
+        // R220: a rule that cannot be used leaves the default one.
+        let chat = ask(json!({ "do": "instances" }))["instances"][0]["id"].clone();
+        let rule = json!([{ "connects": { "instance": chat, "reads": "mentions", "by rule": "happened" } }]);
+        ask(json!({ "do": "capture", "by": me, "datums": rule }));
+        assert_eq!(whole(&mut ask, &both).as_array().unwrap().len(), 3);
+    }
 }

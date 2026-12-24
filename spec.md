@@ -160,7 +160,7 @@ settings, and each has a default.
 5. Read what is left by the field's **reading rule**: **current** (all that still hold), **every** (all that started, ended
    or not), **newest from its owner**, a sum, and so on.
 
-A reading rule is attached to the field. Without one, the rule is "current". When more than one fact is still left,
+A reading rule is attached to the field. Without one, the rule is "current", and for the field `mentions` it is "every". When more than one fact is still left,
 all are returned with their recordings. **A disagreement is an answer, not an error.** For "every", a fact counts once it has
 started, also after it has ended. For a sum, it counts from its start until its own `ends at`, and no other fact ends it.
 
@@ -299,12 +299,17 @@ datum that stands for both.
 | Type | typed, type, and the type direction |
 | Common fields | name, text |
 | Attention | awaits, read to, dealt with |
+| Reference | mentions |
 
 `name` and `text` are fields, not roles. What a thing is called, and what a message says, are facts, so both can be edited while
 the thing stays the same. A datum with neither is shown by its own content.
 
 `awaits`, `read to` and `dealt with` are fields too. They say that a message waits for a person, how far its author read a thread, and
 that a wait is over for the one it named.
+
+`mentions` is a field of a message. Its value is a participant, and it says that whoever captured it takes the message to refer to that one. An
+app finds out whom a name in a text means. DNA reads no text for it, says nothing about how it was decided, and tells nobody. A message can
+mention none, one or many, each in a fact of its own.
 
 It also holds the reading rules (current, every, sum, newest from its owner) and the two meanings of an edit (happened, recorded
 wrongly).

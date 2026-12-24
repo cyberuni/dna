@@ -79,6 +79,7 @@ vocabulary! {
     AWAITS = 140, "awaits";
     READ_TO = 141, "read to";
     DEALT_WITH = 142, "dealt with";
+    MENTIONS = 143, "mentions";
 
     CURRENT = 200, "current";
     EVERY = 201, "every";

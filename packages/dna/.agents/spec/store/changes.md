@@ -835,3 +835,11 @@ Second round of the same judge. How the identity of a word is written is no part
 Review of the change, 2026-12-23. It also said where among other refusals this one comes, which was not so for setting up an instance under a used name, a post without an author, or the voices of a question. Updated through the command: text.
 
 Cold judge, 2026-12-23. The order among causes was left open without saying so. Updated through the command: text.
+
+## K49
+
+From D119, 2026-12-23.
+
+## N35
+
+From D119, 2026-12-23.

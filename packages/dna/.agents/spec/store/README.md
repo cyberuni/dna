@@ -110,6 +110,8 @@ The goals:
   <!-- ail sdd.decided-by: decisions#D114 -->
 - **N34** (assumed) Choosing the place for DNA (K46), or installing DNA once for every user of a machine.
   <!-- ail sdd.decided-by: decisions#D106 -->
+- **N35** (assumed) Finding out whom a name in a text means, and telling somebody that a message mentions them (K49). The app that captures the message knows the first, and an app that asks or follows can do the second.
+  <!-- ail sdd.decided-by: decisions#D119 -->
 
 ## Key terms
 
@@ -207,6 +209,8 @@ The goals:
   <!-- ail sdd.decided-by: decisions#{D108, D111} -->
 - **K48** (approved) Supported macOS: macOS 15 or later, on an Apple (arm64) or an Intel (x64) processor.
   <!-- ail sdd.from: Council 2026-12-23; sdd.decided-by: decisions#D116 -->
+- **K49** (assumed) Mention: a fact about a message in the field `mentions` of the starting vocabulary, with a participant as its value, such as a person or an agent. It says that whoever captured it takes the message to refer to that participant. A message can have none, one, or many, each a fact of its own. It is no wait (K36).
+  <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D119 -->
 
 ## Actors and goals
 

@@ -28,6 +28,8 @@ From the decision graph: a path that does not reach the goal, which the sources 
 
 Finding of the cold judge, 2026-12-22. A field with no rule is no failure (R216). Updated through the command: text.
 
+From D119, 2026-12-23. Updated through the command: text.
+
 ## UC6.5
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
@@ -220,6 +222,14 @@ The specification, "Asking".
 
 Finding of the cold judge, 2026-12-22. Told apart from R220. Updated through the command: text.
 
+From D119, 2026-12-23. Updated through the command: text.
+
+The default for `mentions` is an agent's. Updated through the command: state induced to assumed.
+
+Cold judge, 2026-12-23. The graph named one rule for every field that has none. Updated through the command: text.
+
+Cold judge, 2026-12-23. It names what the default for `mentions` comes from. Updated through the command: added sdd.from store#K49; added sdd.decided-by decisions#D119.
+
 ## R217
 
 The specification says "ended or not" in step 5, and later that its own `ends at` ends a fact. This follows step 5. Reported as unclear in the specification.
@@ -245,6 +255,8 @@ On 2026-12-22 it was made to say which facts: a word that has not started yet do
 See UC6.4.
 
 On 2026-12-22 the rules were named. "Newest from its owner" is in the vocabulary, and comes with outside stores.
+
+From D119, 2026-12-23. Updated through the command: text.
 
 ## R221
 
@@ -717,3 +729,9 @@ decisions#D87 Updated through the command: text.
 decisions#D87
 
 decisions#D87 Updated through the command: text.
+
+## R300
+
+From D119, 2026-12-23. Read as "current", two mentions captured together were said to disagree, and a later one hid the first.
+
+Cold judge, 2026-12-23. What it gave beside this is said by R216 and R217, and what the answer says of a disagreement was in no criterion. Updated through the command: text.

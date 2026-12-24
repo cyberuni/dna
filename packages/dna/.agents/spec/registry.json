@@ -363,8 +363,15 @@
 							"resolved": []
 						},
 						{
+							"list": "sdd.from",
+							"item": "store#K49",
+							"resolved": [
+								".agents/spec/store/README.md#K49"
+							]
+						},
+						{
 							"list": "sdd.decided-by",
-							"item": "decisions#D23",
+							"item": "decisions#{D23, D119}",
 							"resolved": []
 						}
 					]
@@ -1871,6 +1878,29 @@
 						{
 							"list": "sdd.decided-by",
 							"item": "decisions#D87",
+							"resolved": []
+						}
+					]
+				},
+				"R300": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "store#K49",
+							"resolved": [
+								".agents/spec/store/README.md#K49"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D119",
 							"resolved": []
 						}
 					]
@@ -4823,6 +4853,29 @@
 						{
 							"list": "sdd.decided-by",
 							"item": "decisions#D117",
+							"resolved": []
+						}
+					]
+				},
+				"R139": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "store#K49",
+							"resolved": [
+								".agents/spec/store/README.md#K49"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D119",
 							"resolved": []
 						}
 					]
@@ -10913,6 +10966,20 @@
 						}
 					]
 				},
+				"K49": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna-spec",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D119",
+							"resolved": []
+						}
+					]
+				},
 				"N1": {
 					"references": [
 						{
@@ -11212,6 +11279,15 @@
 						{
 							"list": "sdd.decided-by",
 							"item": "decisions#D106",
+							"resolved": []
+						}
+					]
+				},
+				"N35": {
+					"references": [
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D119",
 							"resolved": []
 						}
 					]

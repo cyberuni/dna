@@ -32,6 +32,9 @@ It holds every rule of the five steps. An adapter never decides whether a datum 
 the indexes of SQLite, and by the in-memory adapter, which scans everything. The finding and ordering are written twice, so it is the tests
 that show both agree.
 
+The rule by which a field is read comes from the schema of the instance, and `ask/schema.rs` is the only place that gives it. A field for which the schema
+names none has a rule by default: `every` for `mentions`, and `current` for all others (D119).
+
 ## Identity
 
 There are two kinds of identity (D117). One is a **word of the starting vocabulary**. The other is **minted: the store's own random ID and a number that

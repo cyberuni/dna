@@ -1121,6 +1121,6 @@ fn a_word_of_dna_is_never_a_person() {
     ok(store, json!({ "do": "capture", "by": me, "datums": wait }));
     ok(
         store,
-        json!({ "do": "set-up", "name": "third", "by": "mentions", "voices": ["Awaits"] }),
+        json!({ "do": "set-up", "name": "third", "by": "mentioned", "voices": ["Awaits"] }),
     );
 }

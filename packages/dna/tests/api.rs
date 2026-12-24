@@ -845,6 +845,53 @@ fn a_question_leaves_out_what_something_is_attached_to() {
 }
 
 #[test]
+fn a_replacement_of_a_fact_names_what_the_fact_names() {
+    // R911.
+    let store = &mut Memory::default();
+    let (me, _, _) = a_message(store);
+    let capture = |datums: Value| json!({ "do": "capture", "by": me, "datums": datums });
+    let things =
+        json!([{ "key": "a", "content": "a" }, { "key": "b", "content": "b" }, { "key": "c", "content": "c" }]);
+    let things = ok(store, capture(things))["keys"].clone();
+    let [a, b, c] = ["a", "b", "c"].map(|name| things[name].clone());
+    let fact = json!([{ "content": "both", "connects": { "subject": [a, b], "field": "name" } }]);
+    let fact = ok(store, capture(fact))["ids"][0].clone();
+    let point = ok(store, json!({ "do": "recent", "most": 1 }))["changes"][0]["point"].clone();
+    let replacing = |connects: Value| {
+        let mut connects = connects;
+        connects["replaces"] = fact.clone();
+        capture(json!([{ "content": "kept or not" }, { "content": "new", "connects": connects }]))
+    };
+    for (connects, told) in [
+        (json!({}), "does not name"),
+        (json!({ "subject": [a, b] }), "field"),
+        (json!({ "field": "name" }), "subject"),
+        (json!({ "subject": a, "field": "name" }), "lacks"),
+        (json!({ "subject": [a, b, c], "field": "name" }), "also names"),
+        (json!({ "subject": [a, c], "field": "name" }), "lacks"),
+        (json!({ "subject": [a, b], "field": "text" }), "field"),
+        (json!({ "subject": [a, b], "field": ["name", "text"] }), "also names"),
+    ] {
+        let failure = refused(store, replacing(connects));
+        assert_eq!(failure["cause"], "replaces-another-fact");
+        let message = failure["message"].as_str().unwrap();
+        assert!(message.starts_with("datum 1 of the capture replaces "), "{message}");
+        assert!(message.contains(fact.as_str().unwrap()), "{message}");
+        assert!(message.contains(told), "{told}: {message}");
+    }
+    let after = ok(store, json!({ "do": "changes", "after": point }));
+    assert_eq!(after["changes"], json!([]), "none of it is held");
+    ok(store, replacing(json!({ "field": "name", "subject": [b, a, b] })));
+
+    // What is no fact has no thing and field to keep.
+    let note = ok(store, capture(json!([{ "content": "a note" }])))["ids"][0].clone();
+    ok(
+        store,
+        capture(json!([{ "content": "better", "connects": { "replaces": note } }])),
+    );
+}
+
+#[test]
 fn an_edit_keeps_every_thing_and_field_of_the_fact() {
     // R125.
     let store = &mut Memory::default();

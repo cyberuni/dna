@@ -371,6 +371,7 @@ export type Cause =
 	| 'only-dna-writes'
 	| 'place-taken'
 	| 'program-too-old'
+	| 'replaces-another-fact'
 	| 'result-not-known'
 	| 'store-gone'
 	| 'too-large'

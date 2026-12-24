@@ -5,7 +5,7 @@ use crate::{
     ask::Refusal,
     capture::{CaptureRefusal, Ref},
     copy::CopyRefusal,
-    datum::Id,
+    datum::{vocabulary as v, Id},
     derive::FreshRefusal,
     forget::{DropRefusal, EraseRefusal},
 };
@@ -140,6 +140,30 @@ impl From<CaptureRefusal> for Failure {
                 "corrects-its-own-capture",
                 format!("datum {at} corrects a datum of the same capture"),
             ),
+            CaptureRefusal::ReplacesAnother {
+                datum,
+                fact,
+                lacks,
+                adds,
+            } => {
+                let mut about = vec![fact];
+                let mut told = |what: &str, named: &[(Id, Id)]| {
+                    let each = named.iter().map(|(role, to)| {
+                        about.push(*to);
+                        let role = if *role == v::SUBJECT { "subject" } else { "field" };
+                        format!("{{}} as {role}")
+                    });
+                    let each: Vec<_> = each.collect();
+                    (!each.is_empty()).then(|| format!("{what} {}", each.join(" and ")))
+                };
+                let differs = [told("lacks", &lacks), told("also names", &adds)];
+                let differs: Vec<_> = differs.into_iter().flatten().collect();
+                let message = format!(
+                    "datum {datum} of the capture replaces {{}}, and does not name the same thing and field: it {}",
+                    differs.join(", and ")
+                );
+                Failure::about("replaces-another-fact", &message, &about)
+            }
             CaptureRefusal::OnlyDnaWrites(at) => Failure::new(
                 "only-dna-writes",
                 format!("datum {at} is a record that only DNA may write"),

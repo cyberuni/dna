@@ -35,7 +35,8 @@ jobs:
         run: node packages/dna/release/client-check.mjs
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: npm pack --pack-destination "$RUNNER_TEMP/packed"
+      # npm does not make this folder.
+      - run: mkdir "$RUNNER_TEMP/packed" && npm pack --pack-destination "$RUNNER_TEMP/packed"
         working-directory: packages/dna
       - uses: actions/upload-artifact@v7
         with:

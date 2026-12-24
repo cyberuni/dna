@@ -20,7 +20,7 @@ With one that does not list you as a voice, add yourself, or nobody sees what yo
 dna instance add-voice <you> --by <user> --instance <instance>
 ```
 
-Then set `DNA_INSTANCE` to the instance and `DNA_BY` to your name, or add `--instance <instance>` and `--by <you>` to the commands. A new shell may forget a variable. The commands below leave both out.
+Then set `DNA_INSTANCE` to the instance and `DNA_BY` to your name, or add `--instance <instance>` and `--by <you>` to the commands. Only commands that record something take `--by`. A new shell may forget a variable. The commands below leave both out.
 
 ### Look before you add
 

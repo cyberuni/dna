@@ -855,3 +855,19 @@ From D119, 2026-12-23.
 ## N35
 
 From D119, 2026-12-23.
+
+## K50
+
+Agent's choice, 2026-12-24 (decisions#D126).
+
+## K51
+
+Agent's choice, 2026-12-24 (decisions#D126).
+
+## K52
+
+Agent's choice, 2026-12-24 (decisions#D126).
+
+## A11.3
+
+Agent's wording of the need in the issue (decisions#D126).

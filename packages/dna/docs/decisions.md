@@ -703,6 +703,20 @@ To move a fact to another thing, withdraw it and capture it anew. A store that h
 Alternatives: take the thing and field over in silence, which adds a rule that every reader of the network must know; or accept a merged datum.
 What would change it: facts that are often moved between merged datums, or another kind of datum whose replacement hides it.
 
+**D126. The program holds its own documentation and the instructions for an agent.** Agent, on 2026-12-24, on [dna#41](https://github.com/cyberuni/dna/issues/41), while the owner was away. Every choice here is the agent's. The rules are in the
+[teach spec](../.agents/spec/store/teach/README.md).
+Why: the website describes the newest DNA, so an agent with an older one gives a wrong answer with confidence. Text that is built into the program fits it, needs no network, and is new after an update with nothing else to do.
+The capability has a spec of its own, because reading it reaches no store.
+A topic is the path of a page on the website, so a link and a topic are the same words, and no second list of names is kept. A page and the instructions are printed as their own Markdown, because an escaped text in TOON is hard to read, and they are never cut, because half a page misleads.
+A drawing gives way to the words the page already gives it. Drawing it in text would be a second renderer for each kind of drawing.
+The home page, the ten slides and the cynapse pages are left out. The first two show again what other pages say, and cynapse is the design of another application, written from data that the website computes.
+The build fails on a page that it cannot turn into text, so that nothing drops out unseen, and every command written in a page must be one that the program understands, so that a page cannot go stale inside it.
+The instructions are not a page of the website, because they are written for an agent with the program, and the pages already say the same for people. They have a limit of 8,000 characters, about 2,000 tokens, so that they are read whole each time.
+What the instructions and the guide over MCP both say is written once, so that they cannot disagree. The rest differs: one speaks of commands, the other of tools.
+The pages and instructions are no datums. They are part of the program, as help is, and are not kept in any store.
+Alternatives: keep several versions of the website, which costs upkeep, needs a network, and helps only an agent that knows its version; have the program write skills into the folders of agent tools, which must then know them all and changes files of other tools; or check versions when an agent asks, which finds a difference and does not remove it.
+What would change it: people who stay on older versions and read in a browser, agents that miss what a drawing showed, or instructions that no longer fit the limit.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

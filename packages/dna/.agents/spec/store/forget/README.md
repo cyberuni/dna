@@ -3,6 +3,7 @@ imports:
   dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
   store: ../README.md
   store-fit: https://github.com/cyberuni/dna/blob/main/.research/dna-store-fit/conclusion.md
+  ask: ../ask/README.md
 sources:
   decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 metadata:
@@ -132,12 +133,12 @@ flowchart TD
   <!-- ail sdd.from: UC14, dna-spec -->
 - **R420** (induced) A question says that history was dropped when, before the drop, its answer would have held the dropped fact, or would have been different without it apart from what a replacement took over from it (E411).
   <!-- ail sdd.from: UC14, dna-spec -->
-- **R421** (induced) Every other question gives the same answer after the drop as before it, also when it only left the dropped fact out as corrected (E406).
-  <!-- ail sdd.from: UC14, dna-spec; sdd.decided-by: decisions#D2 -->
+- **R421** (induced) Every other question gives the same answer after the drop as before it, also when it only left the dropped fact out as corrected, except that one for words also says that history was dropped where ask#R940 has it (E406).
+  <!-- ail sdd.from: UC14, dna-spec; sdd.decided-by: decisions#{D2, D127} -->
 - **R422** (induced) After a drop, each replacement of a dropped fact still has the scope, start, end, cause, source, and followed fact that it took from that fact, and still corrects everything that fact corrected (E406).
   <!-- ail sdd.from: UC14, dna-spec; sdd.decided-by: decisions#D37 -->
-- **R423** (assumed) Once a drop is reported as done, no file that DNA controls holds the content of a dropped fact, or a fingerprint of it. The same content captured in another datum stays there (E406).
-  <!-- ail sdd.from: UC14; sdd.decided-by: decisions#D28 -->
+- **R423** (assumed) Once a drop is reported as done, no file that DNA controls holds the content of a dropped fact, a fingerprint of it, or anything else made from it. The same content captured in another datum stays there (E406).
+  <!-- ail sdd.from: UC14; sdd.decided-by: decisions#{D28, D127} -->
 - **R424** (assumed) A question that names a dropped fact by its identity, or a request to erase it by an actor who may erase it, is told that it was dropped (E403, E411).
   <!-- ail sdd.from: UC13, UC14 -->
 - **R425** (assumed) After the replacement of a dropped fact is withdrawn, the state of the field says that history was dropped (E411).

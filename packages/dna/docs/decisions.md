@@ -473,8 +473,8 @@ what counts as read or dealt with is the application's; and a query language, re
 the trial found.
 
 **D88. DNA can check a store (G5).** Agent, on 2026-12-22. A check reads the whole file and says whether its parts agree and whether everything
-that is connected is held. It changes nothing: repairing would mean guessing. It cannot find content that turned into other readable
-content, because the file holds no checksums, and the answer must not claim more. Alternatives: checksums for each page, left for later
+that is connected is held. It changes nothing: repairing would mean guessing. The file holds no checksums, so content that turned into other
+readable content may go unnoticed, and the answer must not claim more (D127 adds what a check compares). Alternatives: checksums for each page, left for later
 because it changes the file and slows every write; and a check at each start, rejected because it takes long in a large store.
 Measured on 2026-12-22 on the reference machine, with 10 million datums: a check took 8 to 10 seconds, and the slowest of 1,135 captures made
 meanwhile took 72 ms.
@@ -716,6 +716,22 @@ What the instructions and the guide over MCP both say is written once, so that t
 The pages and instructions are no datums. They are part of the program, as help is, and are not kept in any store.
 Alternatives: keep several versions of the website, which costs upkeep, needs a network, and helps only an agent that knows its version; have the program write skills into the folders of agent tools, which must then know them all and changes files of other tools; or check versions when an agent asks, which finds a difference and does not remove it.
 What would change it: people who stay on older versions and read in a browser, agents that miss what a drawing showed, or instructions that no longer fit the limit.
+
+**D127. A question can pick datums by the words they say.** Agent, on 2026-12-24, on [dna#46](https://github.com/cyberuni/dna/issues/46), while the owner was away and had said to decide without waiting. The owner can turn it down in the review of the pull request. It changes one sentence of
+`spec.md`, under "Asking": "by what they are connected to" becomes "by what they are connected to or by the words they say". The rules are in the [ask spec](../.agents/spec/store/ask/README.md) (UC45, R935 to R942) and the [reach spec](../.agents/spec/store/reach/README.md) (R943 and R944).
+Why: without it an agent cannot find what it does not already have a name for. In a trial on 2026-12-24, small agents got 8 questions of known answer, twice each, over 50 things. With files and grep they were right 16 times of 16, in 121 turns, for $0.107.
+With DNA they were right 13 times, partly right 2 and wrong 1, in 250 turns, for $0.235. They typed `dna datum search`, which did not exist, 8 times, and 13 of 16 runs read the list of recent changes to find anything.
+The trial is small, on one model, and the files held more than the store. The difference in cost is large. The difference in right answers is weak evidence.
+A match is the datum that says the words, not the thing it is about, because only that datum says who said it. Every text is looked at, because a list of fields to search would make the other datums second-class (D29).
+The one recorded last comes first. A score of how well a datum fits was rejected: it counts words that the reader does not count and moves with every capture, so an earlier point would no longer give the same answer.
+A word matches by its beginning, which needs no rule of any one language. DNA says itself what a word is, so that every way of holding the datums agrees, and so that languages written without spaces work.
+An answer says that history was dropped when a dropped fact could have been a match. DNA no longer has its words and does not guess them. This keeps the sentence of `spec.md` that such a question says so.
+The form of the store goes up. An older DNA would erase a text and leave its words behind, so it must not write to such a store, and R10 refuses it. There is no release yet, so no user has such a DNA from one.
+An existing store is prepared in steps while it is used, because doing it all at once can take longer than a program waits.
+In the trial, `dna datum show` refused a text that was exactly the name of one thing. The refusal now offers the search. It stays a refusal, because names are shared and change, and a command must not act on a guess. Naming in the refusal what is called so is left out, as the search shows it and the simpler rule comes first.
+Alternatives: keep leaving words out and let each application keep its own index, which drifts from the store; match any part of a word, which finds nothing for two characters, takes much more space, or is slow; let a name stand for a datum where only one has it, which changes meaning when a second one gets the name;
+or one command for handles and words, though a handle leads to one thing and words to many texts. Left out until a use needs it: whole words only, all words anywhere about one thing, words as a condition in `unless`, and a field to search in the dashboard.
+Not measured: 10 million datums of text, a real disk, and a check of a store that keeps words. The numbers of R4, R703, R727, R728, and R942 are measured on a disk before the code merges. What would change it: a use that needs parts of words, or an index that makes captures wait longer than cynapse can bear.
 
 **D128. The instructions ask an agent to keep each thing in the set `list:things`.** Agent, on 2026-12-24, on [dna#41](https://github.com/cyberuni/dna/issues/41), while the owner was away.
 Why: DNA finds a datum by a handle only, and has no search yet. An agent that looks before it adds cannot guess the handle another agent gave. One set with a known handle lists them all.

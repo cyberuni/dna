@@ -254,10 +254,6 @@ The specification lists "Proof of voice" as an open question.
 
 The specification makes the context the unit of access and ties it to outside stores, which are later work. Asked in Q11.
 
-## N14
-
-The specification section "Asking" says what a question picks by. Asked in Q22.
-
 ## N15
 
 Agent choice, to bound what content is (K17). Asked in Q22.
@@ -871,3 +867,9 @@ Agent's choice, 2026-12-24 (decisions#D126).
 ## A11.3
 
 Agent's wording of the need in the issue (decisions#D126).
+
+## K55
+
+Agent's choice, 2026-12-24 (decisions#D127). From the study on dna#46: a match by the beginning of a word needs no rule of any one language.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. Two readers could split the same text differently under the old words. Updated through the command: text.

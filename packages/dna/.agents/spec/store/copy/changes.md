@@ -232,12 +232,22 @@ decisions#D88 Updated through the command: text.
 
 decisions#D88
 
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. A check compares what is kept for finding words with each text. Not measured yet (decisions#D127). Updated through the command: text; added sdd.decided-by decisions#D127.
+
 ## R729
 
 decisions#D88
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. A check now finds some changed texts, so it can no longer say that it cannot find them. Updated through the command: text; added sdd.decided-by decisions#D127.
 
 ## R730
 
 decisions#D88
 
 decisions#D88 Updated through the command: text.
+
+## R946
+
+Agent's choice, 2026-12-24 (decisions#D127). What is kept to find words can disagree with the datums while each part can be read. The time a check takes to compare them was not measured.
+
+Updated through the command: text; added sdd.from ask#R935; removed sdd.from ask#UC45.

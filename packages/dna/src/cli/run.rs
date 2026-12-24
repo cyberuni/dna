@@ -4,6 +4,7 @@ use super::{
     answers, browser, encode, examples,
     names::Names,
     steps::{self, called, Steps, IDENTITY, YOU},
+    teach,
     view::{self, How, View},
     ChangeDo, Control, DatumDo, Format, InstanceDo, StoreDo, ThreadDo, Typed, What,
 };
@@ -56,6 +57,8 @@ pub enum Told {
     History([String; 2], String),
     /// The facts, the author, and the instance.
     WithdrawFact(Vec<String>, String, String),
+    /// The topics that are near the one that no page has.
+    Pages(Vec<&'static str>),
 }
 
 impl Stop {
@@ -108,7 +111,12 @@ impl Out<'_> {
         Steps::new(self.typed)
     }
 
-    fn print(&self, value: &Value, steps: Vec<String>) {
+    /// Text that is its own form, such as a page.
+    pub fn text(&self, text: &str) {
+        say(text);
+    }
+
+    pub(super) fn print(&self, value: &Value, steps: Vec<String>) {
         let mut lines = match self.format {
             Format::Json => {
                 say(&pretty(value));
@@ -338,6 +346,19 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
         Told::History([thing, field], instance) => {
             steps.offer(&["fact", "history", &thing, &field], Some(&instance));
         }
+        // A next step of `docs` names no store.
+        Told::Pages(near) => {
+            let mut steps = Steps::new(steps::Typed {
+                words: &[],
+                store: None,
+                sent: None,
+            });
+            steps.offer(&["docs"], None);
+            for topic in near {
+                steps.offer(&["docs", topic], None);
+            }
+            return steps.all();
+        }
         Told::WithdrawFact(facts, by, instance) => {
             for fact in facts {
                 steps.offer(&["fact", "withdraw", "--fact", &fact, "--by", &by], Some(&instance));
@@ -477,18 +498,35 @@ fn understood(what: &What) -> Result<Input, Stop> {
                 .collect::<Result<_, _>>()?;
         }
         What::Do { json } => input.request = Some(from_input(json)?),
+        What::Open { view: Some(view), .. } if !view.contains('#') => {
+            return Err(Stop::NotUnderstood("the address of a view has a # in it".into()));
+        }
+        What::Docs { find, .. } if !find.is_empty() && teach::words(find).is_empty() => {
+            return Err(Stop::NotUnderstood("--find takes at least one word".into()));
+        }
         _ => {}
     }
     Ok(input)
 }
 
-/// Whether these words are a command that the command line understands.
+/// Whether these words are a command that the command line understands, when `DNA_BY` and `DNA_INSTANCE` are set.
 #[cfg(test)]
 pub fn is_understood(words: &[String]) -> bool {
-    let parsed = examples::shown(Typed::command())
+    fn as_set(command: clap::Command) -> clap::Command {
+        let command = command.mut_args(|arg| match arg.get_env().and_then(|name| name.to_str()) {
+            Some("DNA_BY") => arg.required(false).default_value("Ann"),
+            Some("DNA_INSTANCE") => arg.required(false).default_value("notebook"),
+            _ => arg,
+        });
+        command.mut_subcommands(as_set)
+    }
+    let parsed = as_set(examples::shown(Typed::command()))
         .try_get_matches_from(words)
         .and_then(|matches| Typed::from_arg_matches(&matches));
-    parsed.is_ok_and(|typed| typed.what.as_ref().is_none_or(|what| understood(what).is_ok()))
+    match parsed {
+        Ok(typed) => typed.what.as_ref().is_none_or(|what| understood(what).is_ok()),
+        Err(error) => matches!(error.kind(), ErrorKind::DisplayHelp | ErrorKind::DisplayVersion),
+    }
 }
 
 /// What a command needs to do its work.
@@ -1047,11 +1085,17 @@ fn act(typed: &Typed, out: &Out<'_>) -> Result<(), Stop> {
     }
     // What is not understood is found before the store is touched.
     let input = typed.what.as_ref().map(understood).transpose()?.unwrap_or_default();
+    // These are answered from the program itself.
+    match &typed.what {
+        Some(What::Docs { topic, find }) => return teach::docs(topic.as_deref(), find, out),
+        Some(What::Skill) => {
+            teach::skill(out);
+            return Ok(());
+        }
+        _ => {}
+    }
     let view_of_dashboard = match &typed.what {
-        Some(What::Open { view: Some(view), .. }) => match view.find('#') {
-            Some(at) => &view[at..],
-            None => return Err(Stop::NotUnderstood("the address of a view has a # in it".into())),
-        },
+        Some(What::Open { view: Some(view), .. }) => &view[view.find('#').unwrap_or_default()..],
         _ => "",
     };
     let store = store_of(typed)?;

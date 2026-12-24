@@ -13,8 +13,8 @@ pub fn called(instance: &Value) -> Option<&str> {
 /// The placeholders that are offered: somebody, by identity or by a new name, and somebody the store already holds.
 pub const YOU: &str = "<you>";
 pub const IDENTITY: &str = "<your-identity>";
-const PLACEHOLDERS: [&str; 8] = [
-    YOU, IDENTITY, "<datum>", "<text>", "<name>", "<handle>", "<value>", "<file>",
+const PLACEHOLDERS: [&str; 10] = [
+    YOU, IDENTITY, "<datum>", "<text>", "<name>", "<handle>", "<value>", "<file>", "<topic>", "<words>",
 ];
 
 #[derive(Clone, Copy)]

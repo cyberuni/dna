@@ -3,7 +3,7 @@ title: Command line
 description: The commands of the dna program, by what you want to do, with the rules that hold for all of them.
 ---
 
-A command is a group and then what to do, such as `dna datum add`. `inbox`, `open`, `update`, `do`, and `mcp` have no group. `dna <command> --help` lists every option and gives examples. What a command answers is described under [Output](#output).
+A command is a group and then what to do, such as `dna datum add`. `inbox`, `open`, `update`, `do`, `docs`, `skill`, and `mcp` have no group. `dna <command> --help` lists every option and gives examples. What a command answers is described under [Output](#output).
 
 The commands below assume two variables, so that no command repeats them:
 
@@ -88,6 +88,16 @@ export DNA_BY=Ada              # who is speaking
 | Give an agent the store | `dna mcp`, as on [Agents](/dna/using/agents/) |
 | Send any request, such as following steps | `dna do <json>` |
 | Get the newest DNA | `dna update`, as [below](#update-dna) |
+
+### The documentation in the program
+
+| To | Command |
+| --- | --- |
+| List the pages of this documentation that the program holds, and read one | `dna docs`, `dna docs <topic>` |
+| Find the pages that hold some words | `dna docs --find <words>` |
+| Read how an agent is to use DNA | `dna skill` |
+
+They fit the version that is installed, while this website describes the newest. They need no store and no network. A page and the instructions are printed as Markdown.
 
 ## Name things
 

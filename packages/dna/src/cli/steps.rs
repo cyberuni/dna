@@ -1,11 +1,27 @@
 //! The commands that are offered next. Each one names the store that was named, and is understood as it stands.
 
+use serde_json::Value;
+
+/// How an instance is named in a command: by its name, unless that cannot stand on one line.
+pub fn called(instance: &Value) -> Option<&str> {
+    let name = instance["name"].as_str();
+    name.filter(|name| !name.chars().any(char::is_control))
+        .or_else(|| instance["id"].as_str())
+}
+
 /// What was typed, from which the next commands are made.
+/// The placeholders that are offered: somebody, by identity or by a new name, and somebody the store already holds.
+pub const YOU: &str = "<you>";
+pub const IDENTITY: &str = "<your-identity>";
+const PLACEHOLDERS: [&str; 7] = [YOU, IDENTITY, "<text>", "<name>", "<handle>", "<value>", "<file>"];
+
 #[derive(Clone, Copy)]
 pub struct Typed<'a> {
     /// The words after the name of the program.
     pub words: &'a [String],
     pub store: Option<&'a str>,
+    /// The request that `do` sent, which takes no flags of its own, so the next one is written into it.
+    pub sent: Option<&'a Value>,
 }
 
 pub struct Steps<'a> {
@@ -44,6 +60,14 @@ impl<'a> Steps<'a> {
 
     /// The command that was typed, going on from a place.
     pub fn go_on(&mut self, flag: &str, from: &str) {
+        if let Some(sent) = self.typed.sent {
+            let mut next = sent.clone();
+            match flag {
+                "--part" => next["part"]["from"] = from.into(),
+                _ => next[flag.trim_start_matches('-')] = from.into(),
+            }
+            return self.send(&next);
+        }
         let mut words = without(self.typed.words, flag);
         words.extend([flag.to_owned(), from.to_owned()]);
         self.again(&words);
@@ -51,9 +75,19 @@ impl<'a> Steps<'a> {
 
     /// The command that was typed, showing more, for a list that cannot go on from a place.
     pub fn larger(&mut self, shown: usize) {
+        let most = (shown * 2).max(100);
+        if let Some(sent) = self.typed.sent {
+            let mut next = sent.clone();
+            next["most"] = most.into();
+            return self.send(&next);
+        }
         let mut words = without(self.typed.words, "--most");
-        words.extend(["--most".to_owned(), (shown * 2).max(100).to_string()]);
+        words.extend(["--most".to_owned(), most.to_string()]);
         self.again(&words);
+    }
+
+    fn send(&mut self, request: &Value) {
+        self.offer(&["do", &request.to_string()], None);
     }
 
     fn again(&mut self, words: &[String]) {
@@ -88,9 +122,10 @@ fn without(words: &[String], flag: &str) -> Vec<String> {
     kept
 }
 
-/// A word as a shell takes it. A placeholder, such as `<you>`, stays as it is written, to be replaced.
+/// A word as a shell takes it. A placeholder stays as it is written, to be replaced. Nothing else does, because a
+/// word can be what somebody else wrote into the store.
 fn quoted(word: &str) -> String {
-    let is_placeholder = word.starts_with('<') && word.ends_with('>') && !word.contains(' ');
+    let is_placeholder = PLACEHOLDERS.contains(&word);
     let is_bare = !word.is_empty()
         && word
             .chars()

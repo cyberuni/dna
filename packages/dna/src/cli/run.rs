@@ -2,7 +2,7 @@
 
 use super::{
     browser, encode,
-    steps::{self, Steps},
+    steps::{self, called, Steps, IDENTITY, YOU},
     view::{self, How, View},
     ChangeDo, Control, DatumDo, DerivedDo, FactDo, Format, InstanceDo, StoreDo, ThreadDo, Typed, What,
 };
@@ -176,6 +176,7 @@ pub fn run() -> ExitCode {
         typed: steps::Typed {
             words: &words,
             store: store.as_deref().filter(|_| named),
+            sent: None,
         },
     };
     let done = match (programs, &typed) {
@@ -198,7 +199,11 @@ pub fn run() -> ExitCode {
 
 /// The commands that may help after a refusal, each of which is not refused itself.
 fn after_refusal(refused: &Value, store: Option<&str>) -> Vec<String> {
-    let mut steps = Steps::new(steps::Typed { words: &[], store });
+    let mut steps = Steps::new(steps::Typed {
+        words: &[],
+        store,
+        sent: None,
+    });
     match refused["cause"].as_str().unwrap_or_default() {
         "no-instance" | "not-an-instance" | "not-an-instance-yet" | "name-in-use" => {
             steps.offer(&["instance", "list"], None)
@@ -264,7 +269,11 @@ fn refuse(stop: Stop, format: Format, path: &[String], programs: bool, store: Op
         let out = Out {
             format,
             full: false,
-            typed: steps::Typed { words: &[], store },
+            typed: steps::Typed {
+                words: &[],
+                store,
+                sent: None,
+            },
         };
         out.print(&shown.into(), steps);
     }
@@ -493,32 +502,26 @@ fn and_more(client: &Client, request: &Value, answer: &mut Value) -> Result<(), 
     Ok(())
 }
 
-/// What the field `text` of a datum holds, read as the request that was answered reads.
-fn text_of(client: &Client, request: &Value, id: &str) -> Option<Value> {
+/// The facts in the field `text` of a datum, read as the request that was answered reads.
+fn text_of(client: &Client, request: &Value, id: &str) -> Vec<Value> {
     let asked = match &request["asked"] {
         Value::Null => json!({ "instance": request["instance"] }),
         asked => asked.clone(),
     };
     let question = json!({ "do": "state", "thing": id, "field": "text", "asked": asked });
     // A datum without that field, or one that cannot be read, says nothing.
-    let answer = client.ask(&question, Duration::ZERO).ok()?;
-    let held: Vec<_> = answer["state"]
-        .as_array()?
-        .iter()
-        .flat_map(|state| state["facts"].as_array().into_iter().flatten())
-        .map(|fact| fact["content"].clone())
-        .collect();
-    match held.len() {
-        0 => None,
-        1 => held.into_iter().next(),
-        _ => Some(
-            held.iter()
-                .filter_map(Value::as_str)
-                .collect::<Vec<_>>()
-                .join(" / ")
-                .into(),
-        ),
-    }
+    let answer = client.ask(&question, Duration::ZERO).unwrap_or_default();
+    let states = answer["state"].as_array().into_iter().flatten();
+    states
+        .flat_map(|state| {
+            let facts = state["facts"].as_array().into_iter().flatten();
+            facts.map(|fact| {
+                let mut fact = fact.clone();
+                fact["disagree"] = state["disagree"].clone();
+                fact
+            })
+        })
+        .collect()
 }
 
 /// Asks, and shows the answer. A command that `do` sends is sent as it was written.
@@ -547,7 +550,11 @@ fn answer(client: &Client, out: &Out<'_>, command: Command, as_written: bool) ->
         request: &request,
         said: &said,
     };
-    let mut view = View::new(out.steps());
+    let sent = steps::Typed {
+        sent: as_written.then_some(&request),
+        ..out.typed
+    };
+    let mut view = View::new(Steps::new(sent));
     view::show(&action, &answer, &how, &mut view);
     out.view(view);
     Ok(())
@@ -609,16 +616,22 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
         What::Store { .. } => {
             steps.offer(&["store", "show"], None);
             steps.offer(&["store", "check"], None);
-            steps.offer(&["store", "copy", "<file>", "--by", "<you>"], None);
+            // A copy is made by somebody the store holds, and a new store holds nobody.
+            if !answer["runner"].is_null() {
+                steps.offer(&["store", "copy", "<file>", "--by", IDENTITY], None);
+            }
         }
         What::Instance { .. } => {
             steps.offer(&["instance", "list"], None);
-            steps.offer(&["instance", "set-up", "<name>", "--by", "<you>"], None);
+            steps.offer(&["instance", "set-up", "<name>", "--by", YOU], None);
         }
         What::Datum { .. } | What::Change { .. } | What::Fact { .. } => {
             match what {
                 What::Datum { .. } => {
-                    steps.offer(&["datum", "add", "<text>", "--by", "<you>"], None);
+                    match answer["changes"][0].is_null() {
+                        true => steps.offer(&["datum", "capture", "--help"], None),
+                        false => steps.offer(&["datum", "add", "<text>", "--by", IDENTITY], None),
+                    }
                     let first = answer["changes"]
                         .as_array()
                         .into_iter()
@@ -629,22 +642,26 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                         steps.offer(&["datum", "get", first], None);
                     }
                 }
-                What::Fact { .. } => match fact_in(&answer) {
-                    Some(fact) => steps.offer(
-                        &[
-                            "fact",
-                            "edit",
-                            fact,
-                            "<value>",
-                            "--by",
-                            "<you>",
-                            "--meaning",
-                            "recorded-wrongly",
-                        ],
-                        None,
-                    ),
-                    None => steps.offer(&["fact", "edit", "--help"], None),
-                },
+                What::Fact { .. } => {
+                    // A fact is edited in an instance, which decides what an edit means.
+                    let instances = ask(&json!({ "do": "instances" }))?;
+                    match (fact_in(&answer), called(&instances["instances"][0])) {
+                        (Some(fact), Some(instance)) => steps.offer(
+                            &[
+                                "fact",
+                                "edit",
+                                fact,
+                                "<value>",
+                                "--by",
+                                IDENTITY,
+                                "--meaning",
+                                "recorded-wrongly",
+                            ],
+                            Some(instance),
+                        ),
+                        _ => steps.offer(&["fact", "edit", "--help"], None),
+                    }
+                }
                 _ => {
                     steps.offer(&["change", "recent"], None);
                     steps.offer(&["change", "list"], None);
@@ -660,10 +677,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
             } else {
                 "thread"
             };
-            match answer["instances"][0]["name"]
-                .as_str()
-                .or_else(|| answer["instances"][0]["id"].as_str())
-            {
+            match called(&answer["instances"][0]) {
                 Some(first) => steps.offer(&[group], Some(first)),
                 None => view.put(
                     "note",
@@ -680,7 +694,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
         _ => {
             steps.offer(&["thread", "list"], instance);
             if let Some(first) = answer["answers"][0]["threads"][0]["id"].as_str() {
-                steps.offer(&["thread", "post", first, "<text>", "--by", "<you>"], None);
+                steps.offer(&["thread", "post", first, "<text>", "--by", YOU], None);
             }
         }
     }
@@ -722,12 +736,14 @@ fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
     view::show("recent", &recent, &how, &mut view);
     let mut steps = out.steps();
     let first = &instances["instances"][0];
-    match first["name"].as_str().or_else(|| first["id"].as_str()) {
+    match called(first) {
         Some(first) => steps.offer(&["thread", "list"], Some(first)),
-        None => steps.offer(&["instance", "set-up", "<name>", "--by", "<you>"], None),
+        None => steps.offer(&["instance", "set-up", "<name>", "--by", YOU], None),
     }
     steps.offer(&["change", "recent"], None);
-    steps.offer(&["datum", "add", "<text>", "--by", "<you>"], None);
+    if !about["runner"].is_null() {
+        steps.offer(&["datum", "add", "<text>", "--by", IDENTITY], None);
+    }
     steps.offer(&["--help"], None);
     view.steps = steps;
     out.view(view);

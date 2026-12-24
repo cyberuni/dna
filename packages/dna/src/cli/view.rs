@@ -1,6 +1,6 @@
 //! What an answer shows as TOON and as text: the few parts of each item, or all of them with `--full`.
 
-use super::steps::Steps;
+use super::steps::{called, Steps, IDENTITY, YOU};
 use serde_json::{json, Map, Value};
 
 /// The most of a content that is shown without `--full`.
@@ -12,8 +12,8 @@ pub struct How<'a> {
     pub full: bool,
     /// The request that was answered.
     pub request: &'a Value,
-    /// Gives what the field `text` of a datum holds, for a datum that has no content.
-    pub said: &'a dyn Fn(&str) -> Option<Value>,
+    /// Gives the facts in the field `text` of a datum, for a datum that has no content.
+    pub said: &'a dyn Fn(&str) -> Vec<Value>,
 }
 
 /// What is shown, and what may be typed next.
@@ -159,23 +159,24 @@ fn together(mut all: Vec<Value>) -> Value {
     match all.len() {
         0 => Value::Null,
         1 => all.remove(0),
-        _ => all
-            .into_iter()
-            .map(|one| text(&cut(one)))
-            .collect::<Vec<_>>()
-            .join(" / ")
-            .into(),
+        _ => all.iter().map(text).collect::<Vec<_>>().join(" / ").into(),
     }
 }
 
-/// What a datum says: its content, or, when it has none, what its field `text` holds.
-fn says(datum: &Value, how: &How<'_>) -> Value {
+/// What a datum says: its content, or, when it has none, what its field `text` holds. With it come the marks of the
+/// datum, and of the facts that say it.
+fn says(datum: &Value, how: &How<'_>) -> (Value, Vec<String>) {
+    let mut all = marks(datum);
     let own = datum["content"].clone();
-    let said = match own.is_null() {
-        true => datum["id"].as_str().and_then(how.said).unwrap_or(Value::Null),
-        false => own,
-    };
-    cut(said)
+    if !own.is_null() {
+        return (cut(own), all);
+    }
+    let facts = datum["id"].as_str().map(how.said).unwrap_or_default();
+    all.extend(facts.iter().flat_map(marks));
+    all.sort();
+    all.dedup();
+    let held = facts.into_iter().map(|fact| fact["content"].clone()).collect();
+    (cut(together(held)), all)
 }
 
 /// A datum by its name and its identity, because only the identity can be typed back.
@@ -279,12 +280,10 @@ fn instances(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
         .collect();
     match each(answer, "instances").next() {
         Some(first) => {
-            let name = first["name"].as_str().or(first["id"].as_str()).unwrap_or_default();
+            let name = called(first).unwrap_or_default();
             view.steps.offer(&["thread", "list"], Some(name));
         }
-        None => view
-            .steps
-            .offer(&["instance", "set-up", "<name>", "--by", "<you>"], None),
+        None => view.steps.offer(&["instance", "set-up", "<name>", "--by", YOU], None),
     }
     view.list("instances", items, "0 instances in this store");
 }
@@ -326,9 +325,9 @@ fn threads(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
         Some(first) => {
             view.steps.offer(&["datum", "members", &first], instance);
             view.steps
-                .offer(&["thread", "post", &first, "<text>", "--by", "<you>"], None);
+                .offer(&["thread", "post", &first, "<text>", "--by", YOU], None);
         }
-        None => view.steps.offer(&["datum", "add", "<text>", "--by", "<you>"], None),
+        None => view.steps.offer(&["datum", "add", "<text>", "--by", IDENTITY], None),
     }
 }
 
@@ -410,8 +409,7 @@ fn members(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
     if let Some(first) = first {
         view.steps.offer(&["datum", "get", &first], instance);
     }
-    view.steps
-        .offer(&["thread", "post", &set, "<text>", "--by", "<you>"], None);
+    view.steps.offer(&["thread", "post", &set, "<text>", "--by", YOU], None);
 }
 
 fn connecting(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
@@ -427,12 +425,15 @@ fn connecting(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
         for one in each(scope, "datums") {
             let mut item = match how.full {
                 true => one.as_object().cloned().unwrap_or_default(),
-                false => row([
-                    ("id", one["id"].clone()),
-                    ("roles", joined(each(one, "roles")).into()),
-                    ("says", says(one, how)),
-                    ("marks", marks(one).join("; ").into()),
-                ]),
+                false => {
+                    let (said, marks) = says(one, how);
+                    row([
+                        ("id", one["id"].clone()),
+                        ("roles", joined(each(one, "roles")).into()),
+                        ("says", said),
+                        ("marks", marks.join("; ").into()),
+                    ])
+                }
             };
             if !scope["scope"].is_null() {
                 item.insert("scope".into(), scope["scope"].clone());
@@ -546,31 +547,26 @@ fn get(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
     let all: Vec<&Value> = each(answer, "datums").collect();
     let instance = how.request["instance"].as_str();
     if let [one] = all[..] {
-        match how.full {
-            true => one
-                .as_object()
-                .into_iter()
-                .flatten()
-                .for_each(|(name, value)| view.put(name, value.clone())),
-            false => {
-                view.put("id", one["id"].clone());
-                view.put("content", cut(one["content"].clone()));
-                if one["content"].is_null() {
-                    let said = says(one, how);
-                    if !said.is_null() {
-                        view.put("text", said);
-                    }
-                }
-                let connects = one["connects"].as_object().filter(|all| !all.is_empty());
-                match connects {
-                    Some(connects) => view.put("connects", connects.clone()),
-                    None => view.put("connects", "0 connections"),
-                }
-                let marks = marks(one);
-                if !marks.is_empty() {
-                    view.put("marks", marks.join("; "));
-                }
+        let (said, marks) = says(one, how);
+        if how.full {
+            for (name, value) in one.as_object().into_iter().flatten() {
+                view.put(name, value.clone());
             }
+        } else {
+            view.put("id", one["id"].clone());
+            view.put("content", cut(one["content"].clone()));
+        }
+        if one["content"].is_null() && !said.is_null() {
+            view.put("text", said);
+        }
+        if !how.full {
+            match one["connects"].as_object().filter(|all| !all.is_empty()) {
+                Some(connects) => view.put("connects", connects.clone()),
+                None => view.put("connects", "0 connections"),
+            }
+        }
+        if !marks.is_empty() {
+            view.put("marks", marks.join("; "));
         }
         // What connects a datum is asked in an instance.
         if instance.is_some() {
@@ -580,12 +576,15 @@ fn get(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
     }
     let items = all.iter().map(|one| match how.full {
         true => one.as_object().cloned().unwrap_or_default(),
-        false => row([
-            ("id", one["id"].clone()),
-            ("says", says(one, how)),
-            ("connects", connections(one).into()),
-            ("marks", marks(one).join("; ").into()),
-        ]),
+        false => {
+            let (said, marks) = says(one, how);
+            row([
+                ("id", one["id"].clone()),
+                ("says", said),
+                ("connects", connections(one).into()),
+                ("marks", marks.join("; ").into()),
+            ])
+        }
     });
     let items: Vec<_> = items.collect();
     view.list("datums", filled(items, &["marks"]), "0 datums were asked for");
@@ -603,12 +602,13 @@ fn derived(action: &str, answer: &Value, how: &How<'_>, view: &mut View<'_>) {
                     format!("{}{why} {}", text(&reason["cause"]), text(&reason["source"]))
                 })
                 .collect();
+            let (said, marks) = says(one, how);
             row([
                 ("id", one["id"].clone()),
                 ("state", one["state"].clone()),
-                ("says", says(one, how)),
+                ("says", said),
                 ("because", because.join("; ").into()),
-                ("marks", marks(one).join("; ").into()),
+                ("marks", marks.join("; ").into()),
             ])
         })
         .collect();

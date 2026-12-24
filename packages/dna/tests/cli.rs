@@ -59,7 +59,8 @@ impl Place {
         let typed = offered.strip_prefix("dna ").unwrap();
         let file = self.folder.path().join(format!("copy-{}.dna", typed.len()));
         let typed = typed
-            .replace("<you>", me)
+            .replace("<your-identity>", me)
+            .replace("<you>", "Somebody")
             .replace("<text>", "more")
             .replace("<name>", "other")
             .replace("<handle>", "none/1")
@@ -499,7 +500,77 @@ fn dna_alone_shows_what_the_store_holds() {
 }
 
 #[test]
+fn what_somebody_wrote_never_runs_in_an_offered_command() {
+    let place = Place::new();
+    let (me, _) = place.chat();
+    let mark = place.folder.path().join("ran");
+    let name = format!("<$(touch${{IFS}}{})>", mark.display());
+    let set_up = place.run(&["instance", "set-up", &name, "--by", &me]);
+    let listed = place.run(&["instance", "list"]);
+    for offered in [set_up.help(), listed.help(), place.run(&["thread"]).help()].concat() {
+        place.follow(&offered, &me);
+    }
+    assert!(!mark.exists(), "R583");
+}
+
+#[test]
+fn what_do_sent_goes_on_with_do() {
+    let place = Place::new();
+    let (me, thread) = place.chat();
+    place.post(&thread, "hello", &me);
+    let other = place.json(&["datum", "add", "t", "--by", &me])["ids"][0]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    place.post(&other, "x", &me);
+    for request in [
+        r#"{"do":"recent","most":1}"#,
+        r#"{"do":"changes","most":1}"#,
+        r#"{"do":"threads","most":1,"asked":{"instance":"chat"}}"#,
+    ] {
+        let offered = place.run(&["do", request]).help();
+        assert!(offered.iter().any(|one| one.contains(" do '")), "R581: {offered:?}");
+        for offered in offered {
+            assert_eq!(place.follow(&offered, &me).status, 0, "R583: {offered}");
+        }
+    }
+}
+
+#[test]
+fn what_a_datum_says_is_marked_and_counted_whole() {
+    let place = Place::new();
+    let (me, thread) = place.chat();
+    let message = place.post(&thread, &"a".repeat(600), &me);
+    let recent = place.run(&["change", "recent", "--most", "1"]).done();
+    assert!(!recent.contains("(540 characters"), "R582: {recent}");
+    // A second voice gives the message another text.
+    let posted = place.json(&["thread", "post", &thread, "hi", "--by", "Ben"]);
+    let ben = posted["by"].as_str().unwrap().to_owned();
+    place
+        .run(&[
+            "instance", "set-up", "both", "--by", &me, "--voice", &me, "--voice", &ben,
+        ])
+        .done();
+    let other = format!(
+        r##"{{"by":"{ben}","datums":[{{"content":"other","connects":{{"subject":"{message}","field":"text"}}}}]}}"##
+    );
+    place.run(&["datum", "capture", &other]).done();
+    let got = place.run(&["datum", "get", &message, "-i", "both"]).done();
+    assert!(
+        got.contains("marks: disagree") && got.contains("(608 characters"),
+        "R578: {got}"
+    );
+}
+
+#[test]
 fn every_command_that_is_offered_is_done() {
+    // A store that holds nobody offers nothing that needs somebody.
+    for typed in [&[][..], &["store"], &["datum"], &["fact"]] {
+        let empty = Place::new();
+        for offered in empty.run(typed).help() {
+            assert_eq!(empty.follow(&offered, "nobody").status, 0, "R583: {offered}");
+        }
+    }
     let place = Place::new();
     let (me, thread) = place.chat();
     let message = place.post(&thread, "hello", &me);

@@ -22,21 +22,23 @@ dna instance add-voice <you> --by <user> --instance <instance>
 
 Then set `DNA_INSTANCE` to the instance and `DNA_BY` to your name, or add `--instance <instance>` and `--by <you>` to the commands. Only commands that record something take `--by`. A new shell may forget a variable. The commands below leave both out.
 
+`dna instance list` names the voices, and each is a datum already. Where a command takes a person, such as `--awaits`, name a voice by its name or identity. Elsewhere use its identity. Never add a voice with `datum add` or `set add`.
+
 ### Look before you add
 
 ```sh
 dna datum find server:web
-dna set show list:things
+dna set show list:things --full
 dna thread list
 dna change recent --most 50
 dna datum show server:web
 ```
 
-`datum find` takes a handle, `set show` lists what a set holds, and `change recent` shows the names and handles recorded last. `datum show` says what holds for a thing. A command takes a handle or an identity, such as `7f3k9m2q/1042`, and not the name of a thing.
+`datum find` takes a handle, `set show` lists what a set holds, all of it with `--full`, and `change recent` shows the names and handles recorded last. `datum show` says what holds for a thing. A command takes a handle or an identity, such as `7f3k9m2q/1042`, and not the name of a thing.
 
 ### Record a thing and facts about it
 
-Give each thing a handle of the form kind:name, and keep it in the set `list:things`, so that the next agent finds it. Make the set once, when `dna datum find list:things` finds nothing:
+Give each thing, and each person who is no voice, a handle of the form kind:name, and keep it in the set `list:things`, so that the next agent finds it. Make the set once, when `dna datum find list:things` finds nothing:
 
 ```sh
 dna datum add --name Things --handle list:things

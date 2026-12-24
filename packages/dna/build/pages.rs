@@ -2,7 +2,11 @@
 //!
 //! The build script uses it, and the tests of the build. It needs nothing but the standard library.
 
-use std::{collections::HashMap, fs, path::Path};
+use std::{
+    collections::HashMap,
+    fs,
+    path::{Path, PathBuf},
+};
 
 /// Where the website serves its pages.
 const BASE: &str = "/dna/";
@@ -56,6 +60,45 @@ fn sources(folder: &Path, within: &str, found: &mut Vec<Source>) -> std::io::Res
     Ok(())
 }
 
+/// What the build writes into the program.
+pub struct Built {
+    pub pages: Vec<Page>,
+    pub instructions: String,
+}
+
+/// Everything that goes into the program, the instructions joined from their parts. When one thing cannot go in, this is
+/// what cargo is told instead: errors, so that no program is built (R930).
+pub fn build(content: &Path, public: &Path, parts: &[PathBuf]) -> Result<Built, Vec<String>> {
+    let (held, mut wrong) = match pages(content, public) {
+        Ok(held) => (held, vec![]),
+        Err(wrong) => (vec![], wrong),
+    };
+    let mut instructions = vec![];
+    for part in parts {
+        match fs::read_to_string(part) {
+            Ok(text) => instructions.push(text.trim().to_owned()),
+            Err(error) => wrong.push(format!("{}: {error}", part.display())),
+        }
+    }
+    let instructions = instructions.join("\n\n");
+    wrong.extend(too_long(&instructions));
+    // With a page that was not read, every topic would look unknown.
+    if wrong.is_empty() {
+        let topics: Vec<_> = held.iter().map(|page| page.topic.as_str()).collect();
+        for page in &held {
+            wrong.extend(unknown_topics(&page.topic, &page.text, &topics));
+        }
+        wrong.extend(unknown_topics("the instructions", &instructions, &topics));
+    }
+    match wrong.is_empty() {
+        true => Ok(Built {
+            pages: held,
+            instructions,
+        }),
+        false => Err(wrong.iter().map(|why| format!("cargo::error={why}")).collect()),
+    }
+}
+
 /// Every page that the program holds, in the order of the topics, or what is wrong with each page that it cannot take.
 pub fn pages(content: &Path, public: &Path) -> Result<Vec<Page>, Vec<String>> {
     let mut all = vec![];
@@ -93,6 +136,7 @@ pub fn pages(content: &Path, public: &Path) -> Result<Vec<Page>, Vec<String>> {
             public,
             is_mdx: source.is_mdx,
             names: HashMap::new(),
+            statement_end: None,
             wrong: vec![],
         };
         let text = tidy(&page.render(body, true));
@@ -116,17 +160,35 @@ fn front_matter(text: &str) -> Option<(&str, &str)> {
     Some((&rest[..end], &rest[end + 5..]))
 }
 
-/// A value of one line, plain or in quotes.
+/// A value of one line, plain or in quotes, without a comment after it.
 fn value_of(head: &str, name: &str) -> Option<String> {
     let value = head
         .lines()
         .find_map(|line| line.strip_prefix(name)?.strip_prefix(':'))?
         .trim();
+    let is_over = |rest: &str| rest.is_empty() || (rest.starts_with([' ', '\t']) && rest.trim_start().starts_with('#'));
     let value = match value.chars().next()? {
-        '"' => unescaped(value.strip_prefix('"')?.strip_suffix('"')?),
-        '\'' => value.strip_prefix('\'')?.strip_suffix('\'')?.replace("''", "'"),
-        '|' | '>' | '[' | '{' | '&' | '*' => return None,
-        _ => value.to_owned(),
+        '"' => {
+            let end = string_end(value, 0)?;
+            is_over(&value[end..]).then(|| unescaped(&value[1..end - 1]))?
+        }
+        '\'' => {
+            // Two quotes stand for one.
+            let mut end = 1;
+            loop {
+                end += value[end..].find('\'')?;
+                if !value[end + 1..].starts_with('\'') {
+                    break;
+                }
+                end += 2;
+            }
+            is_over(&value[end + 1..]).then(|| value[1..end].replace("''", "'"))?
+        }
+        '|' | '>' | '[' | '{' | '&' | '*' | '#' => return None,
+        _ => {
+            let comment = [" #", "\t#"].iter().filter_map(|mark| value.find(mark)).min();
+            value[..comment.unwrap_or(value.len())].trim_end().to_owned()
+        }
     };
     (!value.is_empty()).then_some(value)
 }
@@ -419,6 +481,8 @@ struct Converter<'a> {
     is_mdx: bool,
     /// What the page writes once under a name. Nothing, when that is no text.
     names: HashMap<String, Option<String>>,
+    /// Where the last import or export of the page ended.
+    statement_end: Option<usize>,
     wrong: Vec<String>,
 }
 
@@ -489,6 +553,10 @@ impl Converter<'_> {
             return Some(end);
         }
         let bare = line.trim();
+        let after_marker = bare.trim_start_matches(|one: char| one.is_ascii_digit() || "-*+.) ".contains(one));
+        if after_marker.starts_with(":::") && (after_marker != bare || line.starts_with([' ', '\t'])) {
+            self.wrong.push(format!("it cannot show a note in a list item: {bare}"));
+        }
         if bare.starts_with(":::") {
             return Some(self.note(text, at, out));
         }
@@ -496,7 +564,29 @@ impl Converter<'_> {
             self.wrong.push(format!("it cannot show a link by reference: {bare}"));
         }
         let is_code = line.starts_with("import ") || line.starts_with("export ");
-        (self.is_mdx && is_top && is_code).then(|| self.statement(text, at))
+        // Within a paragraph, a line that begins with such a word is prose that was wrapped there.
+        let may_begin = || {
+            text[..at]
+                .lines()
+                .next_back()
+                .is_none_or(|before| before.trim().is_empty())
+                || self.statement_end.is_some_and(|end| end + 1 == at)
+        };
+        (self.is_mdx && is_top && is_code && may_begin()).then(|| {
+            let end = self.statement(text, at);
+            self.statement_end = Some(end);
+            end
+        })
+    }
+
+    /// A drawing gives way to a block of its own, which a cell of a table cannot hold.
+    fn refuse_in_table(&mut self, text: &str, at: usize, end: usize) {
+        let start = text[..at].rfind('\n').map_or(0, |found| found + 1);
+        let after = &text[end..line_end(text, end)];
+        if text[start..at].contains('|') || after.trim_start().starts_with('|') {
+            let line = text[start..line_end(text, at)].trim();
+            self.wrong.push(format!("it cannot show a drawing in a table: {line}"));
+        }
     }
 
     fn statement(&mut self, text: &str, at: usize) -> usize {
@@ -608,6 +698,8 @@ impl Converter<'_> {
             "DatumGraph" | "ViewTree" | "DatumCard" | "BarChart" | "LineChart" | "RangeChart" | "Image"
                 if element.is_empty =>
             {
+                self.refuse_in_table(text, at, element.end);
+                let written = |wanted: &str| element.attributes.iter().find(|(name, _)| *name == wanted);
                 let said: Vec<_> = ["title", "subtitle", "caption", "alt"]
                     .iter()
                     .filter_map(|one| written(one))
@@ -677,6 +769,7 @@ impl Converter<'_> {
             return None;
         }
         let end = bracket_end(text, words, '(', ')')?;
+        self.refuse_in_table(text, at, end);
         let said = &text[at + 2..words - 1];
         if !said.is_empty() {
             out.push_str(&format!("> Drawing: {said}"));

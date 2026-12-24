@@ -153,6 +153,32 @@ fn a_link_names_the_command_for_its_page_or_keeps_its_words_or_address() {
 }
 
 #[test]
+fn an_import_is_taken_only_after_an_empty_line_or_another_statement() {
+    let body =
+        "Say what you\nimport from a file, or what you\nexport to one.\n\nimport A from 'a'\nimport B from 'b'\n\
+                export const c = 'see'\n\nWe {c}.";
+    assert_eq!(
+        shown(body),
+        "Say what you\nimport from a file, or what you\nexport to one.\n\nWe see.",
+        "R915"
+    );
+}
+
+#[test]
+fn a_comment_after_a_value_of_the_front_matter_is_left_out() {
+    for (written, value) in [
+        ("Plain, in C#. # why", "Plain, in C#."),
+        ("\"Quoted # kept\" # why", "Quoted # kept"),
+        ("'It''s # kept'\t# why", "It's # kept"),
+        ("C# and more", "C# and more"),
+    ] {
+        let text = format!("---\ntitle: T\ndescription: {written}\n---\n\nText.\n");
+        let site = site(&[("one.md", &text)]);
+        assert_eq!(built(site.path()).unwrap()[0].description, value, "R914: {written}");
+    }
+}
+
+#[test]
 fn a_page_that_cannot_be_shown_ends_the_build() {
     for (body, told) in [
         ("<Unknown />", "Unknown"),
@@ -166,6 +192,11 @@ fn a_page_that_cannot_be_shown_ends_the_build() {
         ("[gone](/group/two/)", "/group/two/"),
         ("[by name][two]\n\n[two]: /dna/two/", "reference"),
         (":::unknown\nx\n:::", "unknown"),
+        ("| A |\n| --- |\n| <DatumGraph caption=\"x\" /> |", "table"),
+        ("A | B\n--- | ---\n<DatumGraph graph={g} /> | b", "table"),
+        ("| ![A cat](./cat.png) |", "table"),
+        ("- One.\n\n  :::note\n  Two.\n  :::", "list item"),
+        ("1. :::note\n   Two.\n   :::", "list item"),
     ] {
         let why = refused(body);
         assert!(why.contains(told), "R930: {body}: {why}");
@@ -209,4 +240,35 @@ fn a_topic_that_no_page_has_or_instructions_over_the_limit_end_the_build() {
     assert!(pages::too_long(&"é".repeat(8000)).is_none(), "R925");
     let why = pages::too_long(&"a".repeat(8001)).unwrap();
     assert!(why.contains("8001") && why.contains("8000"), "R930: {why}");
+}
+
+#[test]
+fn the_build_gives_the_program_what_it_holds_or_tells_cargo_errors() {
+    let told = |body: &str, instructions: &str| {
+        let body = page(body);
+        let site = site(&[("start.mdx", &body)]);
+        let parts = [site.path().join("rules.md"), site.path().join("skill.md")];
+        fs::write(&parts[0], "Rules.\n").unwrap();
+        fs::write(&parts[1], instructions).unwrap();
+        let content = site.path().join("src/content/docs");
+        pages::build(&content, &site.path().join("public"), &parts)
+    };
+    let built = told("Read `dna docs start`.", "\nSkill.\n").ok().unwrap();
+    assert_eq!(built.instructions, "Rules.\n\nSkill.", "R924");
+    assert_eq!(built.pages.len(), 1, "R928");
+
+    let long = "a".repeat(8000);
+    for (body, instructions, why) in [
+        ("<Gone />", "Fine.", "Gone"),
+        ("Fine.", long.as_str(), "8000"),
+        ("`dna docs gone`", "Fine.", "gone"),
+        ("Fine.", "`dna docs lost`", "lost"),
+    ] {
+        let lines = told(body, instructions).err().expect(why);
+        assert!(
+            lines.iter().all(|line| line.starts_with("cargo::error=")),
+            "R930: {lines:?}"
+        );
+        assert!(lines.join("\n").contains(why), "R930: {why}: {lines:?}");
+    }
 }

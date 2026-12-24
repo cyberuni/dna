@@ -129,6 +129,9 @@ fn a_topic_prints_its_page_as_markdown_in_full() {
         "R915: {dashboard}"
     );
     let speed = done(&["docs", "using/speed"]);
+    for number in ["8.5 ms", "126 ms", "12.33 ms", "9,827"] {
+        assert!(speed.contains(number), "{number}: {speed}");
+    }
     assert!(
         speed.contains("> Drawing: Common requests take about 2 ms or less\n> Milliseconds"),
         "R916"
@@ -214,6 +217,9 @@ fn skill_prints_the_instructions() {
     assert!(text.chars().count() <= 8000, "R925: {}", text.chars().count());
     for told in [
         "Before you say that you do not know",
+        "is a datum already. Never add it again",
+        "name a voice by its name or identity",
+        "dna set show list:things --full",
         "dna instance set-up",
         "DNA_BY",
         "dna datum find",

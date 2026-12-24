@@ -19,16 +19,42 @@ pub fn page(topic: &str) -> Option<&'static Page> {
 
 /// The pages whose title, description, or text hold every one of the words, in whatever case.
 pub fn find(words: &[&str]) -> Vec<&'static Page> {
+    holding(PAGES, words)
+}
+
+fn holding<'a>(pages: &'a [Page], words: &[&str]) -> Vec<&'a Page> {
     let words: Vec<_> = words.iter().map(|word| word.to_lowercase()).collect();
     let holds = |page: &&Page| {
         let all = [page.title, page.description, page.text].join("\n").to_lowercase();
         words.iter().all(|word| all.contains(word))
     };
-    PAGES.iter().filter(holds).collect()
+    pages.iter().filter(holds).collect()
 }
 
 /// The topics whose last part is this text.
 pub fn near(given: &str) -> Vec<&'static str> {
     let topics = PAGES.iter().map(|page| page.topic);
     topics.filter(|topic| topic.rsplit('/').next() == Some(given)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_page_is_found_when_its_title_description_and_text_hold_every_word_between_them() {
+        let pages = [Page {
+            topic: "one",
+            title: "Alpha",
+            description: "Bravo.",
+            text: "Charlie.",
+        }];
+        let found = |words: &[&str]| holding(&pages, words).len();
+        for held in [&["ALPHA"][..], &["bravo"], &["charlie"], &["alpha", "bravo", "charlie"]] {
+            assert_eq!(found(held), 1, "R918: {held:?}");
+        }
+        for not_all in [&["delta"][..], &["charlie", "delta"], &["delta", "alpha"]] {
+            assert_eq!(found(not_all), 0, "R918: {not_all:?}");
+        }
+    }
 }

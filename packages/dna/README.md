@@ -11,8 +11,7 @@ curl -fsSL https://cyberuni.github.io/dna/install.sh | sh
 dna --help
 ```
 
-`dna update` gets the newest version. To build it yourself, with [Rust](https://rust-lang.org/tools/install/) and a C compiler, run `cargo install --path packages/dna` in the root of
-the repository.
+`dna update` gets the newest version.
 
 [Get started](../../apps/web/src/content/docs/start.mdx) walks through a first store.
 
@@ -27,8 +26,4 @@ the repository.
 | [`.agents/spec/`](.agents/spec/) | What the program must do |
 | `tests/`, `benches/` | The tests, and what measures speed |
 
-## Work on it
-
-`cargo test` runs the tests of the program, and `pnpm test` here adds the client, the
-examples and the dashboard. In the root of the repository, `pnpm check` is the quick look at format, lint and types, and `pnpm verify` runs
-everything.
+To build it or change it, see [CONTRIBUTING.md](../../CONTRIBUTING.md).

@@ -25,6 +25,7 @@ on [the site](https://cyberuni.github.io/dna/), so read them there.
   the specification
 - [`apps/web/`](apps/web/): the documentation site, which explains the specification with
   figures and a slide deck. Read it at <https://cyberuni.github.io/dna/>, or run it with `pnpm install` and `pnpm web dev`.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): how to build, test and change DNA
 - [`.research/`](.research/): research behind the specification
 - [`archive/`](archive/): the 2014 design notes and Meteor implementation
 

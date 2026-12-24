@@ -167,7 +167,7 @@ enum What {
     },
     /// Give an agent this store, over MCP on standard input and output
     Mcp {
-        /// Who the agent is. Everything it captures is recorded as said by this one
+        /// Who the agent is: the name of a voice, a handle, or an identity. All it captures is recorded as said by this one
         #[arg(long, env = "DNA_BY")]
         by: Option<String>,
         /// The instance it uses when it names none

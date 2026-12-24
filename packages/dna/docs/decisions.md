@@ -717,6 +717,12 @@ The pages and instructions are no datums. They are part of the program, as help 
 Alternatives: keep several versions of the website, which costs upkeep, needs a network, and helps only an agent that knows its version; have the program write skills into the folders of agent tools, which must then know them all and changes files of other tools; or check versions when an agent asks, which finds a difference and does not remove it.
 What would change it: people who stay on older versions and read in a browser, agents that miss what a drawing showed, or instructions that no longer fit the limit.
 
+**D128. The instructions ask an agent to keep each thing in the set `list:things`.** Agent, on 2026-12-24, on [dna#41](https://github.com/cyberuni/dna/issues/41), while the owner was away.
+Why: DNA finds a datum by a handle only, and has no search yet. An agent that looks before it adds cannot guess the handle another agent gave. One set with a known handle lists them all.
+It is advice in the instructions, not a rule of the model or of the program.
+Alternatives: only guessable handles, which fail when two agents name one thing differently; or reading the newest changes, which does not reach old things.
+What would change it: a search over datums.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

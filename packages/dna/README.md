@@ -5,7 +5,7 @@ anything can be attached to a datum by attaching another one.
 
 ## Install
 
-The client talks to the `dna` program on the same machine, which npm does not install. Get it on Linux or macOS:
+The client talks to the `dna` program on the same machine, which npm does not install. Get it on Linux, or on macOS 15 or later:
 
 ```sh
 curl -fsSL https://cyberuni.github.io/dna/install.sh | sh
@@ -67,5 +67,5 @@ The [guide for programs](https://cyberuni.github.io/dna/using/programs/) says mo
 
 This folder also holds the source of the `dna` program, in Rust. See [the design](https://github.com/cyberuni/dna/blob/main/packages/dna/docs/design.md),
 [every decision](https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md) and the
-[examples](https://github.com/cyberuni/dna/tree/main/packages/dna/examples). To build it from a clone, with Rust and a C compiler:
-`cargo install --path packages/dna`. In the root of the repository, `pnpm verify` runs everything.
+[examples](https://github.com/cyberuni/dna/tree/main/packages/dna/examples). To build it or change it, see
+[CONTRIBUTING.md](https://github.com/cyberuni/dna/blob/main/CONTRIBUTING.md).

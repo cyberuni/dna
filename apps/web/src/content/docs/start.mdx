@@ -1,22 +1,19 @@
 ---
 title: Get started
-description: Build the dna program, capture what you know about a person, correct it, ask about the past, and talk in a thread.
+description: Install the dna program, capture what you know about a person, correct it, ask about the past, and talk in a thread.
 ---
 
-In this tutorial you make a store, put a person in it, change what you know about her, and ask what was true before. It takes a few minutes. You need [Rust](https://rust-lang.org/tools/install/), a C compiler, and a terminal with bash or zsh.
+In this tutorial you make a store, put a person in it, change what you know about her, and ask what was true before. It takes a few minutes. You need a Linux or macOS machine with curl, and a terminal with bash or zsh. Under Windows, use WSL2.
 
-## 1. Build the program
-
-DNA is not published yet, so build it from the repository.
+## 1. Install the program
 
 ```sh
-git clone https://github.com/cyberuni/dna
-cd dna
-cargo install --path packages/dna
-dna --version
+curl -fsSL https://cyberuni.github.io/dna/install.sh | sh
 ```
 
-This is one file, `dna`, with nothing else to install.
+On macOS, it needs version 15 or later.
+
+Later, [`dna update`](/dna/using/command-line/#update-dna) gets the newest version.
 
 ## 2. Use a store for practice
 

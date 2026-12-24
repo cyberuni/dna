@@ -8,11 +8,11 @@ import LineChart from '../../../components/LineChart.astro'
 import RangeChart from '../../../components/RangeChart.astro'
 import { flushes, goal, questions, requests, sizes, sizeNames, sizePlaces, speedBySize } from '../../../lib/performance'
 
-Point at a mark, or move to it with the Tab key, to read its numbers. Each graph also has them as a table.
+On the website you can point at a mark of a graph, or move to it with the Tab key, to read its numbers, and each graph has them as a table. The text gives the main numbers too.
 
 ## What a program waits for
 
-Each time is for one request through the [TypeScript client](/dna/using/programs/) and the service, on a store of 10 million datums (654 MB). 300 requests of each kind were asked, one after another.
+Each time is for one request through the [TypeScript client](/dna/using/programs/) and the service, on a store of 10 million datums (654 MB). 300 requests of each kind were asked, one after another. Half of each kind were done within 2 ms, and 99 of 100 within 8.5 ms. The slowest kind reads the 100 newest messages of a thread, with their texts. The state of a datum took 0.6 ms for half, and 1 ms for 99 of 100.
 
 <RangeChart
 	title="Common requests take about 2 ms or less"
@@ -28,6 +28,8 @@ A [copy](/dna/using/copies/) of the whole store took 1 to 2 seconds. Meanwhile, 
 
 A store of 30 million datums answers these questions almost as fast as one of 2 million, because each question reads only what it needs. The largest file was 2.1 GB, and all of them fit in memory. Very popular things are different: see the [known limits](#known-limits).
 
+From 2 million to 30 million datums, the time that half of the questions stayed within went from 0.73 to 1.24 ms for a thing with 100 facts, from 1.39 to 1.92 ms for a thread of 100 messages, and from 9.47 to 12.33 ms for three steps that reach 1,000 datums.
+
 <LineChart
 	title="16 times more datums, and at most 1.7 times slower"
 	subtitle="Milliseconds for half of the questions, asked inside the store, without the service"
@@ -40,7 +42,7 @@ A store of 30 million datums answers these questions almost as fast as one of 2 
 
 ## Larger questions
 
-These were measured inside the store, without the service, after the file was read into memory. The store held 10 million datums.
+These were measured inside the store, without the service, after the file was read into memory. The store held 10 million datums. The state of a thing with 100 facts, and 100 members of a set of 1 million, took under 3 ms for 99 of 100. Three steps out, reaching 1,000 datums, took 15 ms for 99 of 100. Two steps out from anything took 0.05 ms for half, but 126 ms for 99 of 100, because very popular things are among them.
 
 <RangeChart
 	title="Of these, only walks through very popular things miss the goal"
@@ -52,7 +54,7 @@ These were measured inside the store, without the service, after the file was re
 
 ## Writing
 
-Every capture is on the disk before DNA confirms it. Captures that arrive together share one write to the disk, so a busy store confirms more of them.
+Every capture is on the disk before DNA confirms it. Captures that arrive together share one write to the disk, so a busy store confirms more of them. In a second it confirmed 533 captures written one at a time, 3,517 written 8 together, and 9,827 written 32 together.
 
 <BarChart
 	title="Captures that arrive together are confirmed faster"

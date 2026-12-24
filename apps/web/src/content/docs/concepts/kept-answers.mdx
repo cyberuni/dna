@@ -3,12 +3,12 @@ title: Kept answers
 description: An answer can be kept as a datum that names what it was worked out from, so DNA can tell whether it still stands.
 ---
 
-A summary, an index entry and an agent's conclusion are all worked out from something else. Kept as a datum, such an answer names its **sources** in the role `derived from`. When a source changes, DNA says so:
+A summary, an index entry and an agent's conclusion are all worked out from something else. Kept as a datum, such an answer names its **sources** in the role `derived from`. When a source changes, DNA says so. `dna answer keep <text> --from <datum>` keeps one:
 
 ```sh
-dna derived check <answer>         # does this still stand?
-dna derived list --state stale     # what in the store is stale?
-dna derived list <datum>           # what was worked out from this?
+dna answer check <answer>         # does this still stand?
+dna answer list --state stale     # what in the store is stale?
+dna answer list <datum>           # what was worked out from this?
 ```
 
 ## Fresh, stale or unknown
@@ -46,13 +46,23 @@ A reading is a small datum that stands for one part of a thing. This one stands 
 
 The `part` is a field, or a role. With `"part": "because"` and a battle, the reading stands for everything the battle caused, and a new effect makes the answer stale. For a story, add `claimed in`, and `starts at` for a point on its timeline: who Ann is at chapter 10 stays fresh when chapter 12 is written.
 
+## Write it again
+
+A stale answer is not edited. Keep a new one in its place, with its own sources:
+
+```sh
+dna answer keep <text> --replaces <answer> --from <datum>
+```
+
+The new answer names the older one in the role `replaces`, and `dna answer list` gives the new one. When the older answer is a fact, the new one is a fact of the same thing and field. An answer that was replaced or withdrawn already is refused, so two agents that write one answer again at once leave one. `answer list` and `answer check` offer this command for a stale answer.
+
 ## Say when you read it
 
 An agent can read, think for minutes, and only then capture. To have DNA notice what changed meanwhile, take the point before reading, which is `last.point` in the answer of `dna store show`, and connect it in the role `seen at`. Without it, DNA takes the capture as the moment of reading, and misses a fact that was added while the agent was thinking.
 
 ## After a change
 
-Whoever follows the changes of a store can hand all the datums of one change to `dna derived list`, and gets every answer that it reached. A change of whose datums count, or of the order of a timeline, is the exception: ask without naming a datum then.
+Whoever follows the changes of a store can hand all the datums of one change to `dna answer list`, and gets every answer that it reached. A change of whose datums count, or of the order of a timeline, is the exception: ask without naming a datum then.
 
 ## Mentioning is not deriving
 

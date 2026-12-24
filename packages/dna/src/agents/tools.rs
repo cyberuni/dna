@@ -27,6 +27,7 @@ const ACTIONS: &[&str] = &[
     "state",
     "members",
     "handle",
+    "words",
     "connecting",
     "steps",
     "fresh",
@@ -43,7 +44,9 @@ pub fn has_author(action: &str) -> bool {
 
 pub fn place_of_instance(action: &str) -> Place {
     match action {
-        "state" | "members" | "threads" | "handle" | "connecting" | "steps" | "fresh" | "derived" => Place::Settings,
+        "state" | "members" | "threads" | "handle" | "words" | "connecting" | "steps" | "fresh" | "derived" => {
+            Place::Settings
+        }
         "edit" | "erase" | "drop" | "get" | "changes" | "recent" => Place::Request,
         _ => Place::None,
     }
@@ -100,10 +103,18 @@ fn part() -> Value {
     })
 }
 
+/// A question for words is always answered in parts.
+fn part_of_words() -> Value {
+    let mut part = part();
+    part["description"] =
+        "The matches come in parts, of at most 100 without this. Go on with the `next` of an answer.".into();
+    part
+}
+
 fn without() -> Value {
     json!({
         "type": "array",
-        "description": "Leave out what something else is attached to. {\"role\":\"answers\"} leaves out what has an answer. {\"role\":\"subject\",\"connects\":[{\"role\":\"field\",\"to\":\"<field>\"}]} leaves out what has a fact in that field, such as dealt with. {\"role\":\"recorded\",\"connects\":[{\"role\":\"by\",\"to\":\"<you>\"}]} leaves out what you captured",
+        "description": "Leave out what something else is attached to. {\"role\":\"answers\"} leaves out what has an answer. {\"role\":\"subject\",\"connects\":[{\"role\":\"field\",\"to\":\"<field>\"}]} leaves out what has a fact in that field, such as dealt with. {\"role\":\"recorded\",\"connects\":[{\"role\":\"by\",\"to\":\"<you>\"}]} leaves out what you captured. {\"role\":\"answers\",\"step\":\"subject\",\"author\":\"value\"} leaves out the waits that the person waited for has answered",
         "items": {
             "type": "object",
             "additionalProperties": false,
@@ -118,7 +129,8 @@ fn without() -> Value {
                         "required": ["to"]
                     }
                 },
-                "step": text("Look at what the member or match itself connects in this role, in place of itself")
+                "step": text("Look at what the member or match itself connects in this role, in place of itself"),
+                "author": text("Count only what was captured by one that the member or match itself connects in this role, also with a step, or by a datum merged with such a one")
             },
             "required": ["role"]
         }
@@ -220,7 +232,7 @@ pub fn all() -> Vec<Value> {
                 "text": text("What the message says"),
                 "direction": { "type": "boolean", "description": "Say true when agents are to act on it" },
                 "answers": text("The identity of the message it answers"),
-                "awaits": texts("The people it waits for, by identity, such as when you ask something. It then shows in the inbox of each until it is answered"),
+                "awaits": texts("The people it waits for, by identity, such as when you ask something. It then shows in the inbox of each until that person answers it, or deals with it"),
                 "claimed_in": text("The story or supposition it belongs to"),
                 "by": by(),
                 "from": text("Where it comes from: an identity"),
@@ -278,6 +290,19 @@ pub fn all() -> Vec<Value> {
             "Find a datum by its handle in another place, such as acme/shop#12.",
             &["handle"],
             json!({ "handle": text("The handle, exactly"), "asked": asked() }),
+            reads(),
+        ),
+        tool(
+            "dna_words",
+            "Find by words",
+            "Find the datums whose text holds every one of these words, the one recorded last first. A word also finds longer words that begin with it.",
+            &["words"],
+            json!({
+                "words": text("The words, such as: sourdough starter"),
+                "corrected_too": { "type": "boolean", "description": "Also give what was corrected" },
+                "part": part_of_words(),
+                "asked": asked()
+            }),
             reads(),
         ),
         tool(

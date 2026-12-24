@@ -1,16 +1,30 @@
 //! The `dna` command. It turns what is typed into a request, and shows the answer.
 
+mod answers;
 mod browser;
 mod encode;
+mod examples;
+mod facts;
+mod inbox;
+mod names;
+mod new_datum;
 mod run;
+mod sets;
 mod steps;
+mod teach;
 mod view;
+mod voices;
 
 pub use run::run;
 
 use crate::service::version;
+use answers::AnswerDo;
 use clap::{Args, Parser, Subcommand, ValueEnum};
+use facts::FactDo;
+use names::Names;
+use run::Stop;
 use serde_json::{json, Map, Value};
+use sets::SetDo;
 use std::path::PathBuf;
 
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -70,47 +84,44 @@ struct Only {
 }
 
 impl Only {
-    fn put<E>(&self, request: &mut Value, from_input: impl Fn(&str) -> Result<Value, E>) -> Result<(), E> {
+    /// The conditions that are written as JSON, which are read before anything is asked.
+    fn written(&self) -> impl Iterator<Item = &String> {
+        self.without.iter().filter(|text| text.starts_with('{'))
+    }
+
+    fn put(&self, request: &mut Value, names: &Names<'_>, written: &[Value]) -> Result<(), Stop> {
+        let mut written = written.iter();
         let condition = |text: &String| match text.starts_with('{') {
-            true => from_input(text),
-            false => Ok(json!({ "role": text })),
+            true => Ok(written.next().cloned().unwrap_or_default()),
+            false => Ok(json!({ "role": names.datum(text)? })),
         };
-        request["without"] = self.without.iter().map(condition).collect::<Result<_, _>>()?;
-        request["after"] = self.after.as_deref().into();
+        request["without"] = self
+            .without
+            .iter()
+            .map(condition)
+            .collect::<Result<Vec<_>, Stop>>()?
+            .into();
+        request["after"] = names.optional(self.after.as_ref())?.into();
         Ok(())
     }
 }
 
 #[derive(Subcommand)]
 enum What {
-    /// The store: what it is, whether it is whole, and copies of it
-    Store {
-        #[command(subcommand)]
-        what: Option<StoreDo>,
-    },
-    /// The ways of using DNA that are set up
-    Instance {
-        #[command(subcommand)]
-        what: Option<InstanceDo>,
-    },
     /// Datums: capture them, and ask about them
     Datum {
         #[command(subcommand)]
         what: Option<DatumDo>,
     },
-    /// Facts: give one a new value, or drop replaced ones
+    /// Facts: say, change and withdraw what a thing holds in a field, and see how it changed
     Fact {
         #[command(subcommand)]
         what: Option<FactDo>,
     },
-    /// What was worked out from datums, and whether it still stands
-    #[command(args_conflicts_with_subcommands = true)]
-    Derived {
-        /// The instance in use, by name or identity
-        #[arg(long, short, env = "DNA_INSTANCE")]
-        instance: Option<String>,
+    /// Sets and their members, such as a list or an outline
+    Set {
         #[command(subcommand)]
-        what: Option<DerivedDo>,
+        what: Option<SetDo>,
     },
     /// Threads of messages
     #[command(args_conflicts_with_subcommands = true)]
@@ -120,6 +131,17 @@ enum What {
         instance: Option<String>,
         #[command(subcommand)]
         what: Option<ThreadDo>,
+    },
+    /// The messages that wait for a person
+    Inbox(inbox::Inbox),
+    /// What was worked out from datums, and whether it still stands
+    #[command(args_conflicts_with_subcommands = true)]
+    Answer {
+        /// The instance in use, by name or identity
+        #[arg(long, short, env = "DNA_INSTANCE")]
+        instance: Option<String>,
+        #[command(subcommand)]
+        what: Option<AnswerDo>,
     },
     /// What changed in the store
     Change {
@@ -134,6 +156,48 @@ enum What {
         #[arg(long)]
         no_browser: bool,
     },
+    /// The ways of using DNA that are set up
+    Instance {
+        #[command(subcommand)]
+        what: Option<InstanceDo>,
+    },
+    /// The store: what it is, whether it is whole, and copies of it
+    Store {
+        #[command(subcommand)]
+        what: Option<StoreDo>,
+    },
+    /// Give an agent this store, over MCP on standard input and output
+    Mcp {
+        /// Who the agent is: the name of a voice, a handle, or an identity. All it captures is recorded as said by this one
+        #[arg(long, env = "DNA_BY")]
+        by: Option<String>,
+        /// The instance it uses when it names none
+        #[arg(long, short, env = "DNA_INSTANCE")]
+        instance: Option<String>,
+    },
+    /// Send any request, written as JSON
+    Do {
+        #[arg(default_value = "-")]
+        json: String,
+    },
+    /// See or control the service of the store. It starts by itself when it is needed, so this is seldom necessary
+    Service {
+        #[command(subcommand)]
+        what: Option<Control>,
+    },
+    /// Get the newest DNA, when the install command put this one here, and restart each service that is older
+    Update,
+    /// Read the documentation of this version. It needs no store and no network
+    Docs {
+        /// The page to read. Without it, the pages are listed
+        #[arg(conflicts_with = "find")]
+        topic: Option<String>,
+        /// List the pages that hold every one of these words
+        #[arg(long, value_name = "WORDS", num_args = 1..)]
+        find: Vec<String>,
+    },
+    /// Read how an agent is to use this version
+    Skill,
     /// Start the service when none runs, and tell a client library how to reach it. The answer holds a secret
     #[command(hide = true)]
     Door {
@@ -147,27 +211,6 @@ enum What {
     /// Tell the version and the numbers of this DNA, by which programs know whether they can work with it
     #[command(hide = true)]
     Speaks,
-    /// Send any request, written as JSON
-    Do {
-        #[arg(default_value = "-")]
-        json: String,
-    },
-    /// Give an agent this store, over MCP on standard input and output
-    Mcp {
-        /// Who the agent is. Everything it captures is recorded as said by this one
-        #[arg(long, env = "DNA_BY")]
-        by: Option<String>,
-        /// The instance it uses when it names none
-        #[arg(long, short, env = "DNA_INSTANCE")]
-        instance: Option<String>,
-    },
-    /// See or control the service of the store. It starts by itself when it is needed, so this is seldom necessary
-    Service {
-        #[command(subcommand)]
-        what: Option<Control>,
-    },
-    /// Get the newest DNA, when the install command put this one here, and restart each service that is older
-    Update,
     /// Put this program in place, for the install command. `apps/web/public/install.sh` types this to every DNA that is
     /// released after it, so it cannot change
     #[command(hide = true)]
@@ -194,11 +237,15 @@ enum StoreDo {
     Copy {
         /// The file to make. Nothing may be there yet
         place: PathBuf,
-        #[arg(long)]
+        /// Who makes it
+        #[arg(long, env = "DNA_BY")]
         by: String,
         /// The datum that says why
         #[arg(long)]
         why: Option<String>,
+        /// The instance in use, by name or identity
+        #[arg(long, short, env = "DNA_INSTANCE")]
+        instance: Option<String>,
     },
 }
 
@@ -207,28 +254,15 @@ enum InstanceDo {
     /// List the instances of the store
     List,
     /// Set up an instance: a way of using DNA
-    SetUp {
-        name: String,
-        /// Who sets it up: an identity, or a name for a new person
-        #[arg(long)]
-        by: String,
-        /// Whose datums count. Without it, only the one who sets it up
-        #[arg(long = "voice")]
-        voices: Vec<String>,
-    },
+    SetUp(voices::SetUp),
+    /// Count the datums of one more person or program
+    AddVoice(voices::AddVoice),
 }
 
 #[derive(Subcommand)]
 enum DatumDo {
-    /// Capture one datum with some text
-    Add {
-        text: String,
-        #[arg(long)]
-        by: String,
-        /// Connect a datum, as `role=identity`
-        #[arg(long = "connect", value_parser = pair)]
-        connects: Vec<(String, String)>,
-    },
+    /// Capture one datum, with its name and handles
+    Add(new_datum::Add),
     /// Capture datums, written as JSON, all or none
     Capture {
         /// The capture, or `-` to read it from standard input
@@ -243,7 +277,7 @@ enum DatumDo {
         instance: Option<String>,
     },
     /// Ask what holds for a thing
-    State {
+    Show {
         thing: String,
         #[arg(long)]
         field: Option<String>,
@@ -253,6 +287,20 @@ enum DatumDo {
     /// Find a datum by a handle, such as `cyberuni/dna#12`
     Find {
         handle: String,
+        #[command(flatten)]
+        asked: Asked,
+    },
+    /// Find the datums that say some words, the one recorded last first
+    ///
+    /// A datum matches when its own text holds every word. A word also finds longer words that begin with it.
+    Search {
+        #[arg(required = true)]
+        words: Vec<String>,
+        /// Also find what was corrected, such as the old words of an edited fact
+        #[arg(long)]
+        corrected_too: bool,
+        #[command(flatten)]
+        part: Part,
         #[command(flatten)]
         asked: Asked,
     },
@@ -270,86 +318,22 @@ enum DatumDo {
         #[command(flatten)]
         asked: Asked,
     },
-    /// List the members of a set, in order
-    Members {
-        set: String,
-        /// Show this field of each member
-        #[arg(long = "field")]
-        fields: Vec<String>,
-        #[command(flatten)]
-        only: Only,
-        #[command(flatten)]
-        part: Part,
-        #[command(flatten)]
-        asked: Asked,
-    },
-    /// Erase the content of datums for good. The words of a message are a fact about it: `--field text` erases them
-    /// too. The answer says what is attached and still holds content
+    /// Erase the content of datums for good
+    ///
+    /// The words of a message are a fact about it: `--field text` erases them too. The answer says what is attached
+    /// and still holds content.
     Erase {
         #[arg(required = true)]
         ids: Vec<String>,
         /// Erase the facts about the datums in this field too, in every version
         #[arg(long = "field")]
         fields: Vec<String>,
-        #[arg(long)]
+        /// Who erases
+        #[arg(long, env = "DNA_BY")]
         by: String,
         /// The instance in use, by name or identity
         #[arg(long, short, env = "DNA_INSTANCE")]
         instance: Option<String>,
-    },
-}
-
-#[derive(Subcommand)]
-enum FactDo {
-    /// Give a fact a new value
-    Edit {
-        fact: String,
-        content: String,
-        #[arg(long)]
-        by: String,
-        /// `happened` or `recorded-wrongly`. Without it, the schema decides
-        #[arg(long)]
-        meaning: Option<String>,
-        /// When it happened: a date, or a point on a timeline
-        #[arg(long)]
-        starts: Option<String>,
-        /// The instance in use, by name or identity
-        #[arg(long, short, env = "DNA_INSTANCE")]
-        instance: Option<String>,
-    },
-    /// Drop replaced facts that nothing depends on
-    Drop {
-        #[arg(long)]
-        by: String,
-        /// It has no default, because dropping cannot be undone
-        #[arg(long, short)]
-        instance: String,
-    },
-}
-
-#[derive(Subcommand)]
-enum DerivedDo {
-    /// Find what was derived from some datums, and whether each still stands. Without any, everything that was derived
-    List {
-        from: Vec<String>,
-        /// Only what is `stale`, `unknown` or `fresh`
-        #[arg(long = "state")]
-        states: Vec<String>,
-        /// Go on after this one, the `next` of the last answer
-        #[arg(long)]
-        after: Option<String>,
-        /// At most this many
-        #[arg(long)]
-        most: Option<usize>,
-        #[command(flatten)]
-        asked: Asked,
-    },
-    /// Ask whether something worked out earlier, such as a summary, still stands. It must name what it was `derived from`
-    Check {
-        #[arg(required = true)]
-        answers: Vec<String>,
-        #[command(flatten)]
-        asked: Asked,
     },
 }
 
@@ -362,20 +346,25 @@ enum ThreadDo {
         #[command(flatten)]
         asked: Asked,
     },
+    /// Read the messages of a thread, in order
+    Read(Box<sets::Read>),
     /// Post a message at the end of a thread
     Post {
         thread: String,
         text: String,
-        /// Who says it: an identity, or the name of a new person
-        #[arg(long)]
+        /// Who says it
+        #[arg(long, env = "DNA_BY")]
         by: String,
+        /// The instance in use, by name or identity
+        #[arg(long, short, env = "DNA_INSTANCE")]
+        instance: Option<String>,
         /// Agents are to act on it
         #[arg(long)]
         direction: bool,
         /// The message it answers
         #[arg(long)]
         answers: Option<String>,
-        /// Somebody it waits for, by identity. It then shows in that person's inbox
+        /// Somebody it waits for. It then shows in that person's inbox
         #[arg(long, value_name = "PERSON")]
         awaits: Vec<String>,
         /// The story or supposition it belongs to
@@ -479,9 +468,22 @@ impl Asked {
         }
         asked.into()
     }
-}
 
-fn pair(text: &str) -> Result<(String, String), String> {
-    let (role, to) = text.split_once('=').ok_or("write it as role=identity")?;
-    Ok((role.into(), to.into()))
+    /// The settings with each scope and voice named by identity. The point and the date are no datums.
+    fn resolved(&self, names: &Names<'_>) -> Result<Value, Stop> {
+        let mut asked = self.json();
+        if !self.scopes.is_empty() {
+            let scope = |scope: &String| match scope == "none" {
+                true => Ok(Value::Null),
+                false => names.datum(scope).map(Value::from),
+            };
+            asked["scopes"] = self.scopes.iter().map(scope).collect::<Result<Vec<_>, Stop>>()?.into();
+        }
+        match self.voices.as_slice() {
+            [] => {}
+            [every] if every == "every" => {}
+            voices => asked["voices"] = names.people(voices)?.into(),
+        }
+        Ok(asked)
+    }
 }

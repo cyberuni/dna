@@ -1,0 +1,87 @@
+---
+title: Know when a summary is out of date
+description: Keep a summary with what it was made from, and ask DNA which summaries no longer hold.
+---
+
+**The need.** An agent wrote a good summary last month. Since then something under it changed. Nobody knows which summaries to write again.
+
+**What you get.** Each summary names what it came from. When that changes, DNA lists the summary as stale, and says why.
+
+You need the `dna` program, from [step 1 of the tutorial](/dna/start/#1-build-the-program), and a terminal with bash or zsh.
+
+## 1. Start from facts
+
+```sh
+export DNA_INSTANCE=home DNA_BY=Ada
+dna instance set-up home --by Ada --voice Ada --voice helper
+dna datum add --name "web server" --handle web-server
+dna fact add web-server os "Ubuntu 24.04"
+dna fact add web-server "ssh port" 2222
+```
+
+## 2. Keep the summary
+
+Say what the summary was made from, with `--from`. Name it once for each thing:
+
+```sh
+dna answer keep "The web server runs Ubuntu 24.04 and takes ssh on port 2222." --from web-server --by helper
+dna answer list
+```
+
+```text
+answers[1]{id,state,says}:
+  x2655yc2/26,fresh,The web server runs Ubuntu 24.04 and takes ssh on port 2222.
+```
+
+## 3. Something changes
+
+```sh
+dna fact edit web-server "ssh port" 22 --meaning happened
+dna answer list --state stale
+```
+
+```text
+answers[1]{id,state,says,because}:
+  x2655yc2/26,stale,The web server runs Ubuntu 24.04 and takes ssh on port 2222.,changed x2655yc2/11
+```
+
+The last column names what changed.
+
+## 4. Write it again
+
+Put the new summary in the place of the old one:
+
+```sh
+dna answer keep "The web server runs Ubuntu 24.04 and takes ssh on port 22." --from web-server --replaces x2655yc2/26 --by helper
+dna answer list
+```
+
+```text
+answers[1]{id,state,says}:
+  x2655yc2/30,fresh,The web server runs Ubuntu 24.04 and takes ssh on port 22.
+```
+
+## 5. Let an agent use it
+
+Run this once. It gives Claude Code the store, as `helper`. For another agent, see [Agents](/dna/using/agents/#connect-an-agent).
+
+```sh
+claude mcp add dna -- dna mcp --by helper --instance home
+```
+
+An agent that keeps a summary is told to name what it read.
+
+Now try this in a new session:
+
+- "Which of my kept answers are stale? Replace each with one that is right."
+
+We tried it on 2026-12-24 with a small model, Claude Haiku, after one more change of the port. It found the stale summary and kept a right one. It did not replace the old one, which stayed in the list as stale. If that happens, ask it to replace the old answer.
+
+## Good to know
+
+- **DNA compares facts, not words.** It says that something under the summary changed, and not whether the text is now wrong.
+- **What is not named is not watched.** A summary from a file or a web page has no fact that can change. Keep the source as a fact first.
+
+## Next
+
+- Read how [kept answers](/dna/concepts/kept-answers/) work.

@@ -11,7 +11,8 @@ pub use request::Request;
 
 use crate::{
     ask::{
-        moment, person, Condition, Match, Member, Only, Place, Reader, Schema, Settings, Toward, Voices, Way, WorldTime,
+        moment, person, Condition, Match, Member, Only, Place, Reader, Schema, Settings, Toward, Voices, Way, Words,
+        WorldTime,
     },
     capture::{instances, Capture, Edit, Meaning, NewDatum, NewInstance, Question, Ref, Start, Unless, Who, Written},
     copy::{self, elsewhere},
@@ -425,6 +426,51 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             used = Some(reader);
             told
         }
+        Request::Words {
+            words,
+            corrected_too,
+            part,
+            asked,
+        } => {
+            let settings = to_settings(&names, asked, now)?;
+            let words = Words::of(words)
+                .ok_or_else(|| Failure::new("not-understood", "there is no word to ask for in the text"))?;
+            let reader = Reader::new(store, &settings)?;
+            let part = part.clone().unwrap_or_default();
+            let part = Part::of(&names, &settings, ("words", &words, corrected_too), &part)?;
+            let mut answers = vec![];
+            for scope in settings.scopes.iter().filter(|scope| part.is_of(**scope)) {
+                let after = part.after.map(|after| after.datum);
+                let found = reader.holding_part(&words, *corrected_too, *scope, after, part.toward, part.most)?;
+                let mut shown = vec![];
+                for one in &found.matches {
+                    let datum = store.find(one.datum)?.ok_or_else(|| Failure::not_held(one.datum))?;
+                    let mut datum = shape::datum(&names, &datum);
+                    datum["corrected"] = one.corrected.into();
+                    datum["corrected_by"] = names.texts(&reader.corrected_by(one.datum)?).into();
+                    let by = store.recording(one.datum)?;
+                    datum["recording"] = by.map(|by| shape::recording(&names, &by)).into();
+                    shown.push(datum);
+                }
+                let next = found.next.map(|datum| {
+                    let place = Place {
+                        position: None,
+                        membership: datum,
+                    };
+                    part.next(&After {
+                        scope: *scope,
+                        place,
+                        datum,
+                    })
+                });
+                answers.push(json!({
+                    "scope": scope.map(|id| names.text(id)), "datums": shown, "more": next.is_some(), "next": next,
+                    "history_dropped": found.history_dropped,
+                }));
+            }
+            used = Some(reader);
+            json!({ "answers": answers })
+        }
         Request::Connecting {
             connects,
             corrected_too,
@@ -707,6 +753,7 @@ fn to_only(
             role: names.id(&one.role)?,
             others: to_named(names, &one.connects)?,
             step: one.step.as_deref().map(|step| names.id(step)).transpose()?,
+            author: one.author.as_deref().map(|author| names.id(author)).transpose()?,
         })
     };
     Ok(Only {

@@ -30,6 +30,15 @@ console.log(state[0].facts?.[0].content) // Mara
 
 Every request that the [command line](/dna/using/command-line/) has is here too. Your editor lists them, with the parts of each and of its answer.
 
+## Find by words
+
+```ts
+const { answers } = await ask({ do: 'words', words: 'mara', asked: { instance: 'notebook' } })
+for (const match of answers[0].datums) console.log(match.content, match.connects.subject)
+```
+
+`words` gives the datums whose own text holds every word, the one recorded last first, at most 100 for each scope. While an answer has a `next`, ask again with `part: { from: next }`, also when a part has no match. [How words match](/dna/using/command-line/#search-by-words).
+
 ## Follow
 
 ```ts

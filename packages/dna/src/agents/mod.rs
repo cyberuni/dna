@@ -18,7 +18,8 @@ use std::{
 const MODERN: &str = "2026-07-28";
 const LEGACY: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const VERSION_KEY: &str = "io.modelcontextprotocol/protocolVersion";
-const GUIDE: &str = include_str!("guide.md");
+/// The rules of use that the command line instructions give too (D126), and then how to follow them with the tools.
+const GUIDE: &str = concat!(include_str!("rules.md"), "\n", include_str!("guide.md"));
 /// How long a client may keep the list of tools, in milliseconds. It changes only with the program.
 const KEEP: u32 = 3_600_000;
 

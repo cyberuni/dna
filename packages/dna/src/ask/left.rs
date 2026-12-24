@@ -1,7 +1,7 @@
 //! What is left: a question without what something else is attached to, from after a datum on.
 
 use super::{Network, Place, Reader, Refusal};
-use crate::datum::{vocabulary as v, Id};
+use crate::datum::{vocabulary as v, Id, Recording};
 
 /// Leaves out a datum that something connects in this role, when that one also connects all the others.
 #[derive(Clone, Debug, PartialEq)]
@@ -10,6 +10,8 @@ pub struct Condition {
     pub others: Vec<(Option<Id>, Id)>,
     /// Look at what the datum itself connects in this role, in place of the datum.
     pub step: Option<Id>,
+    /// Find only what was captured by one that the datum itself connects in this role, also when there is a step.
+    pub author: Option<Id>,
 }
 
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -24,7 +26,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         for condition in &only.without {
             let roles = condition.others.iter().filter_map(|(role, _)| *role);
             let others = condition.others.iter().map(|(_, to)| *to);
-            let named = [condition.role].into_iter().chain(condition.step).chain(roles);
+            let ways = condition.step.into_iter().chain(condition.author);
+            let named = [condition.role].into_iter().chain(ways).chain(roles);
             for id in named.chain(others) {
                 self.named(id)?;
             }
@@ -39,12 +42,17 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     /// Whether a condition leaves this member or match out (R294).
     pub(super) fn is_left_out(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
         for condition in &self.only.without {
+            // Without anybody in the named role, nothing is by the right author.
+            let authors = condition.author.map(|role| self.authors(id, role)).transpose()?;
+            if authors.as_ref().is_some_and(Vec::is_empty) {
+                continue;
+            }
             let looked_at = match condition.step {
                 None => vec![id],
                 Some(step) => self.held(id)?.all(step).collect(),
             };
             for id in looked_at {
-                if self.meets(id, condition, scope)? {
+                if self.meets(id, condition, authors.as_deref(), scope)? {
                     return Ok(true);
                 }
             }
@@ -52,10 +60,28 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(false)
     }
 
-    pub(super) fn meets(&self, id: Id, condition: &Condition, scope: Option<Id>) -> Result<bool, Refusal> {
+    /// What a datum connects in a role, with everything that is merged with one of those (R256).
+    fn authors(&self, id: Id, role: Id) -> Result<Vec<Id>, Refusal> {
+        let mut authors = vec![];
+        for named in self.held(id)?.all(role) {
+            authors.extend(self.merged(named)?);
+        }
+        Ok(authors)
+    }
+
+    /// Whether something meets the condition for this datum. With `authors`, only what one of them captured counts.
+    pub(super) fn meets(
+        &self,
+        id: Id,
+        condition: &Condition,
+        authors: Option<&[Id]>,
+        scope: Option<Id>,
+    ) -> Result<bool, Refusal> {
+        let is_by = |recording: &Recording| authors.is_none_or(|authors| authors.contains(&recording.by));
         if condition.role == v::RECORDED {
             // A recording says who captured what. That holds whoever counts, and in every scope (R296).
-            let Some(recording) = self.recording(id)?.filter(|recording| recording.id <= self.cut) else {
+            let recorded = self.recording(id)?.filter(|recording| recording.id <= self.cut);
+            let Some(recording) = recorded.filter(is_by) else {
                 return Ok(false);
             };
             let recording = self.held(recording.id)?;
@@ -64,6 +90,10 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let named = [vec![(Some(condition.role), id)], condition.others.clone()].concat();
         let mut found = vec![];
         for by in self.network.together(&named)? {
+            // The author is on the recording, which no condition can reach from what is looked at (R910).
+            if authors.is_some() && !self.recording(by)?.as_ref().is_some_and(is_by) {
+                continue;
+            }
             self.matches_of(by, &named, false, scope, &mut found)?;
             if !found.is_empty() {
                 return Ok(true);

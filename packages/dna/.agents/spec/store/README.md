@@ -3,6 +3,7 @@ imports:
   dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
   store-fit: https://github.com/cyberuni/dna/blob/main/.research/dna-store-fit/conclusion.md
   plan: ../../../docs/plan.md
+  docs-issue: https://github.com/cyberuni/dna/issues/41
 sources:
   decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 metadata:
@@ -67,8 +68,6 @@ The goals:
 - **N12** (induced) Showing that an author is who it says. DNA records the author it is given and takes it on trust.
   <!-- ail sdd.from: dna-spec -->
 - **N13** (assumed) Controlling who may read. Everyone who can reach a store can read all of it.
-  <!-- ail sdd.from: dna-spec -->
-- **N14** (assumed) Finding datums by the words in their content. A question picks datums by what they are connected to.
   <!-- ail sdd.from: dna-spec -->
 - **N15** (assumed) Keeping files, such as images, as content.
   <!-- ail -->
@@ -183,8 +182,8 @@ The goals:
   <!-- ail sdd.from: dna-spec -->
 - **K35** (assumed) Copy: a file that DNA made from a store when an actor asked for it, with everything that was recorded in the store up to the record of that copy, and nothing later. It is a store itself. A copy is finished at the moment it is at its place, which happens in one step. Until then DNA controls the file it writes for it. From then on, or while the disk with an unfinished one cannot be reached, it is not a file that DNA controls for the store it was made from.
   <!-- ail sdd.decided-by: decisions#{D70, D71} -->
-- **K36** (assumed) Wait: a fact about a message in the field `awaits` of the starting vocabulary, with a person as its value. The message waits for that person while the wait is counted, is not corrected, and holds at the chosen world time (ask#R258), no message that is counted and not corrected connects it in the role `answers`, and no fact in the field `dealt with` that is counted and not corrected is about that wait. An answer or such a fact that is withdrawn brings the wait back. A message can wait for several people, each by a wait of its own, and by the default rule (ask#R216) a later wait ends an earlier one only when it follows it.
-  <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D89, D120} -->
+- **K36** (assumed) Wait: a fact about a message in the field `awaits` of the starting vocabulary, with a person as its value. The message waits for that person while the wait is counted, is not corrected, and holds at the chosen world time (ask#R258), no message that is counted, is not corrected, and was captured by that person connects it in the role `answers`, and no fact in the field `dealt with` that is counted and not corrected is about that wait. An answer or such a fact that is withdrawn brings the wait back. An answer that anyone else captured leaves the wait, and only for whether that person captured the answer do datums that counted, uncorrected merges join count as one person (ask#R910). A message can wait for several people, each by a wait of its own, and by the default rule (ask#R216) a later wait ends an earlier one only when it follows it.
+  <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D89, D120, D124} -->
 - **K37** (assumed) Reading mark: a fact about a thread in the field `read to` of the starting vocabulary, whose author is the person who read and whose value is a message of the thread. A message of a thread is unread for a person when the person is not its author, and either the person has no reading mark in that thread, or the message comes after the place that ask#R298 gives to the message that the mark of that person recorded last, among those counted and not corrected, names.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D89 -->
 - **K38** (assumed) Kept answer: a datum that names, in the role `derived from`, what it was worked out from, such as a summary, an index entry, or a conclusion. A replacement that names nothing in that role is one when what it replaced is.
@@ -211,6 +210,14 @@ The goals:
   <!-- ail sdd.from: Council 2026-12-23; sdd.decided-by: decisions#D116 -->
 - **K49** (assumed) Mention: a fact about a message in the field `mentions` of the starting vocabulary, with a participant as its value, such as a person or an agent. It says that whoever captured it takes the message to refer to that participant. A message can have none, one, or many, each a fact of its own. It is no wait (K36).
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D119 -->
+- **K50** (assumed) Page of the website: one page of the documentation website of DNA, with its title and its description.
+  <!-- ail sdd.from: docs-issue; sdd.decided-by: decisions#D126 -->
+- **K51** (assumed) Topic: the name of a page of the website (K50) on the command line. It is the path of the page on the website, without the address of the site and without slashes at its ends, such as `using/command-line`.
+  <!-- ail sdd.from: docs-issue; sdd.decided-by: decisions#D126 -->
+- **K52** (assumed) Instructions: the text that tells an agent when to use DNA and how, which `dna skill` prints.
+  <!-- ail sdd.from: docs-issue; sdd.decided-by: decisions#D126 -->
+- **K55** (assumed) Word: what a question reads a text by. A text is first put in one form: decomposed by Unicode compatibility (NFKD), without the marks U+0300 to U+036F, each letter as the small form of its capital form wherever it stands (σ and ς are one, ß is ss), then composed (NFC). So `CAFÉ` is `cafe`, and か and が stay two. A word is a longest run of letters and numbers (Unicode L and N) with the marks (M) that follow them. Anything else ends it, such as `_`, an apostrophe, or an emoji: `cyberuni/dna#12` has three, and an emoji alone has none. A word also ends where characters of the scripts Han, Hiragana, Katakana (with ー), Thai, Lao, Khmer, and Myanmar meet others: `東京DNA会議` has three. What is asked for is split the same way. A text holds a word asked for when one of its words begins with it (`starters` holds `start`, `sourdough` does not hold `dough`) or, in those scripts, has it anywhere: 東京で会議室 holds 会議, and 会議、室 does not hold 会議室. The words may stand in any order.
+  <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D127 -->
 
 ## Actors and goals
 
@@ -295,6 +302,8 @@ The goals:
   <!-- ail sdd.from: plan; sdd.decided-by: decisions#D11 -->
 - **A11.2** (induced) Ask what is believed now, what was believed at an earlier moment, and what disagrees.
   <!-- ail sdd.from: plan; sdd.decided-by: decisions#D11 -->
+- **A11.3** (assumed) Learn how to use the DNA that is installed, so that what it is told fits that version.
+  <!-- ail sdd.from: docs-issue; sdd.decided-by: decisions#D126 -->
 
 - **A12.1** (assumed) Have the information gone once it was erased.
   <!-- ail sdd.from: dna-spec -->
@@ -310,7 +319,7 @@ The goals:
 | Child | Outcome | Use cases |
 | --- | --- | --- |
 | [capture](capture/README.md) | Whatever an actor captures stays in DNA as it was captured. | UC3 to UC5 |
-| [ask](ask/README.md) | An actor learns what holds, as of any moment it names. | UC6 to UC11, UC15, UC31 |
+| [ask](ask/README.md) | An actor learns what holds, as of any moment it names. | UC6 to UC11, UC15, UC31, UC45 |
 | [follow](follow/README.md) | An application sees every change to the store once, in order. | UC12, UC16 |
 | [derive](derive/README.md) | An actor learns which of the answers it kept a change has reached. | UC34, UC35 |
 | [forget](forget/README.md) | What must go leaves DNA without a silent gap. | UC13, UC14 |
@@ -318,6 +327,7 @@ The goals:
 | [browse](browse/README.md) | People work with what a store holds without writing requests. | UC23 to UC28, UC33 |
 | [copy](copy/README.md) | What a store holds outlives its files, in a copy that is itself a store. | UC29, UC30, UC32 |
 | [install](install/README.md) | A person has a DNA that works and is current, without the tools for building it. | UC37 to UC39 |
+| [teach](teach/README.md) | A person or an agent learns from the installed DNA how to use it, in words that fit that version. | UC41 to UC43 |
 
 Later work, with no criteria here. Each becomes a child spec of its own before it is built.
 
@@ -325,7 +335,6 @@ Later work, with no criteria here. Each becomes a child spec of its own before i
 | --- | --- | --- |
 | Sets by rule, frozen sets, and kept questions | Members picked by a question, a set fixed as it was, and a question that can be named, shared, and asked again. | A2.1 |
 | Outside stores | Datums that live in GitHub, Asana, or Linear under one identity, their observations read "newest from its owner", reported fresh, stale, or unknown by version (K6), and refreshed by DNA, contexts that say who may read, and changes written back. | G2, G3, G5, A2.2, A3.1, A7.1 |
-| Finding by words | The datums whose text holds the words an actor gives (N14). | A6.1, A11.2 |
 
 ### **UC1** (induced) — Use one store from several processes at once (A1.1, A5.1, A9.1)
 <!-- ail sdd.serves: A1.1, A5.1, A9.1; sdd.decided-by: decisions#D32 -->
@@ -477,7 +486,7 @@ Each question asks the owner to confirm a choice the specs already make.
 - Q19: When a cause is corrected, are its effects only marked in doubt (R224, D35)? The vision says every datum tied to the changed point has to change. It is assumed.
 - Q20: Is the author that set up the first instance the one who runs the store, and so may erase anything in it (R20, R409)? It is assumed.
 - Q21: Are replaced facts dropped only when the runner asks, and never by DNA itself (R427, R429)? It is assumed.
-- Q22: Are finding by words and files as content rightly left out (N14, N15)? It is assumed.
+- Q22: Are files as content rightly left out (N15)? It is assumed.
 - Q23: Is an edit refused when neither the actor nor the schema says whether something happened or was recorded wrongly (R128)? It is assumed.
 - Q25: Are cynapse, cyber-truss, project-tracker, cyberfleet, and the command center the applications the owner named for DNA (A1 to A5)? The record holds a summary of the owner's words and not the words. It is assumed.
 - Q26: Are `reach` and `browse` splits by capability, as N2 and N7 ask? `reach` covers the service, the command line, the endpoint for agents, and the client for TypeScript in one spec, by what an actor wants from them, and `browse` covers the dashboard. It is assumed.
@@ -493,6 +502,7 @@ Each question asks the owner to confirm a choice the specs already make.
 - Q46: Are these numbers right: 50 ms for a kept answer with 10 sources (derive#R828), and 1,000 kept answers looked at for one part (derive#R834)? It is assumed.
 - Q47: Is it right to promise macOS before any check of DNA ran there (R22, install#R874)? No version is offered for it until the tests passed on macOS (install#R867). It is assumed.
 - Q48: N18 leaves the reporting of what is stale to a later capability. Is that now the spec `derive` for kept answers, with outside stores still to come (G3)? It is assumed.
+- Q50: May a question pick datums by the words they say (`spec.md`, "Asking", D127), and are these numbers right: 100 matches, 10,000 looked at, 50 ms at 2 million datums and not at the expected scale (K12), and slower after many drops (ask#R940)? It is assumed.
 
 ## References
 

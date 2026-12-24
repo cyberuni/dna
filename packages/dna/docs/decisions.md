@@ -473,8 +473,8 @@ what counts as read or dealt with is the application's; and a query language, re
 the trial found.
 
 **D88. DNA can check a store (G5).** Agent, on 2026-12-22. A check reads the whole file and says whether its parts agree and whether everything
-that is connected is held. It changes nothing: repairing would mean guessing. It cannot find content that turned into other readable
-content, because the file holds no checksums, and the answer must not claim more. Alternatives: checksums for each page, left for later
+that is connected is held. It changes nothing: repairing would mean guessing. The file holds no checksums, so content that turned into other
+readable content may go unnoticed, and the answer must not claim more (D127 adds what a check compares). Alternatives: checksums for each page, left for later
 because it changes the file and slows every write; and a check at each start, rejected because it takes long in a large store.
 Measured on 2026-12-22 on the reference machine, with 10 million datums: a check took 8 to 10 seconds, and the slowest of 1,135 captures made
 meanwhile took 72 ms.
@@ -641,7 +641,7 @@ Alternatives: a named constant and a rule to keep below it, which is still a bor
 for the kind, which makes each index larger; or words without numbers in the file, which takes more space in every connection. What would change it: a third kind of identity, such as one from another store.
 
 **D118. A word of DNA is never a person.** Agent, on 2026-12-23, who found that `--by awaits` recorded the word `awaits` as the author, while `--by mentions` made a person with that name. A request that
-names a person now refuses a word. The rule is store#R27. What somebody captures as plain datums is not checked, because anything may be connected to anything (D1).
+names a person now refuses a word. The rule is store#R27. What somebody captures as plain datums is not checked for this. D125 checks a replacement of a fact.
 Alternatives: make a person with the name of the word, which leaves two datums that a request cannot tell apart by that name; or ask for a sign before a name, which makes every ordinary use longer.
 What would change it: names of people that are often words of DNA.
 
@@ -656,7 +656,7 @@ schema at set-up, which a person can forget, and which an instance from before l
 
 **D120. `awaits` is read as "every".** The agent asked the owner, on 2026-12-23: "Should I add the `awaits` fix, then push the branch ... and open a pull request ...?" It had described the fix as: "P1. Give `awaits` the `every` rule? Today, if a message waits
 for Ben and Ana later adds Cy, it disappears from Ben's inbox unanswered. I suggest yes, before the first release." The owner answered: "yes to both". The rest is the agent's.
-A message can wait for several people, and each wait is a fact of its own, so none of them says anything about another. What a wait is, and what ends it, is in store#K36. `read to` and `dealt with` stay
+A message can wait for several people, and each wait is a fact of its own, so none of them says anything about another. What a wait is, and what ends it, is in store#K36. Whose answer ends it is D124. `read to` and `dealt with` stay
 read as `current`.
 Alternatives: leave the rule out and tell every app to put all the people into one capture, which does not help a person who is added later; or one fact with all the people as its values, which can only be answered or taken back as a whole. What would change it: a use
 in which naming somebody new is meant to release the one named before, without an edit.
@@ -671,11 +671,86 @@ rule is in `AGENTS.md`, or what repobuddy#1090 settles.
 for TOON and text, and to standard error for `--format json`. All that follows is the agent's, on 2026-12-24. The rules are in the [reach spec](../.agents/spec/store/reach/README.md) (R523, R573 to R588).
 Why: most callers are agents, and a change of names or output after the first release would break their scripts.
 Commands are a group and then what to do (the issue's Q2), so that each part of the help shows one group. There are no aliases, because nothing is released.
-On 2026-12-24 the owner said of `dna set-up cynapse`: "The syntax is a bit weird. `dna set-up cynapse` is `cynapse` here the store name?" It is an instance, so the command now says `instance` before the name. The agent kept `set-up` over `instance add`, a form another agent suggested, because it is the term of the model and of the request, and `datum add` already means capture one datum.
+On 2026-12-24 the owner said of `dna set-up cynapse`: "The syntax is a bit weird. `dna set-up cynapse` is `cynapse` here the store name?" It is an instance, so the command now says `instance` before the name. The agent kept `set-up` over `instance add`, a form another agent suggested, because it is the term of the model and of the request (D123).
 Lists and long texts are cut (the issue's Q3) because an agent pays for every word it reads. A cut is always said, and JSON is never cut. A count is of what is shown, because DNA does not know totals.
 A refusal names its `cause`, not AXI's `code`, because one term stands for one concept. Commands that programs run keep their forms, because older installed versions run them too.
 Alternatives: keep JSON as the default with a flag for TOON, which every agent would have to know and pay for until it did; keep the flat list of commands, which shows all of them at once; keep the old names as aliases, which makes them part of the first release;
 or cut JSON too, which breaks a script that reads the whole answer. What would change it: agents that read TOON worse than JSON, a command that fits no group, or totals that DNA can give at no cost.
+
+**D123. The `dna` commands say what a person does, and take what a person knows.** Agent, on 2026-12-24. The owner asked for the revision and was then away: "you should continue to create a few more playbook to fully check the cli ergonomics. and
+adjust it to something meaningful. Focus on Screaming Architecture and AXI. make sure the CLI commands reads well and if needed compare to other cli and rate it. I'll be afk". Every choice here is the agent's. The rules are in the
+[reach spec](../.agents/spec/store/reach/README.md) (R574 to R585 and R880 to R909).
+Why: commands named what is inside DNA, such as `state` and `derived`, which are not a verb and a noun, and common jobs needed JSON written by hand. A command now takes a handle or the name of a person, because a number is nothing a person knows.
+A name that is no voice makes no new person, because a second Ada was made without a word. Only setting up an instance and adding a voice make one.
+`datum` stays, because everything is a datum. A group names what a person works with, and a command says what happens to it in a plain verb.
+The owner also named uses to try on 2026-12-24: a todo app, a second brain and a mind-map. The commands for a list, `set show`, `add` and `move`, and `fact withdraw` are the agent's choice from trying those. `set` is the model's own word, and `datum members` went away, so that one command reads a list.
+`fact add` refuses a second value in a field that holds one value, so that a change does not become a disagreement by accident.
+After letting small agents use the built commands, the agent let `dna mcp` take a name or a handle, because it started with a name and then every write failed.
+The agent also added `answer keep --replaces`, because an answer that was written again stayed listed as stale. One answer takes one replacement, so that two writers do not leave two.
+The JSON requests, the MCP tools and the commands that programs run stay as they are, because programs depend on them. There are no aliases, because nothing is released.
+Alternatives: verbs with no group, such as `remember` and `ask`, which fill one help page; a `thing` or `thread start` command, which would suggest a second kind of thing; or new requests in DNA for each job, which changes what programs speak for a need of people at a terminal.
+What would change it: playbooks in which a person or an agent still picks the wrong command, or names of voices that are often shared.
+
+**D124. An answer ends only the wait of the one who gave it.** Agent, on 2026-12-24, on [dna#49](https://github.com/cyberuni/dna/issues/49): an answer by anyone ended the wait of every person, so a question left an inbox before that person answered.
+It went against D120, which made each wait a fact of its own. The person is the one who captured the answer. A program that passes on an answer for somebody else records that the wait is `dealt with`. For who captured it, people who are merged are one person, and a merge that is withdrawn brings the wait back.
+A condition of a question can now name whose capture it looks for, because who captured an answer is on its recording, and no condition could reach it from the message. A known limit: an answer captured before the wait was added ends it, as before.
+Alternatives: name a fixed person in the condition, which needs one question for each person a message waits for; let each program filter, which breaks the parts of a long answer; count the `from` of the recording, which the writer chooses; or keep that any answer ends it, which is the fault.
+What would change it: agents that mostly answer for somebody else, or people who often ask again after they were answered.
+
+**D125. A replacement of a fact names the thing and the field of that fact.** Agent, on 2026-12-24, on [dna#48](https://github.com/cyberuni/dna/issues/48). A replacement that named neither hid the fact, showed its own content nowhere, and was not reached by an erasure of the field. An edit already names both.
+Only facts are checked, because a membership, a kept answer that is no fact and a connection have no fixed shape. The same means the same datum. A merged datum does not count, because a capture names no voices, so DNA cannot tell which merge holds, and a new fact keeps the identity its writer named.
+To move a fact to another thing, withdraw it and capture it anew. A store that holds such a replacement is left as it is, because nothing is released.
+Alternatives: take the thing and field over in silence, which adds a rule that every reader of the network must know; or accept a merged datum.
+What would change it: facts that are often moved between merged datums, or another kind of datum whose replacement hides it.
+
+**D126. The program holds its own documentation and the instructions for an agent.** Agent, on 2026-12-24, on [dna#41](https://github.com/cyberuni/dna/issues/41), while the owner was away. Every choice here is the agent's. The rules are in the
+[teach spec](../.agents/spec/store/teach/README.md).
+Why: the website describes the newest DNA, so an agent with an older one gives a wrong answer with confidence. Text that is built into the program fits it, needs no network, and is new after an update with nothing else to do.
+The capability has a spec of its own, because reading it reaches no store.
+A topic is the path of a page on the website, so a link and a topic are the same words, and no second list of names is kept. A page and the instructions are printed as their own Markdown, because an escaped text in TOON is hard to read, and they are never cut, because half a page misleads.
+A drawing gives way to the words the page already gives it. Drawing it in text would be a second renderer for each kind of drawing.
+The home page, the ten slides and the cynapse pages are left out. The first two show again what other pages say, and cynapse is the design of another application, written from data that the website computes.
+The build fails on a page that it cannot turn into text, so that nothing drops out unseen, and every command written in a page must be one that the program understands, so that a page cannot go stale inside it.
+The instructions are not a page of the website, because they are written for an agent with the program, and the pages already say the same for people. They have a limit of 8,000 characters, about 2,000 tokens, so that they are read whole each time.
+What the instructions and the guide over MCP both say is written once, so that they cannot disagree. Nothing tests this, so it is no criterion. The rest differs: one speaks of commands, the other of tools.
+The pages and instructions are no datums. They are part of the program, as help is, and are not kept in any store.
+Alternatives: keep several versions of the website, which costs upkeep, needs a network, and helps only an agent that knows its version; have the program write skills into the folders of agent tools, which must then know them all and changes files of other tools; or check versions when an agent asks, which finds a difference and does not remove it.
+What would change it: people who stay on older versions and read in a browser, agents that miss what a drawing showed, or instructions that no longer fit the limit.
+
+**D127. A question can pick datums by the words they say.** Agent, on 2026-12-24, on [dna#46](https://github.com/cyberuni/dna/issues/46), while the owner was away and had said to decide without waiting. The owner can turn it down in the review of the pull request. It changes one sentence of
+`spec.md`, under "Asking": "by what they are connected to" becomes "by what they are connected to or by the words they say". The rules are in the [ask spec](../.agents/spec/store/ask/README.md) (UC45, R935 to R942) and the [reach spec](../.agents/spec/store/reach/README.md) (R943 and R944).
+Why: without it an agent cannot find what it does not already have a name for. In a trial on 2026-12-24, small agents got 8 questions of known answer, twice each, over 50 things. With files and grep they were right 16 times of 16, in 121 turns, for $0.107.
+With DNA they were right 13 times, partly right 2 and wrong 1, in 250 turns, for $0.235. They typed `dna datum search`, which did not exist, 8 times, and 13 of 16 runs read the list of recent changes to find anything.
+The trial is small, on one model, and the files held more than the store. The difference in cost is large. The difference in right answers is weak evidence.
+A match is the datum that says the words, not the thing it is about, because only that datum says who said it. Every text is looked at, because a list of fields to search would make the other datums second-class (D29).
+The one recorded last comes first. A score of how well a datum fits was rejected: it counts words that the reader does not count and moves with every capture, so an earlier point would no longer give the same answer.
+A word matches by its beginning, which needs no rule of any one language. DNA says itself what a word is, so that every way of holding the datums agrees, and so that languages written without spaces work.
+An answer says that history was dropped when a dropped fact could have been a match. DNA no longer has its words and does not guess them. This keeps the sentence of `spec.md` that such a question says so.
+The form of the store goes up. An older DNA would erase a text and leave its words behind, so it must not write to such a store, and R10 refuses it. There is no release yet, so no user has such a DNA from one.
+An existing store is prepared in steps while it is used, because doing it all at once can take longer than a program waits.
+In the trial, `dna datum show` refused a text that was exactly the name of one thing. The refusal now offers the search. It stays a refusal, because names are shared and change, and a command must not act on a guess. Naming in the refusal what is called so is left out, as the search shows it and the simpler rule comes first.
+Alternatives: keep leaving words out and let each application keep its own index, which drifts from the store; match any part of a word, which finds nothing for two characters, takes much more space, or is slow; let a name stand for a datum where only one has it, which changes meaning when a second one gets the name;
+or one command for handles and words, though a handle leads to one thing and words to many texts. Left out until a use needs it: whole words only, all words anywhere about one thing, words as a condition in `unless`, and a field to search in the dashboard.
+Not measured: 10 million datums of text, a real disk, and a check of a store that keeps words. The numbers of R4, R703, R727, R728, and R942 are measured on a disk before the code merges. What would change it: a use that needs parts of words, or an index that makes captures wait longer than cynapse can bear.
+
+**D128. The instructions no longer ask for one set of all things.** Agent, on 2026-12-24, on
+[dna#41](https://github.com/cyberuni/dna/issues/41), while the owner was away. They first asked an agent to keep each
+thing in one set, because DNA found a datum by its handle only. The search of D127 does that now, so the advice is
+gone.
+
+**D129. An erasure can write the index of the words anew.** Agent, on 2026-12-24, while building D127. SQLite takes an
+erased word out of the pages of its index, but its list of the pages can keep the beginning of the word, or all of it.
+That breaks R400 and R423. It is also slow for many: it takes about 2 to 3 ms for each text, and an independent review
+found that a drop of 50,000 facts held up every capture for 82 seconds. So there are two ways. For up to 400 texts, each
+is taken out on its own, and the index is written anew only when a beginning is left that no word that stays has. For
+more, the index is only told that they went, and is then written anew once. All of it is one transaction. Measured on a
+real disk, in milliseconds, one by one and anew: with 1.25 million texts, 100 erasures 380 and 1270, 500 erasures 1430
+and 1510, 5,000 erasures 11,700 and 2,600; with 1 million texts among 10 million datums, 500 erasures 870 and 1080,
+5,000 erasures 6,300 and 1,450. Writing anew costs by the size of the index, so 400 is a little low for the smallest
+and about right for these. In 200 erasures of one text, none wrote it anew. Alternatives: write it anew at every
+erasure, rejected because every erasure would hold up captures; and leave the beginnings, rejected because erasing
+would be untrue. What would change it: erasures of rare words hold up captures too often, or SQLite cleans its list
+itself.
 
 ## Known tensions
 

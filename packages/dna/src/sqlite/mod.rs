@@ -4,12 +4,13 @@ mod checking;
 mod copying;
 mod packed;
 mod stored;
+mod words;
 
 pub use copying::{Begun, Settled};
 
 use self::stored::{restored, stored};
 use crate::{
-    ask::{Network, Place, Refusal, Toward},
+    ask::{Network, Place, Proposed, Refusal, Toward, Words},
     capture::{as_datum, prepare, Capture, CaptureRefusal, Written},
     check::Checked,
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
@@ -22,6 +23,7 @@ use rusqlite::{
     OptionalExtension, Row,
 };
 use std::{
+    collections::BTreeSet,
     fs::File,
     io::Read,
     path::{Path, PathBuf},
@@ -29,7 +31,7 @@ use std::{
 };
 
 /// The form of the file. A store written in a later form is refused and left alone (R10).
-pub const FORM: i64 = 4;
+pub const FORM: i64 = 5;
 /// The form of the first release. Forms 1 to 3 were written only before it, and are refused too (D117).
 const EARLIEST_FORM: i64 = 4;
 
@@ -253,6 +255,12 @@ impl Sqlite {
             }
         }
         file.execute_batch(&derivations_index())?;
+        // Since form 5. What an earlier form captured is prepared while the store is used.
+        if words::is_set_up(&file)? {
+            words::keep_to_the_rule(&file)?;
+        } else {
+            words::set_up(&file)?;
+        }
         let store = Sqlite {
             file,
             path: path.to_owned(),
@@ -340,7 +348,10 @@ impl Sqlite {
             let id = stored(datum.id);
             match datum.content() {
                 None => keep.execute(params![id, HELD_EMPTY, None::<i64>, links])?,
-                Some(Content::Text(text)) => keep.execute(params![id, TEXT, text, links])?,
+                Some(Content::Text(text)) => {
+                    self.index_text(id, text)?;
+                    keep.execute(params![id, TEXT, text, links])?
+                }
                 Some(Content::Whole(number)) => keep.execute(params![id, WHOLE, number, links])?,
                 Some(Content::Fraction(number)) => keep.execute(params![id, FRACTION, number.to_be_bytes(), links])?,
                 Some(Content::Truth(truth)) => keep.execute(params![id, TRUTH, truth, links])?,
@@ -416,6 +427,10 @@ impl Sqlite {
 
     /// Removes content. `secure_delete` writes zeros over it, and `finish_erasing` clears the log.
     fn empty(&self, ids: &[Id], left: i64) -> Result<(), Refusal> {
+        self.taking_out(ids, |gone| self.empty_each(ids, left, gone))
+    }
+
+    fn empty_each(&self, ids: &[Id], left: i64, gone: &mut BTreeSet<String>) -> Result<(), Refusal> {
         for one in ids {
             let id = stored(*one);
             let text: Option<String> = self
@@ -427,6 +442,7 @@ impl Sqlite {
                 )
                 .optional()?;
             if let Some(text) = text {
+                self.unindex_text(id, &text, gone)?;
                 self.file
                     .execute("delete from handle where text = ? and datum = ?", params![text, id])?;
             }
@@ -438,6 +454,9 @@ impl Sqlite {
                 params![left, id],
             )?;
             self.file.execute("insert or ignore into erasing values (?)", [id])?;
+            if left == DROPPED {
+                self.note_dropped(id)?;
+            }
             if let Some(datum) = self.find(*one)? {
                 self.place(&datum)?;
             }
@@ -930,6 +949,14 @@ impl Network for Sqlite {
             .collect::<Result<_, _>>()?;
         Ok(found)
     }
+
+    fn holding(&self, words: &Words, after: Option<Id>, way: Toward, most: usize) -> Result<Vec<Proposed>, Refusal> {
+        self.find_holding(words, after, way, most)
+    }
+
+    fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.find_dropped(after, most)
+    }
 }
 
 impl Store for Sqlite {
@@ -1004,6 +1031,10 @@ impl Store for Sqlite {
         Ok(!is_empty)
     }
 
+    fn prepare_words(&mut self, most: usize) -> Result<bool, Refusal> {
+        self.prepare_some(most)
+    }
+
     fn check(&self) -> Result<Checked, Refusal> {
         self.check_all()
     }
@@ -1024,7 +1055,7 @@ impl Store for Sqlite {
 mod tests {
     use super::*;
     use crate::{
-        ask::{Reader, Settings},
+        ask::{Reader, Settings, Toward, Words},
         capture::{NewDatum, NewInstance, Ref, Who},
     };
     use rusqlite::StatementStatus;
@@ -1088,6 +1119,28 @@ mod tests {
         };
         let written = store.capture(&capture, 2).unwrap();
         (set_up.ids()[0], written.ids()[0], written.recording.id)
+    }
+
+    /// A question for words of a script without spaces looks at every datum that has all the pairs of its characters.
+    #[test]
+    fn what_does_not_hold_the_words_is_not_kept() {
+        let mut store = Sqlite::open(Path::new("")).unwrap();
+        let (instance, ..) = one_capture_of(&mut store, 0);
+        let by = store.last().unwrap().unwrap().by;
+        let capture = Capture {
+            datums: vec![NewDatum::saying("京都と東京"); 500],
+            by: Some(by.into()),
+            ..Default::default()
+        };
+        store.capture(&capture, 3).unwrap();
+        let reader = Reader::new(&store, &Settings::of(instance, 4)).unwrap();
+        let words = Words::of("東京都").unwrap();
+        let before = reader.kept();
+        let part = reader
+            .holding_part(&words, false, None, None, Toward::End, 100)
+            .unwrap();
+        assert!(part.matches.is_empty() && part.next.is_none());
+        assert_eq!(reader.kept(), before);
     }
 
     /// F31. The steps that SQLite takes are counted, so this does not depend on how fast the machine is.

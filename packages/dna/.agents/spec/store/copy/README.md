@@ -2,6 +2,7 @@
 imports:
   dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
   store: ../README.md
+  ask: ../ask/README.md
 sources:
   decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 metadata:
@@ -161,12 +162,14 @@ flowchart TD
   <!-- ail sdd.from: UC32; sdd.decided-by: decisions#D88 -->
 - **R727** (assumed) A check is of the store at one moment, and other requests are answered while it runs: on the reference machine (K13) at the expected scale (K12), in the store that R728 names, with one capture of one datum sent every 100 milliseconds, each is answered within 1 second (E713, E714).
   <!-- ail sdd.from: UC32; sdd.decided-by: decisions#D88 -->
-- **R728** (assumed) On the reference machine (K13) at the expected scale (K12), in a store of facts whose content is at most 100 characters, a check is finished within 60 seconds (E713).
-  <!-- ail sdd.from: UC32; sdd.decided-by: decisions#D88 -->
-- **R729** (assumed) The answer of a check says that it cannot find content that was changed into other content which can be read (E713, E714).
-  <!-- ail sdd.from: UC32; sdd.decided-by: decisions#D88 -->
+- **R728** (assumed) On the reference machine (K13) at the expected scale (K12), in a store of facts, 1 million of them with a text of at most 100 characters and the others with a number, a check is finished within 60 seconds (E713).
+  <!-- ail sdd.from: UC32; sdd.decided-by: decisions#{D88, D127} -->
+- **R729** (assumed) The answer of a check says that content that was changed into other content which can be read may go unnoticed (E713, E714).
+  <!-- ail sdd.from: UC32; sdd.decided-by: decisions#{D88, D127} -->
 - **R730** (assumed) A request to check a store that cannot be opened, such as one of which every request is told that it is damaged (R9 of the parent), is refused with the cause that any request to it has (E715).
   <!-- ail sdd.from: UC32; sdd.decided-by: decisions#D88 -->
+- **R946** (assumed) A check also says that a store is not whole when what DNA keeps to find datums by their words (ask#R935) does not fit the datums: a word of a text does not lead to its datum, or a word leads to an erased or a dropped datum, or to one whose text does not hold it. Datums that DNA has not prepared yet (ask#R941) are no fault (E714).
+  <!-- ail sdd.from: UC32, ask#R935; sdd.decided-by: decisions#D127 -->
 
 ## Open questions
 

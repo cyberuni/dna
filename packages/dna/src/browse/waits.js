@@ -3,9 +3,9 @@
 import { ask, Refused } from './ask.js'
 import { checkName } from './person.js'
 
-/** An answer ends a wait for everyone. Dealing with it ends that one wait. */
+/** A wait ends when the one who is waited for answers, or it is dealt with. An answer by anyone else leaves it. */
 const OVER = [
-	{ role: 'answers', step: 'subject' },
+	{ role: 'answers', step: 'subject', author: 'value' },
 	{ role: 'subject', connects: [{ role: 'field', to: 'dealt with' }] },
 ]
 export const MOST = 50

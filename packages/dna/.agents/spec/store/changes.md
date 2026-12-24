@@ -254,10 +254,6 @@ The specification lists "Proof of voice" as an open question.
 
 The specification makes the context the unit of access and ties it to outside stores, which are later work. Asked in Q11.
 
-## N14
-
-The specification section "Asking" says what a question picks by. Asked in Q22.
-
 ## N15
 
 Agent choice, to bound what content is (K17). Asked in Q22.
@@ -684,6 +680,12 @@ Waits are read as every by default, so one that is added later leaves the earlie
 
 Updated through the command: added sdd.decided-by decisions#D120.
 
+Agent's choice, 2026-12-24 (decisions#D124). dna#49: an answer by anyone ended the wait of every person. Updated through the command: text; added sdd.decided-by decisions#D124.
+
+Agent's choice, 2026-12-24 (decisions#D124). Says whose answer counts, and that merged people are one. Updated through the command: text.
+
+Agent's choice, 2026-12-24. Wording from the spec judge. Merged people are one only for who captured the answer. Updated through the command: text.
+
 ## K37
 
 Agent choice, D89. The inbox needs one meaning of what is unread.
@@ -849,3 +851,25 @@ From D119, 2026-12-23.
 ## N35
 
 From D119, 2026-12-23.
+
+## K50
+
+Agent's choice, 2026-12-24 (decisions#D126).
+
+## K51
+
+Agent's choice, 2026-12-24 (decisions#D126).
+
+## K52
+
+Agent's choice, 2026-12-24 (decisions#D126).
+
+## A11.3
+
+Agent's wording of the need in the issue (decisions#D126).
+
+## K55
+
+Agent's choice, 2026-12-24 (decisions#D127). From the study on dna#46: a match by the beginning of a word needs no rule of any one language.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. Two readers could split the same text differently under the old words. Updated through the command: text.

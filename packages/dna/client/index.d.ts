@@ -42,13 +42,20 @@ interface Why {
 
 /**
  * Leaves out what some datum connects in `role`, when that datum also connects all of `connects`. `{ role: 'answers' }`
- * leaves out what has an answer.
+ * leaves out what has an answer. With `author` it counts only what was captured by one that the member or match connects
+ * in that role: `{ role: 'answers', step: 'subject', author: 'value' }` leaves out the waits that the person waited for
+ * has answered.
  */
 export interface Without {
 	role: Id
 	connects?: { to: Id; role?: Id }[]
 	/** Look at what the member or match itself connects in this role, in place of itself. */
 	step?: Id
+	/**
+	 * Count only what was captured by one that the member or match itself connects in this role, also when there is a
+	 * `step`, or by a datum merged with such a one.
+	 */
+	author?: Id
 }
 
 /** A question that must find nothing, or nothing is captured. Only the voices that count are seen: `every` sees all. */
@@ -81,7 +88,7 @@ export interface Requests {
 		by: string
 		direction?: boolean
 		answers?: Id
-		/** The people it waits for. It shows in the inbox of each until it is answered. */
+		/** The people it waits for. It shows in the inbox of each until that person answers it, or deals with it. */
 		awaits?: Id[]
 		claimed_in?: Id
 		unless?: Unless[]
@@ -101,6 +108,8 @@ export interface Requests {
 	timeline: { scope: Id; asked?: Asked }
 	threads: { most?: number; asked?: Asked }
 	handle: { handle: string; asked?: Asked }
+	/** The datums whose text holds every word in `words`, the one recorded last first, at most 100 without `part`. */
+	words: { words: string; corrected_too?: boolean; part?: Part; asked?: Asked }
 	connecting: {
 		connects: { to: Id; role?: Id }[]
 		corrected_too?: boolean
@@ -201,6 +210,13 @@ export interface Match extends Datum {
 	recording: Recording | null
 }
 
+/** A datum that says the words that were asked for. */
+export interface Said extends Datum {
+	corrected: boolean
+	corrected_by: Id[]
+	recording: Recording | null
+}
+
 /** `unknown` means that DNA cannot tell. */
 export type Freshness = 'fresh' | 'stale' | 'unknown'
 
@@ -276,6 +292,17 @@ export interface Answers {
 		answers: { scope: Id | null; threads: { id: Id; membership: Id; recording: Recording }[]; more: boolean }[]
 	} & Named
 	handle: { datums: Id[] } & Named
+	/** For each scope. Go on while there is a `next`, also when a part has no match: DNA looks at 10,000 at once. */
+	words: {
+		answers: {
+			scope: Id | null
+			datums: Said[]
+			more: boolean
+			next: string | null
+			/** A fact that would have been a match, had it held the words, is dropped. */
+			history_dropped: boolean
+		}[]
+	} & Named
 	connecting: { answers: ({ scope: Id | null; datums: Match[]; history_dropped: boolean } & Further)[] } & Named
 	steps: {
 		answers: {
@@ -371,6 +398,7 @@ export type Cause =
 	| 'only-dna-writes'
 	| 'place-taken'
 	| 'program-too-old'
+	| 'replaces-another-fact'
 	| 'result-not-known'
 	| 'store-gone'
 	| 'too-large'

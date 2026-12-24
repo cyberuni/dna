@@ -743,3 +743,85 @@ Cold judge, 2026-12-23. What it gave beside this is said by R216 and R217, and w
 Waits are read as every by default, so one that is added later leaves the earlier ones Updated through the command: text.
 
 Updated through the command: added sdd.from store#K36; added sdd.decided-by decisions#D120.
+
+## R910
+
+Agent's choice, 2026-12-24 (decisions#D124). A wait ends by an answer of the person it names, and no condition could say who captured what it finds.
+
+Renumbered through the command from R301 to R910.
+
+Agent's choice, 2026-12-24. Wording from the spec judge. Says who the author is. Updated through the command: text.
+
+## UC45
+
+Agent's choice, 2026-12-24 (decisions#D127). The specification, "Asking", says that a question picks datums also by the words they say. From the study on dna#46.
+
+## UC45.1
+
+Agent's choice, 2026-12-24 (decisions#D127). A path of the decision graph that does not end in a match.
+
+## UC45.2
+
+Agent's choice, 2026-12-24 (decisions#D127). A path of the decision graph that does not end in a match.
+
+## UC45.3
+
+Agent's choice, 2026-12-24 (decisions#D127). A path of the decision graph that does not end in a match.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. Wording. Updated through the command: text.
+
+## UC45.4
+
+Agent's choice, 2026-12-24 (decisions#D127). A path of the decision graph that does not end in a match.
+
+## UC45.5
+
+Agent's choice, 2026-12-24 (decisions#D127). A path of the decision graph that does not end in a match.
+
+## R935
+
+Agent's choice, 2026-12-24 (decisions#D127). No list of fields to search, which would make the other datums second-class (D29).
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. Neither has the recording that a match is given with. Updated through the command: text.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. Wording. Updated through the command: text.
+
+## R936
+
+Agent's choice, 2026-12-24 (decisions#D127). Only the datum that says the words says who said them. A score counts words that the reader does not count and moves with each capture, so an earlier point would not give the same answer.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. The limit holds for each scope. Updated through the command: text.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. R270 says what a part holds. Updated through the command: text.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. Wording. Updated through the command: text.
+
+## R937
+
+Agent's choice, 2026-12-24 (decisions#D127). A common word of authors who do not count would otherwise hold a reader for seconds.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. When DNA stops looking, it does not know that a match is left. Updated through the command: text.
+
+## R938
+
+Agent's choice, 2026-12-24 (decisions#D127). As R262 for connections.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. A part that ends early (R937) is no answer of no match. Updated through the command: text.
+
+## R939
+
+Agent's choice, 2026-12-24 (decisions#D127). As a request for none is refused (D74).
+
+## R940
+
+Agent's choice, 2026-12-24 (decisions#D127). The specification says that a question whose settings reach into dropped history says so and never guesses. A dropped fact was corrected, so a question by default, recorded by now, does not reach it unless its voices leave out the correction.
+
+## R941
+
+Agent's choice, 2026-12-24 (decisions#D127). The study measured 7 to 11 s to prepare 1 million texts in one go, and a program gives up after 20 s (reach#R549).
+
+## R942
+
+Agent's choice, 2026-12-24 (decisions#D127). Measured on 2026-12-24 with a prototype, on the reference processor under load, held to 4 cores, one run, with the files in memory: p99 0.25 ms for a rare word, 1.3 ms or less for common words, beginnings of words, and going on, and 42 ms when no author of a common word counted. A real disk, the first question after a start, and 10 million datums of text were not measured.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. The bound was measured with nothing dropped and nothing left to prepare. The slower case after many drops is asked in the parent, Q50. Updated through the command: text.

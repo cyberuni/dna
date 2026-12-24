@@ -6,6 +6,11 @@ import { request } from 'node:http'
 /** The longest a request waits to hear that it cannot be taken. */
 const PATIENCE = 15_000
 
+/** What this client and a service say to each other. It rises only when that changes, and not with the version. */
+const SPEAKS = 1
+/** The lowest number of a service that this client can work with. One that tells no number is too old. */
+const OLDEST_SERVICE = 1
+
 export class DnaError extends Error {
 	constructor(cause, message, found) {
 		super(message)
@@ -38,7 +43,8 @@ export function dna({ store, program = process.env.DNA_PROGRAM ?? 'dna' } = {}) 
 				if (door === now) door = undefined
 				continue
 			}
-			throw new DnaError(heard.told.cause, heard.told.message, heard.told.found)
+			const { cause, message, found } = heard.told
+			throw new DnaError(cause, heard.status === 400 ? message + (await advice(program, store)) : message, found)
 		}
 		throw new DnaError('not-reached', 'the service does not take requests')
 	}
@@ -66,10 +72,30 @@ export function dna({ store, program = process.env.DNA_PROGRAM ?? 'dna' } = {}) 
 	return { ask, follow }
 }
 
-function reach(program, store) {
+/** The door of a service that this client can work with. The program replaces one that is too old, when it can. */
+async function reach(program, store) {
+	const door = await run(program, store, ['door'])
+	// A program from before the numbers does not compare them.
+	if (!(door.speaks >= OLDEST_SERVICE)) {
+		throw new DnaError('dna-too-old', `the program "${program}" is too old for this client. Update DNA`)
+	}
+	if (SPEAKS < door.oldest_program) {
+		throw new DnaError('program-too-old', 'this client is too old for DNA. Start the application again, or update it')
+	}
+	return door
+}
+
+/** What may help when the service does not know a part of a request. */
+async function advice(program, store) {
+	const { current_is_newer } = await run(program, store, ['service', 'status']).catch(() => ({}))
+	return current_is_newer ? '. A restart of the service may bring it: `dna service restart`' : ''
+}
+
+function run(program, store, typed) {
 	return new Promise((done, failed) => {
-		const args = [...(store ? ['--store', store] : []), 'door']
-		execFile(program, args, { windowsHide: true }, (error, said, why) => {
+		const args = [...(store ? ['--store', store] : []), ...typed]
+		const env = { ...process.env, DNA_CLIENT_SPEAKS: SPEAKS, DNA_CLIENT_OLDEST_SERVICE: OLDEST_SERVICE }
+		execFile(program, args, { env, windowsHide: true }, (error, said, why) => {
 			if (error?.code === 'ENOENT') {
 				return failed(new DnaError('no-dna', `the program "${program}" is not on this machine, or not on the PATH`))
 			}

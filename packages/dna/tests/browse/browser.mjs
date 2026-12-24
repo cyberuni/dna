@@ -17,6 +17,7 @@ function browser() {
 		...shells.reverse().map((one) => join(kept, one, 'chrome-headless-shell-linux64/chrome-headless-shell')),
 		'/usr/bin/google-chrome',
 		'/usr/bin/chromium',
+		'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
 	]
 	return known.find((one) => one && existsSync(one))
 }

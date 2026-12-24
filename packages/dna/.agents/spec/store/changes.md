@@ -570,6 +570,8 @@ Narrowed to Linux on 2026-12-22, because nothing shows that it holds elsewhere. 
 
 Consistency review, 2026-12-22: D13 is about scale and says nothing of platforms. Q40 keeps the question open. Updated through the command: removed sdd.decided-by decisions#D13.
 
+The owner, 2026-12-23: "will need to support macOS too. Need to update dna release CI to also build for macOS" (D116). Induced from these words and D116. No check has run on macOS yet. Updated through the command: text, and state assumed to induced. Updated through the command: state assumed to induced; text; added sdd.decided-by decisions#D116.
+
 ## R23
 
 What a program needs of any entry point. How each outcome is spelled is left to a lower rung.
@@ -581,6 +583,8 @@ D9: the entry points are ways into one package.
 Finding of the second cold judge, 2026-12-22. The exception of D52. Updated through the command: text; added sdd.decided-by decisions#D52.
 
 Finding of the cold judge, second round, 2026-12-22. It states the whole exception once, for the author and the instance. A fixed author that is not a datum of the store is refused as any author that the store does not hold is (R107 of Capture). Updated through the command: text.
+
+Cold judge for D116, 2026-12-23. Some requests are not offered everywhere, such as a copy (N23, reach#R551). Updated through the command: text. Updated through the command: text.
 
 ## N21
 
@@ -625,6 +629,8 @@ Needed by the parts of D57. It is not a point (K14), which is a place in the cha
 Added on 2026-12-22. The program did this and no criterion said it. An identity of another store was taken for a name, which is fixed.
 
 Consistency review, 2026-12-22: the same rule as in posting (D74). Updated through the command: text.
+
+Fifth cold judge for D116, 2026-12-23. How an identity is written is for the build. Updated through the command: text. Updated through the command: text.
 
 ## K33
 
@@ -682,6 +688,8 @@ The specification, "Kept answers and staleness".
 
 The specification: "what it read, down to the part that matters".
 
+Fifth cold judge for D116, 2026-12-23. K19 is the source of a fact. Updated through the command: text. Updated through the command: text.
+
 ## K40
 
 An agent reads, thinks, and then captures.
@@ -706,9 +714,13 @@ D101 names curl as the way to install.
 
 From D108.
 
+The owner, 2026-12-23: "will need to support macOS too. Need to update dna release CI to also build for macOS" (D116). macOS is no longer left out. Windows still is. Updated through the command: text. Updated through the command: text; added sdd.decided-by decisions#D116.
+
 ## N28
 
 From D109.
+
+Cold judge for D116, 2026-12-23. The reason is in D109. Updated through the command: text. Updated through the command: text.
 
 ## N29
 
@@ -738,9 +750,15 @@ From D106. The second case is an agent choice: a DNA that came another way has n
 
 From D107. That a service also knows the lowest number of a program is an agent choice, 2026-12-23: D107 tells a program that is too old apart, and something has to decide it. A request without a number comes from an application that uses the service without the client (UC17), and nothing can be said of its age.
 
+Fifth cold judge for D116, 2026-12-23. K42 and K43 speak of the DNA that is on the machine. Updated through the command: text. Updated through the command: text.
+
 ## K45
 
 From D108 and R22.
+
+The owner, 2026-12-23: "will need to support macOS too. Need to update dna release CI to also build for macOS" (D116). The owner named macOS only. The processors and the oldest version are the agent's, so the state stays assumed: macOS 15 is the oldest that GitHub has a runner for, on both processors. Updated through the command: text. Updated through the command: text; added sdd.decided-by decisions#D116.
+
+Asked on 2026-12-23: "Q4: keep macOS 15 as the oldest version, on both Intel and Apple chips? I suggest yes." The owner, 2026-12-23: "q4: ok". The question was about macOS only. So that part is K48 now, with the state approved. The part on Linux stays assumed, because the owner was not asked about it. What is supported did not change. Updated through the command: text. Updated through the command: text.
 
 ## A9.6
 
@@ -758,8 +776,32 @@ D101: publishing the first release still needs the yes of the owner.
 
 D111, 2026-12-23: the owner says yes to each release, and not only to the first. The text did not change. Updated through the command: added sdd.decided-by decisions#D111.
 
+Sixth cold judge for D116, 2026-12-23. One term, offered (K47). Updated through the command: text. Updated through the command: text.
+
 ## A14.1
 
 From D108, which has each file built and tested by a workflow, and D101.
 
 D111, 2026-12-23: the owner says yes to each release, and not only to the first. The text did not change. Updated through the command: added sdd.decided-by decisions#D111.
+
+## K46
+
+Second cold judge for D116, 2026-12-23. The criteria of install used it without saying what it is.
+
+Fifth cold judge for D116, 2026-12-23. K43 depends on the process that asks. Updated through the command: text. Updated through the command: text.
+
+## N33
+
+Fourth cold judge for D116, 2026-12-23. A reader may expect it, and nothing asks for it.
+
+## N34
+
+Fourth cold judge for D116, 2026-12-23. A reader may expect it, and nothing asks for it.
+
+## K47
+
+Sixth cold judge for D116, 2026-12-23. UC39 turns on it, and it had no definition.
+
+## K48
+
+Asked on 2026-12-23: "Q4: keep macOS 15 as the oldest version, on both Intel and Apple chips? I suggest yes." The owner, 2026-12-23: "q4: ok". The proposal was the agent's, and the owner approved it, so the state is approved. It was a part of K45 before.

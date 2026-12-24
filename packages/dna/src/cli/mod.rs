@@ -3,21 +3,21 @@
 mod browser;
 
 use crate::{
-    agents,
-    service::{serve, usual_place, Client},
+    agents, install,
+    service::{place, serve, usual_place, version, Client, Program},
 };
 use clap::{Args, Parser, Subcommand};
 use serde_json::{json, Map, Value};
 use std::{
     io::{Read, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::ExitCode,
     time::Duration,
 };
 
 /// Remember anything as datums, connect them, and ask what holds.
 #[derive(Parser)]
-#[command(name = "dna", version)]
+#[command(name = "dna", version = version())]
 struct Typed {
     /// The file of the store. Without it, your own store is used.
     #[arg(long, global = true, env = "DNA_STORE")]
@@ -241,7 +241,17 @@ enum What {
     },
     /// Start the service when none runs, and tell a client library how to reach it. The answer holds a secret
     #[command(hide = true)]
-    Door,
+    Door {
+        /// The protocol number of the client. It comes from the environment, which a DNA that does not know it ignores
+        #[arg(long, env = "DNA_CLIENT_SPEAKS", default_value_t = 0)]
+        speaks: u32,
+        /// The lowest number of a service that the client can work with
+        #[arg(long, env = "DNA_CLIENT_OLDEST_SERVICE", default_value_t = 0)]
+        oldest_service: u32,
+    },
+    /// Tell the version and the numbers of this DNA, by which programs know whether they can work with it
+    #[command(hide = true)]
+    Speaks,
     /// Show the newest changes first
     Recent {
         /// Only those before this point, such as the `point` of the last answer
@@ -300,11 +310,45 @@ enum What {
         #[arg(long, short, env = "DNA_INSTANCE")]
         instance: Option<String>,
     },
+    /// See or control the service of the store. It starts by itself when it is needed, so this is seldom necessary
+    Service {
+        #[command(subcommand)]
+        what: Control,
+    },
+    /// Get the newest DNA, when the install command put this one here, and restart each service that is older
+    Update,
+    /// Put this program in place, for the install command. `apps/web/public/install.sh` types this to every DNA that is
+    /// released after it, so it cannot change
+    #[command(hide = true)]
+    InstallThis {
+        /// The version that this program was offered as
+        version: String,
+    },
     /// Run the service of the store. Any other command starts it when needed
     Serve {
         /// Stop after this many minutes without a request
         #[arg(long, default_value_t = 60)]
         idle_minutes: u64,
+    },
+}
+
+#[derive(Subcommand)]
+enum Control {
+    /// Tell whether the service runs, its version, and the version that a restart would bring
+    Status,
+    /// Start the service, when none runs
+    Start,
+    /// Stop the service. The next request to the store starts one again
+    Stop {
+        /// Do not wait for a copy that is being made. It ends unfinished
+        #[arg(long)]
+        now: bool,
+    },
+    /// Stop the service, and start one from the current DNA
+    Restart {
+        /// Do not wait for a copy that is being made. It ends unfinished
+        #[arg(long)]
+        now: bool,
     },
 }
 
@@ -380,11 +424,17 @@ fn content(text: &str) -> Value {
 }
 
 pub fn run() -> ExitCode {
+    // Asked first, because the file of this program can be replaced while it runs.
+    let _ = place();
     let typed = Typed::parse();
     match act(&typed) {
         Ok(()) => ExitCode::SUCCESS,
         Err(refused) => {
-            eprintln!("{refused}");
+            match typed.what {
+                // A person reads it, in the middle of what the install command says.
+                What::InstallThis { .. } => note(refused["message"].as_str().unwrap_or_default()),
+                _ => note(&refused.to_string()),
+            }
             ExitCode::FAILURE
         }
     }
@@ -392,6 +442,23 @@ pub fn run() -> ExitCode {
 
 fn act(typed: &Typed) -> Result<(), Value> {
     let as_json = |failure| serde_json::to_value::<crate::service::Failure>(failure).unwrap_or_default();
+    // These need no store, and no place for one.
+    match &typed.what {
+        What::Speaks => {
+            say(&serde_json::to_string(&Program::this()).unwrap_or_default());
+            return Ok(());
+        }
+        What::InstallThis { version } => {
+            say(&install::install_this(version)?);
+            return Ok(());
+        }
+        What::Update => {
+            let done = install::update(note)?;
+            say(&serde_json::to_string_pretty(&done.told).unwrap_or_default());
+            return done.trouble.map_or(Ok(()), Err);
+        }
+        _ => {}
+    }
     let store = match &typed.store {
         Some(store) => store.clone(),
         None => {
@@ -490,8 +557,16 @@ fn act(typed: &Typed) -> Result<(), Value> {
             "unless": unless.iter().map(|question| from_input(question)).collect::<Result<Vec<_>, _>>()?,
         }),
         What::Open { view, no_browser } => return open(&Client::of(&store)?, view.as_deref(), *no_browser),
-        What::Door => {
-            let door = Client::of(&store)?.door()?;
+        // They were done above.
+        What::Speaks | What::InstallThis { .. } | What::Update => return Ok(()),
+        What::Service { what } => return control(&Client::of(&store)?, &store, what),
+        What::Door { speaks, oldest_service } => {
+            let client = Program {
+                speaks: *speaks,
+                oldest_service: *oldest_service,
+                ..Program::default()
+            };
+            let door = Client::of(&store)?.on_behalf_of(client).door()?;
             say(&serde_json::to_string(&door).unwrap_or_default());
             return Ok(());
         }
@@ -547,10 +622,35 @@ fn act(typed: &Typed) -> Result<(), Value> {
     Ok(())
 }
 
+fn control(client: &Client, store: &Path, what: &Control) -> Result<(), Value> {
+    let waits = || {
+        note(&format!(
+            "The service of the store at {} is making a copy. DNA waits until it ended. --now ends it instead.",
+            store.display()
+        ));
+    };
+    let told = match what {
+        Control::Status => client.state(),
+        Control::Start => client.start_service(),
+        Control::Stop { now } => client.stop(*now, waits),
+        Control::Restart { now } => client.restart(*now, waits),
+    }?;
+    if told["erasing"] == true {
+        note("An erasure is not finished. It goes on when a service runs again.");
+    }
+    say(&serde_json::to_string_pretty(&told).unwrap_or_default());
+    Ok(())
+}
+
 /// Prints a line. A reader that stopped, such as `head`, is not a failure.
 fn say(line: &str) -> bool {
     let mut out = std::io::stdout().lock();
     writeln!(out, "{line}").and_then(|()| out.flush()).is_ok()
+}
+
+/// Tells a person something beside the answer. What DNA does goes on when nobody reads it any more, such as after `head`.
+fn note(line: &str) {
+    let _ = writeln!(std::io::stderr(), "{line}");
 }
 
 /// Opens the dashboard, at a view when its address is given. Only the part after `#` names the view.
@@ -570,9 +670,9 @@ fn open(client: &Client, view: Option<&str>, no_browser: bool) -> Result<(), Val
         return Ok(());
     }
     if !no_browser {
-        eprintln!("No browser could be started here.");
+        note("No browser could be started here.");
     }
-    eprintln!("This address opens the dashboard once, within 5 minutes:");
+    note("This address opens the dashboard once, within 5 minutes:");
     say(&address);
     Ok(())
 }

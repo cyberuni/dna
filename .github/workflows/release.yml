@@ -1,0 +1,94 @@
+name: release
+# Offers the version in packages/dna/Cargo.toml for install and update (D101, D108, D111). Start it by hand on main.
+# It publishes only after the tests passed on every supported system and a reviewer of the environment `release` said yes.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release at a time, so none overtakes a newer one.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # To read who has to say yes.
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - run: node packages/dna/release/check.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  build:
+    needs: check
+    strategy:
+      # Tell of every system what fails on it, and not only of the first one.
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+          # The oldest macOS that DNA supports, on both processors (D116).
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+          - runner: macos-15
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: rustup target add ${{ matrix.target }}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes musl-tools
+      # This runner has no Chrome for the dashboard tests. Ubuntu stops the sandbox of a browser that it does not know.
+      - if: matrix.runner == 'ubuntu-24.04-arm'
+        run: |
+          npx --yes playwright@1.66.1 install --with-deps --only-shell chromium
+          echo "CHROME=$(find ~/.cache/ms-playwright -type f -name chrome-headless-shell)" >> "$GITHUB_ENV"
+          sudo sysctl --ignore --write kernel.apparmor_restrict_unprivileged_userns=0
+      - if: runner.os == 'macOS'
+        run: echo "CHROME=/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" >> "$GITHUB_ENV"
+      - run: node packages/dna/release/build.mjs
+      - run: node packages/dna/release/install.mjs
+      # Alpine has no glibc. The second command starts the service and makes a store.
+      - if: runner.os == 'Linux'
+        run: |
+          docker run --rm --volume "$PWD/packages/dna/target/offer:/offer:ro" alpine:3.25 \
+            sh -c 'cp /offer/dna-linux-*64 /dna && /dna --version && /dna set-up chat --by me && /dna about'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dna-${{ matrix.target }}
+          path: packages/dna/target/offer
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    # Waits here for the yes.
+    environment: release
+    permissions:
+      # To make the tag and the release.
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: offer
+          merge-multiple: true
+      - run: node packages/dna/release/offer.mjs offer
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -11,7 +11,7 @@ const program = process.env.DNA ?? join(root, 'target/debug/dna')
 
 export function store() {
 	const folder = mkdtempSync(join(tmpdir(), 'dna-browse-'))
-	const env = { ...process.env, DNA_STORE: join(folder, 'a.dna') }
+	const env = { ...process.env, DNA_STORE: join(folder, 'a.dna'), HOME: folder }
 	const run = (...args) => execFileSync(program, args, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
 	const ask = (request) => JSON.parse(run('do', JSON.stringify(request)))
 	const door = () => JSON.parse(readFileSync(`${env.DNA_STORE}.door`, 'utf8'))

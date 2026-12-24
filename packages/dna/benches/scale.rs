@@ -755,6 +755,7 @@ fn burst(folder: &Path, seconds: usize) {
     let agent = || {
         let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
         command
+            .env("HOME", folder)
             .arg("--store")
             .arg(file(folder))
             .args(["mcp", "--by", &text(me)]);

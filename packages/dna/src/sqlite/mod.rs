@@ -15,7 +15,9 @@ use crate::{
     forget::{plan_drop, plan_erasure, DropRefusal, Dropped, EraseRefusal, Erased, Erasure, Request},
     store::Store,
 };
-use rusqlite::{ffi::ErrorCode, params, params_from_iter, Connection, OpenFlags, OptionalExtension, Row};
+use rusqlite::{
+    config::DbConfig, ffi::ErrorCode, params, params_from_iter, Connection, OpenFlags, OptionalExtension, Row,
+};
 use std::{
     fs::File,
     io::Read,
@@ -24,7 +26,7 @@ use std::{
 };
 
 /// The form of the file. A store written in a later form is refused and left alone (R10).
-const FORM: i64 = 3;
+pub const FORM: i64 = 3;
 
 /// From the first form, whose stores have one mark and know no copies.
 const FROM_FIRST: &str = "
@@ -79,6 +81,41 @@ pub enum OpenRefusal {
 pub struct Sqlite {
     file: Connection,
     path: PathBuf,
+    /// It had an earlier form until it was opened.
+    pub is_raised: bool,
+}
+
+/// Opens a file that may be written. What SQLite flushes then is on the disk itself, and not only in the memory of the
+/// drive. Only macOS tells the two apart, and [SQLite has to be told](https://www.sqlite.org/pragma.html#pragma_fullfsync).
+fn to_write(path: &Path) -> Result<Connection, rusqlite::Error> {
+    let file = Connection::open(path)?;
+    file.pragma_update(None, "fullfsync", "on")?;
+    Ok(file)
+}
+
+/// Closing the last connection empties the log into the file and removes it. Nothing may do that to a store that is refused,
+/// because the two may not belong together.
+fn keep_log(file: &Connection, is_kept: bool) -> Result<(), rusqlite::Error> {
+    file.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, is_kept)?;
+    Ok(())
+}
+
+/// The form of the store at a place. `None` when there is none. It changes nothing in the store.
+pub fn form_of(path: &Path) -> Result<Option<i64>, OpenRefusal> {
+    if !path
+        .try_exists()
+        .map_err(|error| OpenRefusal::Trouble(error.to_string()))?
+    {
+        return Ok(None);
+    }
+    let form = || {
+        let file = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        file.pragma_query_value(None, "user_version", |row| row.get(0))
+    };
+    match form().map_err(OpenRefusal::from) {
+        Err(OpenRefusal::NotAStore) => Ok(None),
+        form => form.map(Some),
+    }
 }
 
 impl From<rusqlite::Error> for Refusal {
@@ -96,7 +133,13 @@ impl From<rusqlite::Error> for OpenRefusal {
         if error.sqlite_error_code() == Some(ErrorCode::NotADatabase) {
             return OpenRefusal::NotAStore;
         }
-        match Refusal::from(error) {
+        Refusal::from(error).into()
+    }
+}
+
+impl From<Refusal> for OpenRefusal {
+    fn from(refusal: Refusal) -> Self {
+        match refusal {
             Refusal::Damaged(why) => OpenRefusal::Damaged(why),
             other => OpenRefusal::Trouble(format!("{other:?}")),
         }
@@ -118,11 +161,7 @@ impl Sqlite {
             };
             if is_new_copy {
                 // SQLite would take the log of an earlier store for the log of this one.
-                let left: Vec<_> = ["-wal", "-journal"]
-                    .iter()
-                    .map(|ending| beside(path, ending))
-                    .filter(|file| std::fs::metadata(file).is_ok_and(|file| file.len() > 0))
-                    .collect();
+                let left = logs(path);
                 if !left.is_empty() {
                     return Err(OpenRefusal::Leftovers(left));
                 }
@@ -133,7 +172,8 @@ impl Sqlite {
             let form = match form(&file) {
                 // A process that stopped while it made the store left a change half done. SQLite must undo it first.
                 Err(error) if error.sqlite_error_code() == Some(ErrorCode::ReadOnly) => {
-                    file = Connection::open(path)?;
+                    file = to_write(path)?;
+                    keep_log(&file, true)?;
                     form(&file)?
                 }
                 form => form?,
@@ -156,7 +196,8 @@ impl Sqlite {
                 }
             }
         }
-        let file = Connection::open(path)?;
+        let file = to_write(path)?;
+        keep_log(&file, true)?;
         file.busy_timeout(Duration::from_secs(5))?;
         file.set_prepared_statement_cache_capacity(64);
         // A capture is confirmed only when it is safe on disk (D31).
@@ -194,17 +235,18 @@ impl Sqlite {
         let store = Sqlite {
             file,
             path: path.to_owned(),
+            is_raised: form > 0 && form < FORM,
         };
         if form < FORM {
             if form > 0 {
-                store.forget_other_sets().map_err(|refusal| match refusal {
-                    Refusal::Damaged(why) => OpenRefusal::Damaged(why),
-                    refusal => OpenRefusal::Trouble(format!("{refusal:?}")),
-                })?;
+                store.forget_other_sets()?;
             }
             store.file.pragma_update(None, "user_version", FORM)?;
         }
         store.file.execute_batch("commit")?;
+        // Nothing can be done with a store whose marks cannot be read, so it is refused here.
+        store.marks()?;
+        keep_log(&store.file, false)?;
         Ok(store)
     }
 
@@ -532,6 +574,32 @@ fn number(row: &Row<'_>, at: usize) -> rusqlite::Result<Id> {
 ///
 /// Returns whether it is a copy that was never opened.
 fn whole(path: &Path) -> Result<bool, OpenRefusal> {
+    let file = without_log(path)?;
+    file.query_row("select count(*) from sqlite_schema", [], |_| Ok(()))?;
+    // Other files have no such table. Whether they are stores is found out later.
+    let unopened = file.query_row("select exists (select 1 from mark where mark = '')", [], |row| {
+        row.get(0)
+    });
+    Ok(unopened.unwrap_or(false))
+}
+
+/// The mark that the file of a store holds itself, without its log. `None` when it is still in the log, so the store is
+/// no copy. Nothing may have the store open here, for the same reason as in `whole`.
+pub fn mark_in(path: &Path) -> Option<String> {
+    let file = without_log(path).ok()?;
+    let last = "select mark from mark order by rowid desc limit 1";
+    file.query_row(last, [], |row| row.get(0)).ok()
+}
+
+/// The logs beside a store that hold something.
+pub fn logs(path: &Path) -> Vec<PathBuf> {
+    let all = ["-wal", "-journal"].map(|ending| beside(path, ending));
+    let holds = |file: &PathBuf| std::fs::metadata(file).is_ok_and(|file| file.len() > 0);
+    all.into_iter().filter(holds).collect()
+}
+
+/// Opens the file alone, whatever is beside it.
+fn without_log(path: &Path) -> rusqlite::Result<Connection> {
     let mut name = String::from("file:");
     for byte in path.as_os_str().as_encoded_bytes() {
         match byte {
@@ -540,13 +608,7 @@ fn whole(path: &Path) -> Result<bool, OpenRefusal> {
         }
     }
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI;
-    let file = Connection::open_with_flags(name + "?immutable=1", flags)?;
-    file.query_row("select count(*) from sqlite_schema", [], |_| Ok(()))?;
-    // Other files have no such table. Whether they are stores is found out later.
-    let unopened = file.query_row("select exists (select 1 from mark where mark = '')", [], |row| {
-        row.get(0)
-    });
-    Ok(unopened.unwrap_or(false))
+    Connection::open_with_flags(name + "?immutable=1", flags)
 }
 
 fn beside(path: &Path, ending: &str) -> PathBuf {
@@ -894,14 +956,12 @@ impl Store for Sqlite {
         if !self.file.query_row(pending, [], |row| row.get::<_, bool>(0))? {
             return Ok(false);
         }
-        // The log still holds the content until it is emptied, which another reader of the file can hold up.
-        let busy: i64 = self
-            .file
-            .query_row("pragma wal_checkpoint(truncate)", [], |row| row.get(0))?;
-        if busy == 0 {
+        // The log still holds the content until it is emptied.
+        let is_empty = self.fold()?;
+        if is_empty {
             self.file.execute("delete from erasing", [])?;
         }
-        Ok(busy != 0)
+        Ok(!is_empty)
     }
 
     fn check(&self) -> Result<Checked, Refusal> {
@@ -917,5 +977,19 @@ impl Store for Sqlite {
         })?;
         let _ = self.finish_erasing();
         Ok(dropped)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Nothing here takes the power away. This sees only that SQLite was told, on any system.
+    #[test]
+    fn what_is_confirmed_is_flushed_to_the_disk_itself() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Sqlite::open(&folder.path().join("a.dna")).unwrap();
+        let told = |name| store.file.pragma_query_value(None, name, |row| row.get::<_, i64>(0));
+        assert_eq!((told("fullfsync"), told("synchronous")), (Ok(1), Ok(2)), "R112");
     }
 }

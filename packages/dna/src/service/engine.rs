@@ -1,26 +1,26 @@
 //! One thread writes and a few read. Captures that wait together are kept together, with one flush.
 
-use super::{location, now};
+use super::{location, now, Door};
 use crate::{
     api::{self, Failure, Request},
     ask::Network,
     copy::CopyRefusal,
     datum::{Id, Recording},
-    sqlite::{read_ahead, Begun, OpenRefusal, Settled, Sqlite},
+    sqlite::{logs, mark_in, read_ahead, Begun, OpenRefusal, Settled, Sqlite},
     store::Store,
 };
 use serde_json::Value;
 use std::{
     collections::HashSet,
     panic::{catch_unwind, AssertUnwindSafe},
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, AtomicUsize, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, Sender},
         Arc, Mutex, PoisonError,
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tokio::sync::{oneshot, watch};
 
@@ -34,6 +34,7 @@ struct Asked {
 /// A copy that was written, or could not be.
 struct Written {
     token: String,
+    place: PathBuf,
     record: Id,
     recording: Recording,
     made: Result<(), CopyRefusal>,
@@ -45,16 +46,19 @@ enum Job {
     Written(Written),
     /// Clears up after copies that were cut short, and tells when that was tried.
     ClearUp(oneshot::Sender<()>),
-    /// Leaves nothing in the log.
-    Fold(oneshot::Sender<()>),
+    /// The last one. Tells whether nothing is left in the log.
+    End(oneshot::Sender<bool>),
 }
 
 /// What is known of the copies that are being made.
 #[derive(Clone, Default)]
 pub struct Copying {
+    /// How many there are. Whoever asks for one counts it, so that none is missed before it is begun.
     pub now: Arc<AtomicUsize>,
     /// Those that are being made must end.
     pub end: Arc<AtomicBool>,
+    /// The places of those that ended for that reason, unfinished.
+    pub ended: Arc<Mutex<Vec<PathBuf>>>,
     /// Something of an earlier one may be left.
     left: Arc<AtomicBool>,
 }
@@ -74,11 +78,16 @@ pub struct Engine {
     /// An erasure is not finished yet.
     pub erasing: Arc<AtomicBool>,
     pub copying: Copying,
+    place: Arc<Path>,
+    /// The store had an earlier form until now.
+    pub is_raised: bool,
+    /// What tells this store from its copies.
+    pub mark: String,
 }
 
 /// Says why the store at this place was not opened.
-fn not_opened(store: &Path, refusal: OpenRefusal) -> Failure {
-    let store = store.display();
+fn not_opened(place: &Path, refusal: OpenRefusal) -> Failure {
+    let store = place.display();
     match refusal {
         OpenRefusal::Newer => Failure::new(
             "newer-store",
@@ -86,16 +95,82 @@ fn not_opened(store: &Path, refusal: OpenRefusal) -> Failure {
         ),
         OpenRefusal::NotAStore => Failure::new("not-a-store", format!("the file at {store} is not a store of DNA")),
         OpenRefusal::Leftovers(files) => {
-            let files: Vec<_> = files.iter().map(|file| file.display().to_string()).collect();
-            let files = files.join(" and ");
+            let files = named(&files);
             Failure::new(
                 "leftovers",
-                format!("{store} is a copy, and an earlier store left {files} beside it. Move that away first"),
+                format!(
+                    "an earlier store left {files} beside the copy that is at {store} now. Move that away first, and keep it \
+                     with that store, because it can hold captures that are nowhere else"
+                ),
             )
         }
-        OpenRefusal::Damaged(why) => Failure::new("damaged", format!("the store at {store} is damaged: {why}")),
+        OpenRefusal::Damaged(why) => with_a_way_on(
+            place,
+            Failure::new("damaged", format!("the store at {store} is damaged: {why}")),
+        ),
         OpenRefusal::Trouble(why) => Failure::new("trouble", format!("the store at {store} cannot be opened: {why}")),
     }
+}
+
+fn named(files: &[PathBuf]) -> String {
+    let files: Vec<_> = files.iter().map(|file| file.display().to_string()).collect();
+    files.join(" and ")
+}
+
+/// A backup that was written into the file of a store is mixed with the log beside it, and nothing tells that apart from
+/// other damage. A service that stops empties its log, so the log has to be copied before.
+fn with_a_way_on(store: &Path, mut failure: Failure) -> Failure {
+    let logs = logs(store);
+    if failure.cause == "damaged" && !logs.is_empty() {
+        failure.message += &format!(
+            ". If a backup was just written over this store: first copy {} to another place and keep it, because it can hold \
+             captures that are nowhere else. Then stop the service, move away what is left of the log, and copy the backup \
+             again",
+            named(&logs)
+        );
+    }
+    failure
+}
+
+/// Refuses a store beside which a log is left that may be that of an earlier one, and not its own. SQLite would mix the two.
+/// A service that was killed, or could not empty its log, leaves its door, which tells whose log it was.
+pub fn has_its_own_log(store: &Path) -> Result<(), Failure> {
+    let mut left = logs(store);
+    if !left.is_empty() && store.try_exists().is_ok_and(|is_there| !is_there) {
+        let (left, store) = (named(&left), store.display());
+        let message = format!(
+            "no store is at {store}, but its log is: {left}. The log can hold captures that are nowhere else, so do not \
+             delete it. Put the store back beside it, or move the log away and keep it"
+        );
+        return Err(Failure::new("leftovers", message));
+    }
+    let Some(door) = Door::find(store) else {
+        return Ok(());
+    };
+    let (mark, still) = (mark_in(store), door.still_there(store));
+    // The file of a new store has no mark yet, and a door from before the marks tells none.
+    let has_other_mark = !door.mark.is_empty() && mark.as_ref().is_some_and(|mark| *mark != door.mark);
+    if !has_other_mark && still.as_ref().is_none_or(|still| still.store) {
+        return Ok(());
+    }
+    // Another log than the one of that service came here with the store.
+    if still.is_some_and(|still| !still.log) {
+        left.retain(|log| !log.to_string_lossy().ends_with("-wal"));
+    }
+    // Every log beside a copy that was never opened is refused later.
+    if !left.is_empty() && mark.as_deref() != Some("") {
+        let (left, store) = (named(&left), store.display());
+        let message = format!(
+            "{left} may belong to an earlier store that was at {store}, and would then be mixed into the one that is there \
+             now. It can hold captures that are nowhere else, so do not delete it. If it is from the earlier store, move \
+             it away and keep it with that store. If it came here together with the store that is there now, leave it, \
+             and remove {store}.door"
+        );
+        return Err(Failure::new("leftovers", message));
+    }
+    // What is written from here on belongs to this store.
+    Door::take_down(store);
+    Ok(())
 }
 
 impl Engine {
@@ -105,6 +180,12 @@ impl Engine {
         let (count, written) = watch::channel(0);
         let open = || Sqlite::open(store).map_err(|refusal| not_opened(store, refusal));
         let mut writer = open()?;
+        // Before anything is written. An erasure that another program holds up keeps the file locked for seconds, and a
+        // reader that opens it meanwhile would give up.
+        let readers = (0..READERS).map(|_| open()).collect::<Result<Vec<_>, _>>()?;
+        let is_raised = writer.is_raised;
+        let marks = writer.marks().map_err(|refusal| not_opened(store, refusal.into()))?;
+        let mark = marks.last().map(|(_, mark)| mark.clone()).unwrap_or_default();
         let erasing = Arc::new(AtomicBool::new(true));
         let pending = erasing.clone();
         let copying = Copying::default();
@@ -119,8 +200,8 @@ impl Engine {
         let place = store.to_owned();
         thread::spawn(move || read_ahead(&place));
         let to_read = Arc::new(Mutex::new(to_read));
-        for _ in 0..READERS {
-            let (reader, to_read) = (open()?, to_read.clone());
+        for reader in readers {
+            let to_read = to_read.clone();
             thread::spawn(move || read(&reader, &to_read));
         }
         Ok(Engine {
@@ -129,17 +210,29 @@ impl Engine {
             written,
             erasing,
             copying,
+            place: store.into(),
+            is_raised,
+            mark,
         })
     }
 
-    /// Puts what the log holds into the file that is open, before another one takes its place.
-    pub async fn fold(&self) {
+    /// Empties the log into the file that is open, whatever is at its place now, and writes nothing after that. A log that
+    /// is left would be taken for that of a copy which is put there. Tells whether it is empty.
+    pub async fn end(&self) -> bool {
         let (done, told) = oneshot::channel();
-        if self.writes.send(Job::Fold(done)).is_ok() {
-            let _ = told.await;
-        }
+        self.writes.send(Job::End(done)).is_ok() && told.await.unwrap_or(false)
     }
 
+    /// Whether an erasure is still pending after everything that was asked before.
+    pub async fn is_erasing(&self) -> bool {
+        let (done, tried) = oneshot::channel();
+        if self.writes.send(Job::ClearUp(done)).is_ok() {
+            let _ = tried.await;
+        }
+        self.erasing.load(Ordering::SeqCst)
+    }
+
+    /// Asks for one thing. A copy is counted in `copying` before.
     pub async fn ask(&self, request: Request) -> Answer {
         let (answer, told) = oneshot::channel();
         let to = if request.changes_the_store() {
@@ -154,7 +247,8 @@ impl Engine {
             let _ = tried.await;
         }
         to.send(Job::Asked(Asked { request, answer })).map_err(|_| gone())?;
-        told.await.map_err(|_| gone())?
+        let told = told.await.map_err(|_| gone())?;
+        told.map_err(|failure| with_a_way_on(&self.place, failure))
     }
 }
 
@@ -214,17 +308,22 @@ impl Work {
         self.copying.left.store(true, Ordering::SeqCst);
         let begun = match begun {
             Ok(begun) => begun,
-            Err(failure) => return drop(answer.send(Err(failure))),
+            Err(failure) => {
+                let _ = answer.send(Err(failure));
+                self.copying.now.fetch_sub(1, Ordering::SeqCst);
+                return;
+            }
         };
         self.being_made.insert(begun.token.clone());
-        self.copying.now.fetch_add(1, Ordering::SeqCst);
         let (back, end) = (self.back.clone(), self.copying.end.clone());
         thread::spawn(move || {
-            let (token, record, recording) = (begun.token.clone(), begun.record, begun.recording.clone());
+            let (token, place) = (begun.token.clone(), begun.place.clone());
+            let (record, recording) = (begun.record, begun.recording.clone());
             let write = AssertUnwindSafe(|| begun.write(|| !end.load(Ordering::SeqCst)));
             let made = catch_unwind(write).unwrap_or_else(|_| Err(CopyRefusal::NotFinished("DNA failed".into())));
             let _ = back.send(Job::Written(Written {
                 token,
+                place,
                 record,
                 recording,
                 made,
@@ -239,6 +338,11 @@ impl Work {
         if !matches!(settled, Ok(Settled::Finished | Settled::Withdrawn)) {
             self.copying.left.store(true, Ordering::SeqCst);
         }
+        let is_ended = written.made.is_err() && self.copying.end.load(Ordering::SeqCst);
+        if is_ended && !matches!(settled, Ok(Settled::Finished)) {
+            let mut ended = self.copying.ended.lock().unwrap_or_else(PoisonError::into_inner);
+            ended.push(written.place);
+        }
         let told = match written.made {
             Ok(()) => api::copied(store, written.record, &written.recording),
             Err(refusal) => Err(refusal.into()),
@@ -250,6 +354,7 @@ impl Work {
 
 fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, erasing: &AtomicBool, work: &mut Work) {
     let mut pending = store.finish_erasing().unwrap_or(true);
+    let mut tried = Instant::now();
     loop {
         erasing.store(pending, Ordering::SeqCst);
         let first = match jobs.recv_timeout(TRY_AGAIN) {
@@ -258,12 +363,14 @@ fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, e
             Err(RecvTimeoutError::Timeout) => {
                 if pending {
                     pending = store.finish_erasing().unwrap_or(true);
+                    tried = Instant::now();
                 }
                 continue;
             }
         };
         let mut waiting = vec![first];
         waiting.extend(jobs.try_iter().take(TOGETHER - 1));
+        let is_only_asked_to_clear_up = waiting.iter().all(|job| matches!(job, Job::ClearUp(_)));
         let mut captures = vec![];
         let before = last(store);
         work.clear_up(store);
@@ -274,9 +381,11 @@ fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, e
                     capture(store, std::mem::take(&mut captures));
                     match other {
                         Job::Written(written) => work.finish(store, written),
-                        Job::Fold(done) => {
-                            let _ = store.fold();
-                            let _ = done.send(());
+                        Job::End(done) => {
+                            // While an erasure is pending, this was tried for 5 seconds a moment ago.
+                            let is_empty = if pending { store.fold_at_once() } else { store.fold() };
+                            let _ = done.send(is_empty.unwrap_or(false));
+                            return;
                         }
                         // It was tried above.
                         Job::ClearUp(done) => drop(done.send(())),
@@ -306,8 +415,10 @@ fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, e
         if last(store) != before {
             count.send_modify(|count| *count += 1);
         }
-        if pending {
+        // Each try can take 5 seconds or more, and a service that is told to stop would wait for one more.
+        if pending && !(is_only_asked_to_clear_up && tried.elapsed() < TRY_AGAIN) {
             pending = store.finish_erasing().unwrap_or(true);
+            tried = Instant::now();
         }
     }
 }

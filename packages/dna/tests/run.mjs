@@ -38,7 +38,14 @@ const groups = [
 	{ name: 'client, examples and dashboard', program: 'pnpm', given: ['test:node'] },
 ]
 // The slowest known ones begin first.
-const slow = ['test stores', 'test service', 'client, examples and dashboard', 'test copy', 'test crash']
+const slow = [
+	'test stores',
+	'test install',
+	'test service',
+	'client, examples and dashboard',
+	'test copy',
+	'test crash',
+]
 const rank = ({ name }) => (slow.includes(name) ? slow.indexOf(name) : slow.length)
 const waiting = groups.toSorted((one, other) => rank(one) - rank(other))
 

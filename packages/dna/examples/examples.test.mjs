@@ -11,8 +11,10 @@ import { dna } from '@cyberuni/dna'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const program = process.env.DNA_PROGRAM ?? join(here, '../target/debug/dna')
-const env = { ...process.env, DNA_PROGRAM: program }
 const folder = mkdtempSync(join(tmpdir(), 'dna-examples-'))
+// Nothing of the person who runs the tests is found or changed.
+process.env.HOME = folder
+const env = { ...process.env, DNA_PROGRAM: program }
 const run = (name, ...args) => execFileSync(process.execPath, [join(here, name), ...args], { env, encoding: 'utf8' })
 after(() => {
 	for (const door of readdirSync(folder).filter((one) => one.endsWith('.door'))) {

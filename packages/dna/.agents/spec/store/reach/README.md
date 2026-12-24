@@ -50,6 +50,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail sdd.decided-by: decisions#D107 -->
   - **UC17.11** (assumed) The program asks for something that DNA has and this service does not have yet: refused (E536).
     <!-- ail sdd.decided-by: decisions#D107 -->
+  - **UC17.12** (assumed) The file of the store is gone while its service runs: refused, and the service goes on (E551).
+    <!-- ail -->
 
 ### **UC18** (assumed) — Keep others out of a store (A9.4)
 <!-- ail sdd.decided-by: decisions#D32; sdd.serves: store#A9.4 -->
@@ -154,6 +156,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail sdd.decided-by: decisions#D107 -->
   - **UC36.6** (assumed) The service is making a copy: DNA waits for it, or ends it when the person asks to go on without waiting (E547, E548).
     <!-- ail sdd.decided-by: decisions#D110 -->
+  - **UC36.7** (assumed) The file of the store is gone while its service runs: a restart is refused, and the service goes on (E550).
+    <!-- ail -->
 
 ## Decision graph
 
@@ -173,6 +177,7 @@ flowchart TD
   P -->|E534: the service and the current program are both too old for the program| p10[Refused, told that DNA is too old, and the service goes on]
   P -->|E535: the program is too old for the service| p11[Refused, told that the program is too old, and the service goes on]
   P -->|E536: neither is too old, and the service does not have what the program asks for| p12[Refused, naming what is missing, and the service goes on]
+  P -->|E551: a service runs, the file of its store is gone, and nothing else refuses the request| p13[Refused, told that the file is gone, and the service goes on]
   V([A service that runs])
   V -->|E508: nobody uses it| v1[It stops]
   V -->|E509: an erasure is pending| v2[It goes on]
@@ -217,6 +222,7 @@ flowchart TD
   S -->|E543: starts or restarts it, and the current program cannot serve the store| s7[Refused, saying why, and one that runs goes on]
   S -->|E544: the service that is to end does not end in time| s8[Told so]
   S -->|E545: the new service does not start| s9[Told so, with the cause where it is known]
+  S -->|E550: restarts it, one runs, and the file of its store is gone, whatever else holds| s13[Refused, told that the file is gone, and the service goes on]
 ```
 
 ## Criteria
@@ -229,13 +235,13 @@ flowchart TD
   <!-- ail sdd.from: UC17, store#K12; sdd.decided-by: decisions#D32 -->
 - **R502** (assumed) A service goes on answering after the process that started it has ended (E501).
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D32 -->
-- **R503** (assumed) A service stops once 60 minutes have passed in which it got no request and nobody waited for a change (E508).
+- **R503** (assumed) A service stops once 60 minutes have passed in which it got no request and nobody waited for a change, except as R504 and R570 say (E508).
   <!-- ail sdd.from: UC17 -->
 - **R504** (assumed) A service does not stop for lack of use while an erasure is pending (E509).
   <!-- ail sdd.from: UC17 -->
 - **R505** (assumed) A request sent while the service is stopping, whether for lack of use, because the current program takes its place, or because a person or an update stops or restarts it, is answered as any other request is, and is not reported as not known (E503).
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#{D105, D107} -->
-- **R506** (assumed) A request, other than one that controls the service (UC36), whose program the service is too old for (K44), while the current program (K43) is not too old for it, is answered by a service of the current program, which takes the place of the older one (E504).
+- **R506** (assumed) A request, other than one that controls the service (UC36), whose program the service is too old for (K44), while the current program (K43) is not too old for it, and the file of the store is not gone (R572), is answered by a service of the current program, which takes the place of the older one (E504).
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#{D107, D111} -->
 - **R507** (assumed) A request, other than one that controls the service (UC36), sent with an older DNA than the one that runs the service does not stop or replace that service (E501, E535).
   <!-- ail sdd.from: UC17 -->
@@ -273,6 +279,8 @@ flowchart TD
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D106 -->
 - **R570** (assumed) A service does not stop for lack of use while it is making a copy (E549).
   <!-- ail sdd.from: UC17, R553 -->
+- **R572** (assumed) When the service of a store runs and the file of that store is gone, a request to that store, other than one that controls the service (UC36), is refused. The refusal tells that the file is gone, unless the request is refused for another cause that these specs name. No store is made in its place, and the service goes on, also when it is too old for the program (E551).
+  <!-- ail sdd.from: UC17 -->
 
 ### UC18
 
@@ -377,8 +385,10 @@ flowchart TD
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#{D107, D110} -->
 - **R568** (assumed) When the service of a store runs and does not answer within 20 seconds, a person who asks for its state is told so (E546).
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D107 -->
-- **R569** (assumed) When a person stops or restarts a service that is making a copy, and did not ask to go on without waiting, the person is told for which store DNA waits. The service goes on answering, and ends once it makes no copy, also none that was begun meanwhile. When the person ends the command meanwhile, the service is neither stopped nor restarted (E547).
+- **R569** (assumed) When a person stops or restarts a service that is making a copy, did not ask to go on without waiting, and is not refused (R571), the person is told for which store DNA waits. The service goes on answering, and ends once it makes no copy, also none that was begun meanwhile. When the person ends the command meanwhile, the service is neither stopped nor restarted (E547).
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D110 -->
+- **R571** (assumed) When the service of a store runs and the file of that store is gone, a restart is refused, telling that the file is gone, and the service goes on. This also holds when the service is making a copy, and when the person asks to go on without waiting (E550).
+  <!-- ail sdd.from: UC36 -->
 
 ## Open questions
 

@@ -94,9 +94,9 @@ The goals:
   <!-- ail sdd.decided-by: decisions#D102 -->
 - **N26** (assumed) Installing DNA through a package manager, such as Homebrew. A DNA that came through one is not changed by an update (install#R858).
   <!-- ail sdd.decided-by: decisions#D101 -->
-- **N27** (assumed) Installing DNA by the install command on macOS or Windows, until DNA was tried there.
-  <!-- ail sdd.decided-by: decisions#D108 -->
-- **N28** (assumed) A command to go back to an older version of DNA. It could lock a person out of a store that was given a newer form.
+- **N27** (assumed) Installing DNA by the install command on Windows, until DNA was tried there.
+  <!-- ail sdd.decided-by: decisions#{D108, D116} -->
+- **N28** (assumed) A command to go back to an older version of DNA.
   <!-- ail sdd.decided-by: decisions#D109 -->
 - **N29** (assumed) Finding out that someone else took over a release, such as by a signature. The check of a download finds one that is broken.
   <!-- ail sdd.decided-by: decisions#D108 -->
@@ -106,6 +106,10 @@ The goals:
   <!-- ail -->
 - **N32** (assumed) Installing or updating DNA, and controlling a service, through the endpoint for agents or the dashboard.
   <!-- ail -->
+- **N33** (assumed) Installing a version of DNA that the person chooses, or a preview. The install command and an update take the newest one.
+  <!-- ail sdd.decided-by: decisions#D114 -->
+- **N34** (assumed) Choosing the place for DNA (K46), or installing DNA once for every user of a machine.
+  <!-- ail sdd.decided-by: decisions#D106 -->
 
 ## Key terms
 
@@ -183,7 +187,7 @@ The goals:
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D89 -->
 - **K38** (assumed) Kept answer: a datum that names, in the role `derived from`, what it was worked out from, such as a summary, an index entry, or a conclusion. A replacement that names nothing in that role is one when what it replaced is.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D93, D95} -->
-- **K39** (assumed) Source: a datum that a kept answer names in the role `derived from`. A source that connects a thing in the role `of`, and is neither an alias nor a merge, is a reading. It stands for what holds for that thing, or, when it names one in the role `part`, for one field of it or for what connects it in one role.
+- **K39** (assumed) Source of a kept answer: a datum that a kept answer names in the role `derived from`. A source that connects a thing in the role `of`, and is neither an alias nor a merge, is a reading. It stands for what holds for that thing, or, when it names one in the role `part`, for one field of it or for what connects it in one role.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D94 -->
 - **K40** (assumed) Moment read: the moment as of which a source was read. A reading, or else the kept answer, names it in the role `seen at`, as a point (K14) or a date. When neither does, it is the capture of the kept answer. The capture that holds the kept answer, and those of the answers it replaced (K38), always count as read, so an answer is no news about the field or the set that it is kept in.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D95 -->
@@ -193,10 +197,16 @@ The goals:
   <!-- ail sdd.decided-by: decisions#D106 -->
 - **K43** (assumed) Current program: the DNA from which a service is started. For a process of the installed program (K42), it is the version that is the current one of that install at that moment, whatever version the process itself runs. For any other process, it is the file that is at that moment at the place from which the process was started.
   <!-- ail sdd.decided-by: decisions#D106 -->
-- **K44** (assumed) Protocol number: a number for what a program and a service say to each other. It is not the version of DNA, and rises only when what they say changes. A program is the command line, the endpoint for agents, or the client for TypeScript. A program and a service each have such a number, and each know the lowest number of the other that they can work with. One whose number is below that is too old for the other. A service that tells no number is too old for every program, and a program that tells none is never too old for a service.
+- **K44** (assumed) Protocol number: a number for what a program and a service say to each other. It is not the version of DNA, and rises only when what they say changes. The program here is what sends a request: the command line, the endpoint for agents, or the client for TypeScript. A program and a service each have such a number, and each know the lowest number of the other that they can work with. One whose number is below that is too old for the other. A service that tells no number is too old for every program, and a program that tells none is never too old for a service.
   <!-- ail sdd.decided-by: decisions#D107 -->
-- **K45** (assumed) Supported system: Linux on an x64 or an arm64 processor, on its own or under WSL2.
-  <!-- ail sdd.decided-by: decisions#D108 -->
+- **K45** (assumed) Supported system: Linux on an x64 or an arm64 processor, on its own or under WSL2; or a supported macOS (K48).
+  <!-- ail sdd.decided-by: decisions#{D108, D116} -->
+- **K46** (assumed) Place for DNA: the one place in the home folder of a person where the install command puts the name `dna`, which leads to the current version of the installed program (K42).
+  <!-- ail sdd.decided-by: decisions#D106 -->
+- **K47** (assumed) Offered: a version is offered once the install command and an update can get it. The release of a version is the work that leads to that.
+  <!-- ail sdd.decided-by: decisions#{D108, D111} -->
+- **K48** (approved) Supported macOS: macOS 15 or later, on an Apple (arm64) or an Intel (x64) processor.
+  <!-- ail sdd.from: Council 2026-12-23; sdd.decided-by: decisions#D116 -->
 
 ## Actors and goals
 
@@ -254,7 +264,7 @@ The goals:
   <!-- ail sdd.from: dna-spec -->
 - **A13** (tentative) An application that builds a knowledge network from very small facts.
   <!-- ail sdd.decided-by: Council 2026-12-22 -->
-- **A14** (induced) The owner of DNA, who decides when a version of it is published.
+- **A14** (induced) The owner of DNA, who decides when a version of it is offered.
   <!-- ail sdd.decided-by: decisions#{D101, D111} -->
 - **A8.1** (directed) Post its own messages into the agents' threads and give directions, and see them kept beside the agents' messages.
   <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
@@ -421,18 +431,18 @@ flowchart TD
   <!-- ail sdd.from: UC2, dna-spec; sdd.decided-by: decisions#D23 -->
 - **R20** (assumed) The author that set up the first instance in a store is the runner of that store, and stays so when others set up more (E6).
   <!-- ail sdd.from: UC2, K20 -->
-- **R25** (assumed) In setting up an instance, the author, a voice, and who else may erase are each a datum that the store holds or a new one by name. A name used more than once in the request is one datum. A text that is empty or that holds a `/` is never a name. An identity that the store does not hold is refused, and so is such a text, naming it (E6, E7).
+- **R25** (assumed) In setting up an instance, the author, a voice, and who else may erase are each a datum that the store holds or a new one by name. A name used more than once in the request is one datum. An empty text is never a name, and neither is a text that has the form of an identity. An identity that the store does not hold is refused, and so is such a text, naming it (E6, E7).
   <!-- ail sdd.from: UC2 -->
 
 ### UC*: every entry point
 
 - **R21** (directed) DNA runs on a machine that has no Node installed.
   <!-- ail sdd.from: UC*; sdd.decided-by: Council 2026-12-22, decisions#D38 -->
-- **R22** (assumed) DNA runs on Linux, on its own and under WSL2: every criterion of these specs holds there.
-  <!-- ail sdd.from: UC* -->
+- **R22** (induced) DNA runs on Linux, on its own and under WSL2, and on macOS: every criterion of these specs holds on each supported system (K45).
+  <!-- ail sdd.from: UC*; sdd.decided-by: decisions#D116 -->
 - **R23** (assumed) Through every entry point, each outcome that a use case names can be told apart from every other one, by cause, and stays so from one release to the next.
   <!-- ail sdd.from: UC* -->
-- **R24** (assumed) The same request gives the same outcome through every entry point, with one exception. Where the way of a program into DNA was set up with a fixed author or a fixed instance, the author is always that one, whatever the request names, and the instance is that one when the request names none.
+- **R24** (assumed) The same request gives the same outcome through every entry point that offers it, with one exception. Where the way of a program into DNA was set up with a fixed author or a fixed instance, the author is always that one, whatever the request names, and the instance is that one when the request names none.
   <!-- ail sdd.from: UC*; sdd.decided-by: decisions#{D9, D52} -->
 
 ## Open questions
@@ -463,13 +473,15 @@ Each question asks the owner to confirm a choice the specs already make.
 - Q27: Are these numbers right: 50 waiting messages and 50 threads in the inbox and a count up to 100 (R669, R670), the last 100 members to tell a thread (K30), 60 minutes until an unused service stops (R503), 64 MiB for a request (R513), 5 seconds for an endpoint to end (R538), 60 seconds for a wait (R546), 20 seconds to say that a service cannot be reached (R549) or did not end or start (reach#{R564, R568}, install#{R864, R865, R866, R872}), 5 minutes for an address that opens the dashboard once (R601), 10 seconds to say that DNA stopped (R606), 100 datums, changes, or messages in a part (R620, R320, R644, R285), 1,000 datums when following connections (R283), 10,000 characters of a text (R619), 20 datums of a capture (R639), 100 datums named as left by an erasure and 10,000 looked at (forget#R432), 1 second for a view (R621), 2 seconds for a change to show (R635, R640), and 50 ms for a part of the changes (R320) and for a part of a set of 1 million members (R275)? It is assumed.
 - Q29: Does the dashboard only read, post and mark (N21), while an agent can ask for everything, a drop included, which DNA then allows only to the runner (R532, R427)? It is assumed.
 - Q30: Is a thread any set that has a message with a text among its last 100 members (K30, R642), and is a direction a message with a type (K31, R652)? cynapse still decides for its own threads. It is assumed.
-- Q40: Is Linux enough for now (R22)? The program is written for macOS and Windows too, and nothing has run there. It is assumed.
+- Q40: Does Windows wait until DNA was tried there (N27)? It is assumed.
 - Q41: Is it enough that DNA promises to notice a store cut to half its length (R9), and no other damage? Damage inside a file that can still be read, and the loss of the newest captures when a part of the store is deleted or not copied, may go unnoticed. It is assumed.
 - Q42: Is it enough that an erasure names the copies that may still hold the content, and leaves erasing there to the person (N16, forget#R430)? It is assumed.
 - Q43: Does a set give only its list, so that a summary of a thread goes stale when a message is added, and not when one is edited unless the summary names that message too (derive#R807)? It is assumed.
 - Q44: Is it right that an answer names what it read and not the question it answers, until questions can be kept (K39)? It is assumed.
 - Q45: Is an answer unknown, and not fresh, when it rests on a fact that had ended before the answer was captured and it does not say when it was read (derive#R820)? It is assumed.
 - Q46: Are these numbers right: 50 ms for a kept answer with 10 sources (derive#R828), and 1,000 kept answers looked at for one part (derive#R834)? It is assumed.
+- Q47: Is it right to promise macOS before any check of DNA ran there (R22, install#R874)? No version is offered for it until the tests passed on macOS (install#R867). It is assumed.
+- Q48: N18 leaves the reporting of what is stale to a later capability. Is that now the spec `derive` for kept answers, with outside stores still to come (G3)? It is assumed.
 
 ## References
 
@@ -484,10 +496,13 @@ Each question asks the owner to confirm a choice the specs already make.
   [brief](../../../../../.research/dna-store-fit/brief.md) the requirements and the expected scale.
 - Research: [mcp-protocol](../../../../../.research/mcp-protocol/conclusion.md) covers what each revision of MCP asks of DNA.
 - Research: [herdr-role-separation](../../../../../.research/herdr-role-separation/conclusion.md) covers how other tools update a program
-  that has a service. What the install rests on: Rust links a program for Linux [without a C library of the
-  system](https://doc.rust-lang.org/reference/linkage.html#static-and-dynamic-c-runtimes), GitHub runs a workflow on
-  [both processors](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), and a release that is a draft is
-  [never the latest](https://docs.github.com/en/rest/releases/releases).
+  that has a service.
+- What the install rests on: Rust on [linking for Linux](https://doc.rust-lang.org/reference/linkage.html#static-and-dynamic-c-runtimes) and
+  [for macOS](https://doc.rust-lang.org/rustc/platform-support/apple-darwin.html), GitHub on its
+  [runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), the
+  [end of macOS 15 there](https://github.com/actions/runner-images/issues/15456), and
+  [releases](https://docs.github.com/en/rest/releases/releases), and a [test of the signature of the
+  linker](https://github.com/nevenincs/vaultspec-core/issues/336) on macOS 26 with an Apple processor (Q47).
 - Research on the idea and prior art: [dna-prior-art](../../../../../.research/dna-prior-art/conclusion.md),
   [dna-as-system](../../../../../.research/dna-as-system/conclusion.md),
   [dna-pure-store](../../../../../.research/dna-pure-store/conclusion.md),

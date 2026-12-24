@@ -1,7 +1,7 @@
 //! Writes a copy of the store while it stays in use. The copy is a private file under another name until it is whole.
 //! Then it gets its own name in one step that replaces nothing.
 
-use super::{beside, Sqlite};
+use super::{beside, to_write, Sqlite};
 use crate::{
     ask::Refusal,
     copy::{plan_copy, plan_withdrawal, CopyRefusal, Request},
@@ -181,7 +181,7 @@ impl Sqlite {
         };
         // Nothing else writes to the store until this returns, so it sees the record and nothing later.
         let hold = || {
-            let from = Connection::open(&self.path)?;
+            let from = to_write(&self.path)?;
             from.execute_batch("begin")?;
             from.query_row("select count(*) from mark", [], |_| Ok(()))?;
             Ok::<_, rusqlite::Error>(from)
@@ -266,9 +266,17 @@ impl Sqlite {
         Ok(is_left)
     }
 
-    /// Moves everything from the log into the file that is open here, also when that file was moved or replaced.
-    pub fn fold(&self) -> Result<(), Refusal> {
-        Ok(self.file.query_row("pragma wal_checkpoint(truncate)", [], |_| Ok(()))?)
+    /// Empties the log into the file that is open here, also when that file was moved or replaced. `false` when another
+    /// reader of the file held it up.
+    pub fn fold(&self) -> Result<bool, Refusal> {
+        let is_busy = "pragma wal_checkpoint(truncate)";
+        Ok(self.file.query_row(is_busy, [], |row| row.get::<_, i64>(0))? == 0)
+    }
+
+    /// The same, without waiting for other programs, here and in all that follows.
+    pub fn fold_at_once(&self) -> Result<bool, Refusal> {
+        self.file.busy_timeout(std::time::Duration::ZERO)?;
+        self.fold()
     }
 }
 
@@ -280,7 +288,7 @@ impl Begun {
         let on_disk = |error: std::io::Error| failed(error.to_string());
         let ended = || failed("DNA was told to stop".into());
         let (written, _) = names(&self.place, &self.token);
-        let mut copy = Connection::open(&written).map_err(in_file)?;
+        let mut copy = to_write(&written).map_err(in_file)?;
         {
             let backup = Backup::new(&self.from, &mut copy).map_err(in_file)?;
             loop {

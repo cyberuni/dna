@@ -18,6 +18,7 @@ One Rust crate at `packages/dna`, giving a library and one program, `dna`. Folde
 | `copy/` | The record of a copy, and which copies may still hold what was erased |
 | `sqlite/`, `memory/` | The two adapters |
 | `api/` | The one set of requests that every way in carries |
+| `install/` | The installed program: where its versions are, `dna update`, and what the install command leaves to the program |
 | `service/`, `cli/`, `agents/`, `browse/` | Ways in: the local service, the command line, the endpoint for agents over MCP, and the dashboard. They translate and hold no rules. |
 
 `store.rs` is the port that both adapters provide. Capability folders depend on `datum/` and on the port for asking. Capturing reads what is there
@@ -70,11 +71,16 @@ One process, the service, owns the file (D32). It gathers waiting captures into 
 After a crash the note is still there. The number of names the file has tells whether step 4 happened. If not, the files are removed and the record
 is withdrawn, before the next request is answered. A drive without hard links is refused.
 
-A copy with a blank store ID was never opened, so a log beside it belongs to some earlier store, and DNA refuses to open it. When a copy was
-opened once and is then put by hand beside the log of another store, DNA cannot tell. SQLite would mix them.
+A copy with a blank store ID was never opened, so a log beside it belongs to some earlier store, and DNA refuses to open it. A copy that was opened has
+a store ID of its own. A service writes the ID of its store into its door, and takes the door down only when its log is empty. The door also tells the store file and the log
+themselves, by the number that the drive gave each and the moment when it was made, because an older backup has the same ID. So when a door was left, the
+log of that service is still there, and another store is, DNA refuses this too. A log that came with its store is another file, and is opened. Where the
+files cannot be told apart, as on Windows or in a folder that was put back from a backup, only the ID counts. DNA cannot tell without a door, such as when
+a person removed it, nor when an older backup was written into the store file itself, as `cp` does. SQLite would then mix the two.
 
-The service compares the file at its place with the one it opened, before each request and after each change. When another one is there, it folds the
-log into the file it has open and leaves, so that the next service opens the new file.
+The service compares the file at its place with the one it opened, before each request and after each change. When another one is there, it leaves, so
+that the next service opens the new file. Every service empties its log into the file it has open as the last thing it does, whatever ends it and
+whatever is at the place by then. So a copy can also be put there after the service ended.
 
 ## Loading many datums
 
@@ -132,7 +138,7 @@ things, one person who recorded everything, and one field used by 1.3 million fa
 - Uses U1 to U4 each have a test that reads as the use does. U5 is covered by the criteria of asking.
 - The same random histories check staleness: whatever a change made stale is found by asking what the change reached, and an earlier point gives the report that was given then.
 - Crash tests stop the process during a capture, and then check that each is held whole or not at all. They do not test a loss of power.
-- **Nothing has run on macOS or Windows yet** (Q40). The program is written for them, and only Linux is tested.
+- **Nothing has run on a Mac with an Intel processor or on Windows yet** (Q40). A release runs every test on macOS before it is offered (D114). A pull request is tested on Linux, and on macOS with an Apple processor.
 - **A deleted `-wal` file is not noticed** (Q41). It holds the newest captures until SQLite folds them into the store.
 
 ## Ways in
@@ -145,6 +151,14 @@ request gives the same outcome everywhere (R24), and each refusal has a fixed na
   the same user can read. A request without the key is refused, so a web page cannot reach the store through the browser.
   Only this process has the files of the store open. Each start makes a new key of 256 random bits. The key travels in a header, never in
   a request line, where logs and other programs could see it.
+- **A program and a service compare numbers, and not versions** (D107). The door tells what the service speaks and the lowest number of a
+  program it works with. Each program compares them with its own, and only a service that is too old for it is replaced. `dna speaks` tells the same of the
+  program itself. The numbers are in `service/program.rs`, and those of the client for TypeScript in `client/index.js`. Raise one only when what the two say to
+  each other changes.
+- **A service is started from the current program** (D106), and not from the file of the process that asks. A person controls it with `dna service`. Each one is listed
+  in `~/.local/share/dna/services` while it runs, so that an update finds them all (D109).
+- **An install and an update share `install/`** (D115). The site serves `apps/web/public/install.sh`, which gets the first program and has it put itself in place.
+  `dna update` gets the next one. Both check it, run it once, and move it into its own folder. Only then does the link lead to it, in one step.
 - **One thread writes.** It takes every capture that is waiting, writes them together, and confirms them after one flush. Other
   threads answer questions from their own connection, each from one unchanging view of the store.
 - **The command line** starts the service if needed, sends one request, and prints the answer.

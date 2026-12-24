@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'apps/web/**'
+      # llms.txt names the version of DNA.
+      - 'packages/dna/Cargo.toml'
       - 'pnpm-lock.yaml'
       - '.github/workflows/deploy-docs.yml'
   workflow_dispatch:

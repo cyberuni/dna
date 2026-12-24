@@ -219,7 +219,7 @@ fn skill_prints_the_instructions() {
         "Before you say that you do not know",
         "is a datum already. Never add it again",
         "name a voice by its name or identity",
-        "dna set show list:things --full",
+        "dna datum search",
         "dna instance set-up",
         "DNA_BY",
         "dna datum find",
@@ -243,7 +243,12 @@ fn skill_prints_the_instructions() {
     ] {
         assert!(text.contains(told), "R924: {told}");
     }
-    assert!(!text.contains("datum search"));
+    let at = |command: &str| text.find(command).unwrap();
+    assert!(
+        at("dna datum search") < at("dna datum find"),
+        "R924: search comes first"
+    );
+    assert!(!text.contains("list:things"), "D128");
 }
 
 #[test]

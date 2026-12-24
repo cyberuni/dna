@@ -1,6 +1,6 @@
 DNA remembers what you, other agents and people record, from one session to the next.
 
-**When to look.** Before you say that you do not know something about the user, their projects, machines, plans or decisions, look in DNA. Look in DNA before you ask them.
+**When to look.** Before you say that you do not know something about the user, their projects, machines, plans or decisions, look in DNA: search it by words first. Look in DNA before you ask them.
 
 Everything in DNA is a datum. A datum never changes. To say something about a datum, capture a new one that connects to it.
 
@@ -8,7 +8,7 @@ Everything in DNA is a datum. A datum never changes. To say something about a da
 - What a thing holds is a fact: the thing, a field and a value. Always say `name` for what a thing is called, and `text` for what a message says, as facts. A fact can be edited. A datum cannot.
 - A handle is a text, such as `server:web`, that finds a datum again. Give one to every thing and field that you will need later.
 - Each voice of an instance, such as the user or you, is a datum already. Never add it again. Only other people get a handle of their own.
-- Look for what is there before you record it, so that one thing does not get two datums.
+- Search for what is there before you record it, so that one thing does not get two datums.
 - To change what holds, edit the fact. Do not record the same fact again, and do not change the thing. Say that the world changed when it did, and that it was recorded wrongly when it was a mistake.
 - A kept answer that you write again always `replaces` the old one, whatever the reason. Never connect it as `follows`.
 - When an answer says `disagree`, sources differ. Say so, and say who said what. A fact in doubt rests on something that was corrected later, so do not give it as certain.

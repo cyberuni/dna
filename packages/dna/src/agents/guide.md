@@ -29,6 +29,6 @@ To ask what holds, use dna_state. To say something in a thread, use dna_post, wh
 
 dna_instances lists the voices with their identities. Each is a datum already: name it by that identity, as in `awaits`, and never capture it again.
 
-Before you capture, look for what is already there, so a thing or a field does not get two identities: with dna_handle first, then with dna_words. dna_words finds the datums whose own text holds every word you give, such as a name, a note or a message. A match is the datum that says the words; what it connects as `subject` is the thing it is about. A word also finds longer words that begin with it, so give the shortest beginning you are sure of. It gives at most 100 at a time: go on with `next` while an answer has `more`.
+Before you capture, look for what is already there, so a thing or a field does not get two identities: with dna_words first, and with dna_handle when you know the handle. dna_words finds the datums whose own text holds every word you give, such as a name, a note or a message. A match is the datum that says the words; what it connects as `subject` is the thing it is about. A word also finds longer words that begin with it, so give the shortest beginning you are sure of. It gives at most 100 at a time: go on with `next` while an answer has `more`.
 
 Identities look like `7f3k9m2q/1042`. Every answer to a question has `names`, which gives short texts for the datums it mentions.

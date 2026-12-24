@@ -5,6 +5,11 @@ would change it. Labels are local to this file and never reused. **Owner** means
 it. **Agent** means Claude chose it under the owner's 2026-12-22 request to research and create
 DNA; the owner may overturn any of these.
 
+This page holds reasons, not the current rules. What DNA means is in [`spec.md`](../../../spec.md), what it must do is in the specs
+under `.agents/spec/`, and how it is built is in [design.md](design.md). When a later decision changes an earlier one, the outdated
+words are cut from the earlier entry, and a link to the later one takes their place. Git keeps the old words:
+`git log -p -- packages/dna/docs/decisions.md`.
+
 ## What DNA is
 
 **D1. Everything is a datum, and anything can be attached to a datum by attaching another.**
@@ -84,11 +89,10 @@ The agent read "OpenClock" as OpenCog.
 
 **D15. TypeDB is researched after all, with the owner's approval.** Owner, 2026-12-22, including running its official
 Linux program in a temporary folder. Before that, the harness's automated check had refused the run, labelled "Undermining
-Oversight", and the agent did not work around it. The engine choice (D31) was made without it and is open to its result.
+Oversight", and the agent did not work around it. The result is D40.
 
-**D16. Work is on the branch `feat/dna-store`. New commits to it are pushed as the work progresses, with the owner's standing
-approval of 2026-12-22.** Nothing is merged to `main` or
-published. Each still needs the owner's yes.
+**D16. (Ended.) Work was kept on the branch `feat/dna-store`.** Owner, 2026-12-22. The branch is on `main` since 2026-12-23
+([dna#22](https://github.com/cyberuni/dna/pull/22)). What still waits for the owner's yes is in D41 and D111.
 
 **D17. The parent issue has no `epic` label.** Agent. The repository has no such label, and the
 filing skill allows creating one only on an explicit yes.
@@ -127,7 +131,8 @@ and replies attach to the wrong entry.
 
 **D22. A stored answer records its question as well as what it read.** Agent, from F35.
 Alternative: record only what was read. Cheaper, but it misses new datums that should change the answer.
-Cost: matching new datums against stored questions. How to keep that cheap is open.
+DNA cannot keep questions yet, so a kept answer names the part it read (D94). New datums are not matched against stored questions:
+what went stale is worked out when somebody asks (D93).
 
 **D23. How a field is read is a datum attached to the field.** Agent, from F36.
 Alternative: fixed rules in code. Simpler, but each application needs different ones.
@@ -146,7 +151,7 @@ Why: in HyperGraphDB one removal can delete everything linked to an atom, recurs
 attached is the history.
 
 **D26. The index of what is attached is written in the same transaction as the datum, and is keyed by
-target, role and type.** Agent, from the same research, F1 and F4. Provisional until the engine is chosen.
+target, role and type.** Agent, from the same research, F1 and F4.
 Alternative: build the index later in the background. Rejected because a reader could miss a fact just written.
 
 **D27. DNA is not built on AtomSpace: not the classic version, Hyperon, MORK or the Distributed
@@ -172,7 +177,7 @@ Why: classic AtomSpace writes them separately, so a crash could hide a link from
 the researcher's reading of its code; it was not reproduced. The proof stage tests DNA for it.
 
 **D31. DNA is its own layer on SQLite.** Agent, from
-[the research](../../../.research/dna-store-fit/conclusion.md). Made without TypeDB (D15).
+[the research](../../../.research/dna-store-fit/conclusion.md). TypeDB was looked at later, and changed nothing (D40).
 Why: it was the only candidate to pass every hard requirement. It embeds, needs no administrator, has full-text
 search, and answered lookups in under 1 ms at 10 million datums.
 Alternatives: PostgreSQL bundled inside DNA (truly concurrent, but a hidden server to manage); redb (Rust only, with
@@ -180,7 +185,7 @@ many-process writing seven weeks old); LMDB (no queries or text search).
 Strongest case against: in 2026 at least four tools with many agents on one file reported corruption, some with no
 proven cause. D32 is the main defence. DNA also pins its SQLite version, checks integrity, and never
 copies or replaces a live file.
-Would change it: TypeDB research showing it can embed, or corruption in DNA's own crash tests.
+Would change it: corruption in DNA's own crash tests.
 
 **D32. One local service owns the file. The CLI, agents and dashboard go through it.** Agent.
 Why: measured on this machine's disk, each flushed commit takes about 3 ms, so separate writers share only about 200
@@ -196,11 +201,7 @@ Why: DNA holds the only copy of its native datums. Grouping keeps this affordabl
 Alternative: SQLite's faster setting. It was over 30 times faster for single writes, but a power cut can lose the
 last confirmed writes.
 
-**D34. (Replaced by D38.) DNA is written in TypeScript.** Agent. A judgement, not a measured result.
-Why: the owner's other tools and architecture tests are TypeScript, the model is still changing, and nothing measured
-needs Rust. The file can be read from either language, so a later move would replace code, not data.
-Alternative: Rust. It ships as one file without Node, starts in about 1 ms against 29 ms, and loaded data 1.7 times faster.
-Would change it: the owner needing DNA to run where Node is not installed.
+**D34. (Replaced by D38.)** It chose the language that DNA is written in.
 
 **D35. The specification was tested by a reader who built it from the text alone, and 19 findings were fixed.**
 Agent. The changes that matter:
@@ -273,14 +274,13 @@ recommendations". The owner did not say they had read the record itself. The ans
 Asana task can be in several projects. Seeing an unchanged end of a connection again is the same claim, so a
 withdrawal is not undone by the next look at the other end.
 
-**D44. An identity is the store's random ID and a number that only goes up.** Agent. It keeps indexes small and never collides
+**D44. A minted identity is the store's random ID and a number that only goes up.** Agent. The words of DNA are apart from these (D117). It keeps indexes small and never collides
 between stores. The weakness and the alternative are in [design.md](design.md).
 
 **D45. Asking is a pure function over a small port.** Agent. Adapters find datums and never decide whether one counts. Alternative: write
 the rules as SQL. Rejected because the rules would then exist once for each adapter and could not be checked against a plain scan.
 
-**D46. The documentation site stays local for now.** Owner, 2026-12-22: "keep the page local for now". The repository is private, and
-GitHub Pages needs a public one on the free plan. The deploy workflow now runs only by hand. Run the site with `pnpm web dev`.
+**D46. (Ended by D100.)** It was about where the documentation site is shown.
 
 **D47. Eight flaws found while writing the requirements are fixed in the specification.** Agent. The main ones: a replacement also
 corrects what the replaced fact corrected; it takes over the source; "later" means a later start, then a later recording; only DNA writes
@@ -312,9 +312,9 @@ process which stops while SQLite folds its log into the file leaves such a file,
 
 **D55. The ways in were built before they were specified, and their spec comes now.** Agent. This broke the rule in `AGENTS.md`.
 Only the shared rules, R23 and R24, stood in a ready spec. The spec is written from what the behavior should be, the code is then
-checked against it, and the dashboard waits for its own spec.
+checked against it.
 
-**D56. The starting vocabulary has two fields, `name` and `text`.** Agent. An edit replaces a fact, never a thing, so a name or a message
+**D56. The fields `name` and `text` are in the starting vocabulary.** Agent. D89 and D119 added more fields. An edit replaces a fact, never a thing, so a name or a message
 that is the content of its own datum can never be changed. Without shared fields, every application makes its own, and
 one cannot show the names and messages of another. Alternative: let each instance name its fields in its schema. Rejected for these two,
 because almost every use needs them. What would change it: a use where one thing needs several kinds of name, which can still add its own fields.
@@ -413,8 +413,7 @@ network is recorded there as an idea to test, not as a decision.
 **D77. How a copy is made.** Agent. The steps are in `design.md`. SQLite's backup interface writes the pages, not `VACUUM INTO` as in the first
 trial, because only the backup can start from a moment that DNA holds on to, so nothing recorded later slips in (R700). A hard link puts
 the file in place, because a rename would replace what is there. So a drive without hard links is refused, which are mostly the drives that
-cannot keep a file private either. The store has a new form, 2. A store of form 1 is changed to it when it is opened, and an
-older DNA then refuses it. A service whose file was replaced folds its log into the old file and leaves. One whose file is gone refuses
+cannot keep a file private either. A service whose file was replaced folds its log into the old file and leaves. One whose file is gone refuses
 requests, where it went on before, because what it confirmed then would be lost.
 
 **D78. The command line stops trying after 15 seconds, not 18.** Agent. The promise is 20 seconds (R549), and on a busy machine the time to
@@ -425,9 +424,8 @@ twist of DNA, and it shows the key point of the model: a connection is a datum t
 The others were a small network of three datums, and a longer helix. The owner can choose another.
 
 **D80. What cynapse needs is built in the order G1 to G5.** Agent, on 2026-12-22, after trying its 20 goals
-([results](../../../.research/cynapse-on-dna/goals.md)). G1 comes first, because a person who erases a message is told it is erased while its words stay
-readable. Until it is built, the help of `dna erase` says so. G2 comes next, because one addition settles four goals, and no caller can
-work around a race. G3 and G4 cost requests today, but give right answers. Alternative: a request of its own for claims, one
+([results](../../../.research/cynapse-on-dna/goals.md)). All five are built (D85 to D89). G1 came first, because a person who erased a message was told it was erased
+while its words stayed readable. G2 came next, because one addition settles four goals, and no caller can work around a race. G3 and G4 only saved requests. Alternative: a request of its own for claims, one
 for registering, and one for writing back once. Rejected: they are the same rule, and each would add a word to the model.
 
 **D81. Code is formatted and checked with Biome and the shared `@repobuddy/biome` config.** Owner, on 2026-12-22: "use the @repobuddo/biome config
@@ -490,13 +488,12 @@ message can wait for two people, and one of them cannot speak for the other. A s
 is among the last 100 of its members. Before, a timeline was listed too. Alternatives: let each instance name the fields, rejected because
 the dashboard would then show nothing until somebody configured it; keep what was read in the browser, rejected because agents have an
 inbox too, and a person has more than one machine; and a type for threads, rejected because every set made so far would vanish from
-the list. A store gets a new form for this, so an older DNA cannot open it. What would change it: cynapse needs other words.
+the list. What would change it: cynapse needs other words.
 
 **D90. The index of newest members holds only sets in which something was said.** Agent, on 2026-12-22. It held every set, so once a
 list of threads left out other sets (D89), it had to walk past each of them: 4 seconds in a store of 10 million datums with 42,000
 sets. A set now enters the index when one of its members gets a text, whichever of the two is captured first, and the question still
-decides whether it is a thread. The same list takes 3 to 8 ms. A store of an earlier form is changed when it is first opened, which took
-1.2 seconds for that store. Alternatives: stop looking after some number of sets, rejected because the list would then miss threads
+decides whether it is a thread. The same list takes 3 to 8 ms. Alternatives: stop looking after some number of sets, rejected because the list would then miss threads
 and say nothing; and an index of threads exactly as K30 defines them, rejected because every new member would have to look at 100
 others. What would change it: a store in which most sets have a text and are still no threads.
 
@@ -541,14 +538,13 @@ chapter 10" stays fresh when chapter 12 is written. The question itself takes no
 rejected for that reason.
 
 **D98. Everything derived can be listed, from what changed or from nothing.** Agent, on 2026-12-22. Whoever follows the feed hands over the datums of a change, and DNA finds what they
-touch. Without any, it goes through every kept answer, through a small index that holds only connections in the role `derived from`. An older DNA can still open such a store, so its form stays 3. A part looks at 1,000 answers at
+touch. Without any, it goes through every kept answer, through a small index that holds only connections in the role `derived from`. A part looks at 1,000 answers at
 most, and says where to go on. DNA may also give answers that a change did not touch, each reported as it is: a
 change spreads in many ways, and a missed answer does harm while an extra one does not. Alternative: only the first way, rejected because time makes answers stale without a change. What would change it: stores with so
 many kept answers that going through them all is too slow. On 2026-12-22, 300 answers with 10 sources each took 1.2 s among 10 million datums.
 
 **D99. The checks run through the shared workflow of `repobuddy/.github`, and Renovate follows the shared preset.** Agent, on 2026-12-22, when the
-owner asked to bring the repository up to the standard of the others. The result to require is `code / all-checks`. It still runs
-`pnpm check`, on Linux only, as before. Alternative: keep a workflow of its own. Rejected because each repository would then
+owner asked to bring the repository up to the standard of the others. The result to require is `code / all-checks`. What it runs is in D112, and on which systems in D116. Alternative: keep a workflow of its own. Rejected because each repository would then
 drift. A check that the shared workflow cannot run would change this.
 
 **D100. The documentation site is published.** Owner, on 2026-12-22, who answered yes when asked whether it should go live now that the
@@ -557,13 +553,13 @@ by hand. Rejected because the site would then fall behind. What would change it:
 
 **D101. The program is installed with curl, and updates itself with `dna update`.** Owner, on 2026-12-23: "I thought we are installing through
 curl and support `dna update`". Until then the only way was to build it from a clone, which needs Rust. The `dna` program does not go to npm.
-What is left to settle, such as the platforms and where the files are kept, is on the issue for this work. Publishing the first release still needs the owner's yes.
+The platforms and the place of the files are in D106, D108 and D116. Every release needs the owner's yes (D111).
 
 **D102. Only the TypeScript client goes to npm.** Owner, on 2026-12-23, who first said that it depends on what the client does, and agreed to the agent's proposal
 after seeing it. What it does: it runs the `dna` program to start the service and learn how to reach it, sends requests over HTTP on the same machine, sends a
 request again only when it is certain that nothing was done, follows changes across a restart, and has a type for every request and answer. It holds no store, no rule of the model, and no
 copy of the program, and installs no other package. Node applications, cynapse among them, get their packages from npm. Alternatives: copy it into each application, which drifts from the program; or let the
-program write it out, which has to be repeated after each update. Still to settle: how a client learns that the program is too old for it. It is not published yet, and is of no use before the program can be installed (D101).
+program write it out, which has to be repeated after each update. How a client learns that the program is too old for it is in D107. It is not published yet, and is of no use before the program can be installed (D101).
 
 **D103. Sharing between machines (G6) is planned after the obvious gaps are closed.** Owner, on 2026-12-23. Installing and updating (D101) comes first.
 
@@ -585,9 +581,9 @@ with. Outside `dna update`, a newer program replaces a service only when that se
 old for the service, and an action that the service does not have. A person can see, start, stop and restart a service with `dna service`. Alternative: compare versions, rejected because most
 versions change nothing that the two say to each other. This follows the owner's correction in D105, and settles what D102 left open: the client compares the same number.
 
-**D108. GitHub Releases hold the program, first for Linux on x64 and arm64.** Agent, on 2026-12-23. A workflow builds and tests each file, linked statically so that the age of the system does not
-matter. The site serves the install script. Each file is checked against a published SHA-256 before it is used. That finds a broken download, and not a release that someone
-took over. macOS and Windows wait until DNA was tried there. DNA looks for a new version only when asked. What would change it: users on other systems, or a need for signed releases.
+**D108. GitHub Releases hold the program.** Agent, on 2026-12-23. A workflow builds and tests each file. On Linux it is linked statically, so that the age of the system does not
+matter. Linux on x64 and arm64 came first, and D116 added macOS. The site serves the install script. Each file is checked against a published SHA-256 before it is used. That finds a broken download, and not a release that someone
+took over. Windows waits until DNA was tried there. DNA looks for a new version only when asked. What would change it: users on Windows, or a need for signed releases.
 
 **D109. An update stays on the new version unless that version starts no service at all.** Agent, on 2026-12-23, after the owner answered D110. When the service of one store does not start on the new version and
 another does, the new version stays, and DNA names the store and the cause. When none starts, the version itself is likely broken, and DNA goes back to the previous one. It does so only if no store was given a
@@ -609,87 +605,67 @@ so there was nothing quick to run after an edit. GitHub runs `pnpm verify`. Agen
 them. The rule that a wait ends after 60 seconds (R546) is tested with a clock that can be moved, and not by waiting. Alternative: cargo-nextest, rejected for now because everyone who works on DNA would have to
 install it. What would change it: tests that fail only when they run together.
 
-**D113. How a program and a service compare numbers, and how a service is asked to end.** Agent, on 2026-12-23, while building D105 to D110. The service writes its numbers beside its port, so every program judges
-before it sends anything, and a refused request was never sent. The client for TypeScript gives its numbers to `dna door` in the environment, because a DNA from before the numbers ignores them there and would refuse an
-argument. A person or an update asks a service to end again and again while it makes a copy, and the service says yes or no each time. So nothing happens when the one who asks goes away. A service from before the
-numbers cannot say that it makes a copy, so DNA looks at which files that process has open, and where the system does not tell, it asks for `--now`. The list of services (D109) is in `~/.local/share/dna/services`,
-beside the versions, and does not follow `XDG_DATA_HOME`, because an update must find a service whatever the settings of the process that started it. Alternative for the numbers: the service checks each request, which
-leaves the refusal to a service that an old program may not understand. What would change it: a program that reaches a service without its door.
+**D113. A program judges a service before it sends anything, and a service that makes a copy is asked again to end.** Agent, on 2026-12-23, while building D105 to D110.
+The service writes its numbers (D107) beside its port, so a refused request was never sent. Asking again and again means that nothing happens when the one who asks goes away. How both work
+is in [design.md](design.md). Alternative for the numbers: the service checks each request, which leaves the refusal to a service that an old program may not understand.
+What would change it: a program that reaches a service without its door.
 
-**D114. How a release is built, and what it refuses.** Agent, on 2026-12-23, while building D108, D111 and D116. The tests of a release run against the very file that is published, so they are not the run of `pnpm test`: that one
-tests a program built for debugging, and cargo adds parts to it that only tests need. Each file is built and tested on its own system and processor, and is then installed there with the install command. The checksums are written on the
-machine that tested. All four files are offered, or none. The workflow looks before the build, and again after the yes, whether the environment `release` has a required reviewer and whether the version is newer than every version that has a
-tag. The tags stand for the versions that were offered (install#R875). GitHub makes the tag in the same step that makes a release public, and the tag stays when that release is deleted, so a version that was withdrawn still counts. A release that
-was stopped before that step leaves only a draft, which has no tag. So the same version can be released again, and the next run deletes that draft. A tag that someone made by hand also counts, and has to be deleted
-before that version can be released. A version is three numbers, so there is no preview such as `1.0.0-rc.1`. An older version is refused, also as a repair of an old line, because the install command and `dna update` take the latest one.
-Alternatives: build again when publishing, which offers a file that nobody tested; compare with the releases instead of the tags, which forgets a version that was withdrawn; or trust that the environment is set up,
-rejected because GitHub makes a missing one by itself, and that one asks nobody. What would change it: people who need previews, or repairs of an older version.
+**D114. A release offers the very files that were tested, and never an older version.** Agent, on 2026-12-23, while building D108, D111 and D116. All files are offered, or none. The tags stand for the
+versions that were offered, so a version that was withdrawn still counts. A version is three numbers, so there is no preview such as `1.0.0-rc.1`. An older version is refused, also as a repair of an
+old line, because the install command and `dna update` take the latest one. The steps are in [design.md](design.md).
+Alternatives: build again when publishing, which offers a file that nobody tested; compare with the releases instead of the tags, which forgets a version that was withdrawn; or trust that the
+environment `release` is set up, rejected because GitHub makes a missing one by itself, and that one asks nobody. What would change it: people who need previews, or repairs of an older version.
 
-**D115. How an install and an update put a version in place.** Agent, on 2026-12-23, while building D101 and D105 to D110. The site serves a small script for the shell. It gets the program, checks it, and runs it once, and the program
-puts itself in place. So the rules on the place, the link and the lock are in Rust once, and `dna update` uses the same. The script asks the program for this with `dna install-this`, which every later release must understand,
-because the site serves one script for all of them. The lock is a file among the versions, `versions/.lock`, because a store beside that folder has a lock of its own, and a store named `install` had the same one. `dna update` runs the programs `curl` and `sha256sum`, so DNA has no part of its own for a safe line. The newest version is learned from where the address of the latest release leads, and not from the
-API of GitHub, which limits requests. A lock on a file lets one install or update run, and the system frees it when that one is killed. The script takes it with `flock` before it looks for a version, and hands it to the program. On macOS,
-`perl` does what `flock` does, `shasum` what `sha256sum` does, and `ps` and `lsof` tell what Linux tells in `/proc`. With neither `flock` nor `perl`, the program takes the lock later, so another install may first get a program for nothing, and is told that DNA is installed. A person whose shell runs under
-Rosetta gets the program for the Apple processor. The version before is the newest of the older ones in the folder, so nothing else has to be written down about it. Whether
-a service gave a store a newer form (install#R864) is read from the store itself, and the cause for which a service failed does not count. So that an update finds these stores, a service is listed before it opens its store, and stays in the list when it gave the store a newer form or may have. A store whose form
-cannot be read counts as one with a newer form, because nothing shows that going back is safe. When the file of a store was removed, its older service is left to end by itself, because a new one would make an empty store there. Before DNA goes back, a service that does not answer is killed, which loses nothing that was confirmed (R5). Only a process that runs the new version itself is killed, and not a shell or another program around it. A version is made ready in a folder among the versions,
-because a person may keep stores beside that folder, where the usual store is. For the same reason, only what DNA put there itself is ever removed. An install into a home of somebody else is refused, because with `sudo` everything would belong to root. In a container the home can belong to another user on purpose, so the refusal also says to set HOME.
-A person may put a copy at the place of a store while its service runs, and an update then ends that service. So each service empties its log as the last thing it does (copy#R724), and not only when it sees that the file was replaced, because the copy can also come a moment later. A log that
-could not be emptied, or whose service was killed, is told from that of the copy by the door that is left, which tells the mark and the two files. The copy is refused until a person moves the log away, or removes the door because the log came with the copy (copy#R722). In doubt DNA refuses, because a log can hold captures that are nowhere else. It is not moved by DNA, because the store it belongs to may be somewhere else and need it. In an update this refusal counts as any
-other service that does not start (install#R864), so DNA can go back for it. That does no harm, and happens only when another program reads the store at that moment. Alternatives: a part of DNA for HTTPS and checksums, which adds much to the program for one command; or all of it in the
-script, which `dna update` would then have to repeat. What would change it: systems without `curl` or `sha256sum`, or signed releases.
+**D115. The program puts itself in place, and a small script only gets the first one.** Agent, on 2026-12-23, while building D101 and D105 to D110. So the rules on the place, the link and the lock are
+in Rust once, and `dna update` uses the same. In doubt, an install or an update refuses or leaves things as they are, because a log or a store can hold captures that are nowhere else. Only what DNA put
+there itself is ever removed. The details are in [design.md](design.md).
+Alternatives: a part of DNA for HTTPS and checksums, which adds much to the program for one command, so it runs `curl` and `sha256sum`; or all of it in the script, which `dna update` would then have to
+repeat. What would change it: systems without `curl` or `sha256sum`, or signed releases.
 
-**D116. macOS is supported beside Linux.** Owner, on 2026-12-23: "will need to support macOS too. Need to update dna release CI to also build for macOS". This changes the part of D108 that lets macOS wait. Windows still
-waits. The rest is the agent's. DNA supports macOS 15 and later, on Apple processors (arm64) and on Intel (x64). Rust can build for [much older ones](https://doc.rust-lang.org/rustc/platform-support/apple-darwin.html), but
-macOS 15 is the oldest that [GitHub has a runner for](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), and a version that nobody tested is not promised (install#R867). So the tests of a release run on
-`macos-15` and `macos-15-intel`. GitHub [ends both on 2027-11-29](https://github.com/actions/runner-images/issues/15456). It has [macOS 26 on both processors](https://github.com/actions/runner-images/issues/13739) too, so the oldest
-version then becomes 26. Intel can end sooner than Apple processors: Rust [no longer promises that its tests ran there](https://blog.rust-lang.org/2025/08/19/demoting-x86-64-apple-darwin-to-tier-2-with-host-tools). When no runner is left for Intel, it is
-taken off the supported systems before the next release, because a system without a test would hold back the release for all. The programs carry the signature that the linker makes, and none by Apple. That is enough for
-a program that curl brought, and likely not for one that a browser brought. No run on a Mac has shown this yet, so the first release build has to. Alternatives: Apple processors only, which leaves out Macs that still get
-macOS 15 or 26; promise macOS 11, which nobody could test; or a signature by Apple, which needs a paid account of the owner. What would change it: people with an older macOS, or a Mac that refuses the program.
-Later on the same day, the agent asked the owner about three proposals of its own (these labels are of that session, not of the spec). "Q4: keep macOS 15 as the oldest version, on both Intel and Apple chips? I suggest yes." The owner: "q4: ok". "Q5: get an Apple developer account for
-signing? I suggest not now". The owner: "q5: later". "Q6: run the pull request tests on macOS too? I suggest yes, on macos-15 only". The owner: "q6: yes". So another oldest version, or an end of Intel, needs the owner's
-word again. Agent: the check of a pull request runs on `macos-15`, which has an Apple processor. Intel is tested only in a release.
+**D116. macOS is supported beside Linux.** Owner, on 2026-12-23: "will need to support macOS too. Need to update dna release CI to also build for macOS". Windows still waits.
+The agent asked the owner about three proposals of its own on the same day (these labels are of that session, not of the spec). "Q4: keep macOS 15 as the oldest version, on both Intel and Apple chips?
+I suggest yes." The owner: "q4: ok". "Q5: get an Apple developer account for signing? I suggest not now". The owner: "q5: later". "Q6: run the pull request tests on macOS too? I suggest yes, on
+macos-15 only". The owner: "q6: yes". So another oldest version, or an end of Intel, needs the owner's word again.
+Why macOS 15: it is the oldest that [GitHub has a runner for](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), and a version that nobody tested is not promised (install#R867).
+GitHub [ends its runners on 2027-11-29](https://github.com/actions/runner-images/issues/15456), so the oldest version then becomes 26. Intel can end sooner, because Rust
+[no longer promises that its tests ran there](https://blog.rust-lang.org/2025/08/19/demoting-x86-64-apple-darwin-to-tier-2-with-host-tools). When no runner is left for Intel, it is taken off the supported
+systems before the next release, because a system without a test would hold back the release for all.
+Alternatives: Apple processors only, which leaves out Macs that still get macOS 15 or 26; promise macOS 11, which nobody could test; or a signature by Apple, which needs a paid account of the owner. What
+would change it: people with an older macOS, or a Mac that refuses the program.
 
-**D117. There are two kinds of identity: a word, and a number that a store mints.** Agent, on 2026-12-23. Until then an identity was one number: words had those below 1,000, and a store minted from 1,000 on. The owner:
+**D117. There are two kinds of identity: a word, and a number that a store mints.** Agent, on 2026-12-23. Until then one border, 1,000, told them apart. The owner:
 "That 1000 is a magic number. Is there a way to prevent thay by structure or convention?" The agent proposed structure, in the code and in the file, and the owner said: "no consumer yet. If we want to fix it, this is the right
-time". The rest is the agent's. In the code an identity is one of two kinds, and only the vocabulary makes words. In the file a word is below 0 and a minted number above it, so either kind can grow without end. Minted numbers begin at 1.
-Words keep their numbers. The form of the file rises from 3 to 4 and does not begin again at 1, because an old store would then be read wrongly. Forms 1 to 3 are refused, because only a DNA from before the first release wrote them, and
-converting them would be code that nobody needs. The general way to raise a store of an earlier form stays, because D115 and install#R864 rest on it, and a unit test plays the later DNA. A store of 135,000 datums became 1.1% larger, and
-one of 1.4 million 2.7% smaller, since the people and things recorded first have small numbers now. In the program an identity was an enum at first, which takes 16 bytes. Going
-through every kept answer of a store of 1.4 million datums then took 15 to 18% longer than before. So it is one private number of 8 bytes now, whose sign tells the kind, which took back about 14%. A profile then showed that SQLite compiled
-the same questions again for each role they were asked for, already before this decision. That is turned off, and the question went from 1,046, 1,036 and 1,051 ms before this decision to 838, 844 and 860 ms, both programs running at the
-same moment on a core each. No other question of `benches/scale.rs` became slower than before. Alternatives: a named constant and a rule to keep below it, which is still a border that can be reached; a border so high that nobody
-reaches it, which makes every minted number long; a separate column for the kind, which makes each index larger; or words without numbers in the file, which takes more space in every connection. What would change it: a third
-kind of identity, such as one from another store.
+time". The rest is the agent's. Only the vocabulary makes words, and either kind can grow without end. DNA refuses the files of forms 1 to 3, because only a DNA from before the first release wrote them, and
+converting them would be code that nobody needs. How an identity is kept, and why it is not an enum, is in [design.md](design.md).
+Alternatives: a named constant and a rule to keep below it, which is still a border that can be reached; a border so high that nobody reaches it, which makes every minted number long; a separate column
+for the kind, which makes each index larger; or words without numbers in the file, which takes more space in every connection. What would change it: a third kind of identity, such as one from another store.
 
-**D118. A word of DNA is never a person.** Agent, on 2026-12-23, who found that `--by awaits` recorded the word `awaits` as the author, while `--by mentions` made a person with that name. A request that takes a person, as its author, as a
-voice, as who else may erase, or as whom a message waits for, now refuses a word, and says to use another name or the identity of the person. The voices of a question are included: the list `["every"]` counted only what the word
-`every` had recorded, which is nothing. The refusal is in the core, where a change gets its author, so it holds for every way in. DNA writes no word as an author itself. What somebody captures as plain datums is not
-checked, such as a fact in the field `awaits` whose value is a word, because anything may be connected to anything (D1). Alternatives: make a person with the name of the word, which leaves two datums that a request cannot tell apart
-by that name; or ask for a sign before a name, which makes every ordinary use longer. What would change it: names of people that are often words of DNA.
+**D118. A word of DNA is never a person.** Agent, on 2026-12-23, who found that `--by awaits` recorded the word `awaits` as the author, while `--by mentions` made a person with that name. A request that
+names a person now refuses a word. The rule is store#R27. What somebody captures as plain datums is not checked, because anything may be connected to anything (D1).
+Alternatives: make a person with the name of the word, which leaves two datums that a request cannot tell apart by that name; or ask for a sign before a name, which makes every ordinary use longer.
+What would change it: names of people that are often words of DNA.
 
 **D119. `mentions` is a word of DNA, and is read as "every".** The agent asked the owner whether to build `mentions` in, with the rule `every` as part of it, as one of three things to do now. The owner, on 2026-12-23: "merge and continue here".
 Earlier in the same session the owner had said: "`mention` is essentially a one-way link. The relation datum is two-way. we can consider it.", and: "dna wouldn't know which `Ben` it is referring to. It can be zero, one, or many. And generally, the application code that in the
 logic to change the message to a markdown or html before sending that in." The rest is the agent's.
-A mention is a fact about a message in the field `mentions`, with a participant as its value: whoever captured it takes the message to refer to that one. The app finds out whom a name means. DNA reads no text, says nothing about how it was
-decided, and tells nobody. It is apart from `awaits`, which waits for an answer. It is taken back with `withdraws`.
-The rule is part of it, because with the ordinary rule `current` two mentions captured together were said to disagree, and one added later hid the first. So a field can have a rule by default, which holds until the schema of an instance names a
-usable one. It is one line where the schema gives the rule, so asking, kept answers and both stores follow it. Only `mentions` has such a rule. A mention that is edited as `happened` stays in the state of the message, and the later one names it as `follows`. What connects a person
-gives only the later one. To take somebody out of a message, withdraw the mention or edit it as `recorded wrongly`. A new mention is news for a kept answer that was worked out from the message, unlike a wait or a reading mark, because it says what the message is about.
-The word has the number 143. The form of the file stays 4, because no release has that form yet.
+What a mention is, is in store#K49. The app finds out whom a name means, and DNA reads no text and tells nobody. The rule is part of the word, because with the ordinary rule `current` two mentions
+captured together were said to disagree, and one added later hid the first. So a field can have a rule by default (ask#R216), which holds until the schema of an instance names a usable one. A new mention
+is news for a kept answer that was worked out from the message, unlike a wait or a reading mark, because it says what the message is about.
 Alternatives: let each app make a field of its own, so no two apps find each other's mentions; a role on the message itself, which nobody else could add or take back; one fact with several values, which can only be changed as a whole; or a rule written into the
-schema at set-up, which a person can forget, and which an instance from before lacks. What would change it: a second field of the vocabulary that needs a rule of its own, or an owner who wants DNA to tell the ones who are mentioned.
+schema at set-up, which a person can forget, and which an instance from before lacks. What would change it: an owner who wants DNA to tell the ones who are mentioned.
 
 **D120. `awaits` is read as "every".** The agent asked the owner, on 2026-12-23: "Should I add the `awaits` fix, then push the branch ... and open a pull request ...?" It had described the fix as: "P1. Give `awaits` the `every` rule? Today, if a message waits
 for Ben and Ana later adds Cy, it disappears from Ben's inbox unanswered. I suggest yes, before the first release." The owner answered: "yes to both". The rest is the agent's.
-With the rule `current`, a wait that the same author added later ended the first one, in the state of the message and in the question that the inbox asks. Two waits captured together were said to disagree. A message can wait for several people, and each wait is a
-fact of its own, so none of them says anything about another. Now `mentions` and `awaits` have a rule by default, where D119 says that only `mentions` has one. An instance can still name another rule.
-What ends a wait stays as it was: an answer ends it for everyone, a fact in the field `dealt with` ends the one it names, and `withdraws` takes one back. A wait that is edited as `happened`, to wait for somebody else, has ended. The message leaves the inbox of
-the first person and comes into that of the other. The state of the message still gives both waits, and the later one names the earlier as `follows`. So ask what connects the message or the person to learn whom it still waits for.
-`read to` and `dealt with` stay read as `current`.
+A message can wait for several people, and each wait is a fact of its own, so none of them says anything about another. What a wait is, and what ends it, is in store#K36. `read to` and `dealt with` stay
+read as `current`.
 Alternatives: leave the rule out and tell every app to put all the people into one capture, which does not help a person who is added later; or one fact with all the people as its values, which can only be answered or taken back as a whole. What would change it: a use
 in which naming somebody new is meant to release the one named before, without an edit.
+
+**D121. Outdated words are cut from this log, and it holds only reasons.** Owner, on 2026-12-24, who said "I don't like adr" and agreed to the agent's proposal. An agent that searches the
+repository gets one line, with no sign that a later entry changed it. This tries the first option of [repobuddy#1090](https://github.com/repobuddy/repobuddy/issues/1090).
+Alternatives: mark an entry as replaced, rejected because most are replaced only in part and a search does not show the mark; one file for each decision, which has the same fault and breaks the
+links from the specs; or keep the decisions in DNA itself, which is too early while it has no release and no sharing between machines. What would change it: outdated words that stay in although the
+rule is in `AGENTS.md`, or what repobuddy#1090 settles.
 
 ## Known tensions
 

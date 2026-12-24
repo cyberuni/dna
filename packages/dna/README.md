@@ -4,12 +4,15 @@ DNA as one program: a store for datums, and every way into it. What DNA is, on o
 
 ## Install
 
-DNA is not published yet. With [Rust](https://rust-lang.org/tools/install/) and a C compiler, from the root of the repository:
+On Linux, or on macOS 15 or later:
 
 ```sh
-cargo install --path packages/dna
+curl -fsSL https://cyberuni.github.io/dna/install.sh | sh
 dna --help
 ```
+
+`dna update` gets the newest version. To build it yourself, with [Rust](https://rust-lang.org/tools/install/) and a C compiler, run `cargo install --path packages/dna` in the root of
+the repository.
 
 [Get started](../../apps/web/src/content/docs/start.mdx) walks through a first store.
 

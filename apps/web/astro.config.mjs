@@ -24,6 +24,10 @@ export default defineConfig({
 				{ label: 'DNA in ten slides', link: '/tour/' },
 				{ label: 'Rules', link: '/principles/' },
 				{
+					label: 'Playbooks',
+					items: [{ label: "Keep a project's decisions", link: '/playbooks/decisions/' }],
+				},
+				{
 					label: 'Using DNA',
 					items: [
 						{ label: 'Command line', link: '/using/command-line/' },

@@ -29,6 +29,11 @@ page.
 
 Research findings live in `.research/`. A page may summarise a conclusion and must link to it.
 
+## Playbooks
+
+A playbook in `src/content/docs/playbooks/` shows how to do one thing that people need, from an empty start to a result they can use.
+Begin with the need. Run every command on a new store first, and show only answers that it gave. Say what DNA cannot do yet.
+
 ## Links
 
 Astro does not add `base` to links written in Markdown. Write every internal link with the base

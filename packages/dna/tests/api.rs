@@ -845,6 +845,31 @@ fn a_question_leaves_out_what_something_is_attached_to() {
 }
 
 #[test]
+fn an_edit_keeps_every_thing_and_field_of_the_fact() {
+    // R125.
+    let store = &mut Memory::default();
+    let (me, _, _) = a_message(store);
+    let capture = |datums: Value| json!({ "do": "capture", "by": me, "datums": datums });
+    let things = json!([{ "key": "a", "content": "a" }, { "key": "b", "content": "b" }]);
+    let things = ok(store, capture(things))["keys"].clone();
+    let [a, b] = ["a", "b"].map(|name| things[name].clone());
+    for meaning in ["recorded-wrongly", "happened"] {
+        let fact = json!([{ "content": "old", "connects": { "subject": [a, b], "field": ["name", "text"] } }]);
+        let fact = ok(store, capture(fact))["ids"][0].clone();
+        let edit =
+            json!({ "do": "edit", "fact": fact, "content": meaning, "meaning": meaning, "by": me, "instance": "chat" });
+        let new = ok(store, edit)["fact"].clone();
+        let got = ok(store, json!({ "do": "get", "ids": [new] }));
+        assert_eq!(got["datums"][0]["connects"]["subject"], json!([a, b]), "{meaning}");
+        assert_eq!(
+            got["datums"][0]["connects"]["field"].as_array().unwrap().len(),
+            2,
+            "{meaning}"
+        );
+    }
+}
+
+#[test]
 fn a_question_begins_after_a_datum() {
     // R298, R299.
     let store = &mut Memory::default();

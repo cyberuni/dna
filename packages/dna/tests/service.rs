@@ -2766,18 +2766,108 @@ fn a_word_of_dna_is_refused_as_a_person_on_each_way_in() {
     }
     assert!(!store.exists());
 
-    let mut agent = Agent::new(&place, &["--by", "awaits", "--instance", "chat"]);
-    let datums = json!([{ "content": "x" }]);
-    let (cause, told) = agent.refusal("dna_capture", &json!({ "datums": datums }));
-    assert_eq!(cause, "not-a-person", "{told}");
-    assert!(told.starts_with("awaits is a word"), "{told}");
-    let post = json!({ "thread": thread, "text": "hi" });
-    assert_eq!(agent.refusal("dna_post", &post).0, "not-a-person");
-    agent.end();
+    // R907: it is refused when it starts, so no call is made.
+    let output = place
+        .command(&["mcp", "--by", "awaits", "--instance", "chat"])
+        .output()
+        .unwrap();
+    let refused: Value = serde_json::from_slice(&output.stderr).unwrap();
+    assert_eq!(refused["cause"], "not-a-person", "{refused}");
+    assert!(
+        refused["message"].as_str().unwrap().starts_with("awaits is a word"),
+        "{refused}"
+    );
     let mut agent = Agent::new(&place, &["--by", &me, "--instance", "chat"]);
     let waits = json!({ "thread": thread, "text": "hi", "awaits": ["awaits"] });
     assert_eq!(agent.refusal("dna_post", &waits).0, "not-a-person");
     let voices = json!({ "thing": thread, "asked": { "voices": ["awaits"] } });
     assert_eq!(agent.refusal("dna_state", &voices).0, "not-a-person");
+    agent.end();
+}
+
+/// What the voice records, told by who recorded it.
+fn author_of_what_it_adds(place: &Place, agent: &mut Agent) -> Value {
+    let added = agent.call("dna_capture", &json!({ "datums": [{ "key": "it", "content": "x" }] }));
+    let id = added["structuredContent"]["keys"]["it"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{added}"));
+    place.dna(&["datum", "get", id]).unwrap()["datums"][0]["recording"]["by"].clone()
+}
+
+#[test]
+fn dna_mcp_reads_a_handle_or_a_name_once_when_it_starts() {
+    let place = Place::new();
+    let me = place.me();
+    let added = place
+        .dna(&["instance", "add-voice", "helper", "--by", &me, "-i", "chat"])
+        .unwrap();
+    let helper = added["keys"].as_object().unwrap().values().next().unwrap().clone();
+    place
+        .dna(&["datum", "add", "--handle", "who/it", "--by", &me, "-i", "chat"])
+        .unwrap();
+    let found = place.dna(&["datum", "find", "who/it", "-i", "chat"]).unwrap();
+    let handled = found["datums"][0].clone();
+    let mut agents = vec![];
+    for (named, by) in [("helper", &helper), ("who/it", &handled)] {
+        let mut agent = Agent::new(&place, &["--by", named, "--instance", "chat"]);
+        assert_eq!(author_of_what_it_adds(&place, &mut agent), *by, "R907: {named}");
+        agents.push((agent, by.clone()));
+    }
+    // What the text leads to later does not change who speaks.
+    let chat = place.dna(&["instance", "list"]).unwrap()["instances"][0]["id"].clone();
+    let other = format!(
+        r##"{{"by":"{me}","datums":[{{"key":"p","content":"helper"}},{{"content":"helper","connects":{{"subject":"#p","field":"name"}}}},{{"key":"h","content":"who/it"}},{{"connects":{{"alias":"#h","of":"#p"}}}},{{"connects":{{"instance":{chat},"voice":"#p"}}}}]}}"##
+    );
+    place.dna(&["datum", "capture", &other]).unwrap();
+    for (mut agent, by) in agents {
+        assert_eq!(author_of_what_it_adds(&place, &mut agent), by, "R907 later");
+        agent.end();
+    }
+
+    // DNA_BY is read the same way.
+    let mut command = place.command(&["mcp", "--instance", "chat"]);
+    command.env("DNA_BY", &me);
+    let mut agent = agent_of(command);
+    assert_eq!(author_of_what_it_adds(&place, &mut agent), json!(me), "R907");
+    agent.end();
+}
+
+#[test]
+fn dna_mcp_is_refused_when_its_author_leads_nobody_and_speaks_no_protocol() {
+    let place = Place::new();
+    let me = place.me();
+    let refused = |typed: &[&str]| {
+        let mut command = place.command(&[&["mcp"], typed].concat());
+        let mut process = command.spawn().unwrap();
+        // It ends by itself, and answers nothing that is asked.
+        let _ = writeln!(
+            process.stdin.take().unwrap(),
+            "{}",
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "ping" })
+        );
+        let output = process.wait_with_output().unwrap();
+        assert_eq!(output.status.code(), Some(1), "R907: {typed:?}");
+        assert!(output.stdout.is_empty(), "R907: {typed:?} spoke");
+        let err = String::from_utf8(output.stderr).unwrap();
+        let refused: Value = serde_json::from_str(err.lines().last().unwrap()).unwrap();
+        assert!(refused.get("help").is_none(), "R573: {refused}");
+        refused["cause"].as_str().unwrap().to_owned()
+    };
+    assert_eq!(refused(&["--by", "nobody", "--instance", "chat"]), "no-such-voice");
+    assert_eq!(refused(&["--by", "awaits", "--instance", "chat"]), "not-a-person");
+    assert_eq!(refused(&["--by", "nobody"]), "no-instance");
+    assert_eq!(refused(&["--by", "me"]), "no-instance");
+    let twice = format!(
+        r##"{{"by":"{me}","datums":[{{"key":"h","content":"both"}},{{"connects":{{"alias":"#h","of":"{me}"}}}},{{"key":"o"}},{{"connects":{{"alias":"#h","of":"#o"}}}}]}}"##
+    );
+    place.dna(&["datum", "capture", &twice]).unwrap();
+    assert_eq!(refused(&["--by", "both", "--instance", "chat"]), "several-named");
+
+    // An identity is taken as it is, with no instance and with no store yet.
+    let empty = Place::new();
+    let agent = agent_of(empty.command(&["mcp", "--by", &me]));
+    agent.end();
+    // With no author named, it starts.
+    let agent = agent_of(empty.command(&["mcp"]));
     agent.end();
 }

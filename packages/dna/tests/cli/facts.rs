@@ -349,3 +349,41 @@ fn a_long_history_stops_at_30_and_says_what_was_dropped() {
         "R891"
     );
 }
+
+#[test]
+fn an_edit_offers_the_history_of_the_field() {
+    let ada = Ada::new();
+    let ann = ada.add(&["--handle", "who/ann"]);
+    ada.done(&["fact", "add", &ann, "job", "nurse"]);
+    let told = ada.run(&[
+        "fact",
+        "edit",
+        "who/ann",
+        "job",
+        "doctor",
+        "--meaning",
+        "recorded-wrongly",
+    ]);
+    let help = told.help();
+    assert_eq!(help.len(), 1, "{help:?}");
+    assert!(help[0].contains("fact history who/ann job "), "{help:?}");
+    ada.follow_all(&told);
+    let held = ada.json(&["datum", "show", &ann])["state"].clone();
+    let fact = held[0]["facts"][0]["id"].as_str().unwrap().to_owned();
+    let field = held[0]["field"].as_str().unwrap().to_owned();
+    let told = ada.run(&[
+        "fact",
+        "edit",
+        "--fact",
+        &fact,
+        "surgeon",
+        "--meaning",
+        "recorded-wrongly",
+    ]);
+    assert!(
+        told.help()[0].contains(&format!("fact history {ann} {field} ")),
+        "{:?}",
+        told.help()
+    );
+    ada.follow_all(&told);
+}

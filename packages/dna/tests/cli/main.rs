@@ -3,6 +3,7 @@
 use serde_json::Value;
 use std::{fs, path::PathBuf, process::Command};
 
+mod answers;
 mod facts;
 mod inbox;
 mod names;
@@ -639,4 +640,25 @@ fn every_command_that_is_offered_is_done() {
             );
         }
     }
+}
+
+#[test]
+fn help_lists_what_is_used_every_day_first_and_keeps_erase_short() {
+    let place = Place::new();
+    let help = place.run(&["--help"]).done();
+    let at = |name: &str| help.find(&format!("\n  {name} ")).unwrap_or_else(|| panic!("{help}"));
+    let listed = [
+        "datum", "fact", "set", "thread", "inbox", "answer", "change", "open", "instance", "store", "mcp", "do",
+        "service", "update",
+    ]
+    .map(at);
+    assert!(listed.is_sorted(), "{help}");
+    let help = place.run(&["datum", "--help"]).done();
+    let line = help
+        .lines()
+        .find(|line| line.trim_start().starts_with("erase "))
+        .unwrap();
+    assert!(line.ends_with("Erase the content of datums for good"), "{line}");
+    let whole = place.run(&["datum", "erase", "--help"]).done();
+    assert!(whole.contains("--field text"), "{whole}");
 }

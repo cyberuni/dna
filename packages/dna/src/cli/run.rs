@@ -1,7 +1,7 @@
 //! Does what was typed: asks the service, and prints what it answers or why it refused.
 
 use super::{
-    browser, encode, examples,
+    answers, browser, encode, examples,
     names::Names,
     steps::{self, called, Steps, IDENTITY, YOU},
     view::{self, How, View},
@@ -43,6 +43,8 @@ pub enum Told {
     Get(Vec<String>),
     Recent,
     Instances,
+    /// The kept answers of the instance.
+    Answers(String),
     /// The set, and the instance.
     Show(String, Option<String>),
     /// The thing, field, and value; the author; and the instance.
@@ -294,6 +296,7 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
         }
         Told::Recent => steps.offer(&["change", "recent"], None),
         Told::Instances => steps.offer(&["instance", "list"], None),
+        Told::Answers(instance) => steps.offer(&["answer", "list"], Some(&instance)),
         Told::Show(set, instance) => steps.offer(&["set", "show", &set], instance.as_deref()),
         Told::Edit([thing, field, value], by, instance) => {
             for meaning in meanings {
@@ -795,6 +798,9 @@ fn answer(
     };
     let mut view = View::new(Steps::new(sent));
     view::show(&action, &answer, &how, &mut view);
+    if let (Some(names), false, "derived" | "fresh") = (names, as_written, action.as_str()) {
+        answers::offer_again(names, &answer, &mut view)?;
+    }
     out.view(view);
     Ok(())
 }
@@ -1052,10 +1058,16 @@ fn act(typed: &Typed, out: &Out<'_>) -> Result<(), Stop> {
             return Ok(serve(&store, Duration::from_secs(idle_minutes * 60))?);
         }
         Some(What::Mcp { by, instance }) => {
+            let client = Client::of(&store)?;
+            // Read once, so that what the text leads to later does not change who speaks.
+            let by = by
+                .as_deref()
+                .map(|by| Names::new(&client, instance.as_deref()).person(by))
+                .transpose()?;
             agents::attend(
-                Client::of(&store)?,
+                client,
                 agents::Agent {
-                    by: by.clone(),
+                    by,
                     instance: instance.clone(),
                 },
             );

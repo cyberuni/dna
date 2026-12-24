@@ -107,16 +107,6 @@ impl Only {
 
 #[derive(Subcommand)]
 enum What {
-    /// The store: what it is, whether it is whole, and copies of it
-    Store {
-        #[command(subcommand)]
-        what: Option<StoreDo>,
-    },
-    /// The ways of using DNA that are set up
-    Instance {
-        #[command(subcommand)]
-        what: Option<InstanceDo>,
-    },
     /// Datums: capture them, and ask about them
     Datum {
         #[command(subcommand)]
@@ -132,17 +122,6 @@ enum What {
         #[command(subcommand)]
         what: Option<SetDo>,
     },
-    /// What was worked out from datums, and whether it still stands
-    #[command(args_conflicts_with_subcommands = true)]
-    Answer {
-        /// The instance in use, by name or identity
-        #[arg(long, short, env = "DNA_INSTANCE")]
-        instance: Option<String>,
-        #[command(subcommand)]
-        what: Option<AnswerDo>,
-    },
-    /// The messages that wait for a person
-    Inbox(inbox::Inbox),
     /// Threads of messages
     #[command(args_conflicts_with_subcommands = true)]
     Thread {
@@ -151,6 +130,17 @@ enum What {
         instance: Option<String>,
         #[command(subcommand)]
         what: Option<ThreadDo>,
+    },
+    /// The messages that wait for a person
+    Inbox(inbox::Inbox),
+    /// What was worked out from datums, and whether it still stands
+    #[command(args_conflicts_with_subcommands = true)]
+    Answer {
+        /// The instance in use, by name or identity
+        #[arg(long, short, env = "DNA_INSTANCE")]
+        instance: Option<String>,
+        #[command(subcommand)]
+        what: Option<AnswerDo>,
     },
     /// What changed in the store
     Change {
@@ -165,6 +155,37 @@ enum What {
         #[arg(long)]
         no_browser: bool,
     },
+    /// The ways of using DNA that are set up
+    Instance {
+        #[command(subcommand)]
+        what: Option<InstanceDo>,
+    },
+    /// The store: what it is, whether it is whole, and copies of it
+    Store {
+        #[command(subcommand)]
+        what: Option<StoreDo>,
+    },
+    /// Give an agent this store, over MCP on standard input and output
+    Mcp {
+        /// Who the agent is. Everything it captures is recorded as said by this one
+        #[arg(long, env = "DNA_BY")]
+        by: Option<String>,
+        /// The instance it uses when it names none
+        #[arg(long, short, env = "DNA_INSTANCE")]
+        instance: Option<String>,
+    },
+    /// Send any request, written as JSON
+    Do {
+        #[arg(default_value = "-")]
+        json: String,
+    },
+    /// See or control the service of the store. It starts by itself when it is needed, so this is seldom necessary
+    Service {
+        #[command(subcommand)]
+        what: Option<Control>,
+    },
+    /// Get the newest DNA, when the install command put this one here, and restart each service that is older
+    Update,
     /// Start the service when none runs, and tell a client library how to reach it. The answer holds a secret
     #[command(hide = true)]
     Door {
@@ -178,27 +199,6 @@ enum What {
     /// Tell the version and the numbers of this DNA, by which programs know whether they can work with it
     #[command(hide = true)]
     Speaks,
-    /// Send any request, written as JSON
-    Do {
-        #[arg(default_value = "-")]
-        json: String,
-    },
-    /// Give an agent this store, over MCP on standard input and output
-    Mcp {
-        /// Who the agent is. Everything it captures is recorded as said by this one
-        #[arg(long, env = "DNA_BY")]
-        by: Option<String>,
-        /// The instance it uses when it names none
-        #[arg(long, short, env = "DNA_INSTANCE")]
-        instance: Option<String>,
-    },
-    /// See or control the service of the store. It starts by itself when it is needed, so this is seldom necessary
-    Service {
-        #[command(subcommand)]
-        what: Option<Control>,
-    },
-    /// Get the newest DNA, when the install command put this one here, and restart each service that is older
-    Update,
     /// Put this program in place, for the install command. `apps/web/public/install.sh` types this to every DNA that is
     /// released after it, so it cannot change
     #[command(hide = true)]
@@ -292,8 +292,10 @@ enum DatumDo {
         #[command(flatten)]
         asked: Asked,
     },
-    /// Erase the content of datums for good. The words of a message are a fact about it: `--field text` erases them
-    /// too. The answer says what is attached and still holds content
+    /// Erase the content of datums for good
+    ///
+    /// The words of a message are a fact about it: `--field text` erases them too. The answer says what is attached
+    /// and still holds content.
     Erase {
         #[arg(required = true)]
         ids: Vec<String>,

@@ -331,7 +331,30 @@ impl Edit {
             "do": "edit", "fact": fact, "content": content(value), "by": by,
             "meaning": self.meaning, "starts": self.starts, "instance": names.instance_if_any(),
         });
-        cli.answer(request, &names, false)
+        let answer = names.ask(&request)?;
+        let mut steps = cli.out.steps();
+        match self.field_edited(&names, &fact)? {
+            Some(([thing, field], instance)) => steps.offer(&["fact", "history", &thing, &field], Some(&instance)),
+            None => steps.offer(&["datum", "get", answer["fact"].as_str().unwrap_or_default()], None),
+        }
+        cli.told(&answer, steps);
+        Ok(())
+    }
+
+    /// The thing and field that were edited, as they are named to ask their history, and the instance to ask it in.
+    fn field_edited(&self, names: &Names<'_>, fact: &str) -> Result<Option<([String; 2], String)>, Stop> {
+        // DNA edits in an instance only, so there is one by now.
+        let instance = names.instance()?;
+        if self.fact.is_none() {
+            let typed = [self.words[0].clone(), self.words[1].clone()];
+            return Ok(Some((typed, instance.into())));
+        }
+        let got = names.ask(&json!({ "do": "get", "ids": [fact], "instance": instance }))?;
+        let connects = &got["datums"][0]["connects"];
+        let named = |role: &str| connects[role][0].as_str().map(|id| names.typed(id));
+        Ok(named("subject")
+            .zip(named("field"))
+            .map(|(thing, field)| ([thing, field], instance.into())))
     }
 }
 

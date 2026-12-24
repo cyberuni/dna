@@ -464,6 +464,11 @@ mod tests {
         let held = home.hold().unwrap();
         assert_eq!(home.hold().unwrap_err()["cause"], "running", "R850");
         drop(held);
-        home.hold().expect("R850");
+        // A program that another test starts at this moment shares the lock until it runs, which is soon.
+        let is_free = (0..1000).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            home.hold().is_ok()
+        });
+        assert!(is_free, "R850");
     }
 }

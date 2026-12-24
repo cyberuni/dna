@@ -841,3 +841,5 @@ The independent spec judge, 2026-12-24, accepted by the coordinating agent. The 
 Agent's choice, 2026-12-24, from the independent spec judge's findings. R211 and R258 said this of facts only. It says what the program did already.
 
 The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. R212 spoke of facts only, and a question by handle is asked in no scope (R281). It says what the program did already. Updated: text, sources.
+
+The independent spec judge, third round, 2026-12-24, accepted by the coordinating agent. The sentence on handles could be read two ways. It says what the program did already. Updated: text.

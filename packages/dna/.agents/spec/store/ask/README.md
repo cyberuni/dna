@@ -407,7 +407,7 @@ flowchart TD
 
 - **R258** (induced) A question that does not ask for corrected datums too, for what connects a datum in a role, returns, for each scope it asks about, every counted, uncorrected datum of that scope (K33) that does and that holds at the chosen world time, and no other. A fact does not hold once a counted, uncorrected fact of the same scope that follows it has started, except in a field read as a sum (R218). In a field read as "current", it does not hold either once a later one has ended it (R213). A datum with neither a start nor an end that nothing ended always holds (E226).
   <!-- ail sdd.from: UC11, dna-spec; sdd.decided-by: decisions#D26 -->
-- **R972** (assumed) A datum that is not a fact, such as a membership, does not hold once a counted, uncorrected datum of the same scope that follows it has started. When it was replaced in its own scope, what followed it follows the replacement. For a question by handle, only what follows an alias in no scope ends it (E219, E222, E226).
+- **R972** (assumed) A datum that is not a fact, such as a membership, does not hold once a counted, uncorrected datum of the same scope that follows it has started. When it was replaced in its own scope, what followed it follows the replacement. For a question by handle, an alias, whatever its scope, is ended only by a follower that is in no scope (E219, E222, E226).
   <!-- ail sdd.from: UC11, UC9, UC10 -->
 - **R259** (assumed) A question for what connects a datum, with no role named, returns every datum that the same question would return for any one role, each with every role in which it connects that datum (E226).
   <!-- ail sdd.from: UC11, dna-spec; sdd.decided-by: decisions#D26 -->

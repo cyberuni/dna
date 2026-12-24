@@ -522,6 +522,8 @@ Agent's choice, 2026-12-24, from the independent spec judge's findings. A change
 
 The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. R640 said that a view of the past changes only by an erasure or a drop. Updated: text.
 
+The independent spec judge, third round, 2026-12-24, accepted by the coordinating agent. Without R640, nothing asked that erased content leaves the page. It says what the program did already. Updated: text.
+
 ## R974
 
 Agent's choice, 2026-12-24, from the independent spec judge's findings. `dna open --no-browser` was in the documentation and not here. It says what the program did already.

@@ -293,7 +293,7 @@ flowchart TD
   <!-- ail sdd.from: UC26, follow#R301 -->
 - **R639** (assumed) A capture of more than 20 datums is shown with the first 20 and the number of them all, and leads to the datum of its recording, whose page shows them as what it connects (R609): the first 20, and all of them when the person asks (E617).
   <!-- ail sdd.from: UC26 -->
-- **R973** (assumed) The page of changes gives every change of the store, whatever the settings are. A person can choose the instance in use there and no other setting, so R623 to R628 do not apply to the others. The page follows the store as R635 to R637 say, and R640 does not apply to it (E617).
+- **R973** (assumed) The page of changes gives every change of the store, whatever the settings are. A person can choose the instance in use there and no other setting, so R623 to R628 do not apply to the others. The page follows the store as R635 to R637 say, and R640 does not apply to it. Content that is erased or dropped leaves the page within 2 seconds, also while the person is reading farther down, where R636 moves nothing else (E617).
   <!-- ail sdd.from: UC26 -->
 - **R640** (induced) A view with recorded by left at now shows the effect of a change within 2 seconds after it is kept. A view with world time left at the present shows it within 2 seconds when a fact reaches its start or its end. Any other view changes only when something it shows is erased or dropped (E614, E617, E621).
   <!-- ail sdd.from: UC24, UC25, UC26, UC27, dna-spec, follow#R310; sdd.decided-by: decisions#D2 -->

@@ -890,6 +890,8 @@ Agent's choice, 2026-12-24 (decisions#D123). A stale answer that was written aga
 
 Agent's choice, 2026-12-24 (decisions#D123). The judge failed the clause: a question asked in the capture cannot see a replacement that was itself replaced since. Updated through the command: text.
 
+Agent's choice, 2026-12-24 (decisions#D125). Without them the capture would be refused (capture#R911). Updated through the command: text; added sdd.decided-by decisions#D125.
+
 ## R909
 
 Agent's choice, 2026-12-24 (decisions#D123). The next thing to do with a stale answer is to write it again in its place.

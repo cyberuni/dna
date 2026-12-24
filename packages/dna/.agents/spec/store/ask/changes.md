@@ -743,3 +743,9 @@ Cold judge, 2026-12-23. What it gave beside this is said by R216 and R217, and w
 Waits are read as every by default, so one that is added later leaves the earlier ones Updated through the command: text.
 
 Updated through the command: added sdd.from store#K36; added sdd.decided-by decisions#D120.
+
+## R910
+
+Agent's choice, 2026-12-24 (decisions#D124). A wait ends by an answer of the person it names, and no condition could say who captured what it finds.
+
+Renumbered through the command from R301 to R910.

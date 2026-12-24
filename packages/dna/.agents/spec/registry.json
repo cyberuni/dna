@@ -1907,6 +1907,22 @@
 						}
 					]
 				},
+				"R910": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC31",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC31"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D124",
+							"resolved": []
+						}
+					]
+				},
 				"UC6": {
 					"references": [
 						{
@@ -2184,7 +2200,8 @@
 			},
 			"retired": [
 				"R242",
-				"R279"
+				"R279",
+				"R301"
 			]
 		},
 		".agents/spec/store/ask/verdicts.md": {
@@ -3770,7 +3787,7 @@
 						},
 						{
 							"list": "sdd.decided-by",
-							"item": "decisions#D89",
+							"item": "decisions#{D89, D124}",
 							"resolved": []
 						}
 					]
@@ -4882,6 +4899,38 @@
 						}
 					]
 				},
+				"R911": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC4",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC4"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D125",
+							"resolved": []
+						}
+					]
+				},
+				"R912": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC4",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC4"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D125",
+							"resolved": []
+						}
+					]
+				},
 				"UC3": {
 					"references": [
 						{
@@ -4978,6 +5027,22 @@
 						}
 					]
 				},
+				"UC4.2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC4",
+							"resolved": [
+								".agents/spec/store/capture/README.md#UC4"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D125",
+							"resolved": []
+						}
+					]
+				},
 				"UC5": {
 					"references": [
 						{
@@ -5013,7 +5078,9 @@
 					"references": []
 				}
 			},
-			"retired": []
+			"retired": [
+				"R140"
+			]
 		},
 		".agents/spec/store/capture/verdicts.md": {
 			"statements": {},
@@ -10410,7 +10477,7 @@
 						},
 						{
 							"list": "sdd.decided-by",
-							"item": "decisions#D123",
+							"item": "decisions#{D123, D125}",
 							"resolved": []
 						}
 					]
@@ -11723,7 +11790,7 @@
 						},
 						{
 							"list": "sdd.decided-by",
-							"item": "decisions#{D89, D120}",
+							"item": "decisions#{D89, D120, D124}",
 							"resolved": []
 						}
 					]

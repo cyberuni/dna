@@ -52,6 +52,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Extensions:**
   - **UC4.1** (induced) The correction names a datum of its own capture: refused (E103).
     <!-- ail sdd.from: dna-spec -->
+  - **UC4.2** (assumed) The replacement of a fact does not name the thing and field of that fact: refused (E858).
+    <!-- ail sdd.from: UC4; sdd.decided-by: decisions#D125 -->
 
 ### **UC5** (induced) — Edit a fact (A1.1, A10.1)
 <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D21, D23}; sdd.serves: store#{A1.1, A10.1} -->
@@ -81,6 +83,7 @@ flowchart TD
   C -->|E102: a connection names a datum that is neither held nor in the capture| missing[Refused, naming that connection]
   C -->|E103: a correction names a datum of the same capture| same[Refused, naming that datum]
   C -->|E104: it holds a recording, or a record of an erasure, a drop, or a copy| own[Refused, naming that datum]
+  C -->|E858: a replacement of a fact does not name its thing and field| other[Refused, naming what is missing]
   C -->|E105: the store cannot take it| full[Refused, and none of it held]
   C -->|E106: DNA or the machine stops before confirming| cut[Kept whole or not at all]
   C -->|E112: a question that must find nothing finds something| there[Refused, naming what was found]
@@ -162,6 +165,10 @@ flowchart TD
   <!-- ail sdd.from: UC4, dna-spec; sdd.decided-by: decisions#D35 -->
 - **R121** (assumed) A correction of a recording, or of a record of an erasure, a drop, or a copy (K35), is kept, and changes nothing that the recording gives and nothing that DNA reports as erased, dropped, or copied (E100).
   <!-- ail sdd.from: UC4, dna-spec; sdd.decided-by: decisions#{D1, D37} -->
+- **R911** (assumed) A capture in which a datum connects a fact (K2) in the role `replaces`, and does not itself connect in the roles `subject` and `field` exactly the datums that the fact connects in them, is refused with a cause of its own, naming that datum, the fact, and what is missing or differs. None of the capture is held (E858).
+  <!-- ail sdd.from: UC4; sdd.decided-by: decisions#D125 -->
+- **R912** (assumed) A store that holds a replacement which R911 would refuse opens and answers every question as it did before, and that replacement stays until it is withdrawn or erased by its identity (E100).
+  <!-- ail sdd.from: UC4; sdd.decided-by: decisions#D125 -->
 
 ### UC5
 

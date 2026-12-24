@@ -251,3 +251,17 @@ Second round of the same judge. A store also gives the identities of words. Upda
 From D119, 2026-12-23. The app knows whom a name means, and DNA does not.
 
 Cold judge, 2026-12-23. That a mention is no wait is said by K49. Updated through the command: text.
+
+## R911
+
+Agent's choice, 2026-12-24 (decisions#D125). dna#48: such a replacement hid the fact, was shown nowhere, and an erasure by field did not reach it.
+
+Renumbered through the command from R140 to R911.
+
+## R912
+
+Agent's choice, 2026-12-24 (decisions#D125). A store must still open and answer. Nothing is converted.
+
+## UC4.2
+
+Agent's choice, 2026-12-24 (decisions#D125). From the decision graph.

@@ -69,6 +69,8 @@ only goes up**. The numbers begin at 1, and none is ever reused, also after a dr
   was said by their newest member (D90), **`erasing`** holds
   what is not yet gone from every file, and **`mark`** holds the store's own ID.
 - A recording covers a run of numbers, because a capture is written in one go. It is read back as connected to each of them.
+  A capture can be very large, so a question that wants only the recording never goes through the run. What does go through a long one first looks whether it can
+  be real, in a few steps however long it is, because damage can make a recording name any number.
 
 The file has a **form**, a number that rises when the tables change. It is 4 since D117. A store of a later form is refused, and so is one of the forms 1 to 3,
 which only a DNA from before the first release wrote. A store of an earlier form that DNA can read is given the newest one when it is opened. No such form exists yet.

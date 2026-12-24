@@ -58,6 +58,8 @@ fn derivations_index() -> String {
 const NO_FIELD: i64 = 0;
 const SEVERAL_FIELDS: i64 = i64::MIN;
 
+const LAST: &str = "select * from recording order by id desc limit 1";
+
 /// A capture is seldom larger than this many datums.
 const LONG_RUN: i64 = 100_000;
 
@@ -275,7 +277,13 @@ impl Sqlite {
     }
 
     fn next(&self) -> Result<Id, Refusal> {
-        Ok(self.last()?.map_or(Id::FIRST_MINTED, |last| last.id.later(1)))
+        let last = self.recordings(LAST, [])?;
+        let Some((last, first)) = last.first() else {
+            return Ok(Id::FIRST_MINTED);
+        };
+        // Nothing is written after a number that only damage can have given.
+        self.run(*first, last.id).map(drop)?;
+        Ok(last.id.later(1))
     }
 
     /// Runs one change to the file, all or none.
@@ -450,29 +458,26 @@ impl Sqlite {
             };
             Ok((recording, number(row, 1)?))
         })?;
-        let found = found.collect::<Result<Vec<_>, _>>()?;
-        for (recording, first) in &found {
-            self.is_run(*first, recording.id)?;
-        }
-        Ok(found)
+        Ok(found.collect::<Result<_, _>>()?)
     }
 
-    /// Damage can make a recording name more datums than fit in memory. A long run is counted before it is gone through.
-    fn is_run(&self, first: Id, id: Id) -> Result<(), Refusal> {
+    /// The datums that a recording names, from the first one up to itself. Whoever goes through them gets them here, because
+    /// damage can make them more than fit in memory. A question that only wants the recording does not pay for it.
+    fn run(&self, first: Id, id: Id) -> Result<impl Iterator<Item = Id>, Refusal> {
         let long = stored(id).saturating_sub(stored(first));
-        if long <= LONG_RUN {
-            return Ok(());
+        if long > LONG_RUN {
+            // None of these takes longer when the run is longer. Every datum takes some bytes, so the file bounds it too.
+            let mut is_whole = self.file.prepare_cached(
+                "select exists (select 1 from datum where id = ?2 - 1)
+                 and not exists (select 1 from recording where id >= ?1 and id < ?2)
+                 and ?2 - ?1 < (select page_count * page_size from pragma_page_count, pragma_page_size)",
+            )?;
+            if !is_whole.query_row([stored(first), stored(id)], |row| row.get(0))? {
+                let why = format!("the recording {id} names {long} datums, and they are not all its own");
+                return Err(Refusal::Damaged(why));
+            }
         }
-        let held = "select count(*) from datum where id >= ? and id < ?";
-        let held: i64 = self
-            .file
-            .query_row(held, [stored(first), stored(id)], |row| row.get(0))?;
-        let why = || {
-            Refusal::Damaged(format!(
-                "the recording {id} names {long} datums, and {held} of them are there"
-            ))
-        };
-        (held == long).then_some(()).ok_or_else(why)
+        Ok(first.until(id))
     }
 
     fn is_point(&self, point: Id) -> Result<(), Refusal> {
@@ -484,7 +489,7 @@ impl Sqlite {
         let mut changes = Vec::with_capacity(found.len());
         for (recording, first) in found {
             let mut datums = vec![];
-            for id in first.until(recording.id) {
+            for id in self.run(first, recording.id)? {
                 datums.extend(self.find(id)?);
             }
             changes.push(Change::new(recording, datums));
@@ -690,9 +695,11 @@ impl Network for Sqlite {
             return Ok(Some(Datum { id, body, links }));
         }
         let own = self.recordings("select * from recording where id = ?", [stored(id)])?;
-        Ok(own
-            .first()
-            .map(|(recording, first)| as_datum(recording, first.until(id))))
+        let own = own.first().map(|(recording, first)| {
+            let run = self.run(*first, id)?;
+            Ok::<_, Refusal>(as_datum(recording, run))
+        });
+        own.transpose()
     }
 
     fn attached(&self, to: Id, role: Option<Id>) -> Result<Vec<(Id, Id)>, Refusal> {
@@ -905,7 +912,7 @@ impl Network for Sqlite {
     }
 
     fn last(&self) -> Result<Option<Recording>, Refusal> {
-        let found = self.recordings("select * from recording order by id desc limit 1", [])?;
+        let found = self.recordings(LAST, [])?;
         Ok(found.into_iter().next().map(|(recording, _)| recording))
     }
 
@@ -1016,7 +1023,15 @@ impl Store for Sqlite {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{
+        ask::{Reader, Settings},
+        capture::{NewDatum, NewInstance, Ref, Who},
+    };
     use rusqlite::StatementStatus;
+    use std::sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc,
+    };
 
     /// Nothing here takes the power away. This sees only that SQLite was told, on any system.
     #[test]
@@ -1039,6 +1054,113 @@ mod tests {
             assert!(!find.exists([stored(v::TEXT), stored(role)]).unwrap());
         }
         assert_eq!(find.get_status(StatementStatus::RePrepare), 0);
+    }
+
+    /// A set of ten members, each with a text, and so many plain datums, all in one capture. Gives the instance, the set and
+    /// the point.
+    fn one_capture_of(store: &mut Sqlite, plain: usize) -> (Id, Id, Id) {
+        let me = || Who::Named("me".into());
+        let new = NewInstance {
+            name: "work".into(),
+            by: Some(me()),
+            voices: vec![me()],
+            ..Default::default()
+        };
+        let set_up = store.capture(&new.capture(&*store).unwrap(), 1).unwrap();
+        let mut datums = vec![NewDatum::saying("the set")];
+        for at in 0..10 {
+            let member = Ref::New(datums.len());
+            datums.push(NewDatum::new());
+            datums.push(NewDatum::fact(member, v::TEXT).with("said"));
+            datums.push(
+                NewDatum::new()
+                    .link(v::MEMBER, member)
+                    .link(v::SET, Ref::New(0))
+                    .with(at),
+            );
+            datums.push(NewDatum::fact(Ref::New(0), v::NAME).with(at));
+        }
+        datums.resize(datums.len() + plain, NewDatum::saying("plain"));
+        let capture = Capture {
+            datums,
+            by: Some(set_up.recording.by.into()),
+            ..Default::default()
+        };
+        let written = store.capture(&capture, 2).unwrap();
+        (set_up.ids()[0], written.ids()[0], written.recording.id)
+    }
+
+    /// F31. The steps that SQLite takes are counted, so this does not depend on how fast the machine is.
+    #[test]
+    fn a_question_does_not_go_through_all_that_was_captured_together() {
+        let steps_of = |plain: usize| -> Vec<(&str, u64)> {
+            let mut store = Sqlite::open(Path::new("")).unwrap();
+            let (instance, set, point) = one_capture_of(&mut store, plain);
+            let steps = Arc::new(AtomicU64::new(0));
+            let counted = steps.clone();
+            let count = move || counted.fetch_add(1, Ordering::Relaxed) == u64::MAX;
+            store.file.progress_handler(1, Some(count)).unwrap();
+            let settings = Settings::of(instance, 3);
+            let mut taken = vec![];
+            let mut ask = |name, question: &dyn Fn()| {
+                steps.store(0, Ordering::Relaxed);
+                question();
+                taken.push((name, steps.load(Ordering::Relaxed)));
+            };
+            let reader = || Reader::new(&store, &settings).unwrap();
+            ask("state", &|| assert_eq!(reader().state(set).unwrap().len(), 1));
+            ask("members", &|| {
+                assert_eq!(reader().members(set).unwrap()[0].members.len(), 10)
+            });
+            ask("recording", &|| assert!(store.recording(set).unwrap().is_some()));
+            ask("last", &|| assert!(store.last().unwrap().is_some()));
+            ask("last until", &|| assert!(store.last_until(2).unwrap().is_some()));
+            ask("next", &|| assert_eq!(store.next().unwrap(), point.later(1)));
+            // This one lists the whole run, and needs no step for each of it.
+            ask("the recording as a datum", &|| {
+                assert_eq!(store.find(point).unwrap().unwrap().all(v::RECORDED).count(), plain + 41);
+            });
+            taken
+        };
+        let long = usize::try_from(LONG_RUN).unwrap() + 1;
+        for ((name, few), (_, many)) in steps_of(0).into_iter().zip(steps_of(long)) {
+            assert!(
+                few > 0 && many < few * 2 + 500,
+                "{name}: {few} steps, and {many} after a large capture"
+            );
+        }
+    }
+
+    /// F30: a run that damage made long is refused before it is gone through, and nothing is written after it.
+    #[test]
+    fn a_long_run_that_is_damaged_is_refused() {
+        let far = 1_i64 << 62;
+        let last = "where id = (select max(id) from recording)";
+        for damage in [
+            format!("update recording set id = {far} {last}"),
+            format!("update recording set id = {} {last}", i64::MAX),
+            // With a datum right before it, so only the length tells.
+            format!("insert into datum values ({far} - 1, 0, null, x''); update recording set id = {far} {last}"),
+            format!("update recording set first = 1 {last}"),
+        ] {
+            let mut store = Sqlite::open(Path::new("")).unwrap();
+            let (_, _, point) = one_capture_of(&mut store, usize::try_from(LONG_RUN).unwrap());
+            assert_eq!(store.changes(BEGINNING, 9).unwrap().len(), 2);
+            store.file.execute_batch(&damage).unwrap();
+            let point = store.last().unwrap().map_or(point, |last| last.id);
+            let is_refused = |refusal: Option<Refusal>| {
+                assert!(matches!(refusal, Some(Refusal::Damaged(_))), "{damage}: {refusal:?}");
+            };
+            is_refused(store.find(point).err());
+            is_refused(store.changes(BEGINNING, 9).err());
+            // What is newest is asked for below the largest number, so a recording that has that one is not gone through.
+            match store.changes_before(None, 1) {
+                Ok(newest) => assert!(point == Id::AFTER_ALL && newest[0].point() < point, "{damage}"),
+                Err(refusal) => is_refused(Some(refusal)),
+            }
+            is_refused(store.next().err());
+            assert!(!store.check().unwrap().is_whole(), "{damage}");
+        }
     }
 
     /// No form came after this one yet, so this stands for a later DNA.

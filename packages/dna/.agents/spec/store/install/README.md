@@ -1,11 +1,9 @@
 ---
-imports:
-  store: ../README.md
-  reach: ../reach/README.md
-sources:
-  decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 metadata:
   ail: "1.0"
+  ail.imports.store: ../README.md
+  ail.imports.reach: ../reach/README.md
+  ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 ---
 
 # Install

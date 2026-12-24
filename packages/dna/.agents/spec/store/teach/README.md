@@ -1,13 +1,11 @@
 ---
-imports:
-  store: ../README.md
-  reach: ../reach/README.md
-  "docs-issue": https://github.com/cyberuni/dna/issues/41
-  "plugin-issue": https://github.com/cyberuni/dna/issues/42
-sources:
-  decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 metadata:
   ail: "1.0"
+  ail.imports.store: ../README.md
+  ail.imports.reach: ../reach/README.md
+  ail.imports.docs-issue: https://github.com/cyberuni/dna/issues/41
+  ail.imports.plugin-issue: https://github.com/cyberuni/dna/issues/42
+  ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 ---
 
 # Teach

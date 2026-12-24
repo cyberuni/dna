@@ -1,13 +1,11 @@
 ---
-imports:
-  dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
-  store-fit: https://github.com/cyberuni/dna/blob/main/.research/dna-store-fit/conclusion.md
-  plan: ../../../docs/plan.md
-  docs-issue: https://github.com/cyberuni/dna/issues/41
-sources:
-  decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 metadata:
   ail: "1.0"
+  ail.imports.dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
+  ail.imports.store-fit: https://github.com/cyberuni/dna/blob/main/.research/dna-store-fit/conclusion.md
+  ail.imports.plan: ../../../docs/plan.md
+  ail.imports.docs-issue: https://github.com/cyberuni/dna/issues/41
+  ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 ---
 
 # DNA store
@@ -41,7 +39,7 @@ The goals:
 - **G4** (induced) Several applications share one DNA store, each with its own instance schema.
   <!-- ail sdd.from: 90048fd -->
 - **G5** (tentative) An application writes changes to a datum that lives in GitHub, Asana, or Linear through DNA, and the change lands in that store, which stays the datum's home.
-  <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
+  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
 
 ## Non-goals
 
@@ -54,7 +52,7 @@ The goals:
 - **N4** (induced) Replacing the external stores. DNA does not become the home of an issue that GitHub, Asana, or Linear owns.
   <!-- ail sdd.from: 90048fd -->
 - **N5** (induced) Defining any application's instance schema. Each application owns its own. UC2 says what a schema can hold.
-  <!-- ail sdd.from: 90048fd, F23 -->
+  <!-- ail sdd.from: 90048fd -->
 - **N7** (approved) The spec is one for the whole DNA system, split into child specs by capability once the use cases settle (K1), never by delivery.
   <!-- ail sdd.from: 90048fd -->
 - **N8** (assumed) Moving an application's existing data into DNA.
@@ -129,9 +127,9 @@ The goals:
 - **K7** (induced) Change feed: every capture, erasure, and drop in the order DNA recorded them, which an application reads from a point it names. The record that DNA makes of a copy (K35), and the withdrawal of that record, are captures too.
   <!-- ail sdd.from: 90048fd -->
 - **K9** (directed) Meta-store: the store that holds identity, aliases, relations, and version-stamped cached content for external datums. The specification calls relations connections, and this cached content observations.
-  <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
+  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
 - **K10** (directed) Native store: the store where an application keeps its own information as native datums (K3) that follow the DNA model.
-  <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
+  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
 - **K11** (assumed) Confirmed: DNA has told the actor that its capture is kept.
   <!-- ail sdd.decided-by: decisions#D33 -->
 - **K12** (assumed) Expected scale: a store of 10 million datums (K21), used by 32 processes on one machine.
@@ -207,7 +205,7 @@ The goals:
 - **K47** (assumed) Offered: a version is offered once the install command and an update can get it. The release of a version is the work that leads to that.
   <!-- ail sdd.decided-by: decisions#{D108, D111} -->
 - **K48** (approved) Supported macOS: macOS 15 or later, on an Apple (arm64) or an Intel (x64) processor.
-  <!-- ail sdd.from: Council 2026-12-23; sdd.decided-by: decisions#D116 -->
+  <!-- ail sdd.decided-by: decisions#D116, Council 2026-12-23 -->
 - **K49** (assumed) Mention: a fact about a message in the field `mentions` of the starting vocabulary, with a participant as its value, such as a person or an agent. It says that whoever captured it takes the message to refer to that participant. A message can have none, one, or many, each a fact of its own. It is no wait (K36).
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D119 -->
 - **K50** (assumed) Page of the website: one page of the documentation website of DNA, with its title and its description.
@@ -224,7 +222,7 @@ The goals:
 - **A1** (directed) cynapse, an application on DNA.
   <!-- ail sdd.from: 90048fd -->
 - **A1.1** (directed) Keep the messages its agents use to communicate in the native store, ordered per subject datum, with edits to a body recorded (Q6).
-  <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
+  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
 - **A1.2** (induced) List work by state, as threads.
   <!-- ail sdd.from: 90048fd -->
 - **A2** (directed) cyber-truss, an application on DNA.
@@ -252,11 +250,11 @@ The goals:
 - **A5.3** (induced) Take a new idea in as a datum connected to a project.
   <!-- ail sdd.from: 90048fd -->
 - **A5.4** (directed) Show ongoing threads from the messages cynapse keeps in the native store.
-  <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
+  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
 - **A5.5** (directed) Let the Council post its own messages and give directions on a thread.
-  <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
+  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
 - **A6** (tentative) A person or a program that works with datums directly, without an application between.
-  <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
+  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
 - **A6.1** (tentative) Inspect what an application stored, and correct a datum.
   <!-- ail sdd.from: 90048fd -->
 - **A7** (induced) The owner of an external store, who never invokes DNA and is affected by what it observes and connects.
@@ -264,7 +262,7 @@ The goals:
 - **A7.1** (induced) Keep the external store the home of its datums, with DNA's observation never taken for the original.
   <!-- ail sdd.from: 90048fd -->
 - **A8** (directed) The Council, the person who owns the work, reaching DNA through the command center.
-  <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
+  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
 - **A9** (induced) The person who runs the store.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D32 -->
 - **A10** (induced) A fiction writer, through a writing application.
@@ -278,7 +276,7 @@ The goals:
 - **A14** (induced) The owner of DNA, who decides when a version of it is offered.
   <!-- ail sdd.decided-by: decisions#{D101, D111} -->
 - **A8.1** (directed) Post its own messages into the agents' threads and give directions, and see them kept beside the agents' messages.
-  <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
+  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
 
 - **A9.1** (induced) Have every agent on the machine use the store, with nothing to start or look after.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D32 -->

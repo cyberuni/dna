@@ -1,16 +1,14 @@
 ---
-imports:
-  dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
-  store: ../README.md
-  store-fit: https://github.com/cyberuni/dna/blob/main/.research/dna-store-fit/conclusion.md
-  mcp: https://github.com/cyberuni/dna/blob/main/.research/mcp-protocol/conclusion.md
-  axi: https://clibuilder.github.io/clibuilder/getting-started/axi/
-  "cli-issue": https://github.com/cyberuni/dna/issues/32
-  ask: ../ask/README.md
-sources:
-  decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 metadata:
   ail: "1.0"
+  ail.imports.dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
+  ail.imports.store: ../README.md
+  ail.imports.store-fit: https://github.com/cyberuni/dna/blob/main/.research/dna-store-fit/conclusion.md
+  ail.imports.mcp: https://github.com/cyberuni/dna/blob/main/.research/mcp-protocol/conclusion.md
+  ail.imports.axi: https://clibuilder.github.io/clibuilder/getting-started/axi/
+  ail.imports.cli-issue: https://github.com/cyberuni/dna/issues/32
+  ail.imports.ask: ../ask/README.md
+  ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 ---
 
 # Reach

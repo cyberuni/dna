@@ -108,6 +108,14 @@ test('R954, R955, R953: the workflow asks, keeps no token, and publishes the fil
 	assert.doesNotMatch(workflow, /secrets\.|NODE_AUTH_TOKEN|NPM_TOKEN|_authToken/, 'R955')
 	assert.equal(workflow.match(/npm pack/g).length, 1, 'R953')
 	assert.doesNotMatch(publish, /npm pack/, 'R953: what is published was packed before the tests')
+	const downloads = workflow.split('uses: actions/download-artifact@').slice(1)
+	assert.equal(downloads.length, 2)
+	for (const download of downloads)
+		assert.match(
+			download,
+			/^\S+\n\s+with:\n\s+artifact-ids: \$\{\{ needs\.pack\.outputs\.packed \}\}\n/,
+			'R953: that very file',
+		)
 })
 
 test('R956, R959: the package names its repository, and its readme says how to add and use it', () => {

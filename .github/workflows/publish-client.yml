@@ -25,6 +25,8 @@ jobs:
       actions: read
     outputs:
       node: ${{ steps.check.outputs.node }}
+      # Its id, and not its name: a file that another job puts in its place has another id, and is not found.
+      packed: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -38,7 +40,8 @@ jobs:
       # npm does not make this folder.
       - run: mkdir "$RUNNER_TEMP/packed" && npm pack --pack-destination "$RUNNER_TEMP/packed"
         working-directory: packages/dna
-      - uses: actions/upload-artifact@v7
+      - id: upload
+        uses: actions/upload-artifact@v7
         with:
           name: client
           path: ${{ runner.temp }}/packed/*.tgz
@@ -61,7 +64,7 @@ jobs:
           package-manager-cache: false
       - uses: actions/download-artifact@v8
         with:
-          name: client
+          artifact-ids: ${{ needs.pack.outputs.packed }}
           path: ${{ runner.temp }}/packed
       # The `dna` that a person gets today. With none offered, this fails and nothing is published.
       - run: curl -fsSL https://cyberuni.github.io/dna/install.sh | sh
@@ -91,11 +94,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/download-artifact@v8
         with:
-          name: client
+          artifact-ids: ${{ needs.pack.outputs.packed }}
           path: ${{ runner.temp }}/packed
       - run: npm publish "$RUNNER_TEMP"/packed/*.tgz
       - if: failure()
         run: |
           echo "::error::@cyberuni/dna was not published. The step above says why. When npm does not trust this run," \
             "check the trusted publisher in the package settings on npmjs.com: repository cyberuni/dna, workflow" \
-            "publish-client.yml, environment release, with npm publish allowed. Then run this workflow again."
+            "publish-client.yml, environment release, with npm publish allowed. One that published nothing within two days" \
+            "of being added has expired: delete it and add it again. Then run this workflow again."

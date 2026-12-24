@@ -106,6 +106,8 @@ The specification: "A change reaches what was derived from it, not what mentions
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. It could be read against R804, R807, and R837. Updated: text.
 
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. It could be read as if each of them always did. Updated: text.
+
 ## R812
 
 Reading a thread, or keeping a second summary of it, is no news about it. Otherwise every summary would make the others stale.
@@ -157,6 +159,8 @@ A capture is never refused for what it says, so asking has to say it.
 ## R822
 
 An actor wants to know what to look at again: it said open, and now it says closed.
+
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. UC34 promises what a source gave then and gives now, and a total is no datum. The program does not do this yet, which is dna#80. Updated: text.
 
 ## R823
 

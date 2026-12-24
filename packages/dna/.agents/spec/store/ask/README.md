@@ -9,7 +9,7 @@ metadata:
 
 # Ask
 
-(assumed) An actor finds datums, and learns what holds, as of any moment it names.
+(assumed) An actor learns what holds, as of any moment it names.
   <!-- ail -->
 
 The terms, actors, and non-goals of the parent design spec, [DNA store](../README.md), hold here.
@@ -198,7 +198,7 @@ flowchart TD
   Q -->|E234: it goes on from a continuation of another question, or one this store never gave| q5[Refused]
   Q -->|E235: it asks by handle, and its world time is no date| q6[Refused, naming the world time]
   Q -->|E236: recorded by a point or a moment before the instance in use was set up| q7[Refused, naming the instance]
-  Q -->|E238: it begins after a datum that never was a member of the set, or also goes back from the last| q8[Refused, naming that datum]
+  Q -->|E238: it begins after a datum that has no place in the set in any scope asked about, or also goes back from the last| q8[Refused, naming that datum]
   Q -->|E217: its settings can be met| q4[Answered by them, or by the defaults]
   M([A membership of the set])
   M -->|E218: counted, not corrected, and holds| m1[Its member is returned, in order]
@@ -321,7 +321,7 @@ flowchart TD
   <!-- ail sdd.from: UC7 -->
 - **R289** (assumed) A question that is recorded by a point this store never gave is refused, naming the point (E214).
   <!-- ail sdd.from: UC7 -->
-- **R292** (assumed) What a question is recorded by is a point that the store gave (K14), or a moment, as a date and time. A point takes in the change at that point and everything before it, and a moment everything recorded up to it, what was recorded at that very moment included. The identity of any other datum that the store recorded stands for the point of the change that recorded it (E217).
+- **R292** (assumed) What a question is recorded by is the point of a change, which the store gave (K14), or a moment, as a date and time. A point takes in the change at that point and everything before it, and a moment everything recorded up to it, what was recorded at that very moment included. The identity of any other datum that the store recorded stands for the point of the change that recorded it (E217).
   <!-- ail sdd.from: UC7 -->
 - **R293** (assumed) A question recorded by a point or a moment before the instance in use was set up is refused, naming the instance, and told apart from one that names no instance the store holds (E236).
   <!-- ail sdd.from: UC7 -->
@@ -407,8 +407,8 @@ flowchart TD
 
 - **R258** (induced) A question that does not ask for corrected datums too, for what connects a datum in a role, returns, for each scope it asks about, every counted, uncorrected datum of that scope (K33) that does and that holds at the chosen world time, and no other. A fact does not hold once a counted, uncorrected fact of the same scope that follows it has started, except in a field read as a sum (R218). In a field read as "current", it does not hold either once a later one has ended it (R213). A datum with neither a start nor an end that nothing ended always holds (E226).
   <!-- ail sdd.from: UC11, dna-spec; sdd.decided-by: decisions#D26 -->
-- **R972** (assumed) A datum that is not a fact, such as a membership, does not hold once a counted, uncorrected datum of the same scope that follows it has started (E219, E226).
-  <!-- ail sdd.from: UC11, UC31 -->
+- **R972** (assumed) A datum that is not a fact, such as a membership, does not hold once a counted, uncorrected datum of the same scope that follows it has started. When it was replaced in its own scope, what followed it follows the replacement. For a question by handle, only what follows an alias in no scope ends it (E219, E222, E226).
+  <!-- ail sdd.from: UC11, UC9, UC10 -->
 - **R259** (assumed) A question for what connects a datum, with no role named, returns every datum that the same question would return for any one role, each with every role in which it connects that datum (E226).
   <!-- ail sdd.from: UC11, dna-spec; sdd.decided-by: decisions#D26 -->
 - **R260** (assumed) A question that names several datums, each with a role or with any role, returns every datum that connects all of them so, which is each datum that the same question would return for every one of them alone, and no other (E226).

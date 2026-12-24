@@ -92,6 +92,8 @@ First judge round, 2026-12-22. Updated through the command: text.
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. Nobody recorded a word of the starting vocabulary. It says what the program did already. Updated: text.
 
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. The withdrawal was not named. It says what the program did already. Updated: text.
+
 ## R410
 
 The specification, "Forgetting".
@@ -117,6 +119,8 @@ Without them no question could say whether the datums it covers count.
 First judge round, 2026-12-22. Updated through the command: text.
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. As R409. Updated: text.
+
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. The withdrawal was not named. It says what the program did already. Updated: text.
 
 ## R415
 
@@ -222,6 +226,10 @@ Agent's choice, 2026-12-24, from the independent spec judge's findings. UC14 pro
 
 Agent's choice, 2026-12-24, from the independent spec judge's findings. No criterion covered these requests. It says what the program did already.
 
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. A dropped datum was not named. Updated: text.
+
 ## UC13.7
 
 Agent's choice, 2026-12-24, from the independent spec judge's findings. From the decision graph.
+
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. As R979. Updated: text.

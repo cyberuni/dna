@@ -30,6 +30,8 @@ Written for the capability of copying a store, D70 to D72.
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. As R707. Updated: text.
 
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. As R707. Updated: text.
+
 ## UC29.4
 
 Written for the capability of copying a store, D70 to D72.
@@ -98,6 +100,8 @@ First judge round, 2026-12-22. Updated through the command: text.
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. Two causes were left out. It says what the program did already. Updated: text.
 
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. "Plain text" did not say which paths are meant. Updated: text.
+
 ## R707
 
 Written for the capability of copying a store, D70 to D72.
@@ -105,6 +109,8 @@ Written for the capability of copying a store, D70 to D72.
 First judge round, 2026-12-22. Updated through the command: text.
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. It left out the reason. It says what the program did already. Updated: text.
+
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. DNA learns this only when it takes the place. It says what the program did already. Updated: text.
 
 ## R708
 

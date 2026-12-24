@@ -26,7 +26,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Extensions:**
   - **UC3.1** (assumed) The capture has no datum or no author: refused (E101).
     <!-- ail -->
-  - **UC3.2** (assumed) A connection names a datum that is neither held nor in the capture: refused (E102).
+  - **UC3.2** (assumed) A connection names a datum that is not in the capture, and is not held or was dropped: refused (E102).
     <!-- ail -->
   - **UC3.3** (assumed) The capture holds a record that only DNA may write: refused (E104).
     <!-- ail -->
@@ -66,7 +66,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail -->
   - **UC5.2** (assumed) Something happened in a story, and no start is given: refused (E110).
     <!-- ail -->
-  - **UC5.3** (assumed) The datum named is not a fact the store holds: refused (E111).
+  - **UC5.3** (assumed) The datum named is not a fact the store holds, or was dropped: refused (E111).
     <!-- ail -->
   - **UC5.4** (assumed) Someone else edited the same fact first: both edits are kept (E107, E108).
     <!-- ail -->
@@ -78,7 +78,7 @@ flowchart TD
   C([A capture])
   C -->|E100: every part can be kept| kept[Confirmed, with the identity of each datum]
   C -->|E101: it has no datum, or no author| empty[Refused, naming what is missing]
-  C -->|E102: a connection names a datum that is neither held nor in the capture| missing[Refused, naming that connection]
+  C -->|E102: a connection names a datum that is not in the capture, and is not held or was dropped| missing[Refused, naming that connection]
   C -->|E103: a correction names a datum of the same capture| same[Refused, naming that datum]
   C -->|E104: it holds a recording, or a record of an erasure, a drop, or a copy| own[Refused, naming that datum]
   C -->|E858: a replacement of a fact does not name its thing and field| other[Refused, naming what is missing]
@@ -91,7 +91,7 @@ flowchart TD
   X -->|E108: it was recorded wrongly| replaces[A new fact replaces the named one]
   X -->|E109: neither the actor nor the schema says which| which[Refused, asking which]
   X -->|E110: something happened in a story, with no start given| start[Refused, asking when]
-  X -->|E111: the datum named is no fact the store holds| nofact[Refused, naming it]
+  X -->|E111: the datum named is no fact the store holds, or was dropped| nofact[Refused, naming it]
 ```
 
 ## Criteria
@@ -172,9 +172,9 @@ flowchart TD
 
 - **R122** (assumed) An edit that is not refused is a capture of one fact, with a recording, and is refused when it names no author (E101, E107, E108).
   <!-- ail sdd.from: UC5 -->
-- **R123** (induced) An edit adds a fact that follows the named fact when the actor says that something happened, or when the actor does not say and the schema of the instance in use says so for that field (E107).
+- **R123** (induced) An edit adds a fact that follows the named fact when the actor says that something happened, or when the actor does not say and the schema of the instance in use says only that for that field (E107).
   <!-- ail sdd.from: UC5, dna-spec; sdd.decided-by: decisions#D23 -->
-- **R124** (induced) An edit adds a fact that replaces the named fact when the actor says that it was recorded wrongly, or when the actor does not say and the schema of the instance in use says so for that field (E108).
+- **R124** (induced) An edit adds a fact that replaces the named fact when the actor says that it was recorded wrongly, or when the actor does not say and the schema of the instance in use says only that for that field (E108).
   <!-- ail sdd.from: UC5, dna-spec; sdd.decided-by: decisions#{D23, D37} -->
 - **R125** (assumed) The fact an edit adds is about the same thing and field as the named fact, and in the same scope. When the edit replaces the named fact, the new fact also starts at the point the actor gives, if it gives one (E107, E108).
   <!-- ail sdd.from: UC5, dna-spec; sdd.decided-by: decisions#D37 -->
@@ -188,7 +188,7 @@ flowchart TD
   <!-- ail sdd.from: UC5; sdd.decided-by: decisions#D2 -->
 - **R129** (assumed) Two edits that name the same fact are both kept, each as a fact of its own (E107, E108).
   <!-- ail sdd.from: UC5; sdd.decided-by: decisions#D37 -->
-- **R130** (assumed) An edit that names a datum which is no fact, or which the store does not hold, is refused, naming it (E111).
+- **R130** (assumed) An edit that names a datum which is no fact, which the store does not hold, or which was dropped, is refused, naming it (E111).
   <!-- ail sdd.from: UC5, dna-spec; sdd.decided-by: decisions#D21 -->
 
 ## Open questions

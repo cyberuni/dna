@@ -140,6 +140,8 @@ Agent's choice, 2026-12-24 (decisions#D126). One outcome: the answer fits the in
 
 Agent's choice, 2026-12-24 (decisions#D126). From the need in the issue (docs-issue).
 
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. A6.1 is about what an application stored, which looking up documentation does not serve. Updated: serves.
+
 ## UC41.1
 
 Agent's choice, 2026-12-24 (decisions#D126). From the decision graph.

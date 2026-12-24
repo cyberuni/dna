@@ -60,7 +60,7 @@ An answer is kept by capturing it (UC3) with its sources (K39). This spec says w
 ```mermaid
 flowchart TD
   S([A source, as it was read and as it is now])
-  S -->|E800: it gives the same| s1[It leaves the answer as it is]
+  S -->|E800: it gives the same, and no other edge applies| s1[It leaves the answer as it is]
   S -->|E801: it is corrected| s2[It makes the answer stale]
   S -->|E802: it gives something else| s2
   S -->|E803: content that it gave was erased| s2
@@ -113,7 +113,7 @@ flowchart TD
   <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D96 -->
 - **R810** (induced) A kept answer is stale when a source is, or gives, a stale kept answer, and unknown when nothing makes it stale and a source is, or gives, an unknown one, through any number of steps. Kept answers that are derived from each other in a loop are fresh when nothing else makes one of them stale or unknown (E805).
   <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D93 -->
-- **R811** (induced) A change to a datum that only connects a source in a role that says nothing about it, such as a scene that mentions Ann, does not make an answer derived from that source stale, unless the source is a reading in that role. A fact about the source, a membership when the source is a set, and a merge of it do say something about it (E800).
+- **R811** (induced) A change to a datum that only connects a source in a role that says nothing about it, such as a scene that mentions Ann, does not make an answer derived from that source stale, unless the source is a reading in that role. R804, R807, and R837 say when a fact about the source, a membership of it when it is a set, or a merge of it makes the answer stale (E800).
   <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D94 -->
 - **R812** (assumed) For a source that is a thing or a set and no reading, two kinds of facts about it change nothing: those in the fields `awaits`, `read to`, and `dealt with`, and those that are themselves derived from it, from a reading of it, or from a fact about it (E800).
   <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D94 -->
@@ -135,7 +135,7 @@ flowchart TD
   <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D95 -->
 - **R821** (assumed) A kept answer is unknown, when nothing makes it stale, when the moment read that it or a reading names is neither a point of this store nor a date, or is later than its capture, and for each reading whose start is not on the timeline of its scope (E806, E808).
   <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D96 -->
-- **R822** (assumed) The report of a kept answer that is stale or unknown names every source that makes it so, apart by the causes E801 to E806, and, where the facts or other datums that it gives differ, those given only then and those given only now (E807, E808).
+- **R822** (assumed) The report of a kept answer that is stale or unknown names every source that makes it so, apart by the causes E801 to E806, and, where the facts or other datums that it gives differ, those given only then and those given only now. For a source that gives a total (ask#R218), it gives the total then and the total now (E807, E808).
   <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D93 -->
 - **R823** (induced) A question that is recorded by an earlier point or moment reports a kept answer as the same question did then, with the time of that point or moment as the present, unless something was erased or dropped since (E813).
   <!-- ail sdd.from: UC34, ask#R231 -->

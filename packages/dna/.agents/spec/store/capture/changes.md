@@ -18,6 +18,8 @@ From the decision graph: a path that does not reach the goal, which the sources 
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
 
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. As R116. Updated: text.
+
 ## UC3.3
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
@@ -53,6 +55,8 @@ From the decision graph: a path that does not reach the goal, which the sources 
 ## UC5.3
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. As R130. Updated: text.
 
 ## UC5.4
 
@@ -168,9 +172,13 @@ So that everything a capture owes its actor holds for an edit.
 
 The specification: an instance says, for each field, which of the two an ordinary edit means.
 
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. A schema that says both is R128's. Updated: text.
+
 ## R124
 
 The specification: an instance says, for each field, which of the two an ordinary edit means.
+
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. A schema that says both is R128's. Updated: text.
 
 ## R125
 
@@ -197,6 +205,8 @@ A disagreement is an answer, so neither edit is lost. What the state then return
 ## R130
 
 D21: an edit replaces a fact about a thing, never the thing.
+
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. R116 tells a dropped datum from one that is not held. Updated: text.
 
 ## UC3.6
 

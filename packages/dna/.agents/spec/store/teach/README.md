@@ -13,12 +13,12 @@ metadata:
 (assumed) A person or an agent learns from the installed DNA how to use it, in words that fit that version.
   <!-- ail sdd.from: docs-issue; sdd.decided-by: decisions#D126 -->
 
-The terms, actors, and non-goals of the parent design spec, [DNA store](../README.md), hold here.
+The terms, actors, and non-goals of the parent design spec, [DNA store](../README.md), hold here. Writing instructions into the folders of agent tools is no goal either (decisions#D126).
 
 ## Use cases
 
-### **UC41** (assumed) — Look up how to use the installed DNA (A6.1, A11.3)
-<!-- ail sdd.from: docs-issue; sdd.serves: store#{A6.1, A11.3}; sdd.decided-by: decisions#D126 -->
+### **UC41** (assumed) — Look up how to use the installed DNA (A11.3)
+<!-- ail sdd.from: docs-issue; sdd.decided-by: decisions#D126; sdd.serves: store#A11.3 -->
 
 - **Trigger:** a person or an agent wants to know how to do something with DNA.
 - **Entry node:** `D`

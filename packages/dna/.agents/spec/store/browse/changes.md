@@ -12,6 +12,8 @@ Finding of the second cold judge, 2026-12-22. One outcome instead of two. Update
 
 Issue 18: the owner needs to see what DNA holds and take part in threads. D32: the dashboard goes through the service.
 
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. R974 lets a person decline the browser. Updated: inputs.
+
 ## UC23.1
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
@@ -226,6 +228,8 @@ See UC25.1.
 
 A setting that is ignored gives a wrong answer that looks right.
 
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. An unknown page was not specified. It says what the program did already. Updated: text.
+
 ## R633
 
 A question needs an instance (R16), and reading a datum or a change does not.
@@ -258,6 +262,8 @@ A bulk load must not fill the page. The number is an agent choice. Asked in the 
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. "Browsed whole" was more than R611 and R665 allow. Updated: text.
 
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. The recording connects these datums, so neither the settings nor the parts of R611 and R620 apply. It says what the program did already. Updated: text.
+
 ## R640
 
 The specification: latest moves as datums arrive, and an answer for a past moment stays as it is.
@@ -279,6 +285,8 @@ Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text
 Finding of the cold judge, second round, 2026-12-22, on D89. Updated through the command: text.
 
 Finding of the cold judge, second round, 2026-12-22, on D89. Updated through the command: text.
+
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. The size of a part was not given. It says what the program did already. Updated: text.
 
 ## R643
 
@@ -488,6 +496,8 @@ Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. The inbox does not show all four settings, so R623 is left out too. Updated: text.
 
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. The inbox asks about now, so it is never a view of the past. Updated: text.
+
 ## R676
 
 decisions#D89
@@ -510,9 +520,13 @@ decisions#D89
 
 Agent's choice, 2026-12-24, from the independent spec judge's findings. A change is given as it was recorded, so no setting but the instance, which names what is shown, has a meaning there. The program still marks this page as a view of the past, which is filed as a bug.
 
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. R640 said that a view of the past changes only by an erasure or a drop. Updated: text.
+
 ## R974
 
 Agent's choice, 2026-12-24, from the independent spec judge's findings. `dna open --no-browser` was in the documentation and not here. It says what the program did already.
+
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. The view was left out. Updated: text.
 
 ## R975
 
@@ -525,3 +539,5 @@ Agent's choice, 2026-12-24, from the independent spec judge's findings. From the
 ## UC23.5
 
 Agent's choice, 2026-12-24, from the independent spec judge's findings. From the decision graph.
+
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. It was wider than R975. Updated: text.

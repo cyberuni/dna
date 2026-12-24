@@ -2079,9 +2079,16 @@
 						},
 						{
 							"list": "sdd.from",
-							"item": "UC31",
+							"item": "UC9",
 							"resolved": [
-								".agents/spec/store/ask/README.md#UC31"
+								".agents/spec/store/ask/README.md#UC9"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "UC10",
+							"resolved": [
+								".agents/spec/store/ask/README.md#UC10"
 							]
 						}
 					]
@@ -13581,9 +13588,8 @@
 						},
 						{
 							"list": "sdd.serves",
-							"item": "store#{A6.1, A11.3}",
+							"item": "store#A11.3",
 							"resolved": [
-								".agents/spec/store/README.md#A6.1",
 								".agents/spec/store/README.md#A11.3"
 							]
 						},

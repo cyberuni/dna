@@ -3,7 +3,7 @@
 use super::{
     names::Names,
     run::{Cli, Stop, Told},
-    steps::IDENTITY,
+    steps::{DATUM, IDENTITY, TEXT},
     view::View,
     Asked,
 };
@@ -158,11 +158,11 @@ pub fn offer_again(names: &Names<'_>, answer: &Value, view: &mut View<'_>) -> Re
             let words = [
                 "answer",
                 "keep",
-                "<text>",
+                TEXT,
                 "--replaces",
                 &typed,
                 "--from",
-                "<datum>",
+                DATUM,
                 "--by",
                 IDENTITY,
             ];

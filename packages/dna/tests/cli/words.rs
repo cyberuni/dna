@@ -212,3 +212,54 @@ fn a_store_from_before_words_were_kept_is_searched_at_once_and_prepared_by_its_s
     assert_eq!(ada.json(&["do", request]), found, "R941");
     assert_eq!(ada.json(&["store", "check"])["whole"], true);
 }
+
+/// What follows `--` is no flag, so the next part is asked for before it.
+#[test]
+fn the_next_part_of_a_text_that_begins_like_a_flag_goes_on_with_it() {
+    let ada = Ada::new();
+    for at in 0..3 {
+        ada.done(&["datum", "add", "--", &format!("-foo {at}")]);
+    }
+    let out = ada.done(&["datum", "find", "--", "-foo"]);
+    let first = ada.follow(&offered(&out)[0]).done();
+    assert!(first.starts_with("datums[3]"), "R944: {first}");
+    for typed in [
+        &["datum", "search", "--most", "1", "--", "-foo"][..],
+        &["datum", "search", "--full", "--most=1", "--", "-foo"],
+    ] {
+        let out = ada.done(typed);
+        let next = offered(&out).into_iter().find(|line| line.contains("--part")).unwrap();
+        assert!(next.ends_with(" -- -foo"), "R583: {next}");
+        let rest = ada.follow(&next).done();
+        assert!(rest.contains("-foo 1") && !rest.contains("-foo 2"), "R581: {rest}");
+    }
+}
+
+#[test]
+fn an_offered_line_takes_no_word_for_a_placeholder_and_stays_one_line() {
+    let ada = Ada::new();
+    let out = ada.run(&["datum", "show", "<text>"]);
+    assert_eq!(
+        bare(&offered(&out.out)[0]),
+        "dna datum search '<text>' --instance chat",
+        "R583"
+    );
+    ada.follow(&offered(&out.out)[0]).done();
+
+    let out = ada.run(&["datum", "show", "bread\nstarters"]);
+    let next = offered(&out.out);
+    assert_eq!(
+        bare(&next[0]),
+        "dna datum search 'bread starters' --instance chat",
+        "R583"
+    );
+
+    // A word with a line break that is typed again comes back as it was.
+    for at in 0..2 {
+        ada.done(&["datum", "add", &format!("sour {at}")]);
+    }
+    let out = ada.done(&["datum", "search", "--most", "1", "sour\nsour"]);
+    let next = offered(&out).into_iter().find(|line| line.contains("--part")).unwrap();
+    assert!(next.contains("$(printf %b 'sour\\nsour')"), "R583: {next}");
+    assert!(ada.follow(&next).done().starts_with("datums[1]"), "R583");
+}

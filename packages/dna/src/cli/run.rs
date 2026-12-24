@@ -3,7 +3,7 @@
 use super::{
     answers, browser, encode, examples,
     names::Names,
-    steps::{self, called, Steps, IDENTITY, YOU},
+    steps::{self, called, Steps, FILE, IDENTITY, NAME, TEXT, VALUE, YOU},
     teach,
     view::{self, How, View},
     ChangeDo, Control, DatumDo, Format, InstanceDo, StoreDo, ThreadDo, Typed, What,
@@ -935,12 +935,12 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
             steps.offer(&["store", "check"], None);
             // A copy is made by somebody the store holds, and a new store holds nobody.
             if !answer["runner"].is_null() {
-                steps.offer(&["store", "copy", "<file>", "--by", IDENTITY], None);
+                steps.offer(&["store", "copy", FILE, "--by", IDENTITY], None);
             }
         }
         What::Instance { .. } => {
             steps.offer(&["instance", "list"], None);
-            steps.offer(&["instance", "set-up", "<name>", "--by", YOU], None);
+            steps.offer(&["instance", "set-up", NAME, "--by", YOU], None);
         }
         What::Datum { .. } | What::Change { .. } | What::Fact { .. } | What::Set { .. } => {
             // Facts and members are read in an instance, so the next command names one.
@@ -950,7 +950,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                 What::Datum { .. } => {
                     match answer["changes"][0].is_null() {
                         true => steps.offer(&["datum", "capture", "--help"], None),
-                        false => steps.offer(&["datum", "add", "<text>", "--by", IDENTITY], None),
+                        false => steps.offer(&["datum", "add", TEXT, "--by", IDENTITY], None),
                     }
                     let first = answer["changes"]
                         .as_array()
@@ -973,7 +973,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                             "edit",
                             "--fact",
                             id,
-                            "<value>",
+                            VALUE,
                             "--by",
                             IDENTITY,
                             "--meaning",
@@ -986,7 +986,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                 What::Set { .. } => match (set_in(&answer), first_instance) {
                     (Some(set), Some(instance)) => {
                         steps.offer(&["set", "show", set], Some(instance));
-                        let words = ["set", "add", set, "--name", "<name>", "--by", IDENTITY];
+                        let words = ["set", "add", set, "--name", NAME, "--by", IDENTITY];
                         steps.offer(&words, Some(instance));
                     }
                     _ => steps.offer(&["set", "show", "--help"], None),
@@ -1023,7 +1023,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
         _ => {
             steps.offer(&["thread", "list"], instance);
             if let Some(first) = answer["answers"][0]["threads"][0]["id"].as_str() {
-                steps.offer(&["thread", "post", first, "<text>", "--by", IDENTITY], instance);
+                steps.offer(&["thread", "post", first, TEXT, "--by", IDENTITY], instance);
             }
         }
     }
@@ -1070,11 +1070,11 @@ fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
     let first = &instances["instances"][0];
     match called(first) {
         Some(first) => steps.offer(&["thread", "list"], Some(first)),
-        None => steps.offer(&["instance", "set-up", "<name>", "--by", YOU], None),
+        None => steps.offer(&["instance", "set-up", NAME, "--by", YOU], None),
     }
     steps.offer(&["change", "recent"], None);
     if !about["runner"].is_null() {
-        steps.offer(&["datum", "add", "<text>", "--by", IDENTITY], None);
+        steps.offer(&["datum", "add", TEXT, "--by", IDENTITY], None);
     }
     steps.offer(&["--help"], None);
     view.steps = steps;

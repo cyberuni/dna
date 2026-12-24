@@ -25,6 +25,12 @@ create table prepared (upto integer not null, rule text not null);
 create table dropped (datum integer primary key);
 ";
 
+/// The most text that is made ready in one step, so that a request does not wait long for it. A longer text goes alone.
+const TEXT_AT_ONCE: usize = 1_000_000;
+/// The most texts that one erasure or drop takes out of the index one by one. For more, it is quicker to write the whole
+/// index anew.
+const ONE_BY_ONE: usize = 400;
+
 /// More of them would make an expression that SQLite refuses. The text is looked at anyway.
 const MOST_TERMS: usize = 32;
 /// The most characters of a word that the index is given and asked for. A longer word is looked at in its text.
@@ -193,7 +199,45 @@ impl Sqlite {
         Ok(())
     }
 
-    /// Prepares the newest of what is left, at most `most` datums, all or none.
+    /// Takes texts out of the index while `go` empties their datums, and leaves nothing of their words. SQLite takes a
+    /// few out one by one. For many it is far quicker to only mark them, and to write the index anew.
+    pub(super) fn taking_out(
+        &self,
+        ids: &[Id],
+        go: impl FnOnce(&mut BTreeSet<String>) -> Result<(), Refusal>,
+    ) -> Result<(), Refusal> {
+        let upto = self.unprepared()?;
+        let mut is_text = self
+            .file
+            .prepare_cached("select 1 from datum where id = ? and kind = ?")?;
+        let mut texts = 0;
+        for id in ids.iter().map(|id| stored(*id)).filter(|id| *id > upto) {
+            texts += usize::from(is_text.exists([id, TEXT])?);
+            if texts > ONE_BY_ONE {
+                break;
+            }
+        }
+        let mut gone = BTreeSet::new();
+        if texts <= ONE_BY_ONE {
+            go(&mut gone)?;
+            return self.leave_no_beginning(&gone);
+        }
+        // All of this is in the transaction of the caller, so whatever stops it half way also takes the setting back.
+        self.take_words_from_the_file(false)?;
+        go(&mut gone)?;
+        self.write_the_index_anew()?;
+        self.take_words_from_the_file(true)
+    }
+
+    fn take_words_from_the_file(&self, at_once: bool) -> Result<(), Refusal> {
+        let mut set = self
+            .file
+            .prepare_cached("insert into words (words, rank) values ('secure-delete', ?)")?;
+        set.execute([at_once])?;
+        Ok(())
+    }
+
+    /// Prepares the newest of what is left, at most `most` datums and about `TEXT_AT_ONCE` of text, all or none.
     pub(super) fn prepare_some(&self, most: usize) -> Result<bool, Refusal> {
         if self.unprepared()? == 0 {
             return Ok(false);
@@ -205,18 +249,24 @@ impl Sqlite {
             )?;
             let most = i64::try_from(most).unwrap_or(i64::MAX);
             let mut rows = find.query(params![self.unprepared()?, most, TEXT])?;
-            let (mut taken, mut lowest) = (0, 0);
+            let (mut taken, mut lowest, mut long, mut is_full) = (0, 0, 0, false);
             while let Some(row) = rows.next()? {
                 let (id, kind): (i64, i64) = (row.get(0)?, row.get(1)?);
                 if kind == TEXT {
-                    self.index_text(id, &row.get::<_, String>(2)?)?;
+                    let text: String = row.get(2)?;
+                    long += text.len();
+                    if long > TEXT_AT_ONCE && taken > 0 {
+                        is_full = true;
+                        break;
+                    }
+                    self.index_text(id, &text)?;
                 } else if kind == DROPPED {
                     self.note_dropped(id)?;
                 }
                 (taken, lowest) = (taken + 1, id);
             }
             drop(rows);
-            let upto = if taken < most { 0 } else { lowest - 1 };
+            let upto = if taken < most && !is_full { 0 } else { lowest - 1 };
             self.file.execute("update prepared set upto = ?", [upto])?;
             Ok::<_, Refusal>(upto > 0)
         })

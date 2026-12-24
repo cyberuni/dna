@@ -2,6 +2,7 @@
 //! function of the text, so that each way of holding the datums agrees.
 
 use std::borrow::Cow;
+use std::collections::{BTreeMap, HashSet};
 use unicode_normalization::UnicodeNormalization;
 use unicode_properties::{GeneralCategoryGroup, UnicodeGeneralCategory};
 use unicode_script::{Script, UnicodeScript};
@@ -112,6 +113,9 @@ pub fn split(form: &str) -> impl Iterator<Item = Word<'_>> {
     })
 }
 
+/// Up to this many words, each is looked for on its own.
+const FEW: usize = 16;
+
 /// The words that a question asks for: at least one, each once, in an order of their own.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Words(Vec<(String, bool)>);
@@ -137,11 +141,42 @@ impl Words {
     /// anywhere.
     pub fn held_by(&self, text: &str) -> bool {
         let form = form(text);
-        self.iter().all(|asked| {
-            split(&form).any(|word| match asked.anywhere {
-                true => word.anywhere && word.text.contains(asked.text),
-                false => word.text.starts_with(asked.text),
-            })
+        // A few words are looked for one by one. Each of very many would go through the whole text again.
+        if self.0.len() <= FEW {
+            return self.iter().all(|asked| {
+                split(&form).any(|word| match asked.anywhere {
+                    true => word.anywhere && word.text.contains(asked.text),
+                    false => word.text.starts_with(asked.text),
+                })
+            });
+        }
+        let mut words: Vec<_> = split(&form).map(|word| word.text).collect();
+        words.sort_unstable();
+        // Those that may be anywhere in a word, by how many characters they have.
+        let mut inside: BTreeMap<usize, HashSet<&str>> = BTreeMap::new();
+        for asked in self.iter() {
+            if asked.anywhere {
+                inside.entry(asked.text.chars().count()).or_default().insert(asked.text);
+                continue;
+            }
+            // The first word that is not before it begins with it, when any does.
+            let at = words.partition_point(|word| *word < asked.text);
+            if !words.get(at).is_some_and(|word| word.starts_with(asked.text)) {
+                return false;
+            }
+        }
+        inside.into_iter().all(|(long, mut left)| {
+            for word in split(&form).filter(|word| word.anywhere) {
+                let starts = word.text.char_indices().map(|(at, _)| at);
+                let ends = starts.clone().chain([word.text.len()]).skip(long);
+                for (from, to) in starts.zip(ends) {
+                    left.remove(&word.text[from..to]);
+                }
+                if left.is_empty() {
+                    break;
+                }
+            }
+            left.is_empty()
         })
     }
 }
@@ -233,6 +268,28 @@ mod tests {
         assert!(!holds("हिन्दी", "दी"), "K55: no word's start");
         assert!(holds("ภาษาไทย", "ไทย"));
         assert!(!holds("한국어", "국어"), "K55: Korean writes spaces");
+    }
+
+    /// Many words are looked for by another way than a few.
+    #[test]
+    fn very_many_words_are_held_the_same_and_soon() {
+        let few: Vec<String> = (0..FEW + 1).map(|at| format!("w{at}x")).collect();
+        let text = format!("{} 東京で会議室を予約した starters", few.join(" "));
+        for (more, held) in [
+            ("start 会議 室 会議室を", true),
+            ("start 会室", false),
+            ("tart", false),
+            ("zzz", false),
+            ("w1", true),
+        ] {
+            assert_eq!(holds(&text, &format!("{} {more}", few.join(" "))), held, "K55: {more}");
+        }
+        let long: Vec<String> = (0..20_000).map(|at| format!("w{at}")).collect();
+        let long = long.join(" ");
+        let asked = Words::of(&long).unwrap();
+        let begun = std::time::Instant::now();
+        assert!(asked.held_by(&long));
+        assert!(begun.elapsed().as_secs() < 3, "{:?}", begun.elapsed());
     }
 
     /// The form of a form is itself, so a word that is asked for again is the same word.

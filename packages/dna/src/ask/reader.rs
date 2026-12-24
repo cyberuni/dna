@@ -249,6 +249,12 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         }
     }
 
+    /// How many datums are kept to be read again.
+    #[cfg(test)]
+    pub(crate) fn kept(&self) -> usize {
+        self.datums.borrow().len()
+    }
+
     /// Everything that corrects a datum, whoever wrote it. A replacement also corrects what the replaced one corrected.
     pub(crate) fn correctors(&self, id: Id) -> Result<Vec<Id>, Refusal> {
         correctors(|to, role| self.attached(to, role), id)

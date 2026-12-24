@@ -740,11 +740,17 @@ gone.
 
 **D129. An erasure can write the index of the words anew.** Agent, on 2026-12-24, while building D127. SQLite takes an
 erased word out of the pages of its index, but its list of the pages can keep the beginning of the word, or all of it.
-That breaks R400 and R423. So an erasure or a drop looks for a beginning that no word that stays has, and writes the
-index anew only then. Measured on a real disk with 1 million texts: it takes 1.0 to 1.4 seconds, and captures wait
-meanwhile. In 200 erasures of one text, none needed it. Alternatives: write it anew at every erasure, rejected because
-every erasure would hold up captures; and leave the beginnings, rejected because erasing would be untrue. What would
-change it: erasures of rare words hold up captures too often, or SQLite cleans its list itself.
+That breaks R400 and R423. It is also slow for many: it takes about 2 to 3 ms for each text, and an independent review
+found that a drop of 50,000 facts held up every capture for 82 seconds. So there are two ways. For up to 400 texts, each
+is taken out on its own, and the index is written anew only when a beginning is left that no word that stays has. For
+more, the index is only told that they went, and is then written anew once. All of it is one transaction. Measured on a
+real disk, in milliseconds, one by one and anew: with 1.25 million texts, 100 erasures 380 and 1270, 500 erasures 1430
+and 1510, 5,000 erasures 11,700 and 2,600; with 1 million texts among 10 million datums, 500 erasures 870 and 1080,
+5,000 erasures 6,300 and 1,450. Writing anew costs by the size of the index, so 400 is a little low for the smallest
+and about right for these. In 200 erasures of one text, none wrote it anew. Alternatives: write it anew at every
+erasure, rejected because every erasure would hold up captures; and leave the beginnings, rejected because erasing
+would be untrue. What would change it: erasures of rare words hold up captures too often, or SQLite cleans its list
+itself.
 
 ## Known tensions
 

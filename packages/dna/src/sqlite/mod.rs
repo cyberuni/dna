@@ -427,7 +427,10 @@ impl Sqlite {
 
     /// Removes content. `secure_delete` writes zeros over it, and `finish_erasing` clears the log.
     fn empty(&self, ids: &[Id], left: i64) -> Result<(), Refusal> {
-        let mut gone = BTreeSet::new();
+        self.taking_out(ids, |gone| self.empty_each(ids, left, gone))
+    }
+
+    fn empty_each(&self, ids: &[Id], left: i64, gone: &mut BTreeSet<String>) -> Result<(), Refusal> {
         for one in ids {
             let id = stored(*one);
             let text: Option<String> = self
@@ -439,7 +442,7 @@ impl Sqlite {
                 )
                 .optional()?;
             if let Some(text) = text {
-                self.unindex_text(id, &text, &mut gone)?;
+                self.unindex_text(id, &text, gone)?;
                 self.file
                     .execute("delete from handle where text = ? and datum = ?", params![text, id])?;
             }
@@ -458,7 +461,7 @@ impl Sqlite {
                 self.place(&datum)?;
             }
         }
-        self.leave_no_beginning(&gone)
+        Ok(())
     }
 
     fn recordings(&self, sql: &str, values: impl rusqlite::Params) -> Result<Vec<(Recording, Id)>, Refusal> {
@@ -1052,7 +1055,7 @@ impl Store for Sqlite {
 mod tests {
     use super::*;
     use crate::{
-        ask::{Reader, Settings},
+        ask::{Reader, Settings, Toward, Words},
         capture::{NewDatum, NewInstance, Ref, Who},
     };
     use rusqlite::StatementStatus;
@@ -1116,6 +1119,28 @@ mod tests {
         };
         let written = store.capture(&capture, 2).unwrap();
         (set_up.ids()[0], written.ids()[0], written.recording.id)
+    }
+
+    /// A question for words of a script without spaces looks at every datum that has all the pairs of its characters.
+    #[test]
+    fn what_does_not_hold_the_words_is_not_kept() {
+        let mut store = Sqlite::open(Path::new("")).unwrap();
+        let (instance, ..) = one_capture_of(&mut store, 0);
+        let by = store.last().unwrap().unwrap().by;
+        let capture = Capture {
+            datums: vec![NewDatum::saying("京都と東京"); 500],
+            by: Some(by.into()),
+            ..Default::default()
+        };
+        store.capture(&capture, 3).unwrap();
+        let reader = Reader::new(&store, &Settings::of(instance, 4)).unwrap();
+        let words = Words::of("東京都").unwrap();
+        let before = reader.kept();
+        let part = reader
+            .holding_part(&words, false, None, None, Toward::End, 100)
+            .unwrap();
+        assert!(part.matches.is_empty() && part.next.is_none());
+        assert_eq!(reader.kept(), before);
     }
 
     /// F31. The steps that SQLite takes are counted, so this does not depend on how fast the machine is.

@@ -2,6 +2,7 @@
 
 use super::{
     run::{Cli, Stop, SHOWN},
+    steps::TEXT,
     view::{self, View},
 };
 use clap::Args;
@@ -125,16 +126,7 @@ impl Inbox {
             match first["threads"][0].as_str() {
                 Some(thread) => {
                     view.steps.offer(
-                        &[
-                            "thread",
-                            "post",
-                            thread,
-                            "<text>",
-                            "--by",
-                            &self.by,
-                            "--answers",
-                            message,
-                        ],
+                        &["thread", "post", thread, TEXT, "--by", &self.by, "--answers", message],
                         Some(&instance),
                     );
                     view.steps.offer(&["thread", "read", thread], Some(&instance));

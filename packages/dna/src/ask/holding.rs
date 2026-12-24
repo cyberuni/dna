@@ -75,8 +75,9 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
                     return Ok(part);
                 }
                 // The store only proposes. What a datum says is looked at here.
+                // What does not hold them is not kept, because there can be any number of it.
                 let holds = certain
-                    || self.datum(id)?.is_some_and(
+                    || self.network.find(id)?.is_some_and(
                         |datum| matches!(datum.content(), Some(Content::Text(text)) if words.held_by(text)),
                     );
                 if holds {

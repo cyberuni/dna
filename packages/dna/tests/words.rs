@@ -117,7 +117,8 @@ both!(
     a_question_for_words_keeps_to_its_scope_and_world_time,
     matches_come_in_parts_the_newest_first,
     a_part_ends_after_ten_thousand_that_are_no_match,
-    a_dropped_fact_that_could_have_matched_is_told
+    a_dropped_fact_that_could_have_matched_is_told,
+    a_part_says_no_more_when_nothing_is_left
 );
 
 fn a_word_is_found_as_k55_says<S: Store>(mut w: World<S>) {
@@ -566,6 +567,106 @@ fn a_store_from_before_words_were_kept_answers_the_same_while_it_is_prepared() {
 }
 
 /// What is done to a store while it is prepared has the same outcome as on one that is prepared.
+/// F7 of the review: that there may be more is said only when something is left to look at.
+fn a_part_says_no_more_when_nothing_is_left<S: Store>(mut w: World<S>) {
+    let stranger = w.say("stranger");
+    for count in [9_999, 1] {
+        let datums: Vec<Value> = (0..count)
+            .map(|_| json!({ "content": "grain nobody counts" }))
+            .collect();
+        w.run(json!({ "do": "capture", "by": stranger, "datums": datums }));
+    }
+    for part in [json!({}), json!({ "most": 1 }), json!({ "from": "last" })] {
+        let told = w.words("grain", json!({ "part": part }));
+        assert_eq!(contents(&told), [""; 0], "R938");
+        assert_eq!(told["answers"][0]["more"], false, "R937, R938: {part}");
+        assert_eq!(next(&told), None, "R938: {part}");
+    }
+    w.say("flour");
+    let full = w.words("flour", json!({ "part": { "most": 1 } }));
+    assert_eq!(contents(&full), ["flour"]);
+    assert_eq!(full["answers"][0]["more"], false, "R936");
+}
+
+/// A step ends after about 1 MB of text, so that no request waits long for it, and a longer text goes alone.
+#[test]
+fn a_step_of_preparing_is_bounded_by_the_size_of_the_texts() {
+    let folder = tempfile::tempdir().unwrap();
+    let place = folder.path().join("a.dna");
+    let mut w = World::new(Sqlite::open(&place).unwrap());
+    w.say("needle oldest");
+    w.say(&"hay ".repeat(600_000));
+    for _ in 0..4 {
+        w.say(&format!("needle {}", "straw ".repeat(100_000)));
+    }
+    w.say("needle newest");
+    drop(w.store);
+    let file = rusqlite::Connection::open(&place).unwrap();
+    file.execute("update prepared set rule = 'another'", []).unwrap();
+    let left = || {
+        file.query_row("select upto from prepared", [], |row| row.get::<_, i64>(0))
+            .unwrap()
+    };
+    let mut store = Sqlite::open(&place).unwrap();
+    let mut before = left();
+    let mut steps = vec![];
+    while {
+        let more = store.prepare_words(1000).unwrap();
+        steps.push(before - left());
+        before = left();
+        more
+    } {}
+    assert_eq!(left(), 0);
+    // The newest short text with one long one, each further long one alone, the longest alone, and then all the rest.
+    assert_eq!(steps.len(), 6, "{steps:?}");
+    assert!(steps[..5].iter().all(|taken| *taken <= 4), "{steps:?}");
+    w.store = store;
+    assert_eq!(
+        w.words("needle", json!({}))["answers"][0]["datums"]
+            .as_array()
+            .unwrap()
+            .len(),
+        6
+    );
+    assert!(w.store.check().unwrap().is_whole(), "R946");
+}
+
+/// An erasure of many writes the index anew, with a setting of the index changed meanwhile. What stops it half way takes
+/// that back.
+#[test]
+fn an_erasure_of_many_that_is_stopped_leaves_the_index_as_it_was() {
+    let folder = tempfile::tempdir().unwrap();
+    let place = folder.path().join("a.dna");
+    let mut w = World::new(Sqlite::open(&place).unwrap());
+    let datums: Vec<Value> = (0..600).map(|at| json!({ "content": secret(at) })).collect();
+    let ids = w.capture(datums.into())["ids"].clone();
+    let file = rusqlite::Connection::open(&place).unwrap();
+    let secure = || {
+        let asked = "select v from words_config where k = 'secure-delete'";
+        file.query_row(asked, [], |row| row.get::<_, i64>(0)).unwrap()
+    };
+    file.execute_batch(
+        "create trigger stop before insert on erasing when (select count(*) from erasing) > 500
+         begin select raise(abort, 'stopped'); end",
+    )
+    .unwrap();
+    let by = w.me.clone();
+    assert!(w.try_run(json!({ "do": "erase", "datums": ids, "by": by })).is_err());
+    assert_eq!(secure(), 1, "R400");
+    assert!(w.store.check().unwrap().is_whole());
+    file.execute_batch("drop trigger stop").unwrap();
+
+    // The connection that was stopped takes words out as before.
+    w.run(json!({ "do": "erase", "datums": [ids[0]], "by": by }));
+    assert_eq!(places(folder.path(), secret(0).as_bytes()), 0, "R400");
+    w.run(json!({ "do": "erase", "datums": ids.as_array().unwrap()[1..500], "by": by }));
+    assert_eq!(secure(), 1, "R400");
+    for at in 0..500 {
+        assert_eq!(places(folder.path(), &secret(at).as_bytes()[..8]), 0, "R400: {at}");
+    }
+    assert!(w.store.check().unwrap().is_whole());
+}
+
 #[test]
 fn a_store_that_is_being_prepared_takes_captures_erasures_and_drops() {
     let folder = tempfile::tempdir().unwrap();
@@ -701,7 +802,9 @@ fn no_word_of_an_erased_or_a_dropped_datum_is_in_any_file() {
     assert!(some.iter().all(|part| places(folder.path(), part) > 0));
     assert!(places(folder.path(), b"okapidraft") > 0);
 
-    for part in erased.chunks(500) {
+    // Many at once, and few, which take words out of the index in two ways.
+    let (many, few) = erased.split_at(erased.len() / 2);
+    for part in many.chunks(500).chain(few.chunks(150)) {
         let told = w.run(json!({ "do": "erase", "datums": part, "by": me }));
         assert_eq!(told["pending"], false);
     }
@@ -859,6 +962,13 @@ fn both_stores_give_the_same_matches_for_many_questions() {
 /// Few letters and long words, so that many words head a page of the index with a long beginning of their own.
 #[test]
 fn the_list_of_the_pages_of_the_index_keeps_no_beginning_of_a_word_that_went() {
+    // Up to 400 go one by one, and more write the index anew.
+    for at_once in [200, 5000] {
+        erase_half_of_very_many(at_once);
+    }
+}
+
+fn erase_half_of_very_many(at_once: usize) {
     let folder = tempfile::tempdir().unwrap();
     let place = folder.path().join("a.dna");
     let mut w = World::new(Sqlite::open(&place).unwrap());
@@ -873,10 +983,10 @@ fn the_list_of_the_pages_of_the_index_keeps_no_beginning_of_a_word_that_went() {
         erased.extend(ids.as_array().unwrap().iter().step_by(2).cloned());
     }
     let by = w.me.clone();
-    for part in erased.chunks(5000) {
+    for part in erased.chunks(at_once) {
         w.run(json!({ "do": "erase", "datums": part, "by": by }));
     }
-    assert_eq!(unfounded(&place), [""; 0], "R400");
+    assert_eq!(unfounded(&place), [""; 0], "R400: {at_once}");
     assert!(w.store.check().unwrap().is_whole());
 }
 

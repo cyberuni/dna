@@ -1,6 +1,6 @@
 //! What an answer shows as TOON and as text: the few parts of each item, or all of them with `--full`.
 
-use super::steps::{called, Steps, IDENTITY, YOU};
+use super::steps::{called, Steps, IDENTITY, NAME, TEXT, YOU};
 use crate::service::has_word;
 use serde_json::{json, Map, Value};
 
@@ -289,7 +289,7 @@ fn instances(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
             let name = called(first).unwrap_or_default();
             view.steps.offer(&["thread", "list"], Some(name));
         }
-        None => view.steps.offer(&["instance", "set-up", "<name>", "--by", YOU], None),
+        None => view.steps.offer(&["instance", "set-up", NAME, "--by", YOU], None),
     }
     view.list("instances", items, "0 instances in this store");
 }
@@ -331,9 +331,9 @@ fn threads(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
         Some(first) => {
             view.steps.offer(&["thread", "read", &first], instance);
             view.steps
-                .offer(&["thread", "post", &first, "<text>", "--by", IDENTITY], instance);
+                .offer(&["thread", "post", &first, TEXT, "--by", IDENTITY], instance);
         }
-        None => view.steps.offer(&["datum", "add", "<text>", "--by", IDENTITY], None),
+        None => view.steps.offer(&["datum", "add", TEXT, "--by", IDENTITY], None),
     }
 }
 
@@ -454,10 +454,10 @@ fn members(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
     match how.thread {
         true => view
             .steps
-            .offer(&["thread", "post", &set, "<text>", "--by", IDENTITY], instance),
+            .offer(&["thread", "post", &set, TEXT, "--by", IDENTITY], instance),
         false => view
             .steps
-            .offer(&["set", "add", &set, "--name", "<name>", "--by", IDENTITY], instance),
+            .offer(&["set", "add", &set, "--name", NAME, "--by", IDENTITY], instance),
     }
 }
 

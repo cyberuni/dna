@@ -888,6 +888,8 @@ Agent's choice, 2026-12-24 (decisions#D123). Small agents ran `dna mcp --by <nam
 
 Agent's choice, 2026-12-24 (decisions#D123). A stale answer that was written again stayed in the list beside the new one.
 
+Agent's choice, 2026-12-24 (decisions#D123). The judge failed the clause: a question asked in the capture cannot see a replacement that was itself replaced since. Updated through the command: text.
+
 ## R909
 
 Agent's choice, 2026-12-24 (decisions#D123). The next thing to do with a stale answer is to write it again in its place.

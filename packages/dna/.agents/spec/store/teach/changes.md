@@ -8,11 +8,17 @@ Agent's choice, 2026-12-24 (decisions#D126). A list that stops partway would hid
 
 Renumbered through the command from R1 to R913.
 
+Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. The form of the lists as JSON was not said. Updated through the command: text.
+
+Updated through the command: text.
+
 ## R914
 
 Agent's choice, 2026-12-24 (decisions#D126). Escaped text in a TOON value is hard to read, and half a page misleads.
 
 Renumbered through the command from R2 to R914.
+
+Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. The title and description were given twice or not, at choice. Updated through the command: text.
 
 ## R915
 
@@ -26,6 +32,10 @@ Agent's choice, 2026-12-24 (decisions#D126). Those words are already there to sa
 
 Renumbered through the command from R4 to R916.
 
+Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. Which words are written and what of a drawing is left out were open. Updated through the command: text.
+
+Updated through the command: text.
+
 ## R917
 
 Agent's choice, 2026-12-24 (decisions#D126). An address on the website leads to the newest version, not to the installed one.
@@ -38,11 +48,17 @@ Agent's choice, 2026-12-24 (decisions#D126). Plain matching is enough for a few 
 
 Renumbered through the command from R6 to R918.
 
+Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. One order is simpler, and unquoted words are what an agent is likely to type. Updated through the command: text.
+
+Updated through the command: text.
+
 ## R919
 
 Agent's choice, 2026-12-24 (decisions#D126). Nothing found is an answer.
 
 Renumbered through the command from R7 to R919.
+
+Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. JSON holds no words. Updated through the command: text.
 
 ## R920
 
@@ -55,6 +71,8 @@ Renumbered through the command from R8 to R920.
 Agent's choice, 2026-12-24 (decisions#D126). Neither reading is safer than the other.
 
 Renumbered through the command from R9 to R921.
+
+Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. A text after `--find` is a word. Updated through the command: text.
 
 ## R922
 
@@ -82,14 +100,6 @@ Agent's choice, 2026-12-24 (decisions#D126). About 2,000 tokens, which an agent 
 
 Renumbered through the command from R13 to R925.
 
-## R926
-
-Agent's choice, 2026-12-24 (decisions#D126). Words that are written once cannot disagree.
-
-Renumbered through the command from R14 to R926.
-
-Updated through the command: text.
-
 ## R927
 
 Agent's choice, 2026-12-24 (decisions#D126). The first two show again what other pages say, and cynapse is the design of another application.
@@ -108,11 +118,15 @@ Agent's choice, 2026-12-24 (decisions#D126). A command that was renamed must not
 
 Renumbered through the command from R17 to R929.
 
+Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. What counts as a command, and what it means to understand one, were open. Updated through the command: text.
+
 ## R930
 
 Agent's choice, 2026-12-24 (decisions#D126). What cannot be turned into text must not drop out unseen.
 
 Renumbered through the command from R18 to R930.
+
+Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. A drawing's data is left out, not refused; a left out page has no topic; and a build with no page was not a case worth a rule. Updated through the command: text.
 
 ## Section: Teach
 

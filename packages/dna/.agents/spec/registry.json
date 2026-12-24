@@ -9913,7 +9913,7 @@
 						},
 						{
 							"list": "sdd.decided-by",
-							"item": "decisions#{D122, D123}",
+							"item": "decisions#{D122, D123, D126}",
 							"resolved": []
 						}
 					]
@@ -13065,22 +13065,6 @@
 						}
 					]
 				},
-				"R926": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC42",
-							"resolved": [
-								".agents/spec/store/teach/README.md#UC42"
-							]
-						},
-						{
-							"list": "sdd.decided-by",
-							"item": "decisions#D126",
-							"resolved": []
-						}
-					]
-				},
 				"R927": {
 					"references": [
 						{
@@ -13245,7 +13229,8 @@
 				"R15",
 				"R16",
 				"R17",
-				"R18"
+				"R18",
+				"R926"
 			]
 		},
 		".agents/spec/store/verdicts.md": {

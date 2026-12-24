@@ -628,6 +628,8 @@ Agent's choice, 2026-12-24 (decisions#D123). The set commands and `fact withdraw
 
 Agent's choice, 2026-12-24 (decisions#D126). They answer from the program, not from DNA. Updated through the command: text; added sdd.decided-by decisions#D126.
 
+Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. The JSON of the lists is now said. Updated through the command: text.
+
 ## R577
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -681,6 +683,8 @@ Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
 Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
 
 Agent's choice, 2026-12-24 (decisions#D123). A next step reads as what was typed. Updated through the command: text; added sdd.decided-by decisions#D123.
+
+Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. `docs` uses no store. Updated through the command: text; added sdd.decided-by decisions#D126.
 
 ## R584
 

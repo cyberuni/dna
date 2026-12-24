@@ -230,6 +230,10 @@ Cold judge, 2026-12-23. The graph named one rule for every field that has none. 
 
 Cold judge, 2026-12-23. It names what the default for `mentions` comes from. Updated through the command: added sdd.from store#K49; added sdd.decided-by decisions#D119.
 
+Waits are read as every by default, so one that is added later leaves the earlier ones Updated through the command: text.
+
+Updated through the command: added sdd.from store#K36; added sdd.decided-by decisions#D120.
+
 ## R217
 
 The specification says "ended or not" in step 5, and later that its own `ends at` ends a fact. This follows step 5. Reported as unclear in the specification.
@@ -735,3 +739,7 @@ decisions#D87 Updated through the command: text.
 From D119, 2026-12-23. Read as "current", two mentions captured together were said to disagree, and a later one hid the first.
 
 Cold judge, 2026-12-23. What it gave beside this is said by R216 and R217, and what the answer says of a disagreement was in no criterion. Updated through the command: text.
+
+Waits are read as every by default, so one that is added later leaves the earlier ones Updated through the command: text.
+
+Updated through the command: added sdd.from store#K36; added sdd.decided-by decisions#D120.

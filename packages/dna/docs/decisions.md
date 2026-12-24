@@ -681,6 +681,16 @@ The word has the number 143. The form of the file stays 4, because no release ha
 Alternatives: let each app make a field of its own, so no two apps find each other's mentions; a role on the message itself, which nobody else could add or take back; one fact with several values, which can only be changed as a whole; or a rule written into the
 schema at set-up, which a person can forget, and which an instance from before lacks. What would change it: a second field of the vocabulary that needs a rule of its own, or an owner who wants DNA to tell the ones who are mentioned.
 
+**D120. `awaits` is read as "every".** The agent asked the owner, on 2026-12-23: "Should I add the `awaits` fix, then push the branch ... and open a pull request ...?" It had described the fix as: "P1. Give `awaits` the `every` rule? Today, if a message waits
+for Ben and Ana later adds Cy, it disappears from Ben's inbox unanswered. I suggest yes, before the first release." The owner answered: "yes to both". The rest is the agent's.
+With the rule `current`, a wait that the same author added later ended the first one, in the state of the message and in the question that the inbox asks. Two waits captured together were said to disagree. A message can wait for several people, and each wait is a
+fact of its own, so none of them says anything about another. Now `mentions` and `awaits` have a rule by default, where D119 says that only `mentions` has one. An instance can still name another rule.
+What ends a wait stays as it was: an answer ends it for everyone, a fact in the field `dealt with` ends the one it names, and `withdraws` takes one back. A wait that is edited as `happened`, to wait for somebody else, has ended. The message leaves the inbox of
+the first person and comes into that of the other. The state of the message still gives both waits, and the later one names the earlier as `follows`. So ask what connects the message or the person to learn whom it still waits for.
+`read to` and `dealt with` stay read as `current`.
+Alternatives: leave the rule out and tell every app to put all the people into one capture, which does not help a person who is added later; or one fact with all the people as its values, which can only be answered or taken back as a whole. What would change it: a use
+in which naming somebody new is meant to release the one named before, without an edit.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

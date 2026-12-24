@@ -678,6 +678,12 @@ Agent choice, D89. The inbox needs one meaning of what waits.
 
 Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text.
 
+Waits are read as every by default, so one that is added later leaves the earlier ones; one that a later wait follows has ended Updated through the command: text.
+
+Waits are read as every by default, so one that is added later leaves the earlier ones Updated through the command: text.
+
+Updated through the command: added sdd.decided-by decisions#D120.
+
 ## K37
 
 Agent choice, D89. The inbox needs one meaning of what is unread.

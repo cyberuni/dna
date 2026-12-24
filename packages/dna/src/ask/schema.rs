@@ -16,11 +16,11 @@ pub struct Schema {
     pub may_erase: HashSet<Id>,
 }
 
-/// The rule of a field for which the schema names none that can be used (R216). A message mentions each of several people,
-/// so one mention neither ends another nor disagrees with it (D119).
+/// The rule of a field for which the schema names none that can be used (R216). A message mentions several people,
+/// and waits for them, each by a fact of its own. So none of these ends another or disagrees with it (D119, D120).
 fn default_rule(field: Id) -> Id {
     match field {
-        v::MENTIONS => v::EVERY,
+        v::MENTIONS | v::AWAITS => v::EVERY,
         _ => v::CURRENT,
     }
 }

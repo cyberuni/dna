@@ -1302,6 +1302,126 @@ fn the_time_of_a_recording_can_be_a_handle() {
 
 type Ask<'a> = dyn FnMut(Value) -> Value + 'a;
 
+/// K36, R216, R300, R668, R669: each wait of a message stands on its own, as the inbox and the thread ask for them.
+#[test]
+fn a_message_waits_for_each_person_on_its_own() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut file = Sqlite::open(&folder.path().join("dna.db")).unwrap();
+    for store in [&mut file as &mut dyn Store, &mut Memory::default()] {
+        let mut ask = |request: Value| {
+            let read = serde_json::from_value(request.clone()).unwrap();
+            dna::api::run(store, &read, NOW).unwrap_or_else(|failure| panic!("{failure:?}: {request}"))
+        };
+        let ana = ask(json!({ "do": "set-up", "name": "chat", "by": "Ana", "voices": ["Ana"] }))["by"].clone();
+        ask(json!({ "do": "set-up", "name": "one", "by": ana, "voices": [ana], "reads": { "awaits": "current" } }));
+        let made = ask(json!({ "do": "capture", "by": ana, "datums": [
+            { "key": "ben" }, { "key": "cy" }, { "key": "dee" }, { "key": "thread" },
+        ] }));
+        let key = |key: &str| made["keys"][key].clone();
+        let (ben, cy, dee) = (key("ben"), key("cy"), key("dee"));
+
+        // Whether the waits in the state of a message disagree, and whom they name.
+        let state = |ask: &mut Ask, message: &Value, instance| {
+            let asked = json!({ "instance": instance });
+            let told = ask(json!({ "do": "state", "thing": message, "field": "awaits", "asked": asked }));
+            let field = &told["state"][0];
+            let facts = field["facts"].as_array().cloned().unwrap_or_default();
+            let named: Value = facts.iter().map(|fact| fact["connects"]["value"][0].clone()).collect();
+            (field["disagree"] == json!(true), named)
+        };
+        // What still waits, asked from the side of a person or of a message.
+        let waits = |ask: &mut Ask, role: &str, to: &Value, instance: &str| {
+            let told = ask(json!({
+                "do": "connecting",
+                "connects": [{ "role": role, "to": to }, { "role": "field", "to": "awaits" }],
+                "without": [
+                    { "role": "answers", "step": "subject" },
+                    { "role": "subject", "connects": [{ "role": "field", "to": "dealt with" }] },
+                ],
+                "asked": { "instance": instance },
+            }));
+            told["answers"][0]["datums"].as_array().unwrap().clone()
+        };
+        let inbox = |ask: &mut Ask, person: &Value| {
+            let found = waits(ask, "value", person, "chat");
+            found
+                .iter()
+                .map(|one| one["connects"]["subject"][0].clone())
+                .collect::<Value>()
+        };
+        let still = |ask: &mut Ask, message: &Value, instance: &str| {
+            let found = waits(ask, "subject", message, instance);
+            found
+                .iter()
+                .map(|one| one["connects"]["value"][0].clone())
+                .collect::<Value>()
+        };
+        let say = |ask: &mut Ask, datum: Value| {
+            ask(json!({ "do": "capture", "by": ana, "datums": [datum] }))["ids"][0].clone()
+        };
+        let wait = |ask: &mut Ask, message: &Value, person: &Value| {
+            say(
+                ask,
+                json!({ "connects": { "subject": message, "field": "awaits", "value": person } }),
+            )
+        };
+        let post = |ask: &mut Ask, more: Value| {
+            let mut request = json!({ "do": "post", "thread": key("thread"), "text": "Shall we?", "by": ana });
+            request
+                .as_object_mut()
+                .unwrap()
+                .extend(more.as_object().unwrap().clone());
+            ask(request)["message"].clone()
+        };
+
+        // Two together do not disagree.
+        let both = post(&mut ask, json!({ "awaits": [ben, cy] }));
+        assert_eq!(state(&mut ask, &both, "chat"), (false, json!([ben, cy])));
+        assert_eq!(still(&mut ask, &both, "chat"), json!([ben, cy]));
+
+        // One that is added later leaves the first.
+        let message = post(&mut ask, json!({ "awaits": [ben] }));
+        let for_cy = wait(&mut ask, &message, &cy);
+        assert_eq!(state(&mut ask, &message, "chat"), (false, json!([ben, cy])));
+        assert_eq!(inbox(&mut ask, &ben), json!([both, message]));
+        assert_eq!(inbox(&mut ask, &cy), json!([both, message]));
+        // An instance can read them by a rule of its own.
+        assert!(state(&mut ask, &both, "one").0);
+        assert_eq!(state(&mut ask, &message, "one"), (false, json!([cy])));
+        assert_eq!(still(&mut ask, &message, "one"), json!([cy]));
+
+        // One that is taken back is gone for that person only.
+        say(&mut ask, json!({ "connects": { "withdraws": for_cy } }));
+        assert_eq!(state(&mut ask, &message, "chat"), (false, json!([ben])));
+        assert_eq!(still(&mut ask, &message, "chat"), json!([ben]));
+        assert_eq!(inbox(&mut ask, &cy), json!([both]));
+
+        // Dealing with one ends it for the one it names, and taking that back brings it back.
+        let for_cy = wait(&mut ask, &message, &cy);
+        let dealt = json!({ "content": true, "connects": { "subject": for_cy, "field": "dealt with" } });
+        let dealt = say(&mut ask, dealt);
+        assert_eq!(still(&mut ask, &message, "chat"), json!([ben]));
+        say(&mut ask, json!({ "connects": { "withdraws": dealt } }));
+        assert_eq!(still(&mut ask, &message, "chat"), json!([ben, cy]));
+
+        // One that is moved to somebody else has ended for the first, and does not come back when another is added.
+        let moved =
+            json!({ "do": "edit", "fact": for_cy, "value": dee, "meaning": "happened", "by": ana, "instance": "chat" });
+        ask(moved);
+        assert_eq!(still(&mut ask, &message, "chat"), json!([ben, dee]));
+        assert_eq!(state(&mut ask, &message, "chat"), (false, json!([ben, cy, dee])));
+        wait(&mut ask, &message, &ana);
+        assert_eq!(inbox(&mut ask, &cy), json!([both]));
+        assert_eq!(still(&mut ask, &message, "chat"), json!([ben, dee, ana]));
+
+        // An answer ends the wait for all, and only of the message that it answers.
+        post(&mut ask, json!({ "answers": message }));
+        assert_eq!(still(&mut ask, &message, "chat"), json!([]));
+        assert_eq!(inbox(&mut ask, &ben), json!([both]));
+        assert_eq!(inbox(&mut ask, &dee), json!([]));
+    }
+}
+
 /// K49, R216, R300, R139, through the requests that an app makes.
 #[test]
 fn a_message_mentions_whom_the_app_names() {

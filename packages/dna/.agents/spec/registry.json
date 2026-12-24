@@ -364,14 +364,15 @@
 						},
 						{
 							"list": "sdd.from",
-							"item": "store#K49",
+							"item": "store#{K49, K36}",
 							"resolved": [
-								".agents/spec/store/README.md#K49"
+								".agents/spec/store/README.md#K49",
+								".agents/spec/store/README.md#K36"
 							]
 						},
 						{
 							"list": "sdd.decided-by",
-							"item": "decisions#{D23, D119}",
+							"item": "decisions#{D23, D119, D120}",
 							"resolved": []
 						}
 					]
@@ -1893,14 +1894,15 @@
 						},
 						{
 							"list": "sdd.from",
-							"item": "store#K49",
+							"item": "store#{K49, K36}",
 							"resolved": [
-								".agents/spec/store/README.md#K49"
+								".agents/spec/store/README.md#K49",
+								".agents/spec/store/README.md#K36"
 							]
 						},
 						{
 							"list": "sdd.decided-by",
-							"item": "decisions#D119",
+							"item": "decisions#{D119, D120}",
 							"resolved": []
 						}
 					]
@@ -10823,7 +10825,7 @@
 						},
 						{
 							"list": "sdd.decided-by",
-							"item": "decisions#D89",
+							"item": "decisions#{D89, D120}",
 							"resolved": []
 						}
 					]

@@ -243,8 +243,8 @@ flowchart TD
   <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D37 -->
 - **R215** (induced) The state does not return a fact that starts after the chosen world time (E203).
   <!-- ail sdd.from: UC6, dna-spec -->
-- **R216** (assumed) A field to which the schema gives no reading rule is read by its default rule, which is "every" for `mentions` (K49 of the parent) and "current" for every other field, and the answer does not say that a rule could not be used (E208, E210).
-  <!-- ail sdd.from: UC6, dna-spec, store#K49; sdd.decided-by: decisions#{D23, D119} -->
+- **R216** (assumed) A field to which the schema gives no reading rule is read by its default rule, which is "every" for `mentions` (K49 of the parent) and `awaits` (K36 of the parent), and "current" for every other field, and the answer does not say that a rule could not be used (E208, E210).
+  <!-- ail sdd.from: UC6, dna-spec, store#{K49, K36}; sdd.decided-by: decisions#{D23, D119, D120} -->
 - **R217** (induced) A field read as "every" returns each counted, uncorrected fact that has started, also when it has ended (E204, E210).
   <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D23 -->
 - **R218** (induced) A field read as a sum returns only the total, without the facts themselves except as R219, R223, and R287 name them, of the counted, uncorrected facts that have started, without those whose own end is reached. A fact that follows or comes later ends none of them (E204, E211).
@@ -275,8 +275,8 @@ flowchart TD
   <!-- ail sdd.from: UC6, store-fit, store#{K12, K13, K21}; sdd.decided-by: decisions#D13 -->
 - **R287** (assumed) A total is reported as in doubt, naming each fact in it that rests on a corrected cause as R224 has it. The total is given all the same (E206, E211).
   <!-- ail sdd.from: UC6 -->
-- **R300** (assumed) The state of a field says that its facts disagree when the field is read as "current" and more than one fact is left, and never when it is read by another rule. So several mentions (K49 of the parent) of one message do not disagree by the default rule (E208, E210).
-  <!-- ail sdd.from: UC6, store#K49; sdd.decided-by: decisions#D119 -->
+- **R300** (assumed) The state of a field says that its facts disagree when the field is read as "current" and more than one fact is left, and never when it is read by another rule. So several mentions (K49 of the parent) of one message do not disagree, and neither do several of its waits (K36 of the parent), by the default rule (E208, E210).
+  <!-- ail sdd.from: UC6, store#{K49, K36}; sdd.decided-by: decisions#{D119, D120} -->
 
 ### UC7
 

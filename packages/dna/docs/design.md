@@ -157,7 +157,7 @@ things, one person who recorded everything, and one field used by 1.3 million fa
 - Uses U1 to U4 each have a test that reads as the use does. U5 is covered by the criteria of asking.
 - The same random histories check staleness: whatever a change made stale is found by asking what the change reached, and an earlier point gives the report that was given then.
 - Crash tests stop the process during a capture, and then check that each is held whole or not at all. They do not test a loss of power.
-- **Nothing has run on a Mac with an Intel processor or on Windows yet** (Q40). A release runs every test on macOS before it is offered (D114). A pull request is tested on Linux, and on macOS with an Apple processor. The merge queue tests on Linux only (D134).
+- **Nothing has run on Windows yet** (Q40). A release runs every test on macOS, with an Intel and an Apple processor, before it is offered (D114). A pull request is tested on Linux, and also on macOS when it changes what works in another way there. `main` is tested on macOS each night (D135). The merge queue tests on Linux only (D134).
 - **A deleted `-wal` file is not noticed** (Q41). It holds the newest captures until SQLite folds them into the store.
 
 ## Installing, updating and releasing

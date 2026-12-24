@@ -625,7 +625,7 @@ repeat. What would change it: systems without `curl` or `sha256sum`, or signed r
 **D116. macOS is supported beside Linux.** Owner, on 2026-12-23: "will need to support macOS too. Need to update dna release CI to also build for macOS". Windows still waits.
 The agent asked the owner about three proposals of its own on the same day (these labels are of that session, not of the spec). "Q4: keep macOS 15 as the oldest version, on both Intel and Apple chips?
 I suggest yes." The owner: "q4: ok". "Q5: get an Apple developer account for signing? I suggest not now". The owner: "q5: later". "Q6: run the pull request tests on macOS too? I suggest yes, on
-macos-15 only". The owner: "q6: yes". So another oldest version, or an end of Intel, needs the owner's word again.
+macos-15 only". The owner: "q6: yes". So another oldest version, or an end of Intel, needs the owner's word again. D135 now says which pull requests wait for a Mac.
 Why macOS 15: it is the oldest that [GitHub has a runner for](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), and a version that nobody tested is not promised (install#R867).
 GitHub [ends its runners on 2027-11-29](https://github.com/actions/runner-images/issues/15456), so the oldest version then becomes 26. Intel can end sooner, because Rust
 [no longer promises that its tests ran there](https://blog.rust-lang.org/2025/08/19/demoting-x86-64-apple-darwin-to-tier-2-with-host-tools). When no runner is left for Intel, it is taken off the supported
@@ -634,9 +634,19 @@ Alternatives: Apple processors only, which leaves out Macs that still get macOS 
 would change it: people with an older macOS, or a Mac that refuses the program.
 
 **D134. The merge queue tests on Linux only.** The agent proposed it on 2026-12-24 and asked: "Want me to open and merge a pull request that drops the Mac check from the dna merge queue, and keeps it on pull requests and releases?" The owner: "yes".
-GitHub is often short of Macs, and cancels a check that found none after 15 minutes. Each pull request needed one twice. It still passes on macOS by itself first (D116), and a release is tested on both kinds of Mac before it is offered (D114).
-The cost: a fault on macOS that only two changes together make shows up at the release, and not before the merge.
+GitHub is often short of Macs, and cancels a check that found none after 15 minutes. D135 says when `main` and a pull request are tested on macOS, and a release is tested on both kinds of Mac before it is offered (D114).
+The cost: a fault on macOS that only two changes together make shows up after the merge, and not before it.
 Alternatives: keep both, and start the check again until a Mac is free, which held four finished pull requests for hours; or test on macOS only at a release, which finds each fault late. What would change it: such a fault that reached `main`, or Macs that are free again.
+
+**D135. A pull request waits for a Mac only when it changes what works in another way there, and `main` is tested on macOS each night.** Owner and agent, on 2026-12-24. The owner:
+"Since map check resources are limited, let's see if there is a different solution. Maybe do a schedule run for map check only. Or if we have a way to detect the changes could affect Mac and wait for it."
+The agent proposed to do both, and the owner said: "Yeah, go ahead and do it."
+The list of files is `.github/mac-sensitive.mjs`. A test fails when a file asks which system it runs on and is not in the list. The nightly run is skipped when macOS already passed on the same commit, and
+opens an issue when a test fails. A night without a free Mac is not a failure, and the next night tries again.
+Why both: a list can miss a file, and then the night finds the fault. The night alone would let a broken installer reach `main` first. Of the last 33 merged pull requests, 16 changed
+nothing on the list, so they would not have waited.
+The cost: a fault on macOS outside the list is on `main` until a night finds it. It cannot reach a release, which is tested on both kinds of Mac (D114).
+Alternatives: test on macOS after each merge, which needs more Macs; or a Mac of our own, or a paid one. What would change it: faults that the list keeps missing, or Macs that are free again.
 
 **D117. There are two kinds of identity: a word, and a number that a store mints.** Agent, on 2026-12-23. Until then one border, 1,000, told them apart. The owner:
 "That 1000 is a magic number. Is there a way to prevent thay by structure or convention?" The agent proposed structure, in the code and in the file, and the owner said: "no consumer yet. If we want to fix it, this is the right

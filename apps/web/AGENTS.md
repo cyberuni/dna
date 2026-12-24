@@ -34,6 +34,11 @@ Research findings live in `.research/`. A page may summarise a conclusion and mu
 A playbook in `src/content/docs/playbooks/` shows how to do one thing that people need, from an empty start to a result they can use.
 Begin with the need. Run every command on a new store first, and show only answers that it gave. Say what DNA cannot do yet.
 
+## The reading order
+
+`src/lib/reading-order.ts` lists every page. The sidebar and `llms.txt`, the index for agents, are made from it, and a test fails for a
+page that it does not name. In `llms.txt` each page is described by its own `description`.
+
 ## Links
 
 Astro does not add `base` to links written in Markdown. Write every internal link with the base

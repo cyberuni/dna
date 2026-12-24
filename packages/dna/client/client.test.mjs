@@ -70,6 +70,7 @@ async function everything({ ask }) {
 	await keep({ do: 'timeline', scope: keys.thread, asked })
 	await keep({ do: 'threads', asked })
 	await keep({ do: 'handle', handle: 'people/ann', asked })
+	await keep({ do: 'words', words: 'call ann', corrected_too: true, part: { most: 1 }, asked })
 	await keep({ do: 'connecting', connects: [{ to: keys.ann }], corrected_too: true, part: { most: 1 }, asked })
 	await keep({ do: 'steps', from: keys.thread, ways: [{ pair: ['set', 'member'] }], asked })
 	await keep({ do: 'copy', place: join(folder, `copy-${count++}.dna`), by })

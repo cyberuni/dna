@@ -46,6 +46,13 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
     ),
     ("datum find", &["dna datum find acme/shop#12 --instance <instance>"]),
     (
+        "datum search",
+        &[
+            "dna datum search sourdough starter --instance <instance>",
+            "dna datum search 'buy milk' --corrected-too --most 10 --instance <instance>",
+        ],
+    ),
+    (
         "datum connections",
         &["dna datum connections <datum> --role value --instance <instance>"],
     ),
@@ -145,6 +152,11 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
     ("service stop", &["dna service stop"]),
     ("service restart", &["dna service restart", "dna service restart --now"]),
     ("update", &["dna update"]),
+    (
+        "docs",
+        &["dna docs", "dna docs concepts/datum", "dna docs --find <words>"],
+    ),
+    ("skill", &["dna skill"]),
 ];
 
 /// The commands with their examples after their help.
@@ -214,7 +226,8 @@ mod tests {
                     .replace("<thread>", "abc/6")
                     .replace("<message>", "abc/7")
                     .replace("<person>", "Ben")
-                    .replace("<point>", "abc/8");
+                    .replace("<point>", "abc/8")
+                    .replace("<words>", "datum");
                 assert!(!typed.contains('<') || typed.contains("\"<"), "R898: {typed}");
                 assert!(
                     typed.starts_with(&format!("dna {path}")) || !path.contains(' '),

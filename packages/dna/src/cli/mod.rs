@@ -11,6 +11,7 @@ mod new_datum;
 mod run;
 mod sets;
 mod steps;
+mod teach;
 mod view;
 mod voices;
 
@@ -186,6 +187,17 @@ enum What {
     },
     /// Get the newest DNA, when the install command put this one here, and restart each service that is older
     Update,
+    /// Read the documentation of this version. It needs no store and no network
+    Docs {
+        /// The page to read. Without it, the pages are listed
+        #[arg(conflicts_with = "find")]
+        topic: Option<String>,
+        /// List the pages that hold every one of these words
+        #[arg(long, value_name = "WORDS", num_args = 1..)]
+        find: Vec<String>,
+    },
+    /// Read how an agent is to use this version
+    Skill,
     /// Start the service when none runs, and tell a client library how to reach it. The answer holds a secret
     #[command(hide = true)]
     Door {
@@ -275,6 +287,20 @@ enum DatumDo {
     /// Find a datum by a handle, such as `cyberuni/dna#12`
     Find {
         handle: String,
+        #[command(flatten)]
+        asked: Asked,
+    },
+    /// Find the datums that say some words, the one recorded last first
+    ///
+    /// A datum matches when its own text holds every word. A word also finds longer words that begin with it.
+    Search {
+        #[arg(required = true)]
+        words: Vec<String>,
+        /// Also find what was corrected, such as the old words of an edited fact
+        #[arg(long)]
+        corrected_too: bool,
+        #[command(flatten)]
+        part: Part,
         #[command(flatten)]
         asked: Asked,
     },

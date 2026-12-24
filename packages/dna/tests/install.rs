@@ -489,9 +489,11 @@ impl Drop for Home {
     }
 }
 
+/// A group is given as its number with a minus. Without the `--`, the `kill` of Ubuntu 24.04 takes `-123` for `-1`, which
+/// is every process of the user.
 fn kill(process: &str) {
     let mut kill = Command::new("kill");
-    let _ = kill.args(["-9", process]).stderr(Stdio::null()).status();
+    let _ = kill.args(["-9", "--", process]).stderr(Stdio::null()).status();
 }
 
 fn beside(store: &Path, ending: &str) -> PathBuf {

@@ -7,4 +7,4 @@
 
 | Spec | Sections | Judge | Date | Commit | Inputs |
 | --- | --- | --- | --- | --- | --- |
-| README.md | Criteria | claude-opus-5-6 | 2026-12-24 | 73bd37f | README.md@e524dcad4e48 |
+| README.md | Use cases, Decision graph, Criteria | claude-opus-5-6 | 2026-12-24 | 6e40c29 | README.md@1e86e5126793 |

@@ -108,6 +108,8 @@ export interface Requests {
 	timeline: { scope: Id; asked?: Asked }
 	threads: { most?: number; asked?: Asked }
 	handle: { handle: string; asked?: Asked }
+	/** The datums whose text holds every word in `words`, the one recorded last first, at most 100 without `part`. */
+	words: { words: string; corrected_too?: boolean; part?: Part; asked?: Asked }
 	connecting: {
 		connects: { to: Id; role?: Id }[]
 		corrected_too?: boolean
@@ -208,6 +210,13 @@ export interface Match extends Datum {
 	recording: Recording | null
 }
 
+/** A datum that says the words that were asked for. */
+export interface Said extends Datum {
+	corrected: boolean
+	corrected_by: Id[]
+	recording: Recording | null
+}
+
 /** `unknown` means that DNA cannot tell. */
 export type Freshness = 'fresh' | 'stale' | 'unknown'
 
@@ -283,6 +292,17 @@ export interface Answers {
 		answers: { scope: Id | null; threads: { id: Id; membership: Id; recording: Recording }[]; more: boolean }[]
 	} & Named
 	handle: { datums: Id[] } & Named
+	/** For each scope. Go on while there is a `next`, also when a part has no match: DNA looks at 10,000 at once. */
+	words: {
+		answers: {
+			scope: Id | null
+			datums: Said[]
+			more: boolean
+			next: string | null
+			/** A fact that would have been a match, had it held the words, is dropped. */
+			history_dropped: boolean
+		}[]
+	} & Named
 	connecting: { answers: ({ scope: Id | null; datums: Match[]; history_dropped: boolean } & Further)[] } & Named
 	steps: {
 		answers: {

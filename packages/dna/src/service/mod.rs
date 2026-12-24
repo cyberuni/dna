@@ -11,6 +11,9 @@ mod program;
 mod server;
 mod visits;
 
+/// Whether there is a word in a text, as a question for words reads it.
+pub use crate::ask::words::has_word;
+
 pub use client::{Client, Refused};
 pub use control::Renewal;
 pub use door::Door;

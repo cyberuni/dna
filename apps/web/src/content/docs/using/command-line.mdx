@@ -3,7 +3,7 @@ title: Command line
 description: The commands of the dna program, by what you want to do, with the rules that hold for all of them.
 ---
 
-A command is a group and then what to do, such as `dna datum add`. `inbox`, `open`, `update`, `do`, and `mcp` have no group. `dna <command> --help` lists every option and gives examples. What a command answers is described under [Output](#output).
+A command is a group and then what to do, such as `dna datum add`. `inbox`, `open`, `update`, `do`, `docs`, `skill`, and `mcp` have no group. `dna <command> --help` lists every option and gives examples. What a command answers is described under [Output](#output).
 
 The commands below assume two variables, so that no command repeats them:
 
@@ -31,6 +31,7 @@ export DNA_BY=Ada              # who is speaking
 | Ask what holds for a thing | `dna datum show <thing>`, and `--field <field>` for one field |
 | See datums as they were captured | `dna datum get <datum>...` |
 | Find a datum by its handle | `dna datum find <handle>` |
+| Find datums by the words they say, as [below](#search-by-words) | `dna datum search <words>` |
 | Find what connects a datum | `dna datum connections <datum>` |
 | Erase content for good ([a message has two parts](#erase-a-message)) | `dna datum erase <datum>...` |
 
@@ -89,19 +90,55 @@ export DNA_BY=Ada              # who is speaking
 | Send any request, such as following steps | `dna do <json>` |
 | Get the newest DNA | `dna update`, as [below](#update-dna) |
 
+### The documentation in the program
+
+| To | Command |
+| --- | --- |
+| List the pages of this documentation that the program holds, and read one | `dna docs`, `dna docs <topic>` |
+| Find the pages that hold some words | `dna docs --find <words>` |
+| Read how an agent is to use DNA | `dna skill` |
+
+They fit the version that is installed, while the website describes the newest. They need no store and no network. A page and the instructions are printed as Markdown.
+
 ## Name things
 
 Where a command takes a datum, give its identity, a word that DNA starts with, such as `member`, or a [handle](/dna/concepts/identity/) attached to it. A text is read as the first of these that it is. Where a command takes a field, a name such as `done` finds the field that `fact add` made.
 
 Where a command takes a person (`--by`, `--awaits`, `--voice`), you can also give the name of a voice of the instance. A handle and a name are read in the instance, so give `--instance` or set `DNA_INSTANCE`.
 
-A name or a handle that leads to nothing, or to several datums, is refused. Nothing is written then, and no person is made. Only `instance set-up` and `instance add-voice` make a person from a name.
+A name or a handle that leads to nothing, or to several datums, is refused. Nothing is written then, and no person is made. To find a thing by what is said about it, [search](#search-by-words). Only `instance set-up` and `instance add-voice` make a person from a name.
 
 ## Numbers and texts
 
 `datum add`, `fact add`, and `fact edit` keep what you type as a number, `true`, or `false` when DNA would write it back exactly as typed, such as `12`, `-1.5`, or `true`. Anything else is a text, so `1.10` and a long account number lose no digit. To keep a number as text, give it in double quotes inside single quotes: `'"12"'`. Any text in double quotes that is a JSON string is read as JSON reads it, so `'"a\\nb"'` has two lines. Anything else is taken as typed.
 
 `datum capture` and `do` take identities only, as written in their JSON.
+
+## Search by words
+
+```sh
+dna datum search sourdough starter
+```
+
+This finds every datum whose own text holds each word you give, the one recorded last first. It looks at all texts: facts, names, messages, handles, reasons and kept answers. It does not look at numbers or at the time of a recording.
+
+The answer is the datum that says the words, not the thing it is about, because only that datum says who said it. For a fact, the row also names the thing and the field, and a `help` line offers `datum show` for the thing.
+
+How words match:
+
+- A word finds every word that begins with it. `start` finds "starters". `dough` does not find "sourdough".
+- All the words must be in the same datum, in any order.
+- Capital letters and accents make no difference. `cafe` finds "CAFÉ".
+- Anything that is no letter or number ends a word, so `cyberuni/dna#12` is three words. Emoji are no words.
+- Japanese, Chinese, Thai, Lao, Khmer and Burmese are written without spaces, so there a word is found anywhere: `会議` finds "東京で会議室を予約した". Korean writes spaces, so there a word is found at its beginning.
+
+What was corrected is not found by its old words. Add `--corrected-too` to find it. What was erased or dropped is never found. When a dropped fact could have been a match, the answer says `history_dropped`, because DNA no longer has its words.
+
+Matches come in parts. `--most` and `--part` work as for `datum connections`. A part can end early, even with no match, when DNA had to pass over very many datums that do not count. It then says `more: true`, and the `help` line goes on from there.
+
+A store that an earlier DNA wrote is prepared for this while you use it. Answers are right from the first one, and only slower until it is done. An earlier DNA cannot read the store after that.
+
+A handle or a name leads to one thing. When `datum show` or `datum find` finds nothing by a text, it offers to search for it.
 
 ## Output
 
@@ -218,7 +255,7 @@ A check cannot find content that was changed into other content that can be read
 
 ## Settings of a question
 
-`datum show`, `set show`, `datum connections`, `datum find`, `thread list`, `answer check` and `answer list` take the four [settings](/dna/concepts/asking/#four-settings):
+`datum show`, `set show`, `datum connections`, `datum find`, `datum search`, `thread list`, `answer check` and `answer list` take the four [settings](/dna/concepts/asking/#four-settings):
 
 | Option | Example |
 | --- | --- |

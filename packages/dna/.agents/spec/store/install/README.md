@@ -1,11 +1,10 @@
 ---
-imports:
-  store: ../README.md
-  reach: ../reach/README.md
-sources:
-  decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 metadata:
   ail: "1.0"
+  ail.imports.store: ../README.md
+  ail.imports.reach: ../reach/README.md
+  ail.imports.client-issue: https://github.com/cyberuni/dna/issues/38
+  ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 ---
 
 # Install
@@ -96,7 +95,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail sdd.decided-by: decisions#D114 -->
 
 ### **UC46** (induced) — Add the client to an application (A1.1, A2.2, A3.2, A4.1)
-<!-- ail sdd.from: issue#38; sdd.decided-by: decisions#D102; sdd.serves: store#{A1.1, A2.2, A3.2, A4.1} -->
+<!-- ail sdd.from: client-issue; sdd.decided-by: decisions#D102; sdd.serves: store#{A1.1, A2.2, A3.2, A4.1} -->
 
 - **Trigger:** the developer of an application wants it to use DNA.
 - **Entry node:** `P`
@@ -106,7 +105,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Extensions:** extensions: none, npm itself reports what goes wrong while the client is added, and what can go wrong once the application runs is in [Reach](../reach/README.md#uc21).
 
 ### **UC47** (assumed) — Offer a version of the client (A14.1)
-<!-- ail sdd.from: issue#38; sdd.decided-by: decisions#{D130, D131}; sdd.serves: store#A14.1 -->
+<!-- ail sdd.from: client-issue; sdd.decided-by: decisions#{D130, D131}; sdd.serves: store#A14.1 -->
 
 - **Trigger:** a version of the client (K58) is ready for applications.
 - **Entry node:** `C`

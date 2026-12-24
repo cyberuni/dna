@@ -1,15 +1,13 @@
 ---
-imports:
-  dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
-  store: ../README.md
-  ask: ../ask/README.md
-  follow: ../follow/README.md
-  findings: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/model-findings.md
-  issue: https://github.com/cyberuni/dna/issues/16
-sources:
-  decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 metadata:
   ail: "1.0"
+  ail.imports.dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
+  ail.imports.store: ../README.md
+  ail.imports.ask: ../ask/README.md
+  ail.imports.follow: ../follow/README.md
+  ail.imports.findings: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/model-findings.md
+  ail.imports.issue: https://github.com/cyberuni/dna/issues/16
+  ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 ---
 
 # Derive

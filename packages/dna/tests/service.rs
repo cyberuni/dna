@@ -450,7 +450,7 @@ fn an_agent_uses_the_store_as_itself() {
     assert_eq!(found["supportedVersions"], json!(["2026-07-28"]));
     assert!(found["instructions"].as_str().unwrap().contains(&me));
     let listed = agent.ask("tools/list", &modern);
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 19);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 20);
 
     let datums = json!([{ "key": "thing" }, { "key": "field" },
         { "content": "plan", "connects": { "subject": "#thing", "field": "#field" } }]);
@@ -1762,6 +1762,8 @@ fn an_agent_is_told_how_to_use_dna_when_it_connects() {
         let told = found["result"]["instructions"].as_str().unwrap();
         for part in [
             "To say something about a datum, capture a new one",
+            "Each voice of an instance, such as the user or you, is a datum already",
+            "name it by that identity",
             "A fact about a thing connects `subject`",
             "To ask what holds, use dna_state",
             "To edit, use dna_edit on the fact",
@@ -1810,7 +1812,8 @@ fn each_tool_says_whether_it_reads_adds_or_removes_for_good() {
                 "recent",
                 "state",
                 "steps",
-                "threads"
+                "threads",
+                "words"
             ],
             vec!["capture", "edit", "post", "set_up"],
             vec!["drop", "erase"],

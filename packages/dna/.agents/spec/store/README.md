@@ -1,12 +1,12 @@
 ---
-imports:
-  dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
-  store-fit: https://github.com/cyberuni/dna/blob/main/.research/dna-store-fit/conclusion.md
-  plan: ../../../docs/plan.md
-sources:
-  decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 metadata:
   ail: "1.0"
+  ail.imports.dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
+  ail.imports.store-fit: https://github.com/cyberuni/dna/blob/main/.research/dna-store-fit/conclusion.md
+  ail.imports.plan: ../../../docs/plan.md
+  ail.imports.docs-issue: https://github.com/cyberuni/dna/issues/41
+  ail.imports.client-issue: https://github.com/cyberuni/dna/issues/38
+  ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 ---
 
 # DNA store
@@ -40,7 +40,7 @@ The goals:
 - **G4** (induced) Several applications share one DNA store, each with its own instance schema.
   <!-- ail sdd.from: 90048fd -->
 - **G5** (tentative) An application writes changes to a datum that lives in GitHub, Asana, or Linear through DNA, and the change lands in that store, which stays the datum's home.
-  <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
+  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
 
 ## Non-goals
 
@@ -53,7 +53,7 @@ The goals:
 - **N4** (induced) Replacing the external stores. DNA does not become the home of an issue that GitHub, Asana, or Linear owns.
   <!-- ail sdd.from: 90048fd -->
 - **N5** (induced) Defining any application's instance schema. Each application owns its own. UC2 says what a schema can hold.
-  <!-- ail sdd.from: 90048fd, F23 -->
+  <!-- ail sdd.from: 90048fd -->
 - **N7** (approved) The spec is one for the whole DNA system, split into child specs by capability once the use cases settle (K1), never by delivery.
   <!-- ail sdd.from: 90048fd -->
 - **N8** (assumed) Moving an application's existing data into DNA.
@@ -67,8 +67,6 @@ The goals:
 - **N12** (induced) Showing that an author is who it says. DNA records the author it is given and takes it on trust.
   <!-- ail sdd.from: dna-spec -->
 - **N13** (assumed) Controlling who may read. Everyone who can reach a store can read all of it.
-  <!-- ail sdd.from: dna-spec -->
-- **N14** (assumed) Finding datums by the words in their content. A question picks datums by what they are connected to.
   <!-- ail sdd.from: dna-spec -->
 - **N15** (assumed) Keeping files, such as images, as content.
   <!-- ail -->
@@ -128,9 +126,9 @@ The goals:
 - **K7** (induced) Change feed: every capture, erasure, and drop in the order DNA recorded them, which an application reads from a point it names. The record that DNA makes of a copy (K35), and the withdrawal of that record, are captures too.
   <!-- ail sdd.from: 90048fd -->
 - **K9** (directed) Meta-store: the store that holds identity, aliases, relations, and version-stamped cached content for external datums. The specification calls relations connections, and this cached content observations.
-  <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
+  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
 - **K10** (directed) Native store: the store where an application keeps its own information as native datums (K3) that follow the DNA model.
-  <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
+  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
 - **K11** (assumed) Confirmed: DNA has told the actor that its capture is kept.
   <!-- ail sdd.decided-by: decisions#D33 -->
 - **K12** (assumed) Expected scale: a store of 10 million datums (K21), used by 32 processes on one machine.
@@ -206,20 +204,28 @@ The goals:
 - **K47** (assumed) Offered: a version is offered once the install command and an update can get it. The release of a version is the work that leads to that.
   <!-- ail sdd.decided-by: decisions#{D108, D111} -->
 - **K48** (approved) Supported macOS: macOS 15 or later, on an Apple (arm64) or an Intel (x64) processor.
-  <!-- ail sdd.from: Council 2026-12-23; sdd.decided-by: decisions#D116 -->
+  <!-- ail sdd.decided-by: decisions#D116, Council 2026-12-23 -->
 - **K49** (assumed) Mention: a fact about a message in the field `mentions` of the starting vocabulary, with a participant as its value, such as a person or an agent. It says that whoever captured it takes the message to refer to that participant. A message can have none, one, or many, each a fact of its own. It is no wait (K36).
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D119 -->
+- **K50** (assumed) Page of the website: one page of the documentation website of DNA, with its title and its description.
+  <!-- ail sdd.from: docs-issue; sdd.decided-by: decisions#D126 -->
+- **K51** (assumed) Topic: the name of a page of the website (K50) on the command line. It is the path of the page on the website, without the address of the site and without slashes at its ends, such as `using/command-line`.
+  <!-- ail sdd.from: docs-issue; sdd.decided-by: decisions#D126 -->
+- **K52** (assumed) Instructions: the text that tells an agent when to use DNA and how, which `dna skill` prints.
+  <!-- ail sdd.from: docs-issue; sdd.decided-by: decisions#D126 -->
+- **K55** (assumed) Word: what a question reads a text by. A text is first put in one form: decomposed by Unicode compatibility (NFKD), without the marks U+0300 to U+036F, each letter as the small form of its capital form wherever it stands (σ and ς are one, ß is ss), then composed (NFC). So `CAFÉ` is `cafe`, and か and が stay two. A word is a longest run of letters and numbers (Unicode L and N) with the marks (M) that follow them. Anything else ends it, such as `_`, an apostrophe, or an emoji: `cyberuni/dna#12` has three, and an emoji alone has none. A word also ends where characters of the scripts Han, Hiragana, Katakana (with ー), Thai, Lao, Khmer, and Myanmar meet others: `東京DNA会議` has three. What is asked for is split the same way. A text holds a word asked for when one of its words begins with it (`starters` holds `start`, `sourdough` does not hold `dough`) or, in those scripts, has it anywhere: 東京で会議室 holds 会議, and 会議、室 does not hold 会議室. The words may stand in any order.
+  <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D127 -->
 - **K58** (assumed) Client: the package for TypeScript and JavaScript through which an application asks DNA (reach#UC21).
-  <!-- ail sdd.from: issue#38; sdd.decided-by: decisions#D130 -->
+  <!-- ail sdd.from: client-issue; sdd.decided-by: decisions#D130 -->
 - **K59** (assumed) Published: a version of the client (K58) is published once the npm registry gives it, with the client in it, to anyone who asks for it.
-  <!-- ail sdd.from: issue#38; sdd.decided-by: decisions#D131 -->
+  <!-- ail sdd.from: client-issue; sdd.decided-by: decisions#D131 -->
 
 ## Actors and goals
 
 - **A1** (directed) cynapse, an application on DNA.
   <!-- ail sdd.from: 90048fd -->
 - **A1.1** (directed) Keep the messages its agents use to communicate in the native store, ordered per subject datum, with edits to a body recorded (Q6).
-  <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
+  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
 - **A1.2** (induced) List work by state, as threads.
   <!-- ail sdd.from: 90048fd -->
 - **A2** (directed) cyber-truss, an application on DNA.
@@ -247,11 +253,11 @@ The goals:
 - **A5.3** (induced) Take a new idea in as a datum connected to a project.
   <!-- ail sdd.from: 90048fd -->
 - **A5.4** (directed) Show ongoing threads from the messages cynapse keeps in the native store.
-  <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
+  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
 - **A5.5** (directed) Let the Council post its own messages and give directions on a thread.
-  <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
+  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
 - **A6** (tentative) A person or a program that works with datums directly, without an application between.
-  <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
+  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
 - **A6.1** (tentative) Inspect what an application stored, and correct a datum.
   <!-- ail sdd.from: 90048fd -->
 - **A7** (induced) The owner of an external store, who never invokes DNA and is affected by what it observes and connects.
@@ -259,7 +265,7 @@ The goals:
 - **A7.1** (induced) Keep the external store the home of its datums, with DNA's observation never taken for the original.
   <!-- ail sdd.from: 90048fd -->
 - **A8** (directed) The Council, the person who owns the work, reaching DNA through the command center.
-  <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
+  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
 - **A9** (induced) The person who runs the store.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D32 -->
 - **A10** (induced) A fiction writer, through a writing application.
@@ -273,7 +279,7 @@ The goals:
 - **A14** (induced) The owner of DNA, who decides when a version of it, or of its client (K58), is offered.
   <!-- ail sdd.decided-by: decisions#{D101, D111} -->
 - **A8.1** (directed) Post its own messages into the agents' threads and give directions, and see them kept beside the agents' messages.
-  <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
+  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
 
 - **A9.1** (induced) Have every agent on the machine use the store, with nothing to start or look after.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D32 -->
@@ -297,6 +303,8 @@ The goals:
   <!-- ail sdd.from: plan; sdd.decided-by: decisions#D11 -->
 - **A11.2** (induced) Ask what is believed now, what was believed at an earlier moment, and what disagrees.
   <!-- ail sdd.from: plan; sdd.decided-by: decisions#D11 -->
+- **A11.3** (assumed) Learn how to use the DNA that is installed, so that what it is told fits that version.
+  <!-- ail sdd.from: docs-issue; sdd.decided-by: decisions#D126 -->
 
 - **A12.1** (assumed) Have the information gone once it was erased.
   <!-- ail sdd.from: dna-spec -->
@@ -312,7 +320,7 @@ The goals:
 | Child | Outcome | Use cases |
 | --- | --- | --- |
 | [capture](capture/README.md) | Whatever an actor captures stays in DNA as it was captured. | UC3 to UC5 |
-| [ask](ask/README.md) | An actor learns what holds, as of any moment it names. | UC6 to UC11, UC15, UC31 |
+| [ask](ask/README.md) | An actor learns what holds, as of any moment it names. | UC6 to UC11, UC15, UC31, UC45 |
 | [follow](follow/README.md) | An application sees every change to the store once, in order. | UC12, UC16 |
 | [derive](derive/README.md) | An actor learns which of the answers it kept a change has reached. | UC34, UC35 |
 | [forget](forget/README.md) | What must go leaves DNA without a silent gap. | UC13, UC14 |
@@ -320,6 +328,7 @@ The goals:
 | [browse](browse/README.md) | People work with what a store holds without writing requests. | UC23 to UC28, UC33 |
 | [copy](copy/README.md) | What a store holds outlives its files, in a copy that is itself a store. | UC29, UC30, UC32 |
 | [install](install/README.md) | Whoever uses DNA has what they need of it, ready to use, without the tools for building it. | UC37 to UC39, UC46, UC47 |
+| [teach](teach/README.md) | A person or an agent learns from the installed DNA how to use it, in words that fit that version. | UC41 to UC43 |
 
 Later work, with no criteria here. Each becomes a child spec of its own before it is built.
 
@@ -327,7 +336,6 @@ Later work, with no criteria here. Each becomes a child spec of its own before i
 | --- | --- | --- |
 | Sets by rule, frozen sets, and kept questions | Members picked by a question, a set fixed as it was, and a question that can be named, shared, and asked again. | A2.1 |
 | Outside stores | Datums that live in GitHub, Asana, or Linear under one identity, their observations read "newest from its owner", reported fresh, stale, or unknown by version (K6), and refreshed by DNA, contexts that say who may read, and changes written back. | G2, G3, G5, A2.2, A3.1, A7.1 |
-| Finding by words | The datums whose text holds the words an actor gives (N14). | A6.1, A11.2 |
 
 ### **UC1** (induced) — Use one store from several processes at once (A1.1, A5.1, A9.1)
 <!-- ail sdd.serves: A1.1, A5.1, A9.1; sdd.decided-by: decisions#D32 -->
@@ -479,7 +487,7 @@ Each question asks the owner to confirm a choice the specs already make.
 - Q19: When a cause is corrected, are its effects only marked in doubt (R224, D35)? The vision says every datum tied to the changed point has to change. It is assumed.
 - Q20: Is the author that set up the first instance the one who runs the store, and so may erase anything in it (R20, R409)? It is assumed.
 - Q21: Are replaced facts dropped only when the runner asks, and never by DNA itself (R427, R429)? It is assumed.
-- Q22: Are finding by words and files as content rightly left out (N14, N15)? It is assumed.
+- Q22: Are files as content rightly left out (N15)? It is assumed.
 - Q23: Is an edit refused when neither the actor nor the schema says whether something happened or was recorded wrongly (R128)? It is assumed.
 - Q25: Are cynapse, cyber-truss, project-tracker, cyberfleet, and the command center the applications the owner named for DNA (A1 to A5)? The record holds a summary of the owner's words and not the words. It is assumed.
 - Q26: Are `reach` and `browse` splits by capability, as N2 and N7 ask? `reach` covers the service, the command line, the endpoint for agents, and the client for TypeScript in one spec, by what an actor wants from them, and `browse` covers the dashboard. It is assumed.
@@ -495,8 +503,9 @@ Each question asks the owner to confirm a choice the specs already make.
 - Q46: Are these numbers right: 50 ms for a kept answer with 10 sources (derive#R828), and 1,000 kept answers looked at for one part (derive#R834)? It is assumed.
 - Q47: Is it right to promise macOS before any check of DNA ran there (R22, install#R874)? No version is offered for it until the tests passed on macOS (install#R867). It is assumed.
 - Q48: N18 leaves the reporting of what is stale to a later capability. Is that now the spec `derive` for kept answers, with outside stores still to come (G3)? It is assumed.
+- Q50: May a question pick datums by the words they say (`spec.md`, "Asking", D127), and are these numbers right: 100 matches, 10,000 looked at, 50 ms at 2 million datums and not at the expected scale (K12), and slower after many drops (ask#R940)? It is assumed.
 - **Q51** (assumed) Is it right that the client (K58) has a version of its own, that each version of it needs the yes of the owner in the same place as a release of DNA does, and that the first one on npm holds no code (D130, D131)? It is assumed.
-  <!-- ail sdd.from: issue#38; sdd.decided-by: decisions#D131 -->
+  <!-- ail sdd.from: client-issue; sdd.decided-by: decisions#D131 -->
 
 ## References
 

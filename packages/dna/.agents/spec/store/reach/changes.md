@@ -606,6 +606,10 @@ Agent's choice, 2026-12-24 (decisions#D123). Commands gained and renamed: `datum
 
 Agent's choice, 2026-12-24 (decisions#D123). The set commands and `fact withdraw`, from trying a todo list, linked notes and a mind map. Updated through the command: text.
 
+Agent's choice, 2026-12-24 (decisions#D126). `dna docs` and `dna skill` are new commands (teach). Updated through the command: text; added sdd.decided-by decisions#D126.
+
+Agent's choice, 2026-12-24 (decisions#D127). Added `datum search` (R943). Updated through the command: text; added sdd.decided-by decisions#D127.
+
 ## R575
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). cyberuni/dna#32 proposes the defaults in a table.
@@ -624,9 +628,15 @@ Agent's choice, 2026-12-24 (decisions#D123). A command that looks names up, or t
 
 Agent's choice, 2026-12-24 (decisions#D123). The set commands and `fact withdraw`, from trying a todo list, linked notes and a mind map. Updated through the command: text.
 
+Agent's choice, 2026-12-24 (decisions#D126). They answer from the program, not from DNA. Updated through the command: text; added sdd.decided-by decisions#D126.
+
+Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. The JSON of the lists is now said. Updated through the command: text.
+
 ## R577
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
+
+Agent's choice, 2026-12-24 (decisions#D126). A page is a text of its own, which TOON would escape. Updated through the command: text; added sdd.decided-by decisions#D126.
 
 ## R578
 
@@ -643,6 +653,8 @@ Revised on 2026-12-24 for the judge's finding F11: the rule for no instance hold
 Agent's choice, 2026-12-24 (decisions#D123). The commands it names were renamed, so its words follow them. A member is also what `thread read` shows. Updated through the command: text; added sdd.decided-by decisions#D123.
 
 Agent's choice, 2026-12-24 (decisions#D123). From an independent review of the built command line: a field called id or by took the place of the identity or the author. Updated through the command: text.
+
+Agent's choice, 2026-12-24 (decisions#D127). Added what a match shows, so an agent can go on at once. Updated through the command: text; added sdd.decided-by decisions#D127.
 
 ## R579
 
@@ -664,6 +676,8 @@ Agent's choice, 2026-12-24 (decisions#D123). `derived list` is now `answer list`
 
 Agent's choice, 2026-12-24 (decisions#D123). The set commands and `fact withdraw`, from trying a todo list, linked notes and a mind map. Updated through the command: text.
 
+Agent's choice, 2026-12-24 (decisions#D127). Added `datum search`. Updated through the command: text; added sdd.decided-by decisions#D127.
+
 ## R582
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Q3 of cyberuni/dna#32.
@@ -675,6 +689,8 @@ Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
 Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
 
 Agent's choice, 2026-12-24 (decisions#D123). A next step reads as what was typed. Updated through the command: text; added sdd.decided-by decisions#D123.
+
+Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. `docs` uses no store. Updated through the command: text; added sdd.decided-by decisions#D126.
 
 ## R584
 
@@ -699,6 +715,8 @@ Agent's choice, 2026-12-24 (decisions#D123). `derived` is now `answer`. Updated 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
 
 Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
+
+Agent's choice, 2026-12-24 (decisions#D126). A page of the website about the command line names every command, and `dna docs` prints it. Updated through the command: text; added sdd.decided-by decisions#D126.
 
 ## R587
 
@@ -913,6 +931,18 @@ Agent's choice, 2026-12-24 (decisions#D123). The next thing to do with a stale a
 ## UC20.7
 
 Agent's choice, 2026-12-24 (decisions#D123). From the decision graph.
+
+## R943
+
+Agent's choice, 2026-12-24 (decisions#D127). The trial's agents typed `dna datum search` 8 times. `datum find` stays for a handle, which leads to one thing.
+
+Updated through the command: text; added sdd.from ask#R935; removed sdd.from ask#UC45.
+
+## R944
+
+Agent's choice, 2026-12-24 (decisions#D127). In the trial, `datum show` refused a text that was exactly the name of one thing, and agents then read the list of changes. R882 lets only a voice be named, because names are shared and change.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. Simpler first: naming the datums that are called so is left out. Updated through the command: text.
 
 ## R960
 

@@ -9,6 +9,7 @@ mod inbox;
 mod names;
 mod reviewed;
 mod sets;
+mod words;
 
 const DNA: &str = env!("CARGO_BIN_EXE_dna");
 

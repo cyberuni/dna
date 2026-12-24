@@ -1,7 +1,7 @@
 //! Who or what a text names: an identity, a word of DNA, a handle, or, for a person, the name of a voice.
 
 use super::run::{Stop, Told};
-use crate::service::Client;
+use crate::service::{has_word, Client};
 use serde_json::{json, Value};
 use std::{cell::RefCell, collections::HashMap, time::Duration};
 
@@ -104,9 +104,14 @@ impl<'a> Names<'a> {
         Stop::offered(refused, Told::Get(found.to_vec()))
     }
 
-    fn none(text: &str) -> Stop {
+    /// A text that is a handle of no datum. What it says can still be searched for.
+    fn none(&self, text: &str) -> Stop {
         let message = format!("{text:?} is no identity, no word of DNA, and no handle of a datum");
-        Stop::offered(json!({ "cause": "not-named", "message": message }), Told::Recent)
+        let next = match &self.instance {
+            Some(instance) if has_word(text) => Told::Search(text.into(), instance.clone()),
+            _ => Told::Recent,
+        };
+        Stop::offered(json!({ "cause": "not-named", "message": message }), next)
     }
 
     /// The datum that a text stands for, when it stands for one.
@@ -125,7 +130,7 @@ impl<'a> Names<'a> {
     }
 
     pub fn datum(&self, text: &str) -> Result<String, Stop> {
-        self.found(text)?.ok_or_else(|| Self::none(text))
+        self.found(text)?.ok_or_else(|| self.none(text))
     }
 
     pub fn datums(&self, texts: &[String]) -> Result<Vec<String>, Stop> {
@@ -149,7 +154,7 @@ impl<'a> Names<'a> {
     }
 
     pub fn field(&self, text: &str) -> Result<String, Stop> {
-        self.field_if_any(text)?.ok_or_else(|| Self::none(text))
+        self.field_if_any(text)?.ok_or_else(|| self.none(text))
     }
 
     pub fn fields(&self, texts: &[String]) -> Result<Vec<String>, Stop> {

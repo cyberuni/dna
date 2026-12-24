@@ -1,0 +1,123 @@
+---
+metadata:
+  ail: "1.0"
+  ail.imports.store: ../README.md
+  ail.imports.reach: ../reach/README.md
+  ail.imports.docs-issue: https://github.com/cyberuni/dna/issues/41
+  ail.imports.plugin-issue: https://github.com/cyberuni/dna/issues/42
+  ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
+---
+
+# Teach
+
+(assumed) A person or an agent learns from the installed DNA how to use it, in words that fit that version.
+  <!-- ail sdd.from: docs-issue; sdd.decided-by: decisions#D126 -->
+
+The terms, actors, and non-goals of the parent design spec, [DNA store](../README.md), hold here.
+
+## Use cases
+
+### **UC41** (assumed) — Look up how to use the installed DNA (A6.1, A11.3)
+<!-- ail sdd.from: docs-issue; sdd.serves: store#{A6.1, A11.3}; sdd.decided-by: decisions#D126 -->
+
+- **Trigger:** a person or an agent wants to know how to do something with DNA.
+- **Entry node:** `D`
+- **Entry points:** the command line (`dna docs`).
+- **Inputs:** nothing, a topic (K51), or words to find.
+- **Success:** the actor reads what the pages of the website (K50) said for the version that is installed, with no network and no store.
+- **Extensions:**
+  - **UC41.1** (assumed) No page has the topic: refused (E861).
+    <!-- ail -->
+  - **UC41.2** (assumed) No page holds the words: the actor is told so (E863).
+    <!-- ail -->
+  - **UC41.3** (assumed) A topic is given before `--find`, or `--find` has no word: not understood (E867).
+    <!-- ail -->
+
+### **UC42** (assumed) — Get an agent ready to use DNA (A11.3)
+<!-- ail sdd.from: docs-issue, plugin-issue; sdd.serves: store#A11.3; sdd.decided-by: decisions#D126 -->
+
+- **Trigger:** an agent is about to use DNA, and has nothing but the program.
+- **Entry node:** `S`
+- **Entry points:** the command line (`dna skill`).
+- **Inputs:** none.
+- **Success:** the agent reads, in one call, when to use DNA, how to do the common jobs with the installed version, and where to look further.
+- **Extensions:** extensions: none, because it takes nothing and reads nothing outside the program, so no path fails.
+
+### **UC43** (assumed) — Build the documentation into a program (A14.1)
+<!-- ail sdd.from: docs-issue; sdd.serves: store#A14.1; sdd.decided-by: decisions#D126 -->
+
+- **Trigger:** a program of DNA is built.
+- **Entry node:** `B`
+- **Entry points:** the build of the program.
+- **Inputs:** the pages of the website and the instructions (K52), at the commit that is built.
+- **Success:** the program holds them, and nobody wrote any of them a second time.
+- **Extensions:**
+  - **UC43.1** (assumed) A page or the instructions cannot be built in: no program is built (E866).
+    <!-- ail -->
+
+## Decision graph
+
+```mermaid
+flowchart TD
+  D([Someone asks how to use DNA])
+  D -->|E859: with nothing| d1[The topics]
+  D -->|E860: with a topic that a page has| d2[That page]
+  D -->|E861: with a topic that no page has| d3[Refused, offered what is near]
+  D -->|E862: with words that some page holds| d4[Those pages]
+  D -->|E863: with words that no page holds| d5[Told so]
+  D -->|E867: with a topic before --find, or with no word| d6[Not understood]
+  S([An agent asks for the instructions])
+  S -->|E864: always| s1[The instructions]
+  B([A program is built])
+  B -->|E865: every page and the instructions can be built in| b1[The program holds them]
+  B -->|E866: one cannot| b2[No program, told which and why]
+```
+
+## Criteria
+
+### UC41
+
+- **R913** (assumed) `dna docs` alone lists every page that the program holds, in the alphabetical order of the topics (K51), each with its topic, title, and description, however many there are. In TOON and text it says how many it lists, and offers `dna docs <topic>` and `dna docs --find <words>` as next steps. As JSON, this list and that of `--find` are one value that holds the topic, title, and description of each page listed, with no next steps, and an empty list when there is none (E859).
+  <!-- ail sdd.from: UC41; sdd.decided-by: decisions#D126 -->
+- **R914** (assumed) `dna docs <topic>` shows the title, the description, and the whole text of the page of that topic. In TOON and in text it prints the page as Markdown, the same in both, with nothing around it and no next steps. No part of it is cut, whatever its length, so `--full` changes nothing. As JSON it is one value with the topic, the title, the description, and the text of the page, without its title and description before it (E860).
+  <!-- ail sdd.from: UC41; sdd.decided-by: decisions#D126 -->
+- **R915** (assumed) What a page shows keeps its headings, paragraphs, lists, tables, quotations, and code as the page writes them. A note keeps its title and its text. A part that only arranges other text, such as tabs or slides, keeps all of that text and each label and title, in the order of the page. Nothing that only tells the website how to build the page is shown (E860).
+  <!-- ail sdd.from: UC41; sdd.decided-by: decisions#D126 -->
+- **R916** (assumed) In what a page shows, a drawing, such as a graph, a tree, a chart, a card, or a picture, gives way to the words that the source of the page writes for it, which are its title, subtitle, caption, or the text in place of a picture, marked as those of a drawing. A drawing with none of them is left out. A picture that the page gives once for a light and once for a dark screen is told once. Words that the page writes once under a name and uses by that name count as written there. Whatever else a drawing is given, such as data, is not shown (E860).
+  <!-- ail sdd.from: UC41; sdd.decided-by: decisions#D126 -->
+- **R917** (assumed) In what a page shows, a link to another page that the program holds, or to a part of it, keeps its words and names the command `dna docs <topic>` that prints that page. A link within the page, to a page that the program leaves out, or to a file of the website keeps its words only. A link to any other address keeps that address (E860).
+  <!-- ail sdd.from: UC41; sdd.decided-by: decisions#D126 -->
+- **R918** (assumed) `dna docs --find <words>` lists each page whose title, description, or shown text holds every one of the words, which are what each given text holds between spaces. Upper and lower case count as the same, and a word is also found inside a longer one. The pages are in the order of the topics. Each page is shown as `dna docs` shows it, however many there are, and in TOON and text it says how many they are and offers `dna docs <topic>` for the first. The words may be given as one text or as several, and every text after `--find`, up to the next option, is one of them (E862).
+  <!-- ail sdd.from: UC41; sdd.decided-by: decisions#D126 -->
+- **R919** (assumed) When no page holds every word, `dna docs --find` is done, not refused. In TOON and text it says in words that 0 pages hold the words, names them, and offers `dna docs` (E863).
+  <!-- ail sdd.from: UC41; sdd.decided-by: decisions#D126 -->
+- **R920** (assumed) `dna docs` with a topic that no page of the program has is refused, naming the topic. It offers `dna docs`, and `dna docs <topic>` for each topic whose last part, after its last slash, is the text that was given (E861).
+  <!-- ail sdd.from: UC41; sdd.decided-by: decisions#D126 -->
+- **R921** (assumed) `dna docs` with a topic before `--find`, or with `--find` and no word, is not understood (E867).
+  <!-- ail sdd.from: UC41; sdd.decided-by: decisions#D126 -->
+
+### UC42
+
+- **R922** (assumed) `dna docs`, `dna docs <topic>`, `dna docs --find`, and `dna skill` read no store, make none, start no service, and use no network. Each answers the same whatever `--store`, `DNA_STORE`, `DNA_INSTANCE`, and `DNA_BY` name, also when the store cannot be opened, and none needs an author (E859, E860, E862, E864).
+  <!-- ail sdd.from: UC42, UC41; sdd.decided-by: decisions#D126 -->
+- **R923** (assumed) `dna skill` shows the whole of the instructions (K52). In TOON and in text it prints them as Markdown, the same in both, with nothing around them. No part is cut, so `--full` changes nothing. As JSON it is one value with that same text (E864).
+  <!-- ail sdd.from: UC42; sdd.decided-by: decisions#D126 -->
+- **R924** (assumed) The instructions say when to use DNA. With commands of this version, they show how to set up an instance and say who is speaking, look for what is there before capturing, record a thing and facts about it, ask what holds, change a fact without losing the old one, ask about the past, keep a list, talk in a thread and see what waits, and keep an answer and check whether it still stands. They say where to look further: `dna docs`, `dna docs --find`, and `--help` of a command, which fit the installed version, while the website describes the newest (E864).
+  <!-- ail sdd.from: UC42; sdd.decided-by: decisions#D126 -->
+- **R925** (assumed) The instructions are at most 8,000 characters long (E864).
+  <!-- ail sdd.from: UC42; sdd.decided-by: decisions#D126 -->
+
+### UC43
+
+- **R927** (assumed) The program holds every page of the website (K50) except the home page, the page of the ten slides, and the pages of the part on cynapse (E865).
+  <!-- ail sdd.from: UC43; sdd.decided-by: decisions#D126 -->
+- **R928** (assumed) What `dna docs` and `dna skill` show is made from the pages and the instructions at the commit that the program is built from, so after an update it is that of the new version, with nothing else to do (E865).
+  <!-- ail sdd.from: UC43; sdd.decided-by: decisions#D126 -->
+- **R929** (assumed) In the pages that the program holds and in the instructions, a command is code that starts with `dna` and a space: a whole piece of code within a sentence, or, in a block, what starts a line after any spaces, or follows ` -- `, up to where a shell ends the command. Each is either only the name of a command or a group of reach#R574, or one that this program understands, read as a shell reads it, once its placeholders and variables are replaced by values of the kind they name, and with `DNA_BY` and `DNA_INSTANCE` set (E865).
+  <!-- ail sdd.from: UC43; sdd.decided-by: decisions#D126 -->
+- **R930** (assumed) No program is built, and whoever builds it is told the page and what is wrong, when a page that the program should hold has a part that it cannot show as the criteria of UC41 say, such as a value outside a drawing that the website works out from data; when a link in such a page names a page of the website that is not there; when a command `dna docs` in such a page or in the instructions names a topic, not a placeholder, that no page the program holds has; or when the instructions are longer than their limit (E866).
+  <!-- ail sdd.from: UC43; sdd.decided-by: decisions#D126 -->
+
+## Open questions
+
+None open. The questions about this capability are in the parent, so the owner finds them in one place.

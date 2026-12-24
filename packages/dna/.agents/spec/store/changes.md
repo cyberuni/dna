@@ -28,6 +28,8 @@ Brought in line with the specification as rewritten on 2026-12-22 around one kin
 
 Record before 2026-12-22: (tentative, 90048fd, owner 2026-12-19 session "I think that is feasible, as we get info from external stores, we should have access to them too")
 
+Spec-integrity unit 8c, the decisions of sdd.from move to sdd.decided-by. Updated through the command: removed sdd.from Council 2026-12-19; added sdd.decided-by Council 2026-12-19.
+
 ## N1
 
 Record before 2026-12-22: (directed, 90048fd, checkpoint dna-store-requirements "Settled decisions")
@@ -53,6 +55,8 @@ Record before 2026-12-22: (induced, 90048fd, the 2026-10 draft of the specificat
 Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Open questions", F23)
 
 Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
+
+Updated through the command: removed sdd.from F23.
 
 ## N7
 
@@ -126,9 +130,13 @@ Finding of the cold judge, 2026-12-22. The sentence "It is the connection layer 
 
 Finding of the cold judge, second round, 2026-12-22. The second sentence is of the agent and not of the owner. It ties the words of the owner to those of the specification. Updated through the command: text.
 
+Spec-integrity unit 8c, the decisions of sdd.from move to sdd.decided-by. Updated through the command: removed sdd.from Council 2026-12-19; added sdd.decided-by Council 2026-12-19.
+
 ## K10
 
 Record before 2026-12-22: (directed, 90048fd, owner 2026-12-19 session "Another one is an actual store that the consuming application can use to store information following the dna model")
+
+Spec-integrity unit 8c, the decisions of sdd.from move to sdd.decided-by. Updated through the command: removed sdd.from Council 2026-12-19; added sdd.decided-by Council 2026-12-19.
 
 ## A1
 
@@ -139,6 +147,8 @@ The checkpoint credits the owner with naming cynapse, cyber-truss, project-track
 ## A1.1
 
 Record before 2026-12-22: (directed, 90048fd, owner 2026-12-19 session "cynapse needs an actual store to store the messages for the agents used to communicate")
+
+Spec-integrity unit 8c, the decisions of sdd.from move to sdd.decided-by. Updated through the command: removed sdd.from Council 2026-12-19; added sdd.decided-by Council 2026-12-19.
 
 ## A1.2
 
@@ -210,13 +220,19 @@ Brought in line with the specification as rewritten on 2026-12-22 around one kin
 
 Record before 2026-12-22: (directed, 90048fd, owner 2026-12-19 session "Those messages are consumed in the Command Center to show on-going threads")
 
+Spec-integrity unit 8c, the decisions of sdd.from move to sdd.decided-by. Updated through the command: removed sdd.from Council 2026-12-19; added sdd.decided-by Council 2026-12-19.
+
 ## A5.5
 
 Record before 2026-12-22: (directed, 90048fd, owner 2026-12-19 session "allow Council to post their own messages and give directions")
 
+Spec-integrity unit 8c, the decisions of sdd.from move to sdd.decided-by. Updated through the command: removed sdd.from Council 2026-12-19; added sdd.decided-by Council 2026-12-19.
+
 ## A6
 
 Record before 2026-12-22: (tentative, 90048fd, owner 2026-12-19 session "I'm imagining it should be a cli supports starting the service, crud in cli, and endpoint such as mcp or alternatives")
+
+Spec-integrity unit 8c, the decisions of sdd.from move to sdd.decided-by. Updated through the command: removed sdd.from Council 2026-12-19; added sdd.decided-by Council 2026-12-19.
 
 ## A6.1
 
@@ -238,9 +254,13 @@ Brought in line with the specification as rewritten on 2026-12-22 around one kin
 
 Record before 2026-12-22: (directed, 90048fd, owner 2026-12-19 session "allow Council to post their own messages and give directions")
 
+Spec-integrity unit 8c, the decisions of sdd.from move to sdd.decided-by. Updated through the command: removed sdd.from Council 2026-12-19; added sdd.decided-by Council 2026-12-19.
+
 ## A8.1
 
 Record before 2026-12-22: (directed, 90048fd, owner 2026-12-19 session "post their own messages and give directions")
+
+Spec-integrity unit 8c, the decisions of sdd.from move to sdd.decided-by. Updated through the command: removed sdd.from Council 2026-12-19; added sdd.decided-by Council 2026-12-19.
 
 ## N11
 
@@ -253,10 +273,6 @@ The specification lists "Proof of voice" as an open question.
 ## N13
 
 The specification makes the context the unit of access and ties it to outside stores, which are later work. Asked in Q11.
-
-## N14
-
-The specification section "Asking" says what a question picks by. Asked in Q22.
 
 ## N15
 
@@ -826,6 +842,8 @@ Sixth cold judge for D116, 2026-12-23. UC39 turns on it, and it had no definitio
 
 Asked on 2026-12-23: "Q4: keep macOS 15 as the oldest version, on both Intel and Apple chips? I suggest yes." The owner, 2026-12-23: "q4: ok". The proposal was the agent's, and the owner approved it, so the state is approved. It was a part of K45 before.
 
+Spec-integrity unit 8c, the decisions of sdd.from move to sdd.decided-by. Updated through the command: removed sdd.from Council 2026-12-23; added sdd.decided-by Council 2026-12-23.
+
 ## UC1.6
 
 From D117, 2026-12-23. Nothing was released with the forms 1 to 3.
@@ -857,6 +875,28 @@ From D119, 2026-12-23.
 ## N35
 
 From D119, 2026-12-23.
+
+## K50
+
+Agent's choice, 2026-12-24 (decisions#D126).
+
+## K51
+
+Agent's choice, 2026-12-24 (decisions#D126).
+
+## K52
+
+Agent's choice, 2026-12-24 (decisions#D126).
+
+## A11.3
+
+Agent's wording of the need in the issue (decisions#D126).
+
+## K55
+
+Agent's choice, 2026-12-24 (decisions#D127). From the study on dna#46: a match by the beginning of a word needs no rule of any one language.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. Two readers could split the same text differently under the old words. Updated through the command: text.
 
 ## K58
 

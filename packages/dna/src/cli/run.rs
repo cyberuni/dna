@@ -3,7 +3,8 @@
 use super::{
     answers, browser, encode, examples,
     names::Names,
-    steps::{self, called, Steps, IDENTITY, YOU},
+    steps::{self, called, Steps, FILE, IDENTITY, NAME, TEXT, VALUE, YOU},
+    teach,
     view::{self, How, View},
     ChangeDo, Control, DatumDo, Format, InstanceDo, StoreDo, ThreadDo, Typed, What,
 };
@@ -56,6 +57,10 @@ pub enum Told {
     History([String; 2], String),
     /// The facts, the author, and the instance.
     WithdrawFact(Vec<String>, String, String),
+    /// The topics that are near the one that no page has.
+    Pages(Vec<&'static str>),
+    /// The words that name nothing, and the instance.
+    Search(String, String),
 }
 
 impl Stop {
@@ -108,7 +113,12 @@ impl Out<'_> {
         Steps::new(self.typed)
     }
 
-    fn print(&self, value: &Value, steps: Vec<String>) {
+    /// Text that is its own form, such as a page.
+    pub fn text(&self, text: &str) {
+        say(text);
+    }
+
+    pub(super) fn print(&self, value: &Value, steps: Vec<String>) {
         let mut lines = match self.format {
             Format::Json => {
                 say(&pretty(value));
@@ -335,8 +345,22 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
         Told::Add([thing, field, value], by, instance) => {
             steps.offer(&["fact", "add", &thing, &field, &value, "--by", &by], Some(&instance));
         }
+        Told::Search(words, instance) => steps.search(&words, &instance),
         Told::History([thing, field], instance) => {
             steps.offer(&["fact", "history", &thing, &field], Some(&instance));
+        }
+        // A next step of `docs` names no store.
+        Told::Pages(near) => {
+            let mut steps = Steps::new(steps::Typed {
+                words: &[],
+                store: None,
+                sent: None,
+            });
+            steps.offer(&["docs"], None);
+            for topic in near {
+                steps.offer(&["docs", topic], None);
+            }
+            return steps.all();
         }
         Told::WithdrawFact(facts, by, instance) => {
             for fact in facts {
@@ -477,18 +501,35 @@ fn understood(what: &What) -> Result<Input, Stop> {
                 .collect::<Result<_, _>>()?;
         }
         What::Do { json } => input.request = Some(from_input(json)?),
+        What::Open { view: Some(view), .. } if !view.contains('#') => {
+            return Err(Stop::NotUnderstood("the address of a view has a # in it".into()));
+        }
+        What::Docs { find, .. } if !find.is_empty() && teach::words(find).is_empty() => {
+            return Err(Stop::NotUnderstood("--find takes at least one word".into()));
+        }
         _ => {}
     }
     Ok(input)
 }
 
-/// Whether these words are a command that the command line understands.
+/// Whether these words are a command that the command line understands, when `DNA_BY` and `DNA_INSTANCE` are set.
 #[cfg(test)]
 pub fn is_understood(words: &[String]) -> bool {
-    let parsed = examples::shown(Typed::command())
+    fn as_set(command: clap::Command) -> clap::Command {
+        let command = command.mut_args(|arg| match arg.get_env().and_then(|name| name.to_str()) {
+            Some("DNA_BY") => arg.required(false).default_value("Ann"),
+            Some("DNA_INSTANCE") => arg.required(false).default_value("notebook"),
+            _ => arg,
+        });
+        command.mut_subcommands(as_set)
+    }
+    let parsed = as_set(examples::shown(Typed::command()))
         .try_get_matches_from(words)
         .and_then(|matches| Typed::from_arg_matches(&matches));
-    parsed.is_ok_and(|typed| typed.what.as_ref().is_none_or(|what| understood(what).is_ok()))
+    match parsed {
+        Ok(typed) => typed.what.as_ref().is_none_or(|what| understood(what).is_ok()),
+        Err(error) => matches!(error.kind(), ErrorKind::DisplayHelp | ErrorKind::DisplayVersion),
+    }
 }
 
 /// What a command needs to do its work.
@@ -673,6 +714,19 @@ fn datum_command(cli: &Cli<'_>, what: &DatumDo, input: Input) -> Result<(), Stop
             let request = json!({ "do": "handle", "handle": handle, "asked": asked.resolved(&names)? });
             cli.answer(request, &names, false)
         }
+        DatumDo::Search {
+            words,
+            corrected_too,
+            part,
+            asked,
+        } => {
+            let names = cli.names(asked.instance.as_deref());
+            let request = json!({
+                "do": "words", "words": words.join(" "), "corrected_too": corrected_too, "part": part.json(),
+                "asked": asked.resolved(&names)?,
+            });
+            cli.answer(request, &names, false)
+        }
         DatumDo::Connections {
             to,
             role,
@@ -710,7 +764,9 @@ fn datum_command(cli: &Cli<'_>, what: &DatumDo, input: Input) -> Result<(), Stop
 /// Asks for no more than is shown, when the command says nothing of how many.
 fn limit(request: &mut Value) {
     match request["do"].as_str() {
-        Some("members" | "connecting") if request["part"].is_null() => request["part"] = json!({ "most": SHOWN }),
+        Some("members" | "connecting" | "words") if request["part"].is_null() => {
+            request["part"] = json!({ "most": SHOWN })
+        }
         Some("threads" | "derived" | "recent" | "changes") if request["most"].is_null() => {
             request["most"] = SHOWN.into()
         }
@@ -879,12 +935,12 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
             steps.offer(&["store", "check"], None);
             // A copy is made by somebody the store holds, and a new store holds nobody.
             if !answer["runner"].is_null() {
-                steps.offer(&["store", "copy", "<file>", "--by", IDENTITY], None);
+                steps.offer(&["store", "copy", FILE, "--by", IDENTITY], None);
             }
         }
         What::Instance { .. } => {
             steps.offer(&["instance", "list"], None);
-            steps.offer(&["instance", "set-up", "<name>", "--by", YOU], None);
+            steps.offer(&["instance", "set-up", NAME, "--by", YOU], None);
         }
         What::Datum { .. } | What::Change { .. } | What::Fact { .. } | What::Set { .. } => {
             // Facts and members are read in an instance, so the next command names one.
@@ -894,7 +950,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                 What::Datum { .. } => {
                     match answer["changes"][0].is_null() {
                         true => steps.offer(&["datum", "capture", "--help"], None),
-                        false => steps.offer(&["datum", "add", "<text>", "--by", IDENTITY], None),
+                        false => steps.offer(&["datum", "add", TEXT, "--by", IDENTITY], None),
                     }
                     let first = answer["changes"]
                         .as_array()
@@ -917,7 +973,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                             "edit",
                             "--fact",
                             id,
-                            "<value>",
+                            VALUE,
                             "--by",
                             IDENTITY,
                             "--meaning",
@@ -930,7 +986,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                 What::Set { .. } => match (set_in(&answer), first_instance) {
                     (Some(set), Some(instance)) => {
                         steps.offer(&["set", "show", set], Some(instance));
-                        let words = ["set", "add", set, "--name", "<name>", "--by", IDENTITY];
+                        let words = ["set", "add", set, "--name", NAME, "--by", IDENTITY];
                         steps.offer(&words, Some(instance));
                     }
                     _ => steps.offer(&["set", "show", "--help"], None),
@@ -967,7 +1023,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
         _ => {
             steps.offer(&["thread", "list"], instance);
             if let Some(first) = answer["answers"][0]["threads"][0]["id"].as_str() {
-                steps.offer(&["thread", "post", first, "<text>", "--by", IDENTITY], instance);
+                steps.offer(&["thread", "post", first, TEXT, "--by", IDENTITY], instance);
             }
         }
     }
@@ -1014,11 +1070,11 @@ fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
     let first = &instances["instances"][0];
     match called(first) {
         Some(first) => steps.offer(&["thread", "list"], Some(first)),
-        None => steps.offer(&["instance", "set-up", "<name>", "--by", YOU], None),
+        None => steps.offer(&["instance", "set-up", NAME, "--by", YOU], None),
     }
     steps.offer(&["change", "recent"], None);
     if !about["runner"].is_null() {
-        steps.offer(&["datum", "add", "<text>", "--by", IDENTITY], None);
+        steps.offer(&["datum", "add", TEXT, "--by", IDENTITY], None);
     }
     steps.offer(&["--help"], None);
     view.steps = steps;
@@ -1047,11 +1103,17 @@ fn act(typed: &Typed, out: &Out<'_>) -> Result<(), Stop> {
     }
     // What is not understood is found before the store is touched.
     let input = typed.what.as_ref().map(understood).transpose()?.unwrap_or_default();
+    // These are answered from the program itself.
+    match &typed.what {
+        Some(What::Docs { topic, find }) => return teach::docs(topic.as_deref(), find, out),
+        Some(What::Skill) => {
+            teach::skill(out);
+            return Ok(());
+        }
+        _ => {}
+    }
     let view_of_dashboard = match &typed.what {
-        Some(What::Open { view: Some(view), .. }) => match view.find('#') {
-            Some(at) => &view[at..],
-            None => return Err(Stop::NotUnderstood("the address of a view has a # in it".into())),
-        },
+        Some(What::Open { view: Some(view), .. }) => &view[view.find('#').unwrap_or_default()..],
         _ => "",
     };
     let store = store_of(typed)?;

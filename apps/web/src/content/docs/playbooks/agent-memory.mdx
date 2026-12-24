@@ -57,6 +57,21 @@ facts[2]{value,since,by,how,fact}:
 
 If you only typed it wrongly, use `--meaning recorded-wrongly`. Then DNA knows that the old value was never true.
 
+When you do not remember what you called something, [search for its words](/dna/using/command-line/#search-by-words):
+
+```sh
+dna datum search ubuntu
+```
+
+```text
+datums[1]{id,thing,field,text,by,at}:
+  nnpm2w62/26,web server (nnpm2w62/11),os (nnpm2w62/16),Ubuntu 24.04,Ada (nnpm2w62/3),"2026-12-24T11:20:28.665353Z"
+help[1]:
+  dna datum show nnpm2w62/11 --instance home
+```
+
+It finds what holds now, so not Ubuntu 22.04.
+
 ## 4. Let an agent use it
 
 Run this once. It gives Claude Code the store, as `helper`. For another agent, see [Agents](/dna/using/agents/#connect-an-agent).
@@ -81,7 +96,7 @@ We tried it on 2026-12-24 with a small model, Claude Haiku, twice. Both times it
 
 - **No passwords or keys.** Everything in a store can be read by every agent that you give it to.
 - **One machine.** A store cannot be shared between machines yet.
-- **Finding by words is not there yet.** Give a [handle](/dna/concepts/identity/#a-handle-is-not-an-identity) to each thing that you want to find again.
+- **A handle is surer than a search.** Give a [handle](/dna/concepts/identity/#a-handle-is-not-an-identity) to each thing that you will need again. It leads to one thing, and many texts can hold the same words.
 
 ## Next
 

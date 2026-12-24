@@ -1,5 +1,6 @@
 // What this browser remembers of the person. Each start of DNA has another port, and only cookies are kept for all of them.
 
+import { ask as askDna, Refused } from './ask.js'
 import { el, nameOf, note } from './show.js'
 
 export function recall(name) {
@@ -19,6 +20,16 @@ export function remember(name, value) {
 export const whoIs = (view) => recall(`who-${view.store}`)
 export const isKnown = (who) => who.by.includes('/')
 
+/** Fails when a new name is a word of DNA. DNA knows its words, and tells so when one is named as a voice. */
+export async function checkName(name) {
+	try {
+		await askDna({ do: 'threads', most: 1, asked: { voices: [name] } })
+	} catch (error) {
+		// Any other name is no identity, so it is refused too. That is how a new name should be.
+		if (!(error instanceof Refused) || error.cause === 'not-a-person') throw error
+	}
+}
+
 /** Says who the person is, and lets them choose. `alone` stands under the choice and can say more. */
 export function chooser(view, { as, changed, alone = () => [] }) {
 	const place = el('p', {})
@@ -32,9 +43,16 @@ export function chooser(view, { as, changed, alone = () => [] }) {
 			view.voices.map((id) => el('option', { value: id }, nameOf(id))),
 		)
 		const other = el('input', { id: 'other', autocomplete: 'off', placeholder: 'A new name, or an identity' })
-		const set = () => {
+		const set = async () => {
 			const id = known.value || other.value.trim()
 			if (!id) return ask()
+			what.replaceChildren()
+			try {
+				if (!isKnown({ by: id })) await checkName(id)
+			} catch (error) {
+				const why = error instanceof Refused ? error.message : 'DNA did not answer'
+				return what.replaceChildren(note('bad', `${why}. Nothing was kept.`))
+			}
 			keep({ by: id, name: known.value ? nameOf(id) : id })
 			draw()
 			changed(true)

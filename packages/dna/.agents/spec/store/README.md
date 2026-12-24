@@ -449,7 +449,7 @@ flowchart TD
   <!-- ail sdd.from: UC* -->
 - **R24** (assumed) The same request gives the same outcome through every entry point that offers it, with one exception. Where the way of a program into DNA was set up with a fixed author or a fixed instance, the author is always that one, whatever the request names, and the instance is that one when the request names none.
   <!-- ail sdd.from: UC*; sdd.decided-by: decisions#{D9, D52} -->
-- **R27** (assumed) A request that takes a person, as its author, as a voice, as who else may erase, or as whom a message waits for, is refused when it gives a word of the starting vocabulary there, by its text or by its identity. The refusal comes where one for an identity that the store does not hold would come, and has a cause of its own. It names the word, and says to use another name or the identity of the person. What the datums of a capture connect is not checked for this, so neither is a wait that is captured as datums.
+- **R27** (assumed) A request that takes a person, as its author, as a voice, as who else may erase, or as whom a message waits for, is refused when it gives a word of the starting vocabulary there, by its text or by its identity. The refusal has a cause of its own, names the word, and says to use another name or the identity of the person. When something else is wrong with the request as well, either cause may be the one given. What the datums of a capture connect is not checked for this, so neither is a wait that is captured as datums.
   <!-- ail sdd.from: UC*; sdd.decided-by: decisions#D118 -->
 
 ## Open questions

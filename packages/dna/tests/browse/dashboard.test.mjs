@@ -655,6 +655,32 @@ test('a person who is new, or whom the instance does not count, has an inbox too
 	assert.ok(await page.run(has('1 not read')), 'an answer does not say that the thread was read')
 })
 
+test('a word of DNA is refused as the name of a person, before anything is kept (R648)', async () => {
+	const { dna, told, page } = await opened(({ thread }) => `/thread/${thread}`)
+	await page.until(has('Mark this thread as read'))
+	const before = dna.ask({ do: 'about' }).last.id
+	for (const word of ['awaits', 'read-to']) {
+		await page.run('document.getElementById("other").value = ""')
+		await page.type('#other', word)
+		await page.click('This is me')
+		await page.until(has(`${word.replace('-', ' ')} is a word of DNA itself`))
+		await page.click('Mark this thread as read')
+		await page.until(has('Say who you are first'))
+	}
+	// A browser that was told so by an earlier version.
+	const who = encodeURIComponent(JSON.stringify({ by: 'awaits', name: 'awaits' }))
+	const store = told.thread.split('/')[0]
+	await page.run(`(() => { document.cookie = 'dna-who-${store}=${who}; Path=/'; location.reload() })()`)
+	await page.sees('You are awaits')
+	await page.click('Mark this thread as read')
+	await page.until(has('Not kept. awaits is a word of DNA itself'))
+	assert.equal(dna.ask({ do: 'about' }).last.id, before, 'nothing was captured')
+	await page.click('Change')
+	await page.type('#other', 'mentioned')
+	await page.click('This is me')
+	await page.sees('You are mentioned')
+})
+
 test('in a thread one can answer what waits, and say who a message waits for (R668, R671, R673)', async () => {
 	const { dna, told, page, visit } = await opened(({ thread }) => `/thread/${thread}`)
 	const { ann, bot, thread } = told

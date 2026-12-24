@@ -62,7 +62,7 @@ only goes up**. The numbers begin at 1, and none is ever reused, also after a dr
   The field is the one that the pointing datum names. So one field of a thing is found without reading its other facts. 0 stands there for no field, and the
   lowest number there is for several. No datum has either.
 - **`recording`**: who, when, from where and why, for a run of datums. The change feed is this table in order (D49).
-- **`handle`** finds a datum by a text, **`place`** finds members by their order, **`newest`** finds the sets in which something
+- **`handle`** finds a datum by a text, also a recording by its time, **`place`** finds members by their order, **`newest`** finds the sets in which something
   was said by their newest member (D90), **`erasing`** holds
   what is not yet gone from every file, and **`mark`** holds the store's own ID.
 - A recording covers a run of numbers, because a capture is written in one go. It is read back as connected to each of them.

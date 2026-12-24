@@ -58,6 +58,9 @@ fn derivations_index() -> String {
 const NO_FIELD: i64 = 0;
 const SEVERAL_FIELDS: i64 = i64::MIN;
 
+/// A capture is seldom larger than this many datums.
+const LONG_RUN: i64 = 100_000;
+
 const MARKS: &[u8; 32] = b"0123456789abcdefghjkmnpqrstvwxyz";
 
 const HELD_EMPTY: i64 = 0;
@@ -447,7 +450,29 @@ impl Sqlite {
             };
             Ok((recording, number(row, 1)?))
         })?;
-        Ok(found.collect::<Result<_, _>>()?)
+        let found = found.collect::<Result<Vec<_>, _>>()?;
+        for (recording, first) in &found {
+            self.is_run(*first, recording.id)?;
+        }
+        Ok(found)
+    }
+
+    /// Damage can make a recording name more datums than fit in memory. A long run is counted before it is gone through.
+    fn is_run(&self, first: Id, id: Id) -> Result<(), Refusal> {
+        let long = stored(id).saturating_sub(stored(first));
+        if long <= LONG_RUN {
+            return Ok(());
+        }
+        let held = "select count(*) from datum where id >= ? and id < ?";
+        let held: i64 = self
+            .file
+            .query_row(held, [stored(first), stored(id)], |row| row.get(0))?;
+        let why = || {
+            Refusal::Damaged(format!(
+                "the recording {id} names {long} datums, and {held} of them are there"
+            ))
+        };
+        (held == long).then_some(()).ok_or_else(why)
     }
 
     fn is_point(&self, point: Id) -> Result<(), Refusal> {
@@ -782,9 +807,10 @@ impl Network for Sqlite {
     fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal> {
         let mut find = self.file.prepare_cached(
             // The first condition is for the index. The sets of one membership go by identity, and `stored` turns words round.
+            // `abs` would fail on the lowest number there is, which a damaged store can hold.
             "select membership, target from newest
-             where membership <= ?1 and (membership, target > 0, abs(target)) < (?1, ?2 > 0, abs(?2))
-             order by membership desc, target > 0 desc, abs(target) desc limit ?3",
+             where membership <= ?1 and (membership, target > 0, iif(target > 0, target, -target)) < (?1, ?2 > 0, iif(?2 > 0, ?2, -?2))
+             order by membership desc, target > 0 desc, iif(target > 0, target, -target) desc limit ?3",
         )?;
         let after = after.map_or((i64::MAX, 0), |(membership, set)| (stored(membership), stored(set)));
         let most = i64::try_from(most).unwrap_or(i64::MAX);

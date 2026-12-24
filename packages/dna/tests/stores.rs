@@ -1269,3 +1269,33 @@ fn neither_store_records_a_word_as_a_person() {
         assert_eq!(store.last().unwrap(), before, "nothing was recorded");
     }
 }
+
+/// R252, R725: a recording is a datum, and what it says is its time. So that can be a handle, as any text can.
+#[test]
+fn the_time_of_a_recording_can_be_a_handle() {
+    let folder = tempfile::tempdir().unwrap();
+    let place = folder.path().join("dna.db");
+    let (mut memory, mut file) = (Memory::default(), Sqlite::open(&place).unwrap());
+    for store in [&mut memory as &mut dyn Store, &mut file] {
+        let cast = set_up(store);
+        let point = store.last().unwrap().unwrap().id;
+        let alias = NewDatum::default().link(v::ALIAS, point).link(v::OF, cast.people[1]);
+        let capture = Capture {
+            datums: vec![alias],
+            by: Some(cast.people[0].into()),
+            ..Default::default()
+        };
+        store.capture(&capture, NOW).unwrap();
+        let time = store.find(point).unwrap().unwrap();
+        let Some(Content::Text(time)) = time.content() else {
+            panic!("{time:?}")
+        };
+        assert_eq!(store.handles(time).unwrap(), [point]);
+        assert_eq!(store.check().unwrap().problems, vec![]);
+    }
+    drop(file);
+    let damaged = rusqlite::Connection::open(&place).unwrap();
+    damaged.execute("update handle set text = 'another'", []).unwrap();
+    drop(damaged);
+    assert!(!Sqlite::open(&place).unwrap().check().unwrap().is_whole());
+}

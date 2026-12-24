@@ -2,7 +2,7 @@
 #![cfg(unix)]
 
 use dna::{
-    ask::Network,
+    ask::{Network, Refusal},
     capture::*,
     copy::{elsewhere, CopyRefusal, Request},
     datum::{vocabulary as v, *},
@@ -445,6 +445,9 @@ fn a_check_names_what_is_wrong_and_changes_nothing() {
 
     let member = in_file(v::MEMBER);
     let it = in_file(it);
+    let last_recording = "update recording";
+    let mut missed = vec![];
+    let is_last = "where id = (select max(id) from recording)";
     for (at, (damage, said)) in [
         (format!("delete from datum where id = {it}"), "is not in the store"),
         (
@@ -483,6 +486,39 @@ fn a_check_names_what_is_wrong_and_changes_nothing() {
             "the newest members",
         ),
         ("delete from newest".into(), "the newest members"),
+        (
+            "update newest set target = 0, membership = 0 where target = (select max(target) from newest)".into(),
+            "the newest members",
+        ),
+        // No word was ever recorded, so none is a recording, a first datum or a membership.
+        (format!("update newest set membership = {member}"), "the newest members"),
+        (
+            "update newest set target = -9223372036854775808".into(),
+            "the newest members",
+        ),
+        (
+            format!("{last_recording} set first = -1 {is_last}"),
+            "belong to another recording",
+        ),
+        (
+            format!("{last_recording} set first = 1 {is_last}"),
+            "belong to another recording",
+        ),
+        (format!("{last_recording} set id = -1 {is_last}"), "as a recording"),
+        (
+            format!("{last_recording} set id = 4611686018427387904 {is_last}"),
+            "is not in the store",
+        ),
+        (
+            format!("{last_recording} set id = 9223372036854775807 {is_last}"),
+            "is not in the store",
+        ),
+        (
+            format!("{last_recording} set id = 4611686018427387904, first = 4611686018427387904 {is_last}"),
+            "nothing recorded",
+        ),
+        ("update mark set first = -1".into(), "the marks"),
+        ("update mark set first = 2".into(), "the marks"),
         ("delete from handle".into(), "the handles"),
         ("update handle set text = 'another'".into(), "the handles"),
     ]
@@ -498,9 +534,16 @@ fn a_check_names_what_is_wrong_and_changes_nothing() {
         let before = store.changes(BEGINNING, 99);
         let checked = store.check().unwrap();
         let found = checked.problems.iter().any(|problem| problem.what.contains(said));
-        assert!(found, "{damage}: {checked:?}");
+        if !found {
+            missed.push((damage.clone(), checked));
+        }
         assert_eq!(store.changes(BEGINNING, 99), before);
+        // Asking may be refused, and never fails in another way.
+        if let Err(refusal) = store.newest_memberships(None, 99) {
+            assert!(matches!(refusal, Refusal::Damaged(_)), "{damage}: {refusal:?}");
+        }
     }
+    assert!(missed.is_empty(), "{missed:#?}");
 }
 
 #[test]

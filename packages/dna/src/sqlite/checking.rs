@@ -7,12 +7,13 @@ use super::{
     Sqlite, FRACTION, NO_FIELD, SEVERAL_FIELDS, TEXT, WHOLE,
 };
 use crate::{
-    ask::{Place, Refusal},
+    ask::{moment, Place, Refusal},
     check::{Checked, MOST_PROBLEMS},
     datum::{vocabulary as v, Id, Kind, Link},
+    store::Store,
 };
 use rusqlite::types::ValueRef;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 const TABLES_IN_WORDS: [(&str, &str); 8] = [
     ("datum", "the table of the datums"),
@@ -30,40 +31,47 @@ const TABLES_IN_WORDS: [(&str, &str); 8] = [
 struct Marked {
     words: Vec<u64>,
     minted: Vec<u64>,
+    /// What lies past the bits. Only a damaged store has such a number, and it can be of any size.
+    beyond: HashSet<Id>,
 }
 
 impl Marked {
-    /// Room for every word, and for what a store minted up to `last`.
-    fn up_to(last: Id) -> Self {
-        let mut marked = Marked::default();
-        for id in v::ALL.iter().map(|(word, _)| *word).chain([last]) {
-            let (bits, at) = marked.place(id);
-            let long = bits.len().max(at / 64 + 1);
-            bits.resize(long, 0);
+    /// Room for every word, and for so many minted identities.
+    fn with_room(minted: usize) -> Self {
+        let words = v::ALL.iter().map(|(word, _)| Marked::at(*word).1).max();
+        Marked {
+            words: vec![0; words.map_or(0, |most| most / 64 + 1)],
+            minted: vec![0; minted / 64 + 1],
+            beyond: HashSet::new(),
         }
-        marked
     }
 
-    fn place(&mut self, id: Id) -> (&mut Vec<u64>, usize) {
+    /// Whether it is a word, and which bit it has among its kind.
+    fn at(id: Id) -> (bool, usize) {
         match id.kind() {
-            Kind::Word(word) => (&mut self.words, word.number().into()),
-            Kind::Minted(number) => (&mut self.minted, number as usize),
+            Kind::Word(word) => (true, word.number().into()),
+            Kind::Minted(number) => (false, number as usize),
         }
     }
 
     fn mark(&mut self, id: Id) {
-        let (bits, at) = self.place(id);
-        if let Some(bits) = bits.get_mut(at / 64) {
-            *bits |= 1 << (at % 64);
+        let (is_word, at) = Marked::at(id);
+        let bits = if is_word { &mut self.words } else { &mut self.minted };
+        match bits.get_mut(at / 64) {
+            Some(bits) => *bits |= 1 << (at % 64),
+            None => {
+                self.beyond.insert(id);
+            }
         }
     }
 
     fn has(&self, id: Id) -> bool {
-        let (bits, at) = match id.kind() {
-            Kind::Word(word) => (&self.words, word.number().into()),
-            Kind::Minted(number) => (&self.minted, number as usize),
-        };
-        bits.get(at / 64).is_some_and(|bits| bits & (1 << (at % 64)) != 0)
+        let (is_word, at) = Marked::at(id);
+        let bits = if is_word { &self.words } else { &self.minted };
+        match bits.get(at / 64) {
+            Some(bits) => bits & (1 << (at % 64)) != 0,
+            None => self.beyond.contains(&id),
+        }
     }
 
     /// How many are in both.
@@ -72,7 +80,8 @@ impl Marked {
             let both = one.iter().zip(other).map(|(one, other)| (one & other).count_ones());
             both.map(u64::from).sum()
         };
-        pairs(&self.words, &other.words) + pairs(&self.minted, &other.minted)
+        let beyond = self.beyond.intersection(&other.beyond).count() as u64;
+        pairs(&self.words, &other.words) + pairs(&self.minted, &other.minted) + beyond
     }
 }
 
@@ -200,12 +209,23 @@ impl Sqlite {
     }
 
     fn check_datums(&self, checked: &mut Checked) -> Result<(), Refusal> {
-        let last = self.next()?;
-        let (mut held, mut texts, mut handles) = (Marked::up_to(last), Marked::up_to(last), Marked::up_to(last));
+        // The numbers have no gap, and every datum takes some bytes. So only damage gives one that is larger than the file.
+        let most = "select max(0, min(page_count * page_size, (select max(id) from recording))) \
+                    from pragma_page_count, pragma_page_size";
+        let most: Option<i64> = self.file.query_row(most, [], |row| row.get(0))?;
+        let last = most.unwrap_or(0) as usize;
+        let marked = || Marked::with_room(last);
+        let (mut held, mut texts, mut handles) = (marked(), marked(), marked());
         let mut expected = Expected {
-            saying: Marked::up_to(last),
+            saying: marked(),
             ..Expected::default()
         };
+
+        // Each mark goes with what was minted from its first number on, until the next one.
+        let marks = self.marks()?;
+        if marks.first().map(|(first, _)| *first) != Some(Id::FIRST_MINTED) {
+            checked.note("the marks of the store do not begin at its first datum", &[]);
+        }
 
         let mut newest = Id::BEFORE_MINTED;
         let mut find = self.file.prepare("select id, kind from datum")?;
@@ -227,8 +247,15 @@ impl Sqlite {
         let mut next = Id::FIRST_MINTED;
         while let Some(row) = rows.next()? {
             let (id, first) = (number(row, 0)?, number(row, 1)?);
+            if id.is_vocabulary() {
+                checked.note("{} is a word, and is in the store as a recording", &[id]);
+                continue;
+            }
             if first > next {
                 checked.note("nothing recorded the datums from {} on", &[next]);
+            }
+            if first < next {
+                checked.note("the recording {} names datums that belong to another recording", &[id]);
             }
             for lost in first.max(next).until(id).filter(|id| !held.has(*id)) {
                 checked.note("{} was recorded by {} and is not in the store", &[lost, id]);
@@ -247,6 +274,8 @@ impl Sqlite {
         while let Some(row) = rows.next()? {
             let id = number(row, 0)?;
             held.mark(id);
+            // What it says is its time, which can be a handle too.
+            texts.mark(id);
             let mut links = vec![];
             for (at, role) in [(2, v::BY), (3, v::FROM), (4, v::WHY)] {
                 links.extend(number_if_any(row, at)?.map(|to| Link { role, to }));
@@ -344,7 +373,10 @@ impl Sqlite {
         while let Some(row) = rows.next()? {
             let (set, membership) = (restored(row.get(0)?), restored(row.get(1)?));
             newest += 1;
-            agrees &= set.and_then(|set| expected.newest.get(&set)).copied() == membership.map(|one| (one, true));
+            agrees &= match (set, membership) {
+                (Some(set), Some(membership)) => expected.newest.get(&set) == Some(&(membership, true)),
+                _ => false,
+            };
         }
         if !agrees || newest != expected.newest.values().filter(|(_, is_said)| *is_said).count() {
             checked.note("the table of the newest members does not agree with the datums", &[]);
@@ -352,11 +384,20 @@ impl Sqlite {
 
         let handles =
             "select count(*), count(*) filter (where datum.kind is not ? or datum.content is not handle.text) \
-                       from handle left join datum on datum.id = handle.datum";
-        let (count, wrong): (u64, u64) = self.file.query_row(handles, [TEXT], |row| {
+                       from handle left join datum on datum.id = handle.datum \
+                       where handle.datum not in (select id from recording)";
+        let (mut count, wrong): (u64, u64) = self.file.query_row(handles, [TEXT], |row| {
             Ok((row.get::<_, i64>(0)? as u64, row.get::<_, i64>(1)? as u64))
         })?;
-        if wrong > 0 || count != handles_held {
+        let times = "select handle.text, recording.at from handle join recording on recording.id = handle.datum";
+        let mut find = self.file.prepare(times)?;
+        let mut rows = find.query([])?;
+        let mut agrees = wrong == 0;
+        while let Some(row) = rows.next()? {
+            count += 1;
+            agrees &= row.get_ref(0)?.as_str().ok() == Some(&moment::format(row.get(1)?));
+        }
+        if !agrees || count != handles_held {
             checked.note("the table of the handles does not agree with the datums", &[]);
         }
         Ok(())

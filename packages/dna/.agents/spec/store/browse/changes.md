@@ -312,6 +312,10 @@ Consistency review, 2026-12-22: the same rule as in setting up an instance (D74)
 
 From D118, 2026-12-23. Updated through the command: text.
 
+Review of the change, 2026-12-23. Marking a thread as read took a word as a new name, although a post did not. Updated through the command: text.
+
+Cold judge, 2026-12-23. It could be read as if this held for any text that is no name. Updated through the command: text.
+
 ## R649
 
 The end is where a reader looks for the newest.

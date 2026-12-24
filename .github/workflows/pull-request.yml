@@ -15,12 +15,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # GitHub is often short of Macs. So a pull request waits for one only when it changes what works in another way there
+  # (D135), and the merge queue never does (D134). The workflow `macos` tests the rest each night.
+  systems:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      os: ${{ steps.pick.outputs.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          FILES: repos/${{ github.repository }}/pulls/${{ github.event.number }}/files
+        run: |
+          set -euo pipefail
+          case $EVENT in
+            merge_group) os='["ubuntu-latest"]' ;;
+            pull_request)
+              gh api --paginate "$FILES" --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/files"
+              os=$(node .github/mac-sensitive.mjs < "$RUNNER_TEMP/files") ;;
+            *) os='["ubuntu-latest", "macos-15"]' ;;
+          esac
+          echo "$os"
+          echo "os=$os" >> "$GITHUB_OUTPUT"
+
   code:
+    needs: systems
     uses: repobuddy/.github/.github/workflows/pnpm-verify.yml@v2
     with:
       command: verify
       # The oldest macOS that DNA supports, on the Apple processor (D116). A release is tested on Intel too.
-      # The merge queue tests on Linux only, because GitHub is often short of Macs (D134).
-      os: ${{ github.event_name == 'merge_group' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-15"]' }}
+      os: ${{ needs.systems.outputs.os }}
       node-version: '["24"]'
       skip-codecov: true

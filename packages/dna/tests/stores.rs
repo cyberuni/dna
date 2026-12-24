@@ -1020,22 +1020,28 @@ fn a_number_from_outside_is_never_a_word() {
         // Every number that a word has is one that the store minted here, or did not reach.
         let last = store.last().unwrap().unwrap().id;
         for (word, name) in v::ALL {
-            let Id::Word(word) = word else { unreachable!() };
+            let dna::datum::Kind::Word(word) = word.kind() else {
+                unreachable!()
+            };
             let number = word.number();
-            let expected = if Id::Minted(number.into()) <= last {
+            let expected = if Id::minted(number.into()).unwrap() <= last {
                 Ok(json!(format!("{mark}/{number}")))
             } else {
                 Err("not-held")
             };
             assert_eq!(ask(&number.to_string()), expected, "R101, R138: {name}");
         }
-        // As a signed number of 64 bits, the first of these is that of a word in the file.
-        for number in ["18446744073709551615", "18446744073709551614", "9223372036854775808"] {
-            assert_eq!(ask(number), Err("not-held"), "R138");
-        }
-        for number in ["0", "-1"] {
+        // No store gives these. As a signed number of 64 bits, the first is that of a word in the file.
+        for number in [
+            "18446744073709551615",
+            "18446744073709551614",
+            "9223372036854775809",
+            "0",
+            "-1",
+        ] {
             assert_eq!(ask(number), Err("not-an-identity"), "R138");
         }
+        assert_eq!(ask("9223372036854775807"), Err("not-held"), "R138");
         assert_eq!(first.people.len(), 3);
     }
 }

@@ -37,7 +37,8 @@ that show both agree.
 There are two kinds of identity (D117). One is a **word of the starting vocabulary**. The other is **minted: the store's own random ID and a number that
 only goes up**. The numbers begin at 1, and none is ever reused, also after a drop.
 
-- In the code, `Id` is an enum of the two. Every word comes before every minted identity, because it was there first, so identities compare in recorded
+- In the code, `Id` is one private number of 8 bytes, and `kind()` tells which of the two it is. A question can look up very many identities, and an enum takes
+  16 bytes and more time (D117). Every word comes before every minted identity, because it was there first, so identities compare in recorded
   order. Only the vocabulary can make a word, so no number that a request or a file gives becomes one that DNA does not know.
 - Inside a file, a datum is one signed 64-bit number, which keeps the indexes small. A minted identity is its number. A word is below 0: the word with
   the number 1 is -1. So both kinds can grow without end, and there is no border between them to choose or to run into. `sqlite/stored.rs` is the only place that
@@ -56,6 +57,8 @@ only goes up**. The numbers begin at 1, and none is ever reused, also after a dr
   datums this took about a third less space, and following connections was about 3 times faster, than a separate table.
 - **`attached`**: for each connection, what it points at, the role, the field, and the datum that points. This index answers "what is
   attached to this?"
+  A second index, `derivation`, holds only the entries in the role `derived from`. SQLite is told to choose its way once for each question, and not again for
+  each role, so a question that needs that index writes the role out.
   The field is the one that the pointing datum names. So one field of a thing is found without reading its other facts. 0 stands there for no field, and the
   lowest number there is for several. No datum has either.
 - **`recording`**: who, when, from where and why, for a run of datums. The change feed is this table in order (D49).

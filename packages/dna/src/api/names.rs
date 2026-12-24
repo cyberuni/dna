@@ -4,7 +4,7 @@ use super::Failure;
 use crate::{
     ask::{Network, Reader, Reading},
     capture::instances,
-    datum::{vocabulary as v, Content, Id},
+    datum::{vocabulary as v, Content, Id, Kind},
     store::Store,
 };
 use serde_json::{Map, Value};
@@ -74,14 +74,14 @@ impl<'s> Names<'s> {
     /// An identity that this store, or one it was copied from, gave. Never a word, whatever the number.
     fn given(&self, text: &str) -> Option<Id> {
         let (mark, number) = text.split_once('/')?;
-        let id = number.parse().ok().filter(|number| *number > 0).map(Id::Minted)?;
+        let id = number.parse().ok().and_then(Id::minted)?;
         (self.mark_of(id) == mark).then_some(id)
     }
 
     pub fn text(&self, id: Id) -> String {
-        match id {
-            Id::Word(_) => v::named_as(id).into(),
-            Id::Minted(number) => format!("{}/{number}", self.mark_of(id)),
+        match id.kind() {
+            Kind::Word(_) => v::named_as(id).into(),
+            Kind::Minted(number) => format!("{}/{number}", self.mark_of(id)),
         }
     }
 
@@ -95,7 +95,7 @@ impl<'s> Names<'s> {
         }
         if text
             .split_once('/')
-            .is_some_and(|(_, number)| number.parse::<u64>().is_ok_and(|number| number > 0))
+            .is_some_and(|(_, number)| number.parse().ok().and_then(Id::minted).is_some())
         {
             return Err(Failure::new(
                 "another-store",

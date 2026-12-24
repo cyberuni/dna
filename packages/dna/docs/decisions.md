@@ -656,8 +656,10 @@ word again. Agent: the check of a pull request runs on `macos-15`, which has an 
 time". The rest is the agent's. In the code an identity is one of two kinds, and only the vocabulary makes words. In the file a word is below 0 and a minted number above it, so either kind can grow without end. Minted numbers begin at 1.
 Words keep their numbers. The form of the file rises from 3 to 4 and does not begin again at 1, because an old store would then be read wrongly. Forms 1 to 3 are refused, because only a DNA from before the first release wrote them, and
 converting them would be code that nobody needs. The general way to raise a store of an earlier form stays, because D115 and install#R864 rest on it, and a unit test plays the later DNA. A store of 135,000 datums became 1.1% larger, and
-one of 1.4 million 2.7% smaller, since the people and things recorded first have small numbers now. An identity takes twice the memory in the program. Most questions took as long as before, as far as a
-busy machine could tell, and going through every kept answer of a store some 10 to 20% longer. Alternatives: a named constant and a rule to keep below it, which is still a border that can be reached; a border so high that nobody
+one of 1.4 million 2.7% smaller, since the people and things recorded first have small numbers now. In the program an identity was an enum at first, which takes 16 bytes. Going
+through every kept answer of a store of 1.4 million datums then took 15 to 18% longer than before. So it is one private number of 8 bytes now, whose sign tells the kind, which took back about 14%. A profile then showed that SQLite compiled
+the same questions again for each role they were asked for, already before this decision. That is turned off, and the question went from 1,046, 1,036 and 1,051 ms before this decision to 838, 844 and 860 ms, both programs running at the
+same moment on a core each. No other question of `benches/scale.rs` became slower than before. Alternatives: a named constant and a rule to keep below it, which is still a border that can be reached; a border so high that nobody
 reaches it, which makes every minted number long; a separate column for the kind, which makes each index larger; or words without numbers in the file, which takes more space in every connection. What would change it: a third
 kind of identity, such as one from another store.
 

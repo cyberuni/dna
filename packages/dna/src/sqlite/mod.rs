@@ -215,6 +215,9 @@ impl Sqlite {
         keep_log(&file, true)?;
         file.busy_timeout(Duration::from_secs(5))?;
         file.set_prepared_statement_cache_capacity(64);
+        // The index `derivation` is for one role. Without this, SQLite compiles a prepared question again whenever it is
+        // asked for another role, to see whether that index fits now. The question that needs the index writes the role out.
+        file.set_db_config(DbConfig::SQLITE_DBCONFIG_ENABLE_QPSG, true)?;
         // A capture is confirmed only when it is safe on disk (D31).
         file.pragma_update(None, "synchronous", "full")?;
         if is_new_copy {
@@ -987,6 +990,7 @@ impl Store for Sqlite {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rusqlite::StatementStatus;
 
     /// Nothing here takes the power away. This sees only that SQLite was told, on any system.
     #[test]
@@ -995,6 +999,20 @@ mod tests {
         let store = Sqlite::open(&folder.path().join("a.dna")).unwrap();
         let told = |name| store.file.pragma_query_value(None, name, |row| row.get::<_, i64>(0));
         assert_eq!((told("fullfsync"), told("synchronous")), (Ok(1), Ok(2)), "R112");
+    }
+
+    /// SQLite compiles a question again for each role when it takes that role into account in its plan (D117).
+    #[test]
+    fn a_question_is_compiled_once_for_all_roles() {
+        let store = Sqlite::open(Path::new("")).unwrap();
+        let mut find = store
+            .file
+            .prepare("select datum from attached where target = ? and role = ?")
+            .unwrap();
+        for role in [v::SUBJECT, v::DERIVED_FROM, v::FIELD, v::DERIVED_FROM] {
+            assert!(!find.exists([stored(v::TEXT), stored(role)]).unwrap());
+        }
+        assert_eq!(find.get_status(StatementStatus::RePrepare), 0);
     }
 
     /// No form came after this one yet, so this stands for a later DNA.

@@ -52,7 +52,10 @@ mod tests {
 
     fn any_id() -> impl Strategy<Value = Id> {
         let word = (0..v::ALL.len()).prop_map(|at| v::ALL[at].0);
-        prop_oneof![word, (1..=i64::MAX as u64).prop_map(Id::Minted)]
+        prop_oneof![
+            word,
+            (1..=i64::MAX as u64).prop_map(|number| Id::minted(number).unwrap())
+        ]
     }
 
     proptest! {

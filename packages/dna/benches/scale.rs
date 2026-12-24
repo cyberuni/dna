@@ -105,7 +105,7 @@ fn kept(folder: &Path) -> Names {
         .map(|line| {
             let mut words = line.split(' ');
             let name = words.next().unwrap().to_owned();
-            (name, words.map(|id| Id::Minted(id.parse().unwrap())).collect())
+            (name, words.map(|id| Id::minted(id.parse().unwrap()).unwrap()).collect())
         })
         .collect()
 }
@@ -115,9 +115,9 @@ fn file(folder: &Path) -> PathBuf {
 }
 
 fn minted(id: Id) -> u64 {
-    match id {
-        Id::Minted(number) => number,
-        Id::Word(_) => panic!("{id} is a word"),
+    match id.kind() {
+        Kind::Minted(number) => number,
+        Kind::Word(_) => panic!("{id} is a word"),
     }
 }
 
@@ -134,7 +134,7 @@ struct Loader {
 
 impl Loader {
     fn put(&mut self, datums: Vec<NewDatum>) -> Id {
-        let first = Id::Minted(self.next);
+        let first = Id::minted(self.next).unwrap();
         self.next += datums.len() as u64 + 1;
         // One person records everything, through agents of which some are far busier than others.
         let from = self.dice.skewed(self.agents.len().max(1));
@@ -162,7 +162,10 @@ impl Loader {
         let written = self.store.capture_all(&captures, START);
         let last = written.last().expect("a batch is never empty");
         assert!(written.iter().all(Result::is_ok));
-        assert_eq!(last.as_ref().unwrap().recording.id.later(1), Id::Minted(self.next));
+        assert_eq!(
+            last.as_ref().unwrap().recording.id.later(1),
+            Id::minted(self.next).unwrap()
+        );
         let count = self.next - self.waiting_from;
         let speed = count as f64 / started.elapsed().as_secs_f64();
         println!("{:>11} datums, {speed:>8.0} a second", self.next);
@@ -553,7 +556,7 @@ fn ask(folder: &Path) {
             "R275 connected a million times, 100",
             Box::new(|store, at| {
                 let newest = minted(store.last().unwrap().unwrap().id);
-                let after = Id::Minted(newest / PROBES as u64 * at as u64);
+                let after = Id::BEFORE_MINTED.later(newest as usize / PROBES * at);
                 let way = if at % 2 == 0 { Toward::End } else { Toward::Start };
                 let after = (at % 10 > 1).then_some(after);
                 let named = [(None, large)];

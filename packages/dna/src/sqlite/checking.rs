@@ -9,7 +9,7 @@ use super::{
 use crate::{
     ask::{Place, Refusal},
     check::{Checked, MOST_PROBLEMS},
-    datum::{vocabulary as v, Id, Link},
+    datum::{vocabulary as v, Id, Kind, Link},
 };
 use rusqlite::types::ValueRef;
 use std::collections::HashMap;
@@ -45,9 +45,9 @@ impl Marked {
     }
 
     fn place(&mut self, id: Id) -> (&mut Vec<u64>, usize) {
-        match id {
-            Id::Word(word) => (&mut self.words, word.number().into()),
-            Id::Minted(number) => (&mut self.minted, number as usize),
+        match id.kind() {
+            Kind::Word(word) => (&mut self.words, word.number().into()),
+            Kind::Minted(number) => (&mut self.minted, number as usize),
         }
     }
 
@@ -59,9 +59,9 @@ impl Marked {
     }
 
     fn has(&self, id: Id) -> bool {
-        let (bits, at) = match id {
-            Id::Word(word) => (&self.words, word.number().into()),
-            Id::Minted(number) => (&self.minted, number as usize),
+        let (bits, at) = match id.kind() {
+            Kind::Word(word) => (&self.words, word.number().into()),
+            Kind::Minted(number) => (&self.minted, number as usize),
         };
         bits.get(at / 64).is_some_and(|bits| bits & (1 << (at % 64)) != 0)
     }

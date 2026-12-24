@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{
     ask::{Place, Settings, Toward},
-    datum::{vocabulary as v, Id},
+    datum::{vocabulary as v, Id, Kind},
 };
 use std::fmt::Debug;
 use std::num::NonZeroUsize;
@@ -91,16 +91,16 @@ impl Part {
 
 /// A word by its name, after a sign that no number has.
 fn written(id: Id) -> String {
-    match id {
-        Id::Word(_) => format!("-{}", v::named_as(id).replace(' ', "-")),
-        Id::Minted(number) => format!("{number:x}"),
+    match id.kind() {
+        Kind::Word(_) => format!("-{}", v::named_as(id).replace(' ', "-")),
+        Kind::Minted(number) => format!("{number:x}"),
     }
 }
 
 fn given(text: &str) -> Option<Id> {
     match text.strip_prefix('-') {
         Some(name) => word(name),
-        None => u64::from_str_radix(text, 16).ok().map(Id::Minted),
+        None => u64::from_str_radix(text, 16).ok().and_then(Id::minted),
     }
 }
 

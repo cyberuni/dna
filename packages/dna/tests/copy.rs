@@ -397,9 +397,9 @@ fn a_copy_is_not_mixed_with_what_an_earlier_store_left() {
 
 /// The number by which the file holds a datum.
 fn in_file(id: Id) -> i64 {
-    match id {
-        Id::Word(word) => -i64::from(word.number()),
-        Id::Minted(number) => number.try_into().unwrap(),
+    match id.kind() {
+        Kind::Word(word) => -i64::from(word.number()),
+        Kind::Minted(number) => number.try_into().unwrap(),
     }
 }
 

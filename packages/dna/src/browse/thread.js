@@ -215,7 +215,7 @@ function compose(view, scopes, posted) {
 				'details',
 				{},
 				el('summary', {}, 'It waits for somebody'),
-				el('p', {}, 'It then stays in the inbox of each of them until it is answered.'),
+				el('p', {}, 'It then stays in the inbox of each of them until that person answers it, or deals with it.'),
 				el('p', {}, people),
 				el('p', {}, el('label', { for: 'for-other' }, 'Someone else '), someone),
 			)

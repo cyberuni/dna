@@ -845,6 +845,128 @@ fn a_question_leaves_out_what_something_is_attached_to() {
 }
 
 #[test]
+fn a_condition_can_name_who_captured_what_it_finds() {
+    // R910, and the wait of K36.
+    let store = &mut Memory::default();
+    let set_up = json!({ "do": "set-up", "name": "chat", "by": "me", "voices": ["me"] });
+    let me = ok(store, set_up)["by"].clone();
+    let capture = |by: &Value, datums: Value| json!({ "do": "capture", "by": by, "datums": datums });
+    let people = json!([{ "key": "ann", "content": "ann" }, { "key": "bob", "content": "bob" }, { "key": "robert", "content": "robert" }]);
+    let people = ok(store, capture(&me, people))["keys"].clone();
+    let [ann, bob, robert] = ["ann", "bob", "robert"].map(|name| people[name].clone());
+    let q = ok(store, capture(&me, json!([{ "content": "q" }])))["ids"][0].clone();
+    let wait = |name: &str, person: &Value| json!({ "content": name, "connects": { "subject": q, "field": "awaits", "value": person } });
+    let waits = ok(
+        store,
+        capture(
+            &me,
+            json!([wait("ann", &ann), wait("bob", &bob), wait("ann too", &ann)]),
+        ),
+    )["ids"]
+        .clone();
+    let answer = |store: &mut Memory, by: &Value, to: &Value| {
+        ok(
+            store,
+            capture(by, json!([{ "content": "so", "connects": { "answers": to } }])),
+        )["ids"][0]
+            .clone()
+    };
+    let withdraw = |store: &mut Memory, one: &Value| {
+        ok(store, capture(&me, json!([{ "connects": { "withdraws": one } }])))["ids"][0].clone()
+    };
+    let by_the_awaited = json!([{ "role": "answers", "step": "subject", "author": "value" }]);
+    let asked = |without: &Value| {
+        let connects = json!([{ "role": "field", "to": "awaits" }]);
+        json!({ "do": "connecting", "connects": connects, "without": without, "asked": { "voices": "every" } })
+    };
+    let left = |store: &mut Memory| texts(store, asked(&by_the_awaited));
+    assert_eq!(left(store), ["ann", "bob", "ann too"]);
+    answer(store, &me, &q);
+    assert_eq!(left(store), ["ann", "bob", "ann too"], "nobody awaited answered");
+    let hers = answer(store, &ann, &q);
+    assert_eq!(left(store), ["bob"], "with a step");
+    // A part counts only what is left.
+    let mut part = asked(&by_the_awaited);
+    part["asked"]["instance"] = "chat".into();
+    part["part"] = json!({ "most": 1 });
+    let first = ok(store, part.clone())["answers"][0].clone();
+    assert_eq!(
+        (&first["datums"][0]["content"], &first["more"]),
+        (&json!("bob"), &json!(false))
+    );
+    withdraw(store, &hers);
+    assert_eq!(left(store), ["ann", "bob", "ann too"], "a withdrawn answer");
+    let first = ok(store, part.clone())["answers"][0].clone();
+    assert_eq!(
+        (&first["datums"][0]["content"], &first["more"]),
+        (&json!("ann"), &json!(true))
+    );
+    part["part"]["from"] = first["next"].clone();
+    assert_eq!(ok(store, part.clone())["answers"][0]["datums"][0]["content"], "bob");
+    part["without"][0]["author"] = "by".into();
+    assert_eq!(ask(store, part), Err("another-question".into()), "R274");
+
+    // Without a step, the datums that connect the match itself are looked at.
+    answer(store, &ann, &waits[1]);
+    let on_it = json!([{ "role": "answers", "author": "value" }]);
+    assert_eq!(
+        texts(store, asked(&on_it)),
+        ["ann", "bob", "ann too"],
+        "not the author it names"
+    );
+    let his = answer(store, &bob, &waits[1]);
+    assert_eq!(texts(store, asked(&on_it)), ["ann", "ann too"]);
+    withdraw(store, &his);
+
+    // Merged people are one, whichever of them the wait names, until the merge is withdrawn.
+    answer(store, &robert, &q);
+    assert_eq!(left(store), ["ann", "bob", "ann too"]);
+    let merge = |store: &mut Memory, one: &Value, of: &Value| {
+        ok(
+            store,
+            capture(&me, json!([{ "connects": { "duplicate": one, "of": of } }])),
+        )["ids"][0]
+            .clone()
+    };
+    let merged = merge(store, &robert, &bob);
+    assert_eq!(left(store), ["ann", "ann too"]);
+    withdraw(store, &merged);
+    assert_eq!(left(store), ["ann", "bob", "ann too"]);
+    let merged = merge(store, &bob, &robert);
+    assert_eq!(left(store), ["ann", "ann too"]);
+    withdraw(store, &merged);
+
+    // A match that connects none in that role is not left out, though something answers it.
+    let none = json!([{ "role": "answers", "step": "subject", "author": "member" }]);
+    assert_eq!(texts(store, asked(&none)), ["ann", "bob", "ann too"]);
+
+    // The author of a recording is the one that it names in the role `by`.
+    let own = json!([{ "content": "self", "connects": { "subject": q, "field": "awaits", "value": robert } }]);
+    ok(store, capture(&robert, own));
+    let self_made = json!([{ "role": "recorded", "author": "value" }]);
+    assert_eq!(texts(store, asked(&self_made)), ["ann", "bob", "ann too"]);
+    let named = json!([{ "role": "recorded", "connects": [{ "role": "by", "to": me }], "author": "value" }]);
+    assert_eq!(
+        texts(store, asked(&named)),
+        ["ann", "bob", "ann too", "self"],
+        "both must hold"
+    );
+
+    // In a capture too: the answer of another does not stand in the way.
+    let mut nobody_waits = asked(&by_the_awaited);
+    nobody_waits["connects"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({ "role": "value", "to": bob }));
+    nobody_waits["asked"]["instance"] = "chat".into();
+    let mut request = capture(&me, json!([{ "content": 1 }]));
+    request["unless"] = json!([nobody_waits]);
+    assert_eq!(ask(store, request.clone()), Err("already-there".into()));
+    answer(store, &bob, &q);
+    ok(store, request);
+}
+
+#[test]
 fn a_replacement_of_a_fact_names_what_the_fact_names() {
     // R911.
     let store = &mut Memory::default();
@@ -1029,7 +1151,7 @@ fn a_post_says_who_it_waits_for() {
             "do": "connecting",
             "connects": [{ "role": "value", "to": person }, { "role": "field", "to": "awaits" }],
             "without": [
-                { "role": "answers", "step": "subject" },
+                { "role": "answers", "step": "subject", "author": "value" },
                 { "role": "subject", "connects": [{ "role": "field", "to": "dealt with" }] },
             ],
             "asked": { "instance": "chat" },
@@ -1051,9 +1173,11 @@ fn a_post_says_who_it_waits_for() {
     ok(store, post("Yes", json!({ "answers": asks })));
     assert_eq!(
         (waits(store, &me).len(), waits(store, &other).len()),
-        (0, 0),
-        "an answer ends it for all"
+        (0, 1),
+        "an answer ends the wait of its author only"
     );
+    ok(store, post("No", json!({ "answers": asks, "by": other })));
+    assert_eq!((waits(store, &me).len(), waits(store, &other).len()), (0, 0));
     let nobody = post("Well?", json!({ "awaits": ["nobody"] }));
     assert!(ask(store, nobody).is_err());
 }

@@ -444,6 +444,7 @@ fn what_is_left(store: &dyn Store, settings: &Settings, reader: &Reader<'_, dyn 
                 role,
                 others: others.clone(),
                 step: None,
+                author: None,
             }],
             after: None,
         };

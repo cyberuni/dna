@@ -707,6 +707,7 @@ fn to_only(
             role: names.id(&one.role)?,
             others: to_named(names, &one.connects)?,
             step: one.step.as_deref().map(|step| names.id(step)).transpose()?,
+            author: one.author.as_deref().map(|author| names.id(author)).transpose()?,
         })
     };
     Ok(Only {

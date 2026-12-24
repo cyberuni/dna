@@ -733,11 +733,18 @@ Alternatives: keep leaving words out and let each application keep its own index
 or one command for handles and words, though a handle leads to one thing and words to many texts. Left out until a use needs it: whole words only, all words anywhere about one thing, words as a condition in `unless`, and a field to search in the dashboard.
 Not measured: 10 million datums of text, a real disk, and a check of a store that keeps words. The numbers of R4, R703, R727, R728, and R942 are measured on a disk before the code merges. What would change it: a use that needs parts of words, or an index that makes captures wait longer than cynapse can bear.
 
-**D128. The instructions ask an agent to keep each thing in the set `list:things`.** Agent, on 2026-12-24, on [dna#41](https://github.com/cyberuni/dna/issues/41), while the owner was away.
-Why: DNA finds a datum by a handle only, and has no search yet. An agent that looks before it adds cannot guess the handle another agent gave. One set with a known handle lists them all.
-It is advice in the instructions, not a rule of the model or of the program.
-Alternatives: only guessable handles, which fail when two agents name one thing differently; or reading the newest changes, which does not reach old things.
-What would change it: a search over datums.
+**D128. The instructions no longer ask for one set of all things.** Agent, on 2026-12-24, on
+[dna#41](https://github.com/cyberuni/dna/issues/41), while the owner was away. They first asked an agent to keep each
+thing in one set, because DNA found a datum by its handle only. The search of D127 does that now, so the advice is
+gone.
+
+**D129. An erasure can write the index of the words anew.** Agent, on 2026-12-24, while building D127. SQLite takes an
+erased word out of the pages of its index, but its list of the pages can keep the beginning of the word, or all of it.
+That breaks R400 and R423. So an erasure or a drop looks for a beginning that no word that stays has, and writes the
+index anew only then. Measured on a real disk with 1 million texts: it takes 1.0 to 1.4 seconds, and captures wait
+meanwhile. In 200 erasures of one text, none needed it. Alternatives: write it anew at every erasure, rejected because
+every erasure would hold up captures; and leave the beginnings, rejected because erasing would be untrue. What would
+change it: erasures of rare words hold up captures too often, or SQLite cleans its list itself.
 
 ## Known tensions
 

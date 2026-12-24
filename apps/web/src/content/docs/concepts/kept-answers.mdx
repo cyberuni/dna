@@ -3,12 +3,12 @@ title: Kept answers
 description: An answer can be kept as a datum that names what it was worked out from, so DNA can tell whether it still stands.
 ---
 
-A summary, an index entry and an agent's conclusion are all worked out from something else. Kept as a datum, such an answer names its **sources** in the role `derived from`. When a source changes, DNA says so:
+A summary, an index entry and an agent's conclusion are all worked out from something else. Kept as a datum, such an answer names its **sources** in the role `derived from`. When a source changes, DNA says so. `dna answer keep <text> --from <datum>` keeps one:
 
 ```sh
-dna derived check <answer>         # does this still stand?
-dna derived list --state stale     # what in the store is stale?
-dna derived list <datum>           # what was worked out from this?
+dna answer check <answer>         # does this still stand?
+dna answer list --state stale     # what in the store is stale?
+dna answer list <datum>           # what was worked out from this?
 ```
 
 ## Fresh, stale or unknown
@@ -52,7 +52,7 @@ An agent can read, think for minutes, and only then capture. To have DNA notice 
 
 ## After a change
 
-Whoever follows the changes of a store can hand all the datums of one change to `dna derived list`, and gets every answer that it reached. A change of whose datums count, or of the order of a timeline, is the exception: ask without naming a datum then.
+Whoever follows the changes of a store can hand all the datums of one change to `dna answer list`, and gets every answer that it reached. A change of whose datums count, or of the order of a timeline, is the exception: ask without naming a datum then.
 
 ## Mentioning is not deriving
 

@@ -67,22 +67,22 @@ END
 The answer gives each key its identity. Keep those of `mara`, `job` and `fact`:
 
 ```sh
-MARA=bcymfsap/6
-JOB=bcymfsap/8
-FACT=bcymfsap/9
+MARA=bcymfsap/8
+JOB=bcymfsap/10
+FACT=bcymfsap/11
 ```
 
 Now ask what holds for Mara's job:
 
 ```sh
-dna datum state $MARA --field $JOB
+dna datum show $MARA --field $JOB
 ```
 
 ```text
 state[1]{field,value,by,fact}:
-  job (bcymfsap/8),nurse,Ada (bcymfsap/3),bcymfsap/9
+  job (bcymfsap/10),nurse,Ada (bcymfsap/3),bcymfsap/11
 help[1]:
-  dna datum connections bcymfsap/6 --instance notebook
+  dna datum connections bcymfsap/8 --instance notebook
 ```
 
 The answer has one fact, with the value `nurse`. It says who recorded it, and the identity of the fact.
@@ -92,13 +92,13 @@ The answer has one fact, with the value `nurse`. It says who recorded it, and th
 You were wrong: she was a doctor all along. Edit the fact, and say that it was recorded wrongly.
 
 ```sh
-dna fact edit $FACT doctor --by $ADA --meaning recorded-wrongly
+dna fact edit --fact $FACT doctor --by $ADA --meaning recorded-wrongly
 ```
 
 Keep the `fact` of the answer. It is a new datum, which replaces the first one. Nothing was overwritten.
 
 ```sh
-DOCTOR=bcymfsap/11
+DOCTOR=bcymfsap/13
 ```
 
 ## 6. Record a change
@@ -106,7 +106,7 @@ DOCTOR=bcymfsap/11
 In September she became a surgeon. This time the world changed, so say that it happened, and since when.
 
 ```sh
-dna fact edit $DOCTOR surgeon --by $ADA --meaning happened --starts 2026-09-01
+dna fact edit --fact $DOCTOR surgeon --by $ADA --meaning happened --starts 2026-09-01
 ```
 
 ## 7. Ask about the past
@@ -115,9 +115,9 @@ Ask three questions, and look at the `value` in each answer.
 
 | Command | Value | The question |
 | --- | --- | --- |
-| `dna datum state $MARA --field $JOB` | `surgeon` | What holds now? |
-| `dna datum state $MARA --field $JOB --at 2026-03-01` | `doctor` | What held in March, as far as is known now? |
-| `dna datum state $MARA --field $JOB --recorded-by $FACT` | `nurse` | What did the store say after your first capture? |
+| `dna datum show $MARA --field $JOB` | `surgeon` | What holds now? |
+| `dna datum show $MARA --field $JOB --at 2026-03-01` | `doctor` | What held in March, as far as is known now? |
+| `dna datum show $MARA --field $JOB --recorded-by $FACT` | `nurse` | What did the store say after your first capture? |
 
 The second answer is not `nurse`, because that was a mistake and never true. The third is `nurse`, because that is what you had written down. The [Time](/dna/concepts/time/) page explains the two.
 
@@ -137,22 +137,22 @@ END
 Keep the identity of `thread`, and post to it:
 
 ```sh
-THREAD=bcymfsap/16
+THREAD=bcymfsap/18
 dna thread post $THREAD "Book the train" --by $ADA --direction
 ```
 
 `--direction` marks a message that asks agents to act. A thread is a set, and its messages are the members. To read them:
 
 ```sh
-dna datum members $THREAD
+dna thread read $THREAD
 ```
 
 ```text
 members[1]{id,by,text}:
-  bcymfsap/19,Ada (bcymfsap/3),Book the train
+  bcymfsap/21,Ada (bcymfsap/3),Book the train
 help[2]:
-  dna datum get bcymfsap/19 --instance notebook
-  dna thread post bcymfsap/16 <text> --by <you>
+  dna datum get bcymfsap/21 --instance notebook
+  dna thread post bcymfsap/18 <text> --by <your-identity> --instance notebook
 ```
 
 Each message comes with its identity, who recorded it, and its text.

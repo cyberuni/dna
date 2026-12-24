@@ -15,15 +15,13 @@ Its **schema** answers the questions that a reader should not have to ask each t
 | What may be dropped | Replaced drafts | `may drop` |
 | Who else may erase | The person who looks after the store | `may erase` |
 
-A schema is made of datums too. To add a voice later, a voice that already counts captures one. `dna instance list` gives the identity of the instance. The new person is any datum, best with a name:
+A schema is made of datums too. To add a voice later, a voice that already counts adds one:
 
-```json
-{ "by": "<you>", "datums": [
-  { "key": "helper" },
-  { "content": "helper", "connects": { "subject": "#helper", "field": "name" } },
-  { "connects": { "instance": "<the instance>", "voice": "#helper" } }
-] }
+```sh
+dna instance add-voice helper --by Ada --instance notebook
 ```
+
+A name makes a new person or agent. To add one that the store holds already, give its identity or its [handle](/dna/concepts/identity/).
 
 The command sets only the voices. To set the rest at the start, send the request itself:
 

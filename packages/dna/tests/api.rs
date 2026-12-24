@@ -1,5 +1,6 @@
 //! Requests as a caller writes them.
 
+use dna::ask::Network;
 use dna::{api, memory::Memory};
 use serde_json::{json, Value};
 
@@ -1062,4 +1063,64 @@ fn what_went_stale_is_named_with_the_reason() {
     assert_eq!(fresh(kept("test"), dated.clone()), Err("no-world-time".into()), "R826");
     let listed = ask(store, json!({ "do": "derived", "asked": dated }));
     assert_eq!(listed, Err("no-world-time".into()), "R826");
+}
+
+/// R27. A word has a text that somebody may take for a free name.
+#[test]
+fn a_word_of_dna_is_never_a_person() {
+    let store = &mut Memory::default();
+    let set_up = json!({ "do": "set-up", "name": "chat", "by": "me", "voices": ["me"] });
+    let made = ok(store, set_up);
+    let (me, chat) = (made["by"].clone(), made["instance"].clone());
+    let thread = ok(
+        store,
+        json!({ "do": "capture", "by": me, "datums": [{ "content": "plan" }] }),
+    )["ids"][0]
+        .clone();
+    let said = ok(store, json!({ "do": "post", "thread": thread, "text": "hi", "by": me }))["message"].clone();
+    let before = Network::last(store).unwrap();
+    for word in ["awaits", "read-to", "every"] {
+        let capture = json!({ "do": "capture", "by": word, "datums": [{ "content": "x" }] });
+        let post = |by: &Value, awaits: Value| json!({ "do": "post", "thread": thread, "text": "hi", "by": by, "awaits": awaits });
+        let new = |by: &Value, voices: Value, may_erase: Value| json!({ "do": "set-up", "name": "other", "by": by, "voices": voices, "may_erase": may_erase });
+        let refused = [
+            capture,
+            post(&json!(word), json!([])),
+            post(&me, json!([word])),
+            new(&json!(word), json!([me]), json!([])),
+            new(&me, json!([me, word]), json!([])),
+            new(&me, json!([me]), json!([word])),
+            json!({ "do": "erase", "datums": [said], "by": word }),
+            json!({ "do": "drop", "instance": chat, "by": word }),
+            json!({ "do": "state", "thing": thread, "asked": { "instance": "chat", "voices": [word] } }),
+        ];
+        for request in refused {
+            let read: api::Request = serde_json::from_value(request.clone()).unwrap();
+            let failure = api::run(store, &read, NOW).unwrap_err();
+            assert_eq!(failure.cause, "not-a-person", "{request}");
+            assert!(
+                failure
+                    .message
+                    .starts_with(&format!("{} is a word", word.replace('-', " "))),
+                "{}",
+                failure.message
+            );
+            assert!(
+                failure.message.contains("Use another name, or the identity"),
+                "{}",
+                failure.message
+            );
+        }
+    }
+    assert_eq!(Network::last(store).unwrap(), before, "nothing was recorded");
+
+    // One voice that is the word `every` still means everyone, and what is captured as datums is not checked.
+    let all = json!({ "do": "state", "thing": thread, "asked": { "instance": "chat", "voices": "every" } });
+    ok(store, all);
+    let wait = json!([{ "connects": { "subject": said, "field": "awaits", "value": "awaits" } }]);
+    ok(store, json!({ "do": "capture", "by": me, "datums": wait }));
+    ok(
+        store,
+        json!({ "do": "set-up", "name": "third", "by": "mentions", "voices": ["Awaits"] }),
+    );
 }

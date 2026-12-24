@@ -2,7 +2,7 @@
 
 use super::{Capture, CaptureRefusal, Meaning, NewDatum, Ref};
 use crate::{
-    ask::{Network, Refusal},
+    ask::{person, Network, Refusal},
     datum::{vocabulary as v, Content, Id},
 };
 
@@ -30,6 +30,11 @@ impl NewInstance {
         let by = self.by.as_ref().ok_or(CaptureRefusal::NoAuthor)?;
         if self.voices.is_empty() {
             return Err(CaptureRefusal::NoVoice);
+        }
+        for who in [by].into_iter().chain(&self.voices).chain(&self.may_erase) {
+            if let Who::Held(id) = who {
+                person(*id)?;
+            }
         }
         for instance in instances(network)? {
             let datum = network.find(instance)?;

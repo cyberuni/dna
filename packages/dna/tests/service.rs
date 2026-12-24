@@ -2648,3 +2648,51 @@ fn a_service_is_listed_for_its_user_while_it_runs() {
     told(&home.command("1", &place, &["service", "stop"]).output().unwrap()).unwrap();
     assert_eq!(listed(), 0, "D109");
 }
+
+/// R27, on the command line and to an agent.
+#[test]
+fn a_word_of_dna_is_refused_as_a_person_on_each_way_in() {
+    let place = Place::new();
+    let me = place.me();
+    let made = place.dna(&["add", "plan", "--by", &me]).unwrap();
+    let thread = made["ids"][0].as_str().unwrap();
+    let store = place.store().with_extension("copy.dna");
+    let copy = store.to_str().unwrap();
+    let typed: [&[&str]; 11] = [
+        &["set-up", "other", "--by", "awaits"],
+        &["set-up", "other", "--by", "read-to"],
+        &["set-up", "other", "--by", &me, "--voice", "awaits"],
+        &["post", thread, "hi", "--by", "awaits"],
+        &["post", thread, "hi", "--by", "read-to"],
+        &["post", thread, "hi", "--by", &me, "--awaits", "awaits"],
+        &["add", "x", "--by", "awaits"],
+        &["erase", thread, "--by", "awaits"],
+        &["drop", "--by", "awaits", "-i", "chat"],
+        &["copy", copy, "--by", "awaits"],
+        &["state", thread, "--voice", "awaits", "-i", "chat"],
+    ];
+    for typed in typed {
+        let refused = place.dna(typed).unwrap_err();
+        assert_eq!(refused["cause"], "not-a-person", "{typed:?}: {refused}");
+        assert!(
+            message(&refused).contains("Use another name, or the identity"),
+            "{refused}"
+        );
+    }
+    assert!(!store.exists());
+
+    let mut agent = Agent::new(&place, &["--by", "awaits", "--instance", "chat"]);
+    let datums = json!([{ "content": "x" }]);
+    let (cause, told) = agent.refusal("dna_capture", &json!({ "datums": datums }));
+    assert_eq!(cause, "not-a-person", "{told}");
+    assert!(told.starts_with("awaits is a word"), "{told}");
+    let post = json!({ "thread": thread, "text": "hi" });
+    assert_eq!(agent.refusal("dna_post", &post).0, "not-a-person");
+    agent.end();
+    let mut agent = Agent::new(&place, &["--by", &me, "--instance", "chat"]);
+    let waits = json!({ "thread": thread, "text": "hi", "awaits": ["awaits"] });
+    assert_eq!(agent.refusal("dna_post", &waits).0, "not-a-person");
+    let voices = json!({ "thing": thread, "asked": { "voices": ["awaits"] } });
+    assert_eq!(agent.refusal("dna_state", &voices).0, "not-a-person");
+    agent.end();
+}

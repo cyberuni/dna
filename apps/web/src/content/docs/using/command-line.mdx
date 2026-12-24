@@ -46,7 +46,7 @@ Each command that sends a request answers with JSON, so programs can read it too
 }
 ```
 
-`by` is the identity of who says it. In `set-up` and `post`, `--by` also takes a name, which makes a new person. A `key` names a datum inside this capture, and `#ann` refers to it. In `connects`, each role has one identity or a list of them. Content is a text, a number, `true`, `false`, or nothing.
+`by` is the identity of who says it. In `set-up` and `post`, `--by` also takes a name, which makes a new person. A built-in word, such as `awaits` or `read-to`, is refused there: use another name, or the identity of the person. A `key` names a datum inside this capture, and `#ann` refers to it. In `connects`, each role has one identity or a list of them. Content is a text, a number, `true`, `false`, or nothing.
 
 All the datums of a capture are written, or none is.
 

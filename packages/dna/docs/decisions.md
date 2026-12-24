@@ -661,6 +661,12 @@ busy machine could tell, and going through every kept answer of a store some 10 
 reaches it, which makes every minted number long; a separate column for the kind, which makes each index larger; or words without numbers in the file, which takes more space in every connection. What would change it: a third
 kind of identity, such as one from another store.
 
+**D118. A word of DNA is never a person.** Agent, on 2026-12-23, who found that `--by awaits` recorded the word `awaits` as the author, while `--by mentions` made a person with that name. A request that takes a person, as its author, as a
+voice, as who else may erase, or as whom a message waits for, now refuses a word, and says to use another name or the identity of the person. The voices of a question are included: the list `["every"]` counted only what the word
+`every` had recorded, which is nothing. The refusal is in the core, where a change gets its author, so it holds for every way in. DNA writes no word as an author itself. What somebody captures as plain datums is not
+checked, such as a fact in the field `awaits` whose value is a word, because anything may be connected to anything (D1). Alternatives: make a person with the name of the word, which leaves two datums that a request cannot tell apart
+by that name; or ask for a sign before a name, which makes every ordinary use longer. What would change it: names of people that are often words of DNA.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

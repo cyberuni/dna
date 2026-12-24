@@ -88,6 +88,11 @@ impl From<Refusal> for Failure {
     fn from(refusal: Refusal) -> Self {
         match refusal {
             Refusal::NotHeld(id) => Failure::not_held(id),
+            Refusal::NotAPerson(id) => Failure::about(
+                "not-a-person",
+                "{} is a word of DNA itself, and no person. Use another name, or the identity of the person",
+                &[id],
+            ),
             Refusal::Dropped(id) => Failure::about("dropped", "{} was dropped", &[id]),
             Refusal::LaterThanNow => Failure::new("later-than-now", "nothing is recorded yet at that time"),
             Refusal::NotOnTimeline(None) => Failure::new(

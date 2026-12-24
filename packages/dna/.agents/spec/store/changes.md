@@ -448,6 +448,10 @@ Induced from the specification, "Instances" and "Asking".
 
 With no first voice nobody could ever be admitted, since only a voice that counts can add another.
 
+From D118, 2026-12-23. Updated through the command: text.
+
+Cold judge for D118, 2026-12-23. Who else may erase was left out. Updated through the command: text.
+
 ## UC2.2
 
 From the graph.
@@ -631,6 +635,8 @@ Added on 2026-12-22. The program did this and no criterion said it. An identity 
 Consistency review, 2026-12-22: the same rule as in posting (D74). Updated through the command: text.
 
 Fifth cold judge for D116, 2026-12-23. How an identity is written is for the build. Updated through the command: text. Updated through the command: text.
+
+From D118, 2026-12-23. Updated through the command: text.
 
 ## K33
 
@@ -817,3 +823,11 @@ Cold judge for D117, 2026-12-23. As R26. Updated through the command: text.
 From D117, 2026-12-23. The forms 1 to 3 were never released, so DNA reads none of them and converts none.
 
 Cold judge for D117, 2026-12-23. It could be read as if some of those forms were still read. Updated through the command: text.
+
+## R27
+
+From D118, 2026-12-23. The author `awaits` was recorded as the word, and the author `mentions` became a new person.
+
+Cold judge for D118, 2026-12-23. It did not say which text is meant, when the refusal comes, and that captured datums are left out. Updated through the command: text.
+
+Second round of the same judge. How the identity of a word is written is no part of this. Updated through the command: text.

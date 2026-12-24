@@ -1,7 +1,7 @@
 //! A copy of a store is a store of its own. DNA records each one it makes, so that an erasure can name it (D71).
 
 use crate::{
-    ask::{Network, Refusal},
+    ask::{person, Network, Refusal},
     capture::{as_datum, Written},
     datum::{vocabulary as v, Body, Content, Datum, Id, Link, Recording},
 };
@@ -62,6 +62,7 @@ pub fn plan_copy<N: Network + ?Sized>(
     by: Id,
     why: Option<Id>,
 ) -> Result<Written, Refusal> {
+    person(by)?;
     for named in [Some(by), why].into_iter().flatten() {
         if network.find(named)?.is_none_or(|datum| datum.is_dropped()) {
             return Err(Refusal::NotHeld(named));

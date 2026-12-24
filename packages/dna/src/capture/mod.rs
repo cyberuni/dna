@@ -9,7 +9,7 @@ pub use instance::{instances, runner, NewInstance, Who};
 pub use unless::{Question, Unless};
 
 use crate::{
-    ask::{moment, Network, Refusal},
+    ask::{moment, person, Network, Refusal},
     datum::{vocabulary as v, Body, Content, Datum, Id, Link, Recording},
 };
 
@@ -150,6 +150,9 @@ pub fn prepare<N: Network + ?Sized>(
         return Err(CaptureRefusal::NoDatum);
     }
     let by = capture.by.ok_or(CaptureRefusal::NoAuthor)?;
+    if let Ref::Held(by) = by {
+        person(by)?;
+    }
     let count = capture.datums.len();
     let recording = next.later(count);
     let resolve = |datum: Option<usize>, role: Ref, named: Ref, to: Ref| -> Result<Id, CaptureRefusal> {

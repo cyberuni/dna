@@ -1,6 +1,6 @@
 use super::record;
 use crate::{
-    ask::{Network, Refusal, Schema, Toward},
+    ask::{person, Network, Refusal, Schema, Toward},
     capture::{runner, Written},
     datum::{vocabulary as v, Datum, Id, Recording},
 };
@@ -87,6 +87,7 @@ pub fn plan_erasure<N: Network + ?Sized>(
     if datums.is_empty() {
         return Err(EraseRefusal::NoDatum);
     }
+    person(request.by)?;
     for named in [Some(request.by), request.why]
         .into_iter()
         .flatten()

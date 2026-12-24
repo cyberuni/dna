@@ -1216,3 +1216,50 @@ fn a_store_that_was_only_half_made_is_made_again() {
     let mut store = Sqlite::open(&copy.path().join("dna.db")).unwrap();
     set_up(&mut store);
 }
+
+/// R27: the core refuses it, whoever calls it.
+#[test]
+fn neither_store_records_a_word_as_a_person() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut memory, mut file) = (
+        Memory::default(),
+        Sqlite::open(&folder.path().join("people.dna")).unwrap(),
+    );
+    for store in [&mut memory as &mut dyn Store, &mut file] {
+        let cast = set_up(store);
+        let before = store.last().unwrap();
+        let word = v::AWAITS;
+        let capture = Capture {
+            datums: vec![NewDatum::saying("x")],
+            by: Some(word.into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            store.capture(&capture, NOW).unwrap_err(),
+            Refusal::NotAPerson(word).into()
+        );
+        let me = Who::Held(cast.people[0]);
+        for (by, voice, eraser) in [(1, 0, 0), (0, 1, 0), (0, 0, 1)] {
+            let who = |which| if which == 1 { Who::Held(word) } else { me.clone() };
+            let new = NewInstance {
+                name: "three".into(),
+                by: Some(who(by)),
+                voices: vec![who(voice)],
+                may_erase: vec![who(eraser)],
+                ..Default::default()
+            };
+            assert_eq!(new.capture(&*store).unwrap_err(), Refusal::NotAPerson(word).into());
+        }
+        let erase = Request {
+            datums: vec![cast.things[0]],
+            fields: vec![],
+            by: word,
+            why: None,
+            instance: None,
+        };
+        assert_eq!(store.erase(&erase, NOW).unwrap_err(), Refusal::NotAPerson(word).into());
+        let dropped = store.drop_replaced(Some(cast.instance), word, NOW);
+        assert_eq!(dropped.unwrap_err(), Refusal::NotAPerson(word).into());
+        assert_eq!(store.last().unwrap(), before, "nothing was recorded");
+    }
+}

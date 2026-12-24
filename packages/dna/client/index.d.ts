@@ -358,6 +358,7 @@ export type Cause =
 	| 'not-allowed'
 	| 'not-an-identity'
 	| 'not-a-member'
+	| 'not-a-person'
 	| 'not-an-instance'
 	| 'not-an-instance-yet'
 	| 'not-content'

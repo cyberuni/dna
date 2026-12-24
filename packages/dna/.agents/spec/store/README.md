@@ -360,7 +360,7 @@ Later work, with no criteria here. Each becomes a child spec of its own before i
 - **Success:** a question, an edit, a drop, or an erasure that names the instance uses its schema. The schema is changed later by capturing and correcting
   its datums (UC3, UC4).
 - **Extensions:**
-  - **UC2.1** (assumed) The schema names no voice, the request names no author, or either names an identity that the store does not hold: refused (E7).
+  - **UC2.1** (assumed) The schema names no voice, the request names no author, or an author, a voice, or who else may erase is an identity that the store does not hold or a word of the starting vocabulary: refused (E7).
     <!-- ail -->
   - **UC2.2** (assumed) The store already has an instance of that name: refused (E8).
     <!-- ail -->
@@ -380,7 +380,7 @@ flowchart TD
   S -->|E5: DNA stops before it answers| stop[Told that the result is not known]
   I([Set up an instance])
   I -->|E6: a new name, an author, and at least one voice| made[The instance can be used]
-  I -->|E7: no voice, no author, or one not held| novoice[Refused]
+  I -->|E7: no voice, no author, or a person who is not held or is a word of the starting vocabulary| novoice[Refused]
   I -->|E8: a name in use| taken[Refused, and the instance that has it unchanged]
   U([A request that needs or names an instance])
   U -->|E9: the store holds the instance| by[Its schema is used]
@@ -436,7 +436,7 @@ flowchart TD
   <!-- ail sdd.from: UC2, dna-spec; sdd.decided-by: decisions#D23 -->
 - **R20** (assumed) The author that set up the first instance in a store is the runner of that store, and stays so when others set up more (E6).
   <!-- ail sdd.from: UC2, K20 -->
-- **R25** (assumed) In setting up an instance, the author, a voice, and who else may erase are each a datum that the store holds or a new one by name. A name used more than once in the request is one datum. An empty text is never a name, and neither is a text that has the form of an identity. An identity that the store does not hold is refused, and so is such a text, naming it (E6, E7).
+- **R25** (assumed) In setting up an instance, the author, a voice, and who else may erase are each a datum that the store holds or a new one by name. A name used more than once in the request is one datum. An empty text is never a name, and neither is a text that has the form of an identity, nor a word of the starting vocabulary (R27). An identity that the store does not hold is refused, and so is such a text, naming it (E6, E7).
   <!-- ail sdd.from: UC2 -->
 
 ### UC*: every entry point
@@ -449,6 +449,8 @@ flowchart TD
   <!-- ail sdd.from: UC* -->
 - **R24** (assumed) The same request gives the same outcome through every entry point that offers it, with one exception. Where the way of a program into DNA was set up with a fixed author or a fixed instance, the author is always that one, whatever the request names, and the instance is that one when the request names none.
   <!-- ail sdd.from: UC*; sdd.decided-by: decisions#{D9, D52} -->
+- **R27** (assumed) A request that takes a person, as its author, as a voice, as who else may erase, or as whom a message waits for, is refused when it gives a word of the starting vocabulary there, by its text or by its identity. The refusal comes where one for an identity that the store does not hold would come, and has a cause of its own. It names the word, and says to use another name or the identity of the person. What the datums of a capture connect is not checked for this, so neither is a wait that is captured as datums.
+  <!-- ail sdd.from: UC*; sdd.decided-by: decisions#D118 -->
 
 ## Open questions
 

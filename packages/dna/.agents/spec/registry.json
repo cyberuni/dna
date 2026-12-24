@@ -11638,6 +11638,20 @@
 						}
 					]
 				},
+				"R27": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC*",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D118",
+							"resolved": []
+						}
+					]
+				},
 				"UC1": {
 					"references": [
 						{

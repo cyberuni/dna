@@ -9,7 +9,7 @@ metadata:
 
 # Copy
 
-(assumed) What a store holds outlives its files, in a copy that is itself a store.
+(assumed) What a store holds outlives its files, in a copy that is itself a store, and a person can learn whether a store is whole.
   <!-- ail -->
 
 The terms, actors, and non-goals of the parent design spec, [DNA store](../README.md), hold here.
@@ -29,7 +29,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail -->
   - **UC29.2** (assumed) A store cannot be kept at the place: refused (E702).
     <!-- ail sdd.from: store#UC1.3 -->
-  - **UC29.3** (assumed) The request names no author, or one that the store does not hold: refused (E703).
+  - **UC29.3** (assumed) The request names no author, or an author or a reason that the store does not hold: refused (E703).
     <!-- ail -->
   - **UC29.4** (assumed) The copy cannot be finished, such as when the disk is full: the actor is told why, and nothing is at the place (E705).
     <!-- ail -->
@@ -76,7 +76,7 @@ flowchart TD
   C -->|E700: none of the other three| c1[The copy is recorded, and begun]
   C -->|E701: something is at the place, or a copy is being made there| c2[Refused, naming it, and what is there unchanged]
   C -->|E702: a store cannot be kept at the place| c3[Refused, naming it]
-  C -->|E703: no author, or one the store does not hold| c4[Refused, naming what is missing]
+  C -->|E703: no author, or an author or a reason the store does not hold| c4[Refused, naming what is missing]
   M([A copy that is begun])
   M -->|E704: it is finished| m1[The copy is at the place, and the actor, when still there, is told so]
   M -->|E705: it cannot be finished| m2[No copy is at the place, and the actor is told why]
@@ -110,9 +110,9 @@ flowchart TD
   <!-- ail sdd.from: UC29, store#A9.4; sdd.decided-by: decisions#D70 -->
 - **R705** (assumed) A request to copy to a place where a file or a folder is, or for which a copy is being made, or beside which files are left that DNA would read as part of a store at that place, is refused, naming the place and what is there, which stays as it was. Of several requests for the same free place at the same moment, exactly one is not refused for this (E701).
   <!-- ail sdd.from: UC29; sdd.decided-by: decisions#D70 -->
-- **R706** (assumed) A request to copy is refused, naming the place, and no file is left there, when the parent refuses a store at the place (R7, R8 of the parent), when its folder does not exist, when a file there cannot be kept from other users of the machine, as on many removable disks, or when the local service is given a place that is no full path (E702).
+- **R706** (assumed) A request to copy is refused, naming the place, and no file is left there, when the parent refuses a store at the place (R7, R8 of the parent), when its folder does not exist, when its path is not plain text, when its disk cannot put a finished file in place in one step, when a file there cannot be kept from other users of the machine, as on many removable disks, or when the local service is given a place that is no full path (E702).
   <!-- ail sdd.from: UC29, store#{R7, R8}; sdd.decided-by: decisions#D72 -->
-- **R707** (assumed) A request to copy that names no author, or one the store does not hold, is refused, naming what is missing, and nothing is written. When several causes to refuse hold, this one is given first, then that of E702, then that of E701 (E703).
+- **R707** (assumed) A request to copy that names no author, or an author or a reason that the store does not hold or has dropped, is refused, naming what is missing, and nothing is written. When several causes to refuse hold, this one is given first, then that of E702, then that of E701 (E703).
   <!-- ail sdd.from: UC29; sdd.decided-by: decisions#D71 -->
 - **R708** (assumed) A place given to the command line without its full path is taken from the folder in which the command was given (E700).
   <!-- ail sdd.from: UC29; sdd.decided-by: decisions#D70 -->
@@ -154,7 +154,7 @@ flowchart TD
 
 ### UC32
 
-- **R725** (assumed) A check says that a store is whole when every part of its file can be read and the parts agree with each other, every datum that a datum or a recording connects is in the store, as what is connected or as a role, also as one that was erased or dropped, and every datum of a confirmed capture has its recording. Otherwise it says that the store is not whole (E713, E714).
+- **R725** (assumed) A check says that a store is whole when every part of its file can be read and what the store keeps to find datums agrees with the datums (what connects each one, the order and the newest members of sets, the handles, the words, and what was dropped), every datum that a datum or a recording connects is in the store, as what is connected or as a role, also as one that was erased or dropped, and every datum of a confirmed capture has its recording. Otherwise it says that the store is not whole (E713, E714).
   <!-- ail sdd.from: UC32; sdd.decided-by: decisions#D88 -->
 - **R726** (assumed) A check of a store that is not whole names what is wrong, at most 100 things, and says when there may be more. It repairs nothing, and changes nothing in the store beyond the cleaning up that any request leads to (R711, R712) (E714).
   <!-- ail sdd.from: UC32; sdd.decided-by: decisions#D88 -->

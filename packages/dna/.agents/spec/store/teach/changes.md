@@ -52,6 +52,8 @@ Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. One
 
 Updated through the command: text.
 
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. The words may be spread over the three. It says what the program did already. Updated: text.
+
 ## R919
 
 Agent's choice, 2026-12-24 (decisions#D126). Nothing found is an answer.
@@ -59,6 +61,8 @@ Agent's choice, 2026-12-24 (decisions#D126). Nothing found is an answer.
 Renumbered through the command from R7 to R919.
 
 Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. JSON holds no words. Updated through the command: text.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. "Them" could mean the pages. Updated: text.
 
 ## R920
 
@@ -159,3 +163,7 @@ Agent's choice, 2026-12-24 (decisions#D126). From the need that the pages are wr
 ## UC43.1
 
 Agent's choice, 2026-12-24 (decisions#D126). From the decision graph.
+
+## R976
+
+Agent's choice, 2026-12-24, from the independent spec judge's findings. The instructions said this and no criterion asked for it, so it could be lost.

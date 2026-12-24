@@ -10,6 +10,8 @@ Agent wording of the outcome, from the parent's table of children.
 
 Requirement S9 of the brief, a change feed from a revision, and use U1 of the plan. The laws of the plan need the feed to be complete.
 
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. The default and the size of a part are inputs. Updated: inputs.
+
 ## UC12.1
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
@@ -42,6 +44,8 @@ Store-fit finding F4: on another engine a reader missed 11 of 8,000 rows when wr
 
 Finding of the cold judge, 2026-12-22. "Every capture the store holds" was true only from the beginning. Updated through the command: text.
 
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. One term for one concept (K14). Updated: text.
+
 ## R303
 
 An application that needs no history should not read all of it.
@@ -59,6 +63,8 @@ See UC12.4.
 ## R306
 
 The specification, "Capturing": all or none.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. A request can ask for a part of the datums. Updated: text.
 
 ## R307
 
@@ -91,6 +97,8 @@ The specification, "Asking": an erased value is returned as erased, and dropped 
 ## UC16
 
 Issue 18: watch new datums arrive. UC12 goes forward only, so an application that wants the last 100 changes of a large store would have to read them all. The rest of the dashboard is in [Browse](../browse/README.md).
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. The number of datums of each change is an input. Updated: inputs.
 
 ## UC16.1
 
@@ -139,3 +147,15 @@ Finding of the cold judge, 2026-12-22. The words of K14. Updated through the com
 ## R320
 
 The same time as R230 and R251 allow. An agent choice. Asked in the parent, Q27.
+
+## R980
+
+Agent's choice, 2026-12-24, from the independent spec judge's findings. The size of a part, its default, and going on were not specified. It says what the program did already.
+
+## R981
+
+Agent's choice, 2026-12-24, from the independent spec judge's findings. This input was not specified. It says what the program did already.
+
+## R982
+
+Agent's choice, 2026-12-24, from the independent spec judge's findings. R314 covered only a question with no point, and no criterion gave the default. It says what the program did already.

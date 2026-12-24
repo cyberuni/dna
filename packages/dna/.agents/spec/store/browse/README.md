@@ -36,6 +36,10 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail -->
   - **UC23.3** (assumed) DNA stops while the dashboard is open: the person is told (E603).
     <!-- ail -->
+  - **UC23.4** (assumed) The person asks for no browser: the command gives the address, and starts none (E893).
+    <!-- ail -->
+  - **UC23.5** (assumed) What is given as a view is no address of one: not understood (E894).
+    <!-- ail -->
 
 ### **UC24** (induced) — Browse a datum and everything attached to it (A6.1, A8.1, A11.2)
 <!-- ail sdd.from: issue; sdd.serves: store#{A6.1, A8.1, A11.2} -->
@@ -140,6 +144,8 @@ flowchart TD
   D -->|E601: no browser can be started| d2[Told so, with an address that opens it once]
   D -->|E602: opened without the key| d3[Nothing of the store, and what to do instead]
   D -->|E603: DNA stops while it is open| d4[Told so, and what is shown is marked as not current]
+  D -->|E893: the person asks for no browser| d5[An address that opens it once]
+  D -->|E894: what is given as a view is no address of one| d6[Not understood]
   B([A datum that a person names or picks])
   B -->|E604: the store holds it| b1[Shown as it was captured, with its recording]
   B -->|E605: the store holds none| b2[Told so]
@@ -195,6 +201,10 @@ flowchart TD
 - **R600** (induced) One command opens the dashboard of a store in the browser of the person, also when no service was running, and the person enters no key or password (E600).
   <!-- ail sdd.from: UC23, issue; sdd.decided-by: decisions#D32 -->
 - **R601** (assumed) When no browser can be started, the command says so and gives an address that opens the dashboard once, within 5 minutes. A second use of that address shows nothing of the store (E601).
+  <!-- ail sdd.from: UC23 -->
+- **R974** (assumed) Asked for no browser, the command starts none, and gives the address that R601 describes (E893).
+  <!-- ail sdd.from: UC23 -->
+- **R975** (assumed) The command can be given the address of a view, and then opens the dashboard at that view. Only what follows its `#` counts, and an address with no `#` is refused as not understood (E600, E894).
   <!-- ail sdd.from: UC23 -->
 - **R602** (assumed) The key (K28) is in no address that the browser asks for, shows, or keeps in its history, in no log, and in no arguments of a process that another user of the machine can list (E600, E602).
   <!-- ail sdd.from: UC23 -->
@@ -266,7 +276,7 @@ flowchart TD
   <!-- ail sdd.from: UC25 -->
 - **R633** (assumed) When an address names no instance, the only instance of the store is used, and with several the person chooses (E616, E630).
   <!-- ail sdd.from: UC25, store#R16 -->
-- **R665** (assumed) In a store with no instance, a datum is shown as it was captured, with its recording, and so are the changes. What is attached to the datum and its state are not shown, and the page says that these need an instance and how to set one up (E631).
+- **R665** (assumed) In a store with no instance, a datum is shown as it was captured, with its recording, and so are the changes. What is attached to the datum and its state are not shown, and the page says that these need an instance and how to set one up. A person who types a handle is told the same (E631).
   <!-- ail sdd.from: UC25, UC24, UC26, store#R16 -->
 
 ### UC26
@@ -281,7 +291,9 @@ flowchart TD
   <!-- ail sdd.from: UC26, follow#R315 -->
 - **R638** (induced) After the machine slept or the line to DNA was cut, the page has no silent gap: it shows every change between the oldest and the newest it shows, or says where some are left out (E617).
   <!-- ail sdd.from: UC26, follow#R301 -->
-- **R639** (assumed) A capture of more than 20 datums is shown with the first 20 and the number of them all, and can be browsed whole (E617).
+- **R639** (assumed) A capture of more than 20 datums is shown with the first 20 and the number of them all, and leads to the datum of its recording, whose page gives the others part by part, as far as the settings of the view let them through (E617).
+  <!-- ail sdd.from: UC26 -->
+- **R973** (assumed) The page of changes gives every change of the store, whatever the settings are. A person can choose the instance in use there and no other setting, so R623 to R628 do not apply to the others (E617).
   <!-- ail sdd.from: UC26 -->
 - **R640** (induced) A view with recorded by left at now shows the effect of a change within 2 seconds after it is kept. A view with world time left at the present shows it within 2 seconds when a fact reaches its start or its end. Any other view changes only when something it shows is erased or dropped (E614, E617, E621).
   <!-- ail sdd.from: UC24, UC25, UC26, UC27, dna-spec, follow#R310; sdd.decided-by: decisions#D2 -->
@@ -356,7 +368,7 @@ flowchart TD
   <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->
 - **R674** (assumed) Looking at the inbox, a thread, or a datum captures nothing. Only what a person does with a control of R671 to R673 or posts is captured, as said by that person (E635, E638).
   <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->
-- **R675** (assumed) The inbox follows the store as R640 asks, asks about now and about the facts in no scope, and counts the person beside the voices of the instance, also when the schema does not name them. The person can choose the instance in use there and no other setting, so R624 to R627 do not apply to it, and the page says what it asks with (E635).
+- **R675** (assumed) The inbox follows the store as R640 asks, asks about now and about the facts in no scope, and counts the person beside the voices of the instance, also when the schema does not name them. The person can choose the instance in use there and no other setting, so R623 to R627 do not apply to it, and the page says what it asks with (E635).
   <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->
 - **R676** (assumed) Until a person says who they are, as R648 asks, the inbox asks for that and says nothing about what waits. Who the inbox is for is always shown, and can be changed there (E634).
   <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->

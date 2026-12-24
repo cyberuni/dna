@@ -80,9 +80,13 @@ The specification, rule 3.
 
 The specification, "The idea". D29: a field kept inline is still a datum.
 
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. The store refuses a connection to a dropped datum. It says what the program did already. Updated: text.
+
 ## R105
 
 A fact and its thing, or a fact and its cause, are often captured together.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. It read as if it contradicted R120. Updated: text.
 
 ## R106
 
@@ -91,6 +95,8 @@ Two people can take part in an event in the same role.
 ## R107
 
 In the starting vocabulary they are roles of a recording, and a role connects a datum.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. As R116. Updated: text.
 
 ## R108
 
@@ -127,6 +133,8 @@ The specification: a recording says by whom.
 ## R116
 
 The specification does not say. A connection that leads nowhere could never be read.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. It did not say what holds for a dropped datum. It says what the program did already. Updated: text.
 
 ## R117
 
@@ -179,6 +187,8 @@ A story has no "now".
 ## R128
 
 D2: a query cannot recover a difference that was not captured, so DNA does not guess it. Asked in the parent, Q23.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. A schema that says both does not say which. It says what the program did already. Updated: text.
 
 ## R129
 
@@ -246,6 +256,8 @@ Cold judge for D117, 2026-12-23. What it said beside this follows from R101 and 
 
 Second round of the same judge. A store also gives the identities of words. Updated through the command: text.
 
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. It read two ways where a number is shared. Updated: text.
+
 ## R139
 
 From D119, 2026-12-23. The app knows whom a name means, and DNA does not.
@@ -266,6 +278,12 @@ Agent's choice, 2026-12-24 (decisions#D125). A store must still open and answer.
 
 Agent's choice, 2026-12-24. Wording from the spec judge. Says only what R911 leaves alone. Updated through the command: text.
 
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. It did not say what the answers are compared with. Updated: text.
+
 ## UC4.2
 
 Agent's choice, 2026-12-24 (decisions#D125). From the decision graph.
+
+## R977
+
+Agent's choice, 2026-12-24, from the independent spec judge's findings. An edit with both or with neither was not specified. The program keeps it as given, as it does for a fact that is captured.

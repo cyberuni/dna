@@ -256,6 +256,8 @@ A laptop that was closed for a night may have missed a million changes.
 
 A bulk load must not fill the page. The number is an agent choice. Asked in the parent, Q27.
 
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. "Browsed whole" was more than R611 and R665 allow. Updated: text.
+
 ## R640
 
 The specification: latest moves as datums arrive, and an answer for a past moment stays as it is.
@@ -386,6 +388,8 @@ Finding of the cold judge, second round, 2026-12-22. What holds for a field cann
 
 Finding of the second cold judge, 2026-12-22. R16 of the parent refuses a question that names no instance. Reading a datum or the changes asks nothing about what holds, so R16 does not refuse it.
 
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. It did not say what a handle leads to without an instance. It says what the program did already. Updated: text.
+
 ## UC27.5
 
 Finding of the second cold judge, 2026-12-22. A path that does not reach the goal and was missing.
@@ -482,6 +486,8 @@ decisions#D89
 
 Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text.
 
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. The inbox does not show all four settings, so R623 is left out too. Updated: text.
+
 ## R676
 
 decisions#D89
@@ -499,3 +505,23 @@ decisions#D89
 ## R679
 
 decisions#D89
+
+## R973
+
+Agent's choice, 2026-12-24, from the independent spec judge's findings. A change is given as it was recorded, so no setting but the instance, which names what is shown, has a meaning there. The program still marks this page as a view of the past, which is filed as a bug.
+
+## R974
+
+Agent's choice, 2026-12-24, from the independent spec judge's findings. `dna open --no-browser` was in the documentation and not here. It says what the program did already.
+
+## R975
+
+Agent's choice, 2026-12-24, from the independent spec judge's findings. `dna open <view>` was not specified. It says what the program did already.
+
+## UC23.4
+
+Agent's choice, 2026-12-24, from the independent spec judge's findings. From the decision graph.
+
+## UC23.5
+
+Agent's choice, 2026-12-24, from the independent spec judge's findings. From the decision graph.

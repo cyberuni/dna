@@ -87,7 +87,7 @@ flowchart TD
 
 ### UC34
 
-- **R800** (induced) A kept answer is fresh when each of its sources (K39) gives (K41) now what it gave at the moment it was read (K40), and none of them is, or gives, a kept answer that is stale or unknown (E800, E809).
+- **R800** (induced) A kept answer is fresh when each of its sources (K39) gives (K41) now what it gave at the moment it was read (K40), and none of them is, or gives, a kept answer that is stale or unknown, and nothing else in these criteria makes it stale or unknown (E800, E809).
   <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D93 -->
 - **R837** (induced) A kept answer is stale when what a source gives (K41) now is not what it gave at the moment read, whatever made it differ: a capture, a correction, a correction that was taken back, a merge, another reading rule, or time (E802, E807).
   <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D93 -->
@@ -97,7 +97,7 @@ flowchart TD
   <!-- ail sdd.from: UC34, dna-spec, ask#{R211, R213}; sdd.decided-by: decisions#D93 -->
 - **R803** (induced) A kept answer is stale when the content of a source, or of a fact that a source gives, or of the value of either, was erased after the moment read. Without a moment read that the answer names, a source that is erased always makes it stale (E803, E807).
   <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D95 -->
-- **R804** (induced) A kept answer whose source is a thing, such as a person or a message, is stale when a fact about the thing was added, corrected, or ended after the moment read, so that the state of the thing (ask#R201) is another one (E802, E807).
+- **R804** (induced) A kept answer whose source is a thing, such as a person or a message, is stale when a fact about the thing was added, corrected, or ended after the moment read, so that the state of the thing (ask#R201) is another one, apart from what R812 leaves out (E802, E807).
   <!-- ail sdd.from: UC34, dna-spec, ask#R201; sdd.decided-by: decisions#D94 -->
 - **R805** (induced) A kept answer whose source is a reading of one field of a thing is stale when the state of that field is another one, and stays fresh when only other fields of the thing change (E800, E802).
   <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D94 -->
@@ -113,7 +113,7 @@ flowchart TD
   <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D96 -->
 - **R810** (induced) A kept answer is stale when a source is, or gives, a stale kept answer, and unknown when nothing makes it stale and a source is, or gives, an unknown one, through any number of steps. Kept answers that are derived from each other in a loop are fresh when nothing else makes one of them stale or unknown (E805).
   <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D93 -->
-- **R811** (induced) A change to a datum that only connects a source, such as a scene that mentions Ann, does not make an answer derived from that source stale, unless the source is a reading in that role (E800).
+- **R811** (induced) A change to a datum that only connects a source in a role that says nothing about it, such as a scene that mentions Ann, does not make an answer derived from that source stale, unless the source is a reading in that role. A fact about the source, a membership when the source is a set, and a merge of it do say something about it (E800).
   <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D94 -->
 - **R812** (assumed) For a source that is a thing or a set and no reading, two kinds of facts about it change nothing: those in the fields `awaits`, `read to`, and `dealt with`, and those that are themselves derived from it, from a reading of it, or from a fact about it (E800).
   <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D94 -->

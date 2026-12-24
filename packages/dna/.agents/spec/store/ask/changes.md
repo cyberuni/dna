@@ -6,6 +6,8 @@ The record of the statements of `README.md`.
 
 Agent wording of the outcome, from the parent's table of children.
 
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. The outcome now covers finding datums by words, by a handle, and by what connects them. Updated: outcome.
+
 ## UC6
 
 Induced from the specification, "Asking", the five steps of state.
@@ -313,6 +315,8 @@ The specification: scope is closed.
 ## R228
 
 The specification: asked with both stories named, DNA gives both answers, each with its story. That nothing ends across scopes is the reading that keeps them apart.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. A question by handle has one answer. Updated: text.
 
 ## R229
 
@@ -674,6 +678,8 @@ On 2026-12-22, after a judge: it says what a point takes in. Updated through the
 
 Shorter. Updated through the command: text.
 
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. It did not say what a datum that is no recording stands for. It says what the program did already. Updated: text.
+
 ## R293
 
 Added on 2026-12-22, after a judge. The program did this already.
@@ -699,6 +705,8 @@ Added for decisions#D87, from what cynapse needs.
 ## UC31.2
 
 Added for decisions#D87, from what cynapse needs.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. A membership that does not count in the question gives no place either, as R299 says. Updated: text.
 
 ## R294
 
@@ -825,3 +833,7 @@ Agent's choice, 2026-12-24 (decisions#D127). The study measured 7 to 11 s to pre
 Agent's choice, 2026-12-24 (decisions#D127). Measured on 2026-12-24 with a prototype, on the reference processor under load, held to 4 cores, one run, with the files in memory: p99 0.25 ms for a rare word, 1.3 ms or less for common words, beginnings of words, and going on, and 42 ms when no author of a common word counted. A real disk, the first question after a start, and 10 million datums of text were not measured.
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. The bound was measured with nothing dropped and nothing left to prepare. The slower case after many drops is asked in the parent, Q50. Updated through the command: text.
+
+## R972
+
+Agent's choice, 2026-12-24, from the independent spec judge's findings. R211 and R258 said this of facts only. It says what the program did already.

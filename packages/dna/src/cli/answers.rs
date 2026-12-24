@@ -83,6 +83,7 @@ impl AnswerDo {
                         let connects = json!([{ "role": role, "to": older }]);
                         unless.push(json!({ "do": "connecting", "connects": connects, "asked": asked }));
                     }
+                    keep_what_the_fact_names(&names, &older, &mut connects)?;
                     connects["replaces"] = older.into();
                 }
                 let capture = json!({
@@ -131,6 +132,17 @@ impl AnswerDo {
             }
         }
     }
+}
+
+/// An answer that replaces a fact is a fact of the same things and fields (R908).
+fn keep_what_the_fact_names(names: &Names<'_>, older: &str, connects: &mut Value) -> Result<(), Stop> {
+    let got = names.ask(&json!({ "do": "get", "ids": [older], "instance": names.instance_if_any() }))?;
+    let old = &got["datums"][0]["connects"];
+    if old["subject"].is_array() && old["field"].is_array() {
+        connects["subject"] = old["subject"].clone();
+        connects["field"] = old["field"].clone();
+    }
+    Ok(())
 }
 
 /// Offers to write again the first stale answer shown that `answer keep` would not refuse.

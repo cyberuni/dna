@@ -29,13 +29,19 @@ fn the_inbox_lists_what_waits_the_longest_first() {
     );
     assert!(out.contains(&thread) && out.contains(&ada.me), "R892: {out}");
     assert_eq!(ada.last(), before, "R892");
-    ada.follow_all(&ada.run(&["inbox", "--by", "Ben"]));
 
     let ids = |answer: Value| -> Vec<String> {
         let all = answer["messages"].as_array().unwrap().iter();
         all.map(|one| one["id"].as_str().unwrap().to_owned()).collect()
     };
-    // An answer ends a wait, and so does dealing with it.
+    // The answer of somebody else leaves the message in the inbox. The answer of the one who is waited for takes it
+    // out, and so does dealing with the wait.
+    ada.done(&["thread", "post", &thread, "ask Ben", "--answers", &one, "--by", &ada.me]);
+    assert_eq!(
+        ids(ada.json(&["inbox", "--by", "Ben"])),
+        [one.clone(), two.clone()],
+        "R892"
+    );
     ada.done(&["thread", "post", &thread, "yes", "--answers", &one, "--by", "Ben"]);
     assert_eq!(
         ids(ada.json(&["inbox", "--by", "Ben"])),
@@ -55,6 +61,8 @@ fn the_inbox_lists_what_waits_the_longest_first() {
     let eve = ada.add(&["--name", "Eve"]);
     ada.done(&["thread", "post", &thread, "hello Eve", "--awaits", &eve]);
     assert_eq!(ids(ada.json(&["inbox", "--by", &eve])).len(), 1, "R892");
+    // One of the offered commands answers the message, so this comes after what counts the inbox.
+    ada.follow_all(&ada.run(&["inbox", "--by", &eve]));
     let told = ada.place.run(&["inbox", "--by", &ada.me]);
     assert!(
         told.status == 1 && told.out.contains("cause: no-instance"),

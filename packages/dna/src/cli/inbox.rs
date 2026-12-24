@@ -27,12 +27,12 @@ impl Inbox {
             voices.push(person.clone());
         }
         let asked = json!({ "instance": instance, "voices": voices });
-        // An answer ends a wait for everyone. Dealing with it ends that one wait.
+        // A wait ends when the one who is waited for answers, or it is dealt with. An answer by anyone else leaves it.
         let waits = names.ask(&json!({
             "do": "connecting",
             "connects": [{ "role": "value", "to": person }, { "role": "field", "to": "awaits" }],
             "without": [
-                { "role": "answers", "step": "subject" },
+                { "role": "answers", "step": "subject", "author": "value" },
                 { "role": "subject", "connects": [{ "role": "field", "to": "dealt with" }] },
             ],
             "asked": asked,

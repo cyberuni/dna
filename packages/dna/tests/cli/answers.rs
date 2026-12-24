@@ -88,6 +88,28 @@ fn an_answer_takes_the_place_of_an_older_one() {
 }
 
 #[test]
+fn an_answer_that_is_a_fact_is_replaced_by_a_fact_of_the_same() {
+    let ada = Ada::new();
+    let [ann, bob, source] = ["ann", "bob", "source"].map(|name| ada.add(&[name]));
+    let fact = json!({ "by": ada.me, "datums": [{ "key": "f", "content": "old", "connects":
+        { "subject": [ann, bob], "field": "name", "derived from": source } }] });
+    let older = ada.json(&["datum", "capture", &fact.to_string()])["keys"]["f"].clone();
+    let older = older.as_str().unwrap();
+    let newer = replace(&ada, older, &source);
+    let connects = |id: &str| ada.json(&["datum", "get", id])["datums"][0]["connects"].clone();
+    let (old, new) = (connects(older), connects(&newer));
+    assert_eq!(
+        (&new["subject"], &new["field"]),
+        (&old["subject"], &old["field"]),
+        "R908"
+    );
+    assert_eq!(new["replaces"], json!([older]), "R908");
+    // And again, from the replacement, which is a fact too.
+    let third = replace(&ada, &newer, &source);
+    assert_eq!(connects(&third)["subject"], old["subject"], "R908");
+}
+
+#[test]
 fn of_two_replacements_at_once_one_is_kept() {
     let ada = Ada::new();
     for round in 0..3 {

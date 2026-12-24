@@ -633,6 +633,11 @@ systems before the next release, because a system without a test would hold back
 Alternatives: Apple processors only, which leaves out Macs that still get macOS 15 or 26; promise macOS 11, which nobody could test; or a signature by Apple, which needs a paid account of the owner. What
 would change it: people with an older macOS, or a Mac that refuses the program.
 
+**D134. The merge queue tests on Linux only.** The agent proposed it on 2026-12-24 and asked: "Want me to open and merge a pull request that drops the Mac check from the dna merge queue, and keeps it on pull requests and releases?" The owner: "yes".
+GitHub is often short of Macs, and cancels a check that found none after 15 minutes. Each pull request needed one twice. It still passes on macOS by itself first (D116), and a release is tested on both kinds of Mac before it is offered (D114).
+The cost: a fault on macOS that only two changes together make shows up at the release, and not before the merge.
+Alternatives: keep both, and start the check again until a Mac is free, which held four finished pull requests for hours; or test on macOS only at a release, which finds each fault late. What would change it: such a fault that reached `main`, or Macs that are free again.
+
 **D117. There are two kinds of identity: a word, and a number that a store mints.** Agent, on 2026-12-23. Until then one border, 1,000, told them apart. The owner:
 "That 1000 is a magic number. Is there a way to prevent thay by structure or convention?" The agent proposed structure, in the code and in the file, and the owner said: "no consumer yet. If we want to fix it, this is the right
 time". The rest is the agent's. Only the vocabulary makes words, and either kind can grow without end. DNA refuses the files of forms 1 to 3, because only a DNA from before the first release wrote them, and

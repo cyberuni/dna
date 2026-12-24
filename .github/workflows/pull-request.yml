@@ -20,6 +20,7 @@ jobs:
     with:
       command: verify
       # The oldest macOS that DNA supports, on the Apple processor (D116). A release is tested on Intel too.
-      os: '["ubuntu-latest", "macos-15"]'
+      # The merge queue tests on Linux only, because GitHub is often short of Macs (D134).
+      os: ${{ github.event_name == 'merge_group' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-15"]' }}
       node-version: '["24"]'
       skip-codecov: true

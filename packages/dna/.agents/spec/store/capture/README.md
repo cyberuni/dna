@@ -165,9 +165,9 @@ flowchart TD
   <!-- ail sdd.from: UC4, dna-spec; sdd.decided-by: decisions#D35 -->
 - **R121** (assumed) A correction of a recording, or of a record of an erasure, a drop, or a copy (K35), is kept, and changes nothing that the recording gives and nothing that DNA reports as erased, dropped, or copied (E100).
   <!-- ail sdd.from: UC4, dna-spec; sdd.decided-by: decisions#{D1, D37} -->
-- **R911** (assumed) A capture in which a datum connects a fact (K2) in the role `replaces`, and does not itself connect in the roles `subject` and `field` exactly the datums that the fact connects in them, is refused with a cause of its own, naming that datum, the fact, and what is missing or differs. None of the capture is held (E858).
+- **R911** (assumed) A capture in which a datum connects a fact (K2) that the store held before in the role `replaces`, and does not itself connect in the roles `subject` and `field` exactly the datums that the fact connects in them, is refused with a cause of its own, naming that datum, the fact, and what is missing or differs. None of the capture is held (E858).
   <!-- ail sdd.from: UC4; sdd.decided-by: decisions#D125 -->
-- **R912** (assumed) A store that holds a replacement which R911 would refuse opens and answers every question as it did before, and that replacement stays until it is withdrawn or erased by its identity (E100).
+- **R912** (assumed) A store that holds a replacement which R911 would refuse opens. R911 changes none of its answers and removes nothing from it, and that replacement can be withdrawn, and erased by its identity (E100).
   <!-- ail sdd.from: UC4; sdd.decided-by: decisions#D125 -->
 
 ### UC5

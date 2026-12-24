@@ -258,9 +258,13 @@ Agent's choice, 2026-12-24 (decisions#D125). dna#48: such a replacement hid the 
 
 Renumbered through the command from R140 to R911.
 
+Agent's choice, 2026-12-24. Wording from the spec judge. A fact of the same capture is another refusal. Updated through the command: text.
+
 ## R912
 
 Agent's choice, 2026-12-24 (decisions#D125). A store must still open and answer. Nothing is converted.
+
+Agent's choice, 2026-12-24. Wording from the spec judge. Says only what R911 leaves alone. Updated through the command: text.
 
 ## UC4.2
 

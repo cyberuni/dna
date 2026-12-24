@@ -749,3 +749,5 @@ Updated through the command: added sdd.from store#K36; added sdd.decided-by deci
 Agent's choice, 2026-12-24 (decisions#D124). A wait ends by an answer of the person it names, and no condition could say who captured what it finds.
 
 Renumbered through the command from R301 to R910.
+
+Agent's choice, 2026-12-24. Wording from the spec judge. Says who the author is. Updated through the command: text.

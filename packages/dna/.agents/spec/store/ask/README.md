@@ -430,7 +430,7 @@ flowchart TD
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
 - **R299** (assumed) A question for the members of a set that begins after a datum which has no such place (R298) in any scope it asks about is refused, naming that datum. In a scope where it has none, while it has one in another, no member is left out for it. A question that begins after a datum and also asks for a part from the last is refused, and told apart from it (E238).
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
-- **R910** (assumed) A condition can name, as its author, a role. It then finds only the datums whose author is a datum that the member or the match itself connects in that role, also when the condition has a step, or a datum that counted, uncorrected merges join to such a datum (R256). A member or a match that connects none in that role is not left out by it (E237, E239).
+- **R910** (assumed) A condition can name, as its author, a role. It then finds only the datums whose author is a datum that the member or the match itself connects in that role, also when the condition has a step, or a datum that counted, uncorrected merges join to such a datum (R256). A member or a match that connects none in that role is not left out by it (E237, E239). The author of a recording is the one that it names in the role `by`.
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D124 -->
 
 ## Open questions

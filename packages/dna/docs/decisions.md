@@ -692,7 +692,7 @@ Alternatives: verbs with no group, such as `remember` and `ask`, which fill one 
 What would change it: playbooks in which a person or an agent still picks the wrong command, or names of voices that are often shared.
 
 **D124. An answer ends only the wait of the one who gave it.** Agent, on 2026-12-24, on [dna#49](https://github.com/cyberuni/dna/issues/49): an answer by anyone ended the wait of every person, so a question left an inbox before that person answered.
-It went against D120, which made each wait a fact of its own. The person is the one who captured the answer. A program that passes on an answer for somebody else records that the wait is `dealt with`. People who are merged are one person, and a merge that is withdrawn brings the wait back.
+It went against D120, which made each wait a fact of its own. The person is the one who captured the answer. A program that passes on an answer for somebody else records that the wait is `dealt with`. For who captured it, people who are merged are one person, and a merge that is withdrawn brings the wait back.
 A condition of a question can now name whose capture it looks for, because who captured an answer is on its recording, and no condition could reach it from the message. A known limit: an answer captured before the wait was added ends it, as before.
 Alternatives: name a fixed person in the condition, which needs one question for each person a message waits for; let each program filter, which breaks the parts of a long answer; count the `from` of the recording, which the writer chooses; or keep that any answer ends it, which is the fault.
 What would change it: agents that mostly answer for somebody else, or people who often ask again after they were answered.

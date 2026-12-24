@@ -456,7 +456,7 @@ fn an_agent_uses_the_store_as_itself() {
         { "content": "plan", "connects": { "subject": "#thing", "field": "#field" } }]);
     let missing = json!({ "thing": format!("{}/999999", me.split('/').next().unwrap()) });
     let to_agent = agent.call("dna_state", &missing)["structuredContent"].clone();
-    let typed = place.dna(&["datum", "state", missing["thing"].as_str().unwrap(), "-i", "chat"]);
+    let typed = place.dna(&["datum", "show", missing["thing"].as_str().unwrap(), "-i", "chat"]);
     assert_eq!(to_agent["cause"], cause(typed), "R24: the same through both");
     // The agent cannot pass for someone else.
     let captured = agent.call("dna_capture", &json!({ "datums": datums, "by": "subject" }));
@@ -763,7 +763,8 @@ fn an_agent_that_calls_wrongly_is_told_what_is_wrong() {
             .as_array()
             .unwrap()
             .len(),
-        1
+        // The set-up, and the name of the person it made.
+        2
     );
     agent.process.kill().unwrap();
     agent.process.wait().unwrap();
@@ -983,17 +984,7 @@ fn a_command_reads_the_end_of_a_long_list() {
     }
     let read = |part: &str| {
         place
-            .dna(&[
-                "datum",
-                "members",
-                &set,
-                "--part",
-                part,
-                "--most",
-                "2",
-                "--instance",
-                "chat",
-            ])
+            .dna(&["set", "show", &set, "--part", part, "--most", "2", "--instance", "chat"])
             .unwrap()
     };
     let last = read("last")["sets"][0].clone();
@@ -1129,6 +1120,7 @@ fn a_command_takes_its_instance_from_the_environment() {
     in_chat(&[
         "fact",
         "edit",
+        "--fact",
         &fact,
         "Anna",
         "--by",
@@ -1137,13 +1129,13 @@ fn a_command_takes_its_instance_from_the_environment() {
         "recorded-wrongly",
     ])
     .unwrap();
-    let state = in_chat(&["datum", "state", &ann]).unwrap();
+    let state = in_chat(&["datum", "show", &ann]).unwrap();
     assert_eq!(state["state"][0]["facts"][0]["content"], "Anna");
     let recent = in_chat(&["change", "recent"]).unwrap();
     assert_eq!(recent["names"][&ann], "Anna");
     // Dropping cannot be undone, so it wants the instance named.
     let dropped = place
-        .command(&["fact", "drop", "--by", &me])
+        .command(&["fact", "drop-replaced", "--by", &me])
         .env("DNA_INSTANCE", "chat")
         .output();
     assert!(!dropped.unwrap().status.success());
@@ -1312,10 +1304,10 @@ fn a_change_whose_answer_is_lost_is_not_known_and_is_not_sent_again() {
     let service = StandIn::new(1);
     for typed in [
         &["datum", "add", "x", "--by", "a/1"][..],
-        &["fact", "edit", "a/1", "x", "--by", "a/1"],
+        &["fact", "edit", "--fact", "a/1", "x", "--by", "a/1"],
         &["instance", "set-up", "x", "--by", "me"],
         &["datum", "erase", "a/1", "--by", "a/1"],
-        &["fact", "drop", "--by", "a/1", "--instance", "x"],
+        &["fact", "drop-replaced", "--by", "a/1", "--instance", "x"],
     ] {
         let running = service.command(typed).spawn().unwrap();
         drop(service.take());
@@ -2086,13 +2078,7 @@ fn the_command_line_asks_for_what_is_left_and_posts_only_once() {
 
     let left = |more: &[&str]| {
         let sets = place
-            .dna(
-                &[
-                    &["datum", "members", thread, "--instance", instance.as_str().unwrap()],
-                    more,
-                ]
-                .concat(),
-            )
+            .dna(&[&["set", "show", thread, "--instance", instance.as_str().unwrap()], more].concat())
             .unwrap()["sets"]
             .clone();
         let id = |one: &Value| one["id"].as_str().unwrap().to_owned();
@@ -2148,12 +2134,12 @@ fn a_person_and_an_agent_ask_what_went_stale() {
             "field=name",
         ])
         .unwrap();
-    let typed = place.dna(&["derived", "check", &kept, "--instance", "chat"]).unwrap();
+    let typed = place.dna(&["answer", "check", &kept, "--instance", "chat"]).unwrap();
     assert_eq!(state(&typed), "stale", "{typed}");
     let stale = place
-        .dna(&["derived", "list", "--state", "stale", "--instance", "chat"])
+        .dna(&["answer", "list", "--state", "stale", "--instance", "chat"])
         .unwrap();
-    let reached = place.dna(&["derived", "list", &ann, "--instance", "chat"]).unwrap();
+    let reached = place.dna(&["answer", "list", &ann, "--instance", "chat"]).unwrap();
     assert_eq!(
         (&stale["answers"], &reached["answers"]),
         (&typed["answers"], &typed["answers"])
@@ -2766,9 +2752,9 @@ fn a_word_of_dna_is_refused_as_a_person_on_each_way_in() {
         &["thread", "post", thread, "hi", "--by", &me, "--awaits", "awaits"],
         &["datum", "add", "x", "--by", "awaits"],
         &["datum", "erase", thread, "--by", "awaits"],
-        &["fact", "drop", "--by", "awaits", "-i", "chat"],
+        &["fact", "drop-replaced", "--by", "awaits", "-i", "chat"],
         &["store", "copy", copy, "--by", "awaits"],
-        &["datum", "state", thread, "--voice", "awaits", "-i", "chat"],
+        &["datum", "show", thread, "--voice", "awaits", "-i", "chat"],
     ];
     for typed in typed {
         let refused = place.dna(typed).unwrap_err();

@@ -86,6 +86,13 @@ impl<'a> Steps<'a> {
         self.again(&words);
     }
 
+    /// The command that was typed, with everything of it shown.
+    pub fn again_full(&mut self) {
+        let mut words = without(self.typed.words, "--full");
+        words.push("--full".to_owned());
+        self.again(&words);
+    }
+
     fn send(&mut self, request: &Value) {
         self.offer(&["do", &request.to_string()], None);
     }

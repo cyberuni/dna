@@ -735,7 +735,7 @@ fn a_person_copies_a_store_and_goes_on_from_either() {
         (&json!(me), &why),
         "R709: {last}"
     );
-    let state = ["datum", "state", &me, "--instance", "copying", "--recorded-by", point];
+    let state = ["datum", "show", &me, "--instance", "copying", "--recorded-by", point];
     let both = ["a.dna", "b.dna"].map(|store| place.dna(store, &state).unwrap());
     assert_eq!(both[0], both[1], "R714");
 
@@ -870,7 +870,7 @@ fn a_store_is_used_while_it_is_copied_and_the_copy_outlives_who_asked() {
             .unwrap()
             .len()
     };
-    assert_eq!((count("a.dna"), count("b.dna")), (4, 3), "R700, R710");
+    assert_eq!((count("a.dna"), count("b.dna")), (5, 4), "R700, R710");
 }
 
 #[test]

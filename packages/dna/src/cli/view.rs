@@ -14,6 +14,10 @@ pub struct How<'a> {
     pub request: &'a Value,
     /// Gives the facts in the field `text` of a datum, for a datum that has no content.
     pub said: &'a dyn Fn(&str) -> Vec<Value>,
+    /// How the command named a datum, to name it the same way in the next one.
+    pub typed: &'a dyn Fn(&str) -> String,
+    /// The members are read as a thread.
+    pub thread: bool,
 }
 
 /// What is shown, and what may be typed next.
@@ -142,7 +146,7 @@ fn text(value: &Value) -> String {
     value.as_str().map_or_else(|| value.to_string(), Into::into)
 }
 
-fn cut(value: Value) -> Value {
+pub(super) fn cut(value: Value) -> Value {
     match value.as_str() {
         Some(said) if said.chars().count() > LONGEST => {
             let first: String = said.chars().take(LONGEST).collect();
@@ -154,7 +158,7 @@ fn cut(value: Value) -> Value {
 }
 
 /// Several contents as one: one alone keeps its kind, so the number 12 and the text "12" stay apart.
-fn together(mut all: Vec<Value>) -> Value {
+pub(super) fn together(mut all: Vec<Value>) -> Value {
     all.dedup();
     match all.len() {
         0 => Value::Null,
@@ -180,7 +184,7 @@ fn says(datum: &Value, how: &How<'_>) -> (Value, Vec<String>) {
 }
 
 /// A datum by its name and its identity, because only the identity can be typed back.
-fn who(answer: &Value, id: &Value) -> Value {
+pub(super) fn who(answer: &Value, id: &Value) -> Value {
     match id.as_str() {
         Some(id) => match answer["names"][id].as_str() {
             Some(name) if name != id => format!("{name} ({id})").into(),
@@ -204,7 +208,7 @@ fn connections(datum: &Value) -> String {
 }
 
 /// What says that something is not to be taken as whole, or as it looks. It is shown whenever it is there.
-fn marks(item: &Value) -> Vec<String> {
+pub(super) fn marks(item: &Value) -> Vec<String> {
     let mut all = vec![];
     for (part, mark) in [
         ("disagree", "disagree"),
@@ -231,7 +235,7 @@ fn marks(item: &Value) -> Vec<String> {
 }
 
 /// Drops the columns that no item fills, so that each table has only what it says.
-fn filled(mut items: Vec<Map<String, Value>>, may_go: &[&str]) -> Vec<Value> {
+pub(super) fn filled(mut items: Vec<Map<String, Value>>, may_go: &[&str]) -> Vec<Value> {
     for column in may_go {
         if items.iter().all(|item| item.get(*column).is_none_or(is_nothing)) {
             for item in &mut items {
@@ -323,9 +327,9 @@ fn threads(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
     }
     match first {
         Some(first) => {
-            view.steps.offer(&["datum", "members", &first], instance);
+            view.steps.offer(&["thread", "read", &first], instance);
             view.steps
-                .offer(&["thread", "post", &first, "<text>", "--by", YOU], None);
+                .offer(&["thread", "post", &first, "<text>", "--by", IDENTITY], instance);
         }
         None => view.steps.offer(&["datum", "add", "<text>", "--by", IDENTITY], None),
     }
@@ -344,6 +348,49 @@ fn field_of(member: &Value, field: &str) -> Value {
     together(held)
 }
 
+/// What one member shows beside its identity: who captured it, and what its fields hold.
+pub(super) fn member_row(
+    member: &Value,
+    answer: &Value,
+    fields: &[String],
+    typed: &dyn Fn(&str) -> String,
+) -> Map<String, Value> {
+    let mut item = row([("by", who(answer, &member["recording"]["by"]))]);
+    if !member["content"].is_null() {
+        item.insert("content".into(), cut(member["content"].clone()));
+    }
+    for field in fields {
+        item.insert(typed(field), cut(field_of(member, field)));
+    }
+    let mut all = marks(member);
+    all.extend(each(member, "state").flat_map(marks));
+    all.extend(
+        each(member, "state")
+            .flat_map(|state| each(state, "facts"))
+            .flat_map(marks),
+    );
+    all.sort();
+    all.dedup();
+    item.insert("marks".into(), all.join("; ").into());
+    item
+}
+
+/// Gives every row the column `content` when one has it, because a table has the same columns in every row.
+pub(super) fn alike(mut items: Vec<Map<String, Value>>) -> Vec<Map<String, Value>> {
+    if items.iter().any(|item| item.contains_key("content")) {
+        for item in &mut items {
+            if !item.contains_key("content") {
+                let at = item
+                    .keys()
+                    .position(|name| name == "by")
+                    .map_or(item.len(), |at| at + 1);
+                item.shift_insert(at, "content".into(), Value::Null);
+            }
+        }
+    }
+    items
+}
+
 fn members(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
     let set = text(&how.request["set"]);
     let instance = how.request["asked"]["instance"].as_str();
@@ -358,26 +405,8 @@ fn members(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
             let mut item = match how.full {
                 true => member.as_object().cloned().unwrap_or_default(),
                 false => {
-                    let mut item = row([
-                        ("id", member["id"].clone()),
-                        ("by", who(answer, &member["recording"]["by"])),
-                    ]);
-                    if !member["content"].is_null() {
-                        item.insert("content".into(), cut(member["content"].clone()));
-                    }
-                    for field in &fields {
-                        item.insert(field.clone(), cut(field_of(member, field)));
-                    }
-                    let mut all = marks(member);
-                    all.extend(each(member, "state").flat_map(marks));
-                    all.extend(
-                        each(member, "state")
-                            .flat_map(|state| each(state, "facts"))
-                            .flat_map(marks),
-                    );
-                    all.sort();
-                    all.dedup();
-                    item.insert("marks".into(), all.join("; ").into());
+                    let mut item = row([("id", member["id"].clone())]);
+                    item.extend(member_row(member, answer, &fields, how.typed));
                     item
                 }
             };
@@ -387,18 +416,13 @@ fn members(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
             items.push(item);
         }
     }
-    // A table has the same columns in every row.
     if !how.full {
-        let content = items.iter().any(|item| item.contains_key("content"));
-        for item in &mut items {
-            if content && !item.contains_key("content") {
-                item.insert("content".into(), Value::Null);
-            }
-        }
+        items = alike(items);
     }
     let first = items.first().map(|item| text(&item["id"]));
     let mut may_go: Vec<&str> = vec!["marks", "content"];
-    may_go.extend(fields.iter().map(String::as_str));
+    let labels: Vec<String> = fields.iter().map(|field| (how.typed)(field)).collect();
+    may_go.extend(labels.iter().map(String::as_str));
     view.list("members", filled(items, &may_go), &format!("0 members of {set}"));
     if more {
         view.put("more", true);
@@ -409,7 +433,15 @@ fn members(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
     if let Some(first) = first {
         view.steps.offer(&["datum", "get", &first], instance);
     }
-    view.steps.offer(&["thread", "post", &set, "<text>", "--by", YOU], None);
+    let set = (how.typed)(&set);
+    match how.thread {
+        true => view
+            .steps
+            .offer(&["thread", "post", &set, "<text>", "--by", IDENTITY], instance),
+        false => view
+            .steps
+            .offer(&["set", "add", &set, "--name", "<name>", "--by", IDENTITY], instance),
+    }
 }
 
 fn connecting(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
@@ -463,7 +495,7 @@ fn handle(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
         .collect();
     if let Some(first) = each(answer, "datums").next().and_then(Value::as_str) {
         view.steps
-            .offer(&["datum", "state", first], how.request["asked"]["instance"].as_str());
+            .offer(&["datum", "show", first], how.request["asked"]["instance"].as_str());
     } else {
         view.steps.offer(&["change", "recent"], None);
     }
@@ -538,7 +570,7 @@ fn state(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
         &format!("0 facts about {thing}"),
     );
     view.steps.offer(
-        &["datum", "connections", &thing],
+        &["datum", "connections", &(how.typed)(&thing)],
         how.request["asked"]["instance"].as_str(),
     );
 }
@@ -570,7 +602,8 @@ fn get(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
         }
         // What connects a datum is asked in an instance.
         if instance.is_some() {
-            view.steps.offer(&["datum", "connections", &text(&one["id"])], instance);
+            view.steps
+                .offer(&["datum", "connections", &(how.typed)(&text(&one["id"]))], instance);
         }
         return;
     }
@@ -632,7 +665,7 @@ fn derived(action: &str, answer: &Value, how: &How<'_>, view: &mut View<'_>) {
     }
     if let Some(first) = first {
         if action == "derived" {
-            view.steps.offer(&["derived", "check", &first], instance);
+            view.steps.offer(&["answer", "check", &first], instance);
         }
         view.steps.offer(&["datum", "get", &first], instance);
     }

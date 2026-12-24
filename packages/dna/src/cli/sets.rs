@@ -1,0 +1,457 @@
+//! A set and its members: what it holds, what is put in it, and what is moved between sets. A thread is one.
+
+use super::{
+    names::Names,
+    new_datum::New,
+    run::{Cli, Stop, Told, SHOWN},
+    view::{self, View},
+    Asked, Only, Part,
+};
+use clap::{Args, Subcommand};
+use serde_json::{json, Map, Value};
+use std::{collections::HashSet, num::NonZeroUsize};
+
+#[derive(Subcommand)]
+pub enum SetDo {
+    /// List the members of a set, in order
+    Show(Box<Show>),
+    /// Put a datum at the end of a set, or make one there
+    Add(Add),
+    /// Take a datum out of one set, and put it at the end of another
+    Move(Move),
+}
+
+#[derive(Args)]
+pub struct Show {
+    set: String,
+    /// Show this field of each member
+    #[arg(long = "field")]
+    fields: Vec<String>,
+    /// Leave out each member that has a fact in this field, whatever its value: a field `done` with the value false
+    /// hides it too
+    #[arg(long = "without-field", value_name = "FIELD")]
+    without_fields: Vec<String>,
+    /// List the members of members too, down to this many levels, as an outline
+    #[arg(long, conflicts_with_all = ["after", "from", "most"])]
+    depth: Option<NonZeroUsize>,
+    #[command(flatten)]
+    only: Only,
+    #[command(flatten)]
+    part: Part,
+    #[command(flatten)]
+    pub asked: Asked,
+}
+
+#[derive(Args)]
+pub struct Read {
+    thread: String,
+    /// Begin after this datum, such as the last message you read
+    #[arg(long, value_name = "DATUM")]
+    after: Option<String>,
+    #[command(flatten)]
+    part: Part,
+    #[command(flatten)]
+    pub asked: Asked,
+}
+
+#[derive(Args)]
+pub struct Add {
+    set: String,
+    /// The datum to put there. Without it, --name or --handle makes a new one
+    datum: Option<String>,
+    /// What the new datum is called
+    #[arg(long)]
+    name: Option<String>,
+    /// A text that finds the new datum again
+    #[arg(long = "handle", value_name = "HANDLE")]
+    handles: Vec<String>,
+    /// Who says it
+    #[arg(long, env = "DNA_BY")]
+    by: String,
+    /// The instance in use, by name or identity
+    #[arg(long, short, env = "DNA_INSTANCE")]
+    pub instance: Option<String>,
+}
+
+#[derive(Args)]
+pub struct Move {
+    datum: String,
+    /// The set it leaves
+    #[arg(long, value_name = "SET")]
+    from: String,
+    /// The set it joins, at the end
+    #[arg(long, value_name = "SET")]
+    to: String,
+    /// Who says it
+    #[arg(long, env = "DNA_BY")]
+    by: String,
+    /// The instance in use, by name or identity
+    #[arg(long, short, env = "DNA_INSTANCE")]
+    pub instance: Option<String>,
+}
+
+/// The place after the members that the set has now. `None` when the last one has no number, so that the new one comes
+/// after it in the order of recording.
+fn place_at_end(names: &Names<'_>, set: &str) -> Result<Option<i64>, Stop> {
+    let question = json!({ "do": "members", "set": set, "part": { "from": "last", "most": 1 }, "asked": names.now()? });
+    let answer = names.ask(&question)?;
+    let Some(last) = answer["sets"][0]["members"][0]["membership"].as_str() else {
+        return Ok(Some(1));
+    };
+    let got = names.ask(&json!({ "do": "get", "ids": [last] }))?;
+    let held = &got["datums"][0]["content"];
+    #[allow(clippy::cast_possible_truncation)]
+    let after = held
+        .as_f64()
+        .filter(|at| at.abs() < 9e15)
+        .map(|at| at.floor() as i64 + 1);
+    Ok(after)
+}
+
+fn membership(names: &Names<'_>, set: &str, member: &str) -> Result<Value, Stop> {
+    let mut membership = json!({ "key": "place", "connects": { "member": member, "set": set } });
+    if let Some(place) = place_at_end(names, set)? {
+        membership["content"] = place.into();
+    }
+    Ok(membership)
+}
+
+/// What connects all of these now.
+fn connecting(names: &Names<'_>, connects: &[(&str, &str)]) -> Result<Value, Stop> {
+    let connects: Vec<_> = connects
+        .iter()
+        .map(|(role, to)| json!({ "role": role, "to": to }))
+        .collect();
+    Ok(json!({ "do": "connecting", "connects": connects, "asked": names.now()? }))
+}
+
+fn found(names: &Names<'_>, question: &Value) -> Result<Vec<String>, Stop> {
+    let answer = names.ask(question)?;
+    let datums = answer["answers"][0]["datums"].as_array().into_iter().flatten();
+    let mut ids: Vec<String> = datums.filter_map(|one| one["id"].as_str()).map(Into::into).collect();
+    ids.dedup();
+    Ok(ids)
+}
+
+fn member_already(names: &Names<'_>, datum: &str, set: &str) -> Stop {
+    let message = format!("{datum} is a member of {set} already");
+    let refused = json!({ "cause": "already-there", "message": message });
+    Stop::offered(
+        refused,
+        Told::Show(names.typed(set), names.instance_if_any().map(Into::into)),
+    )
+}
+
+fn not_a_member(datum: &str, set: &str) -> Stop {
+    let message = format!("{datum} is no member of {set}");
+    Stop::refused("not-a-member", message)
+}
+
+impl Add {
+    pub fn understood(&self) -> Result<(), Stop> {
+        let makes = self.name.is_some() || !self.handles.is_empty();
+        if self.datum.is_some() == makes {
+            let why = "set add takes a datum, or --name or --handle to make one, and not both";
+            return Err(Stop::NotUnderstood(why.into()));
+        }
+        Ok(())
+    }
+
+    fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
+        let names = cli.names(self.instance.as_deref());
+        let instance = names.instance()?.to_owned();
+        let by = names.person(&self.by)?;
+        let set = names.datum(&self.set)?;
+        let datum = names.optional(self.datum.as_ref())?;
+        let new = New {
+            text: None,
+            name: self.name.as_deref(),
+            handles: &self.handles,
+            connects: Map::new(),
+        };
+        let (datums, unless) = match &datum {
+            Some(datum) => {
+                let question = connecting(&names, &[("member", datum), ("set", &set)])?;
+                if !found(&names, &question)?.is_empty() {
+                    return Err(member_already(&names, datum, &set));
+                }
+                (vec![membership(&names, &set, datum)?], vec![question])
+            }
+            None => {
+                let mut datums = new.datums();
+                datums.push(membership(&names, &set, "#it")?);
+                (datums, new.guards(&names)?)
+            }
+        };
+        let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
+        let answer = names.ask(&capture).map_err(|stop| {
+            stop.map_refused(|refused| match &datum {
+                Some(datum) if refused["cause"] == "already-there" => member_already(&names, datum, &set),
+                _ => new.taken(refused),
+            })
+        })?;
+        let added = datum.clone().or_else(|| answer["keys"]["it"].as_str().map(Into::into));
+        let mut steps = cli.out.steps();
+        steps.offer(&["set", "show", &names.typed(&set)], Some(&instance));
+        let lead = [
+            ("datum", added.unwrap_or_default().into()),
+            ("membership", answer["keys"]["place"].clone()),
+        ];
+        cli.captured(&answer, &lead, steps);
+        Ok(())
+    }
+}
+
+impl Move {
+    fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
+        let names = cli.names(self.instance.as_deref());
+        let instance = names.instance()?.to_owned();
+        let by = names.person(&self.by)?;
+        let datum = names.datum(&self.datum)?;
+        let (from, to) = (names.datum(&self.from)?, names.datum(&self.to)?);
+        let old = found(&names, &connecting(&names, &[("member", &datum), ("set", &from)])?)?;
+        if old.is_empty() {
+            return Err(not_a_member(&datum, &from));
+        }
+        let there = connecting(&names, &[("member", &datum), ("set", &to)])?;
+        if !found(&names, &there)?.is_empty() {
+            return Err(member_already(&names, &datum, &to));
+        }
+        let mut datums: Vec<Value> = old
+            .iter()
+            .map(|one| json!({ "connects": { "withdraws": one } }))
+            .collect();
+        datums.push(membership(&names, &to, &datum)?);
+        // Nobody joined it to the second set, and nobody took back or changed what made it a member of the first,
+        // since it was looked at.
+        let mut unless = vec![there];
+        for one in &old {
+            unless.push(connecting(&names, &[("withdraws", one)])?);
+            unless.push(connecting(&names, &[("replaces", one)])?);
+        }
+        let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
+        let answer = names.ask(&capture).map_err(|stop| {
+            stop.map_refused(|refused| match refused["question"].as_u64() {
+                Some(0) if refused["cause"] == "already-there" => member_already(&names, &datum, &to),
+                Some(_) if refused["cause"] == "already-there" => not_a_member(&datum, &from),
+                _ => refused.into(),
+            })
+        })?;
+        let mut steps = cli.out.steps();
+        steps.offer(&["set", "show", &names.typed(&to)], Some(&instance));
+        let lead = [
+            ("datum", datum.clone().into()),
+            ("withdrawn", old.into()),
+            ("membership", answer["keys"]["place"].clone()),
+        ];
+        cli.captured(&answer, &lead, steps);
+        Ok(())
+    }
+}
+
+impl Show {
+    fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
+        let names = cli.names(self.asked.instance.as_deref());
+        let set = names.datum(&self.set)?;
+        let fields = names.fields(&self.fields)?;
+        let asked = self.asked.resolved(&names)?;
+        let mut request = json!({
+            "do": "members", "set": set, "fields": fields, "part": self.part.json(), "asked": asked,
+        });
+        self.only.put(&mut request, &names, &cli.conditions)?;
+        for field in &self.without_fields {
+            let condition = json!({ "role": "subject", "connects": [{ "role": "field", "to": names.field(field)? }] });
+            if let Value::Array(all) = &mut request["without"] {
+                all.push(condition);
+            }
+        }
+        match self.depth {
+            Some(depth) => outline(cli, &names, &request, depth.get()),
+            None => cli.answer(request, &names, false),
+        }
+    }
+}
+
+impl Read {
+    pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
+        let names = cli.names(self.asked.instance.as_deref());
+        let thread = names.datum(&self.thread)?;
+        let after = names.optional(self.after.as_ref())?;
+        let request = json!({
+            "do": "members", "set": thread, "part": self.part.json(), "after": after,
+            "asked": self.asked.resolved(&names)?,
+        });
+        cli.answer(request, &names, true)
+    }
+}
+
+/// A member with where it is in an outline.
+struct Row {
+    member: Value,
+    depth: usize,
+    set: String,
+    scope: Value,
+    under: Vec<usize>,
+}
+
+/// The members of a set and theirs, down to some depth. Each set is gone into once, at the least depth where it is
+/// met, and there at its first row.
+fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> Result<(), Stop> {
+    let asked = &request["asked"];
+    let scopes: Vec<Value> = match asked["scopes"].as_array() {
+        Some(scopes) => scopes.clone(),
+        None => vec![Value::Null],
+    };
+    let mut said = Map::new();
+    let mut rows: Vec<Row> = vec![];
+    let mut roots = vec![];
+    let root = request["set"].as_str().unwrap_or_default().to_owned();
+    for scope in &scopes {
+        let mut members_of = |set: &str, level: usize, rows: &mut Vec<Row>| -> Result<Vec<usize>, Stop> {
+            let mut question = request.clone();
+            question["set"] = set.into();
+            if !scope.is_null() || scopes.len() > 1 {
+                question["asked"]["scopes"] = json!([scope]);
+            }
+            if question["fields"].as_array().is_none_or(Vec::is_empty) {
+                question["fields"] = json!(["name", "text"]);
+            }
+            let answer = names.ask(&question)?;
+            if let Some(found) = answer["names"].as_object() {
+                said.extend(found.clone());
+            }
+            let members = answer["sets"][0]["members"].as_array().into_iter().flatten();
+            Ok(members
+                .map(|member| {
+                    rows.push(Row {
+                        member: member.clone(),
+                        depth: level,
+                        set: set.into(),
+                        scope: scope.clone(),
+                        under: vec![],
+                    });
+                    rows.len() - 1
+                })
+                .collect())
+        };
+        let top = members_of(&root, 1, &mut rows)?;
+        roots.extend(top.iter().copied());
+        // Level by level, so that a set is gone into at the least depth where it is met. Within a level the rows are
+        // in the order of the outline.
+        let mut gone_into = HashSet::from([root.clone()]);
+        let mut level = top;
+        for at in 2..=depth {
+            let mut next = vec![];
+            for row in level {
+                let id = rows[row].member["id"].as_str().unwrap_or_default().to_owned();
+                if gone_into.insert(id.clone()) {
+                    let under = members_of(&id, at, &mut rows)?;
+                    next.extend(under.iter().copied());
+                    rows[row].under = under;
+                }
+            }
+            level = next;
+        }
+    }
+    let mut order = vec![];
+    let mut open: Vec<usize> = roots.into_iter().rev().collect();
+    while let Some(at) = open.pop() {
+        order.push(at);
+        open.extend(rows[at].under.iter().rev().copied());
+    }
+    let place = |row: &Row, mut item: Map<String, Value>| {
+        item.insert("depth".into(), row.depth.into());
+        item.insert("set".into(), row.set.clone().into());
+        if !row.scope.is_null() {
+            item.insert("scope".into(), row.scope.clone());
+        }
+        Value::Object(item)
+    };
+    if cli.out.is_json() {
+        let members: Vec<_> = order
+            .iter()
+            .map(|at| place(&rows[*at], rows[*at].member.as_object().cloned().unwrap_or_default()))
+            .collect();
+        cli.out.json(&json!({ "members": members, "names": said }));
+        return Ok(());
+    }
+    let answer = json!({ "names": said });
+    let mut fields: Vec<String> = request["fields"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|one| one.as_str().map(Into::into))
+        .collect();
+    if fields.is_empty() {
+        fields = vec!["name".into(), "text".into()];
+    }
+    let shown = if cli.out.full {
+        order.len()
+    } else {
+        order.len().min(SHOWN)
+    };
+    let items: Vec<Map<String, Value>> = order[..shown]
+        .iter()
+        .map(|at| {
+            let row = &rows[*at];
+            if cli.out.full {
+                let item = place(row, row.member.as_object().cloned().unwrap_or_default());
+                return item.as_object().cloned().unwrap_or_default();
+            }
+            let mut item = Map::new();
+            item.insert("id".into(), row.member["id"].clone());
+            item.insert("depth".into(), row.depth.into());
+            item.insert("set".into(), row.set.clone().into());
+            item.extend(view::member_row(&row.member, &answer, &fields, &|field| {
+                names.typed(field)
+            }));
+            if !row.scope.is_null() {
+                item.insert("scope".into(), row.scope.clone());
+            }
+            item
+        })
+        .collect();
+    let labels: Vec<String> = fields.iter().map(|field| names.typed(field)).collect();
+    let mut may_go: Vec<&str> = vec!["marks", "content"];
+    may_go.extend(labels.iter().map(String::as_str));
+    let mut view = View::new(cli.out.steps());
+    view.list(
+        "members",
+        view::filled(view::alike(items), &may_go),
+        &format!("0 members of {root}"),
+    );
+    if order.len() > shown {
+        view.put("more", true);
+        view.steps.again_full();
+    }
+    let instance = asked["instance"].as_str();
+    if let Some(first) = order.first().and_then(|at| rows[*at].member["id"].as_str()) {
+        view.steps.offer(&["datum", "get", first], instance);
+    }
+    cli.out.view(view);
+    Ok(())
+}
+
+impl SetDo {
+    pub fn understood(&self) -> Result<(), Stop> {
+        match self {
+            SetDo::Add(add) => add.understood(),
+            _ => Ok(()),
+        }
+    }
+
+    pub fn conditions(&self) -> Option<&Only> {
+        match self {
+            SetDo::Show(show) => Some(&show.only),
+            _ => None,
+        }
+    }
+
+    pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
+        match self {
+            SetDo::Show(show) => show.run(cli),
+            SetDo::Add(add) => add.run(cli),
+            SetDo::Move(mv) => mv.run(cli),
+        }
+    }
+}

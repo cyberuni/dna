@@ -598,6 +598,10 @@ Revised on 2026-12-24 after the cold judge's first round. Updated through the co
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Nothing is released, so no old name is kept.
 
+Agent's choice, 2026-12-24 (decisions#D123). Commands gained and renamed: `datum show` for `datum state`, `answer` for `derived`, `fact drop-replaced` for `fact drop`; new `fact add`, `fact history`, `answer keep`, `thread read`, `inbox`, `instance add-voice`. Nothing is released, so no old name is kept. Updated through the command: text; added sdd.decided-by decisions#D123.
+
+Agent's choice, 2026-12-24 (decisions#D123). The set commands and `fact withdraw`, from trying a todo list, linked notes and a mind map. Updated through the command: text.
+
 ## R575
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). cyberuni/dna#32 proposes the defaults in a table.
@@ -611,6 +615,10 @@ Revised on 2026-12-24 after the cold judge's first round. Updated through the co
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). A script keeps what it reads today.
 
 Revised on 2026-12-24 after the cold judge's second round. Updated through the command: text.
+
+Agent's choice, 2026-12-24 (decisions#D123). A command that looks names up, or that asks DNA more than once, has to say what its JSON is. Updated through the command: text; added sdd.decided-by decisions#D123.
+
+Agent's choice, 2026-12-24 (decisions#D123). The set commands and `fact withdraw`, from trying a todo list, linked notes and a mind map. Updated through the command: text.
 
 ## R577
 
@@ -628,6 +636,8 @@ Revised on 2026-12-24, found while building: DNA refuses to read a field with no
 
 Revised on 2026-12-24 for the judge's finding F11: the rule for no instance holds wherever what a datum says is shown, not for `datum get` alone. The agent's choice. Updated through the command: text.
 
+Agent's choice, 2026-12-24 (decisions#D123). The commands it names were renamed, so its words follow them. A member is also what `thread read` shows. Updated through the command: text; added sdd.decided-by decisions#D123.
+
 ## R579
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -644,6 +654,10 @@ Revised on 2026-12-24 after the cold judge's first round. Updated through the co
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Q3 of cyberuni/dna#32.
 
+Agent's choice, 2026-12-24 (decisions#D123). `derived list` is now `answer list`; `thread read`, `fact history`, and `inbox` are new lists. Updated through the command: text; added sdd.decided-by decisions#D123.
+
+Agent's choice, 2026-12-24 (decisions#D123). The set commands and `fact withdraw`, from trying a todo list, linked notes and a mind map. Updated through the command: text.
+
 ## R582
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Q3 of cyberuni/dna#32.
@@ -654,17 +668,25 @@ Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
 
 Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
 
+Agent's choice, 2026-12-24 (decisions#D123). A next step reads as what was typed. Updated through the command: text; added sdd.decided-by decisions#D123.
+
 ## R584
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
 
 Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
 
+Agent's choice, 2026-12-24 (decisions#D123). `derived` is now `answer`. Updated through the command: text; added sdd.decided-by decisions#D123.
+
+Agent's choice, 2026-12-24 (decisions#D123). The set commands and `fact withdraw`, from trying a todo list, linked notes and a mind map. Updated through the command: text.
+
 ## R585
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
 
 Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
+
+Agent's choice, 2026-12-24 (decisions#D123). `derived` is now `answer`. Updated through the command: text; added sdd.decided-by decisions#D123.
 
 ## R586
 
@@ -687,3 +709,169 @@ Revised on 2026-12-24 after the cold judge's second round. Updated through the c
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
 
 The key 32 was changed through the command to cli-issue (.agents/spec/store/reach/README.md): sdd.from 32 became cli-issue.
+
+## R880
+
+Agent's choice, 2026-12-24 (decisions#D123). Commands took identities only, so common jobs needed one command to find a number and another to use it.
+
+Renumbered through the command from R589 to R880.
+
+## R881
+
+Agent's choice, 2026-12-24 (decisions#D123). A wrong or a shared handle must not change, or erase, some other datum.
+
+Updated through the command: text.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
+
+## R882
+
+Agent's choice, 2026-12-24 (decisions#D123). Before, `thread post --by Ada` made a second Ada without a word.
+
+## R883
+
+Agent's choice, 2026-12-24 (decisions#D123). A handle and a voice are read in an instance, so each command that reads one must be able to name it.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
+
+## R884
+
+Agent's choice, 2026-12-24 (decisions#D123). An agent sets who it is once, as it already does for `mcp`.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
+
+## R885
+
+Agent's choice, 2026-12-24 (decisions#D123). Naming a new thing needed hand-written JSON.
+
+## R886
+
+Agent's choice, 2026-12-24 (decisions#D123). A handle that leads to two things is refused everywhere it is used.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. A handle of an author who is no voice does not count, as the model says. Updated through the command: text.
+
+## R887
+
+Agent's choice, 2026-12-24 (decisions#D123). Saying something about a thing needed hand-written JSON.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
+
+## R888
+
+Agent's choice, 2026-12-24 (decisions#D123). A person names a field by a word and does not set it up first.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
+
+## R889
+
+Agent's choice, 2026-12-24 (decisions#D123). A change typed as an addition would become a disagreement.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
+
+## R890
+
+Agent's choice, 2026-12-24 (decisions#D123). An edit needed the identity of the fact.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
+
+## R891
+
+Agent's choice, 2026-12-24 (decisions#D123). What a thing was before could only be worked out by hand.
+
+Agent's choice, 2026-12-24 (decisions#D123). A withdrawal is listed, with who made it. The order is one that every set of facts has (spec judge's finding). Updated through the command: text.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
+
+## R892
+
+Agent's choice, 2026-12-24 (decisions#D123). Only the dashboard showed what waits for a person. The rule is that of its inbox (browse#{R669, R674, R675}).
+
+## R893
+
+Agent's choice, 2026-12-24 (decisions#D123). Keeping what was worked out needed the role typed by hand.
+
+## R894
+
+Agent's choice, 2026-12-24 (decisions#D123). Reading a thread was a command about sets.
+
+Agent's choice, 2026-12-24 (decisions#D123). The set commands and `fact withdraw`, from trying a todo list, linked notes and a mind map. Updated through the command: text.
+
+## R895
+
+Agent's choice, 2026-12-24 (decisions#D123). Admitting a second person to an instance needed hand-written JSON.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
+
+## R896
+
+Agent's choice, 2026-12-24 (decisions#D123). An addition by someone who does not count has no effect (store#R18), and a second person with the name of a voice could not be told from the first.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
+
+## R897
+
+Agent's choice, 2026-12-24 (decisions#D123). Set-up is where the first people of an instance are made.
+
+## R898
+
+Agent's choice, 2026-12-24 (decisions#D123). AXI asks for examples, which show the shape of a command faster than its options.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Its use case is UC40. Updated through the command: added sdd.from UC40; removed sdd.from UC19.
+
+## UC19.6
+
+Agent's choice, 2026-12-24 (decisions#D123). From the decision graph.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
+
+## UC19.7
+
+Agent's choice, 2026-12-24 (decisions#D123). From the decision graph.
+
+## R899
+
+Agent's choice, 2026-12-24 (decisions#D123). `set` is the model's word, and a list is read with a command about sets. It replaces `datum members`.
+
+## R900
+
+Agent's choice, 2026-12-24 (decisions#D123). What is left on a list is asked for often, and the condition had to be written as JSON.
+
+## R901
+
+Agent's choice, 2026-12-24 (decisions#D123). A mind map and a todo list with parts are read as an outline.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's third round. Updated through the command: text.
+
+Agent's choice, 2026-12-24 (decisions#D123). A fresh spec judge showed that a member within the depth could be lost without a word, so each set is now gone into at its least depth. Text changed, in the words of that judge for its last sentence.
+
+## R902
+
+Agent's choice, 2026-12-24 (decisions#D123). Putting something on a list needed hand-written JSON.
+
+## R903
+
+Agent's choice, 2026-12-24 (decisions#D123). A datum is listed once.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
+
+## R904
+
+Agent's choice, 2026-12-24 (decisions#D123). A card moves between lists, and must not be left in both or in neither.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
+
+## R905
+
+Agent's choice, 2026-12-24 (decisions#D123). A move of what was moved meanwhile would leave the datum in two lists.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
+
+## R906
+
+Agent's choice, 2026-12-24 (decisions#D123). Taking something back with nothing in its place needed hand-written JSON.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.

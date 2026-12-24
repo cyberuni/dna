@@ -671,11 +671,23 @@ rule is in `AGENTS.md`, or what repobuddy#1090 settles.
 for TOON and text, and to standard error for `--format json`. All that follows is the agent's, on 2026-12-24. The rules are in the [reach spec](../.agents/spec/store/reach/README.md) (R523, R573 to R588).
 Why: most callers are agents, and a change of names or output after the first release would break their scripts.
 Commands are a group and then what to do (the issue's Q2), so that each part of the help shows one group. There are no aliases, because nothing is released.
-On 2026-12-24 the owner said of `dna set-up cynapse`: "The syntax is a bit weird. `dna set-up cynapse` is `cynapse` here the store name?" It is an instance, so the command now says `instance` before the name. The agent kept `set-up` over `instance add`, a form another agent suggested, because it is the term of the model and of the request, and `datum add` already means capture one datum.
+On 2026-12-24 the owner said of `dna set-up cynapse`: "The syntax is a bit weird. `dna set-up cynapse` is `cynapse` here the store name?" It is an instance, so the command now says `instance` before the name. The agent kept `set-up` over `instance add`, a form another agent suggested, because it is the term of the model and of the request (D123).
 Lists and long texts are cut (the issue's Q3) because an agent pays for every word it reads. A cut is always said, and JSON is never cut. A count is of what is shown, because DNA does not know totals.
 A refusal names its `cause`, not AXI's `code`, because one term stands for one concept. Commands that programs run keep their forms, because older installed versions run them too.
 Alternatives: keep JSON as the default with a flag for TOON, which every agent would have to know and pay for until it did; keep the flat list of commands, which shows all of them at once; keep the old names as aliases, which makes them part of the first release;
 or cut JSON too, which breaks a script that reads the whole answer. What would change it: agents that read TOON worse than JSON, a command that fits no group, or totals that DNA can give at no cost.
+
+**D123. The `dna` commands say what a person does, and take what a person knows.** Agent, on 2026-12-24. The owner asked for the revision and was then away: "you should continue to create a few more playbook to fully check the cli ergonomics. and
+adjust it to something meaningful. Focus on Screaming Architecture and AXI. make sure the CLI commands reads well and if needed compare to other cli and rate it. I'll be afk". Every choice here is the agent's. The rules are in the
+[reach spec](../.agents/spec/store/reach/README.md) (R574 to R585 and R880 to R906).
+Why: commands named what is inside DNA, such as `state` and `derived`, which are not a verb and a noun, and common jobs needed JSON written by hand. A command now takes a handle or the name of a person, because a number is nothing a person knows.
+A name that is no voice makes no new person, because a second Ada was made without a word. Only setting up an instance and adding a voice make one.
+`datum` stays, because everything is a datum. A group names what a person works with, and a command says what happens to it in a plain verb.
+The owner also named uses to try on 2026-12-24: a todo app, a second brain and a mind-map. The commands for a list, `set show`, `add` and `move`, and `fact withdraw` are the agent's choice from trying those. `set` is the model's own word, and `datum members` went away, so that one command reads a list.
+`fact add` refuses a second value in a field that holds one value, so that a change does not become a disagreement by accident.
+The JSON requests, MCP and the commands that programs run stay as they are, because programs depend on them. There are no aliases, because nothing is released.
+Alternatives: verbs with no group, such as `remember` and `ask`, which fill one help page; a `thing` or `thread start` command, which would suggest a second kind of thing; or new requests in DNA for each job, which changes what programs speak for a need of people at a terminal.
+What would change it: playbooks in which a person or an agent still picks the wrong command, or names of voices that are often shared.
 
 ## Known tensions
 

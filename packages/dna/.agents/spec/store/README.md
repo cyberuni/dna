@@ -314,7 +314,7 @@ The goals:
 | [follow](follow/README.md) | An application sees every change to the store once, in order. | UC12, UC16 |
 | [derive](derive/README.md) | An actor learns which of the answers it kept a change has reached. | UC34, UC35 |
 | [forget](forget/README.md) | What must go leaves DNA without a silent gap. | UC13, UC14 |
-| [reach](reach/README.md) | The programs and people of one user, and only they, reach a store that nobody has to look after. | UC17 to UC22, UC36 |
+| [reach](reach/README.md) | The programs and people of one user, and only they, reach a store that nobody has to look after. | UC17 to UC22, UC36, UC40 |
 | [browse](browse/README.md) | People work with what a store holds without writing requests. | UC23 to UC28, UC33 |
 | [copy](copy/README.md) | What a store holds outlives its files, in a copy that is itself a store. | UC29, UC30, UC32 |
 | [install](install/README.md) | A person has a DNA that works and is current, without the tools for building it. | UC37 to UC39 |

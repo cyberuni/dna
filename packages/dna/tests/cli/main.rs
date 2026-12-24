@@ -7,6 +7,7 @@ mod answers;
 mod facts;
 mod inbox;
 mod names;
+mod reviewed;
 mod sets;
 
 const DNA: &str = env!("CARGO_BIN_EXE_dna");

@@ -97,6 +97,10 @@ Where a command takes a person (`--by`, `--awaits`, `--voice`), you can also giv
 
 A name or a handle that leads to nothing, or to several datums, is refused. Nothing is written then, and no person is made. Only `instance set-up` and `instance add-voice` make a person from a name.
 
+## Numbers and texts
+
+`datum add`, `fact add`, and `fact edit` keep what you type as a number, `true`, or `false` when DNA would write it back exactly as typed, such as `12`, `-1.5`, or `true`. Anything else is a text, so `1.10` and a long account number lose no digit. To keep a number as text, give it in double quotes inside single quotes: `'"12"'`.
+
 `datum capture` and `do` take identities only, as written in their JSON.
 
 ## Output

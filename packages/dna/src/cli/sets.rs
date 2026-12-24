@@ -202,6 +202,42 @@ impl Add {
     }
 }
 
+/// A membership can hold several datums, and be in several sets. Withdrawing it takes all of them out, so what else it
+/// held is put back where it was, in the same capture.
+fn others_kept(names: &Names<'_>, old: &[String], datum: &str, from: &str) -> Result<Vec<Value>, Stop> {
+    let mut kept = vec![];
+    for one in old {
+        let got = names.ask(&json!({ "do": "get", "ids": [one] }))?;
+        let held = &got["datums"][0];
+        let all_of = |role: &str| held["connects"][role].as_array().cloned().unwrap_or_default();
+        let (members, sets) = (all_of("member"), all_of("set"));
+        // One member, or one set, is the one that is moved, whatever identity it is named by.
+        let without = |all: &[Value], gone: &str| match all.len() {
+            1 => vec![],
+            _ => all.iter().filter(|one| *one != gone).cloned().collect::<Vec<_>>(),
+        };
+        let others = [
+            (without(&members, datum), vec![Value::from(from)]),
+            (members.clone(), without(&sets, from)),
+        ];
+        for (members, sets) in others {
+            if members.is_empty() || sets.is_empty() {
+                continue;
+            }
+            let mut connects = held["connects"].as_object().cloned().unwrap_or_default();
+            connects.retain(|role, _| !matches!(role.as_str(), "replaces" | "follows"));
+            connects.insert("member".into(), members.into());
+            connects.insert("set".into(), sets.into());
+            let mut again = json!({ "connects": connects });
+            if !held["content"].is_null() {
+                again["content"] = held["content"].clone();
+            }
+            kept.push(again);
+        }
+    }
+    Ok(kept)
+}
+
 impl Move {
     fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = cli.names(self.instance.as_deref());
@@ -221,6 +257,7 @@ impl Move {
             .iter()
             .map(|one| json!({ "connects": { "withdraws": one } }))
             .collect();
+        datums.extend(others_kept(&names, &old, &datum, &from)?);
         datums.push(membership(&names, &to, &datum)?);
         // Nobody joined it to the second set, and nobody took back or changed what made it a member of the first,
         // since it was looked at.
@@ -411,7 +448,7 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
             item
         })
         .collect();
-    let labels: Vec<String> = fields.iter().map(|field| names.typed(field)).collect();
+    let labels: Vec<String> = fields.iter().map(|field| view::column(names.typed(field))).collect();
     let mut may_go: Vec<&str> = vec!["marks", "content"];
     may_go.extend(labels.iter().map(String::as_str));
     let mut view = View::new(cli.out.steps());

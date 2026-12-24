@@ -290,6 +290,8 @@ See UC19.2.
 
 R100 asks for exact content through every entry point, and a terminal gives only text.
 
+Agent's choice, 2026-12-24 (decisions#D123). From an independent review of the built command line: a text such as 1.10 or a long account number was changed into another number. Updated through the command: text.
+
 ## R526
 
 Both eras are in use, and many agents still open with a handshake. The versions are named because a program of another version cannot connect. D51 is the evidence.
@@ -638,6 +640,8 @@ Revised on 2026-12-24 for the judge's finding F11: the rule for no instance hold
 
 Agent's choice, 2026-12-24 (decisions#D123). The commands it names were renamed, so its words follow them. A member is also what `thread read` shows. Updated through the command: text; added sdd.decided-by decisions#D123.
 
+Agent's choice, 2026-12-24 (decisions#D123). From an independent review of the built command line: a field called id or by took the place of the identity or the author. Updated through the command: text.
+
 ## R579
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -729,6 +733,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Upda
 Agent's choice, 2026-12-24 (decisions#D123). Before, `thread post --by Ada` made a second Ada without a word.
 
 Agent's choice, 2026-12-24 (decisions#D123). `mcp` now reads a name or a handle, by a rule of its own. Updated through the command: text.
+
+Agent's choice, 2026-12-24 (decisions#D123). From an independent review of the built command line: a voice that was set up through `do`, or by a set-up that stopped half way, has no name fact and could not be named. Updated through the command: text.
 
 ## R883
 
@@ -868,6 +874,8 @@ Agent's choice, 2026-12-24 (decisions#D123). A card moves between lists, and mus
 
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
 
+Agent's choice, 2026-12-24 (decisions#D123). From an independent review of the built command line: moving one of two datums that one membership listed dropped the other too. Updated through the command: text.
+
 ## R905
 
 Agent's choice, 2026-12-24 (decisions#D123). A move of what was moved meanwhile would leave the datum in two lists.
@@ -879,6 +887,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round.
 Agent's choice, 2026-12-24 (decisions#D123). Taking something back with nothing in its place needed hand-written JSON.
 
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
+
+Agent's choice, 2026-12-24 (decisions#D123). From an independent review of the built command line: withdrawing a fact about two things took it from the one that the command did not name. Updated through the command: text.
 
 ## R907
 

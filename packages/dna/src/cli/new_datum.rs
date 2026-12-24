@@ -77,7 +77,8 @@ impl New<'_> {
 
 #[derive(clap::Args)]
 pub struct Add {
-    /// The content of the datum
+    /// The content of the datum. A number, `true`, or `false` is kept as one when written as DNA writes it back.
+    /// Anything else, such as `1.10`, is a text. `'"12"'` keeps a number as text
     #[arg(allow_negative_numbers = true)]
     text: Option<String>,
     /// What the datum is called, as a fact in the field `name`

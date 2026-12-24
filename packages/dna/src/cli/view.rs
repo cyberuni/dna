@@ -348,6 +348,17 @@ fn field_of(member: &Value, field: &str) -> Value {
     together(held)
 }
 
+/// The columns that a row has of itself.
+const COLUMNS: [&str; 7] = ["id", "by", "content", "depth", "set", "scope", "marks"];
+
+/// The column of a field, which is not one that the row has of itself.
+pub(super) fn column(field: String) -> String {
+    match COLUMNS.contains(&field.as_str()) {
+        true => format!("field:{field}"),
+        false => field,
+    }
+}
+
 /// What one member shows beside its identity: who captured it, and what its fields hold.
 pub(super) fn member_row(
     member: &Value,
@@ -360,7 +371,7 @@ pub(super) fn member_row(
         item.insert("content".into(), cut(member["content"].clone()));
     }
     for field in fields {
-        item.insert(typed(field), cut(field_of(member, field)));
+        item.insert(column(typed(field)), cut(field_of(member, field)));
     }
     let mut all = marks(member);
     all.extend(each(member, "state").flat_map(marks));
@@ -419,9 +430,13 @@ fn members(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
     if !how.full {
         items = alike(items);
     }
-    let first = items.first().map(|item| text(&item["id"]));
+    // From the member, because a field can be called like a column.
+    let first = each(answer, "sets")
+        .flat_map(|scope| each(scope, "members"))
+        .next()
+        .map(|member| text(&member["id"]));
     let mut may_go: Vec<&str> = vec!["marks", "content"];
-    let labels: Vec<String> = fields.iter().map(|field| (how.typed)(field)).collect();
+    let labels: Vec<String> = fields.iter().map(|field| column((how.typed)(field))).collect();
     may_go.extend(labels.iter().map(String::as_str));
     view.list("members", filled(items, &may_go), &format!("0 members of {set}"));
     if more {

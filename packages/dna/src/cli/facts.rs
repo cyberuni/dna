@@ -1,7 +1,7 @@
 //! Facts: what a thing holds in a field, how that changed, and how to change it.
 
 use super::{
-    names::{is_identity, Names},
+    names::{is_identity, listed, Names},
     run::{content, Cli, Stop, Told, SHOWN},
     view::{self, View},
 };
@@ -27,6 +27,8 @@ pub enum FactDo {
 pub struct Add {
     thing: String,
     field: String,
+    /// A number, `true`, or `false` is kept as one when written as DNA writes it back.
+    /// Anything else, such as `1.10`, is a text. `'"12"'` keeps a number as text
     #[arg(allow_negative_numbers = true)]
     value: String,
     /// Since when: a date, or a point on a timeline
@@ -48,7 +50,8 @@ pub struct Add {
     override_usage = "dna fact edit <THING> <FIELD> <VALUE> --by <BY>\n       dna fact edit --fact <FACT> <VALUE> --by <BY>"
 )]
 pub struct Edit {
-    /// The thing, the field, and the value, or with --fact the value alone
+    /// The thing, the field, and the value, or with --fact the value alone. A number, `true`, or `false` is kept as one when written as DNA writes it back.
+    /// Anything else, such as `1.10`, is a text. `'"12"'` keeps a number as text
     #[arg(required = true, num_args = 1..=3, value_name = "WORD", allow_negative_numbers = true)]
     words: Vec<String>,
     /// The fact to edit
@@ -358,6 +361,25 @@ impl Edit {
     }
 }
 
+/// The other things and fields that a fact is about, beside this thing and one field.
+fn also_about(names: &Names<'_>, fact: &str, thing: &str) -> Result<Vec<String>, Stop> {
+    let got = names.ask(&json!({ "do": "get", "ids": [fact] }))?;
+    let all_of = |role: &str| {
+        let all = got["datums"][0]["connects"][role].as_array().into_iter().flatten();
+        all.filter_map(Value::as_str).map(String::from).collect::<Vec<_>>()
+    };
+    let (mut things, mut fields) = (all_of("subject"), all_of("field"));
+    match things.len() {
+        1 => things.clear(),
+        _ => things.retain(|one| one != thing),
+    }
+    if fields.len() == 1 {
+        fields.clear();
+    }
+    things.append(&mut fields);
+    Ok(things)
+}
+
 impl Withdraw {
     fn understood(&self) -> Result<(), Stop> {
         let wanted = if self.fact.is_some() { 0 } else { 2 };
@@ -395,8 +417,21 @@ impl Withdraw {
                         return Err(Stop::offered(refused, next));
                     }
                     [one] => {
+                        let fact = one["fact"].as_str().unwrap_or_default().to_owned();
+                        // Withdrawing it would take it from them too, which the command did not name.
+                        let others = also_about(&names, &fact, &held)?;
+                        if !others.is_empty() {
+                            let message = format!(
+                                "the fact in {field:?} about {thing:?} is about {} too, and would be withdrawn for all. \
+                                 To do that, name it with --fact",
+                                listed(&others)
+                            );
+                            let refused = json!({ "cause": "shared-fact", "message": message });
+                            let next = Told::WithdrawFact(vec![fact], self.by.clone(), instance);
+                            return Err(Stop::offered(refused, next));
+                        }
                         steps.offer(&["fact", "history", thing, field], Some(&instance));
-                        one["fact"].as_str().unwrap_or_default().to_owned()
+                        fact
                     }
                     _ => {
                         let found = facts

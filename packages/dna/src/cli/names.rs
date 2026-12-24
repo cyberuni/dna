@@ -172,7 +172,8 @@ impl<'a> Names<'a> {
         Ok(voices.filter_map(Value::as_str).map(Into::into).collect())
     }
 
-    /// The voices of the instance in use whose field `name` holds exactly this text.
+    /// The voices of the instance in use that have this name: what the field `name` holds, or, for a voice with no
+    /// such fact, its content.
     pub fn voices_named(&self, name: &str) -> Result<Vec<String>, Stop> {
         let mut named = vec![];
         for voice in self.voices()? {
@@ -180,7 +181,11 @@ impl<'a> Names<'a> {
             let answer = self.ask(&question)?;
             let states = answer["state"].as_array().into_iter().flatten();
             let mut facts = states.flat_map(|state| state["facts"].as_array().into_iter().flatten());
-            if facts.any(|fact| fact["content"] == name) {
+            let is_named = match facts.next() {
+                Some(first) => first["content"] == name || facts.any(|fact| fact["content"] == name),
+                None => self.ask(&json!({ "do": "get", "ids": [voice] }))?["datums"][0]["content"] == name,
+            };
+            if is_named {
                 named.push(voice);
             }
         }

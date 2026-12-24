@@ -410,10 +410,12 @@ fn from_input(json: &str) -> Result<Value, Stop> {
     serde_json::from_str(&text).map_err(|error| Stop::NotUnderstood(error.to_string()))
 }
 
-/// A number or a truth when it reads as one. Quote it twice, as in `'"12"'`, to keep it as text.
+/// A number or a truth when it is written back exactly as typed, so that no character of a text is lost. Quote it
+/// twice, as in `'"12"'`, to keep it as text.
 pub fn content(text: &str) -> Value {
-    match serde_json::from_str(text) {
-        Ok(value @ (Value::Number(_) | Value::Bool(_) | Value::String(_))) => value,
+    match serde_json::from_str::<Value>(text) {
+        Ok(value @ Value::String(_)) => value,
+        Ok(value @ (Value::Number(_) | Value::Bool(_))) if value.to_string().as_str() == text => value,
         _ => text.into(),
     }
 }

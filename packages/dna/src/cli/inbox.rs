@@ -6,6 +6,7 @@ use super::{
 };
 use clap::Args;
 use serde_json::{json, Map, Value};
+use std::collections::HashMap;
 
 #[derive(Args)]
 pub struct Inbox {
@@ -50,6 +51,8 @@ impl Inbox {
             false => messages.len().min(SHOWN),
         };
         let mut rows = vec![];
+        // Whether a set is a thread is looked at once, however many messages of it wait.
+        let mut is_thread = HashMap::new();
         for message in &messages[..shown] {
             let got = names.ask(&json!({ "do": "get", "ids": [message], "instance": instance }))?;
             let datum = &got["datums"][0];
@@ -73,7 +76,7 @@ impl Inbox {
             marks.dedup();
             rows.push(json!({
                 "id": message,
-                "threads": threads(cli, message, &asked)?,
+                "threads": threads(cli, message, &asked, &mut is_thread)?,
                 "by": datum["recording"]["by"],
                 "text": text,
                 "at": datum["recording"]["at"],
@@ -145,7 +148,12 @@ impl Inbox {
 }
 
 /// The threads that a message is in: the sets of its memberships that hold a message with a text.
-fn threads(cli: &Cli<'_>, message: &str, asked: &Value) -> Result<Vec<String>, Stop> {
+fn threads(
+    cli: &Cli<'_>,
+    message: &str,
+    asked: &Value,
+    is_thread: &mut HashMap<String, bool>,
+) -> Result<Vec<String>, Stop> {
     let names = cli.names(None);
     let places = names.ask(&json!({
         "do": "connecting", "connects": [{ "role": "member", "to": message }], "asked": asked,
@@ -158,12 +166,21 @@ fn threads(cli: &Cli<'_>, message: &str, asked: &Value) -> Result<Vec<String>, S
         if sets.iter().any(|known| known == set) {
             continue;
         }
-        let members = names.ask(&json!({
-            "do": "members", "set": set, "fields": ["text"], "part": { "from": "last", "most": 100 }, "asked": asked,
-        }))?;
-        let all = members["sets"][0]["members"].as_array().into_iter().flatten();
-        let mut texts = all.flat_map(|member| member["state"].as_array().into_iter().flatten());
-        if texts.any(|state| state["facts"].as_array().is_some_and(|facts| !facts.is_empty())) {
+        let holds_text = match is_thread.get(set) {
+            Some(known) => *known,
+            None => {
+                let members = names.ask(&json!({
+                    "do": "members", "set": set, "fields": ["text"], "part": { "from": "last", "most": 100 },
+                    "asked": asked,
+                }))?;
+                let all = members["sets"][0]["members"].as_array().into_iter().flatten();
+                let mut texts = all.flat_map(|member| member["state"].as_array().into_iter().flatten());
+                let held = texts.any(|state| state["facts"].as_array().is_some_and(|facts| !facts.is_empty()));
+                is_thread.insert(set.to_owned(), held);
+                held
+            }
+        };
+        if holds_text {
             sets.push(set.into());
         }
     }

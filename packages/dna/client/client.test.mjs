@@ -382,7 +382,19 @@ test('a DNA that is too old for the client is named (R555, R567)', async () => {
 	// A program from before the numbers gives a door that tells none.
 	const old = join(folder, 'old-dna')
 	writeFileSync(old, `#!/bin/sh\necho '{"port":1,"key":"k","process":1,"version":"0.1.0"}'\n`, { mode: 0o755 })
-	assert.match(JSON.parse(stderr).message, /`dna update`/, 'R961')
+	// What DNA 0.1.0 says, and what a newer one says.
+	const refusing = join(folder, 'refusing-dna')
+	for (const [said, heard] of [
+		['Update DNA', `Update DNA. Run \`${refusing} update\``],
+		['Update DNA with `dna update`', 'Update DNA with `dna update`'],
+	]) {
+		const refusal = JSON.stringify({ cause: 'dna-too-old', message: said })
+		writeFileSync(refusing, `#!/bin/sh\ncat >&2 <<'END'\n${refusal}\nEND\nexit 1\n`, { mode: 0o755 })
+		await assert.rejects(dna({ store, program: refusing }).ask({ do: 'about' }), (error) => {
+			assert.deepEqual([error.cause, error.message], ['dna-too-old', heard], 'R961')
+			return true
+		})
+	}
 	await assert.rejects(dna({ store, program: old }).ask({ do: 'about' }), (error) => {
 		assert.equal(error.cause, 'dna-too-old', 'R555')
 		assert.ok(error.message.includes(`\`${old} update\``), 'R961')

@@ -119,7 +119,9 @@ function run(program, store, typed) {
 			try {
 				if (!error) return done(JSON.parse(said))
 				const { cause, message } = JSON.parse(why.trim().split('\n').at(-1))
-				failed(new DnaError(cause, message))
+				// DNA 0.1.0 says that it is too old, and not how to update it.
+				const isUnsaid = cause === 'dna-too-old' && !message.includes(' update`')
+				failed(new DnaError(cause, isUnsaid ? `${message}. Run \`${program} update\`` : message))
 			} catch {
 				failed(new DnaError('trouble', why.trim() || String(error)))
 			}

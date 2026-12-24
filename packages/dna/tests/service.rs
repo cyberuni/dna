@@ -2327,6 +2327,7 @@ fn a_service_goes_on_when_it_cannot_work_with_a_program() {
         let (told, why) = agent.refusal("dna_capture", &add);
         assert_eq!(told, "dna-too-old", "R555: {why}");
         assert!(why.contains("DNA is too old") && why.contains("0.0.1"), "R555: {why}");
+        assert!(why.contains("`dna update`"), "R961: {why}");
     }
     // The current program cannot take its place.
     let refusals = [

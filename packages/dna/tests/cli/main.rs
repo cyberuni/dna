@@ -3,6 +3,13 @@
 use serde_json::Value;
 use std::{fs, path::PathBuf, process::Command};
 
+mod answers;
+mod facts;
+mod inbox;
+mod names;
+mod reviewed;
+mod sets;
+
 const DNA: &str = env!("CARGO_BIN_EXE_dna");
 
 /// A store of its own, with an instance, the one who set it up, and a thread.
@@ -110,25 +117,17 @@ impl Drop for Place {
     }
 }
 
-const GROUPS: [(&str, &[&str]); 8] = [
+const GROUPS: [(&str, &[&str]); 9] = [
     ("store", &["show", "check", "copy"]),
-    ("instance", &["list", "set-up"]),
+    ("instance", &["list", "set-up", "add-voice"]),
     (
         "datum",
-        &[
-            "add",
-            "capture",
-            "get",
-            "state",
-            "find",
-            "connections",
-            "members",
-            "erase",
-        ],
+        &["add", "capture", "get", "show", "find", "connections", "erase"],
     ),
-    ("fact", &["edit", "drop"]),
-    ("derived", &["list", "check"]),
-    ("thread", &["list", "post"]),
+    ("fact", &["add", "edit", "withdraw", "history", "drop-replaced"]),
+    ("set", &["show", "add", "move"]),
+    ("answer", &["keep", "list", "check"]),
+    ("thread", &["list", "read", "post"]),
     ("change", &["list", "recent"]),
     ("service", &["status", "start", "stop", "restart"]),
 ];
@@ -172,6 +171,7 @@ fn commands_are_a_group_and_what_to_do_and_help_shows_one_node() {
         "copy",
         "drop",
         "help",
+        "derived",
     ] {
         let told = place.run(&[old]);
         assert_eq!(told.status, 2, "R574: {old}: {}", told.out);
@@ -181,6 +181,10 @@ fn commands_are_a_group_and_what_to_do_and_help_shows_one_node() {
             told.out
         );
         assert_eq!(told.help(), ["dna --help"], "R583: {old}");
+    }
+    for old in [["datum", "state"], ["datum", "members"], ["fact", "drop"]] {
+        let told = place.run(&old);
+        assert_eq!(told.status, 2, "R574: {old:?}: {}", told.out);
     }
     assert_eq!(
         place.run(&["datum", "add", "x"]).help(),
@@ -245,11 +249,11 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
     let (me, thread) = place.chat();
     let message = place.post(&thread, "We launch, on Friday.", &me);
 
-    let members = place.run(&["datum", "members", &thread, "--instance", "chat"]).done();
+    let members = place.run(&["thread", "read", &thread, "--instance", "chat"]).done();
     let table = format!("members[1]{{id,by,text}}:\n  {message},me ({me}),\"We launch, on Friday.\"\nhelp[2]:\n");
     assert!(members.starts_with(&table), "R577, R578: {members}");
     let text = place
-        .run(&["datum", "members", &thread, "-i", "chat", "--format", "text"])
+        .run(&["set", "show", &thread, "-i", "chat", "--format", "text"])
         .done();
     assert!(
         text.starts_with("members (1):\n  id") && text.contains("We launch, on Friday."),
@@ -268,7 +272,7 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
         changes.starts_with("changes[1]{kind,point,by,count,says}:\n"),
         "R578: {changes}"
     );
-    let full = place.run(&["datum", "members", &thread, "-i", "chat", "--full"]).done();
+    let full = place.run(&["set", "show", &thread, "-i", "chat", "--full"]).done();
     for part in ["membership:", "recording:", "types[", "names:"] {
         assert!(full.contains(part), "R578: {part}: {full}");
     }
@@ -279,7 +283,7 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
     }
     let added = place.run(&["datum", "add", "x", "--by", &me]).done();
     assert!(
-        added.starts_with("ids[1]: ") && added.contains("point: "),
+        added.starts_with("datum: ") && added.contains("ids[1]: ") && added.contains("point: "),
         "R579: {added}"
     );
 
@@ -305,7 +309,7 @@ fn a_fact_that_disagrees_is_marked() {
         r##"{{"by":"{me}","datums":[{{"content":"red","connects":{{"subject":"{thing}","field":"name"}}}},{{"content":"blue","connects":{{"subject":"{thing}","field":"name"}}}}]}}"##
     );
     place.run(&["datum", "capture", &facts]).done();
-    let state = place.run(&["datum", "state", &thing, "-i", "chat"]).done();
+    let state = place.run(&["datum", "show", &thing, "-i", "chat"]).done();
     assert!(
         state.starts_with("state[2]{field,value,by,fact,marks}:\n"),
         "R578: {state}"
@@ -323,11 +327,11 @@ fn an_empty_list_says_so_in_words() {
             "threads: 0 threads in the instance chat".to_owned(),
         ),
         (
-            &["datum", "members", &thing, "-i", "chat"],
+            &["set", "show", &thing, "-i", "chat"],
             format!("members: 0 members of {thing}"),
         ),
         (
-            &["derived", "list", "-i", "chat"],
+            &["answer", "list", "-i", "chat"],
             "answers: 0 derived answers in this part of the store".into(),
         ),
         (
@@ -335,7 +339,14 @@ fn an_empty_list_says_so_in_words() {
             "datums: 0 datums have this handle".into(),
         ),
         (&["store", "check"], "problems: 0 problems".into()),
-        (&["datum", "add", "x", "--by", &me], "keys: 0 keys".into()),
+        (
+            &[
+                "datum",
+                "capture",
+                &format!(r#"{{"by":"{me}","datums":[{{"content":1}}]}}"#),
+            ],
+            "keys: 0 keys".into(),
+        ),
     ] {
         let out = place.run(typed).done();
         assert!(out.lines().any(|line| line == said), "R580: {said}: {out}");
@@ -363,7 +374,7 @@ fn a_long_list_stops_at_30_and_goes_on_with_nothing_left_out() {
     let (me, thread) = place.chat();
     let messages: Vec<String> = (0..35).map(|at| place.post(&thread, &format!("m{at}"), &me)).collect();
 
-    let first = place.run(&["datum", "members", &thread, "-i", "chat"]);
+    let first = place.run(&["set", "show", &thread, "-i", "chat"]);
     assert!(
         first.out.starts_with("members[30]") && first.out.contains("\nmore: true\n"),
         "R581: {}",
@@ -373,7 +384,7 @@ fn a_long_list_stops_at_30_and_goes_on_with_nothing_left_out() {
     let rest = place.follow(&next, &me).done();
     assert_eq!([ids(&first.out), ids(&rest)].concat(), messages, "R581");
     assert!(!rest.contains("more: true"), "R581: {rest}");
-    let all = place.run(&["datum", "members", &thread, "-i", "chat", "--full"]).done();
+    let all = place.run(&["set", "show", &thread, "-i", "chat", "--full"]).done();
     assert!(all.starts_with("members[35]"), "R582");
 
     let points = |out: &str| {
@@ -429,10 +440,10 @@ fn a_long_text_is_cut_and_says_so() {
     let (me, thread) = place.chat();
     let long = "é".repeat(600);
     place.post(&thread, &long, &me);
-    let cut = place.run(&["datum", "members", &thread, "-i", "chat"]).done();
+    let cut = place.run(&["set", "show", &thread, "-i", "chat"]).done();
     let said = format!("{}… (600 characters, --full shows all)", "é".repeat(500));
     assert!(cut.contains(&said) && !cut.contains(&"é".repeat(501)), "R582: {cut}");
-    let full = place.run(&["datum", "members", &thread, "-i", "chat", "--full"]).done();
+    let full = place.run(&["set", "show", &thread, "-i", "chat", "--full"]).done();
     assert!(full.contains(&long), "R582");
     let json = place.run(&["change", "list", "--format", "json"]).done();
     assert!(json.contains(&long), "R582");
@@ -443,9 +454,11 @@ fn a_group_alone_shows_data_and_its_own_commands() {
     let place = Place::new();
     let (me, thread) = place.chat();
     place.post(&thread, "hello", &me);
-    for group in ["store", "instance", "datum", "fact", "change", "derived", "thread"] {
+    for group in [
+        "store", "instance", "datum", "fact", "set", "change", "answer", "thread",
+    ] {
         let instance: &[&str] = match group {
-            "derived" | "thread" => &["-i", "chat"],
+            "answer" | "thread" => &["-i", "chat"],
             _ => &[],
         };
         let told = place.run(&[&[group][..], instance].concat());
@@ -456,7 +469,7 @@ fn a_group_alone_shows_data_and_its_own_commands() {
     }
     let service = place.run(&["service"]).done();
     assert!(service.contains("running: true"), "R584: {service}");
-    for group in ["derived", "thread"] {
+    for group in ["answer", "thread"] {
         let told = place.run(&[group]);
         assert!(
             told.status == 0 && told.out.starts_with("instances[1]"),
@@ -544,8 +557,8 @@ fn what_a_datum_says_is_marked_and_counted_whole() {
     let recent = place.run(&["change", "recent", "--most", "1"]).done();
     assert!(!recent.contains("(540 characters"), "R582: {recent}");
     // A second voice gives the message another text.
-    let posted = place.json(&["thread", "post", &thread, "hi", "--by", "Ben"]);
-    let ben = posted["by"].as_str().unwrap().to_owned();
+    let added = place.json(&["instance", "add-voice", "Ben", "--by", &me, "-i", "chat"]);
+    let ben = added["keys"]["who"].as_str().unwrap().to_owned();
     place
         .run(&[
             "instance", "set-up", "both", "--by", &me, "--voice", &me, "--voice", &ben,
@@ -565,7 +578,7 @@ fn what_a_datum_says_is_marked_and_counted_whole() {
 #[test]
 fn every_command_that_is_offered_is_done() {
     // A store that holds nobody offers nothing that needs somebody.
-    for typed in [&[][..], &["store"], &["datum"], &["fact"]] {
+    for typed in [&[][..], &["store"], &["datum"], &["fact"], &["set"]] {
         let empty = Place::new();
         for offered in empty.run(typed).help() {
             assert_eq!(empty.follow(&offered, "nobody").status, 0, "R583: {offered}");
@@ -592,9 +605,10 @@ fn every_command_that_is_offered_is_done() {
         &["datum"],
         &["fact"],
         &["change"],
-        &["derived"],
+        &["set"],
+        &["answer"],
         &["thread"],
-        &["derived", "-i", "chat"],
+        &["answer", "-i", "chat"],
         &["thread", "-i", "chat"],
         &["store", "show"],
         &["instance", "list"],
@@ -602,12 +616,14 @@ fn every_command_that_is_offered_is_done() {
         &["datum", "add", "y", "--by", &me],
         &["thread", "list", "-i", "chat"],
         &["thread", "post", &thread, "again", "--by", &me],
-        &["datum", "members", &thread, "-i", "chat"],
+        &["set", "show", &thread, "-i", "chat"],
         &["datum", "connections", &thread, "-i", "chat"],
+        &["thread", "read", &thread, "-i", "chat"],
+        &["set", "show", &thread, "-i", "chat"],
         &["datum", "get", &message, "-i", "chat"],
-        &["datum", "state", &message, "-i", "chat"],
+        &["datum", "show", &message, "-i", "chat"],
         &["datum", "find", "none/1", "-i", "chat"],
-        &["derived", "list", "-i", "chat"],
+        &["answer", "list", "-i", "chat"],
         &["change", "list"],
         &["change", "recent"],
         &["datum", "get", "nothing/1"],
@@ -625,4 +641,25 @@ fn every_command_that_is_offered_is_done() {
             );
         }
     }
+}
+
+#[test]
+fn help_lists_what_is_used_every_day_first_and_keeps_erase_short() {
+    let place = Place::new();
+    let help = place.run(&["--help"]).done();
+    let at = |name: &str| help.find(&format!("\n  {name} ")).unwrap_or_else(|| panic!("{help}"));
+    let listed = [
+        "datum", "fact", "set", "thread", "inbox", "answer", "change", "open", "instance", "store", "mcp", "do",
+        "service", "update",
+    ]
+    .map(at);
+    assert!(listed.is_sorted(), "{help}");
+    let help = place.run(&["datum", "--help"]).done();
+    let line = help
+        .lines()
+        .find(|line| line.trim_start().starts_with("erase "))
+        .unwrap();
+    assert!(line.ends_with("Erase the content of datums for good"), "{line}");
+    let whole = place.run(&["datum", "erase", "--help"]).done();
+    assert!(whole.contains("--field text"), "{whole}");
 }

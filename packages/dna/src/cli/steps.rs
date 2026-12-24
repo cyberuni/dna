@@ -13,7 +13,9 @@ pub fn called(instance: &Value) -> Option<&str> {
 /// The placeholders that are offered: somebody, by identity or by a new name, and somebody the store already holds.
 pub const YOU: &str = "<you>";
 pub const IDENTITY: &str = "<your-identity>";
-const PLACEHOLDERS: [&str; 7] = [YOU, IDENTITY, "<text>", "<name>", "<handle>", "<value>", "<file>"];
+const PLACEHOLDERS: [&str; 8] = [
+    YOU, IDENTITY, "<datum>", "<text>", "<name>", "<handle>", "<value>", "<file>",
+];
 
 #[derive(Clone, Copy)]
 pub struct Typed<'a> {
@@ -83,6 +85,13 @@ impl<'a> Steps<'a> {
         }
         let mut words = without(self.typed.words, "--most");
         words.extend(["--most".to_owned(), most.to_string()]);
+        self.again(&words);
+    }
+
+    /// The command that was typed, with everything of it shown.
+    pub fn again_full(&mut self) {
+        let mut words = without(self.typed.words, "--full");
+        words.push("--full".to_owned());
         self.again(&words);
     }
 

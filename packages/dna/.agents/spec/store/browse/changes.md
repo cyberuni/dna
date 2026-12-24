@@ -450,6 +450,8 @@ decisions#D89
 
 Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text.
 
+Agent's choice, 2026-12-24 (decisions#D124). dna#49: an answer ends the wait of its author only. Updated through the command: text; added sdd.decided-by decisions#D124.
+
 ## R672
 
 decisions#D89

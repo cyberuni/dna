@@ -444,6 +444,7 @@ fn what_is_left(store: &dyn Store, settings: &Settings, reader: &Reader<'_, dyn 
                 role,
                 others: others.clone(),
                 step: None,
+                author: None,
             }],
             after: None,
         };
@@ -1542,4 +1543,54 @@ fn a_message_mentions_whom_the_app_names() {
         ask(json!({ "do": "capture", "by": me, "datums": rule }));
         assert_eq!(whole(&mut ask, &both).as_array().unwrap().len(), 3);
     }
+}
+
+#[test]
+fn a_store_with_a_lost_replacement_opens() {
+    // capture#R912. The file was written by DNA as it was before R911: a datum that says "pilot" replaces the fact
+    // that Ann's job is "teacher", and names neither Ann nor the job.
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("old.dna");
+    fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/lost-replacement.dna"),
+        &path,
+    )
+    .unwrap();
+    let mut store = Sqlite::open(&path).unwrap();
+    assert!(store.check().unwrap().is_whole());
+    let ask = |store: &mut Sqlite, request: Value| {
+        let request: dna::api::Request = serde_json::from_value(request).unwrap();
+        dna::api::run(store, &request, NOW + 1_000_000).unwrap()
+    };
+    let changes = ask(&mut store, json!({ "do": "changes" }));
+    let datums: Vec<Value> = changes["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|change| change["datums"].as_array().unwrap().clone())
+        .collect();
+    let id = |content: &str| {
+        let found = datums.iter().find(|datum| datum["content"] == content).unwrap();
+        found["id"].clone()
+    };
+    let [me, ann, job, teacher, pilot] = ["me", "ann", "job", "teacher", "pilot"].map(id);
+    let job_of_ann = |store: &mut Sqlite| {
+        let state = json!({ "do": "state", "thing": ann, "field": job, "asked": { "instance": "old" } });
+        let facts = ask(store, state)["state"][0]["facts"].clone();
+        let facts = facts.as_array().cloned().unwrap_or_default();
+        facts
+            .into_iter()
+            .map(|fact| fact["content"].clone())
+            .collect::<Vec<_>>()
+    };
+    let replacing = json!({ "do": "connecting", "connects": [{ "role": "replaces", "to": teacher }], "asked": { "instance": "old" } });
+    assert_eq!(job_of_ann(&mut store), Vec::<Value>::new(), "as before");
+    assert_eq!(ask(&mut store, replacing)["answers"][0]["datums"][0]["id"], pilot);
+    let capture = |datums: Value| json!({ "do": "capture", "by": me, "datums": datums });
+    ask(&mut store, capture(json!([{ "connects": { "withdraws": pilot } }])));
+    assert_eq!(job_of_ann(&mut store), ["teacher"], "it can be withdrawn");
+    ask(&mut store, json!({ "do": "erase", "datums": [pilot], "by": me }));
+    let got = ask(&mut store, json!({ "do": "get", "ids": [pilot] }));
+    assert_eq!(got["datums"][0]["gone"], "erased", "and erased by its identity");
+    assert!(store.check().unwrap().is_whole());
 }

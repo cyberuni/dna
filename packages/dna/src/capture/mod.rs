@@ -12,6 +12,7 @@ use crate::{
     ask::{moment, person, Network, Refusal},
     datum::{vocabulary as v, Body, Content, Datum, Id, Link, Recording},
 };
+use std::collections::BTreeSet;
 
 /// A datum that the store holds, or one made by the same capture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -89,6 +90,15 @@ pub enum CaptureRefusal {
     },
     /// A correction may name only datums of an earlier capture.
     CorrectsItsOwnCapture(usize),
+    /// A datum of the capture replaces a fact, and does not name the same things and fields (R911).
+    ReplacesAnother {
+        datum: usize,
+        fact: Id,
+        /// What the fact names and the datum does not, each with its role.
+        lacks: Vec<(Id, Id)>,
+        /// What the datum names and the fact does not.
+        adds: Vec<(Id, Id)>,
+    },
     /// Only DNA writes recordings and the records of erasing, dropping and copying.
     OnlyDnaWrites(usize),
     /// Neither the actor nor the schema says whether something happened or was recorded wrongly.
@@ -183,6 +193,7 @@ pub fn prepare<N: Network + ?Sized>(
             }
             links.push(link);
         }
+        names_what_it_replaces(network, at, &links)?;
         datums.push(Datum {
             id: next.later(at),
             body: Body::Held(datum.content.clone()),
@@ -200,6 +211,31 @@ pub fn prepare<N: Network + ?Sized>(
     unless::check(network, &capture.unless, now)?;
     datums.push(as_datum(&recording, datums.iter().map(|datum| datum.id)));
     Ok(Written { datums, recording })
+}
+
+/// Whoever replaces a fact names the things and fields that it names, or it would hide the fact and be found by
+/// nobody who asks about them (R911). The same is the same datum: a capture names no voices, so no merge holds here.
+fn names_what_it_replaces<N: Network + ?Sized>(network: &N, at: usize, links: &[Link]) -> Result<(), CaptureRefusal> {
+    let named = |links: &[Link]| -> BTreeSet<(Id, Id)> {
+        let about = links.iter().filter(|link| [v::SUBJECT, v::FIELD].contains(&link.role));
+        about.map(|link| (link.role, link.to)).collect()
+    };
+    let new = named(links);
+    for replaced in links.iter().filter(|link| link.role == v::REPLACES) {
+        let Some(fact) = network.find(replaced.to)?.filter(Datum::is_fact) else {
+            continue;
+        };
+        let old = named(&fact.links);
+        if old != new {
+            return Err(CaptureRefusal::ReplacesAnother {
+                datum: at,
+                fact: replaced.to,
+                lacks: old.difference(&new).copied().collect(),
+                adds: new.difference(&old).copied().collect(),
+            });
+        }
+    }
+    Ok(())
 }
 
 /// A recording read as the datum it is. Its content is its time, so it can also serve as a point in time.

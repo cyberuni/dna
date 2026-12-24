@@ -170,11 +170,12 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             role: v::SUBJECT,
             others: vec![(Some(v::FIELD), v::TEXT)],
             step: None,
+            author: None,
         };
         // Mostly the last member is a message, and shows it.
         for most in [1, 100] {
             for (_, member) in self.members_part(set, scope, None, Toward::Start, most)?.members {
-                if self.meets(member.datum, &says, scope)? {
+                if self.meets(member.datum, &says, None, scope)? {
                     return Ok(true);
                 }
             }

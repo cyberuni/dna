@@ -103,7 +103,7 @@ fn part() -> Value {
 fn without() -> Value {
     json!({
         "type": "array",
-        "description": "Leave out what something else is attached to. {\"role\":\"answers\"} leaves out what has an answer. {\"role\":\"subject\",\"connects\":[{\"role\":\"field\",\"to\":\"<field>\"}]} leaves out what has a fact in that field, such as dealt with. {\"role\":\"recorded\",\"connects\":[{\"role\":\"by\",\"to\":\"<you>\"}]} leaves out what you captured",
+        "description": "Leave out what something else is attached to. {\"role\":\"answers\"} leaves out what has an answer. {\"role\":\"subject\",\"connects\":[{\"role\":\"field\",\"to\":\"<field>\"}]} leaves out what has a fact in that field, such as dealt with. {\"role\":\"recorded\",\"connects\":[{\"role\":\"by\",\"to\":\"<you>\"}]} leaves out what you captured. {\"role\":\"answers\",\"step\":\"subject\",\"author\":\"value\"} leaves out the waits that the person waited for has answered",
         "items": {
             "type": "object",
             "additionalProperties": false,
@@ -118,7 +118,8 @@ fn without() -> Value {
                         "required": ["to"]
                     }
                 },
-                "step": text("Look at what the member or match itself connects in this role, in place of itself")
+                "step": text("Look at what the member or match itself connects in this role, in place of itself"),
+                "author": text("Count only what was captured by one that the member or match itself connects in this role, also with a step, or by a datum merged with such a one")
             },
             "required": ["role"]
         }
@@ -220,7 +221,7 @@ pub fn all() -> Vec<Value> {
                 "text": text("What the message says"),
                 "direction": { "type": "boolean", "description": "Say true when agents are to act on it" },
                 "answers": text("The identity of the message it answers"),
-                "awaits": texts("The people it waits for, by identity, such as when you ask something. It then shows in the inbox of each until it is answered"),
+                "awaits": texts("The people it waits for, by identity, such as when you ask something. It then shows in the inbox of each until that person answers it, or deals with it"),
                 "claimed_in": text("The story or supposition it belongs to"),
                 "by": by(),
                 "from": text("Where it comes from: an identity"),

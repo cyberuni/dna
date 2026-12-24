@@ -111,6 +111,12 @@ mod tests {
             add_to(&services, store).unwrap();
         }
         assert_eq!(running_in(&services), [stores[0].clone(), stores[2].clone()], "D109");
+        // What a program that another test starts holds, for the moment before it runs: a copy of each open lock.
+        let _held_by_a_child = owned.each_ref().map(|lock| lock.try_clone().unwrap());
+        // Dropping a lock does not release it while there is such a copy, so it is released by name.
+        for lock in &owned {
+            lock.unlock().unwrap();
+        }
         drop(owned);
         assert!(running_in(&services).is_empty(), "D109: a service that was killed");
     }

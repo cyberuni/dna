@@ -290,7 +290,8 @@ pub struct Connects {
     pub to: String,
 }
 
-/// Leaves out what some datum connects in `role`, when that datum also connects all of `connects`.
+/// Leaves out what some datum connects in `role`, when that datum also connects all of `connects`, and, when
+/// `author` is given, was captured by one that the member or match itself connects in that role.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AskedWithout {
@@ -299,6 +300,9 @@ pub struct AskedWithout {
     pub connects: Vec<Connects>,
     /// Look at what the member or match connects in this role, in place of itself.
     pub step: Option<String>,
+    /// Count only what was captured by one that the member or match itself connects in this role, or by one merged
+    /// with such a one.
+    pub author: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

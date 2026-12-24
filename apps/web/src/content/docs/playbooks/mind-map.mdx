@@ -1,0 +1,70 @@
+---
+title: Grow a mind map
+description: Branch out from one idea, see the whole map, move a branch, and connect ideas across branches.
+---
+
+**The need.** You know this from apps such as XMind: one idea in the middle, and branches that grow. Here an idea can also sit on two branches, and hold facts of its own.
+
+You need the `dna` program, from [step 1 of the tutorial](/dna/start/#1-build-the-program), and a terminal with bash or zsh.
+
+## 1. Start in the middle
+
+```sh
+export DNA_INSTANCE=maps
+dna instance set-up maps --by Ada --voice Ada --voice helper
+export DNA_BY=Ada
+dna datum add --name "Trip to Japan" --handle japan
+dna set add japan --name "Food" --handle food
+dna set add japan --name "Places" --handle places
+dna set add food --name "Ramen in Fukuoka" --handle ramen
+dna set add places --name "Kyoto" --handle kyoto
+```
+
+## 2. See the whole map
+
+The column `depth` says how far from the middle an idea is, and `set` which branch it is on:
+
+```sh
+dna set show japan --depth 3
+```
+
+```text
+members[4]{id,depth,set,by,name}:
+  sz7g0mqq/16,1,sz7g0mqq/11,Ada (sz7g0mqq/3),Food
+  sz7g0mqq/28,2,sz7g0mqq/16,Ada (sz7g0mqq/3),Ramen in Fukuoka
+  sz7g0mqq/22,1,sz7g0mqq/11,Ada (sz7g0mqq/3),Places
+  sz7g0mqq/34,2,sz7g0mqq/22,Ada (sz7g0mqq/3),Kyoto
+```
+
+## 3. Move a branch
+
+```sh
+dna set move ramen --from food --to places
+dna set show japan --depth 3
+```
+
+```text
+members[4]{id,depth,set,by,name}:
+  sz7g0mqq/16,1,sz7g0mqq/11,Ada (sz7g0mqq/3),Food
+  sz7g0mqq/22,1,sz7g0mqq/11,Ada (sz7g0mqq/3),Places
+  sz7g0mqq/34,2,sz7g0mqq/22,Ada (sz7g0mqq/3),Kyoto
+  sz7g0mqq/28,2,sz7g0mqq/22,Ada (sz7g0mqq/3),Ramen in Fukuoka
+```
+
+## 4. Put an idea on two branches
+
+```sh
+dna set add food ramen
+dna set show food
+```
+
+```text
+members[1]{id,by,name}:
+  sz7g0mqq/28,Ada (sz7g0mqq/3),Ramen in Fukuoka
+```
+
+It is one idea in two places. What you write about it shows in both.
+
+## Good to know
+
+- **It is a list, not a drawing.** The terminal shows the branches as rows. The [dashboard](/dna/using/dashboard/) draws no map.

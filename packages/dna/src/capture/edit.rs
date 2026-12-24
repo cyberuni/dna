@@ -71,7 +71,8 @@ impl Edit {
             Err(Refusal::NotHeld(id) | Refusal::Dropped(id)) => return Err(CaptureRefusal::NotAFact(id)),
             Err(refusal) => return Err(refusal.into()),
         };
-        let (Some(thing), Some(field)) = (fact.one(v::SUBJECT), fact.one(v::FIELD)) else {
+        // The first field says how an edit of the fact is read. The new fact gets every thing and field (R125).
+        let (Some(_), Some(field)) = (fact.one(v::SUBJECT), fact.one(v::FIELD)) else {
             return Err(CaptureRefusal::NotAFact(self.fact));
         };
         let meaning = self.meaning.or(match reader.schema().edit_means(field) {
@@ -80,7 +81,12 @@ impl Edit {
             _ => None,
         });
         let meaning = meaning.ok_or(CaptureRefusal::WhichMeaning)?;
-        let mut edited = NewDatum::fact(thing, field);
+        let mut edited = NewDatum::new();
+        for role in [v::SUBJECT, v::FIELD] {
+            for to in fact.all(role) {
+                edited = edited.link(role, to);
+            }
+        }
         edited.content = self.content.clone();
         if let Some(value) = self.value {
             edited = edited.link(v::VALUE, value);

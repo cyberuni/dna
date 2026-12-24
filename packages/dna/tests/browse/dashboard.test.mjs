@@ -528,8 +528,11 @@ test('the inbox shows what waits for a person first, and what they answer or dea
 
 	// What is typed stays while something new comes.
 	await page.type(`[id="answer-${second}"]`, '5432')
+	// The answer of somebody else leaves the message waiting for Ann.
+	post('Try 80', { answers: second })
 	post('And which host?', { awaits: [ann] })
 	await page.until(has('And which host?'), 3000)
+	assert.ok((await page.run(main)).includes('Which port?'))
 	assert.equal(await page.run(`document.getElementById('answer-${second}').value`), '5432')
 	await press(page, 'Which port?', 'Answer')
 	await page.until(`!${has('Which port?')}`)
@@ -561,6 +564,26 @@ test('the inbox shows what waits for a person first, and what they answer or dea
 		waits.answers[0].datums.flatMap((one) => one.connects.value),
 		[bot],
 		'it still waits for the bot',
+	)
+
+	const both = post('Tea or coffee?', { awaits: [ann, bot] })
+	await page.until(has('Tea or coffee?'), 3000)
+	await page.type(`[id="answer-${both}"]`, 'tea')
+	await press(page, 'Tea or coffee?', 'Answer')
+	await page.until(`!${has('Tea or coffee?')}`)
+	const left = dna.ask({
+		do: 'connecting',
+		connects: [
+			{ role: 'subject', to: both },
+			{ role: 'field', to: 'awaits' },
+		],
+		without: [{ role: 'answers', step: 'subject', author: 'value' }],
+		asked: chat,
+	})
+	assert.deepEqual(
+		left.answers[0].datums.flatMap((one) => one.connects.value),
+		[bot],
+		'it still waits for the bot (R671)',
 	)
 
 	await page.type(`[id="answer-${none}"]`, 'heard')

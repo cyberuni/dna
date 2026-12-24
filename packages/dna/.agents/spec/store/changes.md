@@ -684,6 +684,12 @@ Waits are read as every by default, so one that is added later leaves the earlie
 
 Updated through the command: added sdd.decided-by decisions#D120.
 
+Agent's choice, 2026-12-24 (decisions#D124). dna#49: an answer by anyone ended the wait of every person. Updated through the command: text; added sdd.decided-by decisions#D124.
+
+Agent's choice, 2026-12-24 (decisions#D124). Says whose answer counts, and that merged people are one. Updated through the command: text.
+
+Agent's choice, 2026-12-24. Wording from the spec judge. Merged people are one only for who captured the answer. Updated through the command: text.
+
 ## K37
 
 Agent choice, D89. The inbox needs one meaning of what is unread.

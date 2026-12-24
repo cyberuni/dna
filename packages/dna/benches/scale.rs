@@ -503,6 +503,7 @@ fn ask(folder: &Path) {
                     role,
                     others,
                     step: None,
+                    author: None,
                 };
                 let without = vec![
                     said(v::RECORDED, vec![(Some(v::BY), spread(at))]),
@@ -527,6 +528,7 @@ fn ask(folder: &Path) {
                     role: v::RECORDED,
                     others: vec![(Some(v::BY), me)],
                     step: None,
+                    author: None,
                 }];
                 let reader = reading(store, &settings).only(Only { without, after: None }).unwrap();
                 reader

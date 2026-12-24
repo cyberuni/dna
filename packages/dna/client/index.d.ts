@@ -42,13 +42,20 @@ interface Why {
 
 /**
  * Leaves out what some datum connects in `role`, when that datum also connects all of `connects`. `{ role: 'answers' }`
- * leaves out what has an answer.
+ * leaves out what has an answer. With `author` it counts only what was captured by one that the member or match connects
+ * in that role: `{ role: 'answers', step: 'subject', author: 'value' }` leaves out the waits that the person waited for
+ * has answered.
  */
 export interface Without {
 	role: Id
 	connects?: { to: Id; role?: Id }[]
 	/** Look at what the member or match itself connects in this role, in place of itself. */
 	step?: Id
+	/**
+	 * Count only what was captured by one that the member or match itself connects in this role, also when there is a
+	 * `step`, or by a datum merged with such a one.
+	 */
+	author?: Id
 }
 
 /** A question that must find nothing, or nothing is captured. Only the voices that count are seen: `every` sees all. */
@@ -81,7 +88,7 @@ export interface Requests {
 		by: string
 		direction?: boolean
 		answers?: Id
-		/** The people it waits for. It shows in the inbox of each until it is answered. */
+		/** The people it waits for. It shows in the inbox of each until that person answers it, or deals with it. */
 		awaits?: Id[]
 		claimed_in?: Id
 		unless?: Unless[]
@@ -371,6 +378,7 @@ export type Cause =
 	| 'only-dna-writes'
 	| 'place-taken'
 	| 'program-too-old'
+	| 'replaces-another-fact'
 	| 'result-not-known'
 	| 'store-gone'
 	| 'too-large'

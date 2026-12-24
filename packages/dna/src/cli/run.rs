@@ -1,16 +1,17 @@
 //! Does what was typed: asks the service, and prints what it answers or why it refused.
 
 use super::{
-    browser, encode,
+    answers, browser, encode, examples,
+    names::Names,
     steps::{self, called, Steps, IDENTITY, YOU},
     view::{self, How, View},
-    ChangeDo, Control, DatumDo, DerivedDo, FactDo, Format, InstanceDo, StoreDo, ThreadDo, Typed, What,
+    ChangeDo, Control, DatumDo, Format, InstanceDo, StoreDo, ThreadDo, Typed, What,
 };
 use crate::{
     agents, install,
     service::{place, serve, usual_place, Client, Failure, Program},
 };
-use clap::{error::ErrorKind, CommandFactory, Parser};
+use clap::{error::ErrorKind, CommandFactory, FromArgMatches};
 use serde_json::{json, Map, Value};
 use std::{
     io::{Read, Write},
@@ -20,7 +21,7 @@ use std::{
 };
 
 /// The most items of a list that are shown, when the command says nothing of how many.
-const SHOWN: usize = 30;
+pub const SHOWN: usize = 30;
 /// The newest changes that `dna` alone, and a group alone, show.
 const NEWEST: usize = 5;
 /// The most changes that DNA gives at once when a request does not say.
@@ -29,10 +30,50 @@ const MOST_CHANGES: usize = 1000;
 const NOT_UNDERSTOOD: u8 = 2;
 
 /// Why a command failed.
-enum Stop {
+pub enum Stop {
     /// Nothing was sent.
     NotUnderstood(String),
     Refused(Value),
+    /// Refused, with what may be typed next.
+    Offered(Value, Box<Told>),
+}
+
+/// What may be typed after a refusal of a command that this command line composed.
+pub enum Told {
+    Get(Vec<String>),
+    Recent,
+    Instances,
+    /// The kept answers of the instance.
+    Answers(String),
+    /// The set, and the instance.
+    Show(String, Option<String>),
+    /// The thing, field, and value; the author; and the instance.
+    Edit([String; 3], String, String),
+    Add([String; 3], String, String),
+    /// The facts, the value, the author, and the instance.
+    EditFact(Vec<String>, String, String, String),
+    /// The thing and field, and the instance.
+    History([String; 2], String),
+    /// The facts, the author, and the instance.
+    WithdrawFact(Vec<String>, String, String),
+}
+
+impl Stop {
+    pub fn refused(cause: &str, message: impl Into<String>) -> Self {
+        Stop::Refused(json!({ "cause": cause, "message": message.into() }))
+    }
+
+    pub fn offered(refused: Value, next: Told) -> Self {
+        Stop::Offered(refused, next.into())
+    }
+
+    /// Says a refusal of DNA in other words.
+    pub fn map_refused(self, say: impl FnOnce(Value) -> Stop) -> Stop {
+        match self {
+            Stop::Refused(refused) => say(refused),
+            other => other,
+        }
+    }
 }
 
 impl From<Value> for Stop {
@@ -48,14 +89,22 @@ impl From<Failure> for Stop {
 }
 
 /// How what is told is written.
-struct Out<'a> {
+pub struct Out<'a> {
     format: Format,
-    full: bool,
+    pub full: bool,
     typed: steps::Typed<'a>,
 }
 
 impl Out<'_> {
-    fn steps(&self) -> Steps<'_> {
+    pub fn is_json(&self) -> bool {
+        self.format == Format::Json
+    }
+
+    pub fn json(&self, value: &Value) {
+        say(&pretty(value));
+    }
+
+    pub fn steps(&self) -> Steps<'_> {
         Steps::new(self.typed)
     }
 
@@ -75,7 +124,7 @@ impl Out<'_> {
         say(&lines.join("\n"));
     }
 
-    fn view(&self, view: View<'_>) {
+    pub fn view(&self, view: View<'_>) {
         let (value, steps) = view.value();
         self.print(&value, steps.all());
     }
@@ -147,7 +196,10 @@ pub fn run() -> ExitCode {
         .collect();
     let path = node(&words);
     let programs = is_for_programs(&path, &words);
-    let typed = match Typed::try_parse() {
+    let parsed = examples::shown(Typed::command())
+        .try_get_matches()
+        .and_then(|matches| Typed::from_arg_matches(&matches));
+    let typed = match parsed {
         Ok(typed) => typed,
         Err(error) if matches!(error.kind(), ErrorKind::DisplayHelp | ErrorKind::DisplayVersion) => {
             let _ = error.print();
@@ -229,6 +281,72 @@ fn after_refusal(refused: &Value, store: Option<&str>) -> Vec<String> {
     steps.all()
 }
 
+/// The commands that are offered after a refusal of a composed command.
+fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
+    let mut steps = Steps::new(steps::Typed {
+        words: &[],
+        store,
+        sent: None,
+    });
+    let meanings = ["happened", "recorded-wrongly"];
+    match next {
+        Told::Get(found) => {
+            let found: Vec<_> = found.iter().map(String::as_str).collect();
+            steps.offer(&[&["datum", "get"][..], &found].concat(), None);
+        }
+        Told::Recent => steps.offer(&["change", "recent"], None),
+        Told::Instances => steps.offer(&["instance", "list"], None),
+        Told::Answers(instance) => steps.offer(&["answer", "list"], Some(&instance)),
+        Told::Show(set, instance) => steps.offer(&["set", "show", &set], instance.as_deref()),
+        Told::Edit([thing, field, value], by, instance) => {
+            for meaning in meanings {
+                let words = [
+                    "fact",
+                    "edit",
+                    &thing,
+                    &field,
+                    &value,
+                    "--by",
+                    &by,
+                    "--meaning",
+                    meaning,
+                ];
+                steps.offer(&words, Some(&instance));
+            }
+        }
+        Told::EditFact(facts, value, by, instance) => {
+            for fact in facts {
+                for meaning in meanings {
+                    let words = [
+                        "fact",
+                        "edit",
+                        "--fact",
+                        &fact,
+                        &value,
+                        "--by",
+                        &by,
+                        "--meaning",
+                        meaning,
+                    ];
+                    steps.offer(&words, Some(&instance));
+                }
+            }
+        }
+        Told::Add([thing, field, value], by, instance) => {
+            steps.offer(&["fact", "add", &thing, &field, &value, "--by", &by], Some(&instance));
+        }
+        Told::History([thing, field], instance) => {
+            steps.offer(&["fact", "history", &thing, &field], Some(&instance));
+        }
+        Told::WithdrawFact(facts, by, instance) => {
+            for fact in facts {
+                steps.offer(&["fact", "withdraw", "--fact", &fact, "--by", &by], Some(&instance));
+            }
+        }
+    }
+    steps.all()
+}
+
 fn refuse(stop: Stop, format: Format, path: &[String], programs: bool, store: Option<&str>) -> ExitCode {
     let is_install = path.first().is_some_and(|one| one == "install-this");
     let (mut refused, status, steps) = match stop {
@@ -246,6 +364,7 @@ fn refuse(stop: Stop, format: Format, path: &[String], programs: bool, store: Op
             let steps = after_refusal(&refused, store);
             (refused, ExitCode::FAILURE, steps)
         }
+        Stop::Offered(refused, next) => (refused, ExitCode::FAILURE, next_steps(*next, store)),
     };
     let message = refused["message"].as_str().unwrap_or_default().to_owned();
     if is_install {
@@ -291,10 +410,12 @@ fn from_input(json: &str) -> Result<Value, Stop> {
     serde_json::from_str(&text).map_err(|error| Stop::NotUnderstood(error.to_string()))
 }
 
-/// A number or a truth when it reads as one. Quote it twice, as in `'"12"'`, to keep it as text.
-fn content(text: &str) -> Value {
-    match serde_json::from_str(text) {
-        Ok(value @ (Value::Number(_) | Value::Bool(_) | Value::String(_))) => value,
+/// A number or a truth when it is written back exactly as typed, so that no character of a text is lost. A JSON string,
+/// quote to quote, is the text that JSON reads in it, so `'"12"'` is the text 12. Anything else is taken as typed.
+pub fn content(text: &str) -> Value {
+    match serde_json::from_str::<Value>(text) {
+        Ok(value @ Value::String(_)) if text.starts_with('"') && text.ends_with('"') => value,
+        Ok(value @ (Value::Number(_) | Value::Bool(_))) if value.to_string().as_str() == text => value,
         _ => text.into(),
     }
 }
@@ -310,143 +431,247 @@ fn store_of(typed: &Typed) -> Result<PathBuf, Stop> {
     })
 }
 
-/// A command that asks one request.
-struct Command {
-    request: Value,
+/// What a command was given as JSON. It is read before anything is asked, so that what is not understood sends nothing.
+#[derive(Default)]
+struct Input {
+    request: Option<Value>,
+    conditions: Vec<Value>,
 }
 
-impl Command {
-    fn of(request: Value) -> Result<Option<Self>, Stop> {
-        Ok(Some(Command { request }))
+/// Finds what is not understood, without looking at the store.
+fn understood(what: &What) -> Result<Input, Stop> {
+    let mut input = Input::default();
+    let written = |only: &super::Only| {
+        only.written()
+            .map(|text| from_input(text))
+            .collect::<Result<Vec<_>, _>>()
+    };
+    match what {
+        What::Datum { what: Some(what) } => match what {
+            DatumDo::Add(add) => add.understood()?,
+            DatumDo::Capture { json } => {
+                let mut capture = from_input(json)?;
+                if !capture.is_object() {
+                    return Err(Stop::NotUnderstood("a capture is an object with datums".into()));
+                }
+                capture["do"] = "capture".into();
+                input.request = Some(capture);
+            }
+            DatumDo::Connections { only, .. } => input.conditions = written(only)?,
+            _ => {}
+        },
+        What::Fact { what: Some(what) } => what.understood()?,
+        What::Set { what: Some(what) } => {
+            what.understood()?;
+            if let Some(only) = what.conditions() {
+                input.conditions = written(only)?;
+            }
+        }
+        What::Thread {
+            what: Some(ThreadDo::Post { unless, .. }),
+            ..
+        } => {
+            input.conditions = unless
+                .iter()
+                .map(|question| from_input(question))
+                .collect::<Result<_, _>>()?;
+        }
+        What::Do { json } => input.request = Some(from_input(json)?),
+        _ => {}
+    }
+    Ok(input)
+}
+
+/// Whether these words are a command that the command line understands.
+#[cfg(test)]
+pub fn is_understood(words: &[String]) -> bool {
+    let parsed = examples::shown(Typed::command())
+        .try_get_matches_from(words)
+        .and_then(|matches| Typed::from_arg_matches(&matches));
+    parsed.is_ok_and(|typed| typed.what.as_ref().is_none_or(|what| understood(what).is_ok()))
+}
+
+/// What a command needs to do its work.
+pub struct Cli<'a> {
+    client: &'a Client,
+    pub out: &'a Out<'a>,
+    /// The conditions that were written as JSON.
+    pub conditions: Vec<Value>,
+}
+
+impl<'a> Cli<'a> {
+    pub fn names(&self, instance: Option<&str>) -> Names<'a> {
+        Names::new(self.client, instance)
+    }
+
+    /// Asks one request, and shows the answer.
+    pub fn answer(&self, request: Value, names: &Names<'_>, thread: bool) -> Result<(), Stop> {
+        answer(self.client, self.out, request, false, Some(names), thread)
+    }
+
+    /// Shows all of an answer of a command that changed the store.
+    pub fn told(&self, answer: &Value, steps: Steps<'_>) {
+        if self.out.is_json() {
+            return self.out.json(answer);
+        }
+        let mut view = View::new(steps);
+        for (name, value) in answer.as_object().into_iter().flatten() {
+            view.put(name, value.clone());
+        }
+        self.out.view(view);
+    }
+
+    /// Shows what a capture made: first what each part of it is, and then every identity and the point.
+    pub fn captured(&self, answer: &Value, parts: &[(&str, Value)], steps: Steps<'_>) {
+        if self.out.is_json() {
+            return self.out.json(answer);
+        }
+        let mut view = View::new(steps);
+        for (name, value) in parts {
+            view.put(name, value.clone());
+        }
+        for name in ["ids", "point", "at"] {
+            view.put(name, answer[name].clone());
+        }
+        self.out.view(view);
+    }
+
+    /// The names of some people, as an answer of DNA carries them.
+    pub fn people_of<'v>(&self, names: &Names<'_>, people: impl Iterator<Item = &'v Value>) -> Result<Value, Stop> {
+        let mut ids: Vec<&str> = people.filter_map(Value::as_str).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        if ids.is_empty() {
+            return Ok(json!({ "names": {} }));
+        }
+        names.ask(&json!({ "do": "get", "ids": ids, "instance": names.instance_if_any() }))
     }
 }
 
-/// The request of a command of a group, or `None` when the group was typed alone.
-fn command_of(what: &What) -> Result<Option<Command>, Stop> {
+/// Does the command, or gives `false` when a group was typed alone.
+fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
+    // A request that names nobody and nothing.
+    let plain = |request: Value| answer(cli.client, cli.out, request, false, None, false);
     match what {
         What::Store { what: Some(what) } => match what {
-            StoreDo::Show => Command::of(json!({ "do": "about" })),
-            StoreDo::Check => Command::of(json!({ "do": "check" })),
-            StoreDo::Copy { place, by, why } => {
+            StoreDo::Show => plain(json!({ "do": "about" }))?,
+            StoreDo::Check => plain(json!({ "do": "check" }))?,
+            StoreDo::Copy {
+                place,
+                by,
+                why,
+                instance,
+            } => {
                 // From here, because the service runs in another folder (R708).
                 let full = std::path::absolute(place).map_err(|error| Stop::NotUnderstood(error.to_string()))?;
                 let full = full
                     .to_str()
                     .ok_or_else(|| Stop::NotUnderstood("the place is not plain text".into()))?;
-                Command::of(json!({ "do": "copy", "place": full, "by": by, "why": why }))
+                let names = cli.names(instance.as_deref());
+                let by = names.person(by)?;
+                let why = names.optional(why.as_ref())?;
+                cli.answer(
+                    json!({ "do": "copy", "place": full, "by": by, "why": why }),
+                    &names,
+                    false,
+                )?;
             }
         },
         What::Instance { what: Some(what) } => match what {
-            InstanceDo::List => Command::of(json!({ "do": "instances" })),
-            InstanceDo::SetUp { name, by, voices } => {
-                let voices = if voices.is_empty() {
-                    std::slice::from_ref(by)
-                } else {
-                    voices
-                };
-                Command::of(json!({ "do": "set-up", "name": name, "by": by, "voices": voices }))
-            }
+            InstanceDo::List => plain(json!({ "do": "instances" }))?,
+            InstanceDo::SetUp(set_up) => set_up.run(cli)?,
+            InstanceDo::AddVoice(add) => add.run(cli)?,
         },
-        What::Datum { what: Some(what) } => datum_command(what),
-        What::Fact { what: Some(what) } => match what {
-            FactDo::Edit {
-                fact,
-                content: new,
-                by,
-                meaning,
-                starts,
-                instance,
-            } => Command::of(json!({
-                "do": "edit", "fact": fact, "content": content(new), "by": by,
-                "meaning": meaning, "starts": starts, "instance": instance,
-            })),
-            FactDo::Drop { by, instance } => Command::of(json!({ "do": "drop", "by": by, "instance": instance })),
-        },
-        What::Derived { what: Some(what), .. } => match what {
-            DerivedDo::Check { answers, asked } => {
-                Command::of(json!({ "do": "fresh", "answers": answers, "asked": asked.json() }))
-            }
-            DerivedDo::List {
-                from,
-                states,
-                after,
-                most,
-                asked,
-            } => Command::of(json!({
-                "do": "derived", "from": (!from.is_empty()).then_some(from), "states": states, "after": after,
-                "most": most, "asked": asked.json(),
-            })),
-        },
+        What::Datum { what: Some(what) } => datum_command(cli, what, input)?,
+        What::Fact { what: Some(what) } => what.run(cli)?,
+        What::Set { what: Some(what) } => what.run(cli)?,
+        What::Answer { what: Some(what), .. } => what.run(cli)?,
+        What::Inbox(inbox) => inbox.run(cli)?,
         What::Thread { what: Some(what), .. } => match what {
             ThreadDo::List { most, asked } => {
-                Command::of(json!({ "do": "threads", "most": most, "asked": asked.json() }))
+                let names = cli.names(asked.instance.as_deref());
+                let request = json!({ "do": "threads", "most": most, "asked": asked.resolved(&names)? });
+                cli.answer(request, &names, false)?;
             }
+            ThreadDo::Read(read) => read.run(cli)?,
             ThreadDo::Post {
                 thread,
                 text,
                 by,
+                instance,
                 direction,
                 answers,
                 awaits,
                 claimed_in,
-                unless,
-            } => Command::of(json!({
-                "do": "post", "thread": thread, "text": text, "by": by, "direction": direction,
-                "answers": answers, "awaits": awaits, "claimed_in": claimed_in,
-                "unless": unless.iter().map(|question| from_input(question)).collect::<Result<Vec<_>, _>>()?,
-            })),
+                ..
+            } => {
+                let names = cli.names(instance.as_deref());
+                let by = names.person(by)?;
+                let thread = names.datum(thread)?;
+                let answers = names.optional(answers.as_ref())?;
+                let awaits = names.people(awaits)?;
+                let claimed_in = names.optional(claimed_in.as_ref())?;
+                let request = json!({
+                    "do": "post", "thread": thread, "text": text, "by": by, "direction": direction,
+                    "answers": answers, "awaits": awaits, "claimed_in": claimed_in, "unless": input.conditions,
+                });
+                let answer = names.ask(&request)?;
+                let mut steps = cli.out.steps();
+                match names.instance_if_any() {
+                    Some(instance) => steps.offer(&["thread", "read", &names.typed(&thread)], Some(instance)),
+                    None => steps.offer(&["datum", "get", answer["message"].as_str().unwrap_or_default()], None),
+                }
+                cli.told(&answer, steps);
+            }
         },
         What::Change { what: Some(what) } => match what {
             ChangeDo::List {
                 after, most, instance, ..
-            } => Command::of(json!({ "do": "changes", "after": after, "most": most, "instance": instance })),
+            } => plain(json!({ "do": "changes", "after": after, "most": most, "instance": instance }))?,
             ChangeDo::Recent { before, most, instance } => {
-                Command::of(json!({ "do": "recent", "before": before, "most": most, "instance": instance }))
+                plain(json!({ "do": "recent", "before": before, "most": most, "instance": instance }))?
             }
         },
-        What::Do { json } => Command::of(from_input(json)?),
-        _ => Ok(None),
+        What::Do { .. } => answer(
+            cli.client,
+            cli.out,
+            input.request.unwrap_or_default(),
+            true,
+            None,
+            false,
+        )?,
+        _ => return Ok(false),
     }
+    Ok(true)
 }
 
-fn datum_command(what: &DatumDo) -> Result<Option<Command>, Stop> {
+fn datum_command(cli: &Cli<'_>, what: &DatumDo, input: Input) -> Result<(), Stop> {
     match what {
-        DatumDo::Capture { json } => {
-            let mut capture = from_input(json)?;
-            if !capture.is_object() {
-                return Err(Stop::NotUnderstood("a capture is an object with datums".into()));
-            }
-            capture["do"] = "capture".into();
-            Command::of(capture)
+        DatumDo::Capture { .. } => answer(
+            cli.client,
+            cli.out,
+            input.request.unwrap_or_default(),
+            false,
+            None,
+            false,
+        ),
+        DatumDo::Add(add) => add.run(cli),
+        DatumDo::Get { ids, instance } => {
+            let names = cli.names(instance.as_deref());
+            let ids = names.datums(ids)?;
+            cli.answer(json!({ "do": "get", "ids": ids, "instance": instance }), &names, false)
         }
-        DatumDo::Add { text, by, connects } => {
-            let mut all = Map::new();
-            for (role, to) in connects {
-                if let Value::Array(already) = all.entry(role.clone()).or_insert_with(|| json!([])) {
-                    already.push(to.as_str().into());
-                }
-            }
-            Command::of(json!({ "do": "capture", "by": by, "datums": [{ "content": content(text), "connects": all }] }))
-        }
-        DatumDo::Get { ids, instance } => Command::of(json!({ "do": "get", "ids": ids, "instance": instance })),
-        DatumDo::State { thing, field, asked } => {
-            Command::of(json!({ "do": "state", "thing": thing, "field": field, "asked": asked.json() }))
-        }
-        DatumDo::Members {
-            set,
-            fields,
-            only,
-            part,
-            asked,
-        } => {
-            let mut request = json!({
-                "do": "members", "set": set, "fields": fields, "part": part.json(), "asked": asked.json(),
-            });
-            only.put(&mut request, from_input)?;
-            Command::of(request)
+        DatumDo::Show { thing, field, asked } => {
+            let names = cli.names(asked.instance.as_deref());
+            let thing = names.datum(thing)?;
+            let field = field.as_ref().map(|field| names.field(field)).transpose()?;
+            let request = json!({ "do": "state", "thing": thing, "field": field, "asked": asked.resolved(&names)? });
+            cli.answer(request, &names, false)
         }
         DatumDo::Find { handle, asked } => {
-            Command::of(json!({ "do": "handle", "handle": handle, "asked": asked.json() }))
+            let names = cli.names(asked.instance.as_deref());
+            let request = json!({ "do": "handle", "handle": handle, "asked": asked.resolved(&names)? });
+            cli.answer(request, &names, false)
         }
         DatumDo::Connections {
             to,
@@ -456,19 +681,29 @@ fn datum_command(what: &DatumDo) -> Result<Option<Command>, Stop> {
             part,
             asked,
         } => {
+            let names = cli.names(asked.instance.as_deref());
+            let to = names.datum(to)?;
+            let role = names.optional(role.as_ref())?;
             let mut request = json!({
                 "do": "connecting", "connects": [{ "role": role, "to": to }],
-                "corrected_too": corrected_too, "part": part.json(), "asked": asked.json(),
+                "corrected_too": corrected_too, "part": part.json(), "asked": asked.resolved(&names)?,
             });
-            only.put(&mut request, from_input)?;
-            Command::of(request)
+            only.put(&mut request, &names, &input.conditions)?;
+            cli.answer(request, &names, false)
         }
         DatumDo::Erase {
             ids,
             fields,
             by,
             instance,
-        } => Command::of(json!({ "do": "erase", "datums": ids, "fields": fields, "by": by, "instance": instance })),
+        } => {
+            let names = cli.names(instance.as_deref());
+            let by = names.person(by)?;
+            let ids = names.datums(ids)?;
+            let fields = names.fields(fields)?;
+            let request = json!({ "do": "erase", "datums": ids, "fields": fields, "by": by, "instance": instance });
+            cli.answer(request, &names, false)
+        }
     }
 }
 
@@ -525,8 +760,14 @@ fn text_of(client: &Client, request: &Value, id: &str) -> Vec<Value> {
 }
 
 /// Asks, and shows the answer. A command that `do` sends is sent as it was written.
-fn answer(client: &Client, out: &Out<'_>, command: Command, as_written: bool) -> Result<(), Stop> {
-    let mut request = command.request;
+fn answer(
+    client: &Client,
+    out: &Out<'_>,
+    mut request: Value,
+    as_written: bool,
+    names: Option<&Names<'_>>,
+    thread: bool,
+) -> Result<(), Stop> {
     let shows = out.format != Format::Json;
     if shows && !as_written {
         if !out.full {
@@ -545,10 +786,13 @@ fn answer(client: &Client, out: &Out<'_>, command: Command, as_written: bool) ->
     and_more(client, &request, &mut answer)?;
     let action = request["do"].as_str().unwrap_or_default().to_owned();
     let said = |id: &str| text_of(client, &request, id);
+    let typed = |id: &str| names.map_or_else(|| id.to_owned(), |names| names.typed(id));
     let how = How {
         full: out.full,
         request: &request,
         said: &said,
+        typed: &typed,
+        thread,
     };
     let sent = steps::Typed {
         sent: as_written.then_some(&request),
@@ -556,19 +800,33 @@ fn answer(client: &Client, out: &Out<'_>, command: Command, as_written: bool) ->
     };
     let mut view = View::new(Steps::new(sent));
     view::show(&action, &answer, &how, &mut view);
+    if let (Some(names), false, "derived" | "fresh") = (names, as_written, action.as_str()) {
+        answers::offer_again(names, &answer, &mut view)?;
+    }
     out.view(view);
     Ok(())
 }
 
-/// The first datum of the newest changes that is a fact: what gives a field a value.
-fn fact_in(recent: &Value) -> Option<&str> {
-    recent["changes"]
-        .as_array()?
-        .iter()
-        .filter(|change| change["kind"] == "captured")
-        .flat_map(|change| change["datums"].as_array().into_iter().flatten())
-        .find(|datum| datum["connects"]["field"].is_array() && !datum["content"].is_null())
-        .and_then(|datum| datum["id"].as_str())
+/// The datums of the newest changes that are captured.
+fn newest(recent: &Value) -> impl Iterator<Item = &Value> {
+    let changes = recent["changes"].as_array().into_iter().flatten();
+    let captured = changes.filter(|change| change["kind"] == "captured");
+    captured.flat_map(|change| change["datums"].as_array().into_iter().flatten())
+}
+
+/// The first of them that is a fact: what gives a field of a thing a value.
+fn fact_in(recent: &Value) -> Option<&Value> {
+    newest(recent).find(|datum| {
+        let connects = &datum["connects"];
+        connects["subject"].is_array() && connects["field"].is_array() && !datum["content"].is_null()
+    })
+}
+
+/// The set of the first membership among them.
+fn set_in(recent: &Value) -> Option<&str> {
+    newest(recent)
+        .filter(|datum| datum["connects"]["member"].is_array())
+        .find_map(|datum| datum["connects"]["set"][0].as_str())
 }
 
 /// A group typed alone: data of the store, and then the commands of the group.
@@ -577,10 +835,10 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
     let (request, instance) = match what {
         What::Store { .. } => (json!({ "do": "about" }), None),
         What::Instance { .. } => (json!({ "do": "instances" }), None),
-        What::Datum { .. } | What::Fact { .. } | What::Change { .. } => {
+        What::Datum { .. } | What::Fact { .. } | What::Set { .. } | What::Change { .. } => {
             (json!({ "do": "recent", "most": NEWEST }), None)
         }
-        What::Derived {
+        What::Answer {
             instance: Some(instance),
             ..
         } => (
@@ -594,7 +852,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
             json!({ "do": "threads", "most": SHOWN, "asked": { "instance": instance } }),
             Some(instance.as_str()),
         ),
-        What::Derived { .. } | What::Thread { .. } => (json!({ "do": "instances" }), None),
+        What::Answer { .. } | What::Thread { .. } => (json!({ "do": "instances" }), None),
         _ => return control(client, store, out, &Control::Status),
     };
     let answer = ask(&request)?;
@@ -604,10 +862,13 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
     }
     let action = request["do"].as_str().unwrap_or_default();
     let said = |id: &str| text_of(client, &request, id);
+    let typed = str::to_owned;
     let how = How {
         full: out.full,
         request: &request,
         said: &said,
+        typed: &typed,
+        thread: false,
     };
     let mut view = View::new(out.steps());
     view::show(action, &answer, &how, &mut view);
@@ -625,7 +886,10 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
             steps.offer(&["instance", "list"], None);
             steps.offer(&["instance", "set-up", "<name>", "--by", YOU], None);
         }
-        What::Datum { .. } | What::Change { .. } | What::Fact { .. } => {
+        What::Datum { .. } | What::Change { .. } | What::Fact { .. } | What::Set { .. } => {
+            // Facts and members are read in an instance, so the next command names one.
+            let instances = ask(&json!({ "do": "instances" }))?;
+            let first_instance = called(&instances["instances"][0]);
             match what {
                 What::Datum { .. } => {
                     match answer["changes"][0].is_null() {
@@ -642,26 +906,35 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                         steps.offer(&["datum", "get", first], None);
                     }
                 }
-                What::Fact { .. } => {
-                    // A fact is edited in an instance, which decides what an edit means.
-                    let instances = ask(&json!({ "do": "instances" }))?;
-                    match (fact_in(&answer), called(&instances["instances"][0])) {
-                        (Some(fact), Some(instance)) => steps.offer(
-                            &[
-                                "fact",
-                                "edit",
-                                fact,
-                                "<value>",
-                                "--by",
-                                IDENTITY,
-                                "--meaning",
-                                "recorded-wrongly",
-                            ],
-                            Some(instance),
-                        ),
-                        _ => steps.offer(&["fact", "edit", "--help"], None),
+                What::Fact { .. } => match (fact_in(&answer), first_instance) {
+                    (Some(fact), Some(instance)) => {
+                        let thing = fact["connects"]["subject"][0].as_str().unwrap_or_default();
+                        let field = fact["connects"]["field"][0].as_str().unwrap_or_default();
+                        steps.offer(&["fact", "history", thing, field], Some(instance));
+                        let id = fact["id"].as_str().unwrap_or_default();
+                        let words = [
+                            "fact",
+                            "edit",
+                            "--fact",
+                            id,
+                            "<value>",
+                            "--by",
+                            IDENTITY,
+                            "--meaning",
+                            "recorded-wrongly",
+                        ];
+                        steps.offer(&words, Some(instance));
                     }
-                }
+                    _ => steps.offer(&["fact", "add", "--help"], None),
+                },
+                What::Set { .. } => match (set_in(&answer), first_instance) {
+                    (Some(set), Some(instance)) => {
+                        steps.offer(&["set", "show", set], Some(instance));
+                        let words = ["set", "add", set, "--name", "<name>", "--by", IDENTITY];
+                        steps.offer(&words, Some(instance));
+                    }
+                    _ => steps.offer(&["set", "show", "--help"], None),
+                },
                 _ => {
                     steps.offer(&["change", "recent"], None);
                     steps.offer(&["change", "list"], None);
@@ -671,9 +944,9 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                 steps.offer(&["change", "recent", "--before", point], None);
             }
         }
-        What::Derived { .. } | What::Thread { .. } if instance.is_none() => {
-            let group = if matches!(what, What::Derived { .. }) {
-                "derived"
+        What::Answer { .. } | What::Thread { .. } if instance.is_none() => {
+            let group = if matches!(what, What::Answer { .. }) {
+                "answer"
             } else {
                 "thread"
             };
@@ -685,16 +958,16 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                 ),
             }
         }
-        What::Derived { .. } => {
-            steps.offer(&["derived", "list"], instance);
+        What::Answer { .. } => {
+            steps.offer(&["answer", "list"], instance);
             if let Some(first) = answer["answers"][0]["id"].as_str() {
-                steps.offer(&["derived", "check", first], instance);
+                steps.offer(&["answer", "check", first], instance);
             }
         }
         _ => {
             steps.offer(&["thread", "list"], instance);
             if let Some(first) = answer["answers"][0]["threads"][0]["id"].as_str() {
-                steps.offer(&["thread", "post", first, "<text>", "--by", YOU], None);
+                steps.offer(&["thread", "post", first, "<text>", "--by", IDENTITY], instance);
             }
         }
     }
@@ -717,10 +990,13 @@ fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
         return Ok(());
     }
     let said = |id: &str| text_of(client, &recent_request, id);
+    let typed = str::to_owned;
     let how = How {
         full: out.full,
         request: &recent_request,
         said: &said,
+        typed: &typed,
+        thread: false,
     };
     let mut view = View::new(out.steps());
     view.put("dna", place()?.display().to_string());
@@ -770,7 +1046,7 @@ fn act(typed: &Typed, out: &Out<'_>) -> Result<(), Stop> {
         _ => {}
     }
     // What is not understood is found before the store is touched.
-    let command = typed.what.as_ref().map(command_of).transpose()?.flatten();
+    let input = typed.what.as_ref().map(understood).transpose()?.unwrap_or_default();
     let view_of_dashboard = match &typed.what {
         Some(What::Open { view: Some(view), .. }) => match view.find('#') {
             Some(at) => &view[at..],
@@ -784,10 +1060,16 @@ fn act(typed: &Typed, out: &Out<'_>) -> Result<(), Stop> {
             return Ok(serve(&store, Duration::from_secs(idle_minutes * 60))?);
         }
         Some(What::Mcp { by, instance }) => {
+            let client = Client::of(&store)?;
+            // Read once, so that what the text leads to later does not change who speaks.
+            let by = by
+                .as_deref()
+                .map(|by| Names::new(&client, instance.as_deref()).person(by))
+                .transpose()?;
             agents::attend(
-                Client::of(&store)?,
+                client,
                 agents::Agent {
-                    by: by.clone(),
+                    by,
                     instance: instance.clone(),
                 },
             );
@@ -805,8 +1087,15 @@ fn act(typed: &Typed, out: &Out<'_>) -> Result<(), Stop> {
         _ => {}
     }
     let client = Client::of(&store)?;
-    if let Some(command) = command {
-        return answer(&client, out, command, matches!(typed.what, Some(What::Do { .. })));
+    if let Some(what) = &typed.what {
+        let cli = Cli {
+            client: &client,
+            out,
+            conditions: input.conditions.clone(),
+        };
+        if perform(&cli, what, input)? {
+            return Ok(());
+        }
     }
     match &typed.what {
         None => home(&client, &store, out),

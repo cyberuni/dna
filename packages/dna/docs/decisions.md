@@ -641,7 +641,7 @@ Alternatives: a named constant and a rule to keep below it, which is still a bor
 for the kind, which makes each index larger; or words without numbers in the file, which takes more space in every connection. What would change it: a third kind of identity, such as one from another store.
 
 **D118. A word of DNA is never a person.** Agent, on 2026-12-23, who found that `--by awaits` recorded the word `awaits` as the author, while `--by mentions` made a person with that name. A request that
-names a person now refuses a word. The rule is store#R27. What somebody captures as plain datums is not checked, because anything may be connected to anything (D1).
+names a person now refuses a word. The rule is store#R27. What somebody captures as plain datums is not checked for this. D125 checks a replacement of a fact.
 Alternatives: make a person with the name of the word, which leaves two datums that a request cannot tell apart by that name; or ask for a sign before a name, which makes every ordinary use longer.
 What would change it: names of people that are often words of DNA.
 
@@ -656,7 +656,7 @@ schema at set-up, which a person can forget, and which an instance from before l
 
 **D120. `awaits` is read as "every".** The agent asked the owner, on 2026-12-23: "Should I add the `awaits` fix, then push the branch ... and open a pull request ...?" It had described the fix as: "P1. Give `awaits` the `every` rule? Today, if a message waits
 for Ben and Ana later adds Cy, it disappears from Ben's inbox unanswered. I suggest yes, before the first release." The owner answered: "yes to both". The rest is the agent's.
-A message can wait for several people, and each wait is a fact of its own, so none of them says anything about another. What a wait is, and what ends it, is in store#K36. `read to` and `dealt with` stay
+A message can wait for several people, and each wait is a fact of its own, so none of them says anything about another. What a wait is, and what ends it, is in store#K36. Whose answer ends it is D124. `read to` and `dealt with` stay
 read as `current`.
 Alternatives: leave the rule out and tell every app to put all the people into one capture, which does not help a person who is added later; or one fact with all the people as its values, which can only be answered or taken back as a whole. What would change it: a use
 in which naming somebody new is meant to release the one named before, without an edit.
@@ -671,11 +671,37 @@ rule is in `AGENTS.md`, or what repobuddy#1090 settles.
 for TOON and text, and to standard error for `--format json`. All that follows is the agent's, on 2026-12-24. The rules are in the [reach spec](../.agents/spec/store/reach/README.md) (R523, R573 to R588).
 Why: most callers are agents, and a change of names or output after the first release would break their scripts.
 Commands are a group and then what to do (the issue's Q2), so that each part of the help shows one group. There are no aliases, because nothing is released.
-On 2026-12-24 the owner said of `dna set-up cynapse`: "The syntax is a bit weird. `dna set-up cynapse` is `cynapse` here the store name?" It is an instance, so the command now says `instance` before the name. The agent kept `set-up` over `instance add`, a form another agent suggested, because it is the term of the model and of the request, and `datum add` already means capture one datum.
+On 2026-12-24 the owner said of `dna set-up cynapse`: "The syntax is a bit weird. `dna set-up cynapse` is `cynapse` here the store name?" It is an instance, so the command now says `instance` before the name. The agent kept `set-up` over `instance add`, a form another agent suggested, because it is the term of the model and of the request (D123).
 Lists and long texts are cut (the issue's Q3) because an agent pays for every word it reads. A cut is always said, and JSON is never cut. A count is of what is shown, because DNA does not know totals.
 A refusal names its `cause`, not AXI's `code`, because one term stands for one concept. Commands that programs run keep their forms, because older installed versions run them too.
 Alternatives: keep JSON as the default with a flag for TOON, which every agent would have to know and pay for until it did; keep the flat list of commands, which shows all of them at once; keep the old names as aliases, which makes them part of the first release;
 or cut JSON too, which breaks a script that reads the whole answer. What would change it: agents that read TOON worse than JSON, a command that fits no group, or totals that DNA can give at no cost.
+
+**D123. The `dna` commands say what a person does, and take what a person knows.** Agent, on 2026-12-24. The owner asked for the revision and was then away: "you should continue to create a few more playbook to fully check the cli ergonomics. and
+adjust it to something meaningful. Focus on Screaming Architecture and AXI. make sure the CLI commands reads well and if needed compare to other cli and rate it. I'll be afk". Every choice here is the agent's. The rules are in the
+[reach spec](../.agents/spec/store/reach/README.md) (R574 to R585 and R880 to R909).
+Why: commands named what is inside DNA, such as `state` and `derived`, which are not a verb and a noun, and common jobs needed JSON written by hand. A command now takes a handle or the name of a person, because a number is nothing a person knows.
+A name that is no voice makes no new person, because a second Ada was made without a word. Only setting up an instance and adding a voice make one.
+`datum` stays, because everything is a datum. A group names what a person works with, and a command says what happens to it in a plain verb.
+The owner also named uses to try on 2026-12-24: a todo app, a second brain and a mind-map. The commands for a list, `set show`, `add` and `move`, and `fact withdraw` are the agent's choice from trying those. `set` is the model's own word, and `datum members` went away, so that one command reads a list.
+`fact add` refuses a second value in a field that holds one value, so that a change does not become a disagreement by accident.
+After letting small agents use the built commands, the agent let `dna mcp` take a name or a handle, because it started with a name and then every write failed.
+The agent also added `answer keep --replaces`, because an answer that was written again stayed listed as stale. One answer takes one replacement, so that two writers do not leave two.
+The JSON requests, the MCP tools and the commands that programs run stay as they are, because programs depend on them. There are no aliases, because nothing is released.
+Alternatives: verbs with no group, such as `remember` and `ask`, which fill one help page; a `thing` or `thread start` command, which would suggest a second kind of thing; or new requests in DNA for each job, which changes what programs speak for a need of people at a terminal.
+What would change it: playbooks in which a person or an agent still picks the wrong command, or names of voices that are often shared.
+
+**D124. An answer ends only the wait of the one who gave it.** Agent, on 2026-12-24, on [dna#49](https://github.com/cyberuni/dna/issues/49): an answer by anyone ended the wait of every person, so a question left an inbox before that person answered.
+It went against D120, which made each wait a fact of its own. The person is the one who captured the answer. A program that passes on an answer for somebody else records that the wait is `dealt with`. For who captured it, people who are merged are one person, and a merge that is withdrawn brings the wait back.
+A condition of a question can now name whose capture it looks for, because who captured an answer is on its recording, and no condition could reach it from the message. A known limit: an answer captured before the wait was added ends it, as before.
+Alternatives: name a fixed person in the condition, which needs one question for each person a message waits for; let each program filter, which breaks the parts of a long answer; count the `from` of the recording, which the writer chooses; or keep that any answer ends it, which is the fault.
+What would change it: agents that mostly answer for somebody else, or people who often ask again after they were answered.
+
+**D125. A replacement of a fact names the thing and the field of that fact.** Agent, on 2026-12-24, on [dna#48](https://github.com/cyberuni/dna/issues/48). A replacement that named neither hid the fact, showed its own content nowhere, and was not reached by an erasure of the field. An edit already names both.
+Only facts are checked, because a membership, a kept answer that is no fact and a connection have no fixed shape. The same means the same datum. A merged datum does not count, because a capture names no voices, so DNA cannot tell which merge holds, and a new fact keeps the identity its writer named.
+To move a fact to another thing, withdraw it and capture it anew. A store that holds such a replacement is left as it is, because nothing is released.
+Alternatives: take the thing and field over in silence, which adds a rule that every reader of the network must know; or accept a merged datum.
+What would change it: facts that are often moved between merged datums, or another kind of datum whose replacement hides it.
 
 ## Known tensions
 

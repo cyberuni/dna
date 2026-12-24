@@ -1,0 +1,83 @@
+---
+title: Hand work to an agent
+description: Give an agent a task, let it ask you when it is stuck, and find its questions in one place.
+---
+
+**The need.** You start agents in several terminals. One of them stops with a question, and you find out an hour later.
+
+**What you get.** One inbox. Each agent posts its question to the thread of its task and names you. You answer, and it goes on.
+
+You need the `dna` program, from [step 1 of the tutorial](/dna/start/#1-build-the-program), and a terminal with bash or zsh.
+
+## 1. Set up
+
+```sh
+export DNA_INSTANCE=work
+dna instance set-up work --by Ada --voice Ada --voice builder
+export DNA_BY=Ada
+```
+
+## 2. Give the task
+
+```sh
+dna datum add --name "Release 2.0" --handle release-2
+dna thread post release-2 "Write the changelog for 2.0." --direction --awaits builder
+```
+
+## 3. The agent asks
+
+The agent looks at what waits for it, starts, and gets stuck. Here you type its part yourself:
+
+```sh
+dna inbox --by builder
+dna thread post release-2 "Which version did people install last?" --by builder --awaits Ada
+```
+
+## 4. Answer from your inbox
+
+This is the one place to look, whatever the number of agents and tasks:
+
+```sh
+dna inbox
+```
+
+```text
+messages[1]{id,threads,by,text,at}:
+  dketf982/22,dketf982/11,builder (dketf982/5),Which version did people install last?,"2026-12-24T11:20:28.665160Z"
+```
+
+Answer the message by its identity. An answered message leaves your inbox:
+
+```sh
+dna thread post release-2 "1.8." --answers dketf982/22
+dna inbox
+```
+
+```text
+messages: 0 messages wait for Ada
+```
+
+## 5. Add another agent
+
+Only a voice counts, so add each new agent as one:
+
+```sh
+dna instance add-voice reviewer
+```
+
+## 6. Connect a real agent
+
+```sh
+claude mcp add dna -- dna mcp --by builder --instance work
+```
+
+Then start it with one sentence, and find its question in `dna inbox`, or in the [dashboard](/dna/using/dashboard/) with `dna open`:
+
+- "Look in DNA for what waits for you, and do it. When you need something from me, post the question in the same thread and let it wait for Ada."
+
+We tried it on 2026-12-24 with a small model, Claude Haiku, in an empty folder. It found the task, saw that it had nothing to write a changelog from, and asked Ada where the source is. The question was in her inbox.
+
+## Good to know
+
+- **Nothing rings.** DNA shows what waits. It does not start an agent, or send you a notification.
+- **`--by` is a name tag, not a lock.** Every program that runs as you can write as anyone.

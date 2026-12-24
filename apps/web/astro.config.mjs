@@ -25,7 +25,14 @@ export default defineConfig({
 				{ label: 'Rules', link: '/principles/' },
 				{
 					label: 'Playbooks',
-					items: [{ label: "Keep a project's decisions", link: '/playbooks/decisions/' }],
+					items: [
+						{ label: "Keep a project's decisions", link: '/playbooks/decisions/' },
+						{ label: 'Give an agent a memory', link: '/playbooks/agent-memory/' },
+						{ label: 'Hand work to an agent', link: '/playbooks/hand-work-to-an-agent/' },
+						{ label: 'Know when a summary is out of date', link: '/playbooks/stale-summaries/' },
+						{ label: 'Keep a todo list', link: '/playbooks/todo-list/' },
+						{ label: 'Grow a mind map', link: '/playbooks/mind-map/' },
+					],
 				},
 				{
 					label: 'Using DNA',

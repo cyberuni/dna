@@ -60,13 +60,37 @@ From the decision graph: a path that does not reach the goal, which the sources 
 
 A6 of the parent: a person or a program that works with datums directly, without an application between.
 
+Revised on 2026-12-24 for cyberuni/dna#32 (the command line follows AXI). Inputs gained the form of the answer, and Success says short by default and whole as JSON.
+
 ## UC19.1
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
 
+Revised on 2026-12-24 for cyberuni/dna#32 (the command line follows AXI). The old text said the cause is given apart from any answer. The issue records that the owner agreed on 2026-12-23: standard output for TOON and text, standard error for JSON.
+
 ## UC19.2
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+## UC19.4
+
+From the decision graph, for cyberuni/dna#32.
+
+## UC19.5
+
+From the decision graph, for cyberuni/dna#32.
+
+## UC40
+
+cyberuni/dna#32: "An agent types `dna` alone and sees what its store holds, not a manual." Induced from that use case of the issue.
+
+## UC40.1
+
+From the decision graph, for cyberuni/dna#32.
+
+## UC40.2
+
+A question names an instance (R16 of the parent), so `thread` or `derived` alone cannot show live data without one. Agent, for cyberuni/dna#32.
 
 ## UC20
 
@@ -249,6 +273,14 @@ Finding of the second cold judge, 2026-12-22. It holds at every entry point. Upd
 ## R523
 
 A script must not take a refusal for an answer.
+
+Revised on 2026-12-24 for cyberuni/dna#32. The old text also said that the cause of a refusal is given apart from where answers are read. The owner agreed on 2026-12-23, as the issue records, that it is given on standard output for TOON and text; that part is now its own criterion. The three statuses are the agent's choice (decisions#D122). Updated through the command: text; added sdd.from 32; imports entry 32.
+
+The key 32 was changed through the command to cli-issue (.agents/spec/store/reach/README.md): sdd.from 32 became cli-issue.
+
+Revised on 2026-12-24 after the cold judge's first round. Updated through the command: state induced to assumed; text.
+
+Revised on 2026-12-24 after the cold judge's second round. Updated through the command: text.
 
 ## R524
 
@@ -555,3 +587,103 @@ Cold judge for R571, 2026-12-23. The service refuses such a request already. Whe
 Cold judge for R571, 2026-12-23. The service refuses such a request already. Whether it may be replaced was open, and a new one would make an empty store in its place.
 
 Second cold judge for R571, 2026-12-23. Other criteria name other causes for a request, such as R513 to R515, R555, and R556. Updated through the command: text. Updated through the command: text.
+
+## R573
+
+Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Programs, also older installed versions, read these as they are.
+
+Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
+
+## R574
+
+Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Nothing is released, so no old name is kept.
+
+## R575
+
+Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). cyberuni/dna#32 proposes the defaults in a table.
+
+Updated through the command: text.
+
+Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
+
+## R576
+
+Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). A script keeps what it reads today.
+
+Revised on 2026-12-24 after the cold judge's second round. Updated through the command: text.
+
+## R577
+
+Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
+
+## R578
+
+Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
+
+Updated through the command: text.
+
+Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
+
+Revised on 2026-12-24, found while building: DNA refuses to read a field with no instance (R16 of the parent), so `datum get` with no instance cannot show what the field `text` holds. The agent's choice, not the owner's. Updated through the command: text.
+
+Revised on 2026-12-24 for the judge's finding F11: the rule for no instance holds wherever what a datum says is shown, not for `datum get` alone. The agent's choice. Updated through the command: text.
+
+## R579
+
+Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
+
+Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
+
+## R580
+
+Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
+
+Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
+
+## R581
+
+Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Q3 of cyberuni/dna#32.
+
+## R582
+
+Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Q3 of cyberuni/dna#32.
+
+## R583
+
+Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
+
+Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
+
+## R584
+
+Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
+
+Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
+
+## R585
+
+Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
+
+Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
+
+## R586
+
+Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
+
+Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
+
+## R587
+
+cyberuni/dna#32: "Agreed by the owner on 2026-12-23: stdout for TOON and text, stderr for `--format json`." The rule for a form that is not understood is the agent's (decisions#D122).
+
+The key 32 was changed through the command to cli-issue (.agents/spec/store/reach/README.md): sdd.from 32 became cli-issue.
+
+Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
+
+Revised on 2026-12-24 after the cold judge's second round. Updated through the command: state induced to assumed.
+
+## R588
+
+Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
+
+The key 32 was changed through the command to cli-issue (.agents/spec/store/reach/README.md): sdd.from 32 became cli-issue.

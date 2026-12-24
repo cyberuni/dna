@@ -87,7 +87,7 @@ async function reach(program, store) {
 
 /** What may help when the service does not know a part of a request. */
 async function advice(program, store) {
-	const { current_is_newer } = await run(program, store, ['service', 'status']).catch(() => ({}))
+	const { current_is_newer } = await run(program, store, ['service', 'status', '--format', 'json']).catch(() => ({}))
 	return current_is_newer ? '. A restart of the service may bring it: `dna service restart`' : ''
 }
 

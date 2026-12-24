@@ -6,9 +6,9 @@ description: An answer can be kept as a datum that names what it was worked out 
 A summary, an index entry and an agent's conclusion are all worked out from something else. Kept as a datum, such an answer names its **sources** in the role `derived from`. When a source changes, DNA says so:
 
 ```sh
-dna fresh <answer>                 # does this still stand?
-dna derived --state stale          # what in the store is stale?
-dna derived <datum>                # what was worked out from this?
+dna derived check <answer>         # does this still stand?
+dna derived list --state stale     # what in the store is stale?
+dna derived list <datum>           # what was worked out from this?
 ```
 
 ## Fresh, stale or unknown
@@ -48,11 +48,11 @@ The `part` is a field, or a role. With `"part": "because"` and a battle, the rea
 
 ## Say when you read it
 
-An agent can read, think for minutes, and only then capture. To have DNA notice what changed meanwhile, take the point before reading, which is `last.id` in the answer of `dna about`, and connect it in the role `seen at`. Without it, DNA takes the capture as the moment of reading, and misses a fact that was added while the agent was thinking.
+An agent can read, think for minutes, and only then capture. To have DNA notice what changed meanwhile, take the point before reading, which is `last.point` in the answer of `dna store show`, and connect it in the role `seen at`. Without it, DNA takes the capture as the moment of reading, and misses a fact that was added while the agent was thinking.
 
 ## After a change
 
-Whoever follows the changes of a store can hand all the datums of one change to `dna derived`, and gets every answer that it reached. A change of whose datums count, or of the order of a timeline, is the exception: ask without naming a datum then.
+Whoever follows the changes of a store can hand all the datums of one change to `dna derived list`, and gets every answer that it reached. A change of whose datums count, or of the order of a timeline, is the exception: ask without naming a datum then.
 
 ## Mentioning is not deriving
 

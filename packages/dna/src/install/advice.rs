@@ -38,7 +38,7 @@ fn is_program(file: &Path) -> bool {
 fn told(link: &Path, found: Option<&Path>, shell: &str) -> String {
     let is_it = |found: &Path| found.canonicalize().ok() == link.canonicalize().ok();
     let begin = match found {
-        Some(found) if is_it(found) => return "Use it as `dna`, such as `dna about`.".into(),
+        Some(found) if is_it(found) => return "Use it as `dna`, such as `dna store show`.".into(),
         Some(other) => format!(
             "The name `dna` leads to another program, {}. To have this one come first",
             other.display()

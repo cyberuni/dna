@@ -286,7 +286,7 @@ test('with no store named, every way in uses the own store of the person (R522)'
 		const { store } = await dna({ program }).ask({ do: 'about' })
 		assert.ok(existsSync(own(mine)), 'it is made on first use')
 		process.chdir(there)
-		const typed = JSON.parse(execFileSync(program, ['about'], { encoding: 'utf8' }))
+		const typed = JSON.parse(execFileSync(program, ['store', 'show', '--format', 'json'], { encoding: 'utf8' }))
 		assert.equal(typed.store, store)
 		const call = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'dna_about' } }
 		const agent = spawnSync(program, ['mcp'], { input: `${JSON.stringify(call)}\n`, encoding: 'utf8' })

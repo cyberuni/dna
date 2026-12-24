@@ -593,6 +593,14 @@ fn program() -> Command {
     command
 }
 
+/// Answers as JSON, which the tests read. The commands that programs run keep their forms.
+fn as_json(typed: &[&str]) -> &'static [&'static str] {
+    match typed.first() {
+        Some(&("door" | "speaks" | "serve" | "mcp" | "install-this")) => &[],
+        _ => &["--format", "json"],
+    }
+}
+
 struct Place(tempfile::TempDir);
 
 impl Place {
@@ -610,7 +618,7 @@ impl Place {
             .current_dir(self.0.path())
             .env_remove("DNA_INSTANCE")
             .arg("--store");
-        command.arg(self.at(store)).args(typed);
+        command.arg(self.at(store)).args(as_json(typed)).args(typed);
         command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -623,7 +631,9 @@ impl Place {
     }
 
     fn me(&self) -> String {
-        let set_up = self.dna("a.dna", &["set-up", "copying", "--by", "me"]).unwrap();
+        let set_up = self
+            .dna("a.dna", &["instance", "set-up", "copying", "--by", "me"])
+            .unwrap();
         set_up["by"].as_str().unwrap().into()
     }
 
@@ -701,11 +711,17 @@ fn told(child: Child) -> Result<Value, Value> {
 fn a_person_copies_a_store_and_goes_on_from_either() {
     let place = Place::new();
     let me = place.me();
-    let secret = place.dna("a.dna", &["add", "secret", "--by", &me]).unwrap()["ids"][0].clone();
+    let secret = place.dna("a.dna", &["datum", "add", "secret", "--by", &me]).unwrap()["ids"][0].clone();
     let secret = secret.as_str().unwrap();
-    let why = place.dna("a.dna", &["add", "before the move", "--by", &me]).unwrap()["ids"][0].clone();
+    let why = place
+        .dna("a.dna", &["datum", "add", "before the move", "--by", &me])
+        .unwrap()["ids"][0]
+        .clone();
     let copied = place
-        .dna("a.dna", &["copy", "b.dna", "--by", &me, "--why", why.as_str().unwrap()])
+        .dna(
+            "a.dna",
+            &["store", "copy", "b.dna", "--by", &me, "--why", why.as_str().unwrap()],
+        )
         .unwrap();
     let full = place.at("b.dna").canonicalize().unwrap();
     assert_eq!(copied["copy"], full.to_str().unwrap(), "R708");
@@ -713,18 +729,18 @@ fn a_person_copies_a_store_and_goes_on_from_either() {
     assert_eq!(mode & 0o777, 0o600, "R704");
 
     let point = copied["point"].as_str().unwrap();
-    let last = place.dna("a.dna", &["recent", "--most", "1"]).unwrap()["changes"][0].clone();
+    let last = place.dna("a.dna", &["change", "recent", "--most", "1"]).unwrap()["changes"][0].clone();
     assert_eq!(
         (&last["recording"]["by"], &last["recording"]["why"]),
         (&json!(me), &why),
         "R709: {last}"
     );
-    let state = ["state", &me, "--instance", "copying", "--recorded-by", point];
+    let state = ["datum", "state", &me, "--instance", "copying", "--recorded-by", point];
     let both = ["a.dna", "b.dna"].map(|store| place.dna(store, &state).unwrap());
     assert_eq!(both[0], both[1], "R714");
 
     let mine = ["a.dna", "b.dna"].map(|store| {
-        let added = place.dna(store, &["add", store, "--by", &me]).unwrap();
+        let added = place.dna(store, &["datum", "add", store, "--by", &me]).unwrap();
         (
             added["ids"][0].as_str().unwrap().to_owned(),
             added["point"].as_str().unwrap().to_owned(),
@@ -732,9 +748,9 @@ fn a_person_copies_a_store_and_goes_on_from_either() {
     });
     for (store, (other, later)) in [("a.dna", &mine[1]), ("b.dna", &mine[0])] {
         for typed in [
-            &["get", other.as_str()][..],
-            &["changes", "--after", later],
-            &["erase", other, "--by", &me],
+            &["datum", "get", other.as_str()][..],
+            &["change", "list", "--after", later],
+            &["datum", "erase", other, "--by", &me],
         ] {
             let refused = place.dna(store, typed).unwrap_err();
             assert_eq!(refused["cause"], "another-store", "R718: {typed:?}");
@@ -744,7 +760,7 @@ fn a_person_copies_a_store_and_goes_on_from_either() {
                 .contains(typed.iter().find(|one| one.contains('/')).unwrap()));
         }
         assert_eq!(
-            place.dna(store, &["changes", "--after", point]).unwrap()["changes"]
+            place.dna(store, &["change", "list", "--after", point]).unwrap()["changes"]
                 .as_array()
                 .unwrap()
                 .len(),
@@ -753,12 +769,12 @@ fn a_person_copies_a_store_and_goes_on_from_either() {
         );
     }
 
-    let erased = place.dna("a.dna", &["erase", secret, "--by", &me]).unwrap();
+    let erased = place.dna("a.dna", &["datum", "erase", secret, "--by", &me]).unwrap();
     assert_eq!(erased["copies"][0]["place"], copied["copy"], "R430");
     assert_eq!(erased["copies"][0]["at"], copied["at"], "R430");
-    let there = place.dna("b.dna", &["get", secret]).unwrap();
+    let there = place.dna("b.dna", &["datum", "get", secret]).unwrap();
     assert_eq!(there["datums"][0]["content"], "secret", "R720");
-    let erased = place.dna("b.dna", &["erase", secret, "--by", &me]).unwrap();
+    let erased = place.dna("b.dna", &["datum", "erase", secret, "--by", &me]).unwrap();
     assert_eq!(
         (&erased["erased"][0], &erased["copied_from_another"]),
         (&json!(secret), &json!(true)),
@@ -771,7 +787,7 @@ fn a_request_to_copy_is_refused_for_the_first_cause_that_holds() {
     let place = Place::new();
     let me = place.me();
     fs::write(place.at("taken"), "").unwrap();
-    let before = (files(place.0.path()), place.dna("a.dna", &["about"]).unwrap());
+    let before = (files(place.0.path()), place.dna("a.dna", &["store", "show"]).unwrap());
     let ask = |request: Value| place.dna("a.dna", &["do", &request.to_string()]).unwrap_err()["cause"].clone();
     let taken = place.at("taken").to_str().unwrap().to_owned();
     assert_eq!(ask(json!({ "do": "copy", "place": "taken" })), "no-author", "R707");
@@ -805,7 +821,7 @@ fn a_request_to_copy_is_refused_for_the_first_cause_that_holds() {
         );
     }
     assert_eq!(
-        (files(place.0.path()), place.dna("a.dna", &["about"]).unwrap()),
+        (files(place.0.path()), place.dna("a.dna", &["store", "show"]).unwrap()),
         before,
         "R705, R706, R707"
     );
@@ -816,7 +832,7 @@ fn of_many_requests_for_one_place_one_is_done() {
     let place = Place::new();
     let me = place.me();
     let asked: Vec<Child> = (0..8)
-        .map(|_| place.start("a.dna", &["copy", "b.dna", "--by", &me]))
+        .map(|_| place.start("a.dna", &["store", "copy", "b.dna", "--by", &me]))
         .collect();
     let told: Vec<_> = asked.into_iter().map(told).collect();
     assert_eq!(told.iter().filter(|told| told.is_ok()).count(), 1, "R705");
@@ -832,7 +848,7 @@ fn a_store_is_used_while_it_is_copied_and_the_copy_outlives_who_asked() {
     let place = Place::new();
     let me = place.me();
     place.fill(&me);
-    let mut asked = place.start("a.dna", &["copy", "b.dna", "--by", &me]);
+    let mut asked = place.start("a.dna", &["store", "copy", "b.dna", "--by", &me]);
     let seen = place.is_being_written("b.dna");
     if seen {
         for file in files(place.0.path()).iter().filter(|file| file.starts_with("b.dna")) {
@@ -842,14 +858,14 @@ fn a_store_is_used_while_it_is_copied_and_the_copy_outlives_who_asked() {
     }
     asked.kill().unwrap();
     asked.wait().unwrap();
-    place.dna("a.dna", &["add", "meanwhile", "--by", &me]).unwrap();
+    place.dna("a.dna", &["datum", "add", "meanwhile", "--by", &me]).unwrap();
     let until = Instant::now() + Duration::from_secs(30);
     while !place.at("b.dna").exists() {
         assert!(Instant::now() < until, "R710");
         std::thread::sleep(Duration::from_millis(5));
     }
     let count = |store| {
-        place.dna(store, &["recent", "--most", "9"]).unwrap()["changes"]
+        place.dna(store, &["change", "recent", "--most", "9"]).unwrap()["changes"]
             .as_array()
             .unwrap()
             .len()
@@ -865,7 +881,7 @@ fn a_killed_service_leaves_no_half_copy() {
     let mut cut_short = 0;
     for at in 0..6 {
         let name = format!("b{at}.dna");
-        let asked = place.start("a.dna", &["copy", &name, "--by", &me]);
+        let asked = place.start("a.dna", &["store", "copy", &name, "--by", &me]);
         if !place.is_being_written(&name) {
             told(asked).unwrap();
             continue;
@@ -873,7 +889,7 @@ fn a_killed_service_leaves_no_half_copy() {
         std::thread::sleep(Duration::from_millis(at * 7));
         place.kill("a.dna");
         let _ = told(asked);
-        let last = place.dna("a.dna", &["recent", "--most", "1"]).unwrap()["changes"][0].clone();
+        let last = place.dna("a.dna", &["change", "recent", "--most", "1"]).unwrap()["changes"][0].clone();
         let is_withdrawn = last["datums"][0]["connects"]["withdraws"].is_array();
         let left = files(place.0.path());
         assert!(!left.iter().any(|file| file.contains(".copying")), "R712: {left:?}");
@@ -893,7 +909,7 @@ fn a_service_that_must_leave_ends_its_copy_first() {
     let mut ended = 0;
     for at in 0..6 {
         let name = format!("b{at}.dna");
-        let asked = place.start("a.dna", &["copy", &name, "--by", &me]);
+        let asked = place.start("a.dna", &["store", "copy", &name, "--by", &me]);
         if place.is_being_written(&name) {
             let door = place.door("a.dna");
             let (port, key) = (door["port"].as_u64().unwrap() as u16, door["key"].as_str().unwrap());
@@ -908,7 +924,7 @@ fn a_service_that_must_leave_ends_its_copy_first() {
                 assert_eq!(refused["cause"], "copy-not-finished", "R506, R711");
                 let left = files(place.0.path());
                 assert!(!left.iter().any(|file| file.starts_with(&name)), "R711: {left:?}");
-                let last = place.dna("a.dna", &["recent", "--most", "1"]).unwrap();
+                let last = place.dna("a.dna", &["change", "recent", "--most", "1"]).unwrap();
                 let last = &last["changes"][0]["datums"][0]["connects"];
                 assert!(last["withdraws"].is_array(), "R711: {last}");
                 ended += 1;
@@ -922,19 +938,19 @@ fn a_service_that_must_leave_ends_its_copy_first() {
 fn a_copy_takes_the_place_of_a_store_whose_service_still_runs() {
     let place = Place::new();
     let me = place.me();
-    place.dna("a.dna", &["copy", "b.dna", "--by", &me]).unwrap();
-    place.dna("a.dna", &["add", "lost", "--by", &me]).unwrap();
+    place.dna("a.dna", &["store", "copy", "b.dna", "--by", &me]).unwrap();
+    place.dna("a.dna", &["datum", "add", "lost", "--by", &me]).unwrap();
     fs::remove_file(place.at("a.dna")).unwrap();
     assert_eq!(
-        place.dna("a.dna", &["about"]).unwrap_err()["cause"],
+        place.dna("a.dna", &["store", "show"]).unwrap_err()["cause"],
         "store-gone",
         "R724"
     );
     assert!(!place.at("a.dna").exists(), "R724");
     fs::rename(place.at("b.dna"), place.at("a.dna")).unwrap();
-    let added = place.dna("a.dna", &["add", "kept", "--by", &me]).unwrap();
+    let added = place.dna("a.dna", &["datum", "add", "kept", "--by", &me]).unwrap();
     place.kill("a.dna");
-    let changes = place.dna("a.dna", &["changes"]).unwrap().to_string();
+    let changes = place.dna("a.dna", &["change", "list"]).unwrap().to_string();
     assert!(changes.contains("kept") && !changes.contains("lost"), "R722, R724");
     assert!(changes.contains(added["point"].as_str().unwrap()), "R724");
 }
@@ -944,7 +960,7 @@ fn a_copy_takes_the_place_of_a_store_whose_service_still_runs() {
 fn replaced<T>(before: impl FnOnce(&Place, &str) -> T) -> (Place, Value, T) {
     let place = Place::new();
     let me = place.me();
-    place.dna("a.dna", &["copy", "b.dna", "--by", &me]).unwrap();
+    place.dna("a.dna", &["store", "copy", "b.dna", "--by", &me]).unwrap();
     for store in ["a.dna", "b.dna"] {
         for at in 0..10 {
             let datums: Vec<_> = (0..20)
@@ -958,7 +974,7 @@ fn replaced<T>(before: impl FnOnce(&Place, &str) -> T) -> (Place, Value, T) {
             assert!(command.stdin(asked).stdout(Stdio::null()).status().unwrap().success());
         }
     }
-    let held = place.dna("b.dna", &["changes"]).unwrap();
+    let held = place.dna("b.dna", &["change", "list"]).unwrap();
     place.dna("b.dna", &["service", "stop"]).unwrap();
     // Only the file itself is moved, so everything has to be in it.
     let file = rusqlite::Connection::open(place.at("b.dna")).unwrap();
@@ -977,7 +993,7 @@ fn is_refused_until_the_log_is_gone(place: &Place, held: &Value, typed: &[&str])
     let log = place.at("a.dna-wal");
     let files = || (fs::read(place.at("a.dna")).unwrap(), fs::read(&log).unwrap());
     let before = files();
-    for typed in [typed, &["about"]] {
+    for typed in [typed, &["store", "show"]] {
         let refused = place.dna("a.dna", typed).unwrap_err();
         assert_eq!(refused["cause"], "leftovers", "R722: {typed:?}: {refused}");
         assert!(
@@ -987,7 +1003,7 @@ fn is_refused_until_the_log_is_gone(place: &Place, held: &Value, typed: &[&str])
         assert!(files() == before, "R722: {typed:?}");
     }
     fs::remove_file(&log).unwrap();
-    assert_eq!(place.dna("a.dna", &["changes"]).unwrap(), *held, "R722, R724");
+    assert_eq!(place.dna("a.dna", &["change", "list"]).unwrap(), *held, "R722, R724");
 }
 
 #[test]
@@ -1001,21 +1017,25 @@ fn nothing_of_an_earlier_store_gets_into_the_copy_when_its_service_ends() {
             scope.spawn(move || {
                 let (place, held, ()) = replaced(|_, _| ());
                 place.dna("a.dna", typed).unwrap();
-                assert_eq!(place.dna("a.dna", &["changes"]).unwrap(), held, "R722, R724: {typed:?}");
+                assert_eq!(
+                    place.dna("a.dna", &["change", "list"]).unwrap(),
+                    held,
+                    "R722, R724: {typed:?}"
+                );
             });
         }
         // Also when the copy comes only after the end.
         scope.spawn(|| {
             let (place, held, _) = replaced(|place, _| place.dna("a.dna", &["service", "stop"]).unwrap());
-            assert_eq!(place.dna("a.dna", &["changes"]).unwrap(), held, "R722, R724");
+            assert_eq!(place.dna("a.dna", &["change", "list"]).unwrap(), held, "R722, R724");
         });
         // It ends by itself once an erasure is finished, which another reader holds up until the copy is there.
         scope.spawn(|| {
             let (place, held, (reader, mut service)) = replaced(|place, me| {
-                let secret = place.dna("a.dna", &["add", "secret", "--by", me]).unwrap()["ids"][0].clone();
+                let secret = place.dna("a.dna", &["datum", "add", "secret", "--by", me]).unwrap()["ids"][0].clone();
                 let reader = reads(&place.at("a.dna"));
                 place
-                    .dna("a.dna", &["erase", secret.as_str().unwrap(), "--by", me])
+                    .dna("a.dna", &["datum", "erase", secret.as_str().unwrap(), "--by", me])
                     .unwrap();
                 place.kill("a.dna");
                 let mut service = place.start("a.dna", &["serve", "--idle-minutes", "0"]);
@@ -1032,7 +1052,7 @@ fn nothing_of_an_earlier_store_gets_into_the_copy_when_its_service_ends() {
             drop(reader);
             assert!(service.wait().unwrap().success());
             assert_eq!(fs::metadata(place.at("a.dna-wal")).unwrap().len(), 0, "R724");
-            assert_eq!(place.dna("a.dna", &["changes"]).unwrap(), held, "R722, R724");
+            assert_eq!(place.dna("a.dna", &["change", "list"]).unwrap(), held, "R722, R724");
         });
     });
 }
@@ -1050,13 +1070,13 @@ fn a_log_that_its_service_could_not_empty_is_not_taken_for_that_of_the_copy() {
         scope.spawn(|| {
             let (place, held, ()) = replaced(|_, _| ());
             place.kill("a.dna");
-            is_refused_until_the_log_is_gone(&place, &held, &["add", "lost", "--by", "me"]);
+            is_refused_until_the_log_is_gone(&place, &held, &["datum", "add", "lost", "--by", "me"]);
         });
         scope.spawn(|| {
             // The reader is older than the last datums, so they cannot leave the log.
             let (place, held, reader) = replaced(|place, me| {
                 let reader = reads(&place.at("a.dna"));
-                place.dna("a.dna", &["add", "later", "--by", me]).unwrap();
+                place.dna("a.dna", &["datum", "add", "later", "--by", me]).unwrap();
                 reader
             });
             let refused = place.dna("a.dna", &["service", "restart"]).unwrap_err();
@@ -1074,7 +1094,7 @@ fn the_log_of_a_store_itself_is_no_leftover() {
     let me = place.me();
     // This puts everything so far into the file, the mark too.
     place.dna("a.dna", &["service", "stop"]).unwrap();
-    place.dna("a.dna", &["add", "kept", "--by", &me]).unwrap();
+    place.dna("a.dna", &["datum", "add", "kept", "--by", &me]).unwrap();
     place.kill("a.dna");
     let backup = Place::new();
     for file in files(place.0.path()) {
@@ -1082,7 +1102,7 @@ fn the_log_of_a_store_itself_is_no_leftover() {
     }
     for place in [&place, &backup] {
         assert!(fs::metadata(place.at("a.dna-wal")).unwrap().len() > 0);
-        let changes = place.dna("a.dna", &["changes"]).unwrap().to_string();
+        let changes = place.dna("a.dna", &["change", "list"]).unwrap().to_string();
         assert!(changes.contains("\"kept\""), "R5, R722");
     }
 }
@@ -1091,13 +1111,15 @@ fn the_log_of_a_store_itself_is_no_leftover() {
 fn killed(names: [&str; 2]) -> (Place, [Value; 2]) {
     let place = Place::new();
     let held = names.map(|name| {
-        let me = place.dna(name, &["set-up", name, "--by", "me"]).unwrap()["by"].clone();
+        let me = place.dna(name, &["instance", "set-up", name, "--by", "me"]).unwrap()["by"].clone();
         place.dna(name, &["service", "stop"]).unwrap();
         for at in 0..30 {
             let text = format!("{name} {at} {}", "x".repeat(3000));
-            place.dna(name, &["add", &text, "--by", me.as_str().unwrap()]).unwrap();
+            place
+                .dna(name, &["datum", "add", &text, "--by", me.as_str().unwrap()])
+                .unwrap();
         }
-        let held = place.dna(name, &["changes"]).unwrap();
+        let held = place.dna(name, &["change", "list"]).unwrap();
         place.kill(name);
         held
     });
@@ -1118,7 +1140,7 @@ fn may_be_mixed(place: &Place) {
             .collect::<Vec<_>>()
     };
     let before = seen();
-    let refused = place.dna("a.dna", &["about"]).unwrap_err();
+    let refused = place.dna("a.dna", &["store", "show"]).unwrap_err();
     assert_eq!(refused["cause"], "leftovers", "R722: {refused}");
     let message = refused["message"].as_str().unwrap();
     for told in [
@@ -1140,7 +1162,7 @@ fn a_store_that_came_with_its_log_is_opened_with_all_of_it() {
     moves(&place, "o.dna", "a.dna");
     moves(&place, "o.dna-wal", "a.dna-wal");
     for _ in 0..3 {
-        assert_eq!(place.dna("a.dna", &["changes"]).unwrap(), held, "R5, R722");
+        assert_eq!(place.dna("a.dna", &["change", "list"]).unwrap(), held, "R5, R722");
         place.kill("a.dna");
     }
 
@@ -1151,7 +1173,7 @@ fn a_store_that_came_with_its_log_is_opened_with_all_of_it() {
     }
     may_be_mixed(&place);
     fs::remove_file(place.at("a.dna.door")).unwrap();
-    assert_eq!(place.dna("a.dna", &["changes"]).unwrap(), held, "R5, R722");
+    assert_eq!(place.dna("a.dna", &["change", "list"]).unwrap(), held, "R5, R722");
 }
 
 /// A backup is the same store, so nothing in the two files tells them apart.
@@ -1176,19 +1198,19 @@ fn a_backup_is_not_mixed_with_the_log_of_the_store_it_replaces() {
     for put_back in ways {
         let place = Place::new();
         let me = place.me();
-        let held = place.dna("a.dna", &["changes"]).unwrap();
+        let held = place.dna("a.dna", &["change", "list"]).unwrap();
         place.dna("a.dna", &["service", "stop"]).unwrap();
         fs::copy(place.at("a.dna"), place.at("backup")).unwrap();
         for at in 0..90 {
             let text = format!("{at} {}", "x".repeat(3000));
-            place.dna("a.dna", &["add", &text, "--by", &me]).unwrap();
+            place.dna("a.dna", &["datum", "add", &text, "--by", &me]).unwrap();
         }
         place.kill("a.dna");
         put_back(&place);
         may_be_mixed(&place);
         moves(&place, "a.dna-wal", "kept-wal");
-        assert_eq!(place.dna("a.dna", &["changes"]).unwrap(), held, "R722");
-        assert_eq!(place.dna("a.dna", &["check"]).unwrap()["whole"], true, "R722");
+        assert_eq!(place.dna("a.dna", &["change", "list"]).unwrap(), held, "R722");
+        assert_eq!(place.dna("a.dna", &["store", "check"]).unwrap()["whole"], true, "R722");
     }
 }
 
@@ -1203,7 +1225,7 @@ fn the_log_of_a_store_that_was_moved_away_is_kept_for_it() {
             fs::remove_file(place.at("a.dna.door")).unwrap();
         }
         let before = files(place.0.path());
-        let refused = place.dna("a.dna", &["about"]).unwrap_err();
+        let refused = place.dna("a.dna", &["store", "show"]).unwrap_err();
         assert_eq!(refused["cause"], "leftovers", "R722: {step}: {refused}");
         let message = refused["message"].as_str().unwrap();
         for told in [
@@ -1219,7 +1241,7 @@ fn the_log_of_a_store_that_was_moved_away_is_kept_for_it() {
         assert!(fs::read(place.at("a.dna-wal")).unwrap() == log, "R722: {step}");
     }
     moves(&place, "away", "a.dna");
-    assert_eq!(place.dna("a.dna", &["changes"]).unwrap(), held, "R5");
+    assert_eq!(place.dna("a.dna", &["change", "list"]).unwrap(), held, "R5");
 }
 
 #[test]
@@ -1227,8 +1249,8 @@ fn an_empty_log_keeps_no_new_store_away() {
     let place = Place::new();
     fs::write(place.at("a.dna-wal"), "").unwrap();
     let me = place.me();
-    place.dna("a.dna", &["copy", "b.dna", "--by", &me]).unwrap();
-    place.dna("b.dna", &["about"]).expect("R716");
+    place.dna("a.dna", &["store", "copy", "b.dna", "--by", &me]).unwrap();
+    place.dna("b.dna", &["store", "show"]).expect("R716");
 }
 
 /// `cp` writes into the file that is there, so nothing tells that it is another store now.
@@ -1238,7 +1260,9 @@ fn a_damaged_store_with_a_log_says_what_to_do_after_a_backup() {
     let me = place.me();
     // More than a service reads when it starts.
     for _ in 0..20 {
-        place.dna("a.dna", &["add", &"x".repeat(20_000), "--by", &me]).unwrap();
+        place
+            .dna("a.dna", &["datum", "add", &"x".repeat(20_000), "--by", &me])
+            .unwrap();
     }
     place.dna("a.dna", &["service", "stop"]).unwrap();
     let damage = |place: &Place| {
@@ -1254,10 +1278,12 @@ fn a_damaged_store_with_a_log_says_what_to_do_after_a_backup() {
     };
     let whole = fs::read(place.at("a.dna")).unwrap();
     damage(&place);
-    assert!(!told(&["changes"]).contains(way), "R9: no log is there");
+    assert!(!told(&["change", "list"]).contains(way), "R9: no log is there");
     let _ = place.dna("a.dna", &["service", "stop"]);
     fs::write(place.at("a.dna"), &whole).unwrap();
-    place.dna("a.dna", &["add", "in the log", "--by", &me]).unwrap();
+    place
+        .dna("a.dna", &["datum", "add", "in the log", "--by", &me])
+        .unwrap();
     place.kill("a.dna");
     let log = fs::read(place.at("a.dna-wal")).unwrap();
     for runs in [false, true] {
@@ -1266,7 +1292,7 @@ fn a_damaged_store_with_a_log_says_what_to_do_after_a_backup() {
             place.dna("a.dna", &["service", "start"]).unwrap();
         }
         damage(&place);
-        let message = told(&["changes"]);
+        let message = told(&["change", "list"]);
         for part in [
             way,
             "first copy",
@@ -1310,7 +1336,7 @@ fn a_killed_service_never_keeps_the_next_one_from_its_store() {
     for (at, change) in changes.into_iter().enumerate() {
         tells(&place, change);
         assert!(fs::metadata(place.at("a.dna-wal")).unwrap().len() > 0);
-        assert_eq!(place.dna("a.dna", &["changes"]).unwrap(), held, "R5: {at}");
+        assert_eq!(place.dna("a.dna", &["change", "list"]).unwrap(), held, "R5: {at}");
         place.kill("a.dna");
     }
     // Where nothing but the marks can tell, a doubt is told.
@@ -1355,11 +1381,8 @@ fn agents_and_the_dashboard_make_no_copy() {
     agent.kill().unwrap();
     agent.wait().unwrap();
 
-    let opened = place
-        .start("a.dna", &["open", "--no-browser"])
-        .wait_with_output()
-        .unwrap();
-    let address = String::from_utf8(opened.stdout).unwrap().trim().to_owned();
+    let opened = place.dna("a.dna", &["open", "--no-browser"]).unwrap();
+    let address = opened["address"].as_str().unwrap();
     let port = place.door("a.dna")["port"].as_u64().unwrap() as u16;
     let send = |head: String, body: &str| {
         let mut line = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
@@ -1414,7 +1437,7 @@ fn a_stop_waits_for_a_copy_and_the_service_goes_on_meanwhile() {
             fs::write(place.at("a.dna.door"), door.to_string()).unwrap();
         }
         let (name, second) = (format!("b{at}.dna"), format!("c{at}.dna"));
-        let asked = place.start("a.dna", &["copy", &name, "--by", &me]);
+        let asked = place.start("a.dna", &["store", "copy", &name, "--by", &me]);
         if !place.is_being_written(&name) {
             told(asked).unwrap();
             continue;
@@ -1432,20 +1455,23 @@ fn a_stop_waits_for_a_copy_and_the_service_goes_on_meanwhile() {
             continue;
         }
         assert!(line.contains(place.at("a.dna").to_str().unwrap()), "R569: {line}");
-        assert!(place.dna("a.dna", &["about"]).is_ok(), "R569: it goes on answering");
+        assert!(
+            place.dna("a.dna", &["store", "show"]).is_ok(),
+            "R569: it goes on answering"
+        );
         if at % 4 == 2 {
             // The person ends the command.
             stop.kill().unwrap();
             stop.wait().unwrap();
             assert!(is_finished(&place, &name, asked), "R569");
-            assert!(place.dna("a.dna", &["about"]).is_ok());
+            assert!(place.dna("a.dna", &["store", "show"]).is_ok());
             assert_eq!(
                 place.door("a.dna")["process"],
                 before,
                 "R569: neither stopped nor restarted"
             );
         } else {
-            let meanwhile = place.start("a.dna", &["copy", &second, "--by", &me]);
+            let meanwhile = place.start("a.dna", &["store", "copy", &second, "--by", &me]);
             let mut told = String::new();
             stop.stdout.take().unwrap().read_to_string(&mut told).unwrap();
             said.read_to_string(&mut line).unwrap();
@@ -1465,7 +1491,7 @@ fn a_stop_waits_for_a_copy_and_the_service_goes_on_meanwhile() {
         }
         waited += 1;
         // A stopped one starts again here.
-        place.dna("a.dna", &["about"]).unwrap();
+        place.dna("a.dna", &["store", "show"]).unwrap();
     }
     assert!(waited > 3, "R569: too few copies were waited for, {waited}");
 }
@@ -1478,7 +1504,7 @@ fn a_stop_without_waiting_names_the_copies_it_ended() {
     let mut ended = 0;
     for at in 0..6 {
         let name = format!("b{at}.dna");
-        let asked = place.start("a.dna", &["copy", &name, "--by", &me]);
+        let asked = place.start("a.dna", &["store", "copy", &name, "--by", &me]);
         place.is_being_written(&name);
         // One of them is from before the numbers.
         if at % 3 == 2 {
@@ -1496,7 +1522,7 @@ fn a_stop_without_waiting_names_the_copies_it_ended() {
             json!([fs::canonicalize(place.0.path()).unwrap().join(&name)])
         };
         assert_eq!(told["copies_ended"], expected, "R553, R566: {at}");
-        place.dna("a.dna", &["about"]).unwrap();
+        place.dna("a.dna", &["store", "show"]).unwrap();
     }
     assert!(ended > 2, "R566: too few copies were ended, {ended}");
 }

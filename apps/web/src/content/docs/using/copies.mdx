@@ -6,7 +6,7 @@ description: Keep a DNA store safe with a copy, go back to one, and know what a 
 A copy keeps what a store holds when the disk fails, or before you try something risky.
 
 ```sh
-dna copy /backup/monday.dna --by <you>
+dna store copy /backup/monday.dna --by <you>
 ```
 
 `<you>` is your identity in the store. You can go on using the store while the copy is made. The copy holds everything up to the moment you asked, and nothing later. Until it is finished, nothing is at its place. If it cannot be finished, DNA removes what it wrote.
@@ -16,7 +16,7 @@ dna copy /backup/monday.dna --by <you>
 To use a copy, open it. There is no restore step.
 
 ```sh
-dna --store /backup/monday.dna recent
+dna --store /backup/monday.dna change recent
 ```
 
 To go back to it, put it where the lost store was. Move the files that the old store left beside it, ending in `-wal` and `-shm`, out of the way first. DNA refuses to open a new copy beside the old `-wal` file, because the two would be mixed. Copy the file and keep the original if you may need it again.
@@ -25,7 +25,7 @@ From then on both go their own way. What they shared keeps its identity in both,
 
 ## Erasing
 
-Erasing in one store does not reach into another. The answer to `dna erase` names each copy that may still hold the content, and says so when the store is itself a copy. Erase there too, with the same identity.
+Erasing in one store does not reach into another. The answer to `dna datum erase` names each copy that may still hold the content, and says so when the store is itself a copy. Erase there too, with the same identity.
 
 ## What is refused
 

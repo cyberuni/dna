@@ -373,7 +373,7 @@ impl Home {
 
     fn update_command(&self, site: &Site) -> Command {
         let mut command = self.command(self.link(), site);
-        command.arg("update");
+        command.args(["--format", "json", "update"]);
         command
     }
 
@@ -396,7 +396,8 @@ impl Home {
     fn ask(&self, store: &Path, typed: &[&str]) -> Result<Value, Value> {
         let mut command = Command::new(self.link());
         command.env("HOME", self.at("")).env_remove("XDG_DATA_HOME");
-        let output = command.arg("--store").arg(store).args(typed).output().unwrap();
+        command.args(["--format", "json", "--store"]).arg(store).args(typed);
+        let output = command.output().unwrap();
         let read = |bytes: &[u8]| serde_json::from_slice(bytes).unwrap_or_else(|_| panic!("{output:?}"));
         match output.status.success() {
             true => Ok(read(&output.stdout)),
@@ -408,7 +409,7 @@ impl Home {
     fn serve(&self, name: &str) -> (PathBuf, u64) {
         let store = self.store(name);
         fs::create_dir_all(store.parent().unwrap()).unwrap();
-        self.ask(&store, &["about"]).unwrap();
+        self.ask(&store, &["store", "show"]).unwrap();
         let process = process(&store);
         (store, process)
     }
@@ -572,7 +573,10 @@ fn one_command_installs_dna_and_says_how_to_use_it() {
     );
     assert_eq!(home.runs(), Some(later(1)), "R839");
     let store = home.store("a.dna");
-    assert!(home.ask(&store, &["about"]).unwrap()["store"].is_string(), "R839");
+    assert!(
+        home.ask(&store, &["store", "show"]).unwrap()["store"].is_string(),
+        "R839"
+    );
     // The advice works.
     let line = told.lines().find(|line| line.contains("export PATH")).unwrap().trim();
     let mut advised = home.command(home.at("tools/sh"), &site);
@@ -1160,7 +1164,7 @@ fn no_store_keeps_an_install_or_an_update_away() {
     assert!(home.install(&site).status.success());
     let stores = ["install", "update", "versions.dna"].map(|name| home.at(".local/share/dna").join(name));
     for store in &stores {
-        home.ask(store, &["about"]).unwrap();
+        home.ask(store, &["store", "show"]).unwrap();
     }
     fs::remove_file(home.link()).unwrap();
     let output = home.install(&site);
@@ -1174,22 +1178,25 @@ fn no_store_keeps_an_install_or_an_update_away() {
 #[test]
 fn an_update_mixes_no_earlier_store_into_a_copy() {
     let (site, home, [a, b]) = installed_with_services(["a.dna", "b.dna"]);
-    let me = home.ask(&a, &["set-up", "copying", "--by", "me"]).unwrap()["by"].clone();
+    let me = home.ask(&a, &["instance", "set-up", "copying", "--by", "me"]).unwrap()["by"].clone();
     let me = me.as_str().unwrap();
     let copies = ["used", "new"].map(|name| {
         let copy = home.store(name);
-        home.ask(&a, &["copy", copy.to_str().unwrap(), "--by", me]).unwrap();
+        home.ask(&a, &["store", "copy", copy.to_str().unwrap(), "--by", me])
+            .unwrap();
         copy
     });
-    let set_up = home.ask(&b, &["set-up", "earlier", "--by", "other"]).unwrap();
+    let set_up = home
+        .ask(&b, &["instance", "set-up", "earlier", "--by", "other"])
+        .unwrap();
     for at in 0..20 {
         let text = format!("{at} {}", "x".repeat(2000));
-        home.ask(&copies[0], &["add", &text, "--by", me]).unwrap();
-        home.ask(&a, &["add", &text, "--by", me]).unwrap();
-        home.ask(&b, &["add", &text, "--by", set_up["by"].as_str().unwrap()])
+        home.ask(&copies[0], &["datum", "add", &text, "--by", me]).unwrap();
+        home.ask(&a, &["datum", "add", &text, "--by", me]).unwrap();
+        home.ask(&b, &["datum", "add", &text, "--by", set_up["by"].as_str().unwrap()])
             .unwrap();
     }
-    let held = home.ask(&copies[0], &["changes"]).unwrap();
+    let held = home.ask(&copies[0], &["change", "list"]).unwrap();
     home.ask(&copies[0], &["service", "stop"]).unwrap();
     for (copy, store) in copies.iter().zip([&a, &b]) {
         assert!(fs::metadata(beside(store, "-wal")).unwrap().len() > 0);
@@ -1198,8 +1205,8 @@ fn an_update_mixes_no_earlier_store_into_a_copy() {
     site.offer(&later(1), &program(&later(1)));
     let told = home.updated(&site);
     assert_eq!(told["restarted"], paths(&[&a, &b]), "R851");
-    assert_eq!(home.ask(&a, &["changes"]).unwrap(), held, "R851, copy#R724");
-    let other = home.ask(&b, &["changes"]).unwrap().to_string();
+    assert_eq!(home.ask(&a, &["change", "list"]).unwrap(), held, "R851, copy#R724");
+    let other = home.ask(&b, &["change", "list"]).unwrap().to_string();
     assert!(
         other.contains("copying") && !other.contains("earlier"),
         "R851, copy#R722"
@@ -1265,7 +1272,7 @@ fn an_update_restarts_every_older_service_from_the_new_version() {
             let runs = fs::read_link(format!("/proc/{}/exe", process(store))).unwrap();
             assert_eq!(runs, home.version(&later(1)), "R851");
         }
-        home.ask(store, &["about"]).expect("R851");
+        home.ask(store, &["store", "show"]).expect("R851");
     }
     assert_eq!(home.versions(), [THIS.to_owned(), later(1)].into(), "R861");
     for by in [2, 3] {
@@ -1288,7 +1295,7 @@ fn nobody_notices_an_update() {
     let site = Site::with(THIS);
     let home = Home::with(&site);
     let (store, _) = home.serve("a.dna");
-    let set_up = home.ask(&store, &["set-up", "chat", "--by", "me"]).unwrap();
+    let set_up = home.ask(&store, &["instance", "set-up", "chat", "--by", "me"]).unwrap();
     let me = set_up["by"].as_str().unwrap();
     let is_done = AtomicBool::new(false);
     let confirmed: Vec<String> = thread::scope(|scope| {
@@ -1299,7 +1306,8 @@ fn nobody_notices_an_update() {
                     let mut confirmed = vec![];
                     while !is_done.load(Ordering::Relaxed) {
                         let text = format!("w{writer}.{}", confirmed.len());
-                        home.ask(store, &["add", &text, "--by", me]).expect("reach#R500");
+                        home.ask(store, &["datum", "add", &text, "--by", me])
+                            .expect("reach#R500");
                         confirmed.push(text);
                     }
                     confirmed
@@ -1326,7 +1334,7 @@ fn nobody_notices_an_update() {
         );
         writers.into_iter().flat_map(|writer| writer.join().unwrap()).collect()
     });
-    let changes = home.ask(&store, &["changes"]).unwrap();
+    let changes = home.ask(&store, &["change", "list"]).unwrap();
     let datums = changes["changes"].as_array().unwrap().iter();
     let held: Vec<_> = datums
         .flat_map(|one| one["datums"].as_array().unwrap())
@@ -1459,7 +1467,7 @@ fn an_update_that_is_stopped_later_is_finished_by_the_next() {
     assert_eq!(served_by(second), THIS, "this test needs a service that is still older");
     // One had ended and was not started again.
     kill(&process(first).to_string());
-    home.ask(first, &["about"]).expect("R855");
+    home.ask(first, &["store", "show"]).expect("R855");
     assert_eq!(served_by(first), later(1), "R855");
     let started = process(first);
     assert_eq!(process(second), *service);
@@ -1482,7 +1490,7 @@ fn an_update_that_is_stopped_later_is_finished_by_the_next() {
         update.wait().unwrap();
         assert!(home.runs().is_some(), "R854, R855");
         for (store, _) in &stores {
-            home.ask(store, &["about"]).expect("R855");
+            home.ask(store, &["store", "show"]).expect("R855");
         }
     }
     site.offer(&later(4), &program(&later(4)));
@@ -1542,7 +1550,11 @@ fn a_dna_that_was_not_installed_is_not_updated() {
             .status()
             .unwrap()
             .success());
-        let output = home.command(&place, &site).arg("update").output().unwrap();
+        let output = home
+            .command(&place, &site)
+            .args(["--format", "json", "update"])
+            .output()
+            .unwrap();
         let why = trouble(&output)["message"].as_str().unwrap().to_owned();
         assert!(why.contains(place.to_str().unwrap()), "R858: {why}");
         assert_eq!(home.installed(), before, "R858");
@@ -1594,10 +1606,10 @@ fn dna_looks_for_a_version_only_when_it_is_asked_to() {
         command.args(["--store", &store]).args(typed).output().unwrap()
     };
     for typed in [
-        &["about"][..],
-        &["set-up", "chat", "--by", "me"],
-        &["changes"],
-        &["check"],
+        &["store", "show"][..],
+        &["instance", "set-up", "chat", "--by", "me"],
+        &["change", "list"],
+        &["store", "check"],
         &["service", "status"],
         &["service", "restart"],
         &["open", "--no-browser"],
@@ -1639,7 +1651,7 @@ impl Home {
             .env("HOME", self.at(""))
             .arg("--store")
             .arg(store)
-            .arg("copy")
+            .args(["store", "copy"])
             .arg(to)
             .args(["--by", me]);
         command.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap()
@@ -1651,7 +1663,7 @@ fn an_update_waits_for_a_copy() {
     let site = Site::with(THIS);
     let home = Home::with(&site);
     let (store, _) = home.serve("a.dna");
-    let me = home.ask(&store, &["set-up", "chat", "--by", "me"]).unwrap()["by"]
+    let me = home.ask(&store, &["instance", "set-up", "chat", "--by", "me"]).unwrap()["by"]
         .as_str()
         .unwrap()
         .to_owned();
@@ -1679,7 +1691,8 @@ fn an_update_waits_for_a_copy() {
             .by_ref()
             .any(|line| line.contains("is making a copy") && line.contains(store.to_str().unwrap()));
         if is_waiting {
-            home.ask(&store, &["about"]).expect("R862: it goes on answering");
+            home.ask(&store, &["store", "show"])
+                .expect("R862: it goes on answering");
             if at % 3 == 2 {
                 // A person who does not want to wait still ends the copy.
                 let told = home.ask(&store, &["service", "restart", "--now"]).unwrap();
@@ -1850,7 +1863,7 @@ fn an_update_goes_back_when_no_service_starts_on_the_new_version() {
     for store in [&a, &b] {
         assert_eq!(served_by(store), THIS, "R864");
         assert!(is_running(process(store)), "R864");
-        home.ask(store, &["about"]).expect("R864");
+        home.ask(store, &["store", "show"]).expect("R864");
     }
     // Another version may work, and then the update goes on as any other.
     site.offer(&later(2), &program(&later(2)));
@@ -1907,7 +1920,7 @@ fn a_service_that_hangs_is_ended_when_dna_goes_back() {
     is_back(&home, &output, &[&a, &b], "R864");
     for store in [&a, &b] {
         assert_eq!(served_by(store), THIS, "R864");
-        home.ask(store, &["about"]).expect("R864");
+        home.ask(store, &["store", "show"]).expect("R864");
     }
     for hung in hung {
         assert!(!is_running(hung.join().unwrap().into()), "R864: it is ended");
@@ -2061,7 +2074,7 @@ impl Home {
         let served = StandIn::new(self, "again.dna");
         // The version that is the current one here is a script, which cannot be the one that updates.
         let mut update = self.command(self.version(THIS), site);
-        let update = update.arg("update").spawn().unwrap();
+        let update = update.args(["--format", "json", "update"]).spawn().unwrap();
         assert_eq!(served.answer("200 OK"), "/open");
         assert_eq!(served.answer("200 OK"), "/leave?after_copies=true");
         fs::remove_file(beside(&store, ".door")).unwrap();
@@ -2331,8 +2344,8 @@ fn no_store_is_removed() {
                     let stores = names.map(|name| home.at(".local/share/dna").join(name));
                     let kept = stores.map(|store| {
                         fs::create_dir_all(store.parent().unwrap()).unwrap();
-                        let me = home.ask(&store, &["set-up", "chat", "--by", "me"]).unwrap()["by"].clone();
-                        home.ask(&store, &["add", "kept", "--by", me.as_str().unwrap()])
+                        let me = home.ask(&store, &["instance", "set-up", "chat", "--by", "me"]).unwrap()["by"].clone();
+                        home.ask(&store, &["datum", "add", "kept", "--by", me.as_str().unwrap()])
                             .unwrap();
                         if !is_served {
                             home.ask(&store, &["service", "stop"]).unwrap();
@@ -2342,7 +2355,7 @@ fn no_store_is_removed() {
                     does(&home);
                     for store in kept {
                         assert!(store.exists(), "R879: {how}: {}", store.display());
-                        let held = home.ask(&store, &["changes"]).unwrap().to_string();
+                        let held = home.ask(&store, &["change", "list"]).unwrap().to_string();
                         assert!(held.contains("\"kept\""), "R879: {how}: {}", store.display());
                     }
                 });

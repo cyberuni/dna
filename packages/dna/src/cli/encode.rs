@@ -1,0 +1,230 @@
+//! Writes a value as TOON, or as text for a person.
+
+use serde_json::{Map, Value};
+
+/// A value as TOON: a list of things with the same plain parts is a table, and a single thing is `name: value` lines.
+pub fn toon(value: &Value) -> Vec<String> {
+    match value {
+        Value::Object(all) => all.iter().flat_map(|(name, one)| toon_named(name, one)).collect(),
+        Value::Array(_) => toon_named("", value),
+        plain => vec![scalar(plain)],
+    }
+}
+
+fn toon_named(name: &str, value: &Value) -> Vec<String> {
+    let name = key(name);
+    match value {
+        Value::Object(all) => {
+            let mut lines = vec![format!("{name}:")];
+            lines.extend(toon(value).into_iter().map(indent));
+            if all.is_empty() {
+                lines[0] = format!("{name}: {{}}");
+            }
+            lines
+        }
+        Value::Array(all) if all.iter().all(is_plain) => {
+            let row: Vec<_> = all.iter().map(scalar).collect();
+            let row = row.join(",");
+            let space = if row.is_empty() { "" } else { " " };
+            vec![format!("{name}[{}]:{space}{row}", all.len())]
+        }
+        Value::Array(all) => match columns(all) {
+            Some(columns) => {
+                let heads: Vec<_> = columns.iter().map(|one| key(one)).collect();
+                let mut lines = vec![format!("{name}[{}]{{{}}}:", all.len(), heads.join(","))];
+                lines.extend(all.iter().map(|item| {
+                    let row: Vec<_> = columns.iter().map(|column| scalar(&item[column.as_str()])).collect();
+                    indent(row.join(","))
+                }));
+                lines
+            }
+            None => {
+                let mut lines = vec![format!("{name}[{}]:", all.len())];
+                lines.extend(all.iter().flat_map(|item| list_item(toon(item))).map(indent));
+                lines
+            }
+        },
+        plain => vec![format!("{name}: {}", scalar(plain))],
+    }
+}
+
+fn list_item(lines: Vec<String>) -> Vec<String> {
+    let mark = |(at, line): (usize, String)| if at == 0 { format!("- {line}") } else { indent(line) };
+    lines.into_iter().enumerate().map(mark).collect()
+}
+
+fn indent(line: String) -> String {
+    format!("  {line}")
+}
+
+fn is_plain(value: &Value) -> bool {
+    !value.is_object() && !value.is_array()
+}
+
+/// The parts that every thing of a list has, when each of them is plain.
+fn columns(all: &[Value]) -> Option<Vec<String>> {
+    let first: &Map<_, _> = all.first()?.as_object()?;
+    let columns: Vec<String> = first.keys().cloned().collect();
+    let fits = |item: &Value| {
+        item.as_object().is_some_and(|item| {
+            item.len() == columns.len() && columns.iter().all(|one| item.get(one).is_some_and(is_plain))
+        })
+    };
+    (!columns.is_empty() && all.iter().all(fits)).then_some(columns)
+}
+
+fn key(name: &str) -> String {
+    let is_bare = name
+        .chars()
+        .all(|one| one.is_ascii_alphanumeric() || matches!(one, '_' | '.' | '/' | '-' | ' '));
+    if is_bare {
+        name.into()
+    } else {
+        quoted(name)
+    }
+}
+
+fn scalar(value: &Value) -> String {
+    match value {
+        Value::String(text) if reads_as_text(text) => text.clone(),
+        Value::String(text) => quoted(text),
+        other => other.to_string(),
+    }
+}
+
+/// Whether a text can stand without quotes, and still be read as that text.
+fn reads_as_text(text: &str) -> bool {
+    !text.is_empty()
+        && text.trim() == text
+        && !matches!(text, "true" | "false" | "null")
+        && text.parse::<f64>().is_err()
+        && !text.starts_with('-')
+        && !text
+            .chars()
+            .any(|one| one.is_control() || matches!(one, ',' | ':' | '"' | '\\' | '[' | ']' | '{' | '}'))
+}
+
+fn quoted(text: &str) -> String {
+    format!("\"{}\"", escaped(&text.replace('\\', "\\\\").replace('"', "\\\"")))
+}
+
+/// Nothing that somebody wrote can move the cursor of a terminal, or start a line of its own.
+fn escaped(text: &str) -> String {
+    let mut written = String::with_capacity(text.len());
+    for one in text.chars() {
+        match one {
+            '\n' => written.push_str("\\n"),
+            '\r' => written.push_str("\\r"),
+            '\t' => written.push_str("\\t"),
+            one if one.is_control() => written.push_str(&format!("\\u{:04x}", u32::from(one))),
+            one => written.push(one),
+        }
+    }
+    written
+}
+
+/// The same parts for a person: the columns of a list are aligned under a line that names them.
+pub fn text(value: &Value) -> Vec<String> {
+    match value {
+        Value::Object(all) => all.iter().flat_map(|(name, one)| text_named(name, one)).collect(),
+        Value::Array(_) => text_named("", value),
+        plain => vec![word(plain)],
+    }
+}
+
+fn text_named(name: &str, value: &Value) -> Vec<String> {
+    let name = escaped(name);
+    match value {
+        Value::Object(all) if all.is_empty() => vec![format!("{name}: none")],
+        Value::Object(_) => {
+            let mut lines = vec![format!("{name}:")];
+            lines.extend(text(value).into_iter().map(indent));
+            lines
+        }
+        Value::Array(all) if all.is_empty() => vec![format!("{name}: none")],
+        Value::Array(all) if all.iter().all(is_plain) => {
+            let row: Vec<_> = all.iter().map(word).collect();
+            vec![format!("{name} ({}): {}", all.len(), row.join(", "))]
+        }
+        Value::Array(all) => {
+            let mut lines = vec![format!("{name} ({}):", all.len())];
+            match columns(all) {
+                Some(columns) => lines.extend(table(&columns, all).into_iter().map(indent)),
+                None => lines.extend(all.iter().flat_map(|item| list_item(text(item))).map(indent)),
+            }
+            lines
+        }
+        // A text of several lines goes on below its name.
+        Value::String(said) if said.contains('\n') => {
+            let mut lines = vec![format!("{name}:")];
+            lines.extend(said.split('\n').map(|line| indent(escaped(line))));
+            lines
+        }
+        plain => vec![format!("{name}: {}", word(plain))],
+    }
+}
+
+fn word(value: &Value) -> String {
+    match value {
+        Value::String(text) => escaped(text),
+        Value::Null => "-".into(),
+        other => other.to_string(),
+    }
+}
+
+fn table(columns: &[String], all: &[Value]) -> Vec<String> {
+    let mut rows = vec![columns.to_vec()];
+    rows.extend(
+        all.iter()
+            .map(|item| columns.iter().map(|column| word(&item[column.as_str()])).collect()),
+    );
+    let widths: Vec<usize> = (0..columns.len())
+        .map(|at| rows.iter().map(|row| row[at].chars().count()).max().unwrap_or(0))
+        .collect();
+    rows.into_iter()
+        .map(|row| {
+            let cells: Vec<_> = row
+                .iter()
+                .zip(&widths)
+                .map(|(cell, width)| format!("{cell:width$}"))
+                .collect();
+            cells.join("  ").trim_end().to_owned()
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_list_of_alike_things_is_a_table_and_a_text_reads_as_it_was() {
+        let value = json!({ "items": [{ "id": "a/1", "says": "one, two\nthree" }, { "id": "a/2", "says": "12" }] });
+        assert_eq!(
+            toon(&value),
+            ["items[2]{id,says}:", "  a/1,\"one, two\\nthree\"", "  a/2,\"12\""],
+            "R577"
+        );
+        assert_eq!(
+            text(&value),
+            ["items (2):", "  id   says", "  a/1  one, two\\nthree", "  a/2  12"],
+            "R577"
+        );
+    }
+
+    #[test]
+    fn things_with_parts_of_their_own_are_items() {
+        let value = json!({ "items": [{ "id": "a/1", "connects": { "of": ["a/2"] }, "gone": null }] });
+        assert_eq!(
+            toon(&value),
+            [
+                "items[1]:",
+                "  - id: a/1",
+                "    connects:",
+                "      of[1]: a/2",
+                "    gone: null"
+            ]
+        );
+    }
+}

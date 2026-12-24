@@ -31,18 +31,18 @@ export DNA_STORE=/tmp/practice.dna
 An **instance** is a way of using DNA, such as a notebook. It says whose datums count.
 
 ```sh
-dna set-up notebook --by Ada
+dna instance set-up notebook --by Ada
 ```
 
-```json
-{
-  "instance": "bcymfsap/1",
-  "by": "bcymfsap/3",
-  "point": "bcymfsap/5"
-}
+```text
+instance: bcymfsap/1
+by: bcymfsap/3
+point: bcymfsap/5
+help[1]:
+  dna thread list --instance notebook
 ```
 
-Your identities will differ, so in each step use the ones from your own answers. `by` is Ada, who is a datum now. Put her identity in a variable, and make the notebook the instance for the commands that follow:
+The `help` lines offer commands that may come next. Your identities will differ, so in each step use the ones from your own answers. `by` is Ada, who is a datum now. Put her identity in a variable, and make the notebook the instance for the commands that follow:
 
 ```sh
 ADA=bcymfsap/3
@@ -54,7 +54,7 @@ export DNA_INSTANCE=notebook
 Mara is a nurse. That takes four datums: Mara, her name, the field "job", and the fact that joins them. Inside one capture, `#key` refers to another datum of it.
 
 ```sh
-dna capture <<END
+dna datum capture <<END
 { "by": "$ADA", "datums": [
   { "key": "mara" },
   { "content": "Mara", "connects": { "subject": "#mara", "field": "name" } },
@@ -75,17 +75,24 @@ FACT=bcymfsap/9
 Now ask what holds for Mara's job:
 
 ```sh
-dna state $MARA --field $JOB
+dna datum state $MARA --field $JOB
 ```
 
-The answer has one fact, with the content `nurse`, and says who recorded it and when.
+```text
+state[1]{field,value,by,fact}:
+  job (bcymfsap/8),nurse,Ada (bcymfsap/3),bcymfsap/9
+help[1]:
+  dna datum connections bcymfsap/6 --instance notebook
+```
+
+The answer has one fact, with the value `nurse`. It says who recorded it, and the identity of the fact.
 
 ## 5. Correct a mistake
 
 You were wrong: she was a doctor all along. Edit the fact, and say that it was recorded wrongly.
 
 ```sh
-dna edit $FACT doctor --by $ADA --meaning recorded-wrongly
+dna fact edit $FACT doctor --by $ADA --meaning recorded-wrongly
 ```
 
 Keep the `fact` of the answer. It is a new datum, which replaces the first one. Nothing was overwritten.
@@ -99,18 +106,18 @@ DOCTOR=bcymfsap/11
 In September she became a surgeon. This time the world changed, so say that it happened, and since when.
 
 ```sh
-dna edit $DOCTOR surgeon --by $ADA --meaning happened --starts 2026-09-01
+dna fact edit $DOCTOR surgeon --by $ADA --meaning happened --starts 2026-09-01
 ```
 
 ## 7. Ask about the past
 
-Ask three questions, and look at the `content` in each answer.
+Ask three questions, and look at the `value` in each answer.
 
-| Command | Content | The question |
+| Command | Value | The question |
 | --- | --- | --- |
-| `dna state $MARA --field $JOB` | `surgeon` | What holds now? |
-| `dna state $MARA --field $JOB --at 2026-03-01` | `doctor` | What held in March, as far as is known now? |
-| `dna state $MARA --field $JOB --recorded-by $FACT` | `nurse` | What did the store say after your first capture? |
+| `dna datum state $MARA --field $JOB` | `surgeon` | What holds now? |
+| `dna datum state $MARA --field $JOB --at 2026-03-01` | `doctor` | What held in March, as far as is known now? |
+| `dna datum state $MARA --field $JOB --recorded-by $FACT` | `nurse` | What did the store say after your first capture? |
 
 The second answer is not `nurse`, because that was a mistake and never true. The third is `nurse`, because that is what you had written down. The [Time](/dna/concepts/time/) page explains the two.
 
@@ -119,7 +126,7 @@ The second answer is not `nurse`, because that was a mistake and never true. The
 A thread is a set of messages in order. Make one:
 
 ```sh
-dna capture <<END
+dna datum capture <<END
 { "by": "$ADA", "datums": [
   { "key": "thread" },
   { "content": "Plans", "connects": { "subject": "#thread", "field": "name" } }
@@ -131,16 +138,24 @@ Keep the identity of `thread`, and post to it:
 
 ```sh
 THREAD=bcymfsap/16
-dna post $THREAD "Book the train" --by $ADA --direction
+dna thread post $THREAD "Book the train" --by $ADA --direction
 ```
 
 `--direction` marks a message that asks agents to act. A thread is a set, and its messages are the members. To read them:
 
 ```sh
-dna members $THREAD --field text
+dna datum members $THREAD
 ```
 
-Each message comes with who recorded it and when. Its text is under `state`, as the `content` of the fact in the field `text`.
+```text
+members[1]{id,by,text}:
+  bcymfsap/19,Ada (bcymfsap/3),Book the train
+help[2]:
+  dna datum get bcymfsap/19 --instance notebook
+  dna thread post bcymfsap/16 <text> --by <you>
+```
+
+Each message comes with its identity, who recorded it, and its text.
 
 ## 9. See it all
 

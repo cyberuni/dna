@@ -82,7 +82,7 @@ Agreed by the owner on 2026-12-22 (D75). Not designed yet, and it gets a spec be
   is used, is information attached to it, and a question chooses whether to go by that.
 - **Consolidation.** Many small facts are gathered into a summary, which is a datum that names what it came from. When one of those facts is corrected,
   the summary is reported as in doubt or stale.
-- Nothing is lost by either. They change what is shown first, not what is kept. This is not `dna drop`, which removes replaced facts.
+- Nothing is lost by either. They change what is shown first, not what is kept. This is not `dna fact drop`, which removes replaced facts.
 - They serve U5 first. Consolidation needs staleness (U4), which is built. Attention needs a way to record use that does not turn every question into a
   capture, which is the first thing to settle.
 

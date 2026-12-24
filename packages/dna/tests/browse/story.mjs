@@ -13,14 +13,19 @@ export function store() {
 	const folder = mkdtempSync(join(tmpdir(), 'dna-browse-'))
 	const env = { ...process.env, DNA_STORE: join(folder, 'a.dna'), HOME: folder }
 	const run = (...args) => execFileSync(program, args, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
-	const ask = (request) => JSON.parse(run('do', JSON.stringify(request)))
+	const ask = (request) => JSON.parse(run('do', JSON.stringify(request), '--format', 'json'))
 	const door = () => JSON.parse(readFileSync(`${env.DNA_STORE}.door`, 'utf8'))
 	return {
 		ask,
 		run,
-		open: (...view) => run('open', '--no-browser', ...view).trim(),
+		open: (...view) =>
+			run('open', '--no-browser', '--format', 'text', ...view)
+				.trim()
+				.replace(/^address: /, ''),
 		refusal: (request) =>
-			JSON.parse(spawnSync(program, ['do', JSON.stringify(request)], { env, encoding: 'utf8' }).stderr),
+			JSON.parse(
+				spawnSync(program, ['do', JSON.stringify(request), '--format', 'json'], { env, encoding: 'utf8' }).stderr,
+			),
 		door,
 		stop: () => process.kill(door().process),
 		remove() {

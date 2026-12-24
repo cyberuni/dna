@@ -4,6 +4,8 @@ imports:
   store: ../README.md
   store-fit: https://github.com/cyberuni/dna/blob/main/.research/dna-store-fit/conclusion.md
   mcp: https://github.com/cyberuni/dna/blob/main/.research/mcp-protocol/conclusion.md
+  axi: https://clibuilder.github.io/clibuilder/getting-started/axi/
+  "cli-issue": https://github.com/cyberuni/dna/issues/32
 sources:
   decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 metadata:
@@ -75,13 +77,31 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Trigger:** a person or a script has one thing to capture or to ask.
 - **Entry node:** `C`
 - **Entry points:** the command line.
-- **Inputs:** what to do, with what; and, when it is not the own store of the person, the location.
-- **Success:** the answer, in a form that a program can read too.
+- **Inputs:** what to do, with what; the form to answer in, when it is not the default one; and, when it is not the own store of the person, the location.
+- **Success:** the answer, short by default, readable by a person and an agent, and whole as JSON when a script asks for it.
 - **Extensions:**
-  - **UC19.1** (assumed) DNA refuses the request: the cause is given apart from any answer (E515).
+  - **UC19.1** (assumed) DNA refuses the request: the actor is told the cause, and can tell the refusal from an answer (E515).
     <!-- ail -->
   - **UC19.2** (assumed) The command is not understood: nothing is sent (E516).
     <!-- ail -->
+  - **UC19.4** (assumed) What is asked for lists nothing: the actor is told so in words (E554).
+    <!-- ail sdd.decided-by: decisions#D122 -->
+  - **UC19.5** (assumed) The answer holds more, or a longer text, than is shown: the actor is told, and how to get the rest (E555).
+    <!-- ail sdd.decided-by: decisions#D122 -->
+
+### **UC40** (induced) — Find one's way from the command line (A6.1, A11.2)
+<!-- ail sdd.from: cli-issue; sdd.serves: store#{A6.1, A11.2} -->
+
+- **Trigger:** a person or an agent does not know which command to type.
+- **Entry node:** `C`
+- **Entry points:** the command line.
+- **Inputs:** nothing, or a group of commands, or a request for help; and, when it is not the own store of the person, the location.
+- **Success:** the actor sees what the store holds and which commands take it further.
+- **Extensions:**
+  - **UC40.1** (assumed) Help is asked for: the help of that command or group only (E553).
+    <!-- ail sdd.decided-by: decisions#D122 -->
+  - **UC40.2** (assumed) Showing what the store holds needs an instance, and none is named: the actor is told the instances, and how to name one (E556).
+    <!-- ail sdd.decided-by: decisions#D122 -->
 
 ### **UC20** (induced) — Let a program act under an author fixed for it (A11.1, A11.2, A1.1)
 <!-- ail sdd.from: store#A11; sdd.decided-by: decisions#{D51, D52}; sdd.serves: store#{A11.1, A11.2, A1.1} -->
@@ -189,8 +209,13 @@ flowchart TD
   O -->|E513: another user, through the files| o4[Kept out by the machine]
   C([A command])
   C -->|E514: understood, and not refused| c1[The answer]
-  C -->|E515: DNA refuses it| c2[The cause, apart from any answer]
+  C -->|E515: DNA refuses it| c2[The cause, where the form asked for puts it]
   C -->|E516: not understood| c3[Nothing is sent, and it says why]
+  C -->|E552: it names nothing to do, or only a group| c4[What the store holds, and the commands that go further]
+  C -->|E553: it asks for help| c5[The help of that command or group]
+  C -->|E554: what it asks for lists nothing| c6[Said in words]
+  C -->|E555: there is more, or a longer text, than is shown| c7[Told what is left out, and how to get it]
+  C -->|E556: an instance is needed, and none is named| c8[The instances, and how to name one]
   M([The program of an agent connects])
   M -->|E518: it speaks a version that DNA speaks| m1[Told how to use DNA, and which tools there are]
   M -->|E519: it does not| m2[Told a version that DNA speaks]
@@ -301,12 +326,47 @@ flowchart TD
 
 - **R521** (induced) Every request that a use case lists the command line for can be sent from the command line (E514).
   <!-- ail sdd.from: UC19, store#A6 -->
-- **R523** (induced) A program that runs a command can tell a refusal from an answer without reading any text, and gets the cause of a refusal apart from where it reads answers (E514, E515).
-  <!-- ail sdd.from: UC19, store#A6 -->
+- **R523** (assumed) A program that runs a command can tell from its exit status alone, without reading any text, which of three things happened: the command was done; the command line did not understand it, and sent nothing; or it failed in any other way, such as when DNA refused it, could not be reached, or cannot tell whether it was done. Each of the three has its own status (E514, E515, E516).
+  <!-- ail sdd.from: UC19, store#A6, cli-issue -->
 - **R524** (assumed) A command that DNA does not understand sends no request, and says which part it did not understand (E516).
   <!-- ail sdd.from: UC19 -->
 - **R525** (assumed) Each content (K17) can be captured exactly from the command line. The text "12" and the number 12 can both be captured, and are told apart (E514).
   <!-- ail sdd.from: UC19, store#K17 -->
+- **R573** (assumed) The commands that programs run keep their forms. `door` and `speaks` write their answer as one line of JSON on standard output, `change list --follow` one line of JSON for each change, `mcp` the messages of its protocol, `serve` nothing, and `install-this` plain text. Their refusals are JSON on standard error, apart from that of `install-this`, which is a plain message there. None of them offers next steps. `change list --follow` takes `--format json`, which changes nothing, and refuses TOON and text as not understood. The others take no `--format` (E514, E515, E516).
+  <!-- ail sdd.from: UC19; sdd.decided-by: decisions#D122 -->
+- **R574** (assumed) Commands are typed as a group and then what to do: `store show`, `check`, and `copy`; `instance list` and `set-up`; `datum add`, `capture`, `get`, `state`, `find` (by a handle), `connections` (what connects a datum), `members`, and `erase`; `fact edit` and `drop`; `derived list` and `check` (whether kept answers still stand); `thread list` and `post`; `change list` (after a point) and `recent` (newest first); `service status`, `start`, `stop`, and `restart`. `open`, `update`, `do`, and `mcp` have no group, and `door`, `speaks`, `serve`, and `install-this` have none and are in no help. No other name is understood for any of them, such as `recent` or `add` alone (E514, E516).
+  <!-- ail sdd.from: UC19; sdd.decided-by: decisions#D122 -->
+- **R575** (assumed) Every command that R573 does not name takes `--format` with `toon`, `json`, or `text`. Without it, `open`, `update`, and the `service` commands answer as text, and every other as TOON. When the form asked for is not understood, TOON is used. What is printed is the same whether or not a terminal is attached, and no command asks a person a question. `do` sends the request as it was written, and shows the answer as the command that sends the same action does, or, for an action that no command sends, with every field. It does not add the limit of 30 items (E514, E516).
+  <!-- ail sdd.from: UC19, axi; sdd.decided-by: decisions#D122 -->
+- **R576** (assumed) As JSON, the answer to a command that was done is one JSON value with every field of what DNA answered, nothing cut and nothing added, so it offers no next steps. This does not hold for help or for the commands of R573 (E514).
+  <!-- ail sdd.from: UC19; sdd.decided-by: decisions#D122 -->
+- **R577** (assumed) In TOON, a list is a table that states how many rows and which columns it has, and a single thing is `name: value` lines. Text shows the same items, fields, and values for a person, with the columns of a list aligned under a line that names them (E514).
+  <!-- ail sdd.from: UC19, axi; sdd.decided-by: decisions#D122 -->
+- **R578** (assumed) In TOON and text, without `--full`, an item of a list shows these. An instance: identity, name, voices. A thread: identity, name, and who wrote its newest message, and when. A member: identity, who captured it, and what its fields `name` and `text` hold, or the fields that `--field` names. A datum that connects another: identity, roles, what it says. A datum found by a handle: identity, name. A fact of a state, one item for each: field, value, author, identity; a field that is read as a total: field, total. A derived answer: identity, whether it stands, what it says, why. A change: its kind, point, author, how many datums, what they say. Of several datums that `datum get` shows: identity, what it says, connections; one datum alone is shown with all of these as lines. A check of the store: whether it is whole, how many datums, and the problems. What a datum says is its content, or, when it has none, what its field `text` holds. A field is read in an instance. When none is named, by the command or by `DNA_INSTANCE`, a datum says its content only, wherever what it says is shown, so a message says nothing, and everything else of it is still shown. Each mark that DNA gives to say that something is not to be taken as whole or as it looks is shown whenever it is there, with or without `--full`: that facts disagree, that a fact is in doubt or unplaced, that a reading rule could not be used, that history was dropped, that a datum was corrected, erased, or dropped, and that an erasure is pending. With `--full`, an item shows every field that the JSON answer holds (E514).
+  <!-- ail sdd.from: UC19, axi; sdd.decided-by: decisions#D122 -->
+- **R579** (assumed) In TOON and text, the answer to a command that changes the store shows the identities of what it made, changed, or removed and the point of the change where DNA gives one, each list of identities with its count. The answer of an erasure shows everything that DNA answers of it, such as whether it is pending, what was erased or dropped before, what still holds content, and where else the content may still be (E514).
+  <!-- ail sdd.from: UC19; sdd.decided-by: decisions#D122 -->
+- **R580** (assumed) In TOON and text, each list says how many items it shows, and need not say how many there are in all. When there are more, it says so, and gives a command that shows more where there is one. A list with no items says so in words that name what is listed and where, such as that the instance has 0 threads, and is not only an empty table (E554, E555).
+  <!-- ail sdd.from: UC19, axi; sdd.decided-by: decisions#D122 -->
+- **R581** (assumed) In TOON and text, `thread list`, `datum members`, `datum connections`, `derived list`, `change list`, and `change recent` show at most 30 items of a list when the command names none of `--most`, `--part`, and `--full`. When there are more, the command that is offered shows the items that follow, none left out and none repeated, or, for `thread list`, which cannot go on from a place, shows more of them with a larger `--most`. `change list` takes `--most` as `change recent` does (E555).
+  <!-- ail sdd.from: UC19, axi; sdd.decided-by: decisions#D122 -->
+- **R582** (assumed) In TOON and text, a content or value longer than 500 characters is shown as its first 500, followed by how many characters it has and that `--full` shows all of them. With `--full` no text is cut and the limit of 30 items does not hold; a limit that DNA itself puts on an answer still holds and is still said. JSON has neither cut (E555).
+  <!-- ail sdd.from: UC19, axi; sdd.decided-by: decisions#D122 -->
+- **R583** (assumed) Each next step that a command offers is a command that is understood and not refused when run next on the unchanged store, once each placeholder in it, such as one for the author or a text, is replaced by a value of the kind it names. It names the store and the instance that the command named, and is not offered for a thing that cannot take it. Apart from the commands of R573, a command that is not understood names the part that was not, and offers the help of the nearest command or group that was, and a refusal for an instance that is not named, or that the store does not hold, offers `instance list` (E515, E516, E555).
+  <!-- ail sdd.from: UC19, axi; sdd.decided-by: decisions#D122 -->
+- **R587** (assumed) A command that R573 does not name, and that fails, gives the message, the cause where there is one, and whatever else the refusal holds. Asked for as JSON, they are one JSON object on one line, the last on standard error, and nothing of them is on standard output. In TOON and text they are on standard output (E515, E516).
+  <!-- ail sdd.from: UC19, cli-issue; sdd.decided-by: decisions#D122 -->
+
+### UC40
+
+- **R584** (assumed) A group typed alone shows data of the store and then, as next steps, commands of that group only, except that `datum` and `fact` also offer `change recent` when there are more changes than shown. `store` shows what `store show` does; `instance` what `instance list` does; `datum`, `fact`, and `change` the 5 newest changes; `derived` the derived answers that are stale; `thread` what `thread list` does; `service` what `service status` does (E552).
+  <!-- ail sdd.from: UC40, axi; sdd.decided-by: decisions#D122 -->
+- **R585** (assumed) When `derived` or `thread` is typed alone and no instance is named, by the command or by `DNA_INSTANCE`, it is done, not refused: it lists the instances of the store, and in TOON and text says how to name one (E556).
+  <!-- ail sdd.from: UC40; sdd.decided-by: decisions#D122 -->
+- **R586** (assumed) Asked for help, a command or a group shows its own use and options and the commands directly under it, as text whatever form is asked for, and no command prints the commands of every group at once (E553).
+  <!-- ail sdd.from: UC40, axi; sdd.decided-by: decisions#D122 -->
+- **R588** (assumed) `dna` with no command shows the path of the program that runs, one sentence on what DNA is, the file of the store and its last recording, the instances, the 5 newest changes, and next steps. It records nothing. As JSON it is one value with what DNA answered for the store, the instances, and the changes (E552).
+  <!-- ail sdd.from: UC40, cli-issue; sdd.decided-by: decisions#D122 -->
 
 ### UC20
 

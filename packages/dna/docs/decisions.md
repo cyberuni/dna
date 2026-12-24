@@ -667,6 +667,16 @@ Alternatives: mark an entry as replaced, rejected because most are replaced only
 links from the specs; or keep the decisions in DNA itself, which is too early while it has no release and no sharing between machines. What would change it: outdated words that stay in although the
 rule is in `AGENTS.md`, or what repobuddy#1090 settles.
 
+**D122. The `dna` command line follows AXI.** [dna#32](https://github.com/cyberuni/dna/issues/32) asked for it before the first release. On 2026-12-23 the owner agreed to its question Q1: a refusal goes to standard output
+for TOON and text, and to standard error for `--format json`. All that follows is the agent's, on 2026-12-24. The rules are in the [reach spec](../.agents/spec/store/reach/README.md) (R523, R573 to R588).
+Why: most callers are agents, and a change of names or output after the first release would break their scripts.
+Commands are a group and then what to do (the issue's Q2), so that each part of the help shows one group. There are no aliases, because nothing is released.
+On 2026-12-24 the owner said of `dna set-up cynapse`: "The syntax is a bit weird. `dna set-up cynapse` is `cynapse` here the store name?" It is an instance, so the command now says `instance` before the name. The agent kept `set-up` over `instance add`, a form another agent suggested, because it is the term of the model and of the request, and `datum add` already means capture one datum.
+Lists and long texts are cut (the issue's Q3) because an agent pays for every word it reads. A cut is always said, and JSON is never cut. A count is of what is shown, because DNA does not know totals.
+A refusal names its `cause`, not AXI's `code`, because one term stands for one concept. Commands that programs run keep their forms, because older installed versions run them too.
+Alternatives: keep JSON as the default with a flag for TOON, which every agent would have to know and pay for until it did; keep the flat list of commands, which shows all of them at once; keep the old names as aliases, which makes them part of the first release;
+or cut JSON too, which breaks a script that reads the whole answer. What would change it: agents that read TOON worse than JSON, a command that fits no group, or totals that DNA can give at no cost.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

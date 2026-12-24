@@ -720,13 +720,11 @@ What is compared, then and now.
 
 Finding of the cold judge, 2026-12-22. A fact of a sum is never in the state. Updated: text.
 
-## N25
-
-D102 sends only the client to npm, and leaves its publishing for after the program can be installed.
-
 ## N26
 
 D101 names curl as the way to install.
+
+Cold spec judge, 2026-12-24. With N25 gone, nothing said that the program is not on npm (D102). Updated through the command: text.
 
 ## N27
 
@@ -743,6 +741,8 @@ Cold judge for D116, 2026-12-23. The reason is in D109. Updated through the comm
 ## N29
 
 From D108, which says what a checksum does not find.
+
+Cold spec judge, 2026-12-24. R956 gives proof of origin for the client. Updated through the command: text.
 
 ## N30
 
@@ -795,6 +795,8 @@ D101: publishing the first release still needs the yes of the owner.
 D111, 2026-12-23: the owner says yes to each release, and not only to the first. The text did not change. Updated through the command: added sdd.decided-by decisions#D111.
 
 Sixth cold judge for D116, 2026-12-23. One term, offered (K47). Updated through the command: text. Updated through the command: text.
+
+Cold spec judge, 2026-12-24. UC47 is theirs too. Updated through the command: text.
 
 ## A14.1
 
@@ -855,3 +857,23 @@ From D119, 2026-12-23.
 ## N35
 
 From D119, 2026-12-23.
+
+## K58
+
+dna#38 asks to publish it to npm; D102 says what it is. Written 2026-12-24.
+
+Renumbered through the command from K50 to K58.
+
+Cold spec judge, 2026-12-24. The other words were rules, which the criteria hold. Updated through the command: text.
+
+## K59
+
+dna#38, 2026-12-24.
+
+Cold spec judge, 2026-12-24. A version that holds no client is not published in this sense. Updated through the command: text.
+
+## Q51
+
+The owner was away, so the agent chose, 2026-12-24.
+
+Renumbered through the command from Q49 to Q51.

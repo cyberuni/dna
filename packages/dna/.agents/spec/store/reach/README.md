@@ -144,6 +144,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail -->
   - **UC21.2** (assumed) The client and the service cannot work together: the application is told which of the two is too old (E534, E535).
     <!-- ail sdd.decided-by: decisions#{D102, D107} -->
+  - **UC21.3** (assumed) A request holds a part that the DNA on the machine does not know: the application is told so (E536).
+    <!-- ail sdd.decided-by: decisions#D133 -->
 
 ### **UC22** (induced) — Hear of changes as they come (A1.1, A5.2)
 <!-- ail sdd.from: store#A5.2; sdd.serves: store#{A1.1, A5.2} -->
@@ -482,6 +484,12 @@ flowchart TD
   <!-- ail sdd.from: UC21 -->
 - **R567** (assumed) The client for TypeScript has a protocol number of its own, and R506, R554, R555, R556, and R557 hold for a request sent through it. The current program is then that of the DNA that the client finds on the machine (E501, E504, E534, E535, E536).
   <!-- ail sdd.from: UC21; sdd.decided-by: decisions#{D102, D107} -->
+- **R960** (assumed) When DNA is not found for an application, the refusal that the client gives names what it looked for, says how to install DNA, and says how to name a program that is elsewhere (E527).
+  <!-- ail sdd.from: UC21; sdd.decided-by: decisions#D133 -->
+- **R961** (assumed) When a request through the client is refused because DNA is too old, the refusal gives the command that updates DNA (E534).
+  <!-- ail sdd.from: UC21; sdd.decided-by: decisions#D133 -->
+- **R962** (assumed) When a request through the client is refused because the service does not know a part of it, and the current program (K43) is not newer than the service, the refusal also says that a newer DNA may have it, and how to update DNA (E536).
+  <!-- ail sdd.from: UC21; sdd.decided-by: decisions#D133 -->
 
 ### UC22
 

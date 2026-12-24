@@ -6,6 +6,10 @@ The record of the statements of `README.md`.
 
 Agent wording of the outcome, from D101.
 
+dna#38, 2026-12-24: this capability now gives the client too. Updated through the command: text.
+
+Cold spec judge, 2026-12-24. The outcome named two results. Updated through the command: text; added sdd.decided-by decisions#D102.
+
 ## UC37
 
 Written for D101, D106 and D108.
@@ -477,3 +481,131 @@ Cold judge for R571, 2026-12-23. A service that was restarted may still change w
 ## UC38.12
 
 Cold judge for R571, 2026-12-23. The harm is the same as for an install (R878).
+
+## UC46
+
+Written for dna#38 and D102, 2026-12-24.
+
+## UC47
+
+Written for dna#38, D130 and D131, 2026-12-24.
+
+## UC47.1
+
+From the decision graph: a path that does not reach the goal.
+
+## UC47.2
+
+From the decision graph: a path that does not reach the goal. D111 and D131.
+
+## UC47.3
+
+From the decision graph: a path that does not reach the goal.
+
+## UC47.4
+
+From the decision graph: a path that does not reach the goal.
+
+## R950
+
+Done when 1 of dna#38, 2026-12-24.
+
+Renumbered through the command from R880 to R950.
+
+Cold spec judge, 2026-12-24. It held for any DNA and any Node. Updated through the command: text.
+
+## R951
+
+Done when 2 of dna#38. That it installs no other package is reach#R541. A script that runs on install is what a taken over package uses. 2026-12-24.
+
+Cold spec judge, 2026-12-24. K59 now says that it holds the client. Updated through the command: text.
+
+## R952
+
+Q1 of dna#38, 2026-12-24.
+
+Cold spec judge, 2026-12-24. Works had no measure, and it forbade the refusal of R557. Updated through the command: text.
+
+## R953
+
+decisions#D132
+
+Cold spec judge, 2026-12-24. It did not name the system, and said one thing twice. Updated through the command: text.
+
+## R954
+
+Q2 of dna#38, 2026-12-24. Follows D111.
+
+Cold spec judge, 2026-12-24. K59 now says that it holds the client. Updated through the command: text.
+
+## R955
+
+Done when 4 of dna#38: with no stored token. 2026-12-24.
+
+## R956
+
+npm calls this provenance, and makes it by itself for a trusted publish from a public repository. 2026-12-24.
+
+Cold spec judge, 2026-12-24. K59 now says that it holds the client. Updated through the command: text.
+
+## R957
+
+As R875 does for DNA. 2026-12-24.
+
+Cold spec judge, 2026-12-24. The words of R875. Updated through the command: text.
+
+## R958
+
+As R877 does for DNA. 2026-12-24.
+
+## R959
+
+Done when 5 of dna#38, 2026-12-24.
+
+Cold spec judge, 2026-12-24. Split from what the site shows. Updated through the command: text.
+
+## R969
+
+Cold spec judge, 2026-12-24. npm needs the package to exist before it trusts a release.
+
+Renumbered through the command from R960 to R969.
+
+## R970
+
+Cold spec judge, 2026-12-24. Nothing said that a good release is published.
+
+Renumbered through the command from R961 to R970.
+
+Cold spec judge, second round, 2026-12-24: it had no end, and no exception for a release that is stopped. Updated through the command: text.
+
+## R971
+
+Cold spec judge, 2026-12-24. That path was missing.
+
+Renumbered through the command from R962 to R971.
+
+## R966
+
+Cold spec judge, 2026-12-24. That path was only implied.
+
+Renumbered through the command from R963 to R966.
+
+## R967
+
+Cold spec judge, 2026-12-24. Split from R952.
+
+Renumbered through the command from R964 to R967.
+
+## R968
+
+Cold spec judge, 2026-12-24. Split from R959.
+
+Renumbered through the command from R965 to R968.
+
+## UC47.5
+
+Cold spec judge, 2026-12-24: the path where npm refuses was missing.
+
+## UC47.6
+
+Cold spec judge, 2026-12-24: the path from another branch was only implied.

@@ -90,15 +90,13 @@ The goals:
   <!-- ail sdd.decided-by: decisions#{D70, D72} -->
 - **N24** (assumed) Keeping identities apart when someone duplicates by hand the files of a store, or of a copy to which a request was already sent. Making a copy (K35) is the way that keeps them apart.
   <!-- ail sdd.decided-by: decisions#D70 -->
-- **N25** (assumed) Publishing the client for TypeScript to npm. It is released apart from the program.
-  <!-- ail sdd.decided-by: decisions#D102 -->
-- **N26** (assumed) Installing DNA through a package manager, such as Homebrew. A DNA that came through one is not changed by an update (install#R858).
+- **N26** (assumed) Installing DNA through a package manager, such as Homebrew or npm. A DNA that came through one is not changed by an update (install#R858).
   <!-- ail sdd.decided-by: decisions#D101 -->
 - **N27** (assumed) Installing DNA by the install command on Windows, until DNA was tried there.
   <!-- ail sdd.decided-by: decisions#{D108, D116} -->
 - **N28** (assumed) A command to go back to an older version of DNA.
   <!-- ail sdd.decided-by: decisions#D109 -->
-- **N29** (assumed) Finding out that someone else took over a release, such as by a signature. The check of a download finds one that is broken.
+- **N29** (assumed) Finding out that someone else took over a release of DNA, such as by a signature. The check of a download finds one that is broken.
   <!-- ail sdd.decided-by: decisions#D108 -->
 - **N30** (assumed) Updating DNA, or looking for a newer version, when nobody asked for it.
   <!-- ail sdd.decided-by: decisions#D108 -->
@@ -211,6 +209,10 @@ The goals:
   <!-- ail sdd.from: Council 2026-12-23; sdd.decided-by: decisions#D116 -->
 - **K49** (assumed) Mention: a fact about a message in the field `mentions` of the starting vocabulary, with a participant as its value, such as a person or an agent. It says that whoever captured it takes the message to refer to that participant. A message can have none, one, or many, each a fact of its own. It is no wait (K36).
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D119 -->
+- **K58** (assumed) Client: the package for TypeScript and JavaScript through which an application asks DNA (reach#UC21).
+  <!-- ail sdd.from: issue#38; sdd.decided-by: decisions#D130 -->
+- **K59** (assumed) Published: a version of the client (K58) is published once the npm registry gives it, with the client in it, to anyone who asks for it.
+  <!-- ail sdd.from: issue#38; sdd.decided-by: decisions#D131 -->
 
 ## Actors and goals
 
@@ -268,7 +270,7 @@ The goals:
   <!-- ail sdd.from: dna-spec -->
 - **A13** (tentative) An application that builds a knowledge network from very small facts.
   <!-- ail sdd.decided-by: Council 2026-12-22 -->
-- **A14** (induced) The owner of DNA, who decides when a version of it is offered.
+- **A14** (induced) The owner of DNA, who decides when a version of it, or of its client (K58), is offered.
   <!-- ail sdd.decided-by: decisions#{D101, D111} -->
 - **A8.1** (directed) Post its own messages into the agents' threads and give directions, and see them kept beside the agents' messages.
   <!-- ail sdd.from: 90048fd, Council 2026-12-19 -->
@@ -317,7 +319,7 @@ The goals:
 | [reach](reach/README.md) | The programs and people of one user, and only they, reach a store that nobody has to look after. | UC17 to UC22, UC36, UC40 |
 | [browse](browse/README.md) | People work with what a store holds without writing requests. | UC23 to UC28, UC33 |
 | [copy](copy/README.md) | What a store holds outlives its files, in a copy that is itself a store. | UC29, UC30, UC32 |
-| [install](install/README.md) | A person has a DNA that works and is current, without the tools for building it. | UC37 to UC39 |
+| [install](install/README.md) | Whoever uses DNA has what they need of it, ready to use, without the tools for building it. | UC37 to UC39, UC46, UC47 |
 
 Later work, with no criteria here. Each becomes a child spec of its own before it is built.
 
@@ -493,6 +495,8 @@ Each question asks the owner to confirm a choice the specs already make.
 - Q46: Are these numbers right: 50 ms for a kept answer with 10 sources (derive#R828), and 1,000 kept answers looked at for one part (derive#R834)? It is assumed.
 - Q47: Is it right to promise macOS before any check of DNA ran there (R22, install#R874)? No version is offered for it until the tests passed on macOS (install#R867). It is assumed.
 - Q48: N18 leaves the reporting of what is stale to a later capability. Is that now the spec `derive` for kept answers, with outside stores still to come (G3)? It is assumed.
+- **Q51** (assumed) Is it right that the client (K58) has a version of its own, that each version of it needs the yes of the owner in the same place as a release of DNA does, and that the first one on npm holds no code (D130, D131)? It is assumed.
+  <!-- ail sdd.from: issue#38; sdd.decided-by: decisions#D131 -->
 
 ## References
 
@@ -514,6 +518,10 @@ Each question asks the owner to confirm a choice the specs already make.
   [end of macOS 15 there](https://github.com/actions/runner-images/issues/15456), and
   [releases](https://docs.github.com/en/rest/releases/releases), and a [test of the signature of the
   linker](https://github.com/nevenincs/vaultspec-core/issues/336) on macOS 26 with an Apple processor (Q47).
+- What the release of the client rests on: npm on [trusted publishing](https://docs.npmjs.com/trusted-publishers), on
+  [`npm trust`](https://docs.npmjs.com/cli/v11/commands/npm-trust), which needs the package to exist, and on
+  [provenance](https://docs.npmjs.com/generating-provenance-statements), and the
+  [release schedule of Node](https://github.com/nodejs/Release/blob/main/schedule.json).
 - Research on the idea and prior art: [dna-prior-art](../../../../../.research/dna-prior-art/conclusion.md),
   [dna-as-system](../../../../../.research/dna-as-system/conclusion.md),
   [dna-pure-store](../../../../../.research/dna-pure-store/conclusion.md),

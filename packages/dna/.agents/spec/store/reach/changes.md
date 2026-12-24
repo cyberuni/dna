@@ -913,3 +913,23 @@ Agent's choice, 2026-12-24 (decisions#D123). The next thing to do with a stale a
 ## UC20.7
 
 Agent's choice, 2026-12-24 (decisions#D123). From the decision graph.
+
+## R960
+
+Done when 3 of dna#38: says so and says what to do. R542 only says that it is told. 2026-12-24.
+
+Renumbered through the command from R910 to R960.
+
+## R961
+
+Done when 3 of dna#38, 2026-12-24. R555 only names what is too old.
+
+## R962
+
+The client and DNA have versions of their own, so the types of a client can hold a request that an older installed DNA does not have. 2026-12-24.
+
+Cold spec judge, 2026-12-24. The client cannot know what a restart would bring. Updated through the command: text.
+
+## UC21.3
+
+Cold spec judge, 2026-12-24: the path of R962 had no extension.

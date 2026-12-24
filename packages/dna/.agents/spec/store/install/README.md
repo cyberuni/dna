@@ -10,8 +10,8 @@ metadata:
 
 # Install
 
-(assumed) A person has a DNA that works and is current, without the tools for building it.
-  <!-- ail sdd.decided-by: decisions#D101 -->
+(assumed) Whoever uses DNA has what they need of it, ready to use, without the tools for building it.
+  <!-- ail sdd.decided-by: decisions#{D101, D102} -->
 
 The terms, actors, and non-goals of the parent design spec, [DNA store](../README.md), hold here.
 
@@ -95,6 +95,38 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
   - **UC39.4** (assumed) The release is stopped before its end: the version is offered whole or not at all (E848).
     <!-- ail sdd.decided-by: decisions#D114 -->
 
+### **UC46** (induced) — Add the client to an application (A1.1, A2.2, A3.2, A4.1)
+<!-- ail sdd.from: issue#38; sdd.decided-by: decisions#D102; sdd.serves: store#{A1.1, A2.2, A3.2, A4.1} -->
+
+- **Trigger:** the developer of an application wants it to use DNA.
+- **Entry node:** `P`
+- **Entry points:** the npm registry, as the package `@cyberuni/dna`.
+- **Inputs:** none.
+- **Success:** the application has the client (K58) and its types, added as any other package is, and can ask the DNA on its machine.
+- **Extensions:** extensions: none, npm itself reports what goes wrong while the client is added, and what can go wrong once the application runs is in [Reach](../reach/README.md#uc21).
+
+### **UC47** (assumed) — Offer a version of the client (A14.1)
+<!-- ail sdd.from: issue#38; sdd.decided-by: decisions#{D130, D131}; sdd.serves: store#A14.1 -->
+
+- **Trigger:** a version of the client (K58) is ready for applications.
+- **Entry node:** `C`
+- **Entry points:** the release of the client from the repository of DNA.
+- **Inputs:** the version, and the yes of the owner.
+- **Success:** an application can add the version, which was tested, and anyone can learn where it came from.
+- **Extensions:**
+  - **UC47.1** (assumed) The version fails a test, or no DNA is offered to test it with: it is not published (E887).
+    <!-- ail sdd.decided-by: decisions#D131 -->
+  - **UC47.2** (induced) The owner did not say yes: it is not published (E888).
+    <!-- ail sdd.decided-by: decisions#{D111, D131} -->
+  - **UC47.3** (assumed) The version is not newer than every version that was published: it is not published (E889).
+    <!-- ail sdd.decided-by: decisions#D131 -->
+  - **UC47.4** (assumed) The release is stopped before its end: the version is published whole or not at all (E890).
+    <!-- ail sdd.decided-by: decisions#D131 -->
+  - **UC47.5** (assumed) npm does not take the version: it is not published, and the owner is told the cause (E891).
+    <!-- ail sdd.decided-by: decisions#D131 -->
+  - **UC47.6** (assumed) The release is started from another branch than main: nothing is published (E892).
+    <!-- ail sdd.decided-by: decisions#D131 -->
+
 ## Decision graph
 
 ```mermaid
@@ -138,6 +170,16 @@ flowchart TD
   R -->|E843: the owner did not say yes| r3[It is not offered]
   R -->|E846: it is not newer than every version that was offered| r4[It is not offered]
   R -->|E848: the release is stopped before its end| r5[It is offered whole or not at all, and the one before can still be installed]
+  P([An application adds the client])
+  P -->|E885: a version is published| p1[It has the client and its types, and nothing else to keep up to date]
+  C([A version of the client is to be published])
+  C -->|E886: it passed against the offered DNA on every supported Node, and the owner said yes| c1[An application can add it]
+  C -->|E887: a test failed, or no DNA is offered| c2[It is not published]
+  C -->|E888: the owner did not say yes| c3[It is not published]
+  C -->|E889: it is not newer than every version that was published| c4[It is not published, and nobody is asked]
+  C -->|E890: the release is stopped before its end| c5[It is published whole or not at all]
+  C -->|E891: npm does not take it| c6[It is not published, and the owner is told why]
+  C -->|E892: the release is started from another branch than main| c7[Nothing is published, and nobody is asked]
 ```
 
 ## Criteria
@@ -233,6 +275,44 @@ does, and what holds at any moment, is promised also when it is stopped. R847, R
   <!-- ail sdd.from: UC39; sdd.decided-by: decisions#{D108, D111} -->
 - **R877** (assumed) A release that is stopped at any moment leaves the version offered with the program for every supported system (K45) and their checksums, or not offered at all. In the second case the version that was offered before can still be installed (E848).
   <!-- ail sdd.from: UC39; sdd.decided-by: decisions#D114 -->
+
+### UC46
+
+- **R950** (assumed) In an empty Node project on a release of Node that Node itself still supports, on a machine with an installed `dna`, adding a published version (K59) of the client (K58) from npm gives the application a client that, when neither it nor DNA is too old for the other (K44), captures a datum and reads it back, and the types of its requests and answers (E885).
+  <!-- ail sdd.from: UC46; sdd.decided-by: decisions#D102 -->
+- **R951** (assumed) A published version (K59) of the client (K58) holds no program of DNA and no other code than the client and its types, beside what describes the package, its readme and its licence. Adding it runs nothing on the machine (E885).
+  <!-- ail sdd.from: UC46; sdd.decided-by: decisions#D102 -->
+
+### UC47
+
+- **R952** (assumed) Each request that an offered DNA (K47) knows, sent through a published version (K59) of the client, is answered when neither is too old for the other (K44), whatever the two version numbers. A part that it does not know is refused as reach#R557 says (E885).
+  <!-- ail sdd.from: UC47; sdd.decided-by: decisions#D130 -->
+- **R953** (assumed) A version of the client (K58) is published only after the very package that is published passed the tests of the client on Linux, against the newest offered DNA (K47), on each release line of Node that Node itself still supports then (E886, E887).
+  <!-- ail sdd.from: UC47; sdd.decided-by: decisions#D131 -->
+- **R954** (assumed) Every published version (K59) of the client was published by the release of the client from the main branch of the repository of DNA, after the owner of DNA said yes to that run. Without that yes, nothing that the repository runs can publish it (E886, E888).
+  <!-- ail sdd.from: UC47; sdd.decided-by: decisions#D131 -->
+- **R955** (assumed) The release of the client uses no kept credential: no token or password that can publish the client is stored in the repository, in its settings, or in what runs the release (E886).
+  <!-- ail sdd.from: UC47; sdd.decided-by: decisions#D131 -->
+- **R956** (assumed) Anyone can learn from npm, for each published version (K59) of the client, from which repository, commit, and run it was built, proven by what ran the build and not only said by the package (E886).
+  <!-- ail sdd.from: UC47; sdd.decided-by: decisions#D131 -->
+- **R957** (assumed) A version of the client that is not newer than every version that was published before is not published, and the published versions stay as they were. The owner of DNA is not asked for a yes for one that is already known not to be newer (E889).
+  <!-- ail sdd.from: UC47; sdd.decided-by: decisions#D131 -->
+- **R958** (assumed) A release of the client that is stopped at any moment leaves the version published whole or not at all. In the second case it can be run again (E890).
+  <!-- ail sdd.from: UC47; sdd.decided-by: decisions#D131 -->
+- **R959** (assumed) What npm shows with a published version (K59) says how to add the client to an application, how to use it, and that it needs an installed DNA (E885).
+  <!-- ail sdd.from: UC47; sdd.decided-by: decisions#D131 -->
+- **R969** (assumed) Before the first published version (K59), the owner of DNA may put one version of the package on npm by hand, which holds no code, so that npm has the name. Nothing else of the package is put on npm by hand (E886).
+  <!-- ail sdd.from: UC47; sdd.decided-by: decisions#D131 -->
+- **R970** (assumed) When a version of the client is newer than every version that was published before, passed the tests, and has the yes of the owner of DNA, npm takes it, and the release is not stopped (R958), it is published, and adding the client without naming a version gives it until a newer one is published (E886).
+  <!-- ail sdd.from: UC47; sdd.decided-by: decisions#D131 -->
+- **R971** (assumed) When npm does not take a version after the yes, such as when it does not trust the release or cannot be reached, the version is not published, the owner of DNA is told the cause, and the release can be run again (E891).
+  <!-- ail sdd.from: UC47; sdd.decided-by: decisions#D131 -->
+- **R966** (assumed) A release of the client that is started from another branch than main publishes nothing, asks for no yes, and says why (E892).
+  <!-- ail sdd.from: UC47; sdd.decided-by: decisions#D131 -->
+- **R967** (assumed) A version of the client can be published without a new version of DNA, and a version of DNA can be offered without a new version of the client (E886).
+  <!-- ail sdd.from: UC47; sdd.decided-by: decisions#D131 -->
+- **R968** (assumed) Once a version of the client is published (K59), the page of the site about programs says how to add the client to an application, how to use it, and that it needs an installed DNA, and gives npm as the way to add it. Before that, the page does not give it (E885, E886).
+  <!-- ail sdd.from: UC47; sdd.decided-by: decisions#D131 -->
 
 ## Open questions
 

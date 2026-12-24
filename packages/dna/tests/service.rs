@@ -1762,6 +1762,8 @@ fn an_agent_is_told_how_to_use_dna_when_it_connects() {
         let told = found["result"]["instructions"].as_str().unwrap();
         for part in [
             "To say something about a datum, capture a new one",
+            "Each voice of an instance, such as the user or you, is a datum already",
+            "name it by that identity",
             "A fact about a thing connects `subject`",
             "To ask what holds, use dna_state",
             "To edit, use dna_edit on the fact",

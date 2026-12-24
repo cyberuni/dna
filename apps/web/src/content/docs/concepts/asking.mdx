@@ -41,24 +41,30 @@ The **state** of a thing is what holds for it, field by field. DNA gathers the f
 
 A question can also go from one datum to others: the members of a set, what connects a datum, or everything within some steps.
 
-A hierarchy is such a question. The network below has two libraries, two books and one author. Choose where to start.
+A hierarchy is such a question. Take a network of two libraries, two books and one author. Where you start decides what sits under what.
 
 <Tabs>
 	<TabItem label="From a library">
+		Start at Harbor Library. Its two books sit under it, and their author sits under them.
+
 		<DatumGraph graph={library} highlight={['harbor']} />
 		<ViewTree graph={library} root="harbor" />
 	</TabItem>
 	<TabItem label="From the author">
+		Start at the author. The two books sit under the author, and under each book the libraries that have it.
+
 		<DatumGraph graph={library} highlight={['ada']} />
 		<ViewTree graph={library} root="ada" />
 	</TabItem>
 	<TabItem label="From a book">
+		Start at Salt Roads. Both libraries that have it, and its author, sit under it.
+
 		<DatumGraph graph={library} highlight={['salt']} />
 		<ViewTree graph={library} root="salt" />
 	</TabItem>
 </Tabs>
 
-The network is the same in each tab. That is why a path is never an identity: *Harbor Library/Salt Roads* and *City Library/Salt Roads* lead to one book.
+The network is the same from each start. That is why a path is never an identity: *Harbor Library/Salt Roads* and *City Library/Salt Roads* lead to one book.
 
 ## Following changes
 

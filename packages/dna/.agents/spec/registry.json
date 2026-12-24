@@ -9734,7 +9734,7 @@
 						},
 						{
 							"list": "sdd.decided-by",
-							"item": "decisions#{D122, D123}",
+							"item": "decisions#{D122, D123, D126}",
 							"resolved": []
 						}
 					]
@@ -9771,7 +9771,7 @@
 						},
 						{
 							"list": "sdd.decided-by",
-							"item": "decisions#{D122, D123}",
+							"item": "decisions#{D122, D123, D126}",
 							"resolved": []
 						}
 					]
@@ -9792,7 +9792,7 @@
 						},
 						{
 							"list": "sdd.decided-by",
-							"item": "decisions#D122",
+							"item": "decisions#{D122, D126}",
 							"resolved": []
 						}
 					]
@@ -9913,7 +9913,7 @@
 						},
 						{
 							"list": "sdd.decided-by",
-							"item": "decisions#{D122, D123}",
+							"item": "decisions#{D122, D123, D126}",
 							"resolved": []
 						}
 					]
@@ -9971,7 +9971,7 @@
 						},
 						{
 							"list": "sdd.decided-by",
-							"item": "decisions#D122",
+							"item": "decisions#{D122, D126}",
 							"resolved": []
 						}
 					]
@@ -11322,6 +11322,20 @@
 						}
 					]
 				},
+				"A11.3": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "docs-issue",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
 				"A12": {
 					"references": [
 						{
@@ -11943,6 +11957,48 @@
 						{
 							"list": "sdd.decided-by",
 							"item": "decisions#D119",
+							"resolved": []
+						}
+					]
+				},
+				"K50": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "docs-issue",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"K51": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "docs-issue",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"K52": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "docs-issue",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
 							"resolved": []
 						}
 					]
@@ -12790,6 +12846,391 @@
 			},
 			"retired": [
 				"K8"
+			]
+		},
+		".agents/spec/store/teach/README.md": {
+			"statements": {
+				"R913": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC41",
+							"resolved": [
+								".agents/spec/store/teach/README.md#UC41"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"R914": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC41",
+							"resolved": [
+								".agents/spec/store/teach/README.md#UC41"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"R915": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC41",
+							"resolved": [
+								".agents/spec/store/teach/README.md#UC41"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"R916": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC41",
+							"resolved": [
+								".agents/spec/store/teach/README.md#UC41"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"R917": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC41",
+							"resolved": [
+								".agents/spec/store/teach/README.md#UC41"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"R918": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC41",
+							"resolved": [
+								".agents/spec/store/teach/README.md#UC41"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"R919": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC41",
+							"resolved": [
+								".agents/spec/store/teach/README.md#UC41"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"R920": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC41",
+							"resolved": [
+								".agents/spec/store/teach/README.md#UC41"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"R921": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC41",
+							"resolved": [
+								".agents/spec/store/teach/README.md#UC41"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"R922": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC42",
+							"resolved": [
+								".agents/spec/store/teach/README.md#UC42"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "UC41",
+							"resolved": [
+								".agents/spec/store/teach/README.md#UC41"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"R923": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC42",
+							"resolved": [
+								".agents/spec/store/teach/README.md#UC42"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"R924": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC42",
+							"resolved": [
+								".agents/spec/store/teach/README.md#UC42"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"R925": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC42",
+							"resolved": [
+								".agents/spec/store/teach/README.md#UC42"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"R927": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC43",
+							"resolved": [
+								".agents/spec/store/teach/README.md#UC43"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"R928": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC43",
+							"resolved": [
+								".agents/spec/store/teach/README.md#UC43"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"R929": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC43",
+							"resolved": [
+								".agents/spec/store/teach/README.md#UC43"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"R930": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC43",
+							"resolved": [
+								".agents/spec/store/teach/README.md#UC43"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"UC41": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "docs-issue",
+							"resolved": []
+						},
+						{
+							"list": "sdd.serves",
+							"item": "store#{A6.1, A11.3}",
+							"resolved": [
+								".agents/spec/store/README.md#A6.1",
+								".agents/spec/store/README.md#A11.3"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"UC41.1": {
+					"references": []
+				},
+				"UC41.2": {
+					"references": []
+				},
+				"UC41.3": {
+					"references": []
+				},
+				"UC42": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "docs-issue",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "plugin-issue",
+							"resolved": []
+						},
+						{
+							"list": "sdd.serves",
+							"item": "store#A11.3",
+							"resolved": [
+								".agents/spec/store/README.md#A11.3"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"UC43": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "docs-issue",
+							"resolved": []
+						},
+						{
+							"list": "sdd.serves",
+							"item": "store#A14.1",
+							"resolved": [
+								".agents/spec/store/README.md#A14.1"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D126",
+							"resolved": []
+						}
+					]
+				},
+				"UC43.1": {
+					"references": []
+				}
+			},
+			"retired": [
+				"R1",
+				"R2",
+				"R3",
+				"R4",
+				"R5",
+				"R6",
+				"R7",
+				"R8",
+				"R9",
+				"R10",
+				"R11",
+				"R12",
+				"R13",
+				"R14",
+				"R15",
+				"R16",
+				"R17",
+				"R18",
+				"R926"
 			]
 		},
 		".agents/spec/store/verdicts.md": {

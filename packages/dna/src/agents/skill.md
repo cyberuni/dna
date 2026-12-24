@@ -1,0 +1,119 @@
+## From the command line
+
+Use DNA for what should outlast this session: people, projects, machines, plans, decisions, lists, talk with people and other agents, and what you worked out.
+
+### Say who you are
+
+```sh
+dna instance list
+```
+
+An instance says whose datums count. With none, set one up, and name the user and yourself:
+
+```sh
+dna instance set-up work --by <user> --voice <user> --voice <you>
+```
+
+With one that does not list you as a voice, add yourself, or nobody sees what you say:
+
+```sh
+dna instance add-voice <you> --by <user> --instance <instance>
+```
+
+Then set `DNA_INSTANCE` to the instance and `DNA_BY` to your name, or add `--instance <instance>` and `--by <you>` to the commands. Only commands that record something take `--by`. A new shell may forget a variable. The commands below leave both out.
+
+`dna instance list` names the voices, and each is a datum already. Where a command takes a person, such as `--awaits`, name a voice by its name or identity. Elsewhere use its identity. Never add a voice with `datum add` or `set add`.
+
+### Look before you add
+
+```sh
+dna datum find server:web
+dna set show list:things --full
+dna thread list
+dna change recent --most 50
+dna datum show server:web
+```
+
+`datum find` takes a handle, `set show` lists what a set holds, all of it with `--full`, and `change recent` shows the names and handles recorded last. `datum show` says what holds for a thing. A command takes a handle or an identity, such as `7f3k9m2q/1042`, and not the name of a thing.
+
+### Record a thing and facts about it
+
+Give each thing, and each person who is no voice, a handle of the form kind:name, and keep it in the set `list:things`, so that the next agent finds it. Make the set once, when `dna datum find list:things` finds nothing:
+
+```sh
+dna datum add --name Things --handle list:things
+dna set add list:things --name 'web server' --handle server:web
+dna fact add server:web 'Ubuntu version' 22.04
+dna fact add server:web offset -- -5
+```
+
+Put quotes around a text with spaces. Put `--` before a value that starts with a dash, after all options.
+
+### Change a fact without losing the old one
+
+`fact add` is refused when the field holds a value. Edit it, and choose the meaning:
+
+```sh
+dna fact edit server:web 'Ubuntu version' 24.04 --meaning happened --starts 2026-04-01
+dna fact edit server:web 'Ubuntu version' 24.10 --meaning recorded-wrongly
+dna fact withdraw server:web 'Ubuntu version'
+```
+
+`happened` means that the world changed. `recorded-wrongly` means that the old value was never true. When several facts hold, name one with `--fact <fact>`.
+
+### Ask about the past
+
+```sh
+dna fact history server:web 'Ubuntu version'
+dna datum show server:web --at 2026-01-01
+dna datum show server:web --recorded-by <point>
+```
+
+`fact history` lists every value, and how each gave way. `--at` asks what held in the world then. `--recorded-by` asks what had been recorded by a date, or by the `point` of an earlier answer.
+
+### Keep a list
+
+```sh
+dna datum add --name Groceries --handle list:groceries
+dna set add list:groceries --name Milk --handle item:milk
+dna fact add item:milk done true
+dna set show list:groceries --without-field done
+```
+
+Any value of `done` leaves the member out. The last command is refused while nothing has ever had that field.
+
+### Talk in a thread
+
+```sh
+dna datum add --name Plans --handle thread:plans
+dna thread post thread:plans 'Shall we ship?' --awaits <person>
+dna thread read thread:plans --part last --most 20
+dna inbox
+dna thread post thread:plans 'Yes' --answers <message>
+```
+
+`inbox` lists what waits for you. `--direction` on a post asks agents to act. To end a wait without an answer, run `dna datum connections <message> --role subject`, find the datum whose field is `awaits` with `dna datum get <datum>`, and run `dna fact add <wait> 'dealt with' true`.
+
+### Keep an answer
+
+Keep what you worked out from what you read, and name each source:
+
+```sh
+dna answer keep 'The web server runs Ubuntu 24.04' --from server:web
+dna answer list --state stale
+dna answer check <answer>
+dna answer keep 'The web server runs Ubuntu 26.04' --replaces <answer> --from server:web
+```
+
+Read `dna answer list --state stale` before you trust a kept answer. Write a stale one again with `--replaces <answer>`.
+
+### Look further
+
+```sh
+dna docs
+dna docs --find 'kept answers'
+dna docs <topic>
+dna <command> --help
+```
+
+These fit the version that is installed. The website describes the newest. `help` lines in an answer offer what may come next, and `--full` shows everything. When a command is refused, read `cause` and the message.

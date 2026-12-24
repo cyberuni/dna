@@ -20,3 +20,4 @@ pub mod memory;
 pub mod service;
 pub mod sqlite;
 pub mod store;
+pub mod teach;

@@ -11,6 +11,7 @@ mod new_datum;
 mod run;
 mod sets;
 mod steps;
+mod teach;
 mod view;
 mod voices;
 
@@ -186,6 +187,17 @@ enum What {
     },
     /// Get the newest DNA, when the install command put this one here, and restart each service that is older
     Update,
+    /// Read the documentation of this version. It needs no store and no network
+    Docs {
+        /// The page to read. Without it, the pages are listed
+        #[arg(conflicts_with = "find")]
+        topic: Option<String>,
+        /// List the pages that hold every one of these words
+        #[arg(long, value_name = "WORDS", num_args = 1..)]
+        find: Vec<String>,
+    },
+    /// Read how an agent is to use this version
+    Skill,
     /// Start the service when none runs, and tell a client library how to reach it. The answer holds a secret
     #[command(hide = true)]
     Door {

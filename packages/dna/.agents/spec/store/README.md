@@ -3,6 +3,7 @@ imports:
   dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
   store-fit: https://github.com/cyberuni/dna/blob/main/.research/dna-store-fit/conclusion.md
   plan: ../../../docs/plan.md
+  docs-issue: https://github.com/cyberuni/dna/issues/41
 sources:
   decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 metadata:
@@ -211,6 +212,12 @@ The goals:
   <!-- ail sdd.from: Council 2026-12-23; sdd.decided-by: decisions#D116 -->
 - **K49** (assumed) Mention: a fact about a message in the field `mentions` of the starting vocabulary, with a participant as its value, such as a person or an agent. It says that whoever captured it takes the message to refer to that participant. A message can have none, one, or many, each a fact of its own. It is no wait (K36).
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D119 -->
+- **K50** (assumed) Page of the website: one page of the documentation website of DNA, with its title and its description.
+  <!-- ail sdd.from: docs-issue; sdd.decided-by: decisions#D126 -->
+- **K51** (assumed) Topic: the name of a page of the website (K50) on the command line. It is the path of the page on the website, without the address of the site and without slashes at its ends, such as `using/command-line`.
+  <!-- ail sdd.from: docs-issue; sdd.decided-by: decisions#D126 -->
+- **K52** (assumed) Instructions: the text that tells an agent when to use DNA and how, which `dna skill` prints.
+  <!-- ail sdd.from: docs-issue; sdd.decided-by: decisions#D126 -->
 
 ## Actors and goals
 
@@ -295,6 +302,8 @@ The goals:
   <!-- ail sdd.from: plan; sdd.decided-by: decisions#D11 -->
 - **A11.2** (induced) Ask what is believed now, what was believed at an earlier moment, and what disagrees.
   <!-- ail sdd.from: plan; sdd.decided-by: decisions#D11 -->
+- **A11.3** (assumed) Learn how to use the DNA that is installed, so that what it is told fits that version.
+  <!-- ail sdd.from: docs-issue; sdd.decided-by: decisions#D126 -->
 
 - **A12.1** (assumed) Have the information gone once it was erased.
   <!-- ail sdd.from: dna-spec -->
@@ -318,6 +327,7 @@ The goals:
 | [browse](browse/README.md) | People work with what a store holds without writing requests. | UC23 to UC28, UC33 |
 | [copy](copy/README.md) | What a store holds outlives its files, in a copy that is itself a store. | UC29, UC30, UC32 |
 | [install](install/README.md) | A person has a DNA that works and is current, without the tools for building it. | UC37 to UC39 |
+| [teach](teach/README.md) | A person or an agent learns from the installed DNA how to use it, in words that fit that version. | UC41 to UC43 |
 
 Later work, with no criteria here. Each becomes a child spec of its own before it is built.
 

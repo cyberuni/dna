@@ -606,6 +606,8 @@ Agent's choice, 2026-12-24 (decisions#D123). Commands gained and renamed: `datum
 
 Agent's choice, 2026-12-24 (decisions#D123). The set commands and `fact withdraw`, from trying a todo list, linked notes and a mind map. Updated through the command: text.
 
+Agent's choice, 2026-12-24 (decisions#D126). `dna docs` and `dna skill` are new commands (teach). Updated through the command: text; added sdd.decided-by decisions#D126.
+
 ## R575
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). cyberuni/dna#32 proposes the defaults in a table.
@@ -624,9 +626,15 @@ Agent's choice, 2026-12-24 (decisions#D123). A command that looks names up, or t
 
 Agent's choice, 2026-12-24 (decisions#D123). The set commands and `fact withdraw`, from trying a todo list, linked notes and a mind map. Updated through the command: text.
 
+Agent's choice, 2026-12-24 (decisions#D126). They answer from the program, not from DNA. Updated through the command: text; added sdd.decided-by decisions#D126.
+
+Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. The JSON of the lists is now said. Updated through the command: text.
+
 ## R577
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
+
+Agent's choice, 2026-12-24 (decisions#D126). A page is a text of its own, which TOON would escape. Updated through the command: text; added sdd.decided-by decisions#D126.
 
 ## R578
 
@@ -676,6 +684,8 @@ Revised on 2026-12-24 after the cold judge's first round. Updated through the co
 
 Agent's choice, 2026-12-24 (decisions#D123). A next step reads as what was typed. Updated through the command: text; added sdd.decided-by decisions#D123.
 
+Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. `docs` uses no store. Updated through the command: text; added sdd.decided-by decisions#D126.
+
 ## R584
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -699,6 +709,8 @@ Agent's choice, 2026-12-24 (decisions#D123). `derived` is now `answer`. Updated 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
 
 Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
+
+Agent's choice, 2026-12-24 (decisions#D126). A page of the website about the command line names every command, and `dna docs` prints it. Updated through the command: text; added sdd.decided-by decisions#D126.
 
 ## R587
 

@@ -1,0 +1,205 @@
+---
+title: Keep a second brain
+description: Save links, notes and what you learned, find them again by their words, and let an agent add to them.
+---
+
+**The need.** You collect links, notes and things you learned, for example in apps such as Raindrop or Obsidian. Months later you remember what a thing does, and not its name. You want your agent to find it, and to add what it learns.
+
+**What you get.** One store that you and your agent search by words. Related things are linked, and a note that became wrong is changed, with the old one kept.
+
+You need the `dna` program, from [step 1 of the tutorial](/dna/start/#1-build-the-program), and a terminal with bash or zsh. The last part uses Claude Code, and any agent that speaks MCP will do.
+
+## 1. Set up
+
+```sh
+export DNA_INSTANCE=brain
+dna instance set-up brain --by Ada --voice Ada --voice helper
+export DNA_BY=Ada
+```
+
+## 2. Save some things
+
+One thing takes three commands: a name, an address, and one line on why you keep it:
+
+```sh
+dna datum add --name ripgrep --handle ripgrep
+dna fact add ripgrep url https://github.com/BurntSushi/ripgrep
+dna fact add ripgrep note "Searches the files of a folder for a pattern, and skips what .gitignore lists."
+```
+
+A shell function makes that one line. Here are fourteen more:
+
+```sh
+save() { dna datum add --name "$1" --handle "$1" && dna fact add "$1" url "$2" && dna fact add "$1" note "$3"; }
+save fd https://github.com/sharkdp/fd "Finds files by their names. Simpler than find."
+save bat https://github.com/sharkdp/bat "Prints a file with syntax highlighting."
+save hyperfine https://github.com/sharkdp/hyperfine "Benchmarks commands: runs each many times and compares."
+save fzf https://github.com/junegunn/fzf "Fuzzy finder: narrows any list as you type."
+save jq https://github.com/jqlang/jq "Filters and reshapes JSON on the command line."
+save zoxide https://github.com/ajeetdsouza/zoxide "Changes to a folder that you use often, from a part of its name."
+save delta https://github.com/dandavison/delta "Shows git diffs with syntax highlighting."
+save just https://github.com/casey/just "Runs the commands of a project from a justfile."
+save sqlite https://sqlite.org "A whole database in one file, inside your program."
+save ruff https://github.com/astral-sh/ruff "Lints and formats Python."
+save uv https://github.com/astral-sh/uv "Installs Python packages and manages projects."
+save eslint https://github.com/eslint/eslint "Finds problems in JavaScript. Set up in a .eslintrc file."
+save prettier https://github.com/prettier/prettier "Formats code."
+save biome https://github.com/biomejs/biome "Formats and lints JavaScript, TypeScript and JSON in one program."
+```
+
+## 3. Put them in topics
+
+A topic is a list. A thing can be in more than one:
+
+```sh
+dna datum add --name "Terminal tools" --handle terminal
+for tool in ripgrep fd bat fzf zoxide delta hyperfine jq just; do dna set add terminal $tool; done
+dna datum add --name "Python" --handle python
+dna set add python ruff
+dna set add python uv
+dna datum add --name "Code quality" --handle quality
+for tool in ruff eslint prettier biome; do dna set add quality $tool; done
+```
+
+```sh
+dna set show quality --field name --field note
+```
+
+```text
+members[4]{id,by,name,note}:
+  6d5s89e1/107,Ada (6d5s89e1/3),ruff,Lints and formats Python.
+  6d5s89e1/125,Ada (6d5s89e1/3),eslint,Finds problems in JavaScript. Set up in a .eslintrc file.
+  6d5s89e1/134,Ada (6d5s89e1/3),prettier,Formats code.
+  6d5s89e1/143,Ada (6d5s89e1/3),biome,"Formats and lints JavaScript, TypeScript and JSON in one program."
+```
+
+Your identities will differ.
+
+## 4. Link what belongs together
+
+What you learned is often about two things at once. Write it as one sentence, and connect it to both. Name both in the sentence:
+
+```sh
+dna datum add "fzf can take its list of files from fd." --connect subject=fzf --connect subject=fd
+dna datum add "bat, fd and hyperfine have the same author." --connect subject=bat --connect subject=fd --connect subject=hyperfine
+dna datum add "Biome can do the work of both ESLint and Prettier." --connect subject=biome --connect subject=eslint --connect subject=prettier
+```
+
+`subject` says what the sentence is about. To see what is said about `fd`:
+
+```sh
+dna datum connections fd --role subject
+```
+
+```text
+datums[5]{id,roles,says}:
+  6d5s89e1/27,subject,fd
+  6d5s89e1/31,subject,"https://github.com/sharkdp/fd"
+  6d5s89e1/33,subject,Finds files by their names. Simpler than find.
+  6d5s89e1/197,subject,fzf can take its list of files from fd.
+  6d5s89e1/199,subject,"bat, fd and hyperfine have the same author."
+```
+
+The rows are its name, its address, its note, and the two sentences.
+
+## 5. Find it by its words
+
+You want the tool that times commands, and its name is gone:
+
+```sh
+dna datum search benchmark
+```
+
+```text
+datums[1]{id,thing,field,text,by,at}:
+  6d5s89e1/51,hyperfine (6d5s89e1/44),note (6d5s89e1/21),"Benchmarks commands: runs each many times and compares.",Ada (6d5s89e1/3),"2026-12-24T14:06:27.026810Z"
+```
+
+The column `thing` says what the words are about. A word also finds longer words that begin with it, so `lint` finds "lints":
+
+```sh
+dna datum search lint
+```
+
+```text
+datums[2]{id,thing,field,text,by,at}:
+  6d5s89e1/150,biome (6d5s89e1/143),note (6d5s89e1/21),"Formats and lints JavaScript, TypeScript and JSON in one program.",Ada (6d5s89e1/3),"2026-12-24T14:06:27.370334Z"
+  6d5s89e1/114,ruff (6d5s89e1/107),note (6d5s89e1/21),Lints and formats Python.,Ada (6d5s89e1/3),"2026-12-24T14:06:27.247165Z"
+```
+
+## 6. Correct a note
+
+ESLint 9, of April 2024, reads another file. The world changed, so say that it happened:
+
+```sh
+dna fact edit eslint note "Finds problems in JavaScript. Set up in eslint.config.js." --meaning happened --starts 2024-04-05
+```
+
+Both notes are kept:
+
+```sh
+dna fact history eslint note
+```
+
+```text
+facts[2]{value,since,by,how,fact}:
+  Finds problems in JavaScript. Set up in eslint.config.js.,2024-04-05,Ada (6d5s89e1/3),the world changed,6d5s89e1/203
+  Finds problems in JavaScript. Set up in a .eslintrc file.,null,Ada (6d5s89e1/3),"",6d5s89e1/132
+```
+
+A search looks at what holds now, so the old file name finds nothing:
+
+```sh
+dna datum search eslintrc
+```
+
+```text
+datums: 0 datums say eslintrc
+```
+
+Ask for the history, as above, to read the old note. If you had only typed it wrongly, use `--meaning recorded-wrongly`. Then `dna datum search --corrected-too` also finds the old words.
+
+## 7. Let an agent use it
+
+Run this once. It gives Claude Code the store, as `helper`. For another agent, see [Agents](/dna/using/agents/#connect-an-agent).
+
+```sh
+claude mcp add dna -- dna mcp --by helper --instance brain
+```
+
+Then tell your agent what the store is for, in `CLAUDE.md`:
+
+```md
+The links, tools and notes that I keep are in DNA. Search there before you search elsewhere. Save a new one there with
+a name, a `url` and a one-line `note`, and put it in the topic that fits.
+```
+
+Now try two requests, each in a new session:
+
+- "Do I have something that compares how fast two commands are?"
+- "Save https://github.com/starship/starship with my terminal tools. It is a prompt for any shell."
+
+We tried both on 2026-12-24 with a small model, Claude Haiku, twice each. It could use the DNA tools, and a shell command would have needed our yes. All four times, it searched DNA. It named hyperfine both times. It saved starship both times, with its address and a note, in Terminal tools. One of those times it also wrote the name into a wrong field, said so, and asked whether to erase it. So look at what was saved:
+
+```sh
+dna datum search starship
+```
+
+When the agent did not have the lines from `CLAUDE.md`, it looked at the computer instead, or tried to clone the repository. Do not leave them out.
+
+## Good to know
+
+- **Words, not meanings.** `speed` does not find "Benchmarks". Write a note in the words you will look for.
+- **Words are found from their beginning.** `grep` does not find "ripgrep".
+- **A search does not find an old note.** When the world changed, the old words are in the history of the thing, and no
+  search finds them.
+- **A thing does not show its links or topics.** `dna datum show fd` gives its facts. Ask `dna datum connections` for the
+  sentences, and `dna set show` for who is in a topic.
+- **It keeps what you write.** DNA does not open an address or read the page behind it.
+- **No passwords or keys.** Everything in a store can be read by every agent that you give it to.
+- **One machine.** A store cannot be shared between machines yet.
+
+## Next
+
+- [Give an agent a memory](/dna/playbooks/agent-memory/), for facts about your machines and habits.
+- [Search by words](/dna/using/command-line/#search-by-words), with all its rules.

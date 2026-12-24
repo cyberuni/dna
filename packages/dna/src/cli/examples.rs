@@ -46,6 +46,13 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
     ),
     ("datum find", &["dna datum find acme/shop#12 --instance <instance>"]),
     (
+        "datum search",
+        &[
+            "dna datum search sourdough starter --instance <instance>",
+            "dna datum search 'buy milk' --corrected-too --most 10 --instance <instance>",
+        ],
+    ),
+    (
         "datum connections",
         &["dna datum connections <datum> --role value --instance <instance>"],
     ),

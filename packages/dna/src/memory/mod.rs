@@ -1,7 +1,7 @@
 //! A store in memory: the plainest thing that satisfies the ports. The SQLite store must agree with it.
 
 use crate::{
-    ask::{Network, Refusal},
+    ask::{Network, Proposed, Refusal, Toward, Words},
     capture::{prepare, Capture, CaptureRefusal, Written},
     check::Checked,
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
@@ -130,6 +130,11 @@ impl Store for Memory {
         Ok(false)
     }
 
+    /// Nothing is kept beside the datums here.
+    fn prepare_words(&mut self, _most: usize) -> Result<bool, Refusal> {
+        Ok(false)
+    }
+
     fn check(&self) -> Result<Checked, Refusal> {
         let mut checked = Checked {
             datums: self.datums.range(Id::FIRST_MINTED..).count() as u64 - self.recordings.len() as u64,
@@ -241,5 +246,33 @@ impl Network for Memory {
             }
         }
         Ok(found)
+    }
+
+    /// Looks at every text.
+    fn holding(&self, words: &Words, after: Option<Id>, way: Toward, most: usize) -> Result<Vec<Proposed>, Refusal> {
+        let says = |datum: &&Datum| {
+            !datum.id.is_vocabulary()
+                && !self.recordings.contains_key(&datum.id)
+                && matches!(datum.content(), Some(Content::Text(said)) if words.held_by(said))
+        };
+        let found = self.datums.values().filter(says).map(|datum| datum.id).collect();
+        let proposed = |datum| Proposed {
+            datum,
+            by: None,
+            certain: false,
+        };
+        Ok(way
+            .part(found, after, most, Id::cmp)?
+            .into_iter()
+            .map(proposed)
+            .collect())
+    }
+
+    fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
+        let later = self
+            .datums
+            .values()
+            .filter(|datum| datum.is_dropped() && after.is_none_or(|after| datum.id > after));
+        Ok(later.map(|datum| datum.id).take(most).collect())
     }
 }

@@ -4,7 +4,8 @@
 use super::{
     number, number_if_any, packed, place_key,
     stored::{restored, stored},
-    Sqlite, FRACTION, NO_FIELD, SEVERAL_FIELDS, TEXT, WHOLE,
+    words::terms,
+    Sqlite, DROPPED, FRACTION, NO_FIELD, SEVERAL_FIELDS, TEXT, WHOLE,
 };
 use crate::{
     ask::{moment, Place, Refusal},
@@ -12,10 +13,13 @@ use crate::{
     datum::{vocabulary as v, Id, Kind, Link},
     store::Store,
 };
-use rusqlite::types::ValueRef;
-use std::collections::{HashMap, HashSet};
+use rusqlite::{types::ValueRef, OptionalExtension};
+use std::{
+    collections::{hash_map::DefaultHasher, HashMap, HashSet},
+    hash::{Hash, Hasher},
+};
 
-const TABLES_IN_WORDS: [(&str, &str); 8] = [
+const TABLES_IN_WORDS: [(&str, &str); 13] = [
     ("datum", "the table of the datums"),
     ("recording", "the table of the recordings"),
     ("attached", "the table of what connects each datum"),
@@ -24,6 +28,11 @@ const TABLES_IN_WORDS: [(&str, &str); 8] = [
     ("handle", "the table of the handles"),
     ("erasing", "the table of what is being erased"),
     ("copying", "the table of the copies that are being made"),
+    ("dropped", "the table of what was dropped"),
+    ("prepared", "the table of how far the words are prepared"),
+    ("words_data", "the index of the words"),
+    ("words_idx", "the list of the parts of the index of the words"),
+    ("words_config", "the settings of the index of the words"),
 ];
 
 /// A set of identities, one bit for each. A store of 30 million datums needs 4 MB.
@@ -105,6 +114,13 @@ impl Rows {
     }
 }
 
+/// One word that leads to one datum, as a row of numbers.
+fn leads(term: &str, datum: i64) -> [i64; 2] {
+    let mut hasher = DefaultHasher::new();
+    term.hash(&mut hasher);
+    [hasher.finish() as i64, datum]
+}
+
 fn place_row((set, unplaced, position, datum): (i64, bool, f64, i64)) -> [i64; 4] {
     // 0 and -0 are one place to SQLite.
     [set, unplaced.into(), (position + 0.0).to_bits() as i64, datum]
@@ -118,6 +134,10 @@ struct Expected {
     /// The newest membership of each set, and whether some member says something.
     newest: HashMap<Id, (Id, bool)>,
     saying: Marked,
+    /// The datums up to this number are not in the index of the words yet.
+    upto: i64,
+    words: Rows,
+    dropped: Rows,
 }
 
 impl Expected {
@@ -161,6 +181,19 @@ impl Expected {
 impl Sqlite {
     pub(super) fn check_all(&self) -> Result<Checked, Refusal> {
         let mut checked = Checked::default();
+        // The index of the words keeps what it read of itself, and SQLite's check does not look whether others wrote
+        // since. A question to the index does.
+        let asked = "select rowid from words where words match '0' limit 1";
+        match self
+            .file
+            .query_row(asked, [], |_| Ok(()))
+            .optional()
+            .map_err(Refusal::from)
+        {
+            // A damaged index is found below.
+            Err(Refusal::Damaged(_)) | Ok(_) => {}
+            Err(refusal) => return Err(refusal),
+        }
         // SQLite first. When it cannot read its own file, the rest would only name the same damage again.
         if !self.is_read_by_sqlite("", &mut checked)? {
             // It gave up. Each table alone says where the damage is.
@@ -218,6 +251,7 @@ impl Sqlite {
         let (mut held, mut texts, mut handles) = (marked(), marked(), marked());
         let mut expected = Expected {
             saying: marked(),
+            upto: self.unprepared()?,
             ..Expected::default()
         };
 
@@ -305,6 +339,21 @@ impl Sqlite {
         while let Some(row) = rows.next()? {
             let id = number(row, 0)?;
             checked.datums += u64::from(!id.is_vocabulary());
+            // What the index of the words should hold. It does not hold the words of the vocabulary.
+            if stored(id) > expected.upto {
+                match row.get::<_, i64>(1)? {
+                    TEXT => {
+                        // What is not text is found by SQLite, above.
+                        if let Ok(text) = row.get_ref(2)?.as_str() {
+                            for term in terms(text) {
+                                expected.words.add(&leads(&term, stored(id)));
+                            }
+                        }
+                    }
+                    DROPPED => expected.dropped.add(&[stored(id)]),
+                    _ => {}
+                }
+            }
             let ValueRef::Blob(links) = row.get_ref(3)? else {
                 checked.note("the connections of {} cannot be read", &[id]);
                 continue;
@@ -382,6 +431,8 @@ impl Sqlite {
             checked.note("the table of the newest members does not agree with the datums", &[]);
         }
 
+        self.check_words(checked, expected)?;
+
         let handles =
             "select count(*), count(*) filter (where datum.kind is not ? or datum.content is not handle.text) \
                        from handle left join datum on datum.id = handle.datum \
@@ -399,6 +450,33 @@ impl Sqlite {
         }
         if !agrees || count != handles_held {
             checked.note("the table of the handles does not agree with the datums", &[]);
+        }
+        Ok(())
+    }
+
+    /// The index of the words lists each word with the datums it leads to. It has to be the words of the texts that
+    /// are prepared, and no others, so none of an erased or a dropped datum.
+    fn check_words(&self, checked: &mut Checked, expected: &Expected) -> Result<(), Refusal> {
+        let list = "create virtual table if not exists temp.word_list using fts5vocab(main, words, instance)";
+        self.file.execute_batch(list)?;
+        let mut words = Rows::default();
+        let mut find = self.file.prepare("select term, doc from temp.word_list")?;
+        let mut rows = find.query([])?;
+        while let Some(row) = rows.next()? {
+            let term = row.get_ref(0)?.as_bytes().map_err(rusqlite::Error::from)?;
+            words.add(&leads(&String::from_utf8_lossy(term), row.get(1)?));
+        }
+        if words != expected.words {
+            checked.note("the index of the words does not agree with the datums", &[]);
+        }
+        let mut dropped = Rows::default();
+        let mut find = self.file.prepare("select datum from dropped where datum > ?")?;
+        let mut rows = find.query([expected.upto])?;
+        while let Some(row) = rows.next()? {
+            dropped.add(&[row.get(0)?]);
+        }
+        if dropped != expected.dropped {
+            checked.note("the table of what was dropped does not agree with the datums", &[]);
         }
         Ok(())
     }

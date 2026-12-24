@@ -2,7 +2,7 @@
 
 use super::{
     run::{Out, Stop, Told},
-    steps::{self, Steps},
+    steps::{self, Steps, TOPIC, WORDS},
 };
 use crate::teach::{self, Page};
 use serde_json::{json, Value};
@@ -23,8 +23,8 @@ pub fn docs(topic: Option<&str>, find: &[String], out: &Out<'_>) -> Result<(), S
     let pages = match topic {
         Some(topic) => return page(topic, out),
         None if words.is_empty() => {
-            steps.offer(&["docs", "<topic>"], None);
-            steps.offer(&["docs", "--find", "<words>"], None);
+            steps.offer(&["docs", TOPIC], None);
+            steps.offer(&["docs", "--find", WORDS], None);
             teach::PAGES.iter().collect()
         }
         None => {

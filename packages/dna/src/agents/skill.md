@@ -27,24 +27,25 @@ Then set `DNA_INSTANCE` to the instance and `DNA_BY` to your name, or add `--ins
 ### Look before you add
 
 ```sh
+dna datum search web server
 dna datum find server:web
-dna set show list:things --full
 dna thread list
 dna change recent --most 50
-dna datum show server:web
 ```
 
-`datum find` takes a handle, `set show` lists what a set holds, all of it with `--full`, and `change recent` shows the names and handles recorded last. `datum show` says what holds for a thing. A command takes a handle or an identity, such as `7f3k9m2q/1042`, and not the name of a thing.
+`datum search` comes first. It finds the datums whose own text holds every word you give, such as a name, a note or a message. A word also finds longer words that begin with it, so give the shortest beginning you are sure of. A match is the datum that says the words. For a fact, the row also names the thing, and `dna datum show <thing>` says what holds for it.
+
+`datum find` takes a handle that you know. A command takes a handle or an identity, such as `7f3k9m2q/1042`, and not the name of a thing, so search for the name first.
 
 ### Record a thing and facts about it
 
-Give each thing, and each person who is no voice, a handle of the form kind:name, and keep it in the set `list:things`, so that the next agent finds it. Make the set once, when `dna datum find list:things` finds nothing:
+Give each thing, and each person who is no voice, a handle of the form kind:name.
 
 ```sh
-dna datum add --name Things --handle list:things
-dna set add list:things --name 'web server' --handle server:web
+dna datum add --name 'web server' --handle server:web
 dna fact add server:web 'Ubuntu version' 22.04
 dna fact add server:web offset -- -5
+dna datum show server:web
 ```
 
 Put quotes around a text with spaces. Put `--` before a value that starts with a dash, after all options.

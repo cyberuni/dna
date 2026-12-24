@@ -132,8 +132,8 @@ the events it tells.
 
 ## Asking
 
-A **question** picks datums by what they are connected to, and may follow connections. Every question has four
-settings, and each has a default.
+A **question** picks datums by what they are connected to or by the words they say, and may follow connections. Every question
+has four settings, and each has a default.
 
 | Setting | What it chooses | Default |
 | --- | --- | --- |

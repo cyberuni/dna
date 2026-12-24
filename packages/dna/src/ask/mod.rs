@@ -1,19 +1,23 @@
 //! Learn what holds, of any moment. Every answer is a pure function of the network and the question.
 
 mod connect;
+mod holding;
 mod left;
 pub mod moment;
 mod reader;
 mod schema;
 mod sets;
 mod state;
+pub mod words;
 
 pub use connect::{Match, Matches, MatchesPart, Reached, Steps, Way};
+pub use holding::{Proposed, Said, SaidPart};
 pub use left::{Condition, Only};
 pub use reader::{Moment, Reader};
 pub use schema::Schema;
 pub use sets::{Member, Members, MembersPart, Thread};
 pub use state::{FieldState, Reading, Standing};
+pub use words::Words;
 
 use crate::datum::{vocabulary as v, Content, Datum, Id, Recording};
 use std::cmp::Ordering;
@@ -149,6 +153,12 @@ pub trait Network {
     fn last_until(&self, at: i64) -> Result<Option<Recording>, Refusal>;
     /// The datums with exactly this text that some datum connects as an alias.
     fn handles(&self, text: &str) -> Result<Vec<Id>, Refusal>;
+    /// Datums whose text may hold all the words, in recorded order in the direction of `way`, beginning after a datum.
+    /// None that holds them is left out. Gives fewer than `most` only when there are no more. Recordings and the words
+    /// of the vocabulary are never among them.
+    fn holding(&self, words: &Words, after: Option<Id>, way: Toward, most: usize) -> Result<Vec<Proposed>, Refusal>;
+    /// The datums that were dropped, in recorded order, beginning after one.
+    fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal>;
 }
 
 /// Why nothing was done. Nothing in the store changed (K16).

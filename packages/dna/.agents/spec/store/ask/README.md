@@ -152,6 +152,26 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
   - **UC31.2** (assumed) The datum to begin after never was a member of the set, or the question also asks to go back from the last: refused (E238).
     <!-- ail -->
 
+### **UC45** (assumed) — Find datums by the words they say (A6.1, A11.2)
+<!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D127; sdd.serves: store#{A6.1, A11.2} -->
+
+- **Trigger:** an actor remembers words that were said, and does not have a handle or an identity of what it looks for.
+- **Entry node:** `S` for the question.
+- **Entry points:** the local service (primary); the command line; the endpoint for agents.
+- **Inputs:** one or more words; whether corrected datums are wanted too; the instance in use; any of the four settings the actor chooses; and, for a part, how many matches, and from which end or continuation (K32).
+- **Success:** the datums that say all the words, each with what it connects and its recording.
+- **Extensions:**
+  - **UC45.1** (assumed) The question holds no word: refused (E877).
+    <!-- ail sdd.from: UC45 -->
+  - **UC45.2** (assumed) Nothing matches: the answer says so (E876).
+    <!-- ail sdd.from: UC45 -->
+  - **UC45.3** (assumed) The actor asks for a part of the matches, or more datums match than one part holds: a part is given, with whether there is, or may be, more (E875).
+    <!-- ail sdd.from: UC45 -->
+  - **UC45.4** (assumed) The continuation belongs to another question, or this store never gave it: refused (E234).
+    <!-- ail sdd.from: UC45 -->
+  - **UC45.5** (assumed) A dropped fact could have been a match: the answer says that history was dropped (E879).
+    <!-- ail sdd.from: UC45 -->
+
 ## Decision graph
 
 ```mermaid
@@ -205,6 +225,13 @@ flowchart TD
   W -->|E229: a way leads back to a datum already reached| w2[Not followed again]
   W -->|E230: more datums than asked for| w3[Told that the answer is not whole]
   W -->|E231: none| w4[Told that there is none]
+  S([A question for words])
+  S -->|E875: datums say every word| s1[Each is given, the one recorded last first, in parts]
+  S -->|E876: none does| s2[Told that there is none]
+  S -->|E877: it holds no word| s3[Refused]
+  S -->|E878: a datum that says the words was erased or dropped| s4[It is not given]
+  S -->|E879: a dropped fact could have been a match| s5[Told that history was dropped]
+  S -->|E880: the store holds datums captured before DNA kept anything to find them by| s6[The same answer, while DNA prepares them and after]
 ```
 
 ## Criteria
@@ -432,6 +459,25 @@ flowchart TD
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
 - **R910** (assumed) A condition can name, as its author, a role. It then finds only the datums whose author is a datum that the member or the match itself connects in that role, also when the condition has a step, or a datum that counted, uncorrected merges join to such a datum (R256). A member or a match that connects none in that role is not left out by it (E237, E239). The author of a recording is the one that it names in the role `by`.
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D124 -->
+
+### UC45
+
+- **R935** (assumed) A question for words returns, for each scope it asks about, every counted datum of that scope (K33) that is not corrected, that holds at the chosen world time as R258 has it, and whose content is a text that holds every word the question asks for (K55), and no other. Each datum with a text is looked at, such as a fact, a handle, the reason of a recording, or a kept answer. Asked for corrected datums too, it also returns those, as R261 has them. A datum that was erased or dropped is no match, from the moment the erasure is accepted or the drop is done, at whatever point or moment the question is recorded by. A recording, whose content is its time, and a word of the starting vocabulary are no match, since neither has a recording (E875, E878).
+  <!-- ail sdd.from: UC45, dna-spec; sdd.decided-by: decisions#D127 -->
+- **R936** (assumed) A match is the datum that says the words, given with what it connects and its recording, and never replaced by the thing it is about. Matches are given the one recorded last first (K25), in no order of how well they fit, and always in parts: a question that does not say how many it asks for gets at most 100 for each scope it asks about. A part from the other end starts with the one recorded first. R270 to R274 hold for these parts, in this order and with matches in place of members, except where a part ends early (R937), and other words make it another question (E875, E234).
+  <!-- ail sdd.from: UC45; sdd.decided-by: decisions#D127 -->
+- **R937** (assumed) In each scope, a part may end with fewer matches than it asks for once it has looked at 10,000 datums that hold every word and are no match, such as corrected ones or those of an author it does not count, while datums are left to look at. It then says that there may be more, also when it gives no match, and gives a continuation. Going on from it gives each match that is left once (E875).
+  <!-- ail sdd.from: UC45; sdd.decided-by: decisions#D127 -->
+- **R938** (assumed) A question for words that nothing matches is answered as having no match once no datum is left to look at (E876).
+  <!-- ail sdd.from: UC45; sdd.decided-by: decisions#D127 -->
+- **R939** (assumed) A question for words in which there is no word (K55), such as `!?` or an empty text, is refused as not understood (E877).
+  <!-- ail sdd.from: UC45; sdd.decided-by: decisions#D127 -->
+- **R940** (assumed) A question for words says that history was dropped, in a scope, when a dropped fact would be a match there had its content held the words. It says so whatever the content was, since DNA no longer has it, and in every part of the answer (E879).
+  <!-- ail sdd.from: UC45, dna-spec; sdd.decided-by: decisions#D127 -->
+- **R941** (assumed) On a store whose datums were captured before DNA kept anything to find them by, a question for words gives, from the first request on, the same answer as it gives once DNA has prepared them all. DNA prepares them while the store is used, and captures, erasures, drops, and questions are answered before it is done (E880).
+  <!-- ail sdd.from: UC45; sdd.decided-by: decisions#D127 -->
+- **R942** (assumed) On the reference machine (K13), in a store of about 2 million datums from which nothing was dropped, 1 million of them texts of 4 to 20 words, all captured by a DNA that can find by words, 99 of every 100 single questions, asked one at a time, for the first 100 matches of one or two words, or for a part that goes on, are answered within 50 ms, also for a word of one letter and for a word whose authors do not count (E875).
+  <!-- ail sdd.from: UC45, store#K13; sdd.decided-by: decisions#D127 -->
 
 ## Open questions
 

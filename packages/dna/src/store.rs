@@ -31,6 +31,10 @@ pub trait Store: Network {
     /// Tries again to finish what is pending. Returns whether anything still is.
     fn finish_erasing(&mut self) -> Result<bool, Refusal>;
 
+    /// Makes ready to find by their words some more of the datums that were captured before the store kept anything for
+    /// that, at most `most` of them. Returns whether any are left.
+    fn prepare_words(&mut self, most: usize) -> Result<bool, Refusal>;
+
     /// Looks at everything the store holds, and says what is wrong with it. It changes nothing.
     fn check(&self) -> Result<Checked, Refusal>;
 

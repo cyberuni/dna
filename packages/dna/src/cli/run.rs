@@ -3,7 +3,7 @@
 use super::{
     answers, browser, encode, examples,
     names::Names,
-    steps::{self, called, Steps, IDENTITY, YOU},
+    steps::{self, called, Steps, FILE, IDENTITY, NAME, TEXT, VALUE, YOU},
     teach,
     view::{self, How, View},
     ChangeDo, Control, DatumDo, Format, InstanceDo, StoreDo, ThreadDo, Typed, What,
@@ -59,6 +59,8 @@ pub enum Told {
     WithdrawFact(Vec<String>, String, String),
     /// The topics that are near the one that no page has.
     Pages(Vec<&'static str>),
+    /// The words that name nothing, and the instance.
+    Search(String, String),
 }
 
 impl Stop {
@@ -343,6 +345,7 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
         Told::Add([thing, field, value], by, instance) => {
             steps.offer(&["fact", "add", &thing, &field, &value, "--by", &by], Some(&instance));
         }
+        Told::Search(words, instance) => steps.search(&words, &instance),
         Told::History([thing, field], instance) => {
             steps.offer(&["fact", "history", &thing, &field], Some(&instance));
         }
@@ -711,6 +714,19 @@ fn datum_command(cli: &Cli<'_>, what: &DatumDo, input: Input) -> Result<(), Stop
             let request = json!({ "do": "handle", "handle": handle, "asked": asked.resolved(&names)? });
             cli.answer(request, &names, false)
         }
+        DatumDo::Search {
+            words,
+            corrected_too,
+            part,
+            asked,
+        } => {
+            let names = cli.names(asked.instance.as_deref());
+            let request = json!({
+                "do": "words", "words": words.join(" "), "corrected_too": corrected_too, "part": part.json(),
+                "asked": asked.resolved(&names)?,
+            });
+            cli.answer(request, &names, false)
+        }
         DatumDo::Connections {
             to,
             role,
@@ -748,7 +764,9 @@ fn datum_command(cli: &Cli<'_>, what: &DatumDo, input: Input) -> Result<(), Stop
 /// Asks for no more than is shown, when the command says nothing of how many.
 fn limit(request: &mut Value) {
     match request["do"].as_str() {
-        Some("members" | "connecting") if request["part"].is_null() => request["part"] = json!({ "most": SHOWN }),
+        Some("members" | "connecting" | "words") if request["part"].is_null() => {
+            request["part"] = json!({ "most": SHOWN })
+        }
         Some("threads" | "derived" | "recent" | "changes") if request["most"].is_null() => {
             request["most"] = SHOWN.into()
         }
@@ -917,12 +935,12 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
             steps.offer(&["store", "check"], None);
             // A copy is made by somebody the store holds, and a new store holds nobody.
             if !answer["runner"].is_null() {
-                steps.offer(&["store", "copy", "<file>", "--by", IDENTITY], None);
+                steps.offer(&["store", "copy", FILE, "--by", IDENTITY], None);
             }
         }
         What::Instance { .. } => {
             steps.offer(&["instance", "list"], None);
-            steps.offer(&["instance", "set-up", "<name>", "--by", YOU], None);
+            steps.offer(&["instance", "set-up", NAME, "--by", YOU], None);
         }
         What::Datum { .. } | What::Change { .. } | What::Fact { .. } | What::Set { .. } => {
             // Facts and members are read in an instance, so the next command names one.
@@ -932,7 +950,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                 What::Datum { .. } => {
                     match answer["changes"][0].is_null() {
                         true => steps.offer(&["datum", "capture", "--help"], None),
-                        false => steps.offer(&["datum", "add", "<text>", "--by", IDENTITY], None),
+                        false => steps.offer(&["datum", "add", TEXT, "--by", IDENTITY], None),
                     }
                     let first = answer["changes"]
                         .as_array()
@@ -955,7 +973,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                             "edit",
                             "--fact",
                             id,
-                            "<value>",
+                            VALUE,
                             "--by",
                             IDENTITY,
                             "--meaning",
@@ -968,7 +986,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                 What::Set { .. } => match (set_in(&answer), first_instance) {
                     (Some(set), Some(instance)) => {
                         steps.offer(&["set", "show", set], Some(instance));
-                        let words = ["set", "add", set, "--name", "<name>", "--by", IDENTITY];
+                        let words = ["set", "add", set, "--name", NAME, "--by", IDENTITY];
                         steps.offer(&words, Some(instance));
                     }
                     _ => steps.offer(&["set", "show", "--help"], None),
@@ -1005,7 +1023,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
         _ => {
             steps.offer(&["thread", "list"], instance);
             if let Some(first) = answer["answers"][0]["threads"][0]["id"].as_str() {
-                steps.offer(&["thread", "post", first, "<text>", "--by", IDENTITY], instance);
+                steps.offer(&["thread", "post", first, TEXT, "--by", IDENTITY], instance);
             }
         }
     }
@@ -1052,11 +1070,11 @@ fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
     let first = &instances["instances"][0];
     match called(first) {
         Some(first) => steps.offer(&["thread", "list"], Some(first)),
-        None => steps.offer(&["instance", "set-up", "<name>", "--by", YOU], None),
+        None => steps.offer(&["instance", "set-up", NAME, "--by", YOU], None),
     }
     steps.offer(&["change", "recent"], None);
     if !about["runner"].is_null() {
-        steps.offer(&["datum", "add", "<text>", "--by", IDENTITY], None);
+        steps.offer(&["datum", "add", TEXT, "--by", IDENTITY], None);
     }
     steps.offer(&["--help"], None);
     view.steps = steps;

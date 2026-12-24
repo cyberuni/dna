@@ -140,6 +140,10 @@ The specification, "Asking" and "Forgetting".
 
 The laws in the plan.
 
+Agent's choice, 2026-12-24 (decisions#D127). A question for words says that history was dropped also when the dropped fact did not hold the words. Updated through the command: text; added sdd.decided-by decisions#D127.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. The exception is narrowed to what a question for words says of dropped history. Updated through the command: text.
+
 ## R422
 
 Otherwise a story fact whose first version was dropped would read as real.
@@ -147,6 +151,8 @@ Otherwise a story fact whose first version was dropped would read as real.
 ## R423
 
 Otherwise a secret that was edited and then dropped could no longer be erased.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. What DNA keeps to find a datum by its words is made from its content. This takes the place of R945. Updated through the command: text; added sdd.decided-by decisions#D127.
 
 ## R424
 

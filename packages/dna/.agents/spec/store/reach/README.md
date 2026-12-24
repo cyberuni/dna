@@ -128,6 +128,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail -->
   - **UC20.6** (assumed) The program of the agent is gone: the endpoint ends (E525).
     <!-- ail -->
+  - **UC20.7** (assumed) The author named at set-up leads to nobody, or to several: refused at the start, and no protocol is spoken (E857).
+    <!-- ail sdd.from: UC20; sdd.decided-by: decisions#D123 -->
 
 ### **UC21** (induced) — Build on a store from another program (A1.1, A2.2, A3.2, A4.1)
 <!-- ail sdd.from: store#A1; sdd.decided-by: decisions#D38; sdd.serves: store#{A1.1, A2.2, A3.2, A4.1} -->
@@ -225,6 +227,7 @@ flowchart TD
   M([The program of an agent connects])
   M -->|E518: it speaks a version that DNA speaks| m1[Told how to use DNA, and which tools there are]
   M -->|E519: it does not| m2[Told a version that DNA speaks]
+  M -->|E857: the author it names leads to nobody, or to several| m3[Refused at the start, and no protocol is spoken]
   T([A call of an agent])
   T -->|E520: understood, and not refused| t1[Done, as the author fixed at set-up, or as the one it names when none was fixed]
   T -->|E521: DNA refuses it| t2[The agent is told the cause]
@@ -366,11 +369,11 @@ flowchart TD
   <!-- ail sdd.from: UC19; sdd.decided-by: decisions#D123 -->
 - **R881** (assumed) Except where R882, R888, R895, or R897 gives the text another meaning, a command in which a text that stands for a datum is a handle attached to no datum, or to several, is refused, naming the text, and for several also the datums. Nothing that changes the store is sent. A command, other than `instance set-up`, that has a handle to read and no instance in use is refused as for any instance that is not named (R583) (E855, E515).
   <!-- ail sdd.from: UC19; sdd.decided-by: decisions#D123 -->
-- **R882** (assumed) `--by`, `--awaits`, `--voice`, and so the person of `inbox`, take an identity, a handle, or the name of a voice of the instance in use, which is a voice whose field `name` holds exactly that text. A text is read as an identity or a handle before it is read as a name. When it leads to no one datum in any of these ways, because no voice has the name, or several do, or the handle leads to several, the command is refused, naming the text, and for several the datums; nothing that changes the store is sent, and no person is made. A word of the starting vocabulary is refused as store#R27 says, and `--voice every` keeps its meaning. This does not hold for `do`, `datum capture`, `mcp`, `instance set-up`, or what `instance add-voice` adds (E514, E855).
+- **R882** (assumed) `--by`, `--awaits`, `--voice`, and so the person of `inbox`, take an identity, a handle, or the name of a voice of the instance in use, which is a voice whose field `name` holds exactly that text. A text is read as an identity or a handle before it is read as a name. When it leads to no one datum in any of these ways, because no voice has the name, or several do, or the handle leads to several, the command is refused, naming the text, and for several the datums; nothing that changes the store is sent, and no person is made. A word of the starting vocabulary is refused as store#R27 says, and `--voice every` keeps its meaning. This does not hold for `do`, `datum capture`, `mcp` (which reads its author by R907), `instance set-up`, or what `instance add-voice` adds (E514, E855).
   <!-- ail sdd.from: UC19; sdd.decided-by: decisions#D123 -->
 - **R883** (assumed) Every command that reads a handle or a name takes `--instance`, and without it uses the value of `DNA_INSTANCE`, as the instance in use; `fact drop-replaced` takes it only from `--instance`. When a name is given and no instance is in use, the command is refused as for any instance that is not named (R583). This does not hold for `instance set-up` (R897) (E514, E515).
   <!-- ail sdd.from: UC19; sdd.decided-by: decisions#D123 -->
-- **R884** (assumed) Every command of the command line that takes `--by` uses the value of `DNA_BY` when the command names no `--by`, and `--by` when it names one. `do` still sends what was written. A command that needs an author, or `inbox`, which needs a person, and has neither is not understood, and sends nothing (E514, E516).
+- **R884** (assumed) Every command of the command line that takes `--by` uses the value of `DNA_BY` when the command names no `--by`, and `--by` when it names one. `do` still sends what was written. `mcp` needs none (R548). A command that needs an author, or `inbox`, which needs a person, and has neither is not understood, and sends nothing (E514, E516).
   <!-- ail sdd.from: UC19; sdd.decided-by: decisions#D123 -->
 - **R885** (assumed) `datum add` captures one datum, with the text as its content when one is given, and in the same capture its name, as a fact in the field `name`, when `--name` is given, each `--handle`, so that the datum can be found by it, and each `--connect role=datum`. With no text, name, or handle it is not understood, and sends nothing. In TOON and text the answer tells which identity is that of the datum (E514, E516).
   <!-- ail sdd.from: UC19; sdd.decided-by: decisions#D123 -->
@@ -414,6 +417,10 @@ flowchart TD
   <!-- ail sdd.from: UC19; sdd.decided-by: decisions#D123 -->
 - **R906** (assumed) `fact withdraw <thing> <field>` captures, as said by the author, the withdrawal of the one fact that holds now, in no scope, for the thing in that field, with nothing in its place. When none holds it is refused. When several hold it is refused, shows each with its identity, value, and author, and offers `fact withdraw --fact <fact>`, which withdraws the fact that it names, and is refused when that is no fact. Nothing is kept when it is refused. A fact captured after the command was typed is not looked at. The first form needs an instance in use (E514, E856).
   <!-- ail sdd.from: UC19; sdd.decided-by: decisions#D123 -->
+- **R908** (assumed) `answer keep` with `--replaces <answer>` captures the new kept answer, with its own `--from` datums, so that it also names the older one in the role `replaces`, all or none. It needs an instance in use. It is refused, and nothing is kept, when what `--replaces` names is no kept answer (K38), or is replaced or withdrawn already. This also holds when that happened after the command was typed, so of two such commands at once for one answer, with one instance in use, by authors who are voices of it, at most one is kept. When the author is a voice of the instance in use, `answer list` then gives the new answer and not the older one (derive#R832) (E514, E515, E856).
+  <!-- ail sdd.from: UC19; sdd.decided-by: decisions#D123 -->
+- **R909** (assumed) In TOON and text, `answer list` and `answer check` offer, as a next step, `answer keep` with `--replaces` naming the first stale answer they show that it would not refuse, with placeholders for the text, the datums it is worked out from, and the author. With no such answer they offer no such step (E514).
+  <!-- ail sdd.from: UC19; sdd.decided-by: decisions#D123 -->
 
 ### UC40
 
@@ -456,6 +463,8 @@ flowchart TD
   <!-- ail sdd.from: UC20; sdd.decided-by: decisions#D52 -->
 - **R551** (assumed) The endpoint for agents offers no tool that makes a copy of a store (K35 of the parent), and a call there that asks for one is refused and writes no file (E522).
   <!-- ail sdd.from: UC20, store#N23; sdd.decided-by: decisions#D72 -->
+- **R907** (assumed) `dna mcp` reads the author that `--by`, or else `DNA_BY`, names once, when it starts. A text in the form of an identity is taken as that identity, as it is, also with no instance in use and with no store yet. Any other text is read by the rules of R882, in the instance in use, and every call that records something is then recorded as said by that person, also when the handle or the name leads elsewhere later. When those rules refuse the text, such as when it leads to nobody or to several, or no instance is in use, `dna mcp` is refused as R573 says, and speaks no protocol. With no author named it starts, as R548 says (E857).
+  <!-- ail sdd.from: UC20; sdd.decided-by: decisions#D123 -->
 
 ### UC21
 

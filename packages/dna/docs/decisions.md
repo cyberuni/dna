@@ -679,13 +679,15 @@ or cut JSON too, which breaks a script that reads the whole answer. What would c
 
 **D123. The `dna` commands say what a person does, and take what a person knows.** Agent, on 2026-12-24. The owner asked for the revision and was then away: "you should continue to create a few more playbook to fully check the cli ergonomics. and
 adjust it to something meaningful. Focus on Screaming Architecture and AXI. make sure the CLI commands reads well and if needed compare to other cli and rate it. I'll be afk". Every choice here is the agent's. The rules are in the
-[reach spec](../.agents/spec/store/reach/README.md) (R574 to R585 and R880 to R906).
+[reach spec](../.agents/spec/store/reach/README.md) (R574 to R585 and R880 to R909).
 Why: commands named what is inside DNA, such as `state` and `derived`, which are not a verb and a noun, and common jobs needed JSON written by hand. A command now takes a handle or the name of a person, because a number is nothing a person knows.
 A name that is no voice makes no new person, because a second Ada was made without a word. Only setting up an instance and adding a voice make one.
 `datum` stays, because everything is a datum. A group names what a person works with, and a command says what happens to it in a plain verb.
 The owner also named uses to try on 2026-12-24: a todo app, a second brain and a mind-map. The commands for a list, `set show`, `add` and `move`, and `fact withdraw` are the agent's choice from trying those. `set` is the model's own word, and `datum members` went away, so that one command reads a list.
 `fact add` refuses a second value in a field that holds one value, so that a change does not become a disagreement by accident.
-The JSON requests, MCP and the commands that programs run stay as they are, because programs depend on them. There are no aliases, because nothing is released.
+After letting small agents use the built commands, the agent let `dna mcp` take a name or a handle, because it started with a name and then every write failed.
+The agent also added `answer keep --replaces`, because an answer that was written again stayed listed as stale. One answer takes one replacement, so that two writers do not leave two.
+The JSON requests, the MCP tools and the commands that programs run stay as they are, because programs depend on them. There are no aliases, because nothing is released.
 Alternatives: verbs with no group, such as `remember` and `ask`, which fill one help page; a `thing` or `thread start` command, which would suggest a second kind of thing; or new requests in DNA for each job, which changes what programs speak for a need of people at a terminal.
 What would change it: playbooks in which a person or an agent still picks the wrong command, or names of voices that are often shared.
 

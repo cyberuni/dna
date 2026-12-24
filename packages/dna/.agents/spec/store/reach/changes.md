@@ -728,6 +728,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Upda
 
 Agent's choice, 2026-12-24 (decisions#D123). Before, `thread post --by Ada` made a second Ada without a word.
 
+Agent's choice, 2026-12-24 (decisions#D123). `mcp` now reads a name or a handle, by a rule of its own. Updated through the command: text.
+
 ## R883
 
 Agent's choice, 2026-12-24 (decisions#D123). A handle and a voice are read in an instance, so each command that reads one must be able to name it.
@@ -741,6 +743,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round.
 Agent's choice, 2026-12-24 (decisions#D123). An agent sets who it is once, as it already does for `mcp`.
 
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
+
+Agent's choice, 2026-12-24 (decisions#D123). `mcp` takes `--by` and needs none. Updated through the command: text.
 
 ## R885
 
@@ -875,3 +879,19 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round.
 Agent's choice, 2026-12-24 (decisions#D123). Taking something back with nothing in its place needed hand-written JSON.
 
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
+
+## R907
+
+Agent's choice, 2026-12-24 (decisions#D123). Small agents ran `dna mcp --by <name>`: it started, and every write then failed.
+
+## R908
+
+Agent's choice, 2026-12-24 (decisions#D123). A stale answer that was written again stayed in the list beside the new one.
+
+## R909
+
+Agent's choice, 2026-12-24 (decisions#D123). The next thing to do with a stale answer is to write it again in its place.
+
+## UC20.7
+
+Agent's choice, 2026-12-24 (decisions#D123). From the decision graph.

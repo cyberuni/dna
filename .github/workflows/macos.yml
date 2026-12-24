@@ -58,10 +58,10 @@ jobs:
           TITLE: The nightly tests fail on macOS
         run: |
           set -euo pipefail
-          # A job that got no Mac has no steps, and no conclusion `failure`.
+          # A job that got no Mac has no steps. One that hangs until GitHub ends it has steps, and the conclusion `cancelled`.
           failed=$(gh api "repos/$GH_REPO/actions/runs/$RUN/jobs" \
-            --jq '[.jobs[] | select((.name | contains("macos")) and .conclusion == "failure" and (.steps | length) > 0)] | length')
-          if [ "$failed" = 0 ]; then echo 'No Mac was free, or the run was stopped. The next night tries again.'; exit 0; fi
-          body="The tests of \`main\` fail on macOS at $COMMIT: $LINK"
+            --jq '[.jobs[] | select((.name | contains("macos")) and .conclusion != "success" and (.steps | length) > 0)] | length')
+          if [ "$failed" = 0 ]; then echo 'No Mac was free. The next night tries again.'; exit 0; fi
+          body="The tests of \`main\` failed, or did not end, on macOS at $COMMIT: $LINK"
           open=$(gh issue list --state open --limit 200 --json number,title --jq "[.[] | select(.title == \"$TITLE\") | .number][0] // empty")
           if [ -n "$open" ]; then gh issue comment "$open" --body "$body"; else gh issue create --title "$TITLE" --label bug --body "$body"; fi

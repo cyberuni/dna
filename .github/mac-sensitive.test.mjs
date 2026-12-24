@@ -24,7 +24,8 @@ test('without a list of files, macOS is tested', () => {
 })
 
 test('each file that asks which system it runs on is in the list', () => {
-	const depends = /target_os|target_vendor|cfg!?\((not\()?(unix|windows)|process\.platform|\bflock\b|\blibc::|std::os::/
+	const depends =
+		/target_os|target_vendor|cfg!?\((\w+\()*(unix|windows)|consts::(OS|FAMILY)|\bplatform\b|\buname\b|\bflock\b|\blibc::|std::os::|macOS|darwin/
 	const files = execFileSync('git', ['ls-files', 'packages/dna', 'apps/web/public'], { cwd: root, encoding: 'utf8' })
 		.split('\n')
 		.filter((file) => /\.(rs|toml|mjs|js|ts|sh)$/.test(file))

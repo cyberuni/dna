@@ -30,6 +30,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
+          CHANGED: ${{ github.event.pull_request.changed_files }}
           FILES: repos/${{ github.repository }}/pulls/${{ github.event.number }}/files
         run: |
           set -euo pipefail
@@ -37,6 +38,8 @@ jobs:
             merge_group) os='["ubuntu-latest"]' ;;
             pull_request)
               gh api --paginate "$FILES" --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/files"
+              # GitHub lists 3,000 files at most. An empty list tests both systems.
+              if [ "$CHANGED" -ge 3000 ]; then : > "$RUNNER_TEMP/files"; fi
               os=$(node .github/mac-sensitive.mjs < "$RUNNER_TEMP/files") ;;
             *) os='["ubuntu-latest", "macos-15"]' ;;
           esac

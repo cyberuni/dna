@@ -625,7 +625,7 @@ repeat. What would change it: systems without `curl` or `sha256sum`, or signed r
 **D116. macOS is supported beside Linux.** Owner, on 2026-12-23: "will need to support macOS too. Need to update dna release CI to also build for macOS". Windows still waits.
 The agent asked the owner about three proposals of its own on the same day (these labels are of that session, not of the spec). "Q4: keep macOS 15 as the oldest version, on both Intel and Apple chips?
 I suggest yes." The owner: "q4: ok". "Q5: get an Apple developer account for signing? I suggest not now". The owner: "q5: later". "Q6: run the pull request tests on macOS too? I suggest yes, on
-macos-15 only". The owner: "q6: yes". D135 now says which pull requests. So another oldest version, or an end of Intel, needs the owner's word again.
+macos-15 only". The owner: "q6: yes". So another oldest version, or an end of Intel, needs the owner's word again. D135 now says which pull requests wait for a Mac.
 Why macOS 15: it is the oldest that [GitHub has a runner for](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), and a version that nobody tested is not promised (install#R867).
 GitHub [ends its runners on 2027-11-29](https://github.com/actions/runner-images/issues/15456), so the oldest version then becomes 26. Intel can end sooner, because Rust
 [no longer promises that its tests ran there](https://blog.rust-lang.org/2025/08/19/demoting-x86-64-apple-darwin-to-tier-2-with-host-tools). When no runner is left for Intel, it is taken off the supported
@@ -643,8 +643,8 @@ Alternatives: keep both, and start the check again until a Mac is free, which he
 The agent proposed to do both, and the owner said: "Yeah, go ahead and do it."
 The list of files is `.github/mac-sensitive.mjs`. A test fails when a file asks which system it runs on and is not in the list. The nightly run is skipped when macOS already passed on the same commit, and
 opens an issue when a test fails. A night without a free Mac is not a failure, and the next night tries again.
-Why both: a list can miss a file, and then the night finds the fault. The night alone would let a broken installer reach `main` first. Of the last 33 merged pull requests, 16 touched neither the program nor
-the workflows.
+Why both: a list can miss a file, and then the night finds the fault. The night alone would let a broken installer reach `main` first. Of the last 33 merged pull requests, 16 changed
+nothing on the list, so they would not have waited.
 The cost: a fault on macOS outside the list is on `main` until a night finds it. It cannot reach a release, which is tested on both kinds of Mac (D114).
 Alternatives: test on macOS after each merge, which needs more Macs; or a Mac of our own, or a paid one. What would change it: faults that the list keeps missing, or Macs that are free again.
 

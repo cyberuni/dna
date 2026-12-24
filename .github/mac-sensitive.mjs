@@ -12,7 +12,7 @@ const sensitive = [
 	/^packages\/dna\/src\/(copy|install|service|sqlite)\//,
 	/^packages\/dna\/src\/cli\/browser\.rs$/,
 	/^packages\/dna\/tests\/(copy|crash|install|service)\.rs$/,
-	/^packages\/dna\/tests\/run\.mjs$/,
+	/^packages\/dna\/tests\/(run|browse\/browser)\.mjs$/,
 ]
 
 export function needsMac(files) {

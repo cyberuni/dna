@@ -4,11 +4,11 @@ use super::{location::refused, Program};
 use crate::api::Failure;
 use serde::{Deserialize, Serialize};
 use std::{
-    fs::{self, File, Metadata, OpenOptions, TryLockError},
+    fs::{self, File, OpenOptions, TryLockError},
     io::Write,
     net::{Ipv4Addr, TcpStream},
     path::{Path, PathBuf},
-    time::{Duration, Instant, SystemTime},
+    time::{Duration, Instant},
 };
 
 /// What tells a file from every other one on its drive. The number of a file that is gone can be given again, so the
@@ -21,10 +21,50 @@ struct Which {
 }
 
 impl Which {
-    #[cfg(unix)]
-    fn of(file: &Metadata) -> Option<Which> {
+    /// Asks the system itself. The standard library tells no moment in a program that is linked with musl, as the
+    /// released ones for Linux are.
+    #[cfg(target_os = "linux")]
+    fn asked(folder: impl std::os::fd::AsFd, name: &Path, flags: rustix::fs::AtFlags) -> Option<Which> {
+        use rustix::fs::{statx, StatxFlags};
+        let told = statx(folder, name, flags, StatxFlags::INO | StatxFlags::BTIME).ok()?;
+        let made = &told.stx_btime;
+        let is_known = StatxFlags::from_bits_retain(told.stx_mask).contains(StatxFlags::BTIME);
+        let since = || {
+            u64::try_from(made.tv_sec)
+                .ok()?
+                .checked_mul(1_000_000_000)?
+                .checked_add(made.tv_nsec.into())
+        };
+        Some(Which {
+            number: told.stx_ino,
+            made: is_known.then(since).flatten(),
+        })
+    }
+
+    #[cfg(target_os = "linux")]
+    fn at(place: &Path) -> Option<Which> {
+        Which::asked(rustix::fs::CWD, place, rustix::fs::AtFlags::empty())
+    }
+
+    #[cfg(target_os = "linux")]
+    fn of(file: &File) -> Option<Which> {
+        Which::asked(file, Path::new(""), rustix::fs::AtFlags::EMPTY_PATH)
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn at(place: &Path) -> Option<Which> {
+        Which::told(&fs::metadata(place).ok()?)
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn of(file: &File) -> Option<Which> {
+        Which::told(&file.metadata().ok()?)
+    }
+
+    #[cfg(all(unix, not(target_os = "linux")))]
+    fn told(file: &fs::Metadata) -> Option<Which> {
         let made = file.created().ok();
-        let made = made.and_then(|made| made.duration_since(SystemTime::UNIX_EPOCH).ok());
+        let made = made.and_then(|made| made.duration_since(std::time::SystemTime::UNIX_EPOCH).ok());
         Some(Which {
             number: std::os::unix::fs::MetadataExt::ino(file),
             made: made.and_then(|made| u64::try_from(made.as_nanos()).ok()),
@@ -32,12 +72,12 @@ impl Which {
     }
 
     #[cfg(not(unix))]
-    fn of(_: &Metadata) -> Option<Which> {
+    fn told(_: &fs::Metadata) -> Option<Which> {
         None
     }
 
     fn is_at(&self, place: &Path) -> bool {
-        let there = fs::metadata(place).ok().and_then(|file| Which::of(&file));
+        let there = Which::at(place);
         there.is_some_and(|there| {
             self.number == there.number && (self.made.is_none() || there.made.is_none() || self.made == there.made)
         })
@@ -134,12 +174,11 @@ impl Door {
         let mut write = || {
             let _ = fs::remove_file(&new);
             let mut door = private().open(&new)?;
-            let which = |file: std::io::Result<Metadata>| Which::of(&file.ok()?);
             let files = || {
                 Some(Files {
-                    store: which(fs::metadata(store))?,
-                    log: which(fs::metadata(beside(store, "-wal")))?,
-                    door: which(door.metadata())?,
+                    store: Which::at(store)?,
+                    log: Which::at(&beside(store, "-wal"))?,
+                    door: Which::of(&door)?,
                 })
             };
             self.files = files().filter(|_| is_open());

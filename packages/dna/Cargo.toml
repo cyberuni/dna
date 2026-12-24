@@ -20,6 +20,10 @@ serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 tokio = { version = "1.55.0", features = ["rt-multi-thread", "net", "sync", "time", "macros", "signal"] }
 
+# Tells when a file was made, which the standard library does not in a program that is linked with musl.
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1.1", features = ["fs"] }
+
 [dev-dependencies]
 proptest = "1.12"
 rusqlite = { version = "0.44", features = ["hooks"] }

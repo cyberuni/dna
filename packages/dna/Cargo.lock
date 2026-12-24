@@ -272,6 +272,7 @@ dependencies = [
  "getrandom",
  "proptest",
  "rusqlite",
+ "rustix",
  "serde",
  "serde_json",
  "tempfile",

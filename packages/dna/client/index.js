@@ -3,6 +3,8 @@
 import { execFile } from 'node:child_process'
 import { request } from 'node:http'
 
+/** How DNA is installed, on Linux and macOS. */
+const INSTALL = 'curl -fsSL https://cyberuni.github.io/dna/install.sh | sh'
 /** The longest a request waits to hear that it cannot be taken. */
 const PATIENCE = 15_000
 
@@ -44,7 +46,11 @@ export function dna({ store, program = process.env.DNA_PROGRAM ?? 'dna' } = {}) 
 				continue
 			}
 			const { cause, message, found } = heard.told
-			throw new DnaError(cause, heard.status === 400 ? message + (await advice(program, store)) : message, found)
+			throw new DnaError(
+				cause,
+				heard.status === 400 ? message + (await advice(program, store, message)) : message,
+				found,
+			)
 		}
 		throw new DnaError('not-reached', 'the service does not take requests')
 	}
@@ -77,7 +83,10 @@ async function reach(program, store) {
 	const door = await run(program, store, ['door'])
 	// A program from before the numbers does not compare them.
 	if (!(door.speaks >= OLDEST_SERVICE)) {
-		throw new DnaError('dna-too-old', `the program "${program}" is too old for this client. Update DNA`)
+		throw new DnaError(
+			'dna-too-old',
+			`the program "${program}" is too old for this client. Update DNA: run \`${program} update\``,
+		)
 	}
 	if (SPEAKS < door.oldest_program) {
 		throw new DnaError('program-too-old', 'this client is too old for DNA. Start the application again, or update it')
@@ -85,10 +94,14 @@ async function reach(program, store) {
 	return door
 }
 
-/** What may help when the service does not know a part of a request. */
-async function advice(program, store) {
+/** What may help when the service does not know a part of a request. Any other mistake gets no advice. */
+async function advice(program, store, why) {
+	// The words of the service for a part that it has no name for. A request that is wrong in another way has others.
+	if (!/^unknown (variant|field) `/.test(why)) return ''
 	const { current_is_newer } = await run(program, store, ['service', 'status', '--format', 'json']).catch(() => ({}))
-	return current_is_newer ? '. A restart of the service may bring it: `dna service restart`' : ''
+	return current_is_newer
+		? '. A restart of the service may bring it: `dna service restart`'
+		: `. If that part is spelled right, a newer DNA may have it: run \`${program} update\``
 }
 
 function run(program, store, typed) {
@@ -97,7 +110,11 @@ function run(program, store, typed) {
 		const env = { ...process.env, DNA_CLIENT_SPEAKS: SPEAKS, DNA_CLIENT_OLDEST_SERVICE: OLDEST_SERVICE }
 		execFile(program, args, { env, windowsHide: true }, (error, said, why) => {
 			if (error?.code === 'ENOENT') {
-				return failed(new DnaError('no-dna', `the program "${program}" is not on this machine, or not on the PATH`))
+				const message =
+					`DNA was not found: no program "${program}" is on this machine, or on the PATH. ` +
+					`Install DNA with \`${INSTALL}\`. When it is installed elsewhere, name its program in the ` +
+					'environment variable DNA_PROGRAM, or as dna({ program })'
+				return failed(new DnaError('no-dna', message))
 			}
 			try {
 				if (!error) return done(JSON.parse(said))

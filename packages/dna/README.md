@@ -1,31 +1,71 @@
-# dna
+# @cyberuni/dna
 
-DNA as one program: a store for datums, and every way into it. What DNA is, on one page: [the North Star](../../NORTH-STAR.md).
+The TypeScript client of [DNA](https://github.com/cyberuni/dna#readme), a local store where everything is a datum, and
+anything can be attached to a datum by attaching another one.
 
 ## Install
 
-DNA is not published yet. With [Rust](https://rust-lang.org/tools/install/) and a C compiler, from the root of the repository:
+The client talks to the `dna` program on the same machine, which npm does not install. Get it on Linux or macOS:
 
 ```sh
-cargo install --path packages/dna
-dna --help
+curl -fsSL https://cyberuni.github.io/dna/install.sh | sh
+npm install @cyberuni/dna
 ```
 
-[Get started](../../apps/web/src/content/docs/start.mdx) walks through a first store.
+It needs Node 22 or newer, and installs no other package. DNA starts by itself when your application first asks.
 
-## What is here
+## Use
 
-| Folder | What it is |
-| --- | --- |
-| `src/` | The program, in Rust. Each folder is something that DNA does. [The design](docs/design.md) says how they fit |
-| `client/` | The client for TypeScript and JavaScript, which starts the program by itself |
-| [`examples/`](examples/) | Three small applications built on the client |
-| [`docs/`](docs/) | The design, the plan, and [every decision](docs/decisions.md) with its reason |
-| [`.agents/spec/`](.agents/spec/) | What the program must do |
-| `tests/`, `benches/` | The tests, and what measures speed |
+```ts
+import { dna } from '@cyberuni/dna'
 
-## Work on it
+const { ask } = dna()
 
-`cargo test` runs the tests of the program, and `pnpm test` here adds the client, the
-examples and the dashboard. In the root of the repository, `pnpm check` is the quick look at format, lint and types, and `pnpm verify` runs
-everything.
+const { by } = await ask({ do: 'set-up', name: 'notebook', by: 'Ada', voices: ['Ada'] })
+const { keys } = await ask({
+	do: 'capture',
+	by,
+	datums: [{ key: 'mara' }, { content: 'Mara', connects: { subject: '#mara', field: 'name' } }],
+})
+const { state } = await ask({ do: 'state', thing: keys.mara, asked: { instance: 'notebook' } })
+console.log(state[0]?.facts?.[0]?.content) // Mara
+```
+
+`set-up` is asked once for a store. `dna()` uses your own store. Name another with `dna({ store: '/path/to/a.dna' })`,
+and a program that is not on the `PATH` with `dna({ program })` or the environment variable `DNA_PROGRAM`.
+
+Follow what changes:
+
+```ts
+import { dna } from '@cyberuni/dna'
+
+const { follow } = dna()
+
+for await (const change of follow({ after: 'beginning' })) {
+	console.log(change.kind, change.kind === 'captured' ? change.datums.length : '')
+}
+```
+
+Each change comes once and in order, also when DNA is restarted meanwhile. Without `after`, you get what happens from now.
+
+A refusal is thrown as a `DnaError`, with a `cause` to act on and a `message` that says what to do:
+
+```ts
+import { DnaError, dna } from '@cyberuni/dna'
+
+try {
+	await dna({ program: 'no-such-dna' }).ask({ do: 'about' })
+} catch (error) {
+	if (!(error instanceof DnaError)) throw error
+	console.log(error.cause) // no-dna
+}
+```
+
+The [guide for programs](https://cyberuni.github.io/dna/using/programs/) says more.
+
+## The program
+
+This folder also holds the source of the `dna` program, in Rust. See [the design](https://github.com/cyberuni/dna/blob/main/packages/dna/docs/design.md),
+[every decision](https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md) and the
+[examples](https://github.com/cyberuni/dna/tree/main/packages/dna/examples). To build it from a clone, with Rust and a C compiler:
+`cargo install --path packages/dna`. In the root of the repository, `pnpm verify` runs everything.

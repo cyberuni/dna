@@ -1,0 +1,100 @@
+name: publish-client
+# Publishes @cyberuni/dna, the TypeScript client in packages/dna, to npm at the version in packages/dna/package.json.
+# The `dna` program that the client talks to is not on npm. The workflow `release` offers it.
+# Start this by hand on main. It packs the client, tests that package against the newest `dna` that is offered, on every
+# Node line that Node supports, and publishes the same file after a reviewer of the environment `release` said yes.
+# npm trusts this file name and that environment (trusted publishing), so no token is stored anywhere.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, so none overtakes a newer one.
+concurrency:
+  group: publish-client
+  cancel-in-progress: false
+
+jobs:
+  # Stops here, before anyone is asked, when the branch is not main or the version is not newer than all on npm.
+  pack:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # To read who has to say yes.
+      actions: read
+    outputs:
+      node: ${{ steps.check.outputs.node }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - id: check
+        run: node packages/dna/release/client-check.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: npm pack --pack-destination "$RUNNER_TEMP/packed"
+        working-directory: packages/dna
+      - uses: actions/upload-artifact@v7
+        with:
+          name: client
+          path: ${{ runner.temp }}/packed/*.tgz
+          if-no-files-found: error
+
+  test:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ${{ fromJSON(needs.pack.outputs.node) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: client
+          path: ${{ runner.temp }}/packed
+      # The `dna` that a person gets today. With none offered, this fails and nothing is published.
+      - run: curl -fsSL https://cyberuni.github.io/dna/install.sh | sh
+      - run: node packages/dna/release/client-try.mjs "$RUNNER_TEMP"/packed/*.tgz "$HOME/.local/bin/dna"
+
+  publish:
+    needs: [pack, test]
+    runs-on: ubuntu-latest
+    # Waits here for the yes.
+    environment: release
+    permissions:
+      contents: read
+      actions: read
+      # To prove to npm which workflow this is.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      # Node 24 brings an npm that can publish this way (11.5.1 or later).
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      # Days can pass until the yes.
+      - run: node packages/dna/release/client-check.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: client
+          path: ${{ runner.temp }}/packed
+      - run: npm publish "$RUNNER_TEMP"/packed/*.tgz
+      - if: failure()
+        run: |
+          echo "::error::@cyberuni/dna was not published. The step above says why. When npm does not trust this run," \
+            "check the trusted publisher in the package settings on npmjs.com: repository cyberuni/dna, workflow" \
+            "publish-client.yml, environment release, with npm publish allowed. Then run this workflow again."

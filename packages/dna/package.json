@@ -1,9 +1,18 @@
 {
 	"name": "@cyberuni/dna",
 	"version": "0.1.0",
-	"private": true,
 	"license": "MIT",
-	"description": "Asks DNA, and starts it when it is not running. It needs the dna program on the same machine.",
+	"description": "The TypeScript client of DNA, a local store where anything can be attached to anything. It needs the dna program on the same machine.",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/cyberuni/dna.git",
+		"directory": "packages/dna"
+	},
+	"homepage": "https://cyberuni.github.io/dna/using/programs/",
+	"bugs": "https://github.com/cyberuni/dna/issues",
+	"publishConfig": {
+		"access": "public"
+	},
 	"type": "module",
 	"exports": {
 		".": {
@@ -20,7 +29,7 @@
 	},
 	"scripts": {
 		"test": "node tests/run.mjs",
-		"test:node": "node --test release/release.test.mjs client/client.test.mjs examples/examples.test.mjs tests/browse/dashboard.test.mjs",
+		"test:node": "node --test release/release.test.mjs release/client.test.mjs client/client.test.mjs examples/examples.test.mjs tests/browse/dashboard.test.mjs",
 		"lint": "cargo fmt --check && cargo clippy --all-targets -- -D warnings",
 		"lint:fix": "cargo fmt"
 	},

@@ -41,7 +41,7 @@ There are two kinds of identity (D117). One is a **word of the starting vocabula
 only goes up**. The numbers begin at 1, and none is ever reused, also after a drop.
 
 - In the code, `Id` is one private number of 8 bytes, and `kind()` tells which of the two it is. A question can look up very many identities, and an enum takes
-  16 bytes and more time (D117). Every word comes before every minted identity, because it was there first, so identities compare in recorded
+  16 bytes and more time (D117): going through every kept answer of a store of 1.4 million datums took 15 to 18% longer with one. Every word comes before every minted identity, because it was there first, so identities compare in recorded
   order. Only the vocabulary can make a word, so no number that a request or a file gives becomes one that DNA does not know.
 - Inside a file, a datum is one signed 64-bit number, which keeps the indexes small. A minted identity is its number. A word is below 0: the word with
   the number 1 is -1. So both kinds can grow without end, and there is no border between them to choose or to run into. `sqlite/stored.rs` is the only place that
@@ -160,6 +160,40 @@ things, one person who recorded everything, and one field used by 1.3 million fa
 - **Nothing has run on a Mac with an Intel processor or on Windows yet** (Q40). A release runs every test on macOS before it is offered (D114). A pull request is tested on Linux, and on macOS with an Apple processor.
 - **A deleted `-wal` file is not noticed** (Q41). It holds the newest captures until SQLite folds them into the store.
 
+## Installing, updating and releasing
+
+An install and an update share `install/` (D115). What they must do is in the spec [install](../.agents/spec/store/install/README.md).
+
+- **The script** is `apps/web/public/install.sh`. It gets the program, checks it, runs it once, and then asks it to put itself in place with `dna install-this`.
+  Every later release must understand that request, because the site serves one script for all of them.
+- **The newest version** is learned from where the address of the latest release leads, and not from the API of GitHub, which limits requests.
+- **The lock** is `versions/.lock`. A store beside that folder has a lock of its own, and a store named `install` had the same one. The system frees the lock when an
+  install or update is killed. The script takes it with `flock` before it looks for a version, and hands it to the program.
+- **On macOS** `perl` does what `flock` does, `shasum` what `sha256sum` does, and `ps` and `lsof` tell what Linux tells in `/proc`. With neither `flock` nor `perl`, the
+  program takes the lock later, so another install may first get a program for nothing, and is told that DNA is installed. A person whose shell runs under Rosetta gets the
+  program for the Apple processor. The programs carry the signature that the linker makes, and none by Apple. That is enough for a program that curl brought, and likely
+  not for one that a browser brought. No released program has shown this on a Mac yet.
+- **A version is made ready in a folder among the versions,** because a person may keep stores beside that folder, where the usual store is. The version before is the
+  newest of the older ones there, so nothing else has to be written down about it.
+- **Whether a service gave a store a newer form** (install#R864) is read from the store itself. The cause for which a service failed does not count. A service is listed
+  before it opens its store, and stays in the list when it gave the store a newer form or may have. A form that cannot be read counts as a newer one, because nothing shows
+  that going back is safe.
+- **Before DNA goes back,** a service that does not answer is killed, which loses nothing that was confirmed (R5). Only a process that runs the new version itself is
+  killed, and not a shell or another program around it.
+- **With the rights of another user** an install is refused, because with `sudo` everything would belong to root. In a container the home can belong to another user on
+  purpose, so the refusal also says to set HOME.
+- **A log that belongs to another store** stops a service from starting (copy#R722). DNA does not move that log, because its store may be somewhere else and need it. In an
+  update this counts as any other service that does not start, so DNA can go back for it.
+
+A release is `.github/workflows/release.yml` (D114). Its tests run against the very file that is published. That is not the program of `pnpm test`, which is built for debugging,
+and to which cargo adds parts that only tests need. Each file is built and tested on its own system and processor, and is then installed there with the install command. The machine that tested it writes
+its checksum. The workflow looks before the build, and again after the yes, whether the environment `release` has a required reviewer and whether the version is newer than
+every version that has a tag.
+
+GitHub makes the tag in the same step that makes a release public, and the tag stays when that release is deleted. A release that was stopped before that step leaves only a
+draft without a tag, so the same version can be released again, and the next run deletes the draft. A tag that someone made by hand also counts, and has to be deleted
+before that version can be released.
+
 ## Ways in
 
 There is one set of requests, `api/`, and every way in carries it: the service, the command line and the endpoint for agents. So the same
@@ -173,9 +207,13 @@ request gives the same outcome everywhere (R24), and each refusal has a fixed na
 - **A program and a service compare numbers, and not versions** (D107). The door tells what the service speaks and the lowest number of a
   program it works with. Each program compares them with its own, and only a service that is too old for it is replaced. `dna speaks` tells the same of the
   program itself. The numbers are in `service/program.rs`, and those of the client for TypeScript in `client/index.js`. Raise one only when what the two say to
-  each other changes.
+  each other changes. The client for TypeScript gives its numbers to `dna door` in the environment, because a DNA from before the numbers ignores them there and
+  would refuse an argument.
 - **A service is started from the current program** (D106), and not from the file of the process that asks. A person controls it with `dna service`. Each one is listed
-  in `~/.local/share/dna/services` while it runs, so that an update finds them all (D109).
+  in `~/.local/share/dna/services` while it runs, so that an update finds them all (D109). That folder does not follow `XDG_DATA_HOME`, because an update must
+  find a service whatever the settings of the process that started it.
+- **A service that makes a copy is asked to end again and again** (D113), and says yes or no each time. One from before the numbers cannot say that it makes a copy.
+  So DNA looks at which files that process has open, and where the system does not tell, it asks for `--now`.
 - **An install and an update share `install/`** (D115). The site serves `apps/web/public/install.sh`, which gets the first program and has it put itself in place.
   `dna update` gets the next one. Both check it, run it once, and move it into its own folder. Only then does the link lead to it, in one step.
 - **One thread writes.** It takes every capture that is waiting, writes them together, and confirms them after one flush. Other

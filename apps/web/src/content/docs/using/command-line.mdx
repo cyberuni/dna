@@ -72,6 +72,7 @@ export DNA_BY=Ada              # who is speaking
 | To | Command |
 | --- | --- |
 | Keep what you worked out, with its sources | `dna answer keep <text> --from <datum>` |
+| Write a stale answer again | `dna answer keep <text> --replaces <answer> --from <datum>` |
 | Ask whether it [still stands](/dna/concepts/kept-answers/) | `dna answer check <answer>...` |
 | Find what is stale, or what a change reached | `dna answer list --state stale`, `dna answer list <datum>...` |
 
@@ -229,7 +230,7 @@ A check cannot find content that was changed into other content that can be read
 | --- | --- |
 | `DNA_STORE` | The file of the store. Without it, your own store in `$XDG_DATA_HOME/dna/store.dna`, which is `~/.local/share/dna/store.dna` unless you changed it |
 | `DNA_INSTANCE` | The instance, for each command that uses one. `dna fact drop-replaced` still asks for it by name |
-| `DNA_BY` | Who is speaking, for every command that takes `--by`. `--by` wins over it |
+| `DNA_BY` | Who is speaking, for every command that takes `--by`, and for `dna mcp`. `--by` wins over it |
 
 ## The service
 

@@ -14,13 +14,13 @@ Most agents take a configuration like this one:
   "mcpServers": {
     "dna": {
       "command": "dna",
-      "args": ["mcp", "--by", "7f3k9m2q/5", "--instance", "notebook"]
+      "args": ["mcp", "--by", "helper", "--instance", "notebook"]
     }
   }
 }
 ```
 
-`--by` is who the agent is. All it captures is recorded as said by this one, whatever the agent claims. Give each agent its own identity, and make it a [voice](/dna/concepts/asking/#voices) of the instance, or nobody will see what it says. The agent uses your own store. For another one, such as the store of the tutorial, add `"--store", "/tmp/practice.dna"` to `args`.
+`--by` is who the agent is: the name of a voice of the instance, a [handle](/dna/concepts/identity/), or an identity. `dna mcp` reads it once, when it starts, and does not start when it leads to nobody or to several. All it captures is recorded as said by this one, whatever the agent claims. Give each agent its own identity, and make it a [voice](/dna/concepts/asking/#voices) of the instance, or nobody will see what it says. The agent uses your own store. For another one, such as the store of the tutorial, add `"--store", "/tmp/practice.dna"` to `args`.
 
 In a new store, set up an instance for you and one agent:
 
@@ -29,7 +29,7 @@ dna instance set-up notebook --by Ada --voice Ada --voice helper
 dna instance list
 ```
 
-The second command lists the identities of the voices, in that order.
+The second command lists the voices, in that order.
 
 When you have an instance already, as after [the tutorial](/dna/start/), add the agent to it:
 
@@ -37,7 +37,7 @@ When you have an instance already, as after [the tutorial](/dna/start/), add the
 dna instance add-voice helper --by Ada --instance notebook
 ```
 
-The answer gives the identity of `helper` as `voice`. It goes after `--by` in the configuration.
+Its name, `helper`, goes after `--by` in the configuration.
 
 ## What the agent gets
 

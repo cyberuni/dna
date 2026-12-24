@@ -58,6 +58,7 @@ test('R957, R966: the check asks npm, and refuses before anyone is asked for a y
 		const [, had] = request.url.split('/')
 		if (had === 'none') return answer.writeHead(404).end('{}')
 		// A version that was withdrawn is named only under `time`.
+		answer.setHeader('content-type', 'application/json')
 		answer.end(JSON.stringify({ time: { created: 'x', modified: 'x', [had]: 'x' }, versions: {} }))
 	})
 	await new Promise((listening) => npm.listen(0, '127.0.0.1', listening))

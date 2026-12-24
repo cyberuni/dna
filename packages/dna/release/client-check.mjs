@@ -53,7 +53,7 @@ async function main() {
 	const { name, version, engines } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 
 	// `time` names every version that was ever published. `versions` leaves out those that were withdrawn.
-	const had = await get(`${registry}/${name.replace('/', '%2f')}`)
+	const had = await get(`${registry}/${encodeURIComponent(name)}`)
 	const published = had && Object.keys(had.time).filter((one) => one !== 'created' && one !== 'modified')
 	const { environments } = JSON.parse(ask(`repos/${repository}/environments?per_page=100`).join(''))
 	const found = reasons({ ref, name, version, published, environments })

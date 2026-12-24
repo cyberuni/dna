@@ -9,13 +9,13 @@ Its **schema** answers the questions that a reader should not have to ask each t
 
 | It says | Example | On the command line or in a capture |
 | --- | --- | --- |
-| Whose datums count | Ada and her two agents | `dna set-up notebook --by Ada --voice Ada --voice helper` |
+| Whose datums count | Ada and her two agents | `dna instance set-up notebook --by Ada --voice Ada --voice helper` |
 | How a field is read | Job has one value at a time. Notes are all kept. | `reads`, `by rule` |
 | What an ordinary edit means | An edit of an age is a birthday. An edit of a text is a fix. | `edits as` |
 | What may be dropped | Replaced drafts | `may drop` |
 | Who else may erase | The person who looks after the store | `may erase` |
 
-A schema is made of datums too. To add a voice later, a voice that already counts captures one. `dna instances` gives the identity of the instance. The new person is any datum, best with a name:
+A schema is made of datums too. To add a voice later, a voice that already counts captures one. `dna instance list` gives the identity of the instance. The new person is any datum, best with a name:
 
 ```json
 { "by": "<you>", "datums": [

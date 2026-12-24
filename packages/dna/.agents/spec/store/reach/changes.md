@@ -624,6 +624,10 @@ Updated through the command: text.
 
 Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
 
+Revised on 2026-12-24, found while building: DNA refuses to read a field with no instance (R16 of the parent), so `datum get` with no instance cannot show what the field `text` holds. The agent's choice, not the owner's. Updated through the command: text.
+
+Revised on 2026-12-24 for the judge's finding F11: the rule for no instance holds wherever what a datum says is shown, not for `datum get` alone. The agent's choice. Updated through the command: text.
+
 ## R579
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).

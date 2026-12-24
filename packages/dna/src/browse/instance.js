@@ -12,7 +12,7 @@ export function noInstance(view) {
 				{},
 				'An instance says whose datums count and how fields are read. This store has none yet. To set one up, run:',
 			),
-			el('p', { class: 'id' }, 'dna set-up <name> --by <your name>'),
+			el('p', { class: 'id' }, 'dna instance set-up <name> --by <your name>'),
 		]
 	}
 	const choose = (one) =>

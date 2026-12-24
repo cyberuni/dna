@@ -658,7 +658,7 @@ export const useCases: UseCase[] = [
 		goals: ['A6.1'],
 		goal: 'Never lose what was said, and know early when something is wrong.',
 		trigger: 'A day has passed, or a disk makes noises.',
-		entry: 'None in cynapse today. DNA has `dna copy`. Proposed: `cynapse check`, `cynapse copy`.',
+		entry: 'None in cynapse today. DNA has `dna store copy`. Proposed: `cynapse check`, `cynapse copy`.',
 		inputs: 'Where the copy goes.',
 		success:
 			'There is a copy that can be opened as it is, made while the agents went on working. A damaged store is noticed.',

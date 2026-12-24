@@ -21,6 +21,14 @@ fn program() -> Command {
     command
 }
 
+/// Answers as JSON, which the tests read. The commands that programs run keep their forms.
+fn as_json(typed: &[&str]) -> &'static [&'static str] {
+    match typed.first() {
+        Some(&("door" | "speaks" | "serve" | "mcp" | "install-this")) => &[],
+        _ => &["--format", "json"],
+    }
+}
+
 struct Place {
     folder: tempfile::TempDir,
 }
@@ -42,6 +50,7 @@ impl Place {
             .env_remove("DNA_INSTANCE")
             .arg("--store")
             .arg(self.store())
+            .args(as_json(typed))
             .args(typed);
         command
             .stdin(Stdio::piped())
@@ -56,7 +65,7 @@ impl Place {
 
     /// Sets up an instance, and gives the identity of the person who did.
     fn me(&self) -> String {
-        self.dna(&["set-up", "chat", "--by", "me"]).unwrap()["by"]
+        self.dna(&["instance", "set-up", "chat", "--by", "me"]).unwrap()["by"]
             .as_str()
             .unwrap()
             .into()
@@ -80,7 +89,7 @@ impl Place {
     }
 
     fn texts(&self) -> Vec<String> {
-        let changes = self.dna(&["changes"]).unwrap();
+        let changes = self.dna(&["change", "list"]).unwrap();
         let datums = changes["changes"]
             .as_array()
             .unwrap()
@@ -120,7 +129,9 @@ fn cause(told: Result<Value, Value>) -> String {
 #[test]
 fn commands_that_race_to_start_the_service_reach_the_same_one() {
     let place = Place::new();
-    let running: Vec<Child> = (0..32).map(|_| place.command(&["about"]).spawn().unwrap()).collect();
+    let running: Vec<Child> = (0..32)
+        .map(|_| place.command(&["store", "show"]).spawn().unwrap())
+        .collect();
     let stores: BTreeSet<String> = running
         .into_iter()
         .map(|one| told(&one.wait_with_output().unwrap()).expect("R501")["store"].to_string())
@@ -131,7 +142,12 @@ fn commands_that_race_to_start_the_service_reach_the_same_one() {
     let names: BTreeSet<String> = (0..32).map(|at| format!("work {at}")).collect();
     let running: Vec<Child> = names
         .iter()
-        .map(|name| place.command(&["set-up", name, "--by", "me"]).spawn().unwrap())
+        .map(|name| {
+            place
+                .command(&["instance", "set-up", name, "--by", "me"])
+                .spawn()
+                .unwrap()
+        })
         .collect();
     for one in running {
         told(&one.wait_with_output().unwrap()).expect("R501");
@@ -146,7 +162,7 @@ fn dna_needs_no_other_program() {
     let place = Place::new();
     let home = place.folder.path().join("home");
     let output = place
-        .command(&["about"])
+        .command(&["store", "show"])
         .env_clear()
         .env("HOME", home)
         .output()
@@ -162,7 +178,7 @@ fn captures_of_many_processes_are_all_kept_in_one_order() {
     let texts: BTreeSet<String> = (0..40).map(|at| format!("note {at}")).collect();
     let running: Vec<Child> = texts
         .iter()
-        .map(|text| place.command(&["add", text, "--by", &me]).spawn().unwrap())
+        .map(|text| place.command(&["datum", "add", text, "--by", &me]).spawn().unwrap())
         .collect();
     let points: BTreeSet<String> = running
         .into_iter()
@@ -186,7 +202,7 @@ fn a_killed_service_loses_nothing_it_confirmed() {
                 let mut confirmed = vec![];
                 for at in 0..200 {
                     let text = format!("{round}.{writer}.{at}");
-                    match place.dna(&["add", &text, "--by", me]) {
+                    match place.dna(&["datum", "add", &text, "--by", me]) {
                         Ok(_) => confirmed.push(text),
                         // It may or may not be held: the command says so, and does not send it again.
                         Err(refused) => {
@@ -219,14 +235,14 @@ fn a_follower_hears_a_change_at_once() {
     let place = Place::new();
     let me = place.me();
     let mut follower = place
-        .command(&["changes", "--after", "now", "--follow"])
+        .command(&["change", "list", "--after", "now", "--follow"])
         .spawn()
         .unwrap();
     let mut lines = BufReader::new(follower.stdout.take().unwrap()).lines();
     thread::sleep(Duration::from_millis(300));
     for text in ["one", "two"] {
         let said = Instant::now();
-        place.dna(&["add", text, "--by", &me]).unwrap();
+        place.dna(&["datum", "add", text, "--by", &me]).unwrap();
         let heard: Value = serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
         assert_eq!(heard["datums"][0]["content"], text);
         assert!(said.elapsed() < Duration::from_secs(2), "{:?}", said.elapsed());
@@ -238,7 +254,7 @@ fn a_follower_hears_a_change_at_once() {
 #[test]
 fn a_request_without_the_key_is_refused() {
     let place = Place::new();
-    place.dna(&["about"]).unwrap();
+    place.dna(&["store", "show"]).unwrap();
     let port = u16::try_from(place.door()["port"].as_u64().unwrap()).unwrap();
     for key in ["", "Authorization: Bearer 00\r\n"] {
         let mut line = TcpStream::connect(("127.0.0.1", port)).unwrap();
@@ -282,7 +298,7 @@ fn only_its_user_can_read_a_store() {
     for file in files() {
         fs::set_permissions(file.path(), fs::Permissions::from_mode(0o666)).unwrap();
     }
-    place.dna(&["about"]).unwrap();
+    place.dna(&["store", "show"]).unwrap();
     for file in files() {
         let mode = file.metadata().unwrap().permissions().mode();
         assert_eq!(mode & 0o077, 0, "R518: {:?}", file.path());
@@ -295,7 +311,7 @@ fn an_unused_service_stops_and_the_next_command_starts_it() {
     let mut service = place.command(&["serve", "--idle-minutes", "0"]).spawn().unwrap();
     assert!(service.wait().unwrap().success());
     let me = place.me();
-    place.dna(&["add", "still here", "--by", &me]).unwrap();
+    place.dna(&["datum", "add", "still here", "--by", &me]).unwrap();
     assert!(place.texts().contains(&"still here".into()));
 }
 
@@ -303,7 +319,7 @@ fn an_unused_service_stops_and_the_next_command_starts_it() {
 fn what_cannot_be_a_store_is_refused_and_left_alone() {
     let place = Place::new();
     fs::write(place.store(), "this is a letter, not a store").unwrap();
-    let refused = place.dna(&["about"]).unwrap_err();
+    let refused = place.dna(&["store", "show"]).unwrap_err();
     assert_eq!(refused["cause"], "not-a-store", "R510");
     let named = refused["message"]
         .as_str()
@@ -324,7 +340,7 @@ fn what_cannot_be_a_store_is_refused_and_left_alone() {
         .unwrap();
         drop(made);
         let held = fs::read(other.store()).unwrap();
-        assert_eq!(cause(other.dna(&["about"])), "not-a-store", "R510: {form}");
+        assert_eq!(cause(other.dna(&["store", "show"])), "not-a-store", "R510: {form}");
         assert!(
             fs::read(other.store()).unwrap() == held,
             "R510: {form}: it is left as it was"
@@ -335,7 +351,7 @@ fn what_cannot_be_a_store_is_refused_and_left_alone() {
     let output = command
         .arg("--store")
         .arg(nowhere.folder.path().join("no/such/a.dna"))
-        .arg("about")
+        .args(["--format", "json", "store", "show"])
         .output()
         .unwrap();
     let refused = told(&output).unwrap_err();
@@ -350,7 +366,7 @@ fn what_cannot_be_a_store_is_refused_and_left_alone() {
     let mut access = fs::metadata(closed.folder.path()).unwrap().permissions();
     std::os::unix::fs::PermissionsExt::set_mode(&mut access, 0o555);
     fs::set_permissions(closed.folder.path(), access).unwrap();
-    let refused = closed.dna(&["about"]).unwrap_err();
+    let refused = closed.dna(&["store", "show"]).unwrap_err();
     assert_eq!(refused["cause"], "bad-location", "R8");
     let place = closed.folder.path().to_str().unwrap();
     assert!(refused["message"].as_str().unwrap().contains(place), "R8: {refused}");
@@ -360,7 +376,7 @@ fn what_cannot_be_a_store_is_refused_and_left_alone() {
 fn a_request_can_be_piped_in() {
     let place = Place::new();
     let me = place.me();
-    let mut command = place.command(&["capture"]).spawn().unwrap();
+    let mut command = place.command(&["datum", "capture"]).spawn().unwrap();
     let capture = json!({ "by": me, "datums": [{ "key": "a", "content": "é\n\"" }] });
     command
         .stdin
@@ -370,18 +386,21 @@ fn a_request_can_be_piped_in() {
         .unwrap();
     let captured = told(&command.wait_with_output().unwrap()).unwrap();
     let id = captured["keys"]["a"].as_str().unwrap();
-    assert_eq!(place.dna(&["get", id]).unwrap()["datums"][0]["content"], "é\n\"");
+    assert_eq!(
+        place.dna(&["datum", "get", id]).unwrap()["datums"][0]["content"],
+        "é\n\""
+    );
 }
 
 #[test]
 fn a_door_that_leads_to_another_store_is_not_believed() {
     let (place, other) = (Place::new(), Place::new());
-    let stores = [&place, &other].map(|place| place.dna(&["about"]).unwrap()["store"].clone());
+    let stores = [&place, &other].map(|place| place.dna(&["store", "show"]).unwrap()["store"].clone());
     place.kill();
     let mut door = place.door();
     door["port"] = other.door()["port"].clone();
     fs::write(place.folder.path().join("a.dna.door"), door.to_string()).unwrap();
-    assert_eq!(place.dna(&["about"]).unwrap()["store"], stores[0]);
+    assert_eq!(place.dna(&["store", "show"]).unwrap()["store"], stores[0]);
     assert_ne!(stores[0], stores[1]);
 }
 
@@ -437,7 +456,7 @@ fn an_agent_uses_the_store_as_itself() {
         { "content": "plan", "connects": { "subject": "#thing", "field": "#field" } }]);
     let missing = json!({ "thing": format!("{}/999999", me.split('/').next().unwrap()) });
     let to_agent = agent.call("dna_state", &missing)["structuredContent"].clone();
-    let typed = place.dna(&["state", missing["thing"].as_str().unwrap(), "-i", "chat"]);
+    let typed = place.dna(&["datum", "state", missing["thing"].as_str().unwrap(), "-i", "chat"]);
     assert_eq!(to_agent["cause"], cause(typed), "R24: the same through both");
     // The agent cannot pass for someone else.
     let captured = agent.call("dna_capture", &json!({ "datums": datums, "by": "subject" }));
@@ -495,7 +514,7 @@ fn an_agent_of_the_older_protocol_waits_without_holding_up_its_other_calls() {
     assert_eq!(agent.ask("ping", &json!({}))["id"], "ping");
     // Had it been held up by the wait, the answer of the wait would come first.
     assert_eq!(agent.call("dna_about", &json!({}))["isError"], false, "R536");
-    place.dna(&["add", "news", "--by", &me]).unwrap();
+    place.dna(&["datum", "add", "news", "--by", &me]).unwrap();
     let heard = agent.hear();
     assert_eq!(heard["id"], 7);
     assert_eq!(
@@ -524,7 +543,9 @@ fn a_service_that_stops_for_lack_of_use_refuses_nobody() {
                 let (place, me) = (&place, &me);
                 scope.spawn(move || {
                     for at in 0..15 {
-                        place.dna(&["add", &format!("w{writer}.{at}"), "--by", me]).unwrap();
+                        place
+                            .dna(&["datum", "add", &format!("w{writer}.{at}"), "--by", me])
+                            .unwrap();
                         thread::sleep(Duration::from_millis(7 * writer + 11));
                     }
                 })
@@ -548,10 +569,10 @@ fn a_service_is_replaced_when_it_is_too_old_and_not_for_its_version() {
     thread::sleep(Duration::from_millis(300));
 
     place.tell("version", &json!("999.0.0"));
-    place.dna(&["add", "one", "--by", &me]).expect("R507");
+    place.dna(&["datum", "add", "one", "--by", &me]).expect("R507");
     assert_eq!(place.door()["process"], first["process"], "R507");
     place.tell("version", &json!("0.0.0-old"));
-    place.dna(&["about"]).expect("R554");
+    place.dna(&["store", "show"]).expect("R554");
     assert_eq!(
         place.door()["process"],
         first["process"],
@@ -562,7 +583,7 @@ fn a_service_is_replaced_when_it_is_too_old_and_not_for_its_version() {
     waiting.send(&json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": wait }));
     thread::sleep(Duration::from_millis(300));
     place.tell("speaks", &json!(0));
-    place.dna(&["add", "two", "--by", &me]).unwrap();
+    place.dna(&["datum", "add", "two", "--by", &me]).unwrap();
     assert_ne!(place.door()["process"], first["process"], "R506");
     let heard = waiting.hear();
     assert_eq!(
@@ -585,7 +606,7 @@ fn a_service_is_replaced_when_it_is_too_old_and_not_for_its_version() {
 fn a_request_that_is_too_large_is_refused_as_such() {
     let place = Place::new();
     let me = place.me();
-    let mut command = place.command(&["capture"]).spawn().unwrap();
+    let mut command = place.command(&["datum", "capture"]).spawn().unwrap();
     let capture = json!({ "by": me, "datums": [{ "content": "x".repeat(65 * 1024 * 1024) }] });
     command
         .stdin
@@ -627,7 +648,7 @@ fn a_follower_from_now_misses_nothing_when_dna_stops() {
     let place = Place::new();
     let me = place.me();
     let mut follower = place
-        .command(&["changes", "--after", "now", "--follow"])
+        .command(&["change", "list", "--after", "now", "--follow"])
         .spawn()
         .unwrap();
     let mut lines = BufReader::new(follower.stdout.take().unwrap()).lines();
@@ -635,7 +656,7 @@ fn a_follower_from_now_misses_nothing_when_dna_stops() {
     // It was given nothing yet.
     for text in ["one", "two", "three"] {
         place.kill();
-        place.dna(&["add", text, "--by", &me]).unwrap();
+        place.dna(&["datum", "add", text, "--by", &me]).unwrap();
     }
     for text in ["one", "two", "three"] {
         let Some(line) = lines.next() else {
@@ -658,12 +679,12 @@ fn a_store_that_others_could_read_is_closed_and_what_is_no_store_is_left() {
     let mode = |place: &Place| fs::metadata(place.store()).unwrap().permissions().mode() & 0o777;
     let open = |place: &Place| fs::set_permissions(place.store(), fs::Permissions::from_mode(0o644)).unwrap();
     open(&place);
-    place.dna(&["about"]).unwrap();
+    place.dna(&["store", "show"]).unwrap();
     assert_eq!(mode(&place), 0o600);
     let letter = Place::new();
     fs::write(letter.store(), "a letter").unwrap();
     open(&letter);
-    assert_eq!(cause(letter.dna(&["about"])), "not-a-store");
+    assert_eq!(cause(letter.dna(&["store", "show"])), "not-a-store");
     assert_eq!(mode(&letter), 0o644);
 }
 
@@ -671,7 +692,7 @@ fn a_store_that_others_could_read_is_closed_and_what_is_no_store_is_left() {
 #[test]
 fn different_paths_to_one_store_reach_one_service() {
     let place = Place::new();
-    let store = place.dna(&["about"]).unwrap()["store"].clone();
+    let store = place.dna(&["store", "show"]).unwrap()["store"].clone();
     let other = tempfile::tempdir().unwrap();
     let link = other.path().join("link.dna");
     std::os::unix::fs::symlink(place.store(), &link).unwrap();
@@ -681,7 +702,7 @@ fn different_paths_to_one_store_reach_one_service() {
             .current_dir(place.folder.path())
             .arg("--store")
             .arg(path)
-            .arg("about");
+            .args(["--format", "json", "store", "show"]);
         assert_eq!(told(&command.output().unwrap()).unwrap()["store"], store, "R512");
     }
     assert_eq!(
@@ -701,11 +722,14 @@ fn text_and_numbers_are_told_apart_on_the_command_line() {
         ("true", json!(true)),
         ("[1]", json!("[1]")),
     ] {
-        let id = place.dna(&["add", typed, "--by", &me]).unwrap()["ids"][0]
+        let id = place.dna(&["datum", "add", typed, "--by", &me]).unwrap()["ids"][0]
             .as_str()
             .unwrap()
             .to_owned();
-        assert_eq!(place.dna(&["get", &id]).unwrap()["datums"][0]["content"], content);
+        assert_eq!(
+            place.dna(&["datum", "get", &id]).unwrap()["datums"][0]["content"],
+            content
+        );
     }
 }
 
@@ -734,7 +758,13 @@ fn an_agent_that_calls_wrongly_is_told_what_is_wrong() {
         assert!(message.contains(named), "{named}: {message}");
     }
     assert_eq!(agent.call("dna_about", &json!({}))["isError"], false);
-    assert_eq!(place.dna(&["changes"]).unwrap()["changes"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        place.dna(&["change", "list"]).unwrap()["changes"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
     agent.process.kill().unwrap();
     agent.process.wait().unwrap();
 }
@@ -745,11 +775,11 @@ fn an_agent_whose_fixed_author_is_unknown_records_nothing() {
     let me = place.me();
     let new = json!({ "do": "set-up", "name": "x", "by": me, "voices": [me], "may_drop": ["text"] });
     place.dna(&["do", &new.to_string()]).unwrap();
-    let thread = place.dna(&["add", "a thread", "--by", &me]).unwrap()["ids"][0].clone();
+    let thread = place.dna(&["datum", "add", "a thread", "--by", &me]).unwrap()["ids"][0].clone();
     let fact = json!({ "content": "a", "connects": { "subject": thread, "field": "text" } });
     let fact = json!({ "do": "capture", "by": me, "datums": [fact] });
     let fact = place.dna(&["do", &fact.to_string()]).unwrap()["ids"][0].clone();
-    let held = place.dna(&["changes"]).unwrap();
+    let held = place.dna(&["change", "list"]).unwrap();
     let nobody = me.replace(me.split('/').nth(1).unwrap(), "99999");
     let mut agent = Agent::new(&place, &["--by", &nobody]);
     for (tool, arguments) in [
@@ -768,7 +798,7 @@ fn an_agent_whose_fixed_author_is_unknown_records_nothing() {
         let message = refused["structuredContent"]["message"].as_str().unwrap();
         assert!(message.contains(&nobody), "R529: {tool}: {message}");
     }
-    assert_eq!(place.dna(&["changes"]).unwrap(), held, "R529");
+    assert_eq!(place.dna(&["change", "list"]).unwrap(), held, "R529");
     agent.process.kill().unwrap();
     agent.process.wait().unwrap();
 }
@@ -777,7 +807,7 @@ fn an_agent_whose_fixed_author_is_unknown_records_nothing() {
 fn a_part_that_is_not_known_is_named() {
     let place = Place::new();
     let me = place.me();
-    let held = place.dna(&["changes"]).unwrap();
+    let held = place.dna(&["change", "list"]).unwrap();
     let ways = |way: Value| json!({ "do": "steps", "from": me, "ways": [way] });
     for request in [
         json!({ "do": "zzz" }),
@@ -814,7 +844,7 @@ fn a_part_that_is_not_known_is_named() {
         assert_eq!(refused["cause"], "not-understood", "R535");
         assert!(refused["message"].as_str().unwrap().contains(named), "R535: {refused}");
     }
-    assert_eq!(place.dna(&["changes"]).unwrap(), held, "R514, R535");
+    assert_eq!(place.dna(&["change", "list"]).unwrap(), held, "R514, R535");
     agent.process.kill().unwrap();
     agent.process.wait().unwrap();
 }
@@ -844,7 +874,7 @@ fn a_batch_is_answered_as_one_and_a_cancelled_call_is_not() {
     thread::sleep(Duration::from_millis(300));
     agent.send(&json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 3 } }));
     thread::sleep(Duration::from_millis(100));
-    place.dna(&["add", "news", "--by", &me]).unwrap();
+    place.dna(&["datum", "add", "news", "--by", &me]).unwrap();
     thread::sleep(Duration::from_millis(300));
     agent.send(&json!({ "jsonrpc": "2.0", "id": "after", "method": "ping" }));
     assert_eq!(agent.hear()["id"], "after", "R537: the cancelled call is not answered");
@@ -864,14 +894,17 @@ fn a_batch_is_answered_as_one_and_a_cancelled_call_is_not() {
 fn a_service_does_not_stop_before_an_erasure_is_finished() {
     let place = Place::new();
     let me = place.me();
-    let secret = place.dna(&["add", "secret", "--by", &me]).unwrap()["ids"][0]
+    let secret = place.dna(&["datum", "add", "secret", "--by", &me]).unwrap()["ids"][0]
         .as_str()
         .unwrap()
         .to_owned();
     // Another program that reads the file holds up the erasure.
     let reader = rusqlite::Connection::open(place.store()).unwrap();
     reader.execute_batch("begin; select count(*) from datum").unwrap();
-    assert_eq!(place.dna(&["erase", &secret, "--by", &me]).unwrap()["pending"], true);
+    assert_eq!(
+        place.dna(&["datum", "erase", &secret, "--by", &me]).unwrap()["pending"],
+        true
+    );
     place.kill();
     // The system takes a moment to end it. A service that starts meanwhile leaves, because the store has one.
     let lock = fs::File::open(format!("{}.lock", place.store().display())).unwrap();
@@ -890,7 +923,7 @@ fn a_service_does_not_stop_before_an_erasure_is_finished() {
     assert!(service.wait().unwrap().success());
     assert!(since.elapsed() < Duration::from_secs(12));
     assert_eq!(
-        place.dna(&["get", &secret]).unwrap()["datums"][0]["erasure"],
+        place.dna(&["datum", "get", &secret]).unwrap()["datums"][0]["erasure"],
         "finished"
     );
 }
@@ -904,7 +937,7 @@ fn a_store_from_before_the_first_release_is_named_as_such() {
     file.pragma_update(None, "user_version", 3).unwrap();
     drop(file);
     let before = fs::read(place.store()).unwrap();
-    let refused = place.dna(&["about"]).unwrap_err();
+    let refused = place.dna(&["store", "show"]).unwrap_err();
     assert_eq!(refused["cause"], "too-early-store", "R26, R23: {refused}");
     let why = refused["message"].as_str().unwrap();
     assert!(why.contains("before the first release"), "R26: {why}");
@@ -932,25 +965,35 @@ fn a_service_starts_at_once_while_another_program_holds_up_an_erasure() {
 fn a_command_reads_the_end_of_a_long_list() {
     let place = Place::new();
     let me = place.me();
-    let set = place.dna(&["add", "--by", &me, "a set"]).unwrap()["ids"][0]
+    let set = place.dna(&["datum", "add", "--by", &me, "a set"]).unwrap()["ids"][0]
         .as_str()
         .unwrap()
         .to_owned();
     let mut ids = vec![];
     for at in ["1", "2", "3"] {
-        let one = place.dna(&["add", "--by", &me, at]).unwrap()["ids"][0]
+        let one = place.dna(&["datum", "add", "--by", &me, at]).unwrap()["ids"][0]
             .as_str()
             .unwrap()
             .to_owned();
         let (member, of) = (format!("member={one}"), format!("set={set}"));
         place
-            .dna(&["add", "--by", &me, at, "--connect", &member, "--connect", &of])
+            .dna(&["datum", "add", "--by", &me, at, "--connect", &member, "--connect", &of])
             .unwrap();
         ids.push(one);
     }
     let read = |part: &str| {
         place
-            .dna(&["members", &set, "--part", part, "--most", "2", "--instance", "chat"])
+            .dna(&[
+                "datum",
+                "members",
+                &set,
+                "--part",
+                part,
+                "--most",
+                "2",
+                "--instance",
+                "chat",
+            ])
             .unwrap()
     };
     let last = read("last")["sets"][0].clone();
@@ -964,7 +1007,7 @@ fn a_command_reads_the_end_of_a_long_list() {
         (Some(&*ids[0]), &Value::Null)
     );
 
-    let newest = place.dna(&["recent", "--most", "1"]).unwrap();
+    let newest = place.dna(&["change", "recent", "--most", "1"]).unwrap();
     assert_eq!(
         (newest["changes"][0]["datums"][0]["content"].as_i64(), &newest["more"]),
         (Some(3), &Value::Bool(true))
@@ -996,7 +1039,7 @@ fn only_a_browser_that_was_let_in_sees_the_store() {
         .command(&["open", "--no-browser", "http://127.0.0.1:1/#/changes?at=2026"])
         .output()
         .unwrap();
-    let address = String::from_utf8(opened.stdout).unwrap().trim().to_owned();
+    let address = told(&opened).unwrap()["address"].as_str().unwrap().to_owned();
     let (path, view) = address.split_once('#').unwrap();
     assert_eq!(view, "/changes?at=2026", "it leads back to the view (R630)");
     let door = place.door();
@@ -1068,7 +1111,7 @@ fn opening_uses_the_browser_and_says_when_there_is_none() {
         .unwrap();
     assert!(opened.status.success());
     assert!(String::from_utf8_lossy(&opened.stderr).contains("No browser"));
-    assert!(String::from_utf8_lossy(&opened.stdout).starts_with("http://127.0.0.1:"));
+    assert!(String::from_utf8_lossy(&opened.stdout).contains("\"address\": \"http://127.0.0.1:"));
 }
 
 #[test]
@@ -1079,18 +1122,28 @@ fn a_command_takes_its_instance_from_the_environment() {
         { "key": "ann" },
         { "key": "fact", "content": "Ann", "connects": { "subject": "#ann", "field": "name" } },
     ] });
-    let made = place.dna(&["capture", &capture.to_string()]).unwrap();
+    let made = place.dna(&["datum", "capture", &capture.to_string()]).unwrap();
     let id = |key: &str| made["keys"][key].as_str().unwrap().to_owned();
     let (ann, fact) = (id("ann"), id("fact"));
     let in_chat = |typed: &[&str]| told(&place.command(typed).env("DNA_INSTANCE", "chat").output().unwrap());
-    in_chat(&["edit", &fact, "Anna", "--by", &me, "--meaning", "recorded-wrongly"]).unwrap();
-    let state = in_chat(&["state", &ann]).unwrap();
+    in_chat(&[
+        "fact",
+        "edit",
+        &fact,
+        "Anna",
+        "--by",
+        &me,
+        "--meaning",
+        "recorded-wrongly",
+    ])
+    .unwrap();
+    let state = in_chat(&["datum", "state", &ann]).unwrap();
     assert_eq!(state["state"][0]["facts"][0]["content"], "Anna");
-    let recent = in_chat(&["recent"]).unwrap();
+    let recent = in_chat(&["change", "recent"]).unwrap();
     assert_eq!(recent["names"][&ann], "Anna");
     // Dropping cannot be undone, so it wants the instance named.
     let dropped = place
-        .command(&["drop", "--by", &me])
+        .command(&["fact", "drop", "--by", &me])
         .env("DNA_INSTANCE", "chat")
         .output();
     assert!(!dropped.unwrap().status.success());
@@ -1108,7 +1161,7 @@ fn what_was_confirmed_is_answered_however_the_service_changed_in_between() {
     let changes: [&dyn Fn(); 2] = [&|| place.kill(), &older];
     for (at, change) in changes.into_iter().enumerate() {
         let text = format!("note {at}");
-        place.dna(&["add", &text, "--by", &me]).unwrap();
+        place.dna(&["datum", "add", &text, "--by", &me]).unwrap();
         confirmed.insert(text);
         let before = place.door()["process"].clone();
         change();
@@ -1121,10 +1174,10 @@ fn what_was_confirmed_is_answered_however_the_service_changed_in_between() {
 #[test]
 fn a_service_outlives_the_command_that_started_it() {
     let place = Place::new();
-    place.dna(&["about"]).unwrap();
+    place.dna(&["store", "show"]).unwrap();
     let started = place.door()["process"].clone();
     thread::sleep(Duration::from_millis(300));
-    place.dna(&["about"]).unwrap();
+    place.dna(&["store", "show"]).unwrap();
     assert_eq!(place.door()["process"], started, "R502");
 }
 
@@ -1166,7 +1219,7 @@ fn the_current_dna_answers_once_the_too_old_one_answered_what_it_had_taken() {
     fs::write(&door_file, door.to_string()).unwrap();
 
     let asked = Instant::now();
-    let mut newer = place.command(&["add", "one", "--by", &me]).spawn().unwrap();
+    let mut newer = place.command(&["datum", "add", "one", "--by", &me]).spawn().unwrap();
     let heard = waiting.hear();
     assert!(asked.elapsed() < Duration::from_secs(5), "R506: the wait ends at once");
     assert_eq!(
@@ -1218,6 +1271,7 @@ impl StandIn {
             .env_remove("DNA_INSTANCE")
             .arg("--store")
             .arg(self.folder.path().join("a.dna"))
+            .args(as_json(typed))
             .args(typed)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -1257,11 +1311,11 @@ impl StandIn {
 fn a_change_whose_answer_is_lost_is_not_known_and_is_not_sent_again() {
     let service = StandIn::new(1);
     for typed in [
-        &["add", "x", "--by", "a/1"][..],
-        &["edit", "a/1", "x", "--by", "a/1"],
-        &["set-up", "x", "--by", "me"],
-        &["erase", "a/1", "--by", "a/1"],
-        &["drop", "--by", "a/1", "--instance", "x"],
+        &["datum", "add", "x", "--by", "a/1"][..],
+        &["fact", "edit", "a/1", "x", "--by", "a/1"],
+        &["instance", "set-up", "x", "--by", "me"],
+        &["datum", "erase", "a/1", "--by", "a/1"],
+        &["fact", "drop", "--by", "a/1", "--instance", "x"],
     ] {
         let running = service.command(typed).spawn().unwrap();
         drop(service.take());
@@ -1299,7 +1353,10 @@ fn an_actor_is_told_in_time_when_the_service_cannot_be_reached() {
         scope.spawn(|| {
             let folder = tempfile::tempdir().unwrap();
             let mut command = program();
-            command.arg("--store").arg(folder.path().join("no/a.dna")).arg("about");
+            command
+                .arg("--store")
+                .arg(folder.path().join("no/a.dna"))
+                .args(["--format", "json", "store", "show"]);
             let refused = in_time(command);
             assert_eq!(refused["cause"], "bad-location", "R549");
             assert!(
@@ -1310,7 +1367,11 @@ fn an_actor_is_told_in_time_when_the_service_cannot_be_reached() {
         // It does not take the request.
         scope.spawn(|| {
             let silent = StandIn::new(1);
-            assert_eq!(in_time(silent.command(&["about"]))["cause"], "not-reached", "R549");
+            assert_eq!(
+                in_time(silent.command(&["store", "show"]))["cause"],
+                "not-reached",
+                "R549"
+            );
         });
         // It is too old, agrees to leave, and keeps the store all the same.
         scope.spawn(|| {
@@ -1322,7 +1383,11 @@ fn an_actor_is_told_in_time_when_the_service_cannot_be_reached() {
                     let mut line = older.take();
                     write!(line, "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{{}}").unwrap();
                 });
-                assert_eq!(in_time(older.command(&["about"]))["cause"], "not-reached", "R549");
+                assert_eq!(
+                    in_time(older.command(&["store", "show"]))["cause"],
+                    "not-reached",
+                    "R549"
+                );
             });
         });
     });
@@ -1353,7 +1418,7 @@ fn a_wait_ends_with_a_change_or_with_the_point_to_go_on_from() {
     let place = Place::new();
     let me = place.me();
     let mut agent = Agent::new(&place, &[]);
-    let point = place.dna(&["changes"]).unwrap()["point"].clone();
+    let point = place.dna(&["change", "list"]).unwrap()["point"].clone();
     let since = Instant::now();
     let none = agent.call("dna_changes", &json!({ "after": point, "wait_seconds": 1 }));
     assert!(since.elapsed() >= Duration::from_secs(1), "R545: it waits its time");
@@ -1363,7 +1428,7 @@ fn a_wait_ends_with_a_change_or_with_the_point_to_go_on_from() {
     agent.send(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": wait }));
     thread::sleep(Duration::from_millis(300));
     let since = Instant::now();
-    place.dna(&["add", "news", "--by", &me]).unwrap();
+    place.dna(&["datum", "add", "news", "--by", &me]).unwrap();
     let heard = agent.hear();
     assert!(since.elapsed() < Duration::from_secs(5), "R545: {:?}", since.elapsed());
     assert_eq!(
@@ -1379,7 +1444,7 @@ fn a_wait_that_is_cut_off_can_be_sent_again_from_the_same_point() {
     let place = Place::new();
     let me = place.me();
     let mut agent = Agent::new(&place, &[]);
-    let point = place.dna(&["changes"]).unwrap()["point"].clone();
+    let point = place.dna(&["change", "list"]).unwrap()["point"].clone();
     let wait = json!({ "name": "dna_changes", "arguments": { "after": point, "wait_seconds": 30 } });
     agent.send(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": wait }));
     thread::sleep(Duration::from_millis(300));
@@ -1387,7 +1452,7 @@ fn a_wait_that_is_cut_off_can_be_sent_again_from_the_same_point() {
     let cut = agent.hear();
     assert_eq!(cut["result"]["structuredContent"]["cause"], "result-not-known", "R550");
     for text in ["one", "two"] {
-        place.dna(&["add", text, "--by", &me]).unwrap();
+        place.dna(&["datum", "add", text, "--by", &me]).unwrap();
     }
     let again = agent.call("dna_changes", &json!({ "after": point, "wait_seconds": 30 }));
     let said: Vec<Value> = again["structuredContent"]["changes"]
@@ -1404,7 +1469,7 @@ fn a_wait_that_is_cut_off_can_be_sent_again_from_the_same_point() {
 /// Lets a browser in, and gives the port and the cookie of its session.
 fn let_in(place: &Place) -> (u16, String) {
     let opened = place.command(&["open", "--no-browser"]).output().unwrap();
-    let address = String::from_utf8(opened.stdout).unwrap().trim().to_owned();
+    let address = told(&opened).unwrap()["address"].as_str().unwrap().to_owned();
     let port = u16::try_from(place.door()["port"].as_u64().unwrap()).unwrap();
     let path = address.strip_prefix(&format!("http://127.0.0.1:{port}")).unwrap();
     let here = format!("127.0.0.1:{port}");
@@ -1417,9 +1482,12 @@ fn let_in(place: &Place) -> (u16, String) {
 fn without_the_key_nothing_is_read_or_done() {
     let place = Place::new();
     let me = place.me();
-    place.dna(&["add", "a-secret", "--by", &me]).unwrap();
-    let held = place.dna(&["changes"]).unwrap();
-    let store = place.dna(&["about"]).unwrap()["store"].as_str().unwrap().to_owned();
+    place.dna(&["datum", "add", "a-secret", "--by", &me]).unwrap();
+    let held = place.dna(&["change", "list"]).unwrap();
+    let store = place.dna(&["store", "show"]).unwrap()["store"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     let (service, port) = (place.door()["process"].clone(), place.door()["port"].clone());
     let port = u16::try_from(port.as_u64().unwrap()).unwrap();
     let here = format!("127.0.0.1:{port}");
@@ -1443,7 +1511,7 @@ fn without_the_key_nothing_is_read_or_done() {
             }
         }
     }
-    assert_eq!(place.dna(&["changes"]).unwrap(), held, "R515: nothing was done");
+    assert_eq!(place.dna(&["change", "list"]).unwrap(), held, "R515: nothing was done");
     assert_eq!(place.door()["process"], service, "R515: it did not leave");
 }
 
@@ -1451,8 +1519,8 @@ fn without_the_key_nothing_is_read_or_done() {
 fn a_page_that_dna_did_not_serve_reads_nothing_and_does_nothing() {
     let place = Place::new();
     let me = place.me();
-    place.dna(&["add", "a-secret", "--by", &me]).unwrap();
-    let held = place.dna(&["changes"]).unwrap();
+    place.dna(&["datum", "add", "a-secret", "--by", &me]).unwrap();
+    let held = place.dna(&["change", "list"]).unwrap();
     let (port, cookie) = let_in(&place);
     let here = format!("127.0.0.1:{port}");
     let capture = json!({ "do": "capture", "by": me, "datums": [{ "content": "intruder" }] }).to_string();
@@ -1482,14 +1550,14 @@ fn a_page_that_dna_did_not_serve_reads_nothing_and_does_nothing() {
             }
         }
     }
-    assert_eq!(place.dna(&["changes"]).unwrap(), held, "R517: nothing was done");
+    assert_eq!(place.dna(&["change", "list"]).unwrap(), held, "R517: nothing was done");
 }
 
 #[cfg(target_os = "linux")]
 #[test]
 fn the_service_listens_to_this_machine_only() {
     let place = Place::new();
-    place.dna(&["about"]).unwrap();
+    place.dna(&["store", "show"]).unwrap();
     let port = format!(":{:04X}", place.door()["port"].as_u64().unwrap());
     let listening: Vec<String> = ["/proc/net/tcp", "/proc/net/tcp6"]
         .iter()
@@ -1510,10 +1578,10 @@ fn the_service_listens_to_this_machine_only() {
 #[test]
 fn each_service_has_a_new_key_and_the_old_one_is_refused() {
     let place = Place::new();
-    place.dna(&["about"]).unwrap();
+    place.dna(&["store", "show"]).unwrap();
     let old = place.door()["key"].as_str().unwrap().to_owned();
     place.kill();
-    place.dna(&["about"]).unwrap();
+    place.dna(&["store", "show"]).unwrap();
     let door = place.door();
     assert_eq!(old.len(), 64);
     assert_ne!(door["key"], old.as_str());
@@ -1527,15 +1595,15 @@ fn each_service_has_a_new_key_and_the_old_one_is_refused() {
 fn a_refusal_is_told_apart_from_an_answer_without_reading_it() {
     let place = Place::new();
     place.me();
-    let answered = place.command(&["about"]).output().unwrap();
+    let answered = place.command(&["store", "show"]).output().unwrap();
     assert!(answered.status.success() && answered.stderr.is_empty(), "R523");
-    for typed in [&["get", "nothing/1"][..], &["do", "{"], &["stat"]] {
+    for typed in [&["datum", "get", "nothing/1"][..], &["do", "{"], &["stat"]] {
         let refused = place.command(typed).output().unwrap();
         assert!(!refused.status.success(), "R523: {typed:?}");
         assert!(refused.stdout.is_empty(), "R523: {typed:?}");
         assert!(!refused.stderr.is_empty(), "R523: {typed:?}");
     }
-    let refused = place.command(&["get", "nothing/1"]).output().unwrap();
+    let refused = place.command(&["datum", "get", "nothing/1"]).output().unwrap();
     let cause: Value = serde_json::from_slice(&refused.stderr).unwrap();
     assert_eq!(cause["cause"], "another-store", "R523");
 }
@@ -1545,11 +1613,11 @@ fn a_command_that_is_not_understood_sends_nothing() {
     let place = Place::new();
     for (typed, named) in [
         (&["stat", "x"][..], "stat"),
-        (&["about", "--nope"], "--nope"),
-        (&["add", "x"], "--by"),
-        (&["add", "x", "--by", "me", "--connect", "nope"], "nope"),
-        (&["capture", "[1]"], "a capture is an object"),
-        (&["capture", "{"], "line 1 column 1"),
+        (&["store", "show", "--nope"], "--nope"),
+        (&["datum", "add", "x"], "--by"),
+        (&["datum", "add", "x", "--by", "me", "--connect", "nope"], "nope"),
+        (&["datum", "capture", "[1]"], "a capture is an object"),
+        (&["datum", "capture", "{"], "line 1 column 1"),
         (&["open", "no-view"], "#"),
     ] {
         let output = place.command(typed).output().unwrap();
@@ -1564,7 +1632,7 @@ fn a_command_that_is_not_understood_sends_nothing() {
 fn every_content_is_captured_exactly_from_the_command_line() {
     let place = Place::new();
     let me = place.me();
-    let back = |id: &Value| place.dna(&["get", id.as_str().unwrap()]).unwrap()["datums"][0]["content"].clone();
+    let back = |id: &Value| place.dna(&["datum", "get", id.as_str().unwrap()]).unwrap()["datums"][0]["content"].clone();
     for content in [
         json!(""),
         json!("12"),
@@ -1581,7 +1649,7 @@ fn every_content_is_captured_exactly_from_the_command_line() {
         json!(" two\nlines é \"quoted\" "),
     ] {
         let capture = json!({ "by": me, "datums": [{ "content": content }] });
-        let id = place.dna(&["capture", &capture.to_string()]).unwrap()["ids"][0].clone();
+        let id = place.dna(&["datum", "capture", &capture.to_string()]).unwrap()["ids"][0].clone();
         assert_eq!(back(&id).to_string(), content.to_string(), "R525");
     }
 }
@@ -1765,7 +1833,7 @@ fn each_tool_says_whether_it_reads_adds_or_removes_for_good() {
 fn an_agent_with_no_fixed_author_records_as_the_one_it_names() {
     let place = Place::new();
     place.me();
-    let other = place.dna(&["set-up", "other", "--by", "another"]).unwrap()["by"].clone();
+    let other = place.dna(&["instance", "set-up", "other", "--by", "another"]).unwrap()["by"].clone();
     let mut agent = Agent::new(&place, &[]);
     let datums = json!([{ "content": "x" }]);
     let captured = agent.call("dna_capture", &json!({ "by": other, "datums": datums }));
@@ -1775,7 +1843,7 @@ fn an_agent_with_no_fixed_author_records_as_the_one_it_names() {
         got["structuredContent"]["datums"][0]["recording"]["by"], other,
         "R548: {got}"
     );
-    let held = place.dna(&["changes"]).unwrap();
+    let held = place.dna(&["change", "list"]).unwrap();
     for (tool, arguments) in [
         ("dna_capture", json!({ "datums": datums })),
         ("dna_post", json!({ "thread": id, "text": "x" })),
@@ -1790,7 +1858,11 @@ fn an_agent_with_no_fixed_author_records_as_the_one_it_names() {
             "R548: {tool}: {refused}"
         );
     }
-    assert_eq!(place.dna(&["changes"]).unwrap(), held, "R548: nothing is recorded");
+    assert_eq!(
+        place.dna(&["change", "list"]).unwrap(),
+        held,
+        "R548: nothing is recorded"
+    );
     agent.process.kill().unwrap();
     agent.process.wait().unwrap();
 }
@@ -1799,16 +1871,16 @@ fn an_agent_with_no_fixed_author_records_as_the_one_it_names() {
 fn an_erasure_uses_the_instance_that_was_fixed_for_an_agent() {
     let place = Place::new();
     let me = place.me();
-    let keeper = place.dna(&["set-up", "other", "--by", "keeper"]).unwrap()["by"].clone();
+    let keeper = place.dna(&["instance", "set-up", "other", "--by", "keeper"]).unwrap()["by"].clone();
     let keeper = keeper.as_str().unwrap();
     let new = json!({ "do": "set-up", "name": "kept", "by": me, "voices": [me], "may_erase": [keeper] });
     place.dna(&["do", &new.to_string()]).unwrap();
-    let secret = place.dna(&["add", "a secret", "--by", &me]).unwrap()["ids"][0].clone();
+    let secret = place.dna(&["datum", "add", "a secret", "--by", &me]).unwrap()["ids"][0].clone();
     let mut agent = Agent::new(&place, &["--by", keeper, "--instance", "kept"]);
     let erased = agent.call("dna_erase", &json!({ "datums": [secret] }));
     assert_eq!(erased["structuredContent"]["erased"], json!([secret]), "R24: {erased}");
     // A message goes with its words (forget#R431), and what is left is told (forget#R432).
-    let thread = place.dna(&["add", "a thread", "--by", keeper]).unwrap()["ids"][0].clone();
+    let thread = place.dna(&["datum", "add", "a thread", "--by", keeper]).unwrap()["ids"][0].clone();
     let post = json!({ "thread": thread, "text": "a secret" });
     let message = agent.call("dna_post", &post)["structuredContent"]["message"].clone();
     let alone = agent.call("dna_erase", &json!({ "datums": [message] }));
@@ -1824,7 +1896,7 @@ fn every_way_in_refuses_the_same_requests() {
     let place = Place::new();
     let me = place.me();
     let mut agent = Agent::new(&place, &["--by", &me]);
-    let held = place.dna(&["changes"]).unwrap();
+    let held = place.dna(&["change", "list"]).unwrap();
     for (request, arguments, cause) in [
         ("set-up", json!({ "name": "none" }), "no-voice"),
         ("set-up", json!({ "name": "odd", "voices": ["a/b"] }), "not-an-identity"),
@@ -1857,8 +1929,8 @@ fn every_way_in_refuses_the_same_requests() {
     let from_the_start = agent.call("dna_changes", &json!({}));
     assert_eq!(from_the_start["structuredContent"], held, "R24");
     for typed in [
-        &["get", &me, "--instance", "none"][..],
-        &["changes", "--instance", "none"],
+        &["datum", "get", &me, "--instance", "none"][..],
+        &["change", "list", "--instance", "none"],
     ] {
         assert_eq!(
             place.dna(typed).unwrap_err()["cause"],
@@ -1875,13 +1947,14 @@ fn of_several_that_claim_one_thing_at_once_exactly_one_gets_it() {
     // capture#R133, R137: through the command line, the endpoint for agents, and the client's way in.
     let place = Place::new();
     let me = place.me();
-    let instance = place.dna(&["instances"]).unwrap()["instances"][0]["name"].clone();
-    let thing = place.dna(&["add", "database", "--by", &me]).unwrap()["ids"][0].clone();
-    let thread = place.dna(&["add", "thread", "--by", &me]).unwrap()["ids"][0].clone();
+    let instance = place.dna(&["instance", "list"]).unwrap()["instances"][0]["name"].clone();
+    let thing = place.dna(&["datum", "add", "database", "--by", &me]).unwrap()["ids"][0].clone();
+    let thread = place.dna(&["datum", "add", "thread", "--by", &me]).unwrap()["ids"][0].clone();
     for round in 0..6 {
         let start = std::sync::Barrier::new(8);
         let role = if round % 2 == 0 { "subject" } else { "answers" };
         let thing = place.dna(&[
+            "datum",
             "add",
             &format!("thing {round}"),
             "--by",
@@ -1940,7 +2013,7 @@ fn of_several_that_claim_one_thing_at_once_exactly_one_gets_it() {
 fn a_question_that_must_find_nothing_uses_the_instance_that_was_fixed_for_an_agent() {
     let place = Place::new();
     let me = place.me();
-    let instance = place.dna(&["instances"]).unwrap()["instances"][0]["name"].clone();
+    let instance = place.dna(&["instance", "list"]).unwrap()["instances"][0]["name"].clone();
     let mut agent = Agent::new(&place, &["--by", &me, "--instance", instance.as_str().unwrap()]);
     let unless = json!([{ "do": "handle", "handle": "job" }]);
     let told = agent.call(
@@ -1963,14 +2036,16 @@ fn a_store_is_checked_while_others_write_to_it() {
                 let (place, me) = (&place, &me);
                 scope.spawn(move || {
                     for at in 0..15 {
-                        place.dna(&["add", &format!("{writer} {at}"), "--by", me]).unwrap();
+                        place
+                            .dna(&["datum", "add", &format!("{writer} {at}"), "--by", me])
+                            .unwrap();
                     }
                 })
             })
             .collect();
         let mut before = 0;
         while !writers.iter().all(|writer| writer.is_finished()) {
-            let checked = place.dna(&["check"]).unwrap();
+            let checked = place.dna(&["store", "check"]).unwrap();
             assert_eq!(
                 (&checked["whole"], &checked["problems"]),
                 (&json!(true), &json!([])),
@@ -1981,7 +2056,7 @@ fn a_store_is_checked_while_others_write_to_it() {
             before = datums;
         }
     });
-    let checked = place.dna(&["check"]).unwrap();
+    let checked = place.dna(&["store", "check"]).unwrap();
     assert!(checked["datums"].as_u64().unwrap() >= 45, "{checked}");
     assert!(checked["cannot_find"].is_string());
 }
@@ -1991,15 +2066,15 @@ fn the_command_line_asks_for_what_is_left_and_posts_only_once() {
     // ask#R294, R298 and capture#R131, by the commands as the documentation gives them.
     let place = Place::new();
     let me = place.me();
-    let thread = place.dna(&["add", "thread", "--by", &me]).unwrap()["ids"][0].clone();
+    let thread = place.dna(&["datum", "add", "thread", "--by", &me]).unwrap()["ids"][0].clone();
     let thread = thread.as_str().unwrap();
     let post = |text: &str, more: &[&str]| {
-        let answer = place.dna(&[&["post", thread, text, "--by", &me], more].concat())?;
+        let answer = place.dna(&[&["thread", "post", thread, text, "--by", &me], more].concat())?;
         Ok::<_, Value>(answer["message"].as_str().unwrap().to_owned())
     };
     let one = post("one", &[]).unwrap();
     let two = post("two", &[]).unwrap();
-    let instance = place.dna(&["instances"]).unwrap()["instances"][0]["name"].clone();
+    let instance = place.dna(&["instance", "list"]).unwrap()["instances"][0]["name"].clone();
     let unless = json!({ "do": "connecting", "connects": [{ "role": "answers", "to": one }], "asked": { "instance": instance } });
     let answer = ["--answers", &one, "--unless", &unless.to_string()];
     let yes = post("yes", &answer).unwrap();
@@ -2011,7 +2086,13 @@ fn the_command_line_asks_for_what_is_left_and_posts_only_once() {
 
     let left = |more: &[&str]| {
         let sets = place
-            .dna(&[&["members", thread, "--instance", instance.as_str().unwrap()], more].concat())
+            .dna(
+                &[
+                    &["datum", "members", thread, "--instance", instance.as_str().unwrap()],
+                    more,
+                ]
+                .concat(),
+            )
             .unwrap()["sets"]
             .clone();
         let id = |one: &Value| one["id"].as_str().unwrap().to_owned();
@@ -2027,7 +2108,8 @@ fn the_command_line_asks_for_what_is_left_and_posts_only_once() {
     let mine = json!({ "role": "recorded", "connects": [{ "role": "by", "to": me }] }).to_string();
     assert_eq!(left(&["--without", &mine]), Vec::<String>::new());
     let answers = place.dna(&[
-        "connecting",
+        "datum",
+        "connections",
         &one,
         "--without",
         "answers",
@@ -2054,14 +2136,24 @@ fn a_person_and_an_agent_ask_what_went_stale() {
     let (ann, kept) = (id(&ann), id(&kept));
     let to = format!("subject={ann}");
     place
-        .dna(&["add", "Anne", "--by", &me, "--connect", &to, "--connect", "field=name"])
+        .dna(&[
+            "datum",
+            "add",
+            "Anne",
+            "--by",
+            &me,
+            "--connect",
+            &to,
+            "--connect",
+            "field=name",
+        ])
         .unwrap();
-    let typed = place.dna(&["fresh", &kept, "--instance", "chat"]).unwrap();
+    let typed = place.dna(&["derived", "check", &kept, "--instance", "chat"]).unwrap();
     assert_eq!(state(&typed), "stale", "{typed}");
     let stale = place
-        .dna(&["derived", "--state", "stale", "--instance", "chat"])
+        .dna(&["derived", "list", "--state", "stale", "--instance", "chat"])
         .unwrap();
-    let reached = place.dna(&["derived", &ann, "--instance", "chat"]).unwrap();
+    let reached = place.dna(&["derived", "list", &ann, "--instance", "chat"]).unwrap();
     assert_eq!(
         (&stale["answers"], &reached["answers"]),
         (&typed["answers"], &typed["answers"])
@@ -2133,7 +2225,11 @@ fn copy_program(to: &std::path::Path) {
 fn run_from(program: &std::path::Path, home: &std::path::Path, place: &Place, typed: &[&str]) -> Command {
     let mut command = Command::new(program);
     command.env("HOME", home).env_remove("XDG_DATA_HOME");
-    command.arg("--store").arg(place.store()).args(typed);
+    command
+        .arg("--store")
+        .arg(place.store())
+        .args(as_json(typed))
+        .args(typed);
     command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -2227,7 +2323,7 @@ fn a_service_goes_on_when_it_cannot_work_with_a_program() {
         why.contains("the program") && why.contains("Start") && why.contains("update"),
         "R556: {why}"
     );
-    let refused = place.dna(&["add", "refused", "--by", &me]);
+    let refused = place.dna(&["datum", "add", "refused", "--by", &me]);
     assert_eq!(cause(refused), "program-too-old", "R507, R556");
     place.tell("oldest_program", &json!(0));
 
@@ -2286,7 +2382,7 @@ fn what_a_service_does_not_have_is_named() {
         assert_eq!(refused["cause"], "not-understood");
         message(&refused).to_owned()
     };
-    let why = answer(&["threads"]);
+    let why = answer(&["thread", "list"]);
     assert!(why.contains("0.0.0") && why.contains("`threads`"), "R557: {why}");
     assert!(
         why.contains("dna service restart"),
@@ -2300,7 +2396,7 @@ fn what_a_service_does_not_have_is_named() {
     let door_file = service.folder.path().join("a.dna.door");
     let door = fs::read_to_string(&door_file).unwrap().replace("0.0.0", "999.0.0");
     fs::write(&door_file, door).unwrap();
-    let why = answer(&["threads"]);
+    let why = answer(&["thread", "list"]);
     assert!(why.contains("`threads`") && !why.contains("restart"), "R557: {why}");
 }
 
@@ -2330,8 +2426,8 @@ fn a_service_whose_store_is_gone_is_not_replaced() {
     for speaks in [1, 0] {
         place.tell("speaks", &json!(speaks));
         for typed in [
-            &["about"][..],
-            &["add", "x", "--by", "1"],
+            &["store", "show"][..],
+            &["datum", "add", "x", "--by", "1"],
             &["open", "--no-browser"],
             &["door"],
         ] {
@@ -2430,11 +2526,14 @@ fn a_person_starts_and_stops_a_service() {
     assert_eq!(service("stop")["stopped"], false, "R561: told that none ran");
 
     // A program that reads the file holds up an erasure.
-    let secret = place.dna(&["add", "secret", "--by", &me]).unwrap()["ids"][0].clone();
+    let secret = place.dna(&["datum", "add", "secret", "--by", &me]).unwrap()["ids"][0].clone();
     let secret = secret.as_str().unwrap();
     let reader = rusqlite::Connection::open(place.store()).unwrap();
     reader.execute_batch("begin; select count(*) from datum").unwrap();
-    assert_eq!(place.dna(&["erase", secret, "--by", &me]).unwrap()["pending"], true);
+    assert_eq!(
+        place.dna(&["datum", "erase", secret, "--by", &me]).unwrap()["pending"],
+        true
+    );
     let since = Instant::now();
     let output = place.command(&["service", "stop"]).output().unwrap();
     let said = String::from_utf8(output.stderr).unwrap();
@@ -2618,7 +2717,7 @@ fn a_service_that_is_stopped_and_restarted_refuses_nobody() {
                 scope.spawn(move || {
                     for at in 0..15 {
                         place
-                            .dna(&["add", &format!("w{writer}.{at}"), "--by", me])
+                            .dna(&["datum", "add", &format!("w{writer}.{at}"), "--by", me])
                             .expect("R505");
                     }
                 })
@@ -2643,7 +2742,7 @@ fn a_service_is_listed_for_its_user_while_it_runs() {
         let services = fs::read_dir(home.0.path().join(".local/share/dna/services")).unwrap();
         services.count()
     };
-    told(&home.command("1", &place, &["about"]).output().unwrap()).unwrap();
+    told(&home.command("1", &place, &["store", "show"]).output().unwrap()).unwrap();
     assert_eq!(listed(), 1, "D109");
     told(&home.command("1", &place, &["service", "stop"]).output().unwrap()).unwrap();
     assert_eq!(listed(), 0, "D109");
@@ -2654,22 +2753,22 @@ fn a_service_is_listed_for_its_user_while_it_runs() {
 fn a_word_of_dna_is_refused_as_a_person_on_each_way_in() {
     let place = Place::new();
     let me = place.me();
-    let made = place.dna(&["add", "plan", "--by", &me]).unwrap();
+    let made = place.dna(&["datum", "add", "plan", "--by", &me]).unwrap();
     let thread = made["ids"][0].as_str().unwrap();
     let store = place.store().with_extension("copy.dna");
     let copy = store.to_str().unwrap();
     let typed: [&[&str]; 11] = [
-        &["set-up", "other", "--by", "awaits"],
-        &["set-up", "other", "--by", "read-to"],
-        &["set-up", "other", "--by", &me, "--voice", "awaits"],
-        &["post", thread, "hi", "--by", "awaits"],
-        &["post", thread, "hi", "--by", "read-to"],
-        &["post", thread, "hi", "--by", &me, "--awaits", "awaits"],
-        &["add", "x", "--by", "awaits"],
-        &["erase", thread, "--by", "awaits"],
-        &["drop", "--by", "awaits", "-i", "chat"],
-        &["copy", copy, "--by", "awaits"],
-        &["state", thread, "--voice", "awaits", "-i", "chat"],
+        &["instance", "set-up", "other", "--by", "awaits"],
+        &["instance", "set-up", "other", "--by", "read-to"],
+        &["instance", "set-up", "other", "--by", &me, "--voice", "awaits"],
+        &["thread", "post", thread, "hi", "--by", "awaits"],
+        &["thread", "post", thread, "hi", "--by", "read-to"],
+        &["thread", "post", thread, "hi", "--by", &me, "--awaits", "awaits"],
+        &["datum", "add", "x", "--by", "awaits"],
+        &["datum", "erase", thread, "--by", "awaits"],
+        &["fact", "drop", "--by", "awaits", "-i", "chat"],
+        &["store", "copy", copy, "--by", "awaits"],
+        &["datum", "state", thread, "--voice", "awaits", "-i", "chat"],
     ];
     for typed in typed {
         let refused = place.dna(typed).unwrap_err();

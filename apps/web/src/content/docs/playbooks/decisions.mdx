@@ -1,0 +1,155 @@
+---
+title: Keep a project's decisions
+description: Record what a project decided and why, change a decision without leaving the old one in the way, and let agents look them up.
+---
+
+**The need.** You keep decisions in files. One of them changes, and the old text stays somewhere. An agent searches, finds the old line, and builds on it.
+
+**What you get.** One list that shows only what holds now. The earlier decisions are still there when you ask about the past.
+
+It takes about ten minutes. You need the `dna` program, from [step 1 of the tutorial](/dna/start/#1-build-the-program), and a terminal with bash or zsh. The last part uses Claude Code, and any agent that speaks MCP will do.
+
+## 1. Set up the project
+
+Use your project's name for the instance. It has two voices here: you, and an agent called `helper`.
+
+```sh
+export DNA_INSTANCE=my-project
+dna instance set-up my-project --by Ada --voice Ada --voice helper
+dna instance list
+```
+
+```text
+instances[1]{id,name,voices}:
+  wxehyxvf/1,my-project,Ada (wxehyxvf/3); helper (wxehyxvf/5)
+```
+
+Your identities will differ. Keep yours and the agent's:
+
+```sh
+ADA=wxehyxvf/3
+HELPER=wxehyxvf/5
+```
+
+## 2. Start the list
+
+The list is a thread with the name "Decisions":
+
+```sh
+dna datum capture <<END
+{ "by": "$ADA", "datums": [
+  { "key": "decisions" },
+  { "content": "Decisions", "connects": { "subject": "#decisions", "field": "name" } }
+] }
+END
+```
+
+The answer gives the identity of `decisions`. Keep it:
+
+```sh
+DECISIONS=wxehyxvf/8
+```
+
+## 3. Record what you decided
+
+Write one message for each decision, with its reason. The reason is what lets someone judge later whether it still applies.
+
+```sh
+dna thread post $DECISIONS "Format code with Prettier, because every editor supports it." --by $ADA
+dna thread post $DECISIONS "Support Linux only, because nobody has asked for macOS." --by $ADA
+dna thread post $DECISIONS "Release by hand on Fridays, so that a person looks at each one." --by $ADA
+```
+
+Read them back:
+
+```sh
+dna datum members $DECISIONS
+```
+
+```text
+members[3]{id,by,text}:
+  wxehyxvf/11,Ada (wxehyxvf/3),"Format code with Prettier, because every editor supports it."
+  wxehyxvf/15,Ada (wxehyxvf/3),"Support Linux only, because nobody has asked for macOS."
+  wxehyxvf/19,Ada (wxehyxvf/3),"Release by hand on Fridays, so that a person looks at each one."
+```
+
+## 4. Change your mind
+
+Half of the team moved to Macs. Do not post a second decision about it. Change the one you have.
+
+The words of a message are a fact about it, and an edit names that fact. So ask for it first, with the identity of the decision:
+
+```sh
+dna datum state wxehyxvf/15 --field text
+```
+
+```text
+state[1]{field,value,by,fact}:
+  text,"Support Linux only, because nobody has asked for macOS.",Ada (wxehyxvf/3),wxehyxvf/16
+```
+
+The last column is the fact. Edit it, and say that something happened:
+
+```sh
+dna fact edit wxehyxvf/16 "Support Linux and macOS, because half of the team moved to Macs." --by $ADA --meaning happened
+```
+
+The list now shows the new decision in the place of the old one:
+
+```sh
+dna datum members $DECISIONS
+```
+
+```text
+members[3]{id,by,text}:
+  wxehyxvf/11,Ada (wxehyxvf/3),"Format code with Prettier, because every editor supports it."
+  wxehyxvf/15,Ada (wxehyxvf/3),"Support Linux and macOS, because half of the team moved to Macs."
+  wxehyxvf/19,Ada (wxehyxvf/3),"Release by hand on Fridays, so that a person looks at each one."
+```
+
+If you only wrote it down wrongly, use `--meaning recorded-wrongly`. Then DNA knows that the old words were never the decision.
+
+## 5. Ask what you had decided before
+
+Each time you record something, the answer has a `point`: a place in the history of the store. The last of the three posts gave `wxehyxvf/22`. Ask for the list as it was then:
+
+```sh
+dna datum members $DECISIONS --recorded-by wxehyxvf/22
+```
+
+It says "Support Linux only" again. Once your store is older, a date works too, such as `--recorded-by 2027-03-01`. A date from before you set up the project is refused.
+
+`dna change recent` shows what was recorded last, and by whom.
+
+## 6. Let an agent use it
+
+Run this in the folder of your project. It gives Claude Code the store, as `helper`. For another agent, see [Agents](/dna/using/agents/#connect-an-agent).
+
+```sh
+claude mcp add dna -- dna mcp --by $HELPER --instance my-project
+```
+
+Then tell your agents where to look, in `AGENTS.md` or `CLAUDE.md`:
+
+```md
+The project's decisions are in DNA, in the thread named "Decisions". Read it before you choose a tool or change how
+something works. When a decision changes, edit it there. Do not post a second one.
+```
+
+Now try two requests, each in a new session:
+
+- "Which operating systems do we support, and has that ever been different?"
+- "We now release from a workflow whenever the tests pass, because Fridays were too slow. Update our decisions."
+
+We tried both on 2026-12-24 with a small model, Claude Haiku, that had only this store. It answered the first with Linux and macOS, and said that it was Linux only before. For the second, it edited the decision about releases and left the other two alone. The store names `helper` as the one who made that change.
+
+## Good to know
+
+- **One machine.** A store cannot be shared between machines yet. This suits you and the agents on your machine, and not yet a team.
+- **Not in your repository.** The decisions are in your store, so a pull request does not show them. Make a [copy](/dna/using/copies/) now and then, as it is your backup.
+- **Whoever is a voice counts.** Here, what `helper` changes counts as much as what you change. To read only your own, add `--voice $ADA` to the question.
+
+## Next
+
+- Read how [facts and edits](/dna/concepts/facts-and-edits/) work.
+- Look at the list in the [dashboard](/dna/using/dashboard/), with `dna open`.

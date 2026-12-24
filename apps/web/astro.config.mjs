@@ -32,6 +32,7 @@ export default defineConfig({
 						{ label: 'Know when a summary is out of date', link: '/playbooks/stale-summaries/' },
 						{ label: 'Keep a todo list', link: '/playbooks/todo-list/' },
 						{ label: 'Grow a mind map', link: '/playbooks/mind-map/' },
+						{ label: 'Keep a second brain', link: '/playbooks/second-brain/' },
 					],
 				},
 				{

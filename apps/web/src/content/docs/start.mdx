@@ -36,16 +36,16 @@ dna set-up notebook --by Ada
 
 ```json
 {
-  "instance": "bcymfsap/1000",
-  "by": "bcymfsap/1002",
-  "point": "bcymfsap/1004"
+  "instance": "bcymfsap/1",
+  "by": "bcymfsap/3",
+  "point": "bcymfsap/5"
 }
 ```
 
 Your identities will differ, so in each step use the ones from your own answers. `by` is Ada, who is a datum now. Put her identity in a variable, and make the notebook the instance for the commands that follow:
 
 ```sh
-ADA=bcymfsap/1002
+ADA=bcymfsap/3
 export DNA_INSTANCE=notebook
 ```
 
@@ -67,9 +67,9 @@ END
 The answer gives each key its identity. Keep those of `mara`, `job` and `fact`:
 
 ```sh
-MARA=bcymfsap/1005
-JOB=bcymfsap/1007
-FACT=bcymfsap/1008
+MARA=bcymfsap/6
+JOB=bcymfsap/8
+FACT=bcymfsap/9
 ```
 
 Now ask what holds for Mara's job:
@@ -91,7 +91,7 @@ dna edit $FACT doctor --by $ADA --meaning recorded-wrongly
 Keep the `fact` of the answer. It is a new datum, which replaces the first one. Nothing was overwritten.
 
 ```sh
-DOCTOR=bcymfsap/1010
+DOCTOR=bcymfsap/11
 ```
 
 ## 6. Record a change
@@ -130,7 +130,7 @@ END
 Keep the identity of `thread`, and post to it:
 
 ```sh
-THREAD=bcymfsap/1015
+THREAD=bcymfsap/16
 dna post $THREAD "Book the train" --by $ADA --direction
 ```
 

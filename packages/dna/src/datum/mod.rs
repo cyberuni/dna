@@ -2,17 +2,73 @@
 
 pub mod vocabulary;
 
-/// A datum's identity inside one store: a number that only goes up and is never reused.
-/// Because it only goes up, it is also the recorded order (K25).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct Id(pub u64);
+/// A datum's identity inside one store. The order of the two kinds matters: every word was there before the first datum
+/// that a store mints, so identities compare in recorded order (K25).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Id {
+    /// A word of the starting vocabulary, the same in every store.
+    Word(Word),
+    /// The number that the store gave. It begins at 1, only goes up, and is never reused.
+    Minted(u64),
+}
 
-/// The first number a store mints. Everything below it is the starting vocabulary, the same in every store.
-pub const FIRST_MINTED: u64 = 1000;
+/// One word of the starting vocabulary. Only the vocabulary makes these, so no number that comes from outside becomes one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Word(u16);
+
+impl Word {
+    /// For the adapter that writes identities to a file.
+    pub fn number(self) -> u16 {
+        self.0
+    }
+}
 
 impl Id {
+    /// Stands for no datum. It is after every word and before everything that a store records.
+    pub const BEFORE_MINTED: Id = Id::Minted(0);
+    pub const FIRST_MINTED: Id = Id::Minted(1);
+    /// Stands for no datum. It is after everything that a store records.
+    pub const AFTER_ALL: Id = Id::Minted(u64::MAX);
+
     pub fn is_vocabulary(self) -> bool {
-        self.0 < FIRST_MINTED
+        matches!(self, Id::Word(_))
+    }
+
+    /// The identity that a store mints this many after it. The first one comes right after the words.
+    pub fn later(self, by: usize) -> Id {
+        match self {
+            Id::Word(_) => Id::Minted(by as u64),
+            Id::Minted(number) => Id::Minted(number.saturating_add(by as u64)),
+        }
+    }
+
+    /// Every identity that a store mints from this one on, up to `end` and without it.
+    pub fn until(self, end: Id) -> impl Iterator<Item = Id> {
+        let number = |id| match id {
+            Id::Word(_) => 1,
+            Id::Minted(number) => number,
+        };
+        (number(self)..number(end)).map(Id::Minted)
+    }
+}
+
+/// One number for both kinds, because a question can look up very many identities.
+impl std::hash::Hash for Id {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        state.write_u64(match self {
+            Id::Word(word) => !u64::from(word.0),
+            Id::Minted(number) => *number,
+        });
+    }
+}
+
+/// For a message about the store itself. Actors see the mark of the store too.
+impl std::fmt::Display for Id {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Id::Word(_) => f.write_str(vocabulary::named_as(*self)),
+            Id::Minted(number) => number.fmt(f),
+        }
     }
 }
 
@@ -130,4 +186,28 @@ pub struct Recording {
     pub by: Id,
     pub from: Option<Id>,
     pub why: Option<Id>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_word_comes_before_everything_that_a_store_mints() {
+        for (word, name) in vocabulary::ALL {
+            assert!(word.is_vocabulary(), "{name}");
+            for minted in [Id::BEFORE_MINTED, Id::FIRST_MINTED, Id::Minted(60), Id::AFTER_ALL] {
+                assert!(*word < minted, "{name} and {minted:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn identities_go_on_from_one_to_the_next() {
+        assert_eq!(vocabulary::SUBJECT.later(1), Id::FIRST_MINTED);
+        assert_eq!(Id::BEFORE_MINTED.later(1), Id::FIRST_MINTED);
+        assert_eq!(Id::AFTER_ALL.later(1), Id::AFTER_ALL);
+        let run: Vec<_> = Id::FIRST_MINTED.until(Id::Minted(4)).collect();
+        assert_eq!(run, [Id::Minted(1), Id::Minted(2), Id::Minted(3)]);
+    }
 }

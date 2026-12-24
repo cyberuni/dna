@@ -93,7 +93,7 @@ type Names = HashMap<String, Vec<Id>>;
 
 fn keep(folder: &Path, names: &Names) {
     let line = |(name, ids): (&String, &Vec<Id>)| {
-        let ids: Vec<String> = ids.iter().map(|id| id.0.to_string()).collect();
+        let ids: Vec<String> = ids.iter().map(Id::to_string).collect();
         format!("{name} {}\n", ids.join(" "))
     };
     fs::write(folder.join("names.txt"), names.iter().map(line).collect::<String>()).unwrap();
@@ -105,13 +105,20 @@ fn kept(folder: &Path) -> Names {
         .map(|line| {
             let mut words = line.split(' ');
             let name = words.next().unwrap().to_owned();
-            (name, words.map(|id| Id(id.parse().unwrap())).collect())
+            (name, words.map(|id| Id::Minted(id.parse().unwrap())).collect())
         })
         .collect()
 }
 
 fn file(folder: &Path) -> PathBuf {
     folder.join("dna.db")
+}
+
+fn minted(id: Id) -> u64 {
+    match id {
+        Id::Minted(number) => number,
+        Id::Word(_) => panic!("{id} is a word"),
+    }
 }
 
 /// Captures in large batches. It knows which identity each datum will get, so a batch can name its own datums.
@@ -127,7 +134,7 @@ struct Loader {
 
 impl Loader {
     fn put(&mut self, datums: Vec<NewDatum>) -> Id {
-        let first = Id(self.next);
+        let first = Id::Minted(self.next);
         self.next += datums.len() as u64 + 1;
         // One person records everything, through agents of which some are far busier than others.
         let from = self.dice.skewed(self.agents.len().max(1));
@@ -155,7 +162,7 @@ impl Loader {
         let written = self.store.capture_all(&captures, START);
         let last = written.last().expect("a batch is never empty");
         assert!(written.iter().all(Result::is_ok));
-        assert_eq!(last.as_ref().unwrap().recording.id.0 + 1, self.next);
+        assert_eq!(last.as_ref().unwrap().recording.id.later(1), Id::Minted(self.next));
         let count = self.next - self.waiting_from;
         let speed = count as f64 / started.elapsed().as_secs_f64();
         println!("{:>11} datums, {speed:>8.0} a second", self.next);
@@ -191,7 +198,7 @@ fn load(folder: &Path, count: usize) {
         .unwrap()
         .recording
         .by;
-    let next = store.last().unwrap().unwrap().id.0 + 1;
+    let next = minted(store.last().unwrap().unwrap().id.later(1));
     let mut loader = Loader {
         store,
         dice: Dice(7),
@@ -226,7 +233,7 @@ fn load(folder: &Path, count: usize) {
     let starts = loader.named("start", PROBES);
     let mut nodes: Vec<Vec<Id>> = starts
         .iter()
-        .map(|start| [vec![*start], vec![Id(0); REACHED]].concat())
+        .map(|start| [vec![*start], vec![Id::BEFORE_MINTED; REACHED]].concat())
         .collect();
     let mut pieces: Vec<(f64, Piece)> = vec![];
     for probe in 0..PROBES {
@@ -252,7 +259,7 @@ fn load(folder: &Path, count: usize) {
     pieces.extend((0..members / AT_ONCE).map(|_| (loader.dice.part(), Piece::Large)));
     pieces.sort_by(|(a, _), (b, _)| a.total_cmp(b));
 
-    let mut answers = vec![Id(0); PROBES];
+    let mut answers = vec![Id::BEFORE_MINTED; PROBES];
     let mut crowd = Crowd {
         things: loader.named("crowd", 100),
         threads: loader.named("talk", 10),
@@ -531,11 +538,11 @@ fn ask(folder: &Path) {
             Box::new(|store, at| {
                 let place = Place {
                     position: Some(at as f64 / PROBES as f64),
-                    membership: Id(0),
+                    membership: Id::BEFORE_MINTED,
                 };
                 let way = if at % 2 == 0 { Toward::End } else { Toward::Start };
                 // Every tenth begins at an end, and the others somewhere between.
-                let after = (at % 10 > 1).then_some((place, Id(0)));
+                let after = (at % 10 > 1).then_some((place, Id::BEFORE_MINTED));
                 let part = reading(store, &settings)
                     .members_part(large, None, after, way, 100)
                     .unwrap();
@@ -545,8 +552,8 @@ fn ask(folder: &Path) {
         (
             "R275 connected a million times, 100",
             Box::new(|store, at| {
-                let newest = store.last().unwrap().unwrap().id.0;
-                let after = Id(newest / PROBES as u64 * at as u64);
+                let newest = minted(store.last().unwrap().unwrap().id);
+                let after = Id::Minted(newest / PROBES as u64 * at as u64);
                 let way = if at % 2 == 0 { Toward::End } else { Toward::Start };
                 let after = (at % 10 > 1).then_some(after);
                 let named = [(None, large)];
@@ -751,7 +758,7 @@ fn burst(folder: &Path, seconds: usize) {
     let names = kept(folder);
     let (me, field, things) = (names["fixed"][1], names["fixed"][2], &names["things"]);
     let mark = Sqlite::open(&file(folder)).unwrap().marks().unwrap().remove(0).1;
-    let text = |id: Id| format!("{mark}/{}", id.0);
+    let text = |id: Id| format!("{mark}/{id}");
     let agent = || {
         let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
         command

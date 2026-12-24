@@ -9,8 +9,7 @@ pub use erasing::{plan_erasure, EraseRefusal, Erased, Erasure, Left, Request};
 use crate::datum::{Body, Content, Datum, Id, Link, Recording};
 
 /// A record that only DNA writes: which datums went, who asked, when and why.
-fn record(role: Id, gone: &[Id], recording: Recording) -> (Vec<Datum>, Recording) {
-    let id = Id(recording.id.0 - 1);
+fn record(id: Id, role: Id, gone: &[Id], recording: Recording) -> (Vec<Datum>, Recording) {
     let links = gone.iter().map(|to| Link { role, to: *to }).collect();
     let record = Datum {
         id,

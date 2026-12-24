@@ -373,6 +373,7 @@ export type Cause =
 	| 'result-not-known'
 	| 'store-gone'
 	| 'too-large'
+	| 'too-early-store'
 	| 'trouble'
 	| 'when'
 	| 'which-meaning'

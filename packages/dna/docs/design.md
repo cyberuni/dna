@@ -34,11 +34,17 @@ that show both agree.
 
 ## Identity
 
-An identity is the **store's own random ID and a number that only goes up**. The number is never reused, also after a drop.
+There are two kinds of identity (D117). One is a **word of the starting vocabulary**. The other is **minted: the store's own random ID and a number that
+only goes up**. The numbers begin at 1, and none is ever reused, also after a drop.
 
-- Inside a file, a datum is one 64-bit number, which keeps the indexes small.
+- In the code, `Id` is an enum of the two. Every word comes before every minted identity, because it was there first, so identities compare in recorded
+  order. Only the vocabulary can make a word, so no number that a request or a file gives becomes one that DNA does not know.
+- Inside a file, a datum is one signed 64-bit number, which keeps the indexes small. A minted identity is its number. A word is below 0: the word with
+  the number 1 is -1. So both kinds can grow without end, and there is no border between them to choose or to run into. `sqlite/stored.rs` is the only place that
+  turns one into the other. Below 0 the words lie the other way round, so a query that lists words has them sorted by identity afterwards.
 - Outside, both parts are written, so datums from two stores never collide.
-- The starting vocabulary has a reserved store ID, so it is the same everywhere.
+- A word is written as the word, such as `subject`, with no store ID, because it is the same in every store. The number of a word is seen only in the file. It
+  never changes, and a new word gets a number that none had.
 - A copy that DNA makes draws a store ID of its own when it is first opened (D70). The file lists each store ID with the first number it goes with, so an
   identity from before the copy reads the same in both.
 - Weakness: a file that somebody duplicates by hand, after it was first opened, mints the same identities twice when both are written to.
@@ -50,12 +56,17 @@ An identity is the **store's own random ID and a number that only goes up**. The
   datums this took about a third less space, and following connections was about 3 times faster, than a separate table.
 - **`attached`**: for each connection, what it points at, the role, the field, and the datum that points. This index answers "what is
   attached to this?"
-  The field is the one that the pointing datum names. So one field of a thing is found without reading its other facts.
+  The field is the one that the pointing datum names. So one field of a thing is found without reading its other facts. 0 stands there for no field, and the
+  lowest number there is for several. No datum has either.
 - **`recording`**: who, when, from where and why, for a run of datums. The change feed is this table in order (D49).
 - **`handle`** finds a datum by a text, **`place`** finds members by their order, **`newest`** finds the sets in which something
   was said by their newest member (D90), **`erasing`** holds
   what is not yet gone from every file, and **`mark`** holds the store's own ID.
 - A recording covers a run of numbers, because a capture is written in one go. It is read back as connected to each of them.
+
+The file has a **form**, a number that rises when the tables change. It is 4 since D117. A store of a later form is refused, and so is one of the forms 1 to 3,
+which only a DNA from before the first release wrote. A store of an earlier form that DNA can read is given the newest one when it is opened. No such form exists yet.
+So a unit test plays the later DNA, and nothing can show yet that a service keeps such a store in its list (D115).
 
 One process, the service, owns the file (D32). It gathers waiting captures into one flush, and confirms each only after it (D33).
 

@@ -651,6 +651,16 @@ Later on the same day, the agent asked the owner about three proposals of its ow
 signing? I suggest not now". The owner: "q5: later". "Q6: run the pull request tests on macOS too? I suggest yes, on macos-15 only". The owner: "q6: yes". So another oldest version, or an end of Intel, needs the owner's
 word again. Agent: the check of a pull request runs on `macos-15`, which has an Apple processor. Intel is tested only in a release.
 
+**D117. There are two kinds of identity: a word, and a number that a store mints.** Agent, on 2026-12-23. Until then an identity was one number: words had those below 1,000, and a store minted from 1,000 on. The owner:
+"That 1000 is a magic number. Is there a way to prevent thay by structure or convention?" The agent proposed structure, in the code and in the file, and the owner said: "no consumer yet. If we want to fix it, this is the right
+time". The rest is the agent's. In the code an identity is one of two kinds, and only the vocabulary makes words. In the file a word is below 0 and a minted number above it, so either kind can grow without end. Minted numbers begin at 1.
+Words keep their numbers. The form of the file rises from 3 to 4 and does not begin again at 1, because an old store would then be read wrongly. Forms 1 to 3 are refused, because only a DNA from before the first release wrote them, and
+converting them would be code that nobody needs. The general way to raise a store of an earlier form stays, because D115 and install#R864 rest on it, and a unit test plays the later DNA. A store of 135,000 datums became 1.1% larger, and
+one of 1.4 million 2.7% smaller, since the people and things recorded first have small numbers now. An identity takes twice the memory in the program. Most questions took as long as before, as far as a
+busy machine could tell, and going through every kept answer of a store some 10 to 20% longer. Alternatives: a named constant and a rule to keep below it, which is still a border that can be reached; a border so high that nobody
+reaches it, which makes every minted number long; a separate column for the kind, which makes each index larger; or words without numbers in the file, which takes more space in every connection. What would change it: a third
+kind of identity, such as one from another store.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

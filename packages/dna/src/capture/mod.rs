@@ -151,11 +151,11 @@ pub fn prepare<N: Network + ?Sized>(
     }
     let by = capture.by.ok_or(CaptureRefusal::NoAuthor)?;
     let count = capture.datums.len();
-    let recording = Id(next.0 + count as u64);
+    let recording = next.later(count);
     let resolve = |datum: Option<usize>, role: Ref, named: Ref, to: Ref| -> Result<Id, CaptureRefusal> {
         let missing = CaptureRefusal::Missing { datum, role, to };
         match named {
-            Ref::New(at) if at < count => Ok(Id(next.0 + at as u64)),
+            Ref::New(at) if at < count => Ok(next.later(at)),
             Ref::New(_) => Err(missing),
             Ref::Recording => Ok(recording),
             Ref::Held(id) => match network.find(id)? {
@@ -181,7 +181,7 @@ pub fn prepare<N: Network + ?Sized>(
             links.push(link);
         }
         datums.push(Datum {
-            id: Id(next.0 + at as u64),
+            id: next.later(at),
             body: Body::Held(datum.content.clone()),
             links,
         });

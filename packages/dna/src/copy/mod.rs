@@ -41,7 +41,7 @@ fn written<N: Network + ?Sized>(
     why: Option<Id>,
 ) -> Result<Written, Refusal> {
     let recording = Recording {
-        id: Id(datums[datums.len() - 1].id.0 + 1),
+        id: datums[datums.len() - 1].id.later(1),
         at: network.last()?.map_or(now, |last| now.max(last.at + 1)),
         by,
         from: None,
@@ -75,7 +75,7 @@ pub fn plan_copy<N: Network + ?Sized>(
         links: vec![link(v::COPIED, last.id)],
     };
     let typed = Datum {
-        id: Id(next.0 + 1),
+        id: next.later(1),
         body: Body::Held(None),
         links: vec![link(v::TYPED, next), link(v::TYPE, v::COPIED)],
     };
@@ -145,7 +145,7 @@ pub fn elsewhere<N: Network + ?Sized>(network: &N, datums: &[Id], own: Option<Id
         let is_itself = own.is_some_and(|own| {
             network
                 .recording(record)
-                .is_ok_and(|by| by.is_some_and(|by| by.id.0 + 1 == own.0))
+                .is_ok_and(|by| by.is_some_and(|by| by.id.later(1) == own))
         });
         let held_it = |(id, gone): &(Id, Option<Id>)| *id < record && gone.is_none_or(|gone| record < gone);
         if !is_itself && held.iter().any(held_it) {

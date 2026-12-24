@@ -71,7 +71,7 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
         Request::Edit(asked) => {
             let (edit, settings) = {
                 let names = Names::of(store)?;
-                let mut edit = Edit::of(names.id(&asked.fact)?, Id(0));
+                let mut edit = Edit::of(names.id(&asked.fact)?, Id::BEFORE_MINTED);
                 edit.by = asked.by.as_deref().map(|by| names.id(by).map(Ref::Held)).transpose()?;
                 edit.from = asked
                     .from
@@ -99,7 +99,7 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                     edit,
                     Settings {
                         instance,
-                        ..Settings::of(Id(0), now)
+                        ..Settings::of(Id::BEFORE_MINTED, now)
                     },
                 )
             };

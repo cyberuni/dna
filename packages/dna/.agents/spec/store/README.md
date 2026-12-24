@@ -345,6 +345,8 @@ Later work, with no criteria here. Each becomes a child spec of its own before i
     <!-- ail -->
   - **UC1.5** (assumed) The DNA that would open the store is older than the form a newer one wrote it in, and cannot read it: the request is refused (E4).
     <!-- ail -->
+  - **UC1.6** (assumed) A DNA from before the first release wrote the store, in a form older than that of the first release: the request is refused (E11).
+    <!-- ail sdd.decided-by: decisions#D117 -->
 
 ### **UC2** (induced) — Set up an instance (A5.1, A10.1)
 <!-- ail sdd.from: dna-spec; sdd.serves: A5.1, A10.1 -->
@@ -374,6 +376,7 @@ flowchart TD
   S -->|E2: the location cannot be shared safely, or cannot be written| loc[Refused, naming the location]
   S -->|E3: the store is damaged in a way DNA must notice| dmg[Reported as damaged, and nothing captured]
   S -->|E4: no service runs, and the DNA that would open it cannot read the form a newer one wrote| newer[Refused, and the store unchanged]
+  S -->|E11: no service runs, and a DNA from before the first release wrote the store in a form older than that of the first release| early[Refused, and the store unchanged]
   S -->|E5: DNA stops before it answers| stop[Told that the result is not known]
   I([Set up an instance])
   I -->|E6: a new name, an author, and at least one voice| made[The instance can be used]
@@ -410,6 +413,8 @@ flowchart TD
   <!-- ail sdd.from: UC1 -->
 - **R11** (directed) A store that holds 10 million datums takes further captures (E1).
   <!-- ail sdd.from: UC1, K21; sdd.decided-by: Council 2026-12-22 -->
+- **R26** (assumed) When no service runs, and a DNA from before the first release wrote the store, in a form older than that of the first release, the request is refused, naming that cause and no other, and the store is unchanged (E11).
+  <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D117 -->
 
 ### UC2
 

@@ -23,7 +23,7 @@ impl Schema {
         let set_up = match network.recording(instance)? {
             Some(recording) if recording.id <= cut => recording.id,
             Some(_) => {
-                let is_one = Schema::read(network, instance, Id(u64::MAX)).is_ok();
+                let is_one = Schema::read(network, instance, Id::AFTER_ALL).is_ok();
                 let refusal = if is_one {
                     Refusal::NotYetAnInstance
                 } else {

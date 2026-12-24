@@ -40,6 +40,11 @@ fn as_text(content: &Content) -> Option<String> {
     (!short.is_empty()).then_some(short)
 }
 
+/// Words of the vocabulary may be written with hyphens, which is easier in a shell.
+pub fn word(text: &str) -> Option<Id> {
+    v::named(text).or_else(|| v::named(&text.replace('-', " ")))
+}
+
 pub struct Names<'s> {
     store: &'s dyn Store,
     /// Never empty, by the first number that each goes with.
@@ -66,17 +71,17 @@ impl<'s> Names<'s> {
         &self.marks[after.saturating_sub(1)].1
     }
 
-    /// The number of an identity that this store, or one it was copied from, gave.
+    /// An identity that this store, or one it was copied from, gave. Never a word, whatever the number.
     fn given(&self, text: &str) -> Option<Id> {
         let (mark, number) = text.split_once('/')?;
-        let id = Id(number.parse().ok()?);
+        let id = number.parse().ok().filter(|number| *number > 0).map(Id::Minted)?;
         (self.mark_of(id) == mark).then_some(id)
     }
 
     pub fn text(&self, id: Id) -> String {
-        match v::ALL.iter().find(|(known, _)| *known == id) {
-            Some((_, name)) => (*name).into(),
-            None => format!("{}/{}", self.mark_of(id), id.0),
+        match id {
+            Id::Word(_) => v::named_as(id).into(),
+            Id::Minted(number) => format!("{}/{number}", self.mark_of(id)),
         }
     }
 
@@ -90,16 +95,14 @@ impl<'s> Names<'s> {
         }
         if text
             .split_once('/')
-            .is_some_and(|(_, number)| number.parse::<u64>().is_ok())
+            .is_some_and(|(_, number)| number.parse::<u64>().is_ok_and(|number| number > 0))
         {
             return Err(Failure::new(
                 "another-store",
                 format!("{text} belongs to another store"),
             ));
         }
-        // Words of the vocabulary may be written with hyphens, which is easier in a shell.
-        let word = v::named(text).or_else(|| v::named(&text.replace('-', " ")));
-        word.ok_or_else(|| Failure::new("not-an-identity", format!("{text:?} is not an identity")))
+        word(text).ok_or_else(|| Failure::new("not-an-identity", format!("{text:?} is not an identity")))
     }
 
     /// An instance by its identity or its name.

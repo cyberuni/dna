@@ -4,7 +4,7 @@ use crate::{
     ask::{Network, Refusal},
     capture::{prepare, Capture, CaptureRefusal, Written},
     check::Checked,
-    datum::{vocabulary as v, Body, Content, Datum, Id, Recording, FIRST_MINTED},
+    datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
     follow::{Change, BEGINNING},
     forget::{plan_drop, plan_erasure, DropRefusal, Dropped, EraseRefusal, Erased, Erasure, Request},
     store::Store,
@@ -40,7 +40,7 @@ impl Memory {
     fn next(&self) -> Id {
         self.recordings
             .last_key_value()
-            .map_or(Id(FIRST_MINTED), |(last, _)| Id(last.0 + 1))
+            .map_or(Id::FIRST_MINTED, |(last, _)| last.later(1))
     }
 
     fn write(&mut self, written: &Written) {
@@ -60,7 +60,7 @@ impl Memory {
 
 impl Store for Memory {
     fn marks(&self) -> Result<Vec<(Id, String)>, Refusal> {
-        Ok(vec![(Id(FIRST_MINTED), "memory".into())])
+        Ok(vec![(Id::FIRST_MINTED, "memory".into())])
     }
 
     fn capture_all(&mut self, captures: &[Capture], now: i64) -> Vec<Result<Written, CaptureRefusal>> {
@@ -79,7 +79,7 @@ impl Store for Memory {
         if after != BEGINNING && !self.recordings.contains_key(&after) {
             return Err(Refusal::NotHeld(after));
         }
-        let mut before = after.max(Id(FIRST_MINTED - 1));
+        let mut first = after.later(1);
         let mut changes = vec![];
         for recording in self
             .recordings
@@ -89,11 +89,11 @@ impl Store for Memory {
         {
             let datums = self
                 .datums
-                .range(Id(before.0 + 1)..recording.id)
+                .range(first..recording.id)
                 .map(|(_, datum)| datum.clone())
                 .collect();
             changes.push(Change::new(recording.clone(), datums));
-            before = recording.id;
+            first = recording.id.later(1);
         }
         Ok(changes)
     }
@@ -132,7 +132,7 @@ impl Store for Memory {
 
     fn check(&self) -> Result<Checked, Refusal> {
         let mut checked = Checked {
-            datums: self.datums.range(Id(FIRST_MINTED)..).count() as u64 - self.recordings.len() as u64,
+            datums: self.datums.range(Id::FIRST_MINTED..).count() as u64 - self.recordings.len() as u64,
             ..Checked::default()
         };
         for datum in self.datums.values() {

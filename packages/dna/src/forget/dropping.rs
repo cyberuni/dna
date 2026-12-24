@@ -81,13 +81,13 @@ pub fn plan_drop<N: Network + ?Sized>(
     }
     let at = network.last()?.map_or(now, |last| now.max(last.at + 1));
     let recording = Recording {
-        id: Id(next.0 + 1),
+        id: next.later(1),
         at,
         by,
         from: None,
         why: None,
     };
-    let (datums, recording) = record(v::DROPPED, &plan.dropped, recording);
+    let (datums, recording) = record(next, v::DROPPED, &plan.dropped, recording);
     plan.record = Some(next);
     Ok((plan, Some(Written { datums, recording })))
 }

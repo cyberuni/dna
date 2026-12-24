@@ -1,11 +1,15 @@
 //! Checks the file of a store: that SQLite can read all of it, that everything connected is held, and that what is
 //! kept beside the datums to find them agrees with the datums.
 
-use super::{packed, place_key, Sqlite, FRACTION, NO_FIELD, SEVERAL_FIELDS, TEXT, WHOLE};
+use super::{
+    number, number_if_any, packed, place_key,
+    stored::{restored, stored},
+    Sqlite, FRACTION, NO_FIELD, SEVERAL_FIELDS, TEXT, WHOLE,
+};
 use crate::{
     ask::{Place, Refusal},
     check::{Checked, MOST_PROBLEMS},
-    datum::{vocabulary as v, Id, Link, FIRST_MINTED},
+    datum::{vocabulary as v, Id, Link},
 };
 use rusqlite::types::ValueRef;
 use std::collections::HashMap;
@@ -21,25 +25,54 @@ const TABLES_IN_WORDS: [(&str, &str); 8] = [
     ("copying", "the table of the copies that are being made"),
 ];
 
-/// A set of numbers, one bit for each. A store of 30 million datums needs 4 MB.
+/// A set of identities, one bit for each. A store of 30 million datums needs 4 MB.
 #[derive(Default)]
-struct Marked(Vec<u64>);
+struct Marked {
+    words: Vec<u64>,
+    minted: Vec<u64>,
+}
 
 impl Marked {
-    fn up_to(last: u64) -> Self {
-        Marked(vec![0; (last / 64 + 1) as usize])
+    /// Room for every word, and for what a store minted up to `last`.
+    fn up_to(last: Id) -> Self {
+        let mut marked = Marked::default();
+        for id in v::ALL.iter().map(|(word, _)| *word).chain([last]) {
+            let (bits, at) = marked.place(id);
+            let long = bits.len().max(at / 64 + 1);
+            bits.resize(long, 0);
+        }
+        marked
     }
 
-    fn mark(&mut self, id: u64) {
-        if let Some(bits) = self.0.get_mut((id / 64) as usize) {
-            *bits |= 1 << (id % 64);
+    fn place(&mut self, id: Id) -> (&mut Vec<u64>, usize) {
+        match id {
+            Id::Word(word) => (&mut self.words, word.number().into()),
+            Id::Minted(number) => (&mut self.minted, number as usize),
         }
     }
 
-    fn has(&self, id: u64) -> bool {
-        self.0
-            .get((id / 64) as usize)
-            .is_some_and(|bits| bits & (1 << (id % 64)) != 0)
+    fn mark(&mut self, id: Id) {
+        let (bits, at) = self.place(id);
+        if let Some(bits) = bits.get_mut(at / 64) {
+            *bits |= 1 << (at % 64);
+        }
+    }
+
+    fn has(&self, id: Id) -> bool {
+        let (bits, at) = match id {
+            Id::Word(word) => (&self.words, word.number().into()),
+            Id::Minted(number) => (&self.minted, number as usize),
+        };
+        bits.get(at / 64).is_some_and(|bits| bits & (1 << (at % 64)) != 0)
+    }
+
+    /// How many are in both.
+    fn shared(&self, other: &Marked) -> u64 {
+        let pairs = |one: &[u64], other: &[u64]| -> u64 {
+            let both = one.iter().zip(other).map(|(one, other)| (one & other).count_ones());
+            both.map(u64::from).sum()
+        };
+        pairs(&self.words, &other.words) + pairs(&self.minted, &other.minted)
     }
 }
 
@@ -51,9 +84,9 @@ struct Rows {
 }
 
 impl Rows {
-    fn add(&mut self, row: &[u64]) {
+    fn add(&mut self, row: &[i64]) {
         let mixed = row.iter().fold(0x9e37_79b9_7f4a_7c15, |mixed: u64, part| {
-            let mut next = (mixed ^ part).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            let mut next = (mixed ^ *part as u64).wrapping_mul(0xbf58_476d_1ce4_e5b9);
             next ^= next >> 29;
             next = next.wrapping_mul(0x94d0_49bb_1331_11eb);
             next ^ (next >> 32)
@@ -63,9 +96,9 @@ impl Rows {
     }
 }
 
-fn place_row((set, unplaced, position, datum): (i64, bool, f64, i64)) -> [u64; 4] {
+fn place_row((set, unplaced, position, datum): (i64, bool, f64, i64)) -> [i64; 4] {
     // 0 and -0 are one place to SQLite.
-    [set as u64, unplaced.into(), (position + 0.0).to_bits(), datum as u64]
+    [set, unplaced.into(), (position + 0.0).to_bits() as i64, datum]
 }
 
 /// What the file should hold beside the datums, by the datums themselves.
@@ -74,40 +107,41 @@ struct Expected {
     attached: Rows,
     placed: Rows,
     /// The newest membership of each set, and whether some member says something.
-    newest: HashMap<u64, (u64, bool)>,
+    newest: HashMap<Id, (Id, bool)>,
     saying: Marked,
 }
 
 impl Expected {
-    fn attach(&mut self, id: u64, links: &[Link]) {
+    fn attach(&mut self, id: Id, links: &[Link]) {
         let mut fields = links.iter().filter(|link| link.role == v::FIELD);
         let field = match (fields.next(), fields.next()) {
             (None, _) => NO_FIELD,
-            (Some(field), None) => field.to.0 as i64,
+            (Some(field), None) => stored(field.to),
             _ => SEVERAL_FIELDS,
         };
         for (at, link) in links.iter().enumerate() {
             if link.role != v::RECORDED && !links[..at].contains(link) {
-                self.attached.add(&[link.to.0, link.role.0, field as u64, id]);
+                self.attached
+                    .add(&[stored(link.to), stored(link.role), field, stored(id)]);
             }
         }
     }
 
-    fn place(&mut self, id: u64, position: Option<f64>, links: &[Link]) {
+    fn place(&mut self, id: Id, position: Option<f64>, links: &[Link]) {
         let mut members = links.iter().filter(|link| link.role == v::MEMBER).peekable();
         let is_member = members.peek().is_some();
-        let says = members.any(|link| self.saying.has(link.to.0));
+        let says = members.any(|link| self.saying.has(link.to));
         for (at, link) in links.iter().enumerate() {
             if link.role != v::SET || links[..at].contains(link) {
                 continue;
             }
             let place = Place {
                 position,
-                membership: Id(id),
+                membership: id,
             };
             self.placed.add(&place_row(place_key(link.to, &place)));
             if is_member {
-                let (newest, is_said) = self.newest.entry(link.to.0).or_default();
+                let (newest, is_said) = self.newest.entry(link.to).or_insert((id, false));
                 *newest = id.max(*newest);
                 *is_said |= says;
             }
@@ -166,18 +200,20 @@ impl Sqlite {
     }
 
     fn check_datums(&self, checked: &mut Checked) -> Result<(), Refusal> {
-        let last = self.next()?.0;
+        let last = self.next()?;
         let (mut held, mut texts, mut handles) = (Marked::up_to(last), Marked::up_to(last), Marked::up_to(last));
         let mut expected = Expected {
             saying: Marked::up_to(last),
             ..Expected::default()
         };
 
+        let mut newest = Id::BEFORE_MINTED;
         let mut find = self.file.prepare("select id, kind from datum")?;
         let mut rows = find.query([])?;
         while let Some(row) = rows.next()? {
-            let id = row.get::<_, i64>(0)? as u64;
+            let id = number(row, 0)?;
             held.mark(id);
+            newest = newest.max(id);
             if row.get::<_, i64>(1)? == TEXT {
                 texts.mark(id);
             }
@@ -188,89 +224,77 @@ impl Sqlite {
             .file
             .prepare("select id, first, by, source, why from recording order by id")?;
         let mut rows = find.query([])?;
-        let mut next = FIRST_MINTED;
+        let mut next = Id::FIRST_MINTED;
         while let Some(row) = rows.next()? {
-            let (id, first) = (row.get::<_, i64>(0)? as u64, row.get::<_, i64>(1)? as u64);
+            let (id, first) = (number(row, 0)?, number(row, 1)?);
             if first > next {
-                checked.note("nothing recorded the datums from {} on", &[Id(next)]);
+                checked.note("nothing recorded the datums from {} on", &[next]);
             }
-            for lost in (first.max(next)..id).filter(|id| !held.has(*id)) {
-                checked.note("{} was recorded by {} and is not in the store", &[Id(lost), Id(id)]);
+            for lost in first.max(next).until(id).filter(|id| !held.has(*id)) {
+                checked.note("{} was recorded by {} and is not in the store", &[lost, id]);
                 if checked.more {
                     return Ok(());
                 }
             }
-            next = id + 1;
+            next = id.later(1);
         }
-        let newest: Option<i64> = self.file.query_row("select max(id) from datum", [], |row| row.get(0))?;
-        if newest.is_some_and(|newest| newest as u64 >= next) {
-            checked.note("nothing recorded the datums from {} on", &[Id(next)]);
+        if newest >= next {
+            checked.note("nothing recorded the datums from {} on", &[next]);
         }
         drop(rows);
         let mut rows = find.query([])?;
         let mut recordings = vec![];
         while let Some(row) = rows.next()? {
-            let id = row.get::<_, i64>(0)? as u64;
+            let id = number(row, 0)?;
             held.mark(id);
             let mut links = vec![];
             for (at, role) in [(2, v::BY), (3, v::FROM), (4, v::WHY)] {
-                let to: Option<i64> = row.get(at)?;
-                links.extend(to.map(|to| Link {
-                    role,
-                    to: Id(to as u64),
-                }));
+                links.extend(number_if_any(row, at)?.map(|to| Link { role, to }));
             }
             expected.attach(id, &links);
             // What a recording connects can be a later datum of the same capture, so it is looked at in the end.
-            recordings.extend(
-                links
-                    .iter()
-                    .filter(|link| !held.has(link.to.0))
-                    .map(|link| (id, link.to)),
-            );
+            recordings.extend(links.iter().filter(|link| !held.has(link.to)).map(|link| (id, link.to)));
         }
-        for (id, to) in recordings.into_iter().filter(|(_, to)| !held.has(to.0)) {
-            checked.note("the recording {} connects {}, which is not in the store", &[Id(id), to]);
+        for (id, to) in recordings.into_iter().filter(|(_, to)| !held.has(*to)) {
+            checked.note("the recording {} connects {}, which is not in the store", &[id, to]);
         }
 
         let mut attached = Rows::default();
         let mut find = self.file.prepare("select target, role, field, datum from attached")?;
         let mut rows = find.query([])?;
         while let Some(row) = rows.next()? {
-            let part = |at| row.get::<_, i64>(at).map(|part| part as u64);
-            let row = [part(0)?, part(1)?, part(2)?, part(3)?];
-            attached.add(&row);
-            if row[1] == v::SUBJECT.0 && (row[2] == v::TEXT.0 || row[2] == SEVERAL_FIELDS as u64) {
-                expected.saying.mark(row[0]);
+            let [target, role, field, datum] = [row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?];
+            attached.add(&[target, role, field, datum]);
+            if role == stored(v::SUBJECT) && [stored(v::TEXT), SEVERAL_FIELDS].contains(&field) {
+                // A number that is no identity makes the tables disagree, which is found below.
+                restored(target).into_iter().for_each(|id| expected.saying.mark(id));
             }
         }
 
         let mut find = self.file.prepare("select id, kind, content, links from datum")?;
         let mut rows = find.query([])?;
         while let Some(row) = rows.next()? {
-            let id = row.get::<_, i64>(0)? as u64;
-            if id >= FIRST_MINTED {
-                checked.datums += 1;
-            }
+            let id = number(row, 0)?;
+            checked.datums += u64::from(!id.is_vocabulary());
             let ValueRef::Blob(links) = row.get_ref(3)? else {
-                checked.note("the connections of {} cannot be read", &[Id(id)]);
+                checked.note("the connections of {} cannot be read", &[id]);
                 continue;
             };
             if links.is_empty() {
                 continue;
             }
             let Some(links) = packed::unpack(links) else {
-                checked.note("the connections of {} cannot be read", &[Id(id)]);
+                checked.note("the connections of {} cannot be read", &[id]);
                 continue;
             };
             for link in &links {
                 for to in [link.role, link.to] {
-                    if !held.has(to.0) {
-                        checked.note("{} connects {}, which is not in the store", &[Id(id), to]);
+                    if !held.has(to) {
+                        checked.note("{} connects {}, which is not in the store", &[id, to]);
                     }
                 }
                 if link.role == v::ALIAS {
-                    handles.mark(link.to.0);
+                    handles.mark(link.to);
                 }
             }
             expected.attach(id, &links);
@@ -283,13 +307,7 @@ impl Sqlite {
                 expected.place(id, position, &links);
             }
         }
-        self.check_found_by(
-            checked,
-            &expected,
-            &attached,
-            |id| handles.has(id) && texts.has(id),
-            last,
-        )
+        self.check_found_by(checked, &expected, &attached, handles.shared(&texts))
     }
 
     /// The tables that only serve to find datums. Asking goes wrong when one of them does not agree with the datums.
@@ -298,8 +316,7 @@ impl Sqlite {
         checked: &mut Checked,
         expected: &Expected,
         attached: &Rows,
-        is_handle: impl Fn(u64) -> bool,
-        last: u64,
+        handles_held: u64,
     ) -> Result<(), Refusal> {
         if *attached != expected.attached {
             checked.note(
@@ -325,9 +342,9 @@ impl Sqlite {
         let mut find = self.file.prepare("select target, membership from newest")?;
         let mut rows = find.query([])?;
         while let Some(row) = rows.next()? {
-            let (set, membership) = (row.get::<_, i64>(0)? as u64, row.get::<_, i64>(1)? as u64);
+            let (set, membership) = (restored(row.get(0)?), restored(row.get(1)?));
             newest += 1;
-            agrees &= expected.newest.get(&set) == Some(&(membership, true));
+            agrees &= set.and_then(|set| expected.newest.get(&set)).copied() == membership.map(|one| (one, true));
         }
         if !agrees || newest != expected.newest.values().filter(|(_, is_said)| *is_said).count() {
             checked.note("the table of the newest members does not agree with the datums", &[]);
@@ -339,7 +356,7 @@ impl Sqlite {
         let (count, wrong): (u64, u64) = self.file.query_row(handles, [TEXT], |row| {
             Ok((row.get::<_, i64>(0)? as u64, row.get::<_, i64>(1)? as u64))
         })?;
-        if wrong > 0 || count != (0..=last).filter(|id| is_handle(*id)).count() as u64 {
+        if wrong > 0 || count != handles_held {
             checked.note("the table of the handles does not agree with the datums", &[]);
         }
         Ok(())

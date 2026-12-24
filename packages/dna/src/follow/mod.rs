@@ -5,7 +5,7 @@
 use crate::datum::{vocabulary as v, Datum, Id, Recording};
 
 /// The point before the first change.
-pub const BEGINNING: Id = Id(0);
+pub const BEGINNING: Id = Id::BEFORE_MINTED;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {

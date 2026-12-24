@@ -142,13 +142,13 @@ pub fn plan_erasure<N: Network + ?Sized>(
     }
     let at = last.map_or(now, |last| now.max(last.at + 1));
     let recording = Recording {
-        id: Id(next.0 + 1),
+        id: next.later(1),
         at,
         by: request.by,
         from: None,
         why: request.why,
     };
-    let (datums, recording) = record(v::ERASED, &planned.erased, recording);
+    let (datums, recording) = record(next, v::ERASED, &planned.erased, recording);
     planned.record = Some(next);
     Ok((planned, Some(Written { datums, recording })))
 }

@@ -14,7 +14,7 @@ Most agents take a configuration like this one:
   "mcpServers": {
     "dna": {
       "command": "dna",
-      "args": ["mcp", "--by", "7f3k9m2q/1003", "--instance", "notebook"]
+      "args": ["mcp", "--by", "7f3k9m2q/5", "--instance", "notebook"]
     }
   }
 }
@@ -34,7 +34,7 @@ The second command lists the identities of the voices, in that order.
 When you have an instance already, as after [the tutorial](/dna/start/), add the agent to it. `dna instances` gives the identity of the instance:
 
 ```sh
-NOTEBOOK=bcymfsap/1000
+NOTEBOOK=bcymfsap/1
 dna capture <<END
 { "by": "$ADA", "datums": [
   { "key": "helper" },

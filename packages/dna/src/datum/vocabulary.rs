@@ -1,13 +1,21 @@
 //! The starting vocabulary: ordinary datums with the same identity in every store.
 //! A number here is part of every store ever written. Add to the list, and never change or reuse one.
 
-use super::Id;
+use super::{Id, Word};
 
 macro_rules! vocabulary {
     ($($name:ident = $number:literal, $text:literal;)*) => {
-        $(pub const $name: Id = Id($number);)*
+        $(pub const $name: Id = Id::Word(Word($number));)*
         /// Every datum of the starting vocabulary, with its name.
-        pub const ALL: &[(Id, &str)] = &[$((Id($number), $text)),*];
+        pub const ALL: &[(Id, &str)] = &[$(($name, $text)),*];
+
+        /// The word with this number, for the adapter that reads identities from a file.
+        pub fn numbered(number: u64) -> Option<Id> {
+            match number {
+                $($number => Some($name),)*
+                _ => None,
+            }
+        }
     };
 }
 
@@ -100,7 +108,13 @@ mod tests {
         let ids: HashSet<_> = ALL.iter().map(|(id, _)| id).collect();
         let names: HashSet<_> = ALL.iter().map(|(_, name)| name).collect();
         assert_eq!((ids.len(), names.len()), (ALL.len(), ALL.len()));
-        assert!(ALL.iter().all(|(id, _)| id.is_vocabulary()));
+        for (id, name) in ALL {
+            let Id::Word(word) = id else {
+                panic!("{name} is no word")
+            };
+            assert_eq!(numbered(word.number().into()), Some(*id), "{name}");
+        }
+        assert_eq!((numbered(0), numbered(5), numbered(u64::MAX)), (None, None, None));
         assert_eq!(named("claimed in"), Some(CLAIMED_IN));
     }
 }

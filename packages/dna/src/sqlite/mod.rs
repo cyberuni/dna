@@ -3,20 +3,23 @@
 mod checking;
 mod copying;
 mod packed;
+mod stored;
 
 pub use copying::{Begun, Settled};
 
+use self::stored::{restored, stored};
 use crate::{
     ask::{Network, Place, Refusal, Toward},
     capture::{as_datum, prepare, Capture, CaptureRefusal, Written},
     check::Checked,
-    datum::{vocabulary as v, Body, Content, Datum, Id, Recording, FIRST_MINTED},
+    datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
     follow::{Change, BEGINNING},
     forget::{plan_drop, plan_erasure, DropRefusal, Dropped, EraseRefusal, Erased, Erasure, Request},
     store::Store,
 };
 use rusqlite::{
-    config::DbConfig, ffi::ErrorCode, params, params_from_iter, Connection, OpenFlags, OptionalExtension, Row,
+    config::DbConfig, ffi::ErrorCode, params, params_from_iter, types::ValueRef, Connection, OpenFlags,
+    OptionalExtension, Row,
 };
 use std::{
     fs::File,
@@ -26,13 +29,9 @@ use std::{
 };
 
 /// The form of the file. A store written in a later form is refused and left alone (R10).
-pub const FORM: i64 = 3;
-
-/// From the first form, whose stores have one mark and know no copies.
-const FROM_FIRST: &str = "
-alter table mark add column first integer not null default 1000;
-create table copying (token text primary key, place text not null, device integer, record integer, finished integer not null default 0) without rowid;
-";
+pub const FORM: i64 = 4;
+/// The form of the first release. Forms 1 to 3 were written only before it, and are refused too (D117).
+const EARLIEST_FORM: i64 = 4;
 
 const TABLES: &str = "
 create table datum (id integer primary key, kind integer not null, content, links blob not null);
@@ -43,18 +42,21 @@ create index newest_first on newest (membership, target);
 create table recording (id integer primary key, first integer not null, at integer not null unique, by integer not null, source integer, why integer);
 create table handle (text text, datum integer, primary key (text, datum)) without rowid;
 create table erasing (datum integer primary key);
-create table mark (mark text not null, first integer not null default 1000);
+create table mark (mark text not null, first integer not null);
 create table copying (token text primary key, place text not null, device integer, record integer, finished integer not null default 0) without rowid;
 ";
 
-/// Holds only the few datums that connect something in the role `derived from`, number 100 of the vocabulary. SQLite
-/// keeps it up by itself, also for an older DNA that does not know it, so it needs no later form.
-const DERIVATIONS: &str = "create index if not exists derivation on attached (datum) where role = 100";
+/// Holds only the few datums that connect something in the role `derived from`. SQLite keeps it up by itself, also for an
+/// older DNA that does not know it, so it needs no later form.
+fn derivations_index() -> String {
+    let role = stored(v::DERIVED_FROM);
+    format!("create index if not exists derivation on attached (datum) where role = {role}")
+}
 
 /// `attached.field` is the field that the pointing datum names, so one field of a thing with many facts is found at
-/// once. A datum that names several is looked at itself.
+/// once. A datum that names several is looked at itself. Neither number is that of a datum.
 const NO_FIELD: i64 = 0;
-const SEVERAL_FIELDS: i64 = -1;
+const SEVERAL_FIELDS: i64 = i64::MIN;
 
 const MARKS: &[u8; 32] = b"0123456789abcdefghjkmnpqrstvwxyz";
 
@@ -70,6 +72,8 @@ const DROPPED: i64 = 6;
 pub enum OpenRefusal {
     /// A newer DNA wrote this store.
     Newer,
+    /// A DNA from before the first release wrote this store.
+    BeforeRelease,
     /// Some other file is there.
     NotAStore,
     /// This is a copy that was never opened, and these files of an earlier store are beside it.
@@ -120,6 +124,9 @@ pub fn form_of(path: &Path) -> Result<Option<i64>, OpenRefusal> {
 
 impl From<rusqlite::Error> for Refusal {
     fn from(error: rusqlite::Error) -> Self {
+        if let rusqlite::Error::IntegralValueOutOfRange(_, number) = error {
+            return Refusal::Damaged(format!("it names a datum by {number}, which is no identity"));
+        }
         match error.sqlite_error_code() {
             Some(ErrorCode::DiskFull) => Refusal::Full,
             Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase) => Refusal::Damaged(error.to_string()),
@@ -148,6 +155,11 @@ impl From<Refusal> for OpenRefusal {
 
 impl Sqlite {
     pub fn open(path: &Path) -> Result<Self, OpenRefusal> {
+        Self::open_as(path, FORM)
+    }
+
+    /// Opens a store as a DNA does whose form is `newest`. A store of an earlier form is given that one.
+    fn open_as(path: &Path, newest: i64) -> Result<Self, OpenRefusal> {
         let is_new = std::fs::metadata(path).map_or(true, |file| file.len() == 0);
         // A copy that was not opened yet. It draws its own mark, however often the file was duplicated before (R716).
         let mut is_new_copy = false;
@@ -184,8 +196,11 @@ impl Sqlite {
             if marked == 0 && (tables > 0 || form != 0) {
                 return Err(OpenRefusal::NotAStore);
             }
-            if form > FORM {
+            if form > newest {
                 return Err(OpenRefusal::Newer);
+            }
+            if (1..EARLIEST_FORM).contains(&form) {
+                return Err(OpenRefusal::BeforeRelease);
             }
             // A process that stopped while it folded the log into the file leaves the file short, and loses nothing.
             // SQLite reads both, so it can tell that from a file that was cut.
@@ -217,31 +232,26 @@ impl Sqlite {
         let form: i64 = file.pragma_query_value(None, "user_version", |row| row.get(0))?;
         if form == 0 {
             file.execute_batch(TABLES)?;
-            file.execute("insert into mark (mark) values (?)", [new_mark(&file)?])?;
+            let first = params![new_mark(&file)?, stored(Id::FIRST_MINTED)];
+            file.execute("insert into mark (mark, first) values (?, ?)", first)?;
         }
-        if form == 1 {
-            file.execute_batch(FROM_FIRST)?;
-        }
-        if form < FORM {
+        if form < newest {
             // A store of an earlier form lacks the words that came later. A word is never changed.
             for (id, name) in v::ALL {
                 file.execute(
                     "insert or ignore into datum values (?, ?, ?, x'')",
-                    params![id.0 as i64, TEXT, name],
+                    params![stored(*id), TEXT, name],
                 )?;
             }
         }
-        file.execute_batch(DERIVATIONS)?;
+        file.execute_batch(&derivations_index())?;
         let store = Sqlite {
             file,
             path: path.to_owned(),
-            is_raised: form > 0 && form < FORM,
+            is_raised: form > 0 && form < newest,
         };
-        if form < FORM {
-            if form > 0 {
-                store.forget_other_sets()?;
-            }
-            store.file.pragma_update(None, "user_version", FORM)?;
+        if form < newest {
+            store.file.pragma_update(None, "user_version", newest)?;
         }
         store.file.execute_batch("commit")?;
         // Nothing can be done with a store whose marks cannot be read, so it is refused here.
@@ -259,7 +269,7 @@ impl Sqlite {
     }
 
     fn next(&self) -> Result<Id, Refusal> {
-        Ok(self.last()?.map_or(Id(FIRST_MINTED), |last| Id(last.id.0 + 1)))
+        Ok(self.last()?.map_or(Id::FIRST_MINTED, |last| last.id.later(1)))
     }
 
     /// Runs one change to the file, all or none.
@@ -276,7 +286,7 @@ impl Sqlite {
     fn write(&self, written: &Written) -> Result<(), Refusal> {
         let Recording { id, at, by, from, why } = &written.recording;
         let first = written.datums.first().map_or(*id, |datum| datum.id);
-        let number = |id: &Option<Id>| id.map(|id| id.0 as i64);
+        let number = |id: &Option<Id>| id.map(stored);
         let mut keep = self.file.prepare_cached("insert into datum values (?, ?, ?, ?)")?;
         let mut attach = self
             .file
@@ -285,11 +295,11 @@ impl Sqlite {
             let mut fields = datum.all(v::FIELD);
             let field = match (fields.next(), fields.next()) {
                 (None, _) => NO_FIELD,
-                (Some(field), None) => field.0 as i64,
+                (Some(field), None) => stored(field),
                 _ => SEVERAL_FIELDS,
             };
             for link in datum.links.iter().filter(|link| link.role != v::RECORDED) {
-                attach.execute(params![link.to.0 as i64, link.role.0 as i64, field, datum.id.0 as i64])?;
+                attach.execute(params![stored(link.to), stored(link.role), field, stored(datum.id)])?;
             }
             // The recording is kept in its own table, and read back as the datum it is.
             if datum.id == *id {
@@ -307,13 +317,13 @@ impl Sqlite {
                     let new = "insert or replace into newest (membership, target) values (?, ?)";
                     let mut newest = self.file.prepare_cached(if says { new } else { known })?;
                     for set in datum.all(v::SET) {
-                        newest.execute([datum.id.0 as i64, set.0 as i64])?;
+                        newest.execute([stored(datum.id), stored(set)])?;
                     }
                 }
             }
             let is_said = datum.all(v::FIELD).any(|field| field == v::TEXT) || field == SEVERAL_FIELDS;
             let links = packed::pack(&datum.links);
-            let id = datum.id.0 as i64;
+            let id = stored(datum.id);
             match datum.content() {
                 None => keep.execute(params![id, HELD_EMPTY, None::<i64>, links])?,
                 Some(Content::Text(text)) => keep.execute(params![id, TEXT, text, links])?,
@@ -330,17 +340,17 @@ impl Sqlite {
         self.file
             .prepare_cached("insert into recording values (?, ?, ?, ?, ?, ?)")?
             .execute(params![
-                id.0 as i64,
-                first.0 as i64,
+                stored(*id),
+                stored(first),
                 at,
-                by.0 as i64,
+                stored(*by),
                 number(from),
                 number(why)
             ])?;
         for handle in written.datums.iter().flat_map(|datum| datum.all(v::ALIAS)) {
             if let Some(Content::Text(text)) = self.find(handle)?.and_then(|datum| datum.content().cloned()) {
                 let mut keep = self.file.prepare_cached("insert or ignore into handle values (?, ?)")?;
-                keep.execute(params![text, handle.0 as i64])?;
+                keep.execute(params![text, stored(handle)])?;
             }
         }
         Ok(())
@@ -350,7 +360,7 @@ impl Sqlite {
     fn says_something(&self, id: Id) -> Result<bool, Refusal> {
         let facts = "select 1 from attached where target = ? and role = ? and field in (?, ?)";
         let mut find = self.file.prepare_cached(facts)?;
-        Ok(find.exists([id.0 as i64, v::SUBJECT.0 as i64, v::TEXT.0 as i64, SEVERAL_FIELDS])?)
+        Ok(find.exists([stored(id), stored(v::SUBJECT), stored(v::TEXT), SEVERAL_FIELDS])?)
     }
 
     /// Notes the sets that something is in, now that it says something. `newest` holds no other sets, so a list of
@@ -358,7 +368,7 @@ impl Sqlite {
     fn may_be_threads(&self, member: Id) -> Result<(), Refusal> {
         let connecting = "select datum from attached where target = ? and role = ? order by datum desc";
         let mut memberships = self.file.prepare_cached(connecting)?;
-        let memberships = memberships.query_map([member.0 as i64, v::MEMBER.0 as i64], |row| number(row, 0))?;
+        let memberships = memberships.query_map([stored(member), stored(v::MEMBER)], |row| number(row, 0))?;
         // Collected, because what follows writes to the store.
         for membership in memberships.collect::<Result<Vec<_>, _>>()? {
             let Some(membership) = self.find(membership)? else {
@@ -373,41 +383,27 @@ impl Sqlite {
 
     fn may_be_thread(&self, set: Id) -> Result<(), Refusal> {
         let mut known = self.file.prepare_cached("select 1 from newest where target = ?")?;
-        if known.exists([set.0 as i64])? {
+        if known.exists([stored(set)])? {
             return Ok(());
         }
         let connecting = "select datum from attached where target = ? and role = ? order by datum desc";
         let mut find = self.file.prepare_cached(connecting)?;
         // Read one by one: a set can have millions of members, and mostly the first will do.
-        for id in find.query_map([set.0 as i64, v::SET.0 as i64], |row| number(row, 0))? {
+        for id in find.query_map([stored(set), stored(v::SET)], |row| number(row, 0))? {
             let id = id?;
             if self.find(id)?.is_some_and(|one| one.one(v::MEMBER).is_some()) {
                 let mut keep = self.file.prepare_cached("insert into newest values (?, ?)")?;
-                keep.execute([set.0 as i64, id.0 as i64])?;
+                keep.execute([stored(set), stored(id)])?;
                 break;
             }
         }
         Ok(())
     }
 
-    /// Before the third form, `newest` held every set.
-    fn forget_other_sets(&self) -> Result<(), Refusal> {
-        self.file.execute("delete from newest", [])?;
-        let saying = "select distinct target from attached where role = ? and field in (?, ?)";
-        let mut find = self.file.prepare(saying)?;
-        let found = find.query_map([v::SUBJECT.0 as i64, v::TEXT.0 as i64, SEVERAL_FIELDS], |row| {
-            number(row, 0)
-        })?;
-        for id in found {
-            self.may_be_threads(id?)?;
-        }
-        Ok(())
-    }
-
     /// Removes content. `secure_delete` writes zeros over it, and `finish_erasing` clears the log.
     fn empty(&self, ids: &[Id], left: i64) -> Result<(), Refusal> {
-        for id in ids {
-            let id = id.0 as i64;
+        for one in ids {
+            let id = stored(*one);
             let text: Option<String> = self
                 .file
                 .query_row(
@@ -420,7 +416,7 @@ impl Sqlite {
                 self.file
                     .execute("delete from handle where text = ? and datum = ?", params![text, id])?;
             }
-            if let Some(was) = self.find(Id(id as u64))? {
+            if let Some(was) = self.find(*one)? {
                 self.unplace(&was)?;
             }
             self.file.execute(
@@ -428,7 +424,7 @@ impl Sqlite {
                 params![left, id],
             )?;
             self.file.execute("insert or ignore into erasing values (?)", [id])?;
-            if let Some(datum) = self.find(Id(id as u64))? {
+            if let Some(datum) = self.find(*one)? {
                 self.place(&datum)?;
             }
         }
@@ -438,8 +434,7 @@ impl Sqlite {
     fn recordings(&self, sql: &str, values: impl rusqlite::Params) -> Result<Vec<(Recording, Id)>, Refusal> {
         let mut find = self.file.prepare_cached(sql)?;
         let found = find.query_map(values, |row| {
-            let id = |at| row.get::<_, Option<i64>>(at).map(|id| id.map(|id| Id(id as u64)));
-            let (from, why) = (id(4)?, id(5)?);
+            let (from, why) = (number_if_any(row, 4)?, number_if_any(row, 5)?);
             let recording = Recording {
                 id: number(row, 0)?,
                 at: row.get(2)?,
@@ -461,8 +456,8 @@ impl Sqlite {
         let mut changes = Vec::with_capacity(found.len());
         for (recording, first) in found {
             let mut datums = vec![];
-            for id in first.0..recording.id.0 {
-                datums.extend(self.find(Id(id))?);
+            for id in first.until(recording.id) {
+                datums.extend(self.find(id)?);
             }
             changes.push(Change::new(recording, datums));
         }
@@ -531,10 +526,10 @@ impl Sqlite {
 fn place_key(set: Id, place: &Place) -> (i64, bool, f64, i64) {
     let position = place.position;
     (
-        set.0 as i64,
+        stored(set),
         position.is_none(),
         position.unwrap_or(0.0),
-        place.membership.0 as i64,
+        stored(place.membership),
     )
 }
 
@@ -549,13 +544,13 @@ impl Entries {
     /// The columns are named one after another as the index has them, so only the entries wanted are read.
     fn select(&self, what: &str) -> (String, Vec<i64>) {
         let mut sql = format!("select {what} from attached where target = ?");
-        let mut values = vec![self.to.0 as i64];
+        let mut values = vec![stored(self.to)];
         if let Some(role) = self.role {
             sql += " and role = ?";
-            values.push(role.0 as i64);
+            values.push(stored(role));
             if let Some(field) = self.field {
                 sql += " and field in (?, ?)";
-                values.extend([field.0 as i64, SEVERAL_FIELDS]);
+                values.extend([stored(field), SEVERAL_FIELDS]);
             }
         }
         (sql, values)
@@ -563,7 +558,13 @@ impl Entries {
 }
 
 fn number(row: &Row<'_>, at: usize) -> rusqlite::Result<Id> {
-    row.get::<_, i64>(at).map(|id| Id(id as u64))
+    let number = row.get(at)?;
+    restored(number).ok_or(rusqlite::Error::IntegralValueOutOfRange(at, number))
+}
+
+fn number_if_any(row: &Row<'_>, at: usize) -> rusqlite::Result<Option<Id>> {
+    let is_none = row.get_ref(at)? == ValueRef::Null;
+    (!is_none).then(|| number(row, at)).transpose()
 }
 
 /// A file that lost its end is found here, before anything is captured into it (R9).
@@ -643,7 +644,7 @@ impl Network for Sqlite {
             .file
             .prepare_cached("select kind, content, links from datum where id = ?")?;
         let found = find
-            .query_row([id.0 as i64], |row| {
+            .query_row([stored(id)], |row| {
                 let body = match row.get(0)? {
                     TEXT => Body::Held(Some(Content::Text(row.get(1)?))),
                     WHOLE => Body::Held(Some(Content::Whole(row.get(1)?))),
@@ -657,14 +658,13 @@ impl Network for Sqlite {
             })
             .optional()?;
         if let Some((body, links)) = found {
-            let links =
-                packed::unpack(&links).ok_or_else(|| Refusal::Damaged(format!("datum {} cannot be read", id.0)))?;
+            let links = packed::unpack(&links).ok_or_else(|| Refusal::Damaged(format!("datum {id} cannot be read")))?;
             return Ok(Some(Datum { id, body, links }));
         }
-        let own = self.recordings("select * from recording where id = ?", [id.0 as i64])?;
+        let own = self.recordings("select * from recording where id = ?", [stored(id)])?;
         Ok(own
             .first()
-            .map(|(recording, first)| as_datum(recording, (first.0..id.0).map(Id))))
+            .map(|(recording, first)| as_datum(recording, first.until(id))))
     }
 
     fn attached(&self, to: Id, role: Option<Id>) -> Result<Vec<(Id, Id)>, Refusal> {
@@ -673,14 +673,14 @@ impl Network for Sqlite {
             let mut find = self
                 .file
                 .prepare_cached("select datum from attached where target = ? and role = ?")?;
-            for id in find.query_map([to.0 as i64, role.0 as i64], |row| number(row, 0))? {
+            for id in find.query_map([stored(to), stored(role)], |row| number(row, 0))? {
                 found.push((role, id?));
             }
         } else {
             let mut find = self
                 .file
                 .prepare_cached("select role, datum from attached where target = ?")?;
-            for link in find.query_map([to.0 as i64], |row| Ok((number(row, 0)?, number(row, 1)?)))? {
+            for link in find.query_map([stored(to)], |row| Ok((number(row, 0)?, number(row, 1)?)))? {
                 found.push(link?);
             }
         }
@@ -702,12 +702,14 @@ impl Network for Sqlite {
             .prepare_cached("select role from attached where target = ? and role > ? order by role limit 1")?;
         let mut roles: Vec<Id> = vec![];
         loop {
-            let after = roles.last().map_or(0, |role| role.0 as i64);
-            match next.query_row([to.0 as i64, after], |row| number(row, 0)).optional()? {
+            let after = roles.last().map_or(i64::MIN, |role| stored(*role));
+            match next.query_row([stored(to), after], |row| number(row, 0)).optional()? {
                 Some(role) => roles.push(role),
-                None => return Ok(roles),
+                None => break,
             }
         }
+        roles.sort_unstable();
+        Ok(roles)
     }
 
     /// The entries for one datum lie in runs by role and field, each run by datum. So a part of the whole is found
@@ -729,35 +731,34 @@ impl Network for Sqlite {
             found.extend(by.map(|recording| recording.id));
         }
         let (sql, from) = match way {
-            Toward::End => ("datum > ? order by datum", after.map_or(-1, |id| id.0 as i64)),
-            Toward::Start => (
-                "datum < ? order by datum desc",
-                after.map_or(i64::MAX, |id| id.0 as i64),
-            ),
+            Toward::End => ("datum > ? order by datum", after.map_or(0, stored)),
+            Toward::Start => ("datum < ? order by datum desc", after.map_or(i64::MAX, stored)),
         };
         let sql = format!("select datum from attached where target = ? and role = ? and field = ? and {sql} limit ?");
         let mut find = self.file.prepare_cached(&sql)?;
         // Two questions, because SQLite goes through the whole run when both columns are compared as one.
         let mut next_field = self.file.prepare_cached(
-            "select role, field from attached where target = ? and role = ? and field > ? order by field limit 1",
+            "select role, field from attached where target = ? and role = ? and field >= ? order by field limit 1",
         )?;
         let mut next_role = self.file.prepare_cached(
             "select role, field from attached where target = ? and role > ? order by role, field limit 1",
         )?;
         let limit = i64::try_from(most).unwrap_or(i64::MAX);
-        let to = to.0 as i64;
+        let to = stored(*to);
         let at = |row: &Row<'_>| Ok((row.get(0)?, row.get(1)?));
-        let mut run: (i64, i64) = (role.map_or(-1, |role| role.0 as i64), i64::MIN);
+        // The role, and the lowest field that was not looked at yet.
+        let mut run: (i64, i64) = (role.map_or(i64::MIN, stored), i64::MIN);
         loop {
             let mut found_run = next_field.query_row([to, run.0, run.1], at).optional()?;
             if found_run.is_none() && role.is_none() {
                 found_run = next_role.query_row([to, run.0], at).optional()?;
             }
-            let Some(at) = found_run else { break };
-            run = at;
-            for id in find.query_map([to, run.0, run.1, from, limit], |row| number(row, 0))? {
+            let Some((role, field)) = found_run else { break };
+            for id in find.query_map([to, role, field, from, limit], |row| number(row, 0))? {
                 found.push(id?);
             }
+            let past = || Refusal::Damaged(format!("it names a field by {field}, which is no identity"));
+            run = (role, field.checked_add(1).ok_or_else(past)?);
         }
         found.sort_unstable();
         found.dedup();
@@ -766,20 +767,23 @@ impl Network for Sqlite {
 
     fn derivations(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
         // The role is written out, because SQLite uses such an index only when it can tell that it fits.
-        let mut find = self.file.prepare_cached(
-            "select distinct datum from attached where role = 100 and datum > ? order by datum limit ?",
-        )?;
-        let after = after.map_or(-1, |id| id.0 as i64);
+        let role = stored(v::DERIVED_FROM);
+        let mut find = self.file.prepare_cached(&format!(
+            "select distinct datum from attached where role = {role} and datum > ? order by datum limit ?"
+        ))?;
+        let after = after.map_or(0, stored);
         let found = find.query_map([after, i64::try_from(most).unwrap_or(i64::MAX)], |row| number(row, 0))?;
         Ok(found.collect::<Result<_, _>>()?)
     }
 
     fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal> {
         let mut find = self.file.prepare_cached(
-            "select membership, target from newest where (membership, target) < (?, ?)
-             order by membership desc, target desc limit ?",
+            // The first condition is for the index. The sets of one membership go by identity, and `stored` turns words round.
+            "select membership, target from newest
+             where membership <= ?1 and (membership, target > 0, abs(target)) < (?1, ?2 > 0, abs(?2))
+             order by membership desc, target > 0 desc, abs(target) desc limit ?3",
         )?;
-        let after = after.map_or((i64::MAX, 0), |(membership, set)| (membership.0 as i64, set.0 as i64));
+        let after = after.map_or((i64::MAX, 0), |(membership, set)| (stored(membership), stored(set)));
         let most = i64::try_from(most).unwrap_or(i64::MAX);
         let found = find.query_map([after.0, after.1, most], |row| Ok((number(row, 0)?, number(row, 1)?)))?;
         Ok(found.collect::<Result<_, _>>()?)
@@ -794,7 +798,7 @@ impl Network for Sqlite {
             (Some(Place { position, membership }), _) => (
                 i64::from(position.is_none()),
                 position.unwrap_or(0.0),
-                membership.0 as i64,
+                stored(membership),
             ),
             (None, Toward::End) => (-1, 0.0, 0),
             (None, Toward::Start) => (2, 0.0, 0),
@@ -805,7 +809,7 @@ impl Network for Sqlite {
         );
         let most = i64::try_from(most).unwrap_or(i64::MAX);
         let mut find = self.file.prepare_cached(&sql)?;
-        let found = find.query_map(params![set.0 as i64, from.0, from.1, from.2, most], |row| {
+        let found = find.query_map(params![stored(set), from.0, from.1, from.2, most], |row| {
             let position = (!row.get::<_, bool>(0)?).then(|| row.get(1)).transpose()?;
             Ok(Place {
                 position,
@@ -866,7 +870,7 @@ impl Network for Sqlite {
         }
         let found = self.recordings(
             "select * from recording where id >= ? order by id limit 1",
-            [id.0 as i64],
+            [stored(id)],
         )?;
         Ok(found.into_iter().next().map(|(recording, _)| recording))
     }
@@ -912,14 +916,14 @@ impl Store for Sqlite {
     fn changes(&self, after: Id, most: usize) -> Result<Vec<Change>, Refusal> {
         self.is_point(after)?;
         let most = i64::try_from(most).unwrap_or(i64::MAX);
-        let after = [after.0 as i64, most];
+        let after = [stored(after), most];
         self.whole_changes(self.recordings("select * from recording where id > ? order by id limit ?", after)?)
     }
 
     fn changes_before(&self, before: Option<Id>, most: usize) -> Result<Vec<Change>, Refusal> {
         before.map(|before| self.is_point(before)).transpose()?;
         let most = i64::try_from(most).unwrap_or(i64::MAX);
-        let before = [before.map_or(i64::MAX, |before| before.0 as i64), most];
+        let before = [before.map_or(i64::MAX, stored), most];
         let found = self.recordings("select * from recording where id < ? order by id desc limit ?", before)?;
         self.whole_changes(found)
     }
@@ -944,7 +948,7 @@ impl Store for Sqlite {
             return Ok(None);
         }
         let mut find = self.file.prepare_cached("select 1 from erasing where datum = ?")?;
-        Ok(Some(if find.exists([id.0 as i64])? {
+        Ok(Some(if find.exists([stored(id)])? {
             Erasure::Pending
         } else {
             Erasure::Finished
@@ -991,5 +995,33 @@ mod tests {
         let store = Sqlite::open(&folder.path().join("a.dna")).unwrap();
         let told = |name| store.file.pragma_query_value(None, name, |row| row.get::<_, i64>(0));
         assert_eq!((told("fullfsync"), told("synchronous")), (Ok(1), Ok(2)), "R112");
+    }
+
+    /// No form came after this one yet, so this stands for a later DNA.
+    #[test]
+    fn a_store_of_an_earlier_form_is_given_the_form_of_a_later_dna() {
+        let folder = tempfile::tempdir().unwrap();
+        let place = folder.path().join("a.dna");
+        let store = Sqlite::open(&place).unwrap();
+        assert!(!store.is_raised, "D115: a new store was not raised");
+        let kept = (store.marks().unwrap(), store.last().unwrap());
+        // As if this word came with the later form.
+        let word = stored(v::DEALT_WITH);
+        store.file.execute("delete from datum where id = ?", [word]).unwrap();
+        drop(store);
+        assert!(!Sqlite::open(&place).unwrap().is_raised, "D115");
+
+        let raised = Sqlite::open_as(&place, FORM + 1).unwrap();
+        assert!(raised.is_raised, "D115");
+        assert!(
+            raised.find(v::DEALT_WITH).unwrap().is_some(),
+            "R108: it holds every word"
+        );
+        assert_eq!((raised.marks().unwrap(), raised.last().unwrap()), kept);
+        assert!(raised.check().unwrap().is_whole());
+        drop(raised);
+        assert!(!Sqlite::open_as(&place, FORM + 1).unwrap().is_raised, "D115");
+        assert_eq!(form_of(&place), Ok(Some(FORM + 1)));
+        assert_eq!(Sqlite::open(&place).err(), Some(OpenRefusal::Newer), "R10");
     }
 }

@@ -82,7 +82,7 @@ fn content_is_kept_exactly() {
         json!(-1.5),
         json!(true),
         json!(i64::MIN),
-        json!("memory/1000"),
+        json!("memory/1"),
     ];
     for content in all {
         let id = ok(
@@ -115,7 +115,7 @@ fn each_refusal_has_its_own_cause() {
             "missing",
         ),
         (
-            json!({ "do": "capture", "by": "other/1000", "datums": one }),
+            json!({ "do": "capture", "by": "other/1", "datums": one }),
             "another-store",
         ),
         (json!({ "do": "capture", "by": "me", "datums": one }), "not-an-identity"),
@@ -144,7 +144,7 @@ fn each_refusal_has_its_own_cause() {
             "missing",
         ),
         (
-            json!({ "do": "set-up", "name": "z", "by": me, "voices": ["other/1000"] }),
+            json!({ "do": "set-up", "name": "z", "by": me, "voices": ["other/1"] }),
             "another-store",
         ),
         (json!({ "do": "drop", "by": me, "instance": "x" }), "nothing-may-drop"),
@@ -226,6 +226,34 @@ fn a_long_thread_is_read_in_parts_from_its_end() {
     assert_eq!(ask_cause(store, going_on("set", true)), "another-question", "R274");
 }
 
+/// A word can be in a list too, and can be where a part ends.
+#[test]
+fn a_part_goes_on_after_a_word() {
+    let store = &mut Memory::default();
+    let me = ok(
+        store,
+        json!({ "do": "set-up", "name": "x", "by": "me", "voices": ["me"] }),
+    )["by"]
+        .clone();
+    let words = ["starts at", "subject", "newest from its owner"];
+    let mut datums = vec![json!({ "key": "set" })];
+    for (at, word) in words.iter().enumerate() {
+        datums.push(json!({ "content": at, "connects": { "member": word, "set": "#set", "claimed in": "type" } }));
+    }
+    let set = ok(store, json!({ "do": "capture", "by": me, "datums": datums }))["keys"]["set"].clone();
+    let (mut read, mut from) = (vec![], json!("first"));
+    while !from.is_null() {
+        let answer = ok(
+            store,
+            json!({ "do": "members", "set": set, "part": { "from": from, "most": 1 },
+                "asked": { "instance": "x", "scopes": ["type"] } }),
+        );
+        read.push(answer["sets"][0]["members"][0]["id"].clone());
+        from = answer["sets"][0]["next"].clone();
+    }
+    assert_eq!(read, words, "R274");
+}
+
 fn ask_cause(store: &mut Memory, request: Value) -> String {
     ask(store, request).unwrap_err()
 }
@@ -264,7 +292,7 @@ fn the_newest_changes_come_first() {
     let rest = ok(store, json!({ "do": "recent", "most": 2, "before": newest["point"] }));
     assert_eq!((said(&rest)[0].clone(), &rest["more"]), (json!(0), &json!(false)));
     assert_eq!(
-        ask(store, json!({ "do": "recent", "before": "memory/5" })),
+        ask(store, json!({ "do": "recent", "before": "memory/1" })),
         Err("not-held".into())
     );
 }

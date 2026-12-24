@@ -805,3 +805,15 @@ Sixth cold judge for D116, 2026-12-23. UC39 turns on it, and it had no definitio
 ## K48
 
 Asked on 2026-12-23: "Q4: keep macOS 15 as the oldest version, on both Intel and Apple chips? I suggest yes." The owner, 2026-12-23: "q4: ok". The proposal was the agent's, and the owner approved it, so the state is approved. It was a part of K45 before.
+
+## UC1.6
+
+From D117, 2026-12-23. Nothing was released with the forms 1 to 3.
+
+Cold judge for D117, 2026-12-23. As R26. Updated through the command: text.
+
+## R26
+
+From D117, 2026-12-23. The forms 1 to 3 were never released, so DNA reads none of them and converts none.
+
+Cold judge for D117, 2026-12-23. It could be read as if some of those forms were still read. Updated through the command: text.

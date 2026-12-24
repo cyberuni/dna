@@ -12,6 +12,7 @@ use dna::{
     store::Store,
 };
 use proptest::prelude::*;
+use serde_json::json;
 use std::{fs, path::Path};
 
 const NOW: i64 = 1_800_000_000_000_000;
@@ -633,7 +634,10 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
         let after = kept(&memory, &cast, None, Voices::Schema, None);
         let change: Vec<Id> = match memory.changes(point, 9999).unwrap().as_slice() {
             [] => vec![],
-            changes => (point.0 + 1..=changes[changes.len() - 1].point().0).map(Id).collect(),
+            changes => point
+                .later(1)
+                .until(changes[changes.len() - 1].point().later(1))
+                .collect(),
         };
         // A change of the schema is the exception, also by a correction of what it says.
         if schema(&memory) == schema_before {
@@ -708,7 +712,9 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
         }
         prop_assert_eq!(&read, &whole);
         prop_assert_eq!(store.changes_before(Some(BEGINNING), 2), Ok(vec![]));
-        prop_assert_eq!(store.changes_before(Some(Id(7)), 2), Err(Refusal::NotHeld(Id(7))));
+        for other in [Id::FIRST_MINTED, v::SUBJECT] {
+            prop_assert_eq!(store.changes_before(Some(other), 2), Err(Refusal::NotHeld(other)));
+        }
     }
     drop(file);
     let file = Sqlite::open(path).unwrap();
@@ -881,7 +887,9 @@ fn a_store_that_cannot_be_used_is_refused() {
     let path = folder.path().join("dna.db");
     let mut store = Sqlite::open(&path).unwrap();
     set_up(&mut store);
-    assert_eq!(store.changes(Id(7), 1), Err(Refusal::NotHeld(Id(7))), "R312");
+    for other in [Id::FIRST_MINTED, v::SUBJECT] {
+        assert_eq!(store.changes(other, 1), Err(Refusal::NotHeld(other)), "R312");
+    }
     drop(store);
     let bytes = fs::read(&path).unwrap();
     fs::write(&path, &bytes[..bytes.len() / 2]).unwrap();
@@ -894,6 +902,142 @@ fn a_store_that_cannot_be_used_is_refused() {
     let newer = fs::read(&path).unwrap();
     assert_eq!(Sqlite::open(&path).err(), Some(OpenRefusal::Newer), "R10");
     assert_eq!(fs::read(&path).unwrap(), newer, "R10: left as it was");
+}
+
+#[test]
+fn a_store_from_before_the_first_release_is_refused_and_left_alone() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("dna.db");
+    set_up(&mut Sqlite::open(&path).unwrap());
+    for form in 1..=3 {
+        let file = rusqlite::Connection::open(&path).unwrap();
+        file.pragma_update(None, "user_version", form).unwrap();
+        drop(file);
+        let before = fs::read(&path).unwrap();
+        assert_eq!(
+            Sqlite::open(&path).err(),
+            Some(OpenRefusal::BeforeRelease),
+            "R26: {form}"
+        );
+        assert!(fs::read(&path).unwrap() == before, "R26: {form}: it is left as it was");
+    }
+}
+
+/// Words and what a store mints are two kinds of identity. In the file one lies below 0, and nobody may see that.
+fn words_among_others(store: &mut dyn Store) -> Vec<String> {
+    let cast = set_up(store);
+    let me = cast.people[0];
+    let put = |store: &mut dyn Store, datums: Vec<NewDatum>| {
+        let capture = Capture {
+            datums,
+            by: Some(me.into()),
+            ..Default::default()
+        };
+        store.capture(&capture, NOW).unwrap().ids()
+    };
+    let thing = put(store, vec![NewDatum::saying("a thing")])[0];
+    // Several roles that are words, one that is not, and datums that name no field, one field and several.
+    let mut pointing = vec![
+        NewDatum::fact(thing, v::NAME).with("x"),
+        NewDatum::fact(thing, v::NAME).link(v::FIELD, v::TEXT).with("y"),
+        NewDatum::fact(thing, cast.fields[0]).link(v::FIELD, v::NAME).with("z"),
+        NewDatum::new().link(cast.fields[1], thing),
+        NewDatum::new().link(v::SUBJECT, thing),
+    ];
+    for role in [v::ANSWERS, v::OF, v::SUBJECT, v::DEALT_WITH, v::DERIVED_FROM] {
+        pointing.push(NewDatum::new().link(role, thing).link(v::FIELD, v::TYPE));
+    }
+    put(store, pointing);
+    // One membership of three sets, of which two are words.
+    let join = NewDatum::new().link(v::MEMBER, thing);
+    let join = [v::NAME, thing, v::SUBJECT, v::CURRENT]
+        .iter()
+        .fold(join, |join, set| join.link(v::SET, *set));
+    put(store, vec![join]);
+
+    let mut told = vec![format!("{:?}", store.roles(thing).unwrap())];
+    assert!(
+        store.roles(thing).unwrap().is_sorted(),
+        "words come first, by their numbers"
+    );
+    for role in [None, Some(v::SUBJECT), Some(v::DERIVED_FROM), Some(cast.fields[1])] {
+        for to in [thing, v::NAME, v::TEXT] {
+            let whole = store.together(&[(role, to)]).unwrap();
+            for way in [Toward::End, Toward::Start] {
+                let (mut read, mut after) = (vec![], None);
+                loop {
+                    let part = store.together_part(&[(role, to)], after, way, 2).unwrap();
+                    let Some(last) = part.last() else { break };
+                    after = Some(*last);
+                    read.extend(part);
+                }
+                if way == Toward::Start {
+                    read.reverse();
+                }
+                assert_eq!(read, whole, "{role:?} {to:?} {way:?}");
+            }
+            told.push(format!("{whole:?}"));
+        }
+    }
+    let (mut sets, mut after) = (vec![], None);
+    while let Some(next) = store.newest_memberships(after, 1).unwrap().pop() {
+        after = Some(next);
+        sets.push(next.1);
+    }
+    assert_eq!(
+        sets[..4],
+        [thing, v::CURRENT, v::NAME, v::SUBJECT],
+        "the last set first"
+    );
+    told.push(format!("{sets:?}"));
+    assert_eq!(store.derivations(None, 9).unwrap().len(), 1);
+    assert!(store.check().unwrap().is_whole());
+    told
+}
+
+#[test]
+fn words_and_what_a_store_mints_are_told_apart_alike() {
+    let mut memory = Memory::default();
+    let folder = tempfile::tempdir().unwrap();
+    let mut file = Sqlite::open(&folder.path().join("dna.db")).unwrap();
+    assert_eq!(words_among_others(&mut file), words_among_others(&mut memory), "R108");
+}
+
+/// No number that comes from outside is ever a word, whatever number the word has in the file.
+#[test]
+fn a_number_from_outside_is_never_a_word() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut file = Sqlite::open(&folder.path().join("dna.db")).unwrap();
+    for store in [&mut file as &mut dyn Store, &mut Memory::default()] {
+        let first = set_up(store);
+        let mark = store.marks().unwrap()[0].1.clone();
+        let ask = |number: &str| {
+            let get = json!({ "do": "get", "ids": [format!("{mark}/{number}")] });
+            let told = dna::api::read(store, &serde_json::from_value(get).unwrap(), NOW);
+            told.map(|told| told["datums"][0]["id"].clone())
+                .map_err(|failure| failure.cause)
+        };
+        // Every number that a word has is one that the store minted here, or did not reach.
+        let last = store.last().unwrap().unwrap().id;
+        for (word, name) in v::ALL {
+            let Id::Word(word) = word else { unreachable!() };
+            let number = word.number();
+            let expected = if Id::Minted(number.into()) <= last {
+                Ok(json!(format!("{mark}/{number}")))
+            } else {
+                Err("not-held")
+            };
+            assert_eq!(ask(&number.to_string()), expected, "R101, R138: {name}");
+        }
+        // As a signed number of 64 bits, the first of these is that of a word in the file.
+        for number in ["18446744073709551615", "18446744073709551614", "9223372036854775808"] {
+            assert_eq!(ask(number), Err("not-held"), "R138");
+        }
+        for number in ["0", "-1"] {
+            assert_eq!(ask(number), Err("not-an-identity"), "R138");
+        }
+        assert_eq!(first.people.len(), 3);
+    }
 }
 
 fn dropping(store: &mut dyn Store) {

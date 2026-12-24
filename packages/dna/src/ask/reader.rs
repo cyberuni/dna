@@ -78,11 +78,11 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         let instance = settings.instance.ok_or(Refusal::NoInstance)?;
         let last = network.last()?;
         let present = last.as_ref().map_or(settings.now, |last| last.at.max(settings.now));
-        let newest = last.map_or(Id(0), |last| last.id);
+        let newest = last.map_or(Id::BEFORE_MINTED, |last| last.id);
         let cut = match settings.recorded_by {
             None => newest,
             Some(RecordedBy::Time(at)) if at > present => return Err(Refusal::LaterThanNow),
-            Some(RecordedBy::Time(at)) => network.last_until(at)?.map_or(Id(0), |last| last.id),
+            Some(RecordedBy::Time(at)) => network.last_until(at)?.map_or(Id::BEFORE_MINTED, |last| last.id),
             Some(RecordedBy::Datum(id)) => network.recording(id)?.ok_or(Refusal::NotHeld(id))?.id,
         };
         let schema = Schema::read(network, instance, cut)?;
@@ -215,7 +215,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     /// A datum that another one connects, so the store must hold it.
     pub(crate) fn held(&self, id: Id) -> Result<Rc<Datum>, Refusal> {
         self.datum(id)?
-            .ok_or_else(|| Refusal::Trouble(format!("datum {} is connected, and missing", id.0)))
+            .ok_or_else(|| Refusal::Trouble(format!("datum {id} is connected, and missing")))
     }
 
     pub fn network(&self) -> &N {

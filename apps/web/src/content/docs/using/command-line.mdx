@@ -99,7 +99,7 @@ A name or a handle that leads to nothing, or to several datums, is refused. Noth
 
 ## Numbers and texts
 
-`datum add`, `fact add`, and `fact edit` keep what you type as a number, `true`, or `false` when DNA would write it back exactly as typed, such as `12`, `-1.5`, or `true`. Anything else is a text, so `1.10` and a long account number lose no digit. To keep a number as text, give it in double quotes inside single quotes: `'"12"'`.
+`datum add`, `fact add`, and `fact edit` keep what you type as a number, `true`, or `false` when DNA would write it back exactly as typed, such as `12`, `-1.5`, or `true`. Anything else is a text, so `1.10` and a long account number lose no digit. To keep a number as text, give it in double quotes inside single quotes: `'"12"'`. Any text in double quotes that is a JSON string is read as JSON reads it, so `'"a\\nb"'` has two lines. Anything else is taken as typed.
 
 `datum capture` and `do` take identities only, as written in their JSON.
 

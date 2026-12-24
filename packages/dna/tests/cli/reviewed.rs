@@ -62,6 +62,11 @@ fn a_number_is_taken_only_as_it_was_typed() {
         ("g", "9007199254740993", json!(9_007_199_254_740_993_u64)),
         ("h", "true", json!(true)),
         ("i", "\"12\"", json!("12")),
+        ("j", "false", json!(false)),
+        ("k", "\"a\\nb\"", json!("a\nb")),
+        ("l", "\"a\"b\"", json!("\"a\"b\"")),
+        ("m", " \"12\"", json!(" \"12\"")),
+        ("n", " true", json!(" true")),
     ] {
         ada.done(&["fact", "add", &thing, field, typed]);
         let shown = ada.json(&["datum", "show", &thing, "--field", field]);

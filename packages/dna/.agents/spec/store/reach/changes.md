@@ -292,6 +292,8 @@ R100 asks for exact content through every entry point, and a terminal gives only
 
 Agent's choice, 2026-12-24 (decisions#D123). From an independent review of the built command line: a text such as 1.10 or a long account number was changed into another number. Updated through the command: text.
 
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge: which commands read a number from a text, and how a quoted text is read, were not said. Updated through the command: text.
+
 ## R526
 
 Both eras are in use, and many agents still open with a handshake. The versions are named because a program of another version cannot connect. D51 is the evidence.
@@ -875,6 +877,8 @@ Agent's choice, 2026-12-24 (decisions#D123). A card moves between lists, and mus
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
 
 Agent's choice, 2026-12-24 (decisions#D123). From an independent review of the built command line: moving one of two datums that one membership listed dropped the other too. Updated through the command: text.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge: what was listed again cannot stay as it was: it is a new datum, said by the author of the move. Updated through the command: text.
 
 ## R905
 

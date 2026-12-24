@@ -16,117 +16,70 @@ Use your project's name for the instance. It has two voices here: you, and an ag
 ```sh
 export DNA_INSTANCE=my-project
 dna instance set-up my-project --by Ada --voice Ada --voice helper
-dna instance list
+export DNA_BY=Ada
 ```
 
-```text
-instances[1]{id,name,voices}:
-  wxehyxvf/1,my-project,Ada (wxehyxvf/3); helper (wxehyxvf/5)
-```
+`DNA_BY` says who is writing, so that you need not say it in each command.
 
-Your identities will differ. Keep yours and the agent's:
+## 2. Record what you decided
+
+Make the list, with a handle to name it by. Then write one message for each decision, with its reason. The reason is what lets someone judge later whether it still applies.
 
 ```sh
-ADA=wxehyxvf/3
-HELPER=wxehyxvf/5
-```
-
-## 2. Start the list
-
-The list is a thread with the name "Decisions":
-
-```sh
-dna datum capture <<END
-{ "by": "$ADA", "datums": [
-  { "key": "decisions" },
-  { "content": "Decisions", "connects": { "subject": "#decisions", "field": "name" } }
-] }
-END
-```
-
-The answer gives the identity of `decisions`. Keep it:
-
-```sh
-DECISIONS=wxehyxvf/8
-```
-
-## 3. Record what you decided
-
-Write one message for each decision, with its reason. The reason is what lets someone judge later whether it still applies.
-
-```sh
-dna thread post $DECISIONS "Format code with Prettier, because every editor supports it." --by $ADA
-dna thread post $DECISIONS "Support Linux only, because nobody has asked for macOS." --by $ADA
-dna thread post $DECISIONS "Release by hand on Fridays, so that a person looks at each one." --by $ADA
-```
-
-Read them back:
-
-```sh
-dna datum members $DECISIONS
+dna datum add --name "Decisions" --handle decisions
+dna thread post decisions "Format code with Prettier, because every editor supports it."
+dna thread post decisions "Support Linux only, because nobody has asked for macOS."
+dna thread post decisions "Release by hand on Fridays, so that a person looks at each one."
+dna thread read decisions
 ```
 
 ```text
 members[3]{id,by,text}:
-  wxehyxvf/11,Ada (wxehyxvf/3),"Format code with Prettier, because every editor supports it."
-  wxehyxvf/15,Ada (wxehyxvf/3),"Support Linux only, because nobody has asked for macOS."
-  wxehyxvf/19,Ada (wxehyxvf/3),"Release by hand on Fridays, so that a person looks at each one."
+  zfet1xc4/16,Ada (zfet1xc4/3),"Format code with Prettier, because every editor supports it."
+  zfet1xc4/20,Ada (zfet1xc4/3),"Support Linux only, because nobody has asked for macOS."
+  zfet1xc4/24,Ada (zfet1xc4/3),"Release by hand on Fridays, so that a person looks at each one."
 ```
 
-## 4. Change your mind
+Your identities will differ.
 
-Half of the team moved to Macs. Do not post a second decision about it. Change the one you have.
+## 3. Change your mind
 
-The words of a message are a fact about it, and an edit names that fact. So ask for it first, with the identity of the decision:
+Half of the team moved to Macs. Do not post a second decision about it. Change the text of the one you have, and say that something happened:
 
 ```sh
-dna datum state wxehyxvf/15 --field text
-```
-
-```text
-state[1]{field,value,by,fact}:
-  text,"Support Linux only, because nobody has asked for macOS.",Ada (wxehyxvf/3),wxehyxvf/16
-```
-
-The last column is the fact. Edit it, and say that something happened:
-
-```sh
-dna fact edit wxehyxvf/16 "Support Linux and macOS, because half of the team moved to Macs." --by $ADA --meaning happened
-```
-
-The list now shows the new decision in the place of the old one:
-
-```sh
-dna datum members $DECISIONS
+dna fact edit zfet1xc4/20 text "Support Linux and macOS, because half of the team moved to Macs." --meaning happened
+dna thread read decisions
 ```
 
 ```text
 members[3]{id,by,text}:
-  wxehyxvf/11,Ada (wxehyxvf/3),"Format code with Prettier, because every editor supports it."
-  wxehyxvf/15,Ada (wxehyxvf/3),"Support Linux and macOS, because half of the team moved to Macs."
-  wxehyxvf/19,Ada (wxehyxvf/3),"Release by hand on Fridays, so that a person looks at each one."
+  zfet1xc4/16,Ada (zfet1xc4/3),"Format code with Prettier, because every editor supports it."
+  zfet1xc4/20,Ada (zfet1xc4/3),"Support Linux and macOS, because half of the team moved to Macs."
+  zfet1xc4/24,Ada (zfet1xc4/3),"Release by hand on Fridays, so that a person looks at each one."
 ```
 
 If you only wrote it down wrongly, use `--meaning recorded-wrongly`. Then DNA knows that the old words were never the decision.
 
-## 5. Ask what you had decided before
-
-Each time you record something, the answer has a `point`: a place in the history of the store. The last of the three posts gave `wxehyxvf/22`. Ask for the list as it was then:
+## 4. Ask what you had decided before
 
 ```sh
-dna datum members $DECISIONS --recorded-by wxehyxvf/22
+dna fact history zfet1xc4/20 text
 ```
 
-It says "Support Linux only" again. Once your store is older, a date works too, such as `--recorded-by 2027-03-01`. A date from before you set up the project is refused.
+```text
+facts[2]{value,since,by,how,fact}:
+  "Support Linux and macOS, because half of the team moved to Macs.","2026-12-24T11:20:28.683303Z",Ada (zfet1xc4/3),the world changed,zfet1xc4/28
+  "Support Linux only, because nobody has asked for macOS.",null,Ada (zfet1xc4/3),"",zfet1xc4/21
+```
 
-`dna change recent` shows what was recorded last, and by whom.
+`dna change recent` shows what was recorded last in the whole store, and by whom.
 
-## 6. Let an agent use it
+## 5. Let an agent use it
 
 Run this in the folder of your project. It gives Claude Code the store, as `helper`. For another agent, see [Agents](/dna/using/agents/#connect-an-agent).
 
 ```sh
-claude mcp add dna -- dna mcp --by $HELPER --instance my-project
+claude mcp add dna -- dna mcp --by helper --instance my-project
 ```
 
 Then tell your agents where to look, in `AGENTS.md` or `CLAUDE.md`:
@@ -141,13 +94,13 @@ Now try two requests, each in a new session:
 - "Which operating systems do we support, and has that ever been different?"
 - "We now release from a workflow whenever the tests pass, because Fridays were too slow. Update our decisions."
 
-We tried both on 2026-12-24 with a small model, Claude Haiku, that had only this store. It answered the first with Linux and macOS, and said that it was Linux only before. For the second, it edited the decision about releases and left the other two alone. The store names `helper` as the one who made that change.
+We tried both on 2026-12-24 with a small model, Claude Haiku, that had only this store. With the lines above, it answered the first with Linux and macOS, and said that it was Linux only before. Without them, it did not think of looking in DNA. For the second, it edited the decision about releases and left the other two alone.
 
 ## Good to know
 
 - **One machine.** A store cannot be shared between machines yet. This suits you and the agents on your machine, and not yet a team.
 - **Not in your repository.** The decisions are in your store, so a pull request does not show them. Make a [copy](/dna/using/copies/) now and then, as it is your backup.
-- **Whoever is a voice counts.** Here, what `helper` changes counts as much as what you change. To read only your own, add `--voice $ADA` to the question.
+- **Whoever is a voice counts.** Here, what `helper` changes counts as much as what you change. To read only your own, add `--voice Ada` to the question.
 
 ## Next
 

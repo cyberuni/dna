@@ -1,0 +1,68 @@
+---
+title: Keep a todo list
+description: Add todos with a due date, see what is open, finish one, and let an agent work through the same list.
+---
+
+**The need.** You know this from apps such as Todoist: a list, a date, and a box to tick. You want your agents to use the same list.
+
+You need the `dna` program, from [step 1 of the tutorial](/dna/start/#1-build-the-program), and a terminal with bash or zsh. The last part uses Claude Code, and any agent that speaks MCP will do.
+
+## 1. Make the list
+
+```sh
+export DNA_INSTANCE=todo
+dna instance set-up todo --by Ada --voice Ada --voice helper
+export DNA_BY=Ada
+dna datum add --name "Groceries" --handle groceries
+dna set add groceries --name "Buy milk" --handle milk
+dna set add groceries --name "Buy bread" --handle bread
+dna fact add milk due 2026-12-26
+```
+
+## 2. Finish one, and see what is open
+
+A todo is open as long as it has no fact `done`:
+
+```sh
+dna fact add bread done true
+dna set show groceries --field name --field due --without-field done
+```
+
+```text
+members[1]{id,by,name,due}:
+  xyqyn692/16,Ada (xyqyn692/3),Buy milk,2026-12-26
+```
+
+## 3. It was not done after all
+
+Take the fact back. Do not write `done false`, because the todo would then still have a fact `done`, and stay hidden:
+
+```sh
+dna fact withdraw bread done
+dna set show groceries --field name --field due --without-field done
+```
+
+```text
+members[2]{id,by,name,due}:
+  xyqyn692/16,Ada (xyqyn692/3),Buy milk,2026-12-26
+  xyqyn692/22,Ada (xyqyn692/3),Buy bread,null
+```
+
+## 4. Let an agent use it
+
+Run this once. It gives Claude Code the store, as `helper`. For another agent, see [Agents](/dna/using/agents/#connect-an-agent).
+
+```sh
+claude mcp add dna -- dna mcp --by helper --instance todo
+```
+
+Now try this in a new session:
+
+- "What is still open on my Groceries list? I bought the bread, so mark it done."
+
+We tried it on 2026-12-24 with a small model, Claude Haiku. It named the milk and its date, and marked the bread as done.
+
+## Good to know
+
+- **No reminders.** DNA remembers the date. It does not call you on that day.
+- **No repeats.** A todo that comes back each week is a new todo each week.

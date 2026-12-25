@@ -663,7 +663,8 @@ A service that does not say so is too old for this program, which replaces it (D
 Alternatives: to repeat the store's reasoning in the command line, which was the fault; or a request of its own for a schema, which is more to learn for the same word. What would change it: a program that needs the whole schema.
 
 **D142. A match is given once, with every role for each datum named.** Agent, on 2026-12-24, on [dna#84](https://github.com/cyberuni/dna/issues/84), after the owner decided that the order of the names changes no
-role (ask#R260). `all_roles` holds one list for each name. `roles` keeps its form, one role for each name, so that a program written for DNA 0.1.0 reads it as before. Until now, a match came once for each role of the
+role (ask#R260). `all_roles` holds one list for each name. `roles` keeps its form, one role for each name, so that a program written for DNA 0.1.0 can still read the answer. It sees one
+role where it could count the rows before, and has to read `all_roles` for the others. Until now, a match came once for each role of the
 first name, so a part could hold more than was asked for, and the roles of the other names were cut short. A part goes on also when the names come in another order, because that is no other question.
 Alternatives: a list in `roles` itself, which older programs cannot read; or a row for each combination, which grows fast. What would change it: a version of DNA that may break what programs read.
 
@@ -677,8 +678,8 @@ Alternatives: test on macOS after each merge, which needs more Macs; or a Mac of
 
 **D136. A match says every role of each datum that was named, in any order.** Owner, on 2026-12-24. An independent judge found that the program gives every role only for the first datum named in a question,
 and that the specification did not say which roles to give. The agent asked: "Want DNA to report every role for each datum you name, in any order, and pull request 82 merged with all eight specs once its checks pass?" The owner said: "yes".
-Why: with one role left out, the answer to the same question depends on the order of its words, and nothing tells the reader that a role is missing. The program does not do this yet
-([dna#84](https://github.com/cyberuni/dna/issues/84)). The rule is store/ask#R260.
+Why: with one role left out, the answer to the same question depends on the order of its words, and nothing tells the reader that a role is missing.
+The rule is store/ask#R260, and D142 has the form of the answer.
 Alternatives: every role for the first and one for each other, which is what the program did; or one role for each, which says less than DNA holds. What would change it: questions that name many datums with many
 roles each, where all of them are too much to read.
 

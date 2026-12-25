@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 #[derive(Clone, Debug, PartialEq)]
 pub struct Match {
     pub datum: Id,
-    /// For each datum the question named, in the same order, every role in which it connects that one.
+    /// For each datum the question named, in the same order, every role in which it connects that one, as they were captured.
     pub roles: Vec<Vec<Id>>,
     pub corrected: bool,
 }
@@ -20,7 +20,7 @@ pub struct Matches {
     pub history_dropped: bool,
 }
 
-/// Some of the matches in recorded order. A datum that connects in several roles is one of them, with a match for each.
+/// Some of the matches in recorded order. A datum that connects in several roles is one match.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MatchesPart {
     pub scope: Option<Id>,
@@ -119,8 +119,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let datum = self.held(id)?;
         let roles_of = |(role, to): &(Option<Id>, Id)| {
             let fits = |link: &&Link| link.to == *to && role.is_none_or(|role| role == link.role);
-            let roles: BTreeSet<Id> = datum.links.iter().filter(fits).map(|link| link.role).collect();
-            roles.into_iter().collect()
+            let mut seen = BTreeSet::new();
+            let roles = datum.links.iter().filter(fits).map(|link| link.role);
+            roles.filter(|role| seen.insert(*role)).collect()
         };
         let roles: Vec<Vec<Id>> = named.iter().map(roles_of).collect();
         if roles.iter().any(Vec::is_empty) {

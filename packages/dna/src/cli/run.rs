@@ -48,6 +48,8 @@ pub enum Told {
     /// What a text leads to, the one of them to give an alias, and the view.
     Several(Vec<String>, String, String),
     Recent,
+    /// Those that have a name and that the view does not include, and the view.
+    Include(Vec<String>, String),
     Views,
     /// The kept answers of the view.
     Answers(String),
@@ -375,6 +377,13 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
             let found: Vec<_> = found.iter().map(String::as_str).collect();
             steps.offer(&[&["datum", "get"][..], &found].concat(), None);
             steps.offer(&["datum", "alias", &other, ALIAS, "--by", IDENTITY], Some(&view));
+        }
+        Told::Include(found, view) => {
+            let ids: Vec<_> = found.iter().map(String::as_str).collect();
+            steps.offer(&[&["datum", "get"][..], &ids].concat(), None);
+            if let Some(first) = ids.first() {
+                steps.offer(&["view", "change", &view, "--include", first, "--by", IDENTITY], None);
+            }
         }
         Told::Recent => steps.offer(&["change", "recent"], None),
         Told::Views => steps.offer(&["view", "list"], None),

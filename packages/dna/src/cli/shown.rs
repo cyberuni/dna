@@ -61,6 +61,7 @@ pub fn show(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) 
         "members" => members(answer, how, shown),
         "connecting" => connecting(answer, how, shown),
         "alias" => alias(answer, how, shown),
+        "named" => named(answer, how, shown),
         "words" => words(answer, how, shown),
         "state" => state(answer, how, shown),
         "get" => get(answer, how, shown),
@@ -591,6 +592,18 @@ fn alias(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         }
     }
     shown.list("datums", items, "0 datums have this alias");
+}
+
+fn named(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
+    let items: Vec<Value> = each(answer, "datums")
+        .map(|id| json!({ "id": id, "name": answer["names"][id.as_str().unwrap_or_default()] }))
+        .collect();
+    if let Some(first) = each(answer, "datums").next().and_then(Value::as_str) {
+        shown
+            .steps
+            .offer(&["datum", "show", first], how.request["asked"]["view"].as_str());
+    }
+    shown.list("datums", items, "0 datums have this name");
 }
 
 fn state(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {

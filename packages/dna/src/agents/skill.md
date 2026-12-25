@@ -22,7 +22,7 @@ dna view change <view> --include <you> --by <user>
 
 Then set `DNA_VIEW` to the view and `DNA_BY` to your name, or add `--view <view>` and `--by <you>` to the commands. Only commands that record something take `--by`. A new shell may forget a variable. The commands below leave both out.
 
-`dna view list` names who each view includes, and each is a datum already. Wherever a command takes a datum, name one that the view includes by name or identity, or by its alias. Never add one of them again with `datum add` or `set add`.
+`dna view list` names who each view includes, and each is a datum already. Where a command takes a person, such as `--by` or `--awaits`, name one that the view includes by name or identity, or by its alias. Where it takes any other datum, its name, alias, or identity will do. Never add one of them again with `datum add` or `set add`.
 
 ### Look before you add
 
@@ -35,7 +35,7 @@ dna change recent --most 50
 
 `datum search` comes first. It finds the datums whose own text holds every word you give, such as a name, a note or a message. A word also finds longer words that begin with it, so give the shortest beginning you are sure of. A match is the datum that says the words. For a fact, the row also names the thing, and `dna datum show <thing>` says what holds for it.
 
-`datum find` takes an alias that you know. A command takes an identity, such as `7f3k9m2q/1042`, an alias, or the name of one that the view includes. It does not take the name of anything else, so search for that name first. When a name leads to several, give one of them an alias with `dna datum alias <identity> <alias>`.
+`datum find` takes an alias that you know. A command takes an identity, such as `7f3k9m2q/1042`, an alias, or a name. A name is what the field `name` holds, letter case included. Search first when you do not know it exactly. When a name leads to several, give one of them an alias with `dna datum alias <identity> <alias>`.
 
 ### Record a thing and facts about it
 

@@ -151,6 +151,18 @@ pub trait Network {
     fn last(&self) -> Result<Option<Recording>, Refusal>;
     /// The newest recording made at or before a time.
     fn last_until(&self, at: i64) -> Result<Option<Recording>, Refusal>;
+    /// The datums that connect something as their field and have exactly this text as their content: the facts of one
+    /// field that say this, whether or not they hold.
+    fn saying(&self, field: Id, text: &str) -> Result<Vec<Id>, Refusal> {
+        let mut found = vec![];
+        for (_, id) in self.attached(field, Some(v::FIELD))? {
+            let says = |datum: Datum| matches!(datum.content(), Some(Content::Text(said)) if said == text);
+            if self.find(id)?.is_some_and(says) {
+                found.push(id);
+            }
+        }
+        Ok(found)
+    }
     /// The datums with exactly this text that some datum connects as an alias.
     fn aliases(&self, text: &str) -> Result<Vec<Id>, Refusal>;
     /// Datums whose text may hold all the words, in recorded order in the direction of `way`, beginning after a datum.

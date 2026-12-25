@@ -61,6 +61,7 @@ export interface Without {
 /** A question that must find nothing, or nothing is captured. Only those that count are seen: `only: "every"` sees all. */
 export type Unless =
 	| { do: 'alias'; alias: string; asked?: Asked }
+	| { do: 'named'; name: string; asked?: Asked }
 	| { do: 'connecting'; connects: { to: Id; role?: Id }[]; without?: Without[]; after?: Id; asked?: Asked }
 	| { do: 'state'; thing: Id; field?: Id; asked?: Asked }
 
@@ -108,6 +109,7 @@ export interface Requests {
 	timeline: { scope: Id; asked?: Asked }
 	threads: { most?: number; asked?: Asked }
 	alias: { alias: string; asked?: Asked }
+	named: { name: string; asked?: Asked }
 	/** The datums whose text holds every word in `words`, the one recorded last first, at most 100 without `part`. */
 	words: { words: string; corrected_too?: boolean; part?: Part; asked?: Asked }
 	connecting: {
@@ -299,6 +301,7 @@ export interface Answers {
 		answers: { scope: Id | null; threads: { id: Id; membership: Id; recording: Recording }[]; more: boolean }[]
 	} & Named
 	alias: { datums: Id[] } & Named
+	named: { datums: Id[] } & Named
 	/** For each scope. Go on while there is a `next`, also when a part has no match: DNA looks at 10,000 at once. */
 	words: {
 		answers: {

@@ -146,7 +146,8 @@ fn search_takes_corrected_too_and_parts_and_shows_thirty() {
 #[test]
 fn a_text_that_names_nothing_offers_a_search_for_it() {
     let ada = Ada::new();
-    let thing = ada.add(&["--name", "Bread starters"]);
+    // What a datum says does not stand for it, as its name would.
+    let thing = ada.add(&["Bread starters"]);
 
     let refused = ada.run(&["datum", "show", "Bread starters"]);
     assert_eq!(refused.status, 1, "R944: the command stays refused");

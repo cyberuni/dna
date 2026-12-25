@@ -433,6 +433,12 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             used = Some(reader);
             told
         }
+        Request::Named { name, asked } => {
+            let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
+            let told = json!({ "datums": names.texts(&reader.by_name(name)?) });
+            used = Some(reader);
+            told
+        }
         Request::Words {
             words,
             corrected_too,

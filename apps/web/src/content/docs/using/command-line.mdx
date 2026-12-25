@@ -103,9 +103,11 @@ They fit the version that is installed, while the website describes the newest. 
 
 ## Name things
 
-Where a command takes a datum, give its identity, a word that DNA starts with, such as `member`, an [alias](/dna/concepts/identity/) of it, or the name of one that the view includes. A text is read as the first of these that it is, so an alias wins over a name. An option says what part the datum plays, such as `--by`, and never which of these you typed. An alias and a name are read in the view, so give `--view` or set `DNA_VIEW`. Where a command takes a field, a name such as `done` finds the field that `fact add` made, and the name of a datum is never taken for a field.
+Where a command takes a datum, give its identity, a word that DNA starts with, such as `member`, an [alias](/dna/concepts/identity/) of it, or its name, which is what its field `name` holds. Names and aliases are read letter for letter, so `ann` is not `Ann`. A text is read as the first of these that it is, so an alias wins over a name. An option says what part the datum plays, such as `--by`, and never which of these you typed. An alias and a name are read in the view, so give `--view` or set `DNA_VIEW`. Where a command takes a field, a name such as `done` finds the field that `fact add` made, and the name of a datum is never taken for a field.
 
-A text that leads to nothing, or to several datums, is refused. Nothing is written then. To find a thing by what is said about it, [search](#search-by-words). Only `view new` and `view change` make a datum from a name, and the answer lists the new ones under `new`.
+Where a command takes a person (`--by`, `--awaits`, `--only`, and `inbox`), a name is that of one that the view includes. When the view does not include the one who has the name, the refusal says so and offers `view change`.
+
+A text that leads to nothing, or to several datums, is refused. Nothing is written then. To find a thing by what is said about it, [search](#search-by-words). Only `view new` and `view change` make a datum, from a name that nobody has, and the answer lists the new ones under `new`.
 
 ### Give an alias
 

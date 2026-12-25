@@ -1,5 +1,5 @@
-//! Who or what a text names: an identity, a word of DNA, an alias, or the name of one that the view includes. A field is
-//! named by its alias `field:<text>` in place of a name.
+//! Who or what a text names: an identity, a word of DNA, an alias, or a name. A person who acts is named among those the
+//! view includes. A field is named by its alias `field:<text>` in place of a name.
 
 use super::run::{Stop, Told};
 use crate::service::{has_word, renamed, Client};
@@ -110,8 +110,7 @@ impl<'a> Names<'a> {
 
     /// A text that is an alias of no datum. What it says can still be searched for.
     fn none(&self, text: &str) -> Stop {
-        let mut message =
-            format!("{text:?} is no identity, no word of DNA, no alias, and no name of one that the view includes");
+        let mut message = format!("{text:?} is no identity, no word of DNA, no alias, and no name of a datum");
         if let Some(new) = renamed::word(text) {
             message += &format!(". The word {text:?} is now {new:?}");
         }
@@ -179,7 +178,7 @@ impl<'a> Names<'a> {
         }
     }
 
-    /// The datum that a text stands for, also by the name of one that the view includes.
+    /// The datum that a text stands for, also by its name.
     pub fn datum(&self, text: &str) -> Result<String, Stop> {
         match self.found(text)? {
             Some(id) => Ok(id),
@@ -187,9 +186,14 @@ impl<'a> Names<'a> {
         }
     }
 
-    /// The one that the view includes and that has this name, when there is one.
+    /// The one datum that has this name, when there is one.
     fn by_name(&self, text: &str) -> Result<Option<String>, Stop> {
-        let mut named = self.included_named(text)?;
+        let named = self.having(text)?;
+        self.only_one(text, named)
+    }
+
+    /// The one of those that have a name, when there is one.
+    pub fn only_one(&self, text: &str, mut named: Vec<String>) -> Result<Option<String>, Stop> {
         if named.len() > 1 {
             return Err(self.several(text, &named, 0));
         }
@@ -246,6 +250,26 @@ impl<'a> Names<'a> {
         Ok(includes.filter_map(Value::as_str).map(Into::into).collect())
     }
 
+    /// Those whose field `name` holds this text now, as the view in use counts.
+    fn told_by_name(&self, name: &str) -> Result<Vec<String>, Stop> {
+        let answer = self.ask(&json!({ "do": "named", "name": name, "asked": self.now()? }))?;
+        let found = answer["datums"].as_array().into_iter().flatten();
+        Ok(found.filter_map(Value::as_str).map(Into::into).collect())
+    }
+
+    /// Every datum that has this name, included or not: by its field `name`, and, for one that the view includes and
+    /// that has no such fact, by its content.
+    pub fn having(&self, name: &str) -> Result<Vec<String>, Stop> {
+        let mut all = self.told_by_name(name)?;
+        for one in self.included_named(name)? {
+            if !all.contains(&one) {
+                all.push(one);
+            }
+        }
+        all.sort_by_key(|id| id.rsplit('/').next().and_then(|number| number.parse::<u64>().ok()));
+        Ok(all)
+    }
+
     /// Those that the view in use includes and that have this name: what the field `name` holds, or, for one with no
     /// such fact, its content.
     pub fn included_named(&self, name: &str) -> Result<Vec<String>, Stop> {
@@ -289,14 +313,28 @@ impl<'a> Names<'a> {
             self.keep(&found, text);
             return Ok(found);
         }
-        match self.by_name(text)? {
+        let named = self.included_named(text)?;
+        match self.only_one(text, named)? {
             Some(found) => Ok(found),
-            None => {
-                let message = format!("the view {} includes nobody with the name {text:?}", self.view()?);
-                let refused = json!({ "cause": "no-such-included", "message": message });
-                Err(Stop::offered(refused, Told::Views))
-            }
+            None => Err(self.not_among(text)?),
         }
+    }
+
+    /// Nobody that the view includes has this name. When some datum has it, the refusal says which, and how to include it.
+    fn not_among(&self, text: &str) -> Result<Stop, Stop> {
+        let view = self.view()?;
+        let found = self.told_by_name(text)?;
+        if found.is_empty() {
+            let message = format!("the view {view} includes nobody with the name {text:?}");
+            let refused = json!({ "cause": "no-such-included", "message": message });
+            return Ok(Stop::offered(refused, Told::Views));
+        }
+        let message = format!(
+            "the view {view} does not include {text:?}, which is the name of {}",
+            listed(&found)
+        );
+        let refused = json!({ "cause": "not-included", "message": message, "found": found });
+        Ok(Stop::offered(refused, Told::Include(found, view.into())))
     }
 
     pub fn people(&self, texts: &[String]) -> Result<Vec<String>, Stop> {

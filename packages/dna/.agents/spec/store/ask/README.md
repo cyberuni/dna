@@ -89,11 +89,11 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 ### **UC10** (induced) — Reach a datum by another name (A3.1)
 <!-- ail sdd.from: dna-spec; sdd.serves: store#A3.1 -->
 
-- **Trigger:** an actor has an alias, or a duplicate, of a datum it wants.
-- **Entry node:** `H` for an alias, `G` for a merge, and `Q` for the question.
+- **Trigger:** an actor has an alias, the name, or a duplicate of a datum it wants.
+- **Entry node:** `H` for an alias, `K` for a name, `G` for a merge, and `Q` for the question.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** the alias, or the datum; the view in use; any of the four settings the actor chooses.
-- **Success:** the datum the alias leads to, or the state of everything merged with the datum.
+- **Inputs:** the alias, the name, or the datum; the view in use; any of the four settings the actor chooses.
+- **Success:** the datum the alias leads to, the datums that have the name, or the state of everything merged with the datum.
 - **Extensions:**
   - **UC10.1** (assumed) The alias is attached (K34) to no datum: the answer says so (E222).
     <!-- ail -->
@@ -103,6 +103,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail sdd.from: dna-spec -->
   - **UC10.4** (assumed) A question by alias has a world time that is no date, such as a chapter: refused (E235).
     <!-- ail -->
+  - **UC10.5** (assumed) No datum has the name: the answer says so (E241).
+    <!-- ail sdd.from: UC10; sdd.decided-by: decisions#D145 -->
 
 ### **UC11** (induced) — Find datums by what they connect (A3.2, A4.1, A6.1)
 <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D26; sdd.serves: store#{A3.2, A4.1, A6.1} -->
@@ -210,6 +212,9 @@ flowchart TD
   H -->|E221: attached to one datum| h1[That datum]
   H -->|E222: attached to no datum| h2[Told that nothing has it]
   H -->|E223: attached to several datums| h3[All of them]
+  K([A name])
+  K -->|E240: the field name of one datum or more holds it| k1[All of them]
+  K -->|E241: that of no datum does| k2[Told that nothing is called so]
   G([A thing with a merge])
   G -->|E224: the merge is counted, and not corrected| g1[The facts of both]
   G -->|E225: the merge is not counted, or is corrected| g2[Its own facts, and those of what other merges join to it]
@@ -402,6 +407,8 @@ flowchart TD
   <!-- ail sdd.from: UC10, UC11; sdd.decided-by: decisions#D58 -->
 - **R281** (assumed) A question by alias that names no world time is answered for the present, whatever scopes it names, also a story with a timeline of its own, for which R229 has another rule. One whose world time is no date, such as a chapter of a story, is refused, naming the world time. One whose world time is a date is refused as any other question is, when that date is not on the timeline of a scope it names (R236) (E235).
   <!-- ail sdd.from: UC10 -->
+- **R991** (assumed) A question by name returns every datum whose field `name` holds exactly that text, letter case included, as what holds for the datum in that field and in no scope says it in the view in use, for the moment the question asks about, and no other. So a name that was changed or withdrawn, or that only authors who are not counted gave, finds nothing. A datum with that text as its content and no such fact is not returned. Every datum that has the name is returned, however many there are and whatever the text is made of (E240, E241).
+  <!-- ail sdd.from: UC10; sdd.decided-by: decisions#D145 -->
 
 ### UC11
 

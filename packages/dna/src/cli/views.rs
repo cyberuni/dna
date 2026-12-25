@@ -23,7 +23,7 @@ pub struct New {
 pub struct Change {
     /// The view to change, by name or identity. DNA_VIEW does not stand in for it
     view: String,
-    /// Include what this one recorded, not the datum itself: an identity, an alias, or a name for a new person. Give it
+    /// Include what this one recorded, not the datum itself: an identity, an alias, or a name. A name that nobody has makes a new person. Give it
     /// again for each one. All are included, or none
     #[arg(long, required = true)]
     include: Vec<String>,
@@ -32,9 +32,9 @@ pub struct Change {
     by: String,
 }
 
-/// An identity, an alias, or the name of one that the view in use includes stands for who it names. Any other text
-/// stays, and names a new person.
-fn held_or_new(names: &Names<'_>, text: &str) -> Result<String, Stop> {
+/// An identity, an alias, or a name stands for who it names. Any other text stays, and names a new person. `wide` looks
+/// for every datum of the name, and otherwise only for those that the view in use includes.
+fn held_or_new(names: &Names<'_>, text: &str, wide: bool) -> Result<String, Stop> {
     let reads = names.view_if_any().is_some() && !is_identity(text) && names.word(text)?.is_none();
     if reads && !text.trim().is_empty() {
         let found = names.alias(text)?;
@@ -44,10 +44,12 @@ fn held_or_new(names: &Names<'_>, text: &str) -> Result<String, Stop> {
         if let Some(found) = found.into_iter().next() {
             return Ok(found);
         }
-        match names.included_named(text)?.as_slice() {
-            [] => {}
-            [one] => return Ok(one.clone()),
-            _ => return names.person(text),
+        let named = match wide {
+            true => names.having(text)?,
+            false => names.included_named(text)?,
+        };
+        if let Some(one) = names.only_one(text, named)? {
+            return Ok(one);
         }
     }
     Ok(text.into())
@@ -71,10 +73,11 @@ impl New {
         } else {
             &self.include
         };
-        let by = held_or_new(&names, &self.by)?;
+        // Who sets it up is read as before, unless the same text is included, which then stands for one datum.
+        let by = held_or_new(&names, &self.by, self.include.contains(&self.by))?;
         let include = include
             .iter()
-            .map(|one| held_or_new(&names, one))
+            .map(|one| held_or_new(&names, one, !self.include.is_empty()))
             .collect::<Result<Vec<_>, _>>()?;
         let mut new: Vec<&String> = vec![];
         for who in include.iter().chain([&by]) {
@@ -225,13 +228,12 @@ fn to_include(names: &Names<'_>, included: &[String], text: &str) -> Result<Opti
         if handled.len() > 1 {
             names.person(text)?;
         }
-        handled.pop()
+        match handled.pop() {
+            Some(one) => Some(one),
+            None => names.only_one(text, names.having(text)?)?,
+        }
     };
-    let there = match &found {
-        Some(found) => included.contains(found),
-        None => !names.included_named(text)?.is_empty(),
-    };
-    if there {
+    if found.as_ref().is_some_and(|found| included.contains(found)) {
         let message = format!("the view includes {text:?} already");
         let refused = json!({ "cause": "already-there", "message": message });
         return Err(Stop::offered(refused, Told::Views));

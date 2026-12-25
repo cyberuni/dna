@@ -193,8 +193,29 @@ fn a_new_name_beside_a_datum_that_has_it_is_refused() {
             "datum", "add", "--name", "Gus", "--alias", "p/gus", "--by", &me, "--view", "chat",
         ])
         .done();
+    // A name that the datum has is that datum, so both ways include it once, and no second Gus is made.
+    let told = place.run(&[
+        "view",
+        "change",
+        "chat",
+        "--include",
+        "Gus",
+        "--include",
+        "p/gus",
+        "--by",
+        &me,
+    ]);
+    assert!(
+        told.status == 0 && told.out.contains("included[1]: Gus ("),
+        "{}",
+        told.out
+    );
+    assert!(!told.out.contains("new["), "{}", told.out);
+    // A datum with only content has no name until the view includes it, so a new name beside it is still refused.
+    let added = place.json(&["datum", "add", "Mia", "--by", &me, "--view", "chat"]);
+    let mia = added["keys"]["it"].as_str().unwrap();
     let before = place.run(&["view", "list"]).done();
-    for two in [["Gus", "p/gus"], ["p/gus", "Gus"]] {
+    for two in [["Mia", mia], [mia, "Mia"]] {
         let told = place.run(&[
             "view",
             "change",

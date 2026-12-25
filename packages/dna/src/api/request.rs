@@ -60,6 +60,12 @@ pub enum Request {
         #[serde(default)]
         asked: Asked,
     },
+    /// The datums whose field `name` holds exactly this text.
+    Named {
+        name: String,
+        #[serde(default)]
+        asked: Asked,
+    },
     /// The datums that say some words.
     Words {
         words: String,

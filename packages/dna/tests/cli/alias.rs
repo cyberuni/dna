@@ -166,9 +166,7 @@ fn each_place_that_takes_a_datum_takes_a_name() {
     }
     assert_eq!(ada.json(&["datum", "get", "annie"])["datums"][0]["id"], ann);
 
-    // A datum that the view does not include is not found by its name, and a field is never one.
-    ada.add(&["--name", "Zed"]);
-    ada.refused(&["datum", "show", "Zed"], "not-named");
+    // A field is never read by a name.
     let added = ada.json(&["fact", "add", "Todo", "Ann", "1"]);
     assert_ne!(added["keys"]["field"], ann);
     assert!(added["keys"]["field"].is_string(), "{added}");
@@ -201,4 +199,113 @@ fn an_answer_tells_which_datums_a_name_made() {
         &bo,
     ]);
     assert!(out.contains("new[1]: Gil ("), "{out}");
+}
+
+/// R880: the plain case, for a datum that the view does not include.
+#[test]
+fn a_datum_that_was_added_with_a_name_is_named_by_it() {
+    let ada = Ada::new();
+    let ann = ada.add(&["--name", "Ann"]);
+    ada.done(&["fact", "add", "Ann", "job", "nurse"]);
+    assert!(ada.done(&["datum", "show", "Ann"]).contains("nurse"));
+    ada.done(&["datum", "alias", "Ann", "annie"]);
+    assert_eq!(ada.json(&["datum", "get", "annie"])["datums"][0]["id"], *ann);
+    ada.refused(&["datum", "show", "ann"], "not-named");
+
+    // Names with no word are found as any other.
+    for name in ["C++", "++", "日本"] {
+        let id = ada.add(&["--name", name]);
+        assert_eq!(ada.json(&["datum", "get", name])["datums"][0]["id"], *id, "{name}");
+    }
+
+    // Several are refused, with each identity and an alias to give.
+    let other = ada.add(&["--name", "Ann"]);
+    let refused = ada.refused(&["datum", "show", "Ann"], "several-named");
+    assert_eq!(refused["found"], json!([ann, other]));
+    let offered = format!("datum alias {ann} <alias> --by <your-identity> --view chat");
+    let help = refused["help"].as_array().unwrap();
+    assert!(
+        help.iter().any(|one| one.as_str().unwrap().ends_with(&offered)),
+        "{help:?}"
+    );
+}
+
+/// R880, R991: a name follows what holds now, and only what counts.
+#[test]
+fn a_name_that_was_changed_withdrawn_or_not_counted_finds_nothing() {
+    let ada = Ada::new();
+    let ann = ada.add(&["--name", "Ann"]);
+    ada.done(&["fact", "edit", "Ann", "name", "Anna", "--meaning", "happened"]);
+    assert_eq!(ada.json(&["datum", "get", "Anna"])["datums"][0]["id"], *ann);
+    ada.refused(&["datum", "get", "Ann"], "not-named");
+    ada.done(&["fact", "withdraw", "Anna", "name"]);
+    ada.refused(&["datum", "get", "Anna"], "not-named");
+
+    // What one that the view does not include says gives no name.
+    let eve = ada.add(&["--alias", "who/eve"]);
+    let bo = ada.add(&["Bo the datum"]);
+    ada.done(&["fact", "add", &bo, "name", "Bo", "--by", &eve]);
+    ada.refused(&["datum", "get", "Bo"], "not-named");
+
+    // One that is included and has no fact in `name` is named by its content, and nothing else is.
+    ada.done(&["view", "change", "chat", "--include", &bo]);
+    ada.add(&["Loose"]);
+    ada.refused(&["datum", "get", "Loose"], "not-named");
+    let tea = ada.add(&["Tea"]);
+    ada.done(&["view", "change", "chat", "--include", &tea]);
+    assert_eq!(ada.json(&["datum", "get", "Tea"])["datums"][0]["id"], *tea);
+}
+
+/// R992: who acts is one that the view includes.
+#[test]
+fn a_person_who_is_not_included_is_told_so_with_how_to_include() {
+    let ada = Ada::new();
+    let mia = ada.add(&["--name", "Mia"]);
+    for typed in [
+        &["datum", "add", "x", "--by", "Mia"][..],
+        &["inbox", "--by", "Mia"],
+        &["datum", "show", "name", "--only", "Mia"],
+        &["thread", "post", &mia, "Hello", "--awaits", "Mia"],
+    ] {
+        let refused = ada.refused(typed, "not-included");
+        assert_eq!(refused["found"], json!([mia]), "{typed:?}");
+        let message = refused["message"].as_str().unwrap();
+        assert!(
+            message.contains("does not include") && message.contains(&mia),
+            "{message}"
+        );
+    }
+    let told = ada.run(&["inbox", "--by", "Mia"]);
+    assert!(
+        told.out.contains(&format!("view change chat --include {mia}")),
+        "{}",
+        told.out
+    );
+    ada.follow_all(&told);
+    ada.done(&["inbox", "--by", "Mia"]);
+}
+
+/// R895, R897, R989: a name that one datum has includes that datum.
+#[test]
+fn including_a_name_that_a_datum_has_makes_no_second_one() {
+    let ada = Ada::new();
+    let mia = ada.add(&["--name", "Mia"]);
+    let added = ada.json(&["view", "change", "chat", "--include", "Mia"]);
+    assert_eq!(added["keys"], json!({}));
+    assert!(added["new"].is_null(), "{added}");
+    assert_eq!(ada.json(&["datum", "get", "Mia"])["datums"][0]["id"], *mia);
+    ada.refused(&["view", "change", "chat", "--include", "Mia"], "already-there");
+
+    let lee = ada.add(&["--name", "Lee"]);
+    let made = ada.json(&["view", "new", "team", "--by", "Lee", "--include", "Lee"]);
+    assert_eq!(made["by"], *lee, "{made}");
+    assert!(made["new"].is_null(), "{made}");
+
+    ada.add(&["--name", "Kim"]);
+    ada.add(&["--name", "Kim"]);
+    ada.refused(&["view", "change", "chat", "--include", "Kim"], "several-named");
+    ada.refused(
+        &["view", "new", "other", "--by", "Ada", "--include", "Kim"],
+        "several-named",
+    );
 }

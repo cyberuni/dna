@@ -61,6 +61,10 @@ fn derivations_index() -> String {
 const NO_FIELD: i64 = 0;
 const SEVERAL_FIELDS: i64 = i64::MIN;
 
+/// The facts of a field that say a text.
+const SAYING: &str = "select datum.id from attached cross join datum on datum.id = attached.datum \
+                      where attached.target = ? and attached.role = ? and datum.kind = ? and datum.content = ?";
+
 const LAST: &str = "select * from recording order by id desc limit 1";
 
 /// A capture is seldom larger than this many datums.
@@ -944,6 +948,18 @@ impl Network for Sqlite {
     fn last_until(&self, at: i64) -> Result<Option<Recording>, Refusal> {
         let found = self.recordings("select * from recording where at <= ? order by at desc limit 1", [at])?;
         Ok(found.into_iter().next().map(|(recording, _)| recording))
+    }
+
+    /// `cross join` keeps the order: the facts of the field first, each then read by its identity. Without it, SQLite can
+    /// read every datum of the store for the text.
+    fn saying(&self, field: Id, text: &str) -> Result<Vec<Id>, Refusal> {
+        let mut find = self.file.prepare_cached(SAYING)?;
+        let found = find
+            .query_map(params![stored(field), stored(v::FIELD), TEXT, text], |row| {
+                number(row, 0)
+            })?
+            .collect::<Result<_, _>>()?;
+        Ok(found)
     }
 
     fn aliases(&self, text: &str) -> Result<Vec<Id>, Refusal> {

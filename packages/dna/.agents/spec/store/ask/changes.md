@@ -82,6 +82,8 @@ The owner approved `alias` in place of `handle`, 2026-12-25 (decisions#D145). On
 
 Induced from the specification, "Identity" and "Splitting and merging".
 
+A name is another way to reach a datum (decisions#D145). Added E240 and E241 to the decision graph. Updated: text.
+
 ## UC10.1
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
@@ -909,3 +911,11 @@ The independent spec judge, second round, 2026-12-24, accepted by the coordinati
 The independent spec judge, third round, 2026-12-24, accepted by the coordinating agent. The sentence on handles could be read two ways. It says what the program did already. Updated: text.
 
 The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+
+## R991
+
+The command line needs to find a datum by its name (decisions#D145), and no question did so exactly: a search for words has a limit and misses a name with no word. Added.
+
+## UC10.5
+
+The extension for a name that nothing has (decisions#D145). Added.

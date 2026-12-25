@@ -28,6 +28,7 @@ const ACTIONS: &[&str] = &[
     "state",
     "members",
     "alias",
+    "named",
     "words",
     "connecting",
     "steps",
@@ -45,9 +46,8 @@ pub fn has_author(action: &str) -> bool {
 
 pub fn place_of_view(action: &str) -> Place {
     match action {
-        "state" | "members" | "threads" | "alias" | "words" | "connecting" | "steps" | "fresh" | "derived" => {
-            Place::Settings
-        }
+        "state" | "members" | "threads" | "alias" | "named" | "words" | "connecting" | "steps" | "fresh"
+        | "derived" => Place::Settings,
         "edit" | "erase" | "drop" | "get" | "changes" | "recent" => Place::Request,
         _ => Place::None,
     }
@@ -291,6 +291,14 @@ pub fn all() -> Vec<Value> {
             "Find a datum by its alias in another place, such as acme/shop#12.",
             &["alias"],
             json!({ "alias": text("The alias, exactly"), "asked": asked() }),
+            reads(),
+        ),
+        tool(
+            "dna_named",
+            "Find by name",
+            "Find the datums whose field `name` holds exactly this text, letter case included.",
+            &["name"],
+            json!({ "name": text("The name, exactly"), "asked": asked() }),
             reads(),
         ),
         tool(

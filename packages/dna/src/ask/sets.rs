@@ -1,10 +1,10 @@
-//! The members of a set by list, and the datums an alias leads to.
+//! The members of a set by list, and the datums an alias or a name leads to.
 
-use super::{Condition, Network, Only, Place, Reader, Refusal, Toward};
-use crate::datum::{vocabulary as v, Id};
+use super::{Condition, Network, Only, Place, Reader, Reading, Refusal, Standing, Toward};
+use crate::datum::{vocabulary as v, Content, Id};
 use std::{
     cmp::Ordering,
-    collections::{BinaryHeap, HashSet},
+    collections::{BTreeSet, BinaryHeap, HashSet},
 };
 
 /// More than any set has, and still a number that a store can count to.
@@ -261,6 +261,29 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             }
         }
         Ok(members)
+    }
+
+    /// Every datum whose field `name` holds exactly this text. Only the facts that say the text are looked at, and then
+    /// what holds for each datum that they are about.
+    pub fn by_name(&self, name: &str) -> Result<Vec<Id>, Refusal> {
+        let mut about = BTreeSet::new();
+        for fact in self.network.saying(v::NAME, name)? {
+            if let Some(fact) = self.datum(fact)? {
+                about.extend(fact.all(v::SUBJECT));
+            }
+        }
+        let mut found = vec![];
+        for thing in about {
+            let state = self.field_in(thing, v::NAME, None)?;
+            let Reading::Facts(facts) = state.reading else {
+                continue;
+            };
+            let holds = |one: &Standing| matches!(one.fact.content(), Some(Content::Text(said)) if said == name);
+            if facts.iter().any(holds) {
+                found.push(thing);
+            }
+        }
+        Ok(found)
     }
 
     /// Every datum that an alias, such as `cyberuni/dna#12`, leads to.

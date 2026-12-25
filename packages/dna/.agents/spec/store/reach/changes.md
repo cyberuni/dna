@@ -786,6 +786,8 @@ Code review, 2026-12-25 (decisions#D144). A person could name a field `view` in 
 
 The owner asked for an alias that stands for a person, 2026-12-25 (decisions#D145). That every place which takes a datum takes its id, its alias, or its name is the brief that followed; that a field is never read by a name is the agent's choice. Updated: text.
 
+The owner approved that every place which takes a datum takes its id, its alias, or its name, 2026-12-25 (decisions#D145). The first form read a name of included ones only, which the agent had chosen, so `datum add --name Ann` and then `fact add Ann` failed. Updated: text.
+
 ## R881
 
 Agent's choice, 2026-12-24 (decisions#D123). A wrong or a shared handle must not change, or erase, some other datum.
@@ -813,6 +815,8 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 Second code review, 2026-12-25 (decisions#D144). What both options together do was not said.
 
 The rule by which these read a name is now that of every datum (R880), and a refusal for several is R988 (decisions#D145). Updated: text.
+
+Who acts is still one that the view includes. What a name is comes from R880 now, and a name of one that is not included has its own refusal, R992 (decisions#D145). Updated: text.
 
 ## R883
 
@@ -930,6 +934,8 @@ Second code review, 2026-12-25 (decisions#D144). Who is given twice was not said
 
 Updated with the word `alias` (decisions#D145). That a name someone included has is refused is said here too. Updated: text.
 
+A name that one datum has includes that datum, where it made a second one (decisions#D145). Updated: text.
+
 ## R896
 
 Agent's choice, 2026-12-24 (decisions#D123). An addition by someone who does not count has no effect (store#R18), and a second person with the name of a voice could not be told from the first.
@@ -953,6 +959,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 A name of one that the view of `DNA_VIEW` includes made a second datum of that name, which no name could tell apart. It is now taken, as at every other place (decisions#D145, the agent's choice). Updated: text.
+
+`--include` takes a datum of the name whether or not the view of `DNA_VIEW` includes it (decisions#D145). The rest of `view new` is left for later work. Updated: text.
 
 ## R898
 
@@ -1139,3 +1147,7 @@ A mistyped name silently made a datum (decisions#D145). Added.
 ## R990
 
 The names that `handle` had are refused as those of the rename before are (decisions#D144, D145). Added.
+
+## R992
+
+So that a refusal does not say that nobody has a name that a datum has (decisions#D145). Added.

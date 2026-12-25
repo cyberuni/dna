@@ -112,8 +112,12 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             lines: Seen::default(),
             current: Seen::default(),
         };
-        for scope in settings.scopes.iter().flatten() {
-            reader.named(*scope)?;
+        let voices = match &settings.voices {
+            Voices::Only(voices) => voices.as_slice(),
+            _ => &[],
+        };
+        for named in settings.scopes.iter().flatten().chain(voices) {
+            reader.named(*named)?;
         }
         for scope in &settings.scopes {
             reader.at(*scope)?;
@@ -388,6 +392,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
 
     /// The points of the timeline that a scope has of its own, in order.
     pub fn points(&self, scope: Id) -> Result<Option<Vec<Id>>, Refusal> {
+        self.named(scope)?;
         Ok(self.line(Some(scope))?.map(|line| {
             let mut points: Vec<(i64, Id)> = line.iter().map(|(id, place)| (*place, *id)).collect();
             points.sort_unstable();

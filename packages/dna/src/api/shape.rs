@@ -100,11 +100,14 @@ pub fn recording(names: &Names<'_>, recording: &Recording) -> Value {
 }
 
 pub fn field<N: Network + ?Sized>(names: &Names<'_>, reader: &Reader<'_, N>, state: &FieldState) -> Value {
-    let mut shown = json!({ "field": names.text(state.field), "scope": state.scope.map(|id| names.text(id)) });
+    let rule = reader.schema().rule(state.field).0;
+    let mut shown = json!({
+        "field": names.text(state.field), "scope": state.scope.map(|id| names.text(id)), "rule": names.text(rule),
+    });
     match &state.reading {
         Reading::Facts(facts) => {
             // A field read as "every" has several facts, and they do not contradict each other.
-            let is_current = reader.schema().rule(state.field).0 == v::CURRENT;
+            let is_current = rule == v::CURRENT;
             shown["disagree"] = (is_current && facts.len() > 1).into();
             let fact = |standing: &crate::ask::Standing| {
                 let mut shown = datum(names, &standing.fact);

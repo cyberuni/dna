@@ -186,6 +186,15 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     /// Everything within some steps, the nearest first. `steps: None` goes as far as the network does.
     pub fn follow(&self, from: Id, ways: &[Way], steps: Option<usize>, most: usize) -> Result<Vec<Steps>, Refusal> {
         self.named(from)?;
+        for way in ways {
+            let (one, other) = match *way {
+                Way::Role(id) | Way::Field(id) => (id, None),
+                Way::Pair(one, other) => (one, Some(other)),
+            };
+            for named in [one].into_iter().chain(other) {
+                self.named(named)?;
+            }
+        }
         self.scopes
             .iter()
             .map(|scope| self.follow_in(from, ways, steps, most, *scope))

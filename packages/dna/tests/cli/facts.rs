@@ -106,6 +106,39 @@ fn a_fact_is_added_and_makes_its_field() {
 }
 
 #[test]
+fn a_field_is_read_by_the_rule_that_has_effect() {
+    let ada = Ada::new();
+    let done = |request: Value| ada.json(&["do", &request.to_string()]);
+    let instance = done(json!({ "do": "instances" }))["instances"][0]["id"].clone();
+    let [ann, cy, cost] = [&["Ann"][..], &["Cy"], &["cost", "--handle", "field:cost"]].map(|add| ada.add(add));
+    // Cy is no voice yet, so this rule never has effect, also when Cy becomes one.
+    let says = |by: &str, connects: Value| {
+        done(json!({ "do": "capture", "by": by, "datums": [{ "connects": connects }] }));
+    };
+    says(&cy, json!({ "instance": instance, "reads": cost, "by rule": "every" }));
+    says(&ada.me, json!({ "instance": instance, "voice": cy }));
+    ada.done(&["fact", "add", &ann, "cost", "1"]);
+    ada.refused(&["fact", "add", &ann, "cost", "2"], "already-there");
+    assert_eq!(held(&ada, &ann, "cost").len(), 1, "R889");
+
+    // The set-up has effect whoever wrote it.
+    let set_up = json!({
+        "do": "set-up", "name": "other", "by": "Dee", "voices": [ada.me], "reads": { (cost): "every" },
+    });
+    done(set_up);
+    for value in ["3", "4"] {
+        ada.done(&["fact", "add", &ann, "cost", value, "-i", "other"]);
+    }
+    let told = ada.json(&["datum", "show", &ann, "--field", "cost", "-i", "other"]);
+    let state = &told["state"][0];
+    assert_eq!(
+        (&state["rule"], state["facts"].as_array().unwrap().len()),
+        (&json!("every"), 3),
+        "R889"
+    );
+}
+
+#[test]
 fn two_adds_at_once_make_one_field_and_one_fact() {
     let ada = Ada::new();
     for round in 0..3 {

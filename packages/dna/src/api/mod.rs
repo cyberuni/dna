@@ -356,6 +356,10 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             let set = names.id(set)?;
             let fields = fields.iter().map(|field| names.id(field));
             let fields = fields.collect::<Result<Vec<_>, _>>()?;
+            // Also when the set has no member whose fields are read.
+            for field in &fields {
+                reader.named(*field)?;
+            }
             let mut sets = vec![];
             let mut show = |scope: Option<Id>, members: Vec<Member>| -> Result<(), Failure> {
                 let mut shown = vec![];

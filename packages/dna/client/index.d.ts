@@ -175,6 +175,8 @@ export interface Fact extends Datum {
 export interface FieldState {
 	field: Id
 	scope: Id | null
+	/** How the instance reads the field: the one that holds, every one there was, or the total. */
+	rule: 'current' | 'every' | 'sum'
 	/** What holds. Absent when the field is read as a sum. */
 	facts?: Fact[]
 	/** The field is to have one value, and several hold. */

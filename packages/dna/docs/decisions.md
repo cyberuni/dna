@@ -638,6 +638,11 @@ GitHub is often short of Macs, and cancels a check that found none after 15 minu
 The cost: a fault on macOS that only two changes together make shows up after the merge, and not before it.
 Alternatives: keep both, and start the check again until a Mac is free, which held four finished pull requests for hours; or test on macOS only at a release, which finds each fault late. What would change it: such a fault that reached `main`, or Macs that are free again.
 
+**D140. What holds for a field comes with the rule it was read by.** Agent, on 2026-12-24, on [dna#54](https://github.com/cyberuni/dna/issues/54). The owner said: "actually fix any actual bugs first".
+The commands for facts worked out the rule by themselves, and not always as the store does, so one could end a fact that it should have kept. Only DNA knows which parts of a schema have effect (store#R18). The answer now says `rule`:
+`current`, `every` or `sum`.
+Alternatives: to repeat the store's reasoning in the command line, which was the fault; or a request of its own for a schema, which is more to learn for the same word. What would change it: a program that needs the whole schema.
+
 **D137. A pull request does not wait for a Mac.** Owner, on 2026-12-24, later than D135: "The mac runner is still not available most of the time. maybe we have to disable is for now and only do is during release?"
 The agent proposed to keep the nightly run beside the release, and the owner said: "yes, build it and merge once linux passes".
 Of the last 16 tries that had ended by then, 10 never got a machine, and one finished pull request was tried seven times in a row without one. The night holds up nothing, and warns before a release does.

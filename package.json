@@ -3,6 +3,7 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
+		"build": "pnpm --recursive build",
 		"web": "pnpm --filter @cyberuni/web",
 		"lint": "biome check && pnpm --filter @cyberuni/dna lint",
 		"lint:fix": "biome check --write && pnpm --filter @cyberuni/dna lint:fix",

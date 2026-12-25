@@ -29,7 +29,7 @@ export const moments = (view, by) =>
 	by &&
 	el(
 		'details',
-		{ class: 'moments small' },
+		{ class: 'moments small', 'data-of': by.id },
 		el('summary', {}, 'This page then'),
 		thenLink(view, by, 'as of this recording'),
 		' or ',

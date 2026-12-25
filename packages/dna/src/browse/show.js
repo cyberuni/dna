@@ -115,10 +115,21 @@ export function fill(parent, parts) {
 		made.said = said
 		return made
 	})
+	// What a person opened stays open in a part that is drawn again, and the keyboard stays on the same words.
+	const redrawn = nodes.map((node) => [before.get(node.dataset.key), node]).filter(([old, node]) => old && old !== node)
+	const focused = redrawn.find(([old]) => old.contains(document.activeElement))
+	const same = (one) => `${one.tagName} ${one.closest('[data-of]')?.dataset.of} ${one.textContent}`
+	const wanted = focused && same(document.activeElement)
+	for (const [old, node] of redrawn) {
+		const open = new Set([...old.querySelectorAll('details[open][data-of]')].map((one) => one.dataset.of))
+		for (const one of open.size ? node.querySelectorAll('details[data-of]') : []) one.open = open.has(one.dataset.of)
+	}
 	nodes.forEach((node, at) => {
 		if (parent.children[at] !== node) parent.insertBefore(node, parent.children[at] ?? null)
 	})
 	while (parent.children.length > nodes.length) parent.lastElementChild.remove()
+	const next = focused && [...focused[1].querySelectorAll('a, button, summary')].find((one) => same(one) === wanted)
+	next?.focus({ preventScroll: true })
 }
 
 export const say = (words) => (document.getElementById('said').textContent = words)

@@ -2,6 +2,7 @@
 
 import { asked, scopesOf, write } from './address.js'
 import { ask, unkept } from './ask.js'
+import { CHANGED, comparer } from './marks.js'
 import { moments } from './moments.js'
 import { chooser, whoIs } from './person.js'
 import { content, el, fill, know, link, nameOf, note, quiet, say, tag, time } from './show.js'
@@ -17,9 +18,9 @@ export async function open(view) {
 	let most = MOST
 	let last
 	let name
-	/** What each message says and whom it waits for, to tell what another setting changes. */
-	let messages
-	let marks
+	let seen
+	const marks = comparer(view.before)
+	const missing = el('div')
 	const scopes = scopesOf(view.settings)
 	const title = el('h1', { dir: 'auto' })
 	const parts = el('div')
@@ -65,18 +66,17 @@ export async function open(view) {
 		const named = await ask({ do: 'state', thing: view.id, field: 'name', asked: asked(view.settings) })
 		if (!view.isCurrent()) return
 		know(named)
-		name = JSON.stringify(named.state.map((state) => [state.scope, state.facts?.map((fact) => fact.id)]))
-		messages = answer.sets.map((one) => ({
-			scope: one.scope,
-			more: one.more,
-			// The newest first.
-			all: one.members.map((message) => ({ id: message.id, at: message.recording.at, says: said(message) })),
-		}))
-		// Compared once, so that what comes later is not taken for something that a setting changed.
-		marks ??= { ...compare(view.before?.messages, messages), isRenamed: view.before && view.before.name !== name }
+		// A name in a scope that has none changes nothing, so only the names themselves count.
+		name = named.state.flatMap((state) => state.facts?.map((fact) => fact.id) ?? []).join()
+		seen = { name, sets: answer.sets, most }
+		marks.compare(seen)
+		fill(missing, marks.gone.length ? [['gone', marks.gone, () => gone(marks.gone)]] : [])
 		const isFirst = !parts.isConnected
 		const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 80
-		title.replaceChildren(link(view.id), ...(marks.isRenamed ? [' ', tag('changed from the view before', 'warn')] : []))
+		fill(title, [
+			['name', view.id, () => link(view.id)],
+			...(marks.isRenamed ? [['mark', 0, () => el('span', {}, ' ', tag(CHANGED, 'warn'))]] : []),
+		])
 		earlier.hidden = !answer.sets.some((one) => one.more)
 		fill(
 			parts,
@@ -90,31 +90,23 @@ export async function open(view) {
 						scopes.length > 1 && el('h2', {}, one.scope ? link(one.scope) : 'In no scope'),
 						el('ol', { class: 'plain', 'aria-label': 'Messages, the newest last' }),
 						el('p', {}, 'This thread has no message in this view.'),
-						gone(marks.gone.get(one.scope)),
 					),
 			]),
 		)
 		answer.sets.forEach((one, at) => {
-			const [items, none] = [...parts.children[at].children].filter((part) => part.matches('ol, p:not(.note)'))
+			const [items, none] = [...parts.children[at].children].slice(-2)
 			const members = one.members.toReversed()
 			fill(
 				items,
 				members.map((message) => [
 					message.membership + message.id,
 					[message, whoIs(view)?.by, post.canAnswer],
-					() =>
-						item(
-							view,
-							message,
-							whoIs(view),
-							post.canAnswer && post.reply,
-							marks.changed.get(`${one.scope} ${message.id}`),
-						),
+					() => item(view, message, whoIs(view), post.canAnswer && post.reply, marks.of(one.scope, message.id)),
 				]),
 			)
 			none.hidden = members.length > 0
 		})
-		if (isFirst) view.main.replaceChildren(title, earlier, parts, post.node)
+		if (isFirst) view.main.replaceChildren(title, missing, earlier, parts, post.node)
 		// The inbox counts the voices of the instance and the person, so the mark names a message that it knows.
 		const me = whoIs(view)?.by
 		const isCounted = ({ recording }) => recording.by === me || view.voices.includes(recording.by)
@@ -125,43 +117,19 @@ export async function open(view) {
 		last = newest
 	}
 	await refresh()
-	return { refresh, state: () => messages && { name, messages }, followsTime: !view.settings.at }
+	return { refresh, state: () => seen, followsTime: !view.settings.at }
 }
 
-const said = (message) => JSON.stringify([message.state[0]?.facts?.map((fact) => fact.id), message.waits ?? []])
-
-/** What differs from the view before. A message that only one of the two views had read so far is no difference. */
-function compare(before, now) {
-	const changed = new Map()
-	const gone = new Map()
-	for (const one of before ? now : []) {
-		const old = before.find(({ scope }) => scope === one.scope)
-		if (!old) continue
-		const wasRead = (message, by) => !by.more || message.at >= by.all.at(-1)?.at
-		const earlier = new Map(old.all.map((message) => [message.id, message]))
-		const ids = new Set(one.all.map(({ id }) => id))
-		for (const message of one.all) {
-			const was = earlier.get(message.id)
-			if (was ? was.says !== message.says : wasRead(message, old))
-				changed.set(`${one.scope} ${message.id}`, was ? 'changed from the view before' : 'new in this view')
-		}
-		const missing = old.all.filter((message) => !ids.has(message.id) && wasRead(message, one))
-		if (missing.length) gone.set(one.scope, missing)
-	}
-	return { changed, gone }
-}
-
-const gone = (missing) =>
-	missing &&
+const gone = (messages) =>
 	el(
 		'details',
 		{ class: 'note' },
 		el(
 			'summary',
 			{},
-			`Not in this view any more: ${missing.length === 1 ? '1 message' : `${missing.length} messages`}`,
+			`Not in this view any more: ${messages.length === 1 ? '1 message' : `${messages.length} messages`}`,
 		),
-		missing.toReversed().flatMap(({ id, at }) => [link(id, time(at)), ' ']),
+		messages.map(({ id, at }) => [link(id, time(at)), ' ']),
 	)
 
 function item(view, message, who, reply, mark) {

@@ -227,7 +227,7 @@ flowchart TD
   <!-- ail sdd.from: UC24, dna-spec; sdd.decided-by: decisions#D1 -->
 - **R611** (induced) A datum is shown with every datum that connects it and that the settings of the page let through, grouped by role (E608).
   <!-- ail sdd.from: UC24, issue, ask#R259 -->
-- **R612** (induced) An attached datum that is corrected (K24) is shown as corrected, and leads to the datum that corrects it. A fact that was removed (reach#R1016) is shown as removed instead, with who removed it, and leads to the datum that removed it (E609).
+- **R612** (induced) An attached datum that is corrected (K24) is shown as corrected, and leads to the datum that corrects it. One that was removed (ask#R1032), or withdrawn with nothing in its place, is shown as removed instead, with who removed it, and leads to the datum that removed it (E609).
   <!-- ail sdd.from: UC24, ask#R261; sdd.decided-by: decisions#D19 -->
 - **R613** (induced) A thing is shown with its state: for each field, the value, who said it, and when (E610).
   <!-- ail sdd.from: UC24, ask#R201 -->

@@ -222,6 +222,8 @@ A third judge asked about a replacement captured with another fact. The wording 
 
 The owner approved that `fact add` always adds, 2026-12-25 (decisions#D147). What a fact ends is narrowed for one that was said beside the others. Updated: text.
 
+An independent review found that a value could be recorded that never holds, and that a plain fact ended values that were said beside it, 2026-12-25 (decisions#D147). The lines of values are the agent's choice. Updated: text.
+
 ## R214
 
 The specification: a fact holds until the fact that follows it starts.
@@ -252,6 +254,8 @@ Updated through the command: added sdd.from store#K36; added sdd.decided-by deci
 
 The specification says "ended or not" in step 5, and later that its own `ends at` ends a fact. This follows step 5. Reported as unclear in the specification.
 
+An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Updated: text.
+
 ## R218
 
 The specification, "Asking".
@@ -261,6 +265,8 @@ On 2026-12-22, after a judge: it says that the facts do not come with the total.
 On 2026-12-22, after a judge: the total names its facts in doubt. Updated through the command: text.
 
 On 2026-12-22, after a judge: a sum also names its unplaced facts. Updated through the command: text.
+
+An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Updated: text.
 
 ## R219
 
@@ -510,6 +516,8 @@ It was also made to follow `spec.md`: a fact that another follows has ended, als
 
 On 2026-12-22, after a judge: it says which follower ends a fact. Updated through the command: text.
 
+An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Updated: text.
+
 ## R259
 
 "Everything attached to X", requirement S3 of the brief.
@@ -529,6 +537,8 @@ The Council, 2026-12-24 (decisions#D136), after the independent spec judge found
 What was corrected stays readable, so it can be found.
 
 Reworded on 2026-12-22 to say which corrected datums. They come at whatever time they held, because a corrected fact holds at none.
+
+An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Updated: text.
 
 ## R262
 
@@ -952,6 +962,24 @@ So that a part of a search lists as many as are asked, and programs that ask wit
 
 The owner approved that `fact add` always adds, 2026-12-25 (decisions#D147). How the model holds it is the agent's choice. Added.
 
+An independent review found that a value could be recorded that never holds, and that a plain fact ended values that were said beside it, 2026-12-25 (decisions#D147). The lines of values are the agent's choice. A test on random stores showed that a change from an earlier time than the changed fact left nothing that holds, so a fact that was followed from its start ends none. Updated: text.
+
 ## R1020
 
 The owner approved that several values are not called a disagreement, 2026-12-25 (decisions#D147). The field of the answer is the agent's choice. Added.
+
+## E890
+
+An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Added.
+
+## R1032
+
+An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Added.
+
+## R1033
+
+`fact show --history` had to read every change since the thing was captured to work out what became of a value, 2026-12-25 (decisions#D147). The agent chose to let the question say it. Added.
+
+## R1035
+
+A search for old words that left out a removed value would hide it, 2026-12-25 (decisions#D147). The agent chose to give it with what was corrected, and marked apart. Added.

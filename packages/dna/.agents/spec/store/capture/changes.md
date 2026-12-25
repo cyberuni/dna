@@ -92,6 +92,8 @@ A fact and its thing, or a fact and its cause, are often captured together.
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. It read as if it contradicted R120. Updated: text.
 
+An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Updated: text.
+
 ## R106
 
 Two people can take part in an event in the same role.
@@ -161,6 +163,8 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 ## R120
 
 The specification: a correction may name only datums from an earlier capture.
+
+An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Updated: text.
 
 ## R121
 
@@ -320,6 +324,12 @@ The refusal of an alias that differs only by case is one step with the capture (
 
 The owner approved that a change acts on one value, 2026-12-25 (decisions#D147). Added.
 
+An independent review found that a value could be recorded that never holds, and that a plain fact ended values that were said beside it, 2026-12-25 (decisions#D147). The lines of values are the agent's choice. An edit that always said `added beside` parted a value from its plain facts, so a plan no longer ended a change made before it. Updated: text.
+
 ## R1022
 
 The owner approved that several changes are done all or none, 2026-12-25 (decisions#D147). The request is the agent's choice. Added.
+
+## R1034
+
+An independent review found that a change and a removal at once were both kept, 2026-12-25 (decisions#D147). The agent chose to refuse the later one. Added.

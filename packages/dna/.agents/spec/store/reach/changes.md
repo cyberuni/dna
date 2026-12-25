@@ -944,6 +944,8 @@ The owner approved `fact remove` as no longer holds, with nothing in its place, 
 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Updated: text.
 
+A value that was planned for later could be neither seen nor cancelled, 2026-12-25 (decisions#D147). The brief of the work asked for both. Updated: text.
+
 ## R892
 
 Agent's choice, 2026-12-24 (decisions#D123). Only the dashboard showed what waits for a person. The rule is that of its inbox (browse#{R669, R674, R675}).
@@ -1101,6 +1103,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). `withdraw` became `remove`, and `--fact` went. Updated: text.
 
 The owner approved `fact remove` as no longer holds, with nothing in its place, and the first build brought an earlier value back, 2026-12-25 (decisions#D147). Updated: text.
+
+An independent review found that a change and a removal at once were both kept, 2026-12-25 (decisions#D147). Updated: text.
 
 ## R907
 
@@ -1316,11 +1320,15 @@ The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
 
 The owner approved `fact remove` as no longer holds, with nothing in its place, and the first build brought an earlier value back, 2026-12-25 (decisions#D147). How it is recorded is the agent's choice. Updated: text.
 
+An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Updated: text.
+
 ## R1017
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
 
 The owner approved that `drop-replaced` leaves the command line, 2026-12-25 (decisions#D147). Updated: text.
+
+The offered request was refused unless a program had set a schema, 2026-12-25 (decisions#D147). Updated: text.
 
 ## R1018
 
@@ -1332,17 +1340,25 @@ A list showed what another added under the name of who posted, found by a review
 
 The owner approved `fact remove` as no longer holds, with nothing in its place, and the first build brought an earlier value back, 2026-12-25 (decisions#D147). Added.
 
+An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. A fact that starts later can be removed now. Updated: text.
+
 ## R1024
 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
+
+A value that was planned for later could be neither seen nor cancelled, 2026-12-25 (decisions#D147). The brief of the work asked for both. Updated: text.
 
 ## R1025
 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
 
+A value that was planned for later could be neither seen nor cancelled, 2026-12-25 (decisions#D147). The brief of the work asked for both. Updated: text.
+
 ## R1026
 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
+
+A value that was planned for later could be neither seen nor cancelled, 2026-12-25 (decisions#D147). The brief of the work asked for both. Updated: text.
 
 ## R1027
 
@@ -1351,6 +1367,8 @@ The owner approved that `fact show` takes the place of `fact history` and of `da
 ## R1028
 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
+
+A value that was planned for later could be neither seen nor cancelled, 2026-12-25 (decisions#D147). The brief of the work asked for both. Updated: text.
 
 ## R1029
 

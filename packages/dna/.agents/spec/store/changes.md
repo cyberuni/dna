@@ -362,6 +362,8 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 
 Second code review, 2026-12-25 (decisions#D144). It named itself.
 
+An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Updated: text.
+
 ## K19
 
 The specification, "Time". Its list of what a replacement takes over does not name the source. Without it, a correction by someone else would bring back the older fact that the corrected one had ended. Reported as a gap of the specification.
@@ -755,6 +757,8 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 Added on 2026-12-22, from the text of R258, because R261 and R264 rest on it too.
 
 It was also made to say what a question about no scope asks for.
+
+An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Updated: text.
 
 ## K34
 

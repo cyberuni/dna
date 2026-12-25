@@ -160,6 +160,8 @@ A correction is part of the record, and hiding what it corrected hides that some
 
 Found while checking `fact remove`: the value before a removal was shown as corrected, which says that it was never true, 2026-12-25 (decisions#D147). Updated: text.
 
+An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Updated: text.
+
 ## R613
 
 The state is what a person asks for first.

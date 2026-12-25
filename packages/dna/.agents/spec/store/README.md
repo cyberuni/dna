@@ -63,7 +63,7 @@ into DNA owes its actor. Each capability has a spec of its own, listed under Use
   <!-- ail -->
 - **K17** (assumed) Content: a text, a number, or true or false. A datum may also have no content.
   <!-- ail sdd.from: dna-spec -->
-- **K18** (induced) Counted: a datum is counted by a question when it was recorded by the point in author time that the question chose, and its author is among those that the question names, or, when it names none, those that the view in use includes. A fact, an event, or a membership must also be in a scope the question chose, except that a correction counts, as a correction, whatever its scope.
+- **K18** (induced) Counted: a datum is counted by a question when it was recorded by the point in author time that the question chose, and its author is among those that the question names, or, when it names none, those that the view in use includes. A fact, an event, or a membership must also be in a scope the question chose, except that a correction, and a removal (ask#R1032), counts as one whatever its scope.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D19, D20} -->
 - **K19** (induced) Source of a fact: what its recording says it is from, or its author when the recording does not say. A replacement has the source of the fact it replaced, unless its own recording says what it is from.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D35, D37} -->
@@ -93,7 +93,7 @@ into DNA owes its actor. Each capability has a spec of its own, listed under Use
   <!-- ail sdd.from: dna-spec, A5.5 -->
 - **K32** (assumed) Continuation: what a part of an answer gives so that the next part goes on where it ended.
   <!-- ail sdd.decided-by: decisions#D57 -->
-- **K33** (assumed) Of a scope: a datum is of each scope that it names, and a replacement that names none is of the scopes of what it replaced. A correction that is no fact is of every scope. Any other datum that names no scope is of none, such as an alias or a recording. A question about no scope asks for the datums that are of none, and for those corrections.
+- **K33** (assumed) Of a scope: a datum is of each scope that it names, and a replacement that names none is of the scopes of what it replaced. A correction or a removal (ask#R1032) that is no fact is of every scope. Any other datum that names no scope is of none, such as an alias or a recording. A question about no scope asks for the datums that are of none, and for those corrections and removals.
   <!-- ail sdd.from: dna-spec -->
 - **K34** (assumed) Attached alias: an alias is attached to a datum while a counted, uncorrected datum connects the text, as `alias`, `of` the datum, and holds at the chosen world time, read on the timeline of dates. The scope that the alias names does not matter.
   <!-- ail sdd.from: dna-spec -->

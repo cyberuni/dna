@@ -93,7 +93,7 @@ flowchart TD
   <!-- ail sdd.from: UC12, UC16 -->
 - **R307** (assumed) An erasure is given as one change that names every datum it erased, and a drop as one change that names every fact it removed (E300).
   <!-- ail sdd.from: UC12 -->
-- **R308** (assumed) Setting up an instance is given as a capture. The starting vocabulary of a new store is not given (E300).
+- **R308** (assumed) Setting up a view is given as a capture. The starting vocabulary of a new store is not given (E300).
   <!-- ail sdd.from: UC12 -->
 - **R309** (assumed) A change is given whoever its author is, with that author named (E300).
   <!-- ail sdd.from: UC12, dna-spec; sdd.decided-by: decisions#D19 -->

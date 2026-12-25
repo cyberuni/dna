@@ -59,7 +59,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Trigger:** an actor gives a fact a new value.
 - **Entry node:** `X`
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** the fact the actor saw; the new value; the instance in use; the author; and, when known, where it comes from and why; and, when the actor says so, whether something happened or was recorded wrongly, and from which point.
+- **Inputs:** the fact the actor saw; the new value; the view in use; the author; and, when known, where it comes from and why; and, when the actor says so, whether something happened or was recorded wrongly, and from which point.
 - **Success:** a new fact that either follows the named fact or replaces it, as the actor or the schema says.
 - **Extensions:**
   - **UC5.1** (assumed) Neither the actor nor the schema says which of the two it is: refused (E109).
@@ -157,7 +157,7 @@ flowchart TD
 
 ### UC4
 
-- **R119** (induced) A correction of a datum by someone who is not its author, and is no voice of any instance, is kept (E100).
+- **R119** (induced) A correction of a datum by someone who is not its author, and is no viewpoint of any view, is kept (E100).
   <!-- ail sdd.from: UC4, dna-spec; sdd.decided-by: decisions#D19 -->
 - **R120** (induced) A capture in which a correction names a datum of the same capture is refused, naming that datum (E103).
   <!-- ail sdd.from: UC4, dna-spec; sdd.decided-by: decisions#D35 -->
@@ -172,9 +172,9 @@ flowchart TD
 
 - **R122** (assumed) An edit that is not refused is a capture of one fact, with a recording, and is refused when it names no author (E101, E107, E108).
   <!-- ail sdd.from: UC5 -->
-- **R123** (induced) An edit adds a fact that follows the named fact when the actor says that something happened, or when the actor does not say and the schema of the instance in use says only that for that field (E107).
+- **R123** (induced) An edit adds a fact that follows the named fact when the actor says that something happened, or when the actor does not say and the schema of the view in use says only that for that field (E107).
   <!-- ail sdd.from: UC5, dna-spec; sdd.decided-by: decisions#D23 -->
-- **R124** (induced) An edit adds a fact that replaces the named fact when the actor says that it was recorded wrongly, or when the actor does not say and the schema of the instance in use says only that for that field (E108).
+- **R124** (induced) An edit adds a fact that replaces the named fact when the actor says that it was recorded wrongly, or when the actor does not say and the schema of the view in use says only that for that field (E108).
   <!-- ail sdd.from: UC5, dna-spec; sdd.decided-by: decisions#{D23, D37} -->
 - **R125** (assumed) The fact an edit adds is about the same thing and field as the named fact, and in the same scope. When the edit replaces the named fact, the new fact also starts at the point the actor gives, if it gives one (E107, E108).
   <!-- ail sdd.from: UC5, dna-spec; sdd.decided-by: decisions#D37 -->
@@ -184,7 +184,7 @@ flowchart TD
   <!-- ail sdd.from: UC5 -->
 - **R127** (assumed) An edit that means that something happened, by what the actor or the schema says, is refused when it gives no start and the scope of the fact has a timeline of its own (E110).
   <!-- ail sdd.from: UC5 -->
-- **R128** (assumed) An edit is refused when the actor does not say whether something happened or was recorded wrongly, and the schema of the instance in use says neither for that field, or says both (E109).
+- **R128** (assumed) An edit is refused when the actor does not say whether something happened or was recorded wrongly, and the schema of the view in use says neither for that field, or says both (E109).
   <!-- ail sdd.from: UC5; sdd.decided-by: decisions#D2 -->
 - **R129** (assumed) Two edits that name the same fact are both kept, each as a fact of its own (E107, E108).
   <!-- ail sdd.from: UC5; sdd.decided-by: decisions#D37 -->

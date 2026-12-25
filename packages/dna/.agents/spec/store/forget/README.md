@@ -23,7 +23,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Trigger:** an actor finds that something was captured that must not be kept, such as a password.
 - **Entry node:** `Z` for the request, `Y` once it is accepted, and `V` for what is asked later.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** the datums to erase; the fields, if any, whose facts about them go too, such as the text of a message; who asks; when known, why; and, when an instance is what allows it, that instance.
+- **Inputs:** the datums to erase; the fields, if any, whose facts about them go too, such as the text of a message; who asks; when known, why; and, when a view is what allows it, that view.
 - **Success:** the content is gone from every file DNA controls, and the actor knows which copies (K35) may still hold it and which datums attached to them are left with something to read (R432). The datums, what they connect, what is attached to them, and a record of the erasure stay.
 - **Extensions:**
   - **UC13.1** (induced) The actor may not erase the datum: refused (E401).
@@ -47,7 +47,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Trigger:** the runner (K20) wants less history kept.
 - **Entry node:** `J` for the request, `T` for each replaced fact, and `V` for what is asked later.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** the instance in use, whose schema says which fields may be dropped; who asks.
+- **Inputs:** the view in use, whose schema says which fields may be dropped; who asks.
 - **Success:** replaced facts that nothing depends on are gone, the actor knows which, and no answer hides it.
 - **Extensions:**
   - **UC14.1** (assumed) The one who asks is not the runner, or the schema allows no drop: refused (E409).
@@ -73,7 +73,7 @@ flowchart TD
   J -->|E409: anyone else asks, or the schema allows none| j2[Refused]
   T([A replaced fact of a field that may be dropped])
   T -->|E406: only its recording and its correction are attached| t1[Dropped, and the drop recorded]
-  T -->|E407: something else is attached, or it is not corrected for some instance| t2[Kept]
+  T -->|E407: something else is attached, or it is not corrected for some view| t2[Kept]
   V([A question that reaches what is gone])
   V -->|E410: it was erased| v1[Returned as erased]
   V -->|E411: it was dropped| v2[Told that history was dropped]
@@ -101,7 +101,7 @@ flowchart TD
   <!-- ail sdd.from: UC13, store-fit; sdd.decided-by: decisions#D25 -->
 - **R408** (assumed) A pending erasure is finished within 1 minute after what held it up ends while DNA runs, or else within 1 minute after DNA next starts, without anyone asking again (E405).
   <!-- ail sdd.from: UC13, store-fit -->
-- **R409** (induced) An erasure of any datum but one of the starting vocabulary, a recording, or a record of an erasure, a drop, or a copy (K35), or DNA's withdrawal of the record of a copy, is accepted when the author of the datum, the runner (K20), or someone the schema of a named instance allows asks for it (E400).
+- **R409** (induced) An erasure of any datum but one of the starting vocabulary, a recording, or a record of an erasure, a drop, or a copy (K35), or DNA's withdrawal of the record of a copy, is accepted when the author of the datum, the runner (K20), or someone the schema of a named view allows asks for it (E400).
   <!-- ail sdd.from: UC13, dna-spec, store#K20 -->
 - **R410** (induced) An erasure that anyone else asks for is refused, and the content stays readable (E401).
   <!-- ail sdd.from: UC13, dna-spec -->
@@ -130,7 +130,7 @@ flowchart TD
   <!-- ail sdd.from: UC14, dna-spec; sdd.decided-by: decisions#D36 -->
 - **R417** (induced) A replaced fact to which anything else is attached stays after a drop, and can be read (E407).
   <!-- ail sdd.from: UC14, dna-spec -->
-- **R418** (assumed) A replaced fact stays after a drop when, by the voices of some instance of the store, it is not corrected (K24) (E407).
+- **R418** (assumed) A replaced fact stays after a drop when, by the viewpoints of some view of the store, it is not corrected (K24) (E407).
   <!-- ail sdd.from: UC14; sdd.decided-by: decisions#D19 -->
 - **R419** (induced) A fact that was withdrawn with nothing in its place stays after a drop (E407).
   <!-- ail sdd.from: UC14, dna-spec -->
@@ -150,7 +150,7 @@ flowchart TD
   <!-- ail sdd.from: UC14 -->
 - **R978** (assumed) The answer to a drop names each fact it removed, and the record of the drop when there is one (E406, E408).
   <!-- ail sdd.from: UC14 -->
-- **R427** (assumed) A drop is refused when someone other than the runner (K20) asks for it, or when the schema of the instance in use allows none (E409).
+- **R427** (assumed) A drop is refused when someone other than the runner (K20) asks for it, or when the schema of the view in use allows none (E409).
   <!-- ail sdd.from: UC14, store#K20 -->
 - **R428** (assumed) When a capture that connects a replaced fact and a drop of that fact arrive at the same moment, either the capture is refused, or the fact stays (E406, E407).
   <!-- ail sdd.from: UC14; sdd.decided-by: decisions#D30 -->

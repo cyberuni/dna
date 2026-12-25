@@ -154,6 +154,8 @@ All or none.
 
 D19: a rejected correction is still worth recording.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R120
 
 The specification: a correction may name only datums from an earlier capture.
@@ -174,11 +176,15 @@ The specification: an instance says, for each field, which of the two an ordinar
 
 The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. A schema that says both is R128's. Updated: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R124
 
 The specification: an instance says, for each field, which of the two an ordinary edit means.
 
 The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. A schema that says both is R128's. Updated: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R125
 
@@ -197,6 +203,8 @@ A story has no "now".
 D2: a query cannot recover a difference that was not captured, so DNA does not guess it. Asked in the parent, Q23.
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. A schema that says both does not say which. It says what the program did already. Updated: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R129
 

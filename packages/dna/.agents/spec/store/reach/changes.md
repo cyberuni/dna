@@ -92,6 +92,8 @@ From the decision graph, for cyberuni/dna#32.
 
 A question names an instance (R16 of the parent), so `thread` or `derived` alone cannot show live data without one. Agent, for cyberuni/dna#32.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## UC20
 
 A11 of the parent, and use U5 of the plan. MCP is the protocol that agents already speak (D51).
@@ -206,6 +208,8 @@ R5 of the parent asks this for a capture. The same holds for every request that 
 
 Second judge round, 2026-12-22. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R509
 
 A capture repeated makes new datums (R102), so sending it again without asking would say a thing twice.
@@ -317,6 +321,8 @@ A mistake at set-up must not show up later as a wrong author.
 An agent knows only what it is told. Datums hold text by others, which could try to direct it.
 
 D56 adds the fields `name` and `text`. An agent that puts them in the content of a datum could never edit them. Updated through the command: text; added sdd.from dna-spec; added sdd.decided-by decisions#D56.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R532
 
@@ -616,6 +622,8 @@ Agent's choice, 2026-12-24 (decisions#D126). `dna docs` and `dna skill` are new 
 
 Agent's choice, 2026-12-24 (decisions#D127). Added `datum search` (R943). Updated through the command: text; added sdd.decided-by decisions#D127.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R575
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). cyberuni/dna#32 proposes the defaults in a table.
@@ -662,6 +670,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From an independent review of the b
 
 Agent's choice, 2026-12-24 (decisions#D127). Added what a match shows, so an agent can go on at once. Updated through the command: text; added sdd.decided-by decisions#D127.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R579
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -673,6 +683,8 @@ Revised on 2026-12-24 after the cold judge's first round. Updated through the co
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
 
 Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R581
 
@@ -698,6 +710,8 @@ Agent's choice, 2026-12-24 (decisions#D123). A next step reads as what was typed
 
 Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. `docs` uses no store. Updated through the command: text; added sdd.decided-by decisions#D126.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R584
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -708,6 +722,8 @@ Agent's choice, 2026-12-24 (decisions#D123). `derived` is now `answer`. Updated 
 
 Agent's choice, 2026-12-24 (decisions#D123). The set commands and `fact withdraw`, from trying a todo list, linked notes and a mind map. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R585
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -715,6 +731,8 @@ Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
 Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
 
 Agent's choice, 2026-12-24 (decisions#D123). `derived` is now `answer`. Updated through the command: text; added sdd.decided-by decisions#D123.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R586
 
@@ -740,11 +758,15 @@ Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
 
 The key 32 was changed through the command to cli-issue (.agents/spec/store/reach/README.md): sdd.from 32 became cli-issue.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R880
 
 Agent's choice, 2026-12-24 (decisions#D123). Commands took identities only, so common jobs needed one command to find a number and another to use it.
 
 Renumbered through the command from R589 to R880.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R881
 
@@ -754,6 +776,8 @@ Updated through the command: text.
 
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R882
 
 Agent's choice, 2026-12-24 (decisions#D123). Before, `thread post --by Ada` made a second Ada without a word.
@@ -762,6 +786,8 @@ Agent's choice, 2026-12-24 (decisions#D123). `mcp` now reads a name or a handle,
 
 Agent's choice, 2026-12-24 (decisions#D123). From an independent review of the built command line: a voice that was set up through `do`, or by a set-up that stopped half way, has no name fact and could not be named. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R883
 
 Agent's choice, 2026-12-24 (decisions#D123). A handle and a voice are read in an instance, so each command that reads one must be able to name it.
@@ -769,6 +795,8 @@ Agent's choice, 2026-12-24 (decisions#D123). A handle and a voice are read in an
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
 
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R884
 
@@ -788,11 +816,15 @@ Agent's choice, 2026-12-24 (decisions#D123). A handle that leads to two things i
 
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. A handle of an author who is no voice does not count, as the model says. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R887
 
 Agent's choice, 2026-12-24 (decisions#D123). Saying something about a thing needed hand-written JSON.
 
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R888
 
@@ -800,11 +832,15 @@ Agent's choice, 2026-12-24 (decisions#D123). A person names a field by a word an
 
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R889
 
 Agent's choice, 2026-12-24 (decisions#D123). A change typed as an addition would become a disagreement.
 
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R890
 
@@ -820,9 +856,13 @@ Agent's choice, 2026-12-24 (decisions#D123). A withdrawal is listed, with who ma
 
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R892
 
 Agent's choice, 2026-12-24 (decisions#D123). Only the dashboard showed what waits for a person. The rule is that of its inbox (browse#{R669, R674, R675}).
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R893
 
@@ -840,15 +880,21 @@ Agent's choice, 2026-12-24 (decisions#D123). Admitting a second person to an ins
 
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R896
 
 Agent's choice, 2026-12-24 (decisions#D123). An addition by someone who does not count has no effect (store#R18), and a second person with the name of a voice could not be told from the first.
 
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R897
 
 Agent's choice, 2026-12-24 (decisions#D123). Set-up is where the first people of an instance are made.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R898
 
@@ -870,6 +916,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From the decision graph.
 
 Agent's choice, 2026-12-24 (decisions#D123). `set` is the model's word, and a list is read with a command about sets. It replaces `datum members`.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R900
 
 Agent's choice, 2026-12-24 (decisions#D123). What is left on a list is asked for often, and the condition had to be written as JSON.
@@ -888,11 +936,15 @@ Agent's choice, 2026-12-24 (decisions#D123). A fresh spec judge showed that a me
 
 Agent's choice, 2026-12-24 (decisions#D123). Putting something on a list needed hand-written JSON.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R903
 
 Agent's choice, 2026-12-24 (decisions#D123). A datum is listed once.
 
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R904
 
@@ -904,11 +956,15 @@ Agent's choice, 2026-12-24 (decisions#D123). From an independent review of the b
 
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge: what was listed again cannot stay as it was: it is a new datum, said by the author of the move. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R905
 
 Agent's choice, 2026-12-24 (decisions#D123). A move of what was moved meanwhile would leave the datum in two lists.
 
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R906
 
@@ -918,9 +974,13 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round.
 
 Agent's choice, 2026-12-24 (decisions#D123). From an independent review of the built command line: withdrawing a fact about two things took it from the one that the command did not name. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R907
 
 Agent's choice, 2026-12-24 (decisions#D123). Small agents ran `dna mcp --by <name>`: it started, and every write then failed.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R908
 
@@ -929,6 +989,8 @@ Agent's choice, 2026-12-24 (decisions#D123). A stale answer that was written aga
 Agent's choice, 2026-12-24 (decisions#D123). The judge failed the clause: a question asked in the capture cannot see a replacement that was itself replaced since. Updated through the command: text.
 
 Agent's choice, 2026-12-24 (decisions#D125). Without them the capture would be refused (capture#R911). Updated through the command: text; added sdd.decided-by decisions#D125.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R909
 
@@ -943,6 +1005,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From the decision graph.
 Agent's choice, 2026-12-24 (decisions#D127). The trial's agents typed `dna datum search` 8 times. `datum find` stays for a handle, which leads to one thing.
 
 Updated through the command: text; added sdd.from ask#R935; removed sdd.from ask#UC45.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R944
 

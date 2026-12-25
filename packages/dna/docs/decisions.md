@@ -213,7 +213,7 @@ Agent. The changes that matter:
   Alternative: the later one always wins. Rejected because it hides disagreements.
 - When a cause is withdrawn, its effects are marked in doubt. Alternative: withdraw them too. Rejected because DNA cannot know
   that the effect was false. The owner's vision says every datum tied to a changed point "has to change"; this only flags them.
-- A schema names the first voices, and only a voice that counts can add another.
+- A schema names the first viewpoints, and only a viewpoint that counts can add another.
 
 **D36. Two of the owner's earlier decisions are restated.** Owner, 2026-12-22: asked to confirm both, the owner answered
 "ok. record as needed. Sure".
@@ -267,7 +267,7 @@ recommendations". The owner did not say they had read the record itself. The ans
 - DNA refreshes what it saw in other stores itself, as a later capability. Until then it reports staleness.
 - It uses the access the person running it already has, and stores no token.
 - A connection is readable only by someone who may read everything it connects.
-- A program that suggests connections is a voice.
+- A program that suggests connections is a viewpoint.
 - A store belongs to one machine for now. Sharing between machines is designed before anyone relies on two.
 
 **D43. Two gaps in the specification are closed.** Agent, from the same review. A datum may live in several contexts, because an
@@ -284,7 +284,7 @@ the rules as SQL. Rejected because the rules would then exist once for each adap
 
 **D47. Eight flaws found while writing the requirements are fixed in the specification.** Agent. The main ones: a replacement also
 corrects what the replaced fact corrected; it takes over the source; "later" means a later start, then a later recording; only DNA writes
-recordings; a fact is dropped only when every instance counts it as corrected. The starting vocabulary gained roles for a schema.
+recordings; a fact is dropped only when every view counts it as corrected. The starting vocabulary gained roles for a schema.
 
 **D48. The five requirement specs are ready, and the core is built from them.** Agent. They passed the readiness check after three
 rounds by an independent judge. They ask the owner to confirm 21 assumptions, and the build follows each assumption until the owner answers.
@@ -316,7 +316,7 @@ checked against it.
 
 **D56. The fields `name` and `text` are in the starting vocabulary.** Agent. D89 and D119 added more fields. An edit replaces a fact, never a thing, so a name or a message
 that is the content of its own datum can never be changed. Without shared fields, every application makes its own, and
-one cannot show the names and messages of another. Alternative: let each instance name its fields in its schema. Rejected for these two,
+one cannot show the names and messages of another. Alternative: let each view name its fields in its schema. Rejected for these two,
 because almost every use needs them. What would change it: a use where one thing needs several kinds of name, which can still add its own fields.
 
 **D57. Lists of members and of connections come in pages.** Agent. A thread can hold a million messages, and the dashboard must open it.
@@ -346,7 +346,7 @@ need not count. A message after one that has no place gets none either, because 
 **D63. The dashboard is plain HTML, CSS and JavaScript inside the program.** Agent. It has no framework, no build step and no package, so
 `cargo build` makes the whole product, nothing has to be updated for safety, and the page works with no network. Its tests drive a real browser,
 also without a package. Alternative: Astro or React, as the documentation site uses. Rejected, because the page is small and DNA must be one
-file. What would change it: a dashboard that others extend with views of their own.
+file. What would change it: a dashboard that others extend with pages of their own.
 
 **D64. What the browser remembers of a person is in a cookie.** Agent. Each start of DNA has another port, and a browser keeps the
 storage of a page for each port apart, while cookies are shared. So the author and the choice of light or dark stay. The cookie holds
@@ -392,13 +392,13 @@ DNA can write or erase such a record, and a withdrawal by anyone else has no eff
 what it reads, and could be made to write everything a store holds to a folder that others see. The person has the command line.
 A place where a store cannot be kept, such as a network drive, or a disk that cannot keep a file from other users, is refused too. The finished copy is one file, so the person can move it there.
 
-**D73. On the command line, a drop names its instance each time.** Agent. Every other command takes the instance from `DNA_INSTANCE`. A drop
-cannot be undone, and a variable set long ago is easily forgotten. An agent whose way into DNA was set up with a fixed instance is
-different: a person chose that instance for it, so it counts for a drop too (R16, R24). Alternative: read the variable here as well. Rejected.
+**D73. On the command line, a drop names its view each time.** Agent. Every other command takes the view from `DNA_VIEW`. A drop
+cannot be undone, and a variable set long ago is easily forgotten. An agent whose way into DNA was set up with a fixed view is
+different: a person chose that view for it, so it counts for a drop too (R16, R24). Alternative: read the variable here as well. Rejected. D144 gave the variable its name.
 
 **D74. Asking for none is a mistake, not a small number.** Agent. A request with `most` of 0 was refused for agents, taken as 1 by most requests, and
 answered with nothing by another. It is now refused everywhere, so a request means the same through every way in (R24). Likewise, what looks
-like an identity is never taken for the name of a new person, in setting up an instance as in posting.
+like an identity is never taken for the name of a new person, in setting up a view as in posting.
 
 **D75. Attention and consolidation are a later capability.** Owner, 2026-12-22, who compared dropping with a brain that discards what it no longer
 needs, and agreed to the agent's proposal to add this to the plan. The shape is the agent's: what matters is attached and chosen in a
@@ -485,7 +485,7 @@ everything and not what waits for them. Three fields join the starting vocabular
 They are facts like any other, so agents and applications can ask for them, take them back, and see who said them. Nothing is marked
 by looking: a person who only watches leaves no trace. "Dealt with" is attached to the wait and not to the message, because one
 message can wait for two people, and one of them cannot speak for the other. A set is listed as a thread when a message with a text
-is among the last 100 of its members. Before, a timeline was listed too. Alternatives: let each instance name the fields, rejected because
+is among the last 100 of its members. Before, a timeline was listed too. Alternatives: let each view name the fields, rejected because
 the dashboard would then show nothing until somebody configured it; keep what was read in the browser, rejected because agents have an
 inbox too, and a person has more than one machine; and a type for threads, rejected because every set made so far would vanish from
 the list. What would change it: cynapse needs other words.
@@ -499,7 +499,7 @@ others. What would change it: a store in which most sets have a text and are sti
 
 **D91. What waits for a person is found by looking at all that ever waited.** Agent, on 2026-12-22. With a million messages, it takes
 330 milliseconds for somebody who answered 10,000 questions, and it grows with each. It is left so for now, because an index of open
-waits cannot tell by itself what is open: whether an answer counts depends on the voices, the time and the scope of the question. It
+waits cannot tell by itself what is open: whether an answer counts depends on the viewpoints, the time and the scope of the question. It
 could only say which waits have no answer from anyone. Alternatives, for when it matters: such an index, which makes the common case
 fast; or that whoever asks remembers the oldest wait still open and begins there, which misses a wait whose answer is withdrawn.
 What would change it: an agent that is asked thousands of things, or an inbox that opens in more than a second (browse#R621).
@@ -675,6 +675,14 @@ How they were chosen: Claude Sonnet and Haiku each read an opening three times, 
 message among the examples they expected something for logging talk, so the examples are a person and an event.
 Alternatives: a data model and a store for it, which the owner found hard to read; or a way to describe anything, which leaves open what one gets. What would change it: readers who take DNA for something else again.
 
+**D144. `view` for `instance`, and `--viewpoint` for `--voice`.** Owner, on 2026-12-25, after saying "I also find having both store and instance confusing": "q9 approve". Three reviewers also found `store` beside `instance` confusing.
+The owner proposed `--viewpoint`, and the agent proposed `view`. A store is the file that holds all the datums. A viewpoint is one source of what was recorded, and can be any datum: a person, an agent, a program. A view is the viewpoints that are chosen,
+and how to read what they recorded. `--by` stays, and means only who is acting. What the dashboard called a view is a page.
+The agent chose that the options have no short form, that the requests, the causes of refusals and the tools for agents are renamed too, and that an old name is refused with the new one, `DNA_INSTANCE` among them. A store that 0.1.0 wrote keeps the old
+text of the two words in its file. A word is read by the name this DNA gives it, so the file is not changed. The numbers of the service protocol rise (D107).
+Alternatives: `instance`, which reads as a copy or a profile; `viewpoint` for the view itself, which does not go with the word for one source; `app`, `space`, `world` or `context`; `trust`, `--from` or `--add` for the option.
+What would change it: readers who take a view for a page or for a database view.
+
 **D135. `main` is tested on macOS each night.** Owner and agent, on 2026-12-24. The owner:
 "Since map check resources are limited, let's see if there is a different solution. Maybe do a schedule run for map check only. Or if we have a way to detect the changes could affect Mac and wait for it."
 The agent proposed to do both, and the owner said: "Yeah, go ahead and do it."
@@ -712,10 +720,10 @@ What would change it: names of people that are often words of DNA.
 Earlier in the same session the owner had said: "`mention` is essentially a one-way link. The relation datum is two-way. we can consider it.", and: "dna wouldn't know which `Ben` it is referring to. It can be zero, one, or many. And generally, the application code that in the
 logic to change the message to a markdown or html before sending that in." The rest is the agent's.
 What a mention is, is in store#K49. The app finds out whom a name means, and DNA reads no text and tells nobody. The rule is part of the word, because with the ordinary rule `current` two mentions
-captured together were said to disagree, and one added later hid the first. So a field can have a rule by default (ask#R216), which holds until the schema of an instance names a usable one. A new mention
+captured together were said to disagree, and one added later hid the first. So a field can have a rule by default (ask#R216), which holds until the schema of a view names a usable one. A new mention
 is news for a kept answer that was worked out from the message, unlike a wait or a reading mark, because it says what the message is about.
 Alternatives: let each app make a field of its own, so no two apps find each other's mentions; a role on the message itself, which nobody else could add or take back; one fact with several values, which can only be changed as a whole; or a rule written into the
-schema at set-up, which a person can forget, and which an instance from before lacks. What would change it: an owner who wants DNA to tell the ones who are mentioned.
+schema at set-up, which a person can forget, and which a view from before lacks. What would change it: an owner who wants DNA to tell the ones who are mentioned.
 
 **D120. `awaits` is read as "every".** The agent asked the owner, on 2026-12-23: "Should I add the `awaits` fix, then push the branch ... and open a pull request ...?" It had described the fix as: "P1. Give `awaits` the `every` rule? Today, if a message waits
 for Ben and Ana later adds Cy, it disappears from Ben's inbox unanswered. I suggest yes, before the first release." The owner answered: "yes to both". The rest is the agent's.
@@ -734,7 +742,7 @@ rule is in `AGENTS.md`, or what repobuddy#1090 settles.
 for TOON and text, and to standard error for `--format json`. All that follows is the agent's, on 2026-12-24. The rules are in the [reach spec](../.agents/spec/store/reach/README.md) (R523, R573 to R588).
 Why: most callers are agents, and a change of names or output after the first release would break their scripts.
 Commands are a group and then what to do (the issue's Q2), so that each part of the help shows one group. There are no aliases, because nothing is released.
-On 2026-12-24 the owner said of `dna set-up cynapse`: "The syntax is a bit weird. `dna set-up cynapse` is `cynapse` here the store name?" It is an instance, so the command now says `instance` before the name. The agent kept `set-up` over `instance add`, a form another agent suggested, because it is the term of the model and of the request (D123).
+On 2026-12-24 the owner said of `dna set-up cynapse`: "The syntax is a bit weird. `dna set-up cynapse` is `cynapse` here the store name?" It is a view, so the command says the group before the name. The names are those of D144.
 Lists and long texts are cut (the issue's Q3) because an agent pays for every word it reads. A cut is always said, and JSON is never cut. A count is of what is shown, because DNA does not know totals.
 A refusal names its `cause`, not AXI's `code`, because one term stands for one concept. Commands that programs run keep their forms, because older installed versions run them too.
 Alternatives: keep JSON as the default with a flag for TOON, which every agent would have to know and pay for until it did; keep the flat list of commands, which shows all of them at once; keep the old names as aliases, which makes them part of the first release;
@@ -744,7 +752,7 @@ or cut JSON too, which breaks a script that reads the whole answer. What would c
 adjust it to something meaningful. Focus on Screaming Architecture and AXI. make sure the CLI commands reads well and if needed compare to other cli and rate it. I'll be afk". Every choice here is the agent's. The rules are in the
 [reach spec](../.agents/spec/store/reach/README.md) (R574 to R585 and R880 to R909).
 Why: commands named what is inside DNA, such as `state` and `derived`, which are not a verb and a noun, and common jobs needed JSON written by hand. A command now takes a handle or the name of a person, because a number is nothing a person knows.
-A name that is no voice makes no new person, because a second Ada was made without a word. Only setting up an instance and adding a voice make one.
+A name that is no viewpoint makes no new person, because a second Ada was made without a word. Only setting up a view and adding a viewpoint make one.
 `datum` stays, because everything is a datum. A group names what a person works with, and a command says what happens to it in a plain verb.
 The owner also named uses to try on 2026-12-24: a todo app, a second brain and a mind-map. The commands for a list, `set show`, `add` and `move`, and `fact withdraw` are the agent's choice from trying those. `set` is the model's own word, and `datum members` went away, so that one command reads a list.
 `fact add` refuses a second value in a field that holds one value, so that a change does not become a disagreement by accident.
@@ -752,7 +760,7 @@ After letting small agents use the built commands, the agent let `dna mcp` take 
 The agent also added `answer keep --replaces`, because an answer that was written again stayed listed as stale. One answer takes one replacement, so that two writers do not leave two.
 The JSON requests, the MCP tools and the commands that programs run stay as they are, because programs depend on them. There are no aliases, because nothing is released.
 Alternatives: verbs with no group, such as `remember` and `ask`, which fill one help page; a `thing` or `thread start` command, which would suggest a second kind of thing; or new requests in DNA for each job, which changes what programs speak for a need of people at a terminal.
-What would change it: playbooks in which a person or an agent still picks the wrong command, or names of voices that are often shared.
+What would change it: playbooks in which a person or an agent still picks the wrong command, or names of viewpoints that are often shared.
 
 **D124. An answer ends only the wait of the one who gave it.** Agent, on 2026-12-24, on [dna#49](https://github.com/cyberuni/dna/issues/49): an answer by anyone ended the wait of every person, so a question left an inbox before that person answered.
 It went against D120, which made each wait a fact of its own. The person is the one who captured the answer. A program that passes on an answer for somebody else records that the wait is `dealt with`. For who captured it, people who are merged are one person, and a merge that is withdrawn brings the wait back.
@@ -761,7 +769,7 @@ Alternatives: name a fixed person in the condition, which needs one question for
 What would change it: agents that mostly answer for somebody else, or people who often ask again after they were answered.
 
 **D125. A replacement of a fact names the thing and the field of that fact.** Agent, on 2026-12-24, on [dna#48](https://github.com/cyberuni/dna/issues/48). A replacement that named neither hid the fact, showed its own content nowhere, and was not reached by an erasure of the field. An edit already names both.
-Only facts are checked, because a membership, a kept answer that is no fact and a connection have no fixed shape. The same means the same datum. A merged datum does not count, because a capture names no voices, so DNA cannot tell which merge holds, and a new fact keeps the identity its writer named.
+Only facts are checked, because a membership, a kept answer that is no fact and a connection have no fixed shape. The same means the same datum. A merged datum does not count, because a capture names no viewpoints, so DNA cannot tell which merge holds, and a new fact keeps the identity its writer named.
 To move a fact to another thing, withdraw it and capture it anew. A store that holds such a replacement is left as it is, because nothing is released.
 Alternatives: take the thing and field over in silence, which adds a rule that every reader of the network must know; or accept a merged datum.
 What would change it: facts that are often moved between merged datums, or another kind of datum whose replacement hides it.

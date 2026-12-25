@@ -166,6 +166,8 @@ First judge round, 2026-12-22. Updated through the command: text.
 
 Written for the capability of copying a store, D70 to D72.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R716
 
 Written for the capability of copying a store, D70 to D72.

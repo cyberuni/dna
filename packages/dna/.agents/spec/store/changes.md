@@ -34,6 +34,8 @@ Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "
 
 Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## G5
 
 Record before 2026-12-22: (tentative, 90048fd, owner 2026-12-19 session "I think that is feasible, as we get info from external stores, we should have access to them too")
@@ -68,6 +70,8 @@ Brought in line with the specification as rewritten on 2026-12-22 around one kin
 
 Updated through the command: removed sdd.from F23.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## N7
 
 Record before 2026-12-22: (approved, 90048fd, owner 2026-12-19 "q32: yes", answering whether one spec covers the whole DNA system)
@@ -86,6 +90,8 @@ Record before 2026-12-22: (induced, 90048fd, the 2026-10 draft of the specificat
 
 Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## K1
 
 Record before 2026-12-22: (induced, 90048fd, sdd spec-controller split rule)
@@ -97,6 +103,8 @@ Brought in line with the specification as rewritten on 2026-12-22 around one kin
 Record before 2026-12-22: (induced, 90048fd, the 2026-10 draft of the specification "Terms")
 
 Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## K3
 
@@ -216,6 +224,8 @@ The checkpoint credits the owner with naming cynapse, cyber-truss, project-track
 
 Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Consumers")
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## A5.2
 
 Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Consumers")
@@ -320,6 +330,8 @@ The specification says a schema gives defaults, and does not say how a question 
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## K16
 
 Named so that each refusal is stated once.
@@ -331,6 +343,8 @@ The specification shows text and numbers as content and sets no list.
 ## K18
 
 The specification, "Asking", settings and steps 1 to 3 of state.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## K19
 
@@ -369,6 +383,8 @@ The specification orders recordings. Datums of one capture share a recording, so
 Council 2026-12-22: "yes to all your recommendations", on the five open questions of ADR-0001, answered from one-line summaries (D42). Relayed by the coordinating session, which checked it in the log of the session it was said in.
 
 It stays a definition: a suggesting program is a voice, so R239 to R241 already say when its connections count. No use case is about one yet.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## N17
 
@@ -472,6 +488,8 @@ From the graph: processes on one machine may run different releases.
 
 Induced from the specification, "Instances" and "Asking".
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## UC2.1
 
 With no first voice nobody could ever be admitted, since only a voice that counts can add another.
@@ -480,13 +498,19 @@ From D118, 2026-12-23. Updated through the command: text.
 
 Cold judge for D118, 2026-12-23. Who else may erase was left out. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## UC2.2
 
 From the graph.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## UC2.3
 
 From the graph.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R1
 
@@ -552,9 +576,13 @@ The specification, "Asking", voices.
 
 On 2026-12-22, after a judge: it did not say what a question about the past counts. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R13
 
 The specification, "Instances", and D23.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R14
 
@@ -562,15 +590,21 @@ See UC2.1.
 
 Finding of the cold judge, second round, 2026-12-22. It agrees with R24. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R15
 
 See UC2.2.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R16
 
 See UC2.3 and K15.
 
 Finding of the cold judge, second round, 2026-12-22. It agrees with R24. Updated through the command: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R17
 
@@ -580,13 +614,19 @@ The specification, "Instances": a schema does not close the network.
 
 A schema is made of datums (D23), and a datum counts by its author (D19).
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R19
 
 The specification, rule 1.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R20
 
 The specification does not say how DNA knows the runner. Asked in Q20.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R21
 
@@ -618,11 +658,15 @@ Finding of the cold judge, second round, 2026-12-22. It states the whole excepti
 
 Cold judge for D116, 2026-12-23. Some requests are not offered everywhere, such as a copy (N23, reach#R551). Updated through the command: text. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## N21
 
 Issue 18 names four uses, and none of these is among them. Asked in Q29.
 
 decisions#D89: the inbox adds two marks. Updated through the command: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## K27
 
@@ -635,6 +679,8 @@ design.md, "Ways in": the port and a random key are in a file that only the same
 ## K29
 
 Agent wording. The four settings are those of the specification, "Asking".
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
 
 ## K30
 
@@ -670,6 +716,8 @@ The independent spec judge, 2026-12-24, accepted by the coordinating agent. Upda
 
 The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. The program refuses tabs and line ends too.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## K33
 
 Added on 2026-12-22, from the text of R258, because R261 and R264 rest on it too.
@@ -683,6 +731,8 @@ Added on 2026-12-22, from the text of R252, because R253 and R254 rest on it too
 ## N22
 
 Added on 2026-12-22. The specification says that a schema lists them, and UC2 has no way to. It matters most to an agent that is new to an instance and looks for its fields.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## A9.5
 
@@ -889,6 +939,8 @@ Review of the change, 2026-12-23. It also said where among other refusals this o
 Cold judge, 2026-12-23. The order among causes was left open without saying so. Updated through the command: text.
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. Updated through the command: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## K49
 

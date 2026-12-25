@@ -120,6 +120,8 @@ Finding of the cold judge, 2026-12-22. It says whose datums count then and now.
 
 Finding of the cold judge, second round, 2026-12-22. It agrees with R816 and with a voice that was removed.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R814
 
 "Who is Ann at chapter 10?" is the best test of the model.
@@ -215,6 +217,8 @@ Bounds what is promised, and says that the rest is free (D98). Updated through t
 An application that follows the feed passes on what it was given, and need not work out what a new fact touches.
 
 Finding of the cold judge, 2026-12-22. It agrees with R832.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R831
 

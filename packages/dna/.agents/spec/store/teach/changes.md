@@ -86,6 +86,8 @@ Renumbered through the command from R10 to R922.
 
 Updated through the command: added sdd.from UC41.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R923
 
 Agent's choice, 2026-12-24 (decisions#D126). The instructions are read as they are printed.
@@ -97,6 +99,8 @@ Renumbered through the command from R11 to R923.
 Agent's choice, 2026-12-24 (decisions#D126). These are the common jobs that the playbooks and the command line page show.
 
 Renumbered through the command from R12 to R924.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R925
 
@@ -123,6 +127,8 @@ Agent's choice, 2026-12-24 (decisions#D126). A command that was renamed must not
 Renumbered through the command from R17 to R929.
 
 Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. What counts as a command, and what it means to understand one, were open. Updated through the command: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R930
 

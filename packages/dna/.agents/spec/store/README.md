@@ -26,14 +26,14 @@ restate it. DNA has two stores (K9, K10). The meta-store holds what DNA knows ab
 The native store holds datums that have no other home, such as the messages cynapse's agents use to communicate, which
 the command center shows as threads and where the Council posts messages and gives directions.
 
-This spec holds what every capability shares: one store that many processes use, the instances in it, and what every way
+This spec holds what every capability shares: one store that many processes use, the views in it, and what every way
 into DNA owes its actor. Each capability has a spec of its own, listed under Use cases.
 
 ## Key terms
 
 - **K1** (induced) Capability: something an actor can name and get from DNA, such as capturing, asking, or following what changes. Child specs are named by capability.
   <!-- ail sdd.from: 90048fd -->
-- **K2** (induced) Datum, thing, fact, event, role, field, recording, correction, timeline, scope, voice, question, state, latest, reading rule, type, set, instance, schema, world time, and author time have the meanings the specification gives them.
+- **K2** (induced) Datum, thing, fact, event, role, field, recording, correction, timeline, scope, viewpoint, question, state, latest, reading rule, type, set, view, schema, world time, and author time have the meanings the specification gives them.
   <!-- ail sdd.from: 90048fd -->
 - **K3** (induced) Native datum: a datum with no other home, which the native store (K10) holds.
   <!-- ail sdd.from: 90048fd -->
@@ -57,13 +57,13 @@ into DNA owes its actor. Each capability has a spec of its own, listed under Use
   <!-- ail sdd.from: store-fit -->
 - **K14** (assumed) Point: a place in the change feed (K7): that of one change, or the beginning, before the first one. Following from a point gives what was recorded after it, and reading back from it gives what was recorded before it. Neither gives the change at the point.
   <!-- ail -->
-- **K15** (assumed) Instance in use: the instance an actor names in a question, an edit, a drop, or an erasure. Its schema gives a question its default settings, and says how a field is read, what an edit means, what may be dropped, and who else may erase.
+- **K15** (assumed) View in use: the view an actor names in a question, an edit, a drop, or an erasure. Its schema gives a question its default settings, and says how a field is read, what an edit means, what may be dropped, and who else may erase.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D23 -->
 - **K16** (assumed) Refused: nothing in the store changes, and the actor is told the cause.
   <!-- ail -->
 - **K17** (assumed) Content: a text, a number, or true or false. A datum may also have no content.
   <!-- ail sdd.from: dna-spec -->
-- **K18** (induced) Counted: a datum is counted by a question when it was recorded by the point in author time that the question chose, and its author is among the voices the question chose. A fact, an event, or a membership must also be in a scope the question chose, except that a correction counts, as a correction, whatever its scope.
+- **K18** (induced) Counted: a datum is counted by a question when it was recorded by the point in author time that the question chose, and its author is among the viewpoints the question chose. A fact, an event, or a membership must also be in a scope the question chose, except that a correction counts, as a correction, whatever its scope.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D19, D20} -->
 - **K19** (induced) Source of a fact: what its recording says it is from, or its author when the recording does not say. A replacement has the source of the fact it replaced, unless its own recording says what it is from.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D35, D37} -->
@@ -79,13 +79,13 @@ into DNA owes its actor. Each capability has a spec of its own, listed under Use
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D35, D37} -->
 - **K25** (assumed) Recorded order: the order in which DNA recorded captures and, within one capture, the order in which the actor gave its datums.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D37 -->
-- **K26** (directed) Suggesting program: a program that suggests connections. It is a voice, so its connections count only in a question that counts it.
+- **K26** (directed) Suggesting program: a program that suggests connections. It is a viewpoint, so its connections count only in a question that counts it.
   <!-- ail sdd.decided-by: Council 2026-12-22, decisions#D42 -->
 - **K27** (induced) Service: the one process on a machine that has the files of a store open and answers every request to it.
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D32 -->
 - **K28** (assumed) Key: a secret that a service makes when it starts, and that a request must carry to be answered.
   <!-- ail sdd.decided-by: decisions#D32 -->
-- **K29** (assumed) View: a page of the dashboard, with everything that decides what it shows: the datum or the list, the instance in use, and the four settings of a question.
+- **K29** (assumed) Page of the dashboard: a page of the dashboard, with everything that decides what it shows: the datum or the list, the view in use, and the four settings of a question.
   <!-- ail sdd.from: dna-spec -->
 - **K30** (assumed) Thread: a set by list whose members are read in order, as messages, and that has, among the last 100 of its members in the order of the set, at least one with a fact in the field `text` of the starting vocabulary. Every member of a thread is a message. What it says is that fact, or its own content where it has none.
   <!-- ail sdd.from: dna-spec -->
@@ -148,7 +148,7 @@ into DNA owes its actor. Each capability has a spec of its own, listed under Use
   <!-- ail sdd.from: 90048fd -->
 - **G3** (induced) An application learns what changed since a point it names, and whether an observation or a kept answer is fresh, stale, or unknown.
   <!-- ail sdd.from: 90048fd -->
-- **G4** (induced) Several applications share one DNA store, each with its own instance schema.
+- **G4** (induced) Several applications share one DNA store, each with its own view schema.
   <!-- ail sdd.from: 90048fd -->
 - **G5** (tentative) An application writes changes to a datum that lives in GitHub, Asana, or Linear through DNA, and the change lands in that store, which stays the datum's home.
   <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
@@ -163,7 +163,7 @@ into DNA owes its actor. Each capability has a spec of its own, listed under Use
   <!-- ail sdd.from: 90048fd -->
 - **N4** (induced) Replacing the external stores. DNA does not become the home of an issue that GitHub, Asana, or Linear owns.
   <!-- ail sdd.from: 90048fd -->
-- **N5** (induced) Defining any application's instance schema. Each application owns its own. UC2 says what a schema can hold.
+- **N5** (induced) Defining any application's view schema. Each application owns its own. UC2 says what a schema can hold.
   <!-- ail sdd.from: 90048fd -->
 - **N7** (approved) The spec is one for the whole DNA system, split into child specs by capability once the use cases settle (K1), never by delivery.
   <!-- ail sdd.from: 90048fd -->
@@ -171,7 +171,7 @@ into DNA owes its actor. Each capability has a spec of its own, listed under Use
   <!-- ail sdd.from: 90048fd -->
 - **N9** (induced) Settling change across cyber-truss artifact-sets: its criteria, their join, and its controllers stay in cyber-truss.
   <!-- ail sdd.from: 90048fd -->
-- **N10** (induced) Settling the model's own open questions, such as finding duplicates, shared names beyond the starting vocabulary, erasing connections, proof of voice, and conflicting orders of world time. The specification owns them.
+- **N10** (induced) Settling the model's own open questions, such as finding duplicates, shared names beyond the starting vocabulary, erasing connections, proof of viewpoint, and conflicting orders of world time. The specification owns them.
   <!-- ail sdd.from: 90048fd -->
 - **N11** (directed) Sharing one store between machines. A store belongs to one machine for now, and sharing is designed before anyone relies on two.
   <!-- ail sdd.from: store-fit; sdd.decided-by: Council 2026-12-22, decisions#D42 -->
@@ -191,9 +191,9 @@ into DNA owes its actor. Each capability has a spec of its own, listed under Use
   <!-- ail sdd.decided-by: Council 2026-12-22, decisions#D42 -->
 - **N20** (directed) Deciding who may read a connection. When contexts come with outside stores, a connection is readable only by someone who may read everything it connects.
   <!-- ail sdd.decided-by: Council 2026-12-22, decisions#D42 -->
-- **N21** (assumed) Editing, correcting, erasing, dropping, and setting up an instance in the dashboard. A person reads and posts there, marks what they have read or dealt with, and does the rest at another entry point.
+- **N21** (assumed) Editing, correcting, erasing, dropping, and setting up a view in the dashboard. A person reads and posts there, marks what they have read or dealt with, and does the rest at another entry point.
   <!-- ail -->
-- **N22** (assumed) Listing in a schema which types, fields, and roles the instance uses. The specification has it, and it comes as a later capability. Until then a schema holds what UC2 names, a field in it only by its rule, its edits, or its dropping, and anything else can be captured without being listed (R17).
+- **N22** (assumed) Listing in a schema which types, fields, and roles the view uses. The specification has it, and it comes as a later capability. Until then a schema holds what UC2 names, a field in it only by its rule, its edits, or its dropping, and anything else can be captured without being listed (R17).
   <!-- ail sdd.from: dna-spec -->
 - **N23** (assumed) Making a copy (K35) through the endpoint for agents or the dashboard, making copies that nobody asked for, and bringing what was captured in a copy back into the store it was made from.
   <!-- ail sdd.decided-by: decisions#{D70, D72} -->
@@ -249,7 +249,7 @@ The goals of an actor are under it.
     <!-- ail sdd.from: 90048fd -->
   <!-- ail sdd.from: 90048fd -->
 - **A5** (directed) The command center, the software factory built from cynapse, cyber-truss, project-tracker, and cyberfleet.
-  - **A5.1** (induced) Serve several instances from one store, each with its own instance schema.
+  - **A5.1** (induced) Serve several views from one store, each with its own view schema.
     <!-- ail sdd.from: 90048fd -->
   - **A5.2** (induced) Show pending and ongoing work across projects, kept current from the change feed.
     <!-- ail sdd.from: 90048fd -->
@@ -362,23 +362,23 @@ Later work, with no criteria here. Each becomes a child spec of its own before i
   - **UC1.7** (directed) An earlier release of DNA wrote the store, in an older form: the request is answered as from any other store (E1).
     <!-- ail sdd.decided-by: Council 2026-12-24, decisions#D138 -->
 
-### **UC2** (induced) — Set up an instance (A5.1, A10.1)
+### **UC2** (induced) — Set up a view (A5.1, A10.1)
 <!-- ail sdd.from: dna-spec; sdd.serves: A5.1, A10.1 -->
 
 - **Trigger:** an application or a person starts to use DNA in a new way.
 - **Entry node:** `I` to set one up, and `U` to use it.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** a name, the author, the first voices, each a datum that the store holds or a new one by name, and any of these: the reading rule of a field, whether an ordinary edit of a field
+- **Inputs:** a name, the author, the first viewpoints, each a datum that the store holds or a new one by name, and any of these: the reading rule of a field, whether an ordinary edit of a field
   means that something happened or that something was recorded wrongly, the fields whose replaced facts may be dropped,
-  and who else may erase, named in the same way as a voice.
-- **Success:** a question, an edit, a drop, or an erasure that names the instance uses its schema. The schema is changed later by capturing and correcting
+  and who else may erase, named in the same way as a viewpoint.
+- **Success:** a question, an edit, a drop, or an erasure that names the view uses its schema. The schema is changed later by capturing and correcting
   its datums (UC3, UC4).
 - **Extensions:**
-  - **UC2.1** (assumed) The schema names no voice, the request names no author, or an author, a voice, or who else may erase is an identity that the store does not hold or a word of the starting vocabulary: refused (E7).
+  - **UC2.1** (assumed) The schema names no viewpoint, the request names no author, or an author, a viewpoint, or who else may erase is an identity that the store does not hold or a word of the starting vocabulary: refused (E7).
     <!-- ail -->
-  - **UC2.2** (assumed) The store already has an instance of that name: refused (E8).
+  - **UC2.2** (assumed) The store already has a view of that name: refused (E8).
     <!-- ail -->
-  - **UC2.3** (assumed) A request names no instance where it needs one, or one the store does not hold: refused (E10).
+  - **UC2.3** (assumed) A request names no view where it needs one, or one the store does not hold: refused (E10).
     <!-- ail -->
 
 ## Decision graph
@@ -392,13 +392,13 @@ flowchart TD
   S -->|E4: no service runs, and the DNA that would open it cannot read the form a newer one wrote| newer[Refused, and the store unchanged]
   S -->|E11: no service runs, and a DNA from before the first release wrote the store in a form too old to read, as R26 has it| early[Refused, and the store unchanged]
   S -->|E5: DNA stops before it answers| stop[Told that the result is not known]
-  I([Set up an instance])
-  I -->|E6: a new name, an author, and at least one voice| made[The instance can be used]
-  I -->|E7: no voice, no author, or a person that R25 or R27 refuses| novoice[Refused]
-  I -->|E8: a name in use| taken[Refused, and the instance that has it unchanged]
-  U([A request that needs or names an instance])
-  U -->|E9: the store holds the instance| by[Its schema is used]
-  U -->|E10: the store holds no such instance, or none is named| unk[Refused, naming what is missing]
+  I([Set up a view])
+  I -->|E6: a new name, an author, and at least one viewpoint| made[The view can be used]
+  I -->|E7: no viewpoint, no author, or a person that R25 or R27 refuses| noviewpoint[Refused]
+  I -->|E8: a name in use| taken[Refused, and the view that has it unchanged]
+  U([A request that needs or names a view])
+  U -->|E9: the store holds the view| by[Its schema is used]
+  U -->|E10: the store holds no such view, or none is named| unk[Refused, naming what is missing]
 ```
 
 ## Criteria
@@ -434,25 +434,25 @@ flowchart TD
 
 ### UC2
 
-- **R12** (induced) A question that names an instance and no voices counts the voices the schema of that instance names, with the voices added and removed up to the point or moment the question is recorded by, which is now by default (ask#R286) (E6, E9).
+- **R12** (induced) A question that names a view and no viewpoints counts the viewpoints the schema of that view names, with the viewpoints added and removed up to the point or moment the question is recorded by, which is now by default (ask#R286) (E6, E9).
   <!-- ail sdd.from: UC2, dna-spec; sdd.decided-by: decisions#{D19, D35} -->
-- **R13** (induced) Two instances in one store whose schemas give a field different reading rules each get the answer their own schema gives, from the same datums (E9).
+- **R13** (induced) Two views in one store whose schemas give a field different reading rules each get the answer their own schema gives, from the same datums (E9).
   <!-- ail sdd.from: UC2, dna-spec; sdd.decided-by: decisions#D23 -->
-- **R14** (assumed) Setting up an instance is refused when its schema names no voice or the request names no author, naming what is missing. An author fixed for the way into DNA (R24) counts as named (E7).
+- **R14** (assumed) Setting up a view is refused when its schema names no viewpoint or the request names no author, naming what is missing. An author fixed for the way into DNA (R24) counts as named (E7).
   <!-- ail sdd.from: UC2; sdd.decided-by: decisions#D35 -->
-- **R15** (assumed) Setting up an instance under a name the store already uses is refused, and the instance that has the name keeps its schema (E8).
+- **R15** (assumed) Setting up a view under a name the store already uses is refused, and the view that has the name keeps its schema (E8).
   <!-- ail sdd.from: UC2 -->
-- **R16** (assumed) A question, an edit, or a drop that names no instance is refused, and so is any request that names an instance the store does not hold, naming what is missing. An instance fixed for the way into DNA (R24) counts as named (E10).
+- **R16** (assumed) A question, an edit, or a drop that names no view is refused, and so is any request that names a view the store does not hold, naming what is missing. A view fixed for the way into DNA (R24) counts as named (E10).
   <!-- ail sdd.from: UC2 -->
 - **R17** (induced) A field, a role, or a type that no schema mentions can be captured and asked about (E9).
   <!-- ail sdd.from: UC2, dna-spec -->
-- **R18** (induced) A capture or a correction that changes the schema of an instance is kept whoever its author is, and has an effect only when its author is a voice of that instance at the time it is recorded (E9).
+- **R18** (induced) A capture or a correction that changes the schema of a view is kept whoever its author is, and has an effect only when its author is a viewpoint of that view at the time it is recorded (E9).
   <!-- ail sdd.from: UC2, dna-spec; sdd.decided-by: decisions#{D19, D23} -->
-- **R19** (induced) Every part of the schema of an instance can be read as datums, each with its recording (E9).
+- **R19** (induced) Every part of the schema of a view can be read as datums, each with its recording (E9).
   <!-- ail sdd.from: UC2, dna-spec; sdd.decided-by: decisions#D23 -->
-- **R20** (assumed) The author that set up the first instance in a store is the runner of that store, and stays so when others set up more (E6).
+- **R20** (assumed) The author that set up the first view in a store is the runner of that store, and stays so when others set up more (E6).
   <!-- ail sdd.from: UC2, K20 -->
-- **R25** (assumed) In setting up an instance, the author, a voice, and who else may erase are each a datum that the store holds or a new one by name. A name used more than once in the request is one datum. A text that is empty or holds only white space is never a name, and neither is one that has the form of an identity, nor a word of the starting vocabulary (R27). An identity that the store does not hold is refused, and so is such a text, naming it (E6, E7).
+- **R25** (assumed) In setting up a view, the author, a viewpoint, and who else may erase are each a datum that the store holds or a new one by name. A name used more than once in the request is one datum. A text that is empty or holds only white space is never a name, and neither is one that has the form of an identity, nor a word of the starting vocabulary (R27). An identity that the store does not hold is refused, and so is such a text, naming it (E6, E7).
   <!-- ail sdd.from: UC2 -->
 
 ### UC*: every entry point
@@ -463,9 +463,9 @@ flowchart TD
   <!-- ail sdd.from: UC*; sdd.decided-by: decisions#D116 -->
 - **R23** (assumed) Through every entry point, each outcome that a use case names can be told apart from every other one, by cause, and stays so from one release to the next.
   <!-- ail sdd.from: UC* -->
-- **R24** (assumed) The same request gives the same outcome through every entry point that offers it, with one exception. Where the way of a program into DNA was set up with a fixed author or a fixed instance, the author is always that one, whatever the request names, and the instance is that one when the request names none.
+- **R24** (assumed) The same request gives the same outcome through every entry point that offers it, with one exception. Where the way of a program into DNA was set up with a fixed author or a fixed view, the author is always that one, whatever the request names, and the view is that one when the request names none.
   <!-- ail sdd.from: UC*; sdd.decided-by: decisions#{D9, D52} -->
-- **R27** (assumed) A request that takes a person, as its author, as a voice, as who else may erase, or as whom a message waits for, is refused when it gives a word of the starting vocabulary there, by its text or by its identity. The refusal has a cause of its own, names the word, and says to use another name or the identity of the person. When something else is wrong with the request as well, either cause may be the one given. An author that a fixed one replaces (R24) is not checked. What the datums of a capture connect is not checked for this, so neither is a wait that is captured as datums.
+- **R27** (assumed) A request that takes a person, as its author, as a viewpoint, as who else may erase, or as whom a message waits for, is refused when it gives a word of the starting vocabulary there, by its text or by its identity. The refusal has a cause of its own, names the word, and says to use another name or the identity of the person. When something else is wrong with the request as well, either cause may be the one given. An author that a fixed one replaces (R24) is not checked. What the datums of a capture connect is not checked for this, so neither is a wait that is captured as datums.
   <!-- ail sdd.from: UC*; sdd.decided-by: decisions#D118 -->
 
 ## Open questions
@@ -478,22 +478,22 @@ Each question asks the owner to confirm a choice the specs already make.
 - Q4: After erasure, must the content be gone from everything DNA controls, and not only be unreadable (R400)? It is assumed.
 - Q5: Can every earlier value of a long text be read whole, as it was captured, unless it was erased or dropped (R100)? It is assumed.
 - **Q6:** Is a message a datum whose text is a fact about it, so that an edit replaces the text and keeps the message's place and replies (D21, R249)? cynapse still decides for itself whether to follow. It is assumed.
-- Q7: Is an instance schema given as datums, with cynapse as the first instance to write one (R19)? It is assumed.
+- Q7: Is a view schema given as datums, with cynapse as the first view to write one (R19)? It is assumed.
 - Q8: Is a thread's state a fact about the thread, read as any other field is (R200)? It is assumed.
 - Q9: Does removing a datum mean withdrawing a fact or erasing content, with no third way (UC4, UC13), and is an observation "unknown" when its store gave no version? It is assumed.
 - Q10: Is what GitHub, Asana, and Linear offer (version markers, transfer events, write access) left to the later spec for outside stores (G5)? It is assumed.
-- Q11: Do applications that share one store see each other's datums, kept apart only by voices and scopes until contexts come with outside stores (N13, N20)? The earlier recommendation was to keep them apart by context. It is assumed.
+- Q11: Do applications that share one store see each other's datums, kept apart only by viewpoints and scopes until contexts come with outside stores (N13, N20)? The earlier recommendation was to keep them apart by context. It is assumed.
 - Q14: Does the title "DNA store" fit a spec that covers the whole DNA system? It is assumed.
 - Q17: Are these numbers right: 32 processes (K12), 300 captures per second (R4), 50 ms for a thing, for a thread of 100 messages, and for a question that goes three steps out (R230, R251, R268), 1 second to be told of a change (R310), and 1 minute to finish an erasure that was held up (R408)? It is assumed.
 - Q18: Does a capture that is repeated, such as after an answer was lost, make new datums and not get recognized as the same one (R102)? It is assumed.
 - Q19: When a cause is corrected, are its effects only marked in doubt (R224, D35)? The vision says every datum tied to the changed point has to change. It is assumed.
-- Q20: Is the author that set up the first instance the one who runs the store, and so may erase anything in it (R20, R409)? It is assumed.
+- Q20: Is the author that set up the first view the one who runs the store, and so may erase anything in it (R20, R409)? It is assumed.
 - Q21: Are replaced facts dropped only when the runner asks, and never by DNA itself (R427, R429)? It is assumed.
 - Q22: Are files as content rightly left out (N15)? It is assumed.
 - Q23: Is an edit refused when neither the actor nor the schema says whether something happened or was recorded wrongly (R128)? It is assumed.
 - Q25: Are cynapse, cyber-truss, project-tracker, cyberfleet, and the command center the applications the owner named for DNA (A1 to A5)? The record holds a summary of the owner's words and not the words. It is assumed.
 - Q26: Are `reach` and `browse` splits by capability, as N2 and N7 ask? `reach` covers the service, the command line, the endpoint for agents, and the client for TypeScript in one spec, by what an actor wants from them, and `browse` covers the dashboard. It is assumed.
-- Q27: Are these numbers right: 50 waiting messages and 50 threads in the inbox and a count up to 100 (R669, R670), the last 100 members to tell a thread (K30), 60 minutes until an unused service stops (R503), 64 MiB for a request (R513), 5 seconds for an endpoint to end (R538), 60 seconds for a wait (R546), 20 seconds to say that a service cannot be reached (R549) or did not end or start (reach#{R564, R568}, install#{R864, R865, R866, R872}), 5 minutes for an address that opens the dashboard once (R601), 10 seconds to say that DNA stopped (R606), 100 datums, changes, or messages in a part (R620, R320, R644, R285), 1,000 datums when following connections (R283), 10,000 characters of a text (R619), 20 datums of a capture (R639), 100 datums named as left by an erasure and 10,000 looked at (forget#R432), 1 second for a view (R621), 2 seconds for a change to show (R635, R640), and 50 ms for a part of the changes (R320) and for a part of a set of 1 million members (R275)? It is assumed.
+- Q27: Are these numbers right: 50 waiting messages and 50 threads in the inbox and a count up to 100 (R669, R670), the last 100 members to tell a thread (K30), 60 minutes until an unused service stops (R503), 64 MiB for a request (R513), 5 seconds for an endpoint to end (R538), 60 seconds for a wait (R546), 20 seconds to say that a service cannot be reached (R549) or did not end or start (reach#{R564, R568}, install#{R864, R865, R866, R872}), 5 minutes for an address that opens the dashboard once (R601), 10 seconds to say that DNA stopped (R606), 100 datums, changes, or messages in a part (R620, R320, R644, R285), 1,000 datums when following connections (R283), 10,000 characters of a text (R619), 20 datums of a capture (R639), 100 datums named as left by an erasure and 10,000 looked at (forget#R432), 1 second for a page (R621), 2 seconds for a change to show (R635, R640), and 50 ms for a part of the changes (R320) and for a part of a set of 1 million members (R275)? It is assumed.
 - Q29: Does the dashboard only read, post and mark (N21), while an agent can ask for everything, a drop included, which DNA then allows only to the runner (R532, R427)? It is assumed.
 - Q30: Is a thread any set that has a message with a text among its last 100 members (K30, R642), and is a direction a message with a type (K31, R652)? cynapse still decides for its own threads. It is assumed.
 - Q40: Does Windows wait until DNA was tried there (N27)? It is assumed.

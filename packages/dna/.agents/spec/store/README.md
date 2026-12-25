@@ -29,86 +29,6 @@ the command center shows as threads and where the Council posts messages and giv
 This spec holds what every capability shares: one store that many processes use, the instances in it, and what every way
 into DNA owes its actor. Each capability has a spec of its own, listed under Use cases.
 
-The goals:
-
-- **G1** (induced) An application keeps a datum in DNA and finds it again by identity, alias, connection, or set membership.
-  <!-- ail sdd.from: 90048fd -->
-- **G2** (induced) An application connects datums that live in other stores to DNA, and sees the same datum under one identity however many stores or aliases it has.
-  <!-- ail sdd.from: 90048fd -->
-- **G3** (induced) An application learns what changed since a point it names, and whether an observation or a kept answer is fresh, stale, or unknown.
-  <!-- ail sdd.from: 90048fd -->
-- **G4** (induced) Several applications share one DNA store, each with its own instance schema.
-  <!-- ail sdd.from: 90048fd -->
-- **G5** (tentative) An application writes changes to a datum that lives in GitHub, Asana, or Linear through DNA, and the change lands in that store, which stays the datum's home.
-  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
-
-## Non-goals
-
-- **N1** (induced) Choosing the database, the implementation language, or the build.
-  <!-- ail sdd.from: 90048fd -->
-- **N2** (directed) Separate packages or separate specs for the store, the command line, the service, or an endpoint for programs. They are ways into one package, `packages/dna`, and belong under Entry points of use cases.
-  <!-- ail sdd.from: 90048fd -->
-- **N3** (induced) Claims, routing, and assignment of work. These stay in the applications.
-  <!-- ail sdd.from: 90048fd -->
-- **N4** (induced) Replacing the external stores. DNA does not become the home of an issue that GitHub, Asana, or Linear owns.
-  <!-- ail sdd.from: 90048fd -->
-- **N5** (induced) Defining any application's instance schema. Each application owns its own. UC2 says what a schema can hold.
-  <!-- ail sdd.from: 90048fd -->
-- **N7** (approved) The spec is one for the whole DNA system, split into child specs by capability once the use cases settle (K1), never by delivery.
-  <!-- ail sdd.from: 90048fd -->
-- **N8** (assumed) Moving an application's existing data into DNA.
-  <!-- ail sdd.from: 90048fd -->
-- **N9** (induced) Settling change across cyber-truss artifact-sets: its criteria, their join, and its controllers stay in cyber-truss.
-  <!-- ail sdd.from: 90048fd -->
-- **N10** (induced) Settling the model's own open questions, such as finding duplicates, shared names beyond the starting vocabulary, erasing connections, proof of voice, and conflicting orders of world time. The specification owns them.
-  <!-- ail sdd.from: 90048fd -->
-- **N11** (directed) Sharing one store between machines. A store belongs to one machine for now, and sharing is designed before anyone relies on two.
-  <!-- ail sdd.from: store-fit; sdd.decided-by: Council 2026-12-22, decisions#D42 -->
-- **N12** (induced) Showing that an author is who it says. DNA records the author it is given and takes it on trust.
-  <!-- ail sdd.from: dna-spec -->
-- **N13** (assumed) Controlling who may read. Everyone who can reach a store can read all of it.
-  <!-- ail sdd.from: dna-spec -->
-- **N15** (assumed) Keeping files, such as images, as content.
-  <!-- ail -->
-- **N16** (assumed) Removing erased content from copies (K35), and from copies DNA did not make, such as disk snapshots. An erasure names the copies that the store asked has a record of (forget#R430), and the person erases there.
-  <!-- ail sdd.from: store-fit -->
-- **N17** (directed) Keeping drafts. What is typed is not in DNA until it is captured, and an application chooses that moment.
-  <!-- ail sdd.decided-by: decisions#D36 -->
-- **N18** (directed) Refreshing what DNA saw in other stores. DNA will do that itself, as a later capability. Until then it is to report only what is stale, which the later capability for kept answers and staleness specifies.
-  <!-- ail sdd.decided-by: Council 2026-12-22, decisions#D42 -->
-- **N19** (directed) Storing a token for another store. DNA uses the access that the person running it already has.
-  <!-- ail sdd.decided-by: Council 2026-12-22, decisions#D42 -->
-- **N20** (directed) Deciding who may read a connection. When contexts come with outside stores, a connection is readable only by someone who may read everything it connects.
-  <!-- ail sdd.decided-by: Council 2026-12-22, decisions#D42 -->
-- **N21** (assumed) Editing, correcting, erasing, dropping, and setting up an instance in the dashboard. A person reads and posts there, marks what they have read or dealt with, and does the rest at another entry point.
-  <!-- ail -->
-- **N22** (assumed) Listing in a schema which types, fields, and roles the instance uses. The specification has it, and it comes as a later capability. Until then a schema holds what UC2 names, a field in it only by its rule, its edits, or its dropping, and anything else can be captured without being listed (R17).
-  <!-- ail sdd.from: dna-spec -->
-- **N23** (assumed) Making a copy (K35) through the endpoint for agents or the dashboard, making copies that nobody asked for, and bringing what was captured in a copy back into the store it was made from.
-  <!-- ail sdd.decided-by: decisions#{D70, D72} -->
-- **N24** (assumed) Keeping identities apart when someone duplicates by hand the files of a store, or of a copy to which a request was already sent. Making a copy (K35) is the way that keeps them apart.
-  <!-- ail sdd.decided-by: decisions#D70 -->
-- **N26** (assumed) Installing DNA through a package manager, such as Homebrew or npm. A DNA that came through one is not changed by an update (install#R858).
-  <!-- ail sdd.decided-by: decisions#D101 -->
-- **N27** (assumed) Installing DNA by the install command on Windows, until DNA was tried there.
-  <!-- ail sdd.decided-by: decisions#{D108, D116} -->
-- **N28** (assumed) A command to go back to an older version of DNA.
-  <!-- ail sdd.decided-by: decisions#D109 -->
-- **N29** (assumed) Finding out that someone else took over a release of DNA, such as by a signature. The check of a download finds one that is broken.
-  <!-- ail sdd.decided-by: decisions#D108 -->
-- **N30** (assumed) Updating DNA, or looking for a newer version, when nobody asked for it.
-  <!-- ail sdd.decided-by: decisions#D108 -->
-- **N31** (assumed) A command that removes DNA from a machine.
-  <!-- ail -->
-- **N32** (assumed) Installing or updating DNA, and controlling a service, through the endpoint for agents or the dashboard.
-  <!-- ail -->
-- **N33** (assumed) Installing a version of DNA that the person chooses, or a preview. The install command and an update take the newest one.
-  <!-- ail sdd.decided-by: decisions#D114 -->
-- **N34** (assumed) Choosing the place for DNA (K46), or installing DNA once for every user of a machine.
-  <!-- ail sdd.decided-by: decisions#D106 -->
-- **N35** (assumed) Finding out whom a name in a text means, and telling somebody that a message mentions them (K49). The app that captures the message knows the first, and an app that asks or follows can do the second.
-  <!-- ail sdd.decided-by: decisions#D119 -->
-
 ## Key terms
 
 - **K1** (induced) Capability: something an actor can name and get from DNA, such as capturing, asking, or following what changes. Child specs are named by capability.
@@ -220,100 +140,178 @@ The goals:
 - **K59** (assumed) Published: a version of the client (K58) is published once the npm registry gives it, with the client in it, to anyone who asks for it.
   <!-- ail sdd.from: client-issue; sdd.decided-by: decisions#D131 -->
 
-## Actors and goals
+## Goals
+
+- **G1** (induced) An application keeps a datum in DNA and finds it again by identity, alias, connection, or set membership.
+  <!-- ail sdd.from: 90048fd -->
+- **G2** (induced) An application connects datums that live in other stores to DNA, and sees the same datum under one identity however many stores or aliases it has.
+  <!-- ail sdd.from: 90048fd -->
+- **G3** (induced) An application learns what changed since a point it names, and whether an observation or a kept answer is fresh, stale, or unknown.
+  <!-- ail sdd.from: 90048fd -->
+- **G4** (induced) Several applications share one DNA store, each with its own instance schema.
+  <!-- ail sdd.from: 90048fd -->
+- **G5** (tentative) An application writes changes to a datum that lives in GitHub, Asana, or Linear through DNA, and the change lands in that store, which stays the datum's home.
+  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
+
+## Non-goals
+
+- **N1** (induced) Choosing the database, the implementation language, or the build.
+  <!-- ail sdd.from: 90048fd -->
+- **N2** (directed) Separate packages or separate specs for the store, the command line, the service, or an endpoint for programs. They are ways into one package, `packages/dna`, and belong under Entry points of use cases.
+  <!-- ail sdd.from: 90048fd -->
+- **N3** (induced) Claims, routing, and assignment of work. These stay in the applications.
+  <!-- ail sdd.from: 90048fd -->
+- **N4** (induced) Replacing the external stores. DNA does not become the home of an issue that GitHub, Asana, or Linear owns.
+  <!-- ail sdd.from: 90048fd -->
+- **N5** (induced) Defining any application's instance schema. Each application owns its own. UC2 says what a schema can hold.
+  <!-- ail sdd.from: 90048fd -->
+- **N7** (approved) The spec is one for the whole DNA system, split into child specs by capability once the use cases settle (K1), never by delivery.
+  <!-- ail sdd.from: 90048fd -->
+- **N8** (assumed) Moving an application's existing data into DNA.
+  <!-- ail sdd.from: 90048fd -->
+- **N9** (induced) Settling change across cyber-truss artifact-sets: its criteria, their join, and its controllers stay in cyber-truss.
+  <!-- ail sdd.from: 90048fd -->
+- **N10** (induced) Settling the model's own open questions, such as finding duplicates, shared names beyond the starting vocabulary, erasing connections, proof of voice, and conflicting orders of world time. The specification owns them.
+  <!-- ail sdd.from: 90048fd -->
+- **N11** (directed) Sharing one store between machines. A store belongs to one machine for now, and sharing is designed before anyone relies on two.
+  <!-- ail sdd.from: store-fit; sdd.decided-by: Council 2026-12-22, decisions#D42 -->
+- **N12** (induced) Showing that an author is who it says. DNA records the author it is given and takes it on trust.
+  <!-- ail sdd.from: dna-spec -->
+- **N13** (assumed) Controlling who may read. Everyone who can reach a store can read all of it.
+  <!-- ail sdd.from: dna-spec -->
+- **N15** (assumed) Keeping files, such as images, as content.
+  <!-- ail -->
+- **N16** (assumed) Removing erased content from copies (K35), and from copies DNA did not make, such as disk snapshots. An erasure names the copies that the store asked has a record of (forget#R430), and the person erases there.
+  <!-- ail sdd.from: store-fit -->
+- **N17** (directed) Keeping drafts. What is typed is not in DNA until it is captured, and an application chooses that moment.
+  <!-- ail sdd.decided-by: decisions#D36 -->
+- **N18** (directed) Refreshing what DNA saw in other stores. DNA will do that itself, as a later capability. Until then it is to report only what is stale, which the later capability for kept answers and staleness specifies.
+  <!-- ail sdd.decided-by: Council 2026-12-22, decisions#D42 -->
+- **N19** (directed) Storing a token for another store. DNA uses the access that the person running it already has.
+  <!-- ail sdd.decided-by: Council 2026-12-22, decisions#D42 -->
+- **N20** (directed) Deciding who may read a connection. When contexts come with outside stores, a connection is readable only by someone who may read everything it connects.
+  <!-- ail sdd.decided-by: Council 2026-12-22, decisions#D42 -->
+- **N21** (assumed) Editing, correcting, erasing, dropping, and setting up an instance in the dashboard. A person reads and posts there, marks what they have read or dealt with, and does the rest at another entry point.
+  <!-- ail -->
+- **N22** (assumed) Listing in a schema which types, fields, and roles the instance uses. The specification has it, and it comes as a later capability. Until then a schema holds what UC2 names, a field in it only by its rule, its edits, or its dropping, and anything else can be captured without being listed (R17).
+  <!-- ail sdd.from: dna-spec -->
+- **N23** (assumed) Making a copy (K35) through the endpoint for agents or the dashboard, making copies that nobody asked for, and bringing what was captured in a copy back into the store it was made from.
+  <!-- ail sdd.decided-by: decisions#{D70, D72} -->
+- **N24** (assumed) Keeping identities apart when someone duplicates by hand the files of a store, or of a copy to which a request was already sent. Making a copy (K35) is the way that keeps them apart.
+  <!-- ail sdd.decided-by: decisions#D70 -->
+- **N26** (assumed) Installing DNA through a package manager, such as Homebrew or npm. A DNA that came through one is not changed by an update (install#R858).
+  <!-- ail sdd.decided-by: decisions#D101 -->
+- **N27** (assumed) Installing DNA by the install command on Windows, until DNA was tried there.
+  <!-- ail sdd.decided-by: decisions#{D108, D116} -->
+- **N28** (assumed) A command to go back to an older version of DNA.
+  <!-- ail sdd.decided-by: decisions#D109 -->
+- **N29** (assumed) Finding out that someone else took over a release of DNA, such as by a signature. The check of a download finds one that is broken.
+  <!-- ail sdd.decided-by: decisions#D108 -->
+- **N30** (assumed) Updating DNA, or looking for a newer version, when nobody asked for it.
+  <!-- ail sdd.decided-by: decisions#D108 -->
+- **N31** (assumed) A command that removes DNA from a machine.
+  <!-- ail -->
+- **N32** (assumed) Installing or updating DNA, and controlling a service, through the endpoint for agents or the dashboard.
+  <!-- ail -->
+- **N33** (assumed) Installing a version of DNA that the person chooses, or a preview. The install command and an update take the newest one.
+  <!-- ail sdd.decided-by: decisions#D114 -->
+- **N34** (assumed) Choosing the place for DNA (K46), or installing DNA once for every user of a machine.
+  <!-- ail sdd.decided-by: decisions#D106 -->
+- **N35** (assumed) Finding out whom a name in a text means, and telling somebody that a message mentions them (K49). The app that captures the message knows the first, and an app that asks or follows can do the second.
+  <!-- ail sdd.decided-by: decisions#D119 -->
+
+<a id="actors-and-goals"></a>
+
+## Actors
+
+The goals of an actor are under it.
 
 - **A1** (directed) cynapse, an application on DNA.
-  <!-- ail sdd.from: 90048fd -->
-- **A1.1** (directed) Keep the messages its agents use to communicate in the native store, ordered per subject datum, with edits to a body recorded (Q6).
-  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
-- **A1.2** (induced) List work by state, as threads.
+  - **A1.1** (directed) Keep the messages its agents use to communicate in the native store, ordered per subject datum, with edits to a body recorded (Q6).
+    <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
+  - **A1.2** (induced) List work by state, as threads.
+    <!-- ail sdd.from: 90048fd -->
   <!-- ail sdd.from: 90048fd -->
 - **A2** (directed) cyber-truss, an application on DNA.
-  <!-- ail sdd.from: 90048fd -->
-- **A2.1** (induced) Group artifacts into sets by list, by rule, or frozen by hash.
-  <!-- ail sdd.from: 90048fd -->
-- **A2.2** (induced) Learn which artifacts a change reaches, and which observations are stale by version stamp.
+  - **A2.1** (induced) Group artifacts into sets by list, by rule, or frozen by hash.
+    <!-- ail sdd.from: 90048fd -->
+  - **A2.2** (induced) Learn which artifacts a change reaches, and which observations are stale by version stamp.
+    <!-- ail sdd.from: 90048fd -->
   <!-- ail sdd.from: 90048fd -->
 - **A3** (directed) project-tracker, an application on DNA.
-  <!-- ail sdd.from: 90048fd -->
-- **A3.1** (induced) Refer to issues, epics, and initiatives in GitHub, Asana, or Linear under one identity, with aliases kept on transfer.
-  <!-- ail sdd.from: 90048fd -->
-- **A3.2** (induced) Connect datums across stores, and record status and assignment changes as world-time events.
+  - **A3.1** (induced) Refer to issues, epics, and initiatives in GitHub, Asana, or Linear under one identity, with aliases kept on transfer.
+    <!-- ail sdd.from: 90048fd -->
+  - **A3.2** (induced) Connect datums across stores, and record status and assignment changes as world-time events.
+    <!-- ail sdd.from: 90048fd -->
   <!-- ail sdd.from: 90048fd -->
 - **A4** (directed) cyberfleet, an application on DNA.
-  <!-- ail sdd.from: 90048fd -->
-- **A4.1** (induced) Read the ready work, with its states and relations, from DNA while claims and routing stay with it.
+  - **A4.1** (induced) Read the ready work, with its states and relations, from DNA while claims and routing stay with it.
+    <!-- ail sdd.from: 90048fd -->
   <!-- ail sdd.from: 90048fd -->
 - **A5** (directed) The command center, the software factory built from cynapse, cyber-truss, project-tracker, and cyberfleet.
+  - **A5.1** (induced) Serve several instances from one store, each with its own instance schema.
+    <!-- ail sdd.from: 90048fd -->
+  - **A5.2** (induced) Show pending and ongoing work across projects, kept current from the change feed.
+    <!-- ail sdd.from: 90048fd -->
+  - **A5.3** (induced) Take a new idea in as a datum connected to a project.
+    <!-- ail sdd.from: 90048fd -->
+  - **A5.4** (directed) Show ongoing threads from the messages cynapse keeps in the native store.
+    <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
+  - **A5.5** (directed) Let the Council post its own messages and give directions on a thread.
+    <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
   <!-- ail sdd.from: 90048fd -->
-- **A5.1** (induced) Serve several instances from one store, each with its own instance schema.
-  <!-- ail sdd.from: 90048fd -->
-- **A5.2** (induced) Show pending and ongoing work across projects, kept current from the change feed.
-  <!-- ail sdd.from: 90048fd -->
-- **A5.3** (induced) Take a new idea in as a datum connected to a project.
-  <!-- ail sdd.from: 90048fd -->
-- **A5.4** (directed) Show ongoing threads from the messages cynapse keeps in the native store.
-  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
-- **A5.5** (directed) Let the Council post its own messages and give directions on a thread.
-  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
 - **A6** (tentative) A person or a program that works with datums directly, without an application between.
+  - **A6.1** (tentative) Inspect what an application stored, and correct a datum.
+    <!-- ail sdd.from: 90048fd -->
   <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
-- **A6.1** (tentative) Inspect what an application stored, and correct a datum.
-  <!-- ail sdd.from: 90048fd -->
 - **A7** (induced) The owner of an external store, who never invokes DNA and is affected by what it observes and connects.
-  <!-- ail sdd.from: 90048fd -->
-- **A7.1** (induced) Keep the external store the home of its datums, with DNA's observation never taken for the original.
+  - **A7.1** (induced) Keep the external store the home of its datums, with DNA's observation never taken for the original.
+    <!-- ail sdd.from: 90048fd -->
   <!-- ail sdd.from: 90048fd -->
 - **A8** (directed) The Council, the person who owns the work, reaching DNA through the command center.
+  - **A8.1** (directed) Post its own messages into the agents' threads and give directions, and see them kept beside the agents' messages.
+    <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
   <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
 - **A9** (induced) The person who runs the store.
+  - **A9.1** (induced) Have every agent on the machine use the store, with nothing to start or look after.
+    <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D32 -->
+  - **A9.2** (induced) Remove a pasted secret for good.
+    <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D25 -->
+  - **A9.3** (induced) Keep replaced facts from piling up.
+    <!-- ail sdd.from: dna-spec -->
+  - **A9.4** (assumed) Keep other users of the machine, other machines, and web pages out of the store.
+    <!-- ail sdd.decided-by: decisions#D32 -->
+  - **A9.5** (assumed) Have what the store held after its files are lost or damaged, or after a mistake.
+    <!-- ail sdd.decided-by: decisions#D70 -->
+  - **A9.6** (induced) Have a DNA that works and is current, without the tools for building it.
+    <!-- ail sdd.decided-by: decisions#D101 -->
+  - **A9.7** (induced) Know whether the service of a store runs and is current, and have it stop or start anew when needed.
+    <!-- ail sdd.decided-by: decisions#{D107, D110} -->
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D32 -->
 - **A10** (induced) A fiction writer, through a writing application.
+  - **A10.1** (induced) Keep characters, relationships, and events for many stories, and ask who a character is at a point in one of them.
+    <!-- ail sdd.from: plan; sdd.decided-by: decisions#D11 -->
   <!-- ail sdd.from: plan; sdd.decided-by: decisions#D11 -->
 - **A11** (induced) A person or an agent that uses DNA as memory.
+  - **A11.1** (induced) Record a fact, who said it, and why.
+    <!-- ail sdd.from: plan; sdd.decided-by: decisions#D11 -->
+  - **A11.2** (induced) Ask what is believed now, what was believed at an earlier moment, and what disagrees.
+    <!-- ail sdd.from: plan; sdd.decided-by: decisions#D11 -->
+  - **A11.3** (assumed) Learn how to use the DNA that is installed, so that what it is told fits that version.
+    <!-- ail sdd.from: docs-issue; sdd.decided-by: decisions#D126 -->
   <!-- ail sdd.from: plan; sdd.decided-by: decisions#D11 -->
 - **A12** (assumed) Someone whose private information was captured, who never invokes DNA.
+  - **A12.1** (assumed) Have the information gone once it was erased.
+    <!-- ail sdd.from: dna-spec -->
   <!-- ail sdd.from: dna-spec -->
 - **A13** (tentative) An application that builds a knowledge network from very small facts.
+  - **A13.1** (induced) Learn what lies several steps away from a datum, and how it is reached.
+    <!-- ail sdd.from: K21 -->
   <!-- ail sdd.decided-by: Council 2026-12-22 -->
 - **A14** (induced) The owner of DNA, who decides when a version of it, or of its client (K58), is offered.
+  - **A14.1** (assumed) Give people a version that was shown to work on their system, at a moment the owner chose.
+    <!-- ail sdd.decided-by: decisions#{D101, D108, D111} -->
   <!-- ail sdd.decided-by: decisions#{D101, D111} -->
-- **A8.1** (directed) Post its own messages into the agents' threads and give directions, and see them kept beside the agents' messages.
-  <!-- ail sdd.from: 90048fd; sdd.decided-by: Council 2026-12-19 -->
-
-- **A9.1** (induced) Have every agent on the machine use the store, with nothing to start or look after.
-  <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D32 -->
-- **A9.2** (induced) Remove a pasted secret for good.
-  <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D25 -->
-- **A9.3** (induced) Keep replaced facts from piling up.
-  <!-- ail sdd.from: dna-spec -->
-- **A9.4** (assumed) Keep other users of the machine, other machines, and web pages out of the store.
-  <!-- ail sdd.decided-by: decisions#D32 -->
-- **A9.5** (assumed) Have what the store held after its files are lost or damaged, or after a mistake.
-  <!-- ail sdd.decided-by: decisions#D70 -->
-- **A9.6** (induced) Have a DNA that works and is current, without the tools for building it.
-  <!-- ail sdd.decided-by: decisions#D101 -->
-- **A9.7** (induced) Know whether the service of a store runs and is current, and have it stop or start anew when needed.
-  <!-- ail sdd.decided-by: decisions#{D107, D110} -->
-
-- **A10.1** (induced) Keep characters, relationships, and events for many stories, and ask who a character is at a point in one of them.
-  <!-- ail sdd.from: plan; sdd.decided-by: decisions#D11 -->
-
-- **A11.1** (induced) Record a fact, who said it, and why.
-  <!-- ail sdd.from: plan; sdd.decided-by: decisions#D11 -->
-- **A11.2** (induced) Ask what is believed now, what was believed at an earlier moment, and what disagrees.
-  <!-- ail sdd.from: plan; sdd.decided-by: decisions#D11 -->
-- **A11.3** (assumed) Learn how to use the DNA that is installed, so that what it is told fits that version.
-  <!-- ail sdd.from: docs-issue; sdd.decided-by: decisions#D126 -->
-
-- **A12.1** (assumed) Have the information gone once it was erased.
-  <!-- ail sdd.from: dna-spec -->
-
-- **A13.1** (induced) Learn what lies several steps away from a datum, and how it is reached.
-  <!-- ail sdd.from: K21 -->
-
-- **A14.1** (assumed) Give people a version that was shown to work on their system, at a moment the owner chose.
-  <!-- ail sdd.decided-by: decisions#{D101, D108, D111} -->
 
 ## Use cases
 
@@ -475,7 +473,7 @@ Each question asks the owner to confirm a choice the specs already make.
 - Q3: Are the identities DNA mints never reused, and never made from content (D7, R101, R102)? It is assumed.
 - Q4: After erasure, must the content be gone from everything DNA controls, and not only be unreadable (R400)? It is assumed.
 - Q5: Can every earlier value of a long text be read whole, as it was captured, unless it was erased or dropped (R100)? It is assumed.
-- Q6: Is a message a datum whose text is a fact about it, so that an edit replaces the text and keeps the message's place and replies (D21, R249)? cynapse still decides for itself whether to follow. It is assumed.
+- **Q6:** Is a message a datum whose text is a fact about it, so that an edit replaces the text and keeps the message's place and replies (D21, R249)? cynapse still decides for itself whether to follow. It is assumed.
 - Q7: Is an instance schema given as datums, with cynapse as the first instance to write one (R19)? It is assumed.
 - Q8: Is a thread's state a fact about the thread, read as any other field is (R200)? It is assumed.
 - Q9: Does removing a datum mean withdrawing a fact or erasing content, with no third way (UC4, UC13), and is an observation "unknown" when its store gave no version? It is assumed.

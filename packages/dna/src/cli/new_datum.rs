@@ -60,7 +60,7 @@ impl New<'_> {
         for (at, alias) in aliases.iter().enumerate() {
             names.can_be_an_alias(alias, None)?;
             if let Some(one) = aliases[..at].iter().find(|one| caseless(one) == caseless(alias)) {
-                let why = format!("{one:?} and {alias:?} differ only by case. Give one of them");
+                let why = format!("{one:?} and {alias:?} differ only by case. Give only one of the two");
                 return Err(Stop::refused("not-an-alias", why));
             }
         }
@@ -80,7 +80,7 @@ impl New<'_> {
                     .filter_map(Value::as_str)
                     .map(Into::into)
                     .collect();
-                taken_already(cli, names, alias, None, by, found)
+                taken_already(cli, names, alias, None, by, found, None)
             }
             _ => refused.into(),
         }
@@ -96,15 +96,18 @@ pub fn taken_already(
     datum: Option<&str>,
     by: &str,
     found: Vec<String>,
+    // The alias that is being changed, and its datum. It does not stand in the way.
+    changed: Option<(&str, &str)>,
 ) -> Stop {
     let told = names
         .view()
         .map(str::to_owned)
         .and_then(|view| Ok((view, names.aliases_like(alias)?)));
-    let (view, in_use) = match told {
+    let (view, mut in_use) = match told {
         Ok(told) => told,
         Err(stop) => return stop,
     };
+    in_use.retain(|(text, of)| changed != Some((text.as_str(), of.as_str())));
     // The alias that stands in the way: this very text, or else one that differs from it by case. What is said, and
     // what is offered, is of that one alone.
     let held = match in_use.iter().any(|(held, _)| held == alias) {

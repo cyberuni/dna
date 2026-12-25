@@ -937,3 +937,9 @@ The commands need the service to compare without case, and programs stay exact u
 ## R1005
 
 A search for an alias gave the text of the alias and not the datum (decisions#D146). The answer is added to, so that programs that read it go on. Added.
+
+Independent review, 2026-12-25 (decisions#D146). A fact by one who is not counted, on the text of an alias, took the datum out of a search. The alias connections now decide. Merged datums are one. Aliases are given once, where the datum is listed. Updated: text.
+
+## R1009
+
+So that a part of a search lists as many as are asked, and programs that ask without it get every match (decisions#D146). Added.

@@ -160,7 +160,7 @@ fn tool(name: &str, title: &str, about: &str, required: &[&str], properties: Val
 fn unless() -> Value {
     json!({
         "type": "array",
-        "description": "Questions that must find nothing. When one finds something, nothing is captured, and you are told what was found. Use it to claim, register or answer something only when nobody has yet. Each is written as one of: {\"do\":\"alias\",\"alias\":\"acme/shop#12\"}, {\"do\":\"connecting\",\"connects\":[{\"role\":\"answers\",\"to\":\"<message>\"}]}, {\"do\":\"state\",\"thing\":\"<identity>\",\"field\":\"<field>\"}. Each may have `asked`. Only those that count are seen: with \"asked\":{\"only\":\"every\"} everyone is",
+        "description": "Questions that must find nothing. When one finds something, nothing is captured, and you are told what was found. Use it to claim, register or answer something only when nobody has yet. Each is written as one of: {\"do\":\"alias\",\"alias\":\"acme/shop#12\"}, which with \"any_case\":true also finds an alias that differs only by case, and with \"but\":{\"alias\":\"<text>\",\"of\":\"<identity>\"} does not count that one alias of that datum, {\"do\":\"connecting\",\"connects\":[{\"role\":\"answers\",\"to\":\"<message>\"}]}, {\"do\":\"state\",\"thing\":\"<identity>\",\"field\":\"<field>\"}. Each may have `asked`. Only those that count are seen: with \"asked\":{\"only\":\"every\"} everyone is",
         "items": { "type": "object" }
     })
 }

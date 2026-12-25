@@ -2,7 +2,7 @@
 
 use super::{
     names::Names,
-    new_datum::{name_is_alias_of, New},
+    new_datum::{differing_by_case, name_is_alias_of, New},
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
     Asked, Only, Part,
@@ -186,6 +186,7 @@ impl Add {
         };
         let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
         let taken = name_is_alias_of(&names, self.name.as_deref());
+        let like = differing_by_case(&names, self.name.as_deref());
         let mut answer = names.ask(&capture).map_err(|stop| {
             stop.map_refused(|refused| match &datum {
                 Some(datum) if refused["cause"] == "already-there" => member_already(&names, datum, &set),
@@ -202,6 +203,10 @@ impl Add {
         if !taken.is_empty() {
             lead.push(("name_is_alias_of", cli.named(&names, &taken)?.into()));
             answer["name_is_alias_of"] = taken.into();
+        }
+        if !like.is_empty() {
+            lead.push(("name_differs_by_case_from", cli.named(&names, &like)?.into()));
+            answer["name_differs_by_case_from"] = like.into();
         }
         cli.captured(&answer, &lead, steps);
         Ok(())

@@ -231,9 +231,16 @@ fn given(alias: &str, of: &str) -> [Value; 2] {
 }
 
 /// Says what stands in the way, when the question whether the alias leads anywhere found something.
-fn taken(cli: &Cli<'_>, names: &Names<'_>, given: (&str, &str), by: &str, refused: &Value) -> Stop {
+fn taken(
+    cli: &Cli<'_>,
+    names: &Names<'_>,
+    given: (&str, &str),
+    by: &str,
+    refused: &Value,
+    changed: Option<(&str, &str)>,
+) -> Stop {
     let (alias, datum) = given;
-    taken_already(cli, names, alias, Some(datum), by, texts(&refused["found"]))
+    taken_already(cli, names, alias, Some(datum), by, texts(&refused["found"]), changed)
 }
 
 /// Where a text that was taken from a datum still leads: what it is an alias of, else what it is the name of, read as
@@ -342,7 +349,7 @@ fn add(cli: &Cli<'_>, datum: &str, alias: &str, who: &Who) -> Result<(), Stop> {
     let capture = json!({ "do": "capture", "by": by, "datums": given(alias, &datum), "unless": unless });
     let answer = names.ask(&capture).map_err(|stop| {
         stop.map_refused(|refused| match refused["cause"] == "already-there" {
-            true => taken(cli, &names, (alias, &datum), &who.by, &refused),
+            true => taken(cli, &names, (alias, &datum), &who.by, &refused, None),
             false => refused.into(),
         })
     })?;
@@ -369,11 +376,12 @@ fn change(cli: &Cli<'_>, alias: &str, new: &str, of: Option<&str>, who: &Who) ->
         free["but"] = json!({ "alias": alias, "of": datum });
     }
     unless.insert(0, free);
+    let changed = (caseless(new) == caseless(alias)).then_some((alias, datum.as_str()));
     let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
     let answer = names.ask(&capture).map_err(|stop| {
         stop.map_refused(
             |refused| match (refused["cause"] == "already-there", refused["question"].as_u64()) {
-                (true, Some(0)) => taken(cli, &names, (new, &datum), &who.by, &refused),
+                (true, Some(0)) => taken(cli, &names, (new, &datum), &who.by, &refused, changed),
                 (true, _) => gone(alias, &view),
                 _ => refused.into(),
             },

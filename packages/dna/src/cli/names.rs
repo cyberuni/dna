@@ -532,8 +532,17 @@ impl<'a> Names<'a> {
             return Err(Self::not_a_person(text));
         }
         for any_case in [false, true] {
-            if any_case && self.word_in_any_case(text)?.is_some() {
-                return Err(Self::not_a_person(text));
+            if any_case {
+                // Somebody who has exactly this name, and is not included, is who was typed.
+                let included = self.included()?;
+                let mut exact = self.told_by_name(text, false)?;
+                exact.retain(|one| !included.contains(one));
+                if !exact.is_empty() {
+                    return Err(self.not_among(text)?);
+                }
+                if self.word_in_any_case(text)?.is_some() {
+                    return Err(Self::not_a_person(text));
+                }
             }
             if let Some(found) = self.one_of(text, text, any_case)? {
                 return self.acting(text, found);
@@ -562,10 +571,53 @@ impl<'a> Names<'a> {
                 message += &format!(". The view includes {text} ({one}), whose name it is too");
                 Told::Shadowed(text.into(), one.clone(), found.clone(), view.into())
             }
-            _ => Told::Include(vec![found.clone()], view.into()),
+            _ => {
+                message += &self.near(text, &found)?;
+                Told::Include(vec![found.clone()], view.into())
+            }
         };
         let refused = json!({ "cause": "not-included", "message": message, "found": [found] });
         Err(Stop::offered(refused, next))
+    }
+
+    /// Says which of those that the view includes, but for `other`, has an alias or a name that differs from the text
+    /// only by case, and what that one is called. Nothing when there is none.
+    fn near(&self, text: &str, other: &str) -> Result<String, Stop> {
+        let included = self.included()?;
+        let aliased = self.aliases_like(text)?;
+        let mut near: Vec<(String, String)> = aliased
+            .into_iter()
+            .filter(|(alias, of)| alias != text && included.contains(of))
+            .collect();
+        for one in self.included_named(text, true)? {
+            if let Some(name) = self.called(&one, text)? {
+                near.push((name, one));
+            }
+        }
+        near.retain(|(_, one)| one != other);
+        let Some((called, one)) = near.into_iter().next() else {
+            return Ok(String::new());
+        };
+        Ok(format!(
+            ". The view includes {called} ({one}), which differs from it only by case"
+        ))
+    }
+
+    /// The name of a datum that differs from a text only by case.
+    fn called(&self, datum: &str, text: &str) -> Result<Option<String>, Stop> {
+        let asked = caseless(text);
+        let question = json!({ "do": "state", "thing": datum, "field": "name", "asked": self.now()? });
+        let answer = self.ask(&question)?;
+        let states = answer["state"].as_array().into_iter().flatten();
+        let facts = states.flat_map(|state| state["facts"].as_array().into_iter().flatten());
+        let mut names: Vec<Value> = facts.map(|fact| fact["content"].clone()).collect();
+        if names.is_empty() {
+            names.push(self.ask(&json!({ "do": "get", "ids": [datum] }))?["datums"][0]["content"].clone());
+        }
+        let mut names = names.iter().filter_map(Value::as_str);
+        Ok(names
+            .find(|name| *name != text && caseless(name) == asked)
+            .map(Into::into))
     }
 
     /// Nobody that the view includes has this name. When some datum has it, the refusal says which, and how to include it.
@@ -580,10 +632,11 @@ impl<'a> Names<'a> {
             let refused = json!({ "cause": "no-such-included", "message": message });
             return Ok(Stop::offered(refused, Told::Views));
         }
-        let message = format!(
+        let mut message = format!(
             "the view {view} does not include {text:?}, which is the name of {}",
             listed(&found)
         );
+        message += &self.near(text, "")?;
         let refused = json!({ "cause": "not-included", "message": message, "found": found });
         Ok(Stop::offered(refused, Told::Include(found, view.into())))
     }

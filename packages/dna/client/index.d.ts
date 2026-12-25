@@ -113,7 +113,7 @@ export interface Requests {
 	/** The aliases that lead somewhere: all, those with one text, or those of one datum. */
 	aliases: { alias?: string; any_case?: boolean; of?: Id; without_fields?: boolean; part?: Part; asked?: Asked }
 	/** The datums whose text holds every word in `words`, the one recorded last first, at most 100 without `part`. */
-	words: { words: string; corrected_too?: boolean; part?: Part; asked?: Asked }
+	words: { words: string; corrected_too?: boolean; listed_only?: boolean; part?: Part; asked?: Asked }
 	connecting: {
 		connects: { to: Id; role?: Id }[]
 		corrected_too?: boolean
@@ -223,7 +223,8 @@ export interface Match extends Datum {
 export interface Said extends Datum {
 	/**
 	 * Given when the match is an alias or a name of datums, or has aliases that hold the words: each such datum, those
-	 * aliases, and `listed`, which is true on one match of that datum. A text that is only an alias connects nothing.
+	 * aliases, and `listed`, which is true on one match of that datum. The aliases are given where `listed` is true.
+	 * A text that is only an alias connects nothing.
 	 */
 	leads_to?: { datum: Id; aliases: string[]; listed: boolean }[]
 	corrected: boolean

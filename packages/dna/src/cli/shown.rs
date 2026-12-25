@@ -518,7 +518,8 @@ fn said(answer: &Value, one: &Value, full: bool) -> Vec<(Map<String, Value>, Val
     let of = |role: &str| &one["connects"][role][0];
     let is_fact = !of("subject").is_null() && !of("field").is_null();
     let thing = if is_fact { of("subject") } else { &one["id"] };
-    let own = |aliases: Value| {
+    let name = |id: &Value| answer["names"][id.as_str().unwrap_or_default()].clone();
+    let own = |lead: Option<&Value>| {
         let mut item = match full {
             true => one.as_object().cloned().unwrap_or_default(),
             false => row([
@@ -538,42 +539,63 @@ fn said(answer: &Value, one: &Value, full: bool) -> Vec<(Map<String, Value>, Val
                 ("marks", marks(one).join("; ").into()),
             ]),
         };
-        if !full {
-            item.insert("alias".into(), aliases);
+        let Some(lead) = lead else {
+            if !full {
+                item.insert("alias".into(), Value::Null);
+            }
+            return (item, thing.clone());
+        };
+        let datum = &lead["datum"];
+        if full {
+            // One match can list several datums, so each item says which it is of.
+            item.insert("datum".into(), datum.clone());
+        } else {
+            // The match is of a datum that was merged into the one that is listed.
+            if is_fact && datum != of("subject") {
+                item.insert("thing".into(), who(answer, datum));
+            } else if !is_fact && *datum != one["id"] {
+                item.insert("id".into(), datum.clone());
+                item.insert("thing".into(), name(datum));
+            }
+            item.insert("alias".into(), aliases_of(lead));
         }
-        (item, thing.clone())
+        (item, datum.clone())
     };
     let Some(leads) = one["leads_to"].as_array() else {
-        return vec![own(Value::Null)];
+        return vec![own(None)];
     };
     let listed = leads.iter().filter(|lead| lead["listed"] == true);
     listed
         .map(|lead| {
             let datum = &lead["datum"];
-            let aliases = joined(each(lead, "aliases"));
-            let aliases = if aliases.is_empty() {
-                Value::Null
-            } else {
-                aliases.into()
-            };
-            // The match says the words itself: it is the datum, or a name of it.
-            if full || *datum == one["id"] || (is_fact && datum == of("subject")) {
-                return own(aliases);
-            }
             // The match only holds the text of an alias, so the datum that it leads to is listed for it.
+            let is_alias_text = !is_fact && *datum != one["id"] && each(lead, "aliases").any(|a| *a == one["content"]);
+            if full || !is_alias_text {
+                return own(Some(lead));
+            }
             let item = row([
                 ("id", datum.clone()),
-                ("thing", answer["names"][datum.as_str().unwrap_or_default()].clone()),
+                ("thing", name(datum)),
                 ("field", Value::Null),
                 ("text", Value::Null),
                 ("by", who(answer, &one["recording"]["by"])),
                 ("at", one["recording"]["at"].clone()),
                 ("marks", Value::Null),
-                ("alias", aliases),
+                ("alias", aliases_of(lead)),
             ]);
             (item, datum.clone())
         })
         .collect()
+}
+
+/// The aliases of a datum that hold the words, on one line.
+fn aliases_of(lead: &Value) -> Value {
+    let all = joined(each(lead, "aliases"));
+    if all.is_empty() {
+        Value::Null
+    } else {
+        all.into()
+    }
 }
 
 /// The datums that say some words. A fact is shown with the thing it is about.

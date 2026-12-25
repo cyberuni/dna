@@ -12,8 +12,8 @@ pub use request::Request;
 
 use crate::{
     ask::{
-        moment, person, Aliased, Condition, Match, Member, Only, Place, Reader, Schema, Settings, Toward, Way, Whose,
-        Words, WorldTime,
+        moment, person, Aliased, Condition, Listing, Match, Member, Only, Place, Reader, Said, Schema, Settings,
+        Toward, Way, Whose, Words, WorldTime,
     },
     capture::{views, Capture, Edit, Meaning, NewDatum, NewView, Question, Ref, Start, Unless, Who, Written},
     copy::{self, elsewhere},
@@ -525,6 +525,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
         Request::Words {
             words,
             corrected_too,
+            listed_only,
             part,
             asked,
         } => {
@@ -537,7 +538,17 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             let mut answers = vec![];
             for scope in settings.scopes.iter().filter(|scope| part.is_of(**scope)) {
                 let after = part.after.map(|after| after.datum);
-                let found = reader.holding_part(&words, *corrected_too, *scope, after, part.toward, part.most)?;
+                let mut listing = Listing::default();
+                let lists = |one: Said| {
+                    // A corrected match stands for itself.
+                    if !*listed_only || one.corrected {
+                        return Ok(true);
+                    }
+                    let leads = reader.leads(&words, one.datum, *scope, &mut listing)?;
+                    Ok(leads.is_none_or(|leads| leads.iter().any(|lead| lead.listed)))
+                };
+                let (from, most) = (part.toward, part.most);
+                let found = reader.holding_part_of(&words, *corrected_too, *scope, after, from, most, lists)?;
                 let mut shown = vec![];
                 for one in &found.matches {
                     let datum = store.find(one.datum)?.ok_or_else(|| Failure::not_held(one.datum))?;
@@ -547,7 +558,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     let by = store.recording(one.datum)?;
                     datum["recording"] = by.map(|by| shape::recording(&names, &by)).into();
                     if !one.corrected {
-                        if let Some(leads) = reader.leads(&words, one.datum, *scope)? {
+                        if let Some(leads) = reader.leads(&words, one.datum, *scope, &mut listing)? {
                             datum["leads_to"] = leads
                                 .iter()
                                 .map(|lead| {

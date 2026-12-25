@@ -2,7 +2,10 @@
 
 use super::{Reader, Reading, Refusal, Toward, Words};
 use crate::datum::{vocabulary as v, Content, Id};
-use std::collections::BTreeSet;
+use std::{
+    collections::{BTreeSet, HashMap},
+    rc::Rc,
+};
 
 /// The most datums that hold every word and are no match, after which one part of one scope ends.
 const LOOKED_AT: usize = 10_000;
@@ -36,8 +39,12 @@ pub struct Lead {
     pub listed: bool,
 }
 
-/// The aliases of a datum that hold some words, each with its text datum.
-type Holding = Vec<(String, Id)>;
+/// The aliases of a datum that hold some words, and the match that lists it.
+type Found = (Vec<String>, Option<Id>);
+
+/// What was found for each datum that a match of one scope led to, so that it is found once.
+#[derive(Default)]
+pub struct Listing(HashMap<Id, Rc<Found>>);
 
 /// Some of the matches in one scope.
 #[derive(Clone, Debug, PartialEq)]
@@ -61,6 +68,21 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         after: Option<Id>,
         from: Toward,
         most: usize,
+    ) -> Result<SaidPart, Refusal> {
+        self.holding_part_of(words, corrected_too, scope, after, from, most, |_| Ok(true))
+    }
+
+    /// The same, of those matches only that `wanted` takes. The others are passed over as those that are no match are.
+    #[allow(clippy::too_many_arguments)]
+    pub fn holding_part_of(
+        &self,
+        words: &Words,
+        corrected_too: bool,
+        scope: Option<Id>,
+        after: Option<Id>,
+        from: Toward,
+        most: usize,
+        mut wanted: impl FnMut(Said) -> Result<bool, Refusal>,
     ) -> Result<SaidPart, Refusal> {
         let mut part = SaidPart {
             scope,
@@ -97,13 +119,15 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
                 if holds {
                     // Whatever follows a part that is full only shows that there is more.
                     let is_full = part.matches.len() == most;
-                    match self.says(id, by, corrected_too, scope)? {
-                        Some(_) if is_full => {
+                    let said = self.says(id, by, corrected_too, scope)?;
+                    let said = said.map(|corrected| Said { datum: id, corrected });
+                    match said.map(|said| wanted(said).map(|is| is.then_some(said))).transpose()? {
+                        Some(Some(_)) if is_full => {
                             part.next = last;
                             return Ok(part);
                         }
-                        Some(corrected) => part.matches.push(Said { datum: id, corrected }),
-                        None => others += 1,
+                        Some(Some(said)) => part.matches.push(said),
+                        _ => others += 1,
                     }
                     if others == LOOKED_AT {
                         let left = match proposed.peek() {
@@ -126,64 +150,104 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
     }
 
     /// The datums that a match that is not corrected leads to, so that a datum is listed once however many of its
-    /// aliases and names hold the words (R1005). `None` when the match stands for itself and nothing is to be added.
-    pub fn leads(&self, words: &Words, id: Id, scope: Option<Id>) -> Result<Option<Vec<Lead>>, Refusal> {
+    /// aliases and names hold the words (R1005). Datums that are merged are one. `None` when the match stands for
+    /// itself and nothing is to be added.
+    pub fn leads(
+        &self,
+        words: &Words,
+        id: Id,
+        scope: Option<Id>,
+        listing: &mut Listing,
+    ) -> Result<Option<Vec<Lead>>, Refusal> {
         let held = self.held(id)?;
-        let subjects: Vec<Id> = held.all(v::SUBJECT).collect();
-        let is_name = held.all(v::FIELD).any(|field| field == v::NAME) && subjects.len() == 1;
-        let roles = self.network.roles(id)?;
-        // A text that is connected as an alias and as nothing else, and connects nothing, only holds that text.
-        let only_alias = held.links.is_empty() && roles == [v::ALIAS];
-        let datums = match (only_alias, is_name) {
-            (true, _) => {
-                let mut all = BTreeSet::new();
-                for connection in self.attached(id, v::ALIAS)? {
-                    if self.stands(connection)? && self.holds_in_time(connection, None)? {
-                        all.extend(self.held(connection)?.all(v::OF));
-                    }
-                }
-                all.into_iter().collect()
+        // What the alias connections say, as far as they count in the view and by the moment that is asked about.
+        let (mut was_alias, mut targets) = (false, BTreeSet::new());
+        for connection in self.attached(id, v::ALIAS)? {
+            if !self.counted(connection)? {
+                continue;
             }
-            (false, true) => subjects,
-            (false, false) => vec![id],
-        };
+            was_alias = true;
+            if self.stands(connection)? && self.holds_in_time(connection, None)? {
+                targets.extend(self.held(connection)?.all(v::OF));
+            }
+        }
+        // A text that is an alias, and connects nothing that counts, only holds that text.
+        let only_alias = was_alias && held.links.is_empty() && !self.is_used_otherwise(id, scope)?;
+        if !only_alias {
+            let subjects: Vec<Id> = held.all(v::SUBJECT).collect();
+            let is_name = held.all(v::FIELD).any(|field| field == v::NAME) && subjects.len() == 1;
+            targets.insert(if is_name { subjects[0] } else { id });
+        }
+        let mut datums = BTreeSet::new();
+        for datum in targets {
+            datums.insert(self.merged_into(datum)?);
+        }
         let mut leads = vec![];
         for datum in datums {
-            let (aliases, listed) = self.lead(words, datum, scope)?;
+            let lead = match listing.0.get(&datum) {
+                Some(lead) => lead.clone(),
+                None => {
+                    let lead = Rc::new(self.lead(words, datum, scope)?);
+                    listing.0.insert(datum, lead.clone());
+                    lead
+                }
+            };
+            // A match is never lost: where nothing else stands for the datum, this one lists it.
+            let listed = lead.1.is_none_or(|one| one == id);
             leads.push(Lead {
                 datum,
-                aliases: aliases.iter().map(|(said, _)| said.clone()).collect(),
-                // A match is never lost: where nothing else stands for the datum, this one lists it.
-                listed: listed.is_none_or(|one| one == id),
+                aliases: if listed { lead.0.clone() } else { vec![] },
+                listed,
             });
         }
         // A match that stands for itself and has no alias to show is left as it is.
-        let plain = !only_alias && leads.iter().all(|one| one.aliases.is_empty() && one.listed);
+        let plain = !only_alias
+            && leads
+                .iter()
+                .all(|one| one.datum == id && one.aliases.is_empty() && one.listed);
         Ok((!plain).then_some(leads))
     }
 
-    /// The aliases of a datum that hold the words, each with its text datum, and the one match that lists the datum:
-    /// the datum itself when it is a match, else the one recorded last of those texts and of its names that hold the
-    /// words.
-    fn lead(&self, words: &Words, datum: Id, scope: Option<Id>) -> Result<(Holding, Option<Id>), Refusal> {
+    /// Whether a datum that counts and holds connects this one in another role than `alias`.
+    fn is_used_otherwise(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+        for role in self.network.roles(id)? {
+            if role == v::ALIAS {
+                continue;
+            }
+            for one in self.attached(id, role)? {
+                if self.stands(one)? && self.holds_in_time(one, scope)? {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    /// The aliases of a datum, and of all merged into it, that hold the words, and the one match that lists the datum:
+    /// the datum itself when it is a match, else the one recorded last of those texts, of its names, and of the datums
+    /// merged into it that hold the words.
+    fn lead(&self, words: &Words, datum: Id, scope: Option<Id>) -> Result<Found, Refusal> {
         let holds = |id: Id| -> Result<bool, Refusal> {
             let says = |content: Option<&Content>| matches!(content, Some(Content::Text(text)) if words.held_by(text));
             Ok(says(self.held(id)?.content()) && self.says(id, None, false, scope)? == Some(false))
         };
-        let mut aliases: Holding = self
-            .aliased(None, Some(datum), false)?
-            .into_iter()
-            .filter(|one| one.of == datum && words.held_by(&one.alias))
-            .map(|one| (one.alias, one.text))
-            .collect();
-        aliases.dedup_by(|a, b| a.0 == b.0);
+        let found = self.aliased(None, Some(datum), false)?;
+        let held: Vec<_> = found.iter().filter(|one| words.held_by(&one.alias)).collect();
+        let mut aliases: Vec<String> = held.iter().map(|one| one.alias.clone()).collect();
+        // Ordered by the text already, as the answer is.
+        aliases.dedup();
         if holds(datum)? {
             return Ok((aliases, Some(datum)));
         }
         let mut matches = vec![];
-        for (_, text) in &aliases {
-            if holds(*text)? {
-                matches.push(*text);
+        for one in held {
+            if holds(one.text)? {
+                matches.push(one.text);
+            }
+        }
+        for merged in self.merged(datum)? {
+            if merged != datum && holds(merged)? {
+                matches.push(merged);
             }
         }
         if let Reading::Facts(facts) = self.field_in(datum, v::NAME, scope)?.reading {

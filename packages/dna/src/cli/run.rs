@@ -977,6 +977,10 @@ fn answer(
         if !out.full {
             limit(&mut request);
         }
+        // A part of a search then lists as many as it is asked for.
+        if request["do"] == "words" {
+            request["listed_only"] = true.into();
+        }
         // What a member is called and what it says are facts, which are asked for with it.
         if request["do"] == "members" && request["fields"].as_array().is_none_or(Vec::is_empty) {
             request["fields"] = json!(["name", "text"]);

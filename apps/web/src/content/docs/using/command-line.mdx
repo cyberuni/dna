@@ -136,6 +136,8 @@ An alias can be the name of another datum, which is how one of two called Ada be
 
 A command reads a text that names a datum, a field, or who acts as the first of these that it is: an identity, a word of DNA, an alias, or a name. It first looks for the text exactly. When nothing is named so, it looks in the same order without regard to letter case, so `ann` finds Ann. When a text then fits several datums, the command is refused and lists them.
 
+Where a command takes a person, such as `--by`, an exact alias or name is never passed over. When the view includes `bob` and another datum is named `Bob`, `--by Bob` is refused, and the message names `bob`.
+
 Accents count, so `cafe` does not name "café". Two texts are compared by the full case mappings of Unicode, after both are decomposed, so `STRASSE` names "straße" and `ΟΔΟΣ` names "οδοσ".
 
 Two names may differ only by case. `datum add --name` then says so in its answer. A new alias may not differ only by case from one in use. A store written by DNA 0.1.0 can hold such aliases, and each is still found by its exact text.
@@ -158,9 +160,9 @@ This finds every datum whose own text holds each word you give, the one recorded
 
 The answer is the datum that says the words, not the thing it is about, because only that datum says who said it. For a fact, the row also names the thing and the field, and a `help` line offers `datum show` for the thing.
 
-An alias is different. A word of an alias lists the datum that the alias leads to, with the alias in the column `alias`, and not the text of the alias. So `dna datum search annie` gives Ann with `annie`. A datum is listed once however many of its aliases and names hold the words. This holds within one part of the answer and across parts.
+An alias is different. A word of an alias lists the datum that the alias leads to, with the alias in the column `alias`, and not the text of the alias. So `dna datum search annie` gives Ann with `annie`. A datum is listed once however many of its aliases and names hold the words. This holds within one part of the answer and across parts. Datums that were merged are listed once, as the one that they were merged into.
 
-As JSON, each match is what DNA holds, and a match that leads to datums also has `leads_to`. It gives each datum, the aliases of it that hold the words, and `listed`, which is true on the one match that lists that datum.
+As JSON, each match is what DNA holds, and a match that leads to datums also has `leads_to`. It gives each datum, the aliases of it that hold the words, and `listed`, which is true on the one match that lists that datum. A match that lists no datum is in the answer too, so ask with `listed_only` when you want only those that do.
 
 How words match:
 
@@ -172,7 +174,7 @@ How words match:
 
 What was corrected is not found by its old words. Add `--corrected-too` to find it. What was erased or dropped is never found. When a dropped fact could have been a match, the answer says `history_dropped`, because DNA no longer has its words.
 
-Matches come in parts. `--most` and `--part` work as for `datum connections`. A part can end early, even with no match, when DNA had to pass over very many datums that do not count. It then says `more: true`, and the `help` line goes on from there.
+Matches come in parts. `--most` and `--part` work as for `datum connections`. A part is filled up to `--most` with matches that list a datum. One match that is an alias of several datums gives a row for each. A part can end early, even with no match, when DNA had to pass over very many datums that do not count. It then says `more: true`, and the `help` line goes on from there.
 
 A store that an earlier DNA wrote is prepared for this while you use it. Answers are right from the first one, and only slower until it is done. An earlier DNA cannot read the store after that.
 

@@ -83,9 +83,10 @@ impl New {
             .iter()
             .map(|one| held_or_new(&names, one, !self.include.is_empty()))
             .collect::<Result<Vec<_>, _>>()?;
-        // New persons whose names differ only by case are one, with the name that was typed first.
+        // New persons whose names differ only by case are one, with the name that `--by` gives, else the first of
+        // `--include`.
         let mut first: Vec<String> = vec![];
-        for who in include.iter_mut().chain([&mut by]) {
+        for who in [&mut by].into_iter().chain(&mut include) {
             if is_identity(who) {
                 continue;
             }

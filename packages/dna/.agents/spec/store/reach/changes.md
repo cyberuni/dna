@@ -824,6 +824,8 @@ Who acts is still one that the view includes. What a name is comes from R880 now
 
 Letter case (decisions#D146). Updated: text.
 
+An exact alias or name of a datum that is not included is not passed over (decisions#D146). Updated: text.
+
 ## R883
 
 Agent's choice, 2026-12-24 (decisions#D123). A handle and a voice are read in an instance, so each command that reads one must be able to name it.
@@ -1210,9 +1212,13 @@ Added (decisions#D145). Merged datums, and who gave what was connected again (de
 
 The owner approved that the commands read a text exactly first and then without regard to case, 2026-12-25 (decisions#D146). Added.
 
+Independent review, 2026-12-25 (decisions#D146). `--by Bob` was recorded by `bob` while another datum was named `Bob`. An exact alias or name now stops a match by case, and the statement was made clearer. `fact edit` and `fact withdraw` name the field. Updated: text.
+
 ## R1004
 
 The owner approved that a new alias that differs only by case is refused and that a name may differ so, 2026-12-25 (decisions#D146). Added.
+
+Independent review, 2026-12-25 (decisions#D146). Two aliases of one command lead nowhere yet, so the refusal names the two texts. The alias that is changed does not stand in its own way. Updated: text.
 
 ## R1006
 
@@ -1221,3 +1227,5 @@ The owner approved that `datum find` goes, 2026-12-25 (decisions#D146). Added.
 ## R1007
 
 The owner approved that a search leads to the datum, 2026-12-25 (decisions#D146). The rows are the agent's choice. Added.
+
+Independent review, 2026-12-25 (decisions#D146). A part could show no row while a datum matched, and two items of `--full` could not be told apart. Updated: text.

@@ -11,7 +11,7 @@ mod state;
 pub mod words;
 
 pub use connect::{Match, Matches, MatchesPart, Reached, Steps, Way};
-pub use holding::{Lead, Proposed, Said, SaidPart};
+pub use holding::{Lead, Listing, Proposed, Said, SaidPart};
 pub use left::{Condition, Only};
 pub use reader::{Moment, Reader};
 pub use schema::Schema;

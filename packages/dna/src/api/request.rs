@@ -94,6 +94,9 @@ pub enum Request {
         words: String,
         #[serde(default)]
         corrected_too: bool,
+        /// Gives only the matches that list a datum, so that a part lists as many as are asked.
+        #[serde(default)]
+        listed_only: bool,
         /// Without it, at most 100 for each scope.
         part: Option<AskedPart>,
         #[serde(default)]

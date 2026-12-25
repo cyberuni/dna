@@ -78,6 +78,7 @@ pub struct Reason {
 /// The total of a field that is read as a sum, at two moments. `None` stands for no fact, or for one without a number.
 #[derive(Clone, Debug, PartialEq)]
 pub struct OtherTotal {
+    pub thing: Id,
     pub scope: Option<Id>,
     pub field: Id,
     pub was: Option<Content>,

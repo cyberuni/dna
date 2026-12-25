@@ -11,7 +11,7 @@ use crate::{
     datum::{vocabulary as v, Datum, Id},
 };
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeSet, HashMap, HashSet},
     rc::Rc,
 };
 
@@ -195,6 +195,9 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
         let of_answer = or_none(self.now.scopes_of(answer)?);
         if is_reading {
             twice.itself(source, own)?;
+            if sources(&self.now, source)?.is_some() {
+                own.rests_on.push((source, source));
+            }
             let scopes = if named.is_empty() { of_answer } else { or_none(named) };
             for scope in &scopes {
                 for view in [&twice.then, &twice.now] {
@@ -276,12 +279,7 @@ impl<N: Network + ?Sized> Twice<'_, N> {
                     own.reasons.push(cannot_tell(reading.id, Why::UnusedPart));
                 }
                 for (all, one) in [(&mut then, was), (&mut now, is)] {
-                    all.facts.extend(one.facts);
-                    all.others.extend(one.others);
-                    all.totals.extend(one.totals);
-                    all.summed.extend(one.summed);
-                    all.in_doubt.extend(one.in_doubt);
-                    all.history_dropped |= one.history_dropped;
+                    all.add(one);
                 }
             }
             if parts.is_empty() && then.is_empty() && now.is_empty() && is_bare(&*self.now.held(thing)?) {
@@ -386,12 +384,17 @@ impl<N: Network + ?Sized> Twice<'_, N> {
         let differs = was != is || !then.other_totals(now).is_empty();
         // Only what was replaced is dropped, so what was given then is not given any more (R838).
         if differs || (then.history_dropped && !now.history_dropped) {
-            // A total does not name its facts, but why it is another one does (R822).
-            let (was, is) = (&was | &then.summed, &is | &now.summed);
+            // A total does not name its facts, but why it is another one does (R822). A fact that is given at both moments,
+            // once itself and once in a total, is named where it was given itself.
+            let only =
+                |given: &BTreeSet<Id>, summed: &BTreeSet<Id>, other: &BTreeSet<Id>, other_summed: &BTreeSet<Id>| {
+                    let in_total = &(summed - other) - other_summed;
+                    (&(given - other) | &in_total).into_iter().collect()
+                };
             let mut reason = changed(
                 source,
-                (&was - &is).into_iter().collect(),
-                (&is - &was).into_iter().collect(),
+                only(&was, &then.summed, &is, &now.summed),
+                only(&is, &now.summed, &was, &then.summed),
             );
             reason.totals = then.other_totals(now);
             own.reasons.push(reason);
@@ -406,7 +409,8 @@ impl<N: Network + ?Sized> Twice<'_, N> {
         if !doubts.is_empty() {
             own.reasons.push(in_doubt(source, doubts));
         }
-        for id in was.intersection(&is) {
+        // Of a total too: an erased number is missing from it at both moments, as nobody can read it any more.
+        for id in was.intersection(&is).chain(then.summed.intersection(&now.summed)) {
             self.look_for_erased_in(source, *id, false, own)?;
         }
         for id in &now.facts {

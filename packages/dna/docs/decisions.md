@@ -640,7 +640,7 @@ Alternatives: keep both, and start the check again until a Mac is free, which he
 
 **D139. A stale answer about a sum names the facts that changed the total.** Agent, on 2026-12-24, on [dna#80](https://github.com/cyberuni/dna/issues/80). The owner said: "actually fix any actual bugs first".
 A total does not name its facts (ask#R218), so a report about one said that it changed, and not why. The report now holds the total then and now, as derive#R822 already promised, and the facts that count only then or only
-now. What makes the answer stale stays the total alone: other facts with the same total change nothing.
+now. Other facts with the same total still change nothing. A fact of the total that is erased makes the answer stale (derive#R803).
 Alternatives: only the two totals, after which a reader has to search for the fact that made the difference; or to name every fact of a total whenever it is asked for, which a sum of thousands of facts makes long.
 What would change it: a sum so large that the facts that differ are too many to name.
 

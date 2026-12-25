@@ -203,6 +203,7 @@ impl Engine {
             back: writes.clone(),
             copying: copying.clone(),
             being_made: HashSet::new(),
+            failed: vec![],
         };
         // Before the first request, so that no question has to ask for it, and then wait for a step of preparing.
         work.clear_up(&mut writer);
@@ -288,14 +289,31 @@ struct Work {
     back: Sender<Job>,
     copying: Copying,
     being_made: HashSet<String>,
+    /// Copies that failed, while the store could not note it.
+    failed: Vec<String>,
 }
 
 impl Work {
-    fn clear_up(&self, store: &mut Sqlite) {
+    fn clear_up(&mut self, store: &mut Sqlite) {
         if self.copying.left.load(Ordering::SeqCst) {
-            let is_left = store.settle_copies(&self.being_made, now()).unwrap_or(true);
+            for token in std::mem::take(&mut self.failed) {
+                self.end(store, token, false);
+            }
+            let is_left = store.settle_copies(&self.being_made, now()).unwrap_or(true) || !self.failed.is_empty();
             self.copying.left.store(is_left, Ordering::SeqCst);
         }
+    }
+
+    /// Settles a copy whose writing ended. A failure that the store cannot note now is noted later. Until then nothing else
+    /// may settle the copy, because it would take one that is at its place for a finished one.
+    fn end(&mut self, store: &mut Sqlite, token: String, is_made: bool) -> Option<Settled> {
+        let settled = store.end_copy(&token, is_made, now()).ok();
+        if settled.is_none() && !is_made {
+            self.failed.push(token);
+        } else {
+            self.being_made.remove(&token);
+        }
+        settled
     }
 
     /// Begins a copy. Another thread writes it, so that captures go on.
@@ -344,13 +362,12 @@ impl Work {
     }
 
     fn finish(&mut self, store: &mut Sqlite, written: Written) {
-        self.being_made.remove(&written.token);
-        let settled = store.settle_copy(&written.token, now());
-        if !matches!(settled, Ok(Settled::Finished | Settled::Withdrawn)) {
+        let settled = self.end(store, written.token, written.made.is_ok());
+        if !matches!(settled, Some(Settled::Finished | Settled::Withdrawn)) {
             self.copying.left.store(true, Ordering::SeqCst);
         }
         let is_ended = written.made.is_err() && self.copying.end.load(Ordering::SeqCst);
-        if is_ended && !matches!(settled, Ok(Settled::Finished)) {
+        if is_ended && !matches!(settled, Some(Settled::Finished)) {
             let mut ended = self.copying.ended.lock().unwrap_or_else(PoisonError::into_inner);
             ended.push(written.place);
         }

@@ -205,6 +205,44 @@ fn a_copy_in_a_folder_that_cannot_be_opened_leaves_nothing() {
     assert!(is_withdrawn(&store, record), "R711");
 }
 
+/// As when the disk does not confirm the name of the copy, after the copy got it.
+#[test]
+fn a_copy_that_fails_at_its_place_is_taken_away() {
+    let folder = tempfile::tempdir().unwrap();
+    let far = folder.path().join("far");
+    fs::create_dir(&far).unwrap();
+    let (mut store, me) = new(&folder.path().join("a.dna"));
+    let fail = |store: &mut Sqlite| {
+        let begun = begin(store, &far.join("b.dna"), me).unwrap();
+        let (token, record) = (begun.token.clone(), begun.record);
+        begun.write(|| true).unwrap();
+        (token, record)
+    };
+    let (token, record) = fail(&mut store);
+    assert_eq!(store.end_copy(&token, false, NOW).unwrap(), Settled::Withdrawn, "R711");
+    assert_eq!(files(&far), [] as [String; 0], "R711");
+    assert!(is_withdrawn(&store, record), "R711");
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let allow = |mode| fs::set_permissions(&far, fs::Permissions::from_mode(mode)).unwrap();
+        let (token, record) = fail(&mut store);
+        allow(0o500);
+        if fs::write(far.join("probe"), "").is_ok() {
+            return; // An administrator can write everywhere.
+        }
+        // It cannot be removed now, and is not taken for a finished copy later.
+        assert_eq!(store.end_copy(&token, false, NOW).unwrap(), Settled::Left, "R711");
+        assert!(store.settle_copies(&HashSet::new(), NOW).unwrap(), "R711");
+        assert!(!is_withdrawn(&store, record), "R711");
+        allow(0o700);
+        assert!(!store.settle_copies(&HashSet::new(), NOW).unwrap(), "R711");
+        assert_eq!(files(&far), [] as [String; 0], "R711");
+        assert!(is_withdrawn(&store, record), "R711");
+    }
+}
+
 #[test]
 fn a_copy_that_was_cut_short_leaves_nothing() {
     let folder = tempfile::tempdir().unwrap();

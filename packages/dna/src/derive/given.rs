@@ -15,8 +15,8 @@ pub struct Given {
     pub facts: BTreeSet<Id>,
     /// Memberships, and what connects a thing in a role.
     pub others: BTreeSet<Id>,
-    /// What each field that is read as a sum gives.
-    pub totals: BTreeMap<(Option<Id>, Id), Reading>,
+    /// What each field of a thing that is read as a sum gives, by thing, scope and field.
+    pub totals: BTreeMap<(Id, Option<Id>, Id), Reading>,
     /// The facts in those totals, which a source does not give (K41).
     pub summed: BTreeSet<Id>,
     pub in_doubt: BTreeSet<Id>,
@@ -45,7 +45,8 @@ impl Given {
             .map(|key| (key, self.totals.get(key), now.totals.get(key)))
             // Compared as written, because what is not a number is not equal to itself.
             .filter(|(_, was, now)| format!("{was:?}") != format!("{now:?}"))
-            .map(|(&(scope, field), was, now)| OtherTotal {
+            .map(|(&(thing, scope, field), was, now)| OtherTotal {
+                thing,
                 scope,
                 field,
                 was: total(was),
@@ -69,22 +70,49 @@ impl Given {
         }
         let mut found = Given::default();
         for field in fields.into_iter().filter(|field| !ATTENTION.contains(field)) {
-            found.field(reader, thing, field, scopes)?;
-        }
-        for fact in std::mem::take(&mut found.facts) {
-            if rests_on(reader, fact, thing)? {
-                found.in_doubt.remove(&fact);
-            } else {
-                found.facts.insert(fact);
+            for scope in scopes {
+                let mut one = Given::default();
+                one.field(reader, thing, field, &[*scope])?;
+                one.leave_out_what_rests_on(reader, thing, (thing, *scope, field))?;
+                found.add(one);
             }
         }
         found.connecting(reader, thing, v::SET, scopes)?;
-        self.facts.extend(found.facts);
-        self.others.extend(found.others);
-        self.totals.extend(found.totals);
-        self.summed.extend(found.summed);
-        self.in_doubt.extend(found.in_doubt);
-        self.history_dropped |= found.history_dropped;
+        self.add(found);
+        Ok(())
+    }
+
+    pub fn add(&mut self, other: Self) {
+        self.facts.extend(other.facts);
+        self.others.extend(other.others);
+        self.totals.extend(other.totals);
+        self.summed.extend(other.summed);
+        self.in_doubt.extend(other.in_doubt);
+        self.history_dropped |= other.history_dropped;
+    }
+
+    /// Leaves out the facts of one field that are themselves derived from the thing (R812), also from its total.
+    fn leave_out_what_rests_on<N: Network + ?Sized>(
+        &mut self,
+        reader: &Reader<'_, N>,
+        thing: Id,
+        total: (Id, Option<Id>, Id),
+    ) -> Result<(), Refusal> {
+        let mut out = vec![];
+        for fact in self.facts.iter().chain(&self.summed) {
+            if rests_on(reader, *fact, thing)? {
+                out.push(*fact);
+            }
+        }
+        for fact in &out {
+            self.facts.remove(fact);
+            self.in_doubt.remove(fact);
+            self.summed.remove(fact);
+        }
+        if !out.is_empty() && self.totals.remove(&total).is_some() && !self.summed.is_empty() {
+            let left: Vec<Id> = self.summed.iter().copied().collect();
+            self.totals.insert(total, reader.total(&left)?);
+        }
         Ok(())
     }
 
@@ -118,7 +146,7 @@ impl Given {
                         .extend(facts.iter().filter(|one| one.in_doubt).map(|one| one.fact.id));
                 }
                 total => {
-                    self.totals.insert((*scope, field), total.clone());
+                    self.totals.insert((thing, *scope, field), total.clone());
                     self.summed.extend(&state.summed);
                 }
             }

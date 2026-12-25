@@ -172,6 +172,7 @@ fn reason(names: &Names<'_>, reason: &Reason) -> Value {
     };
     let totals = reason.totals.iter().map(|one| {
         json!({
+            "thing": names.text(one.thing),
             "scope": one.scope.map(|id| names.text(id)),
             "field": names.text(one.field),
             "was": content(one.was.as_ref()),

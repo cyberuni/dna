@@ -21,6 +21,9 @@ use std::{
 
 /// Pages copied in one go, 8 MiB. Between two of them the copy can be ended.
 const AT_ONCE: i32 = 2048;
+/// What the store notes of a copy: it is whole and at its place, or it failed and must not be there.
+const FINISHED: i64 = 1;
+const FAILED: i64 = 2;
 /// Files that DNA would take for a part of the store at a place.
 const BESIDE: &[&str] = &["-wal", "-shm", "-journal", ".lock", ".door"];
 
@@ -201,6 +204,18 @@ impl Sqlite {
         }
     }
 
+    /// Settles a copy when its writing ended. One that failed is taken away, also when it reached its place already, and
+    /// that is noted first, because the disk of the place may not let it be removed now (R711).
+    pub fn end_copy(&mut self, token: &str, is_made: bool, now: i64) -> Result<Settled, Refusal> {
+        if !is_made {
+            self.file.execute(
+                "update copying set finished = ? where token = ?",
+                params![FAILED, token],
+            )?;
+        }
+        self.settle_copy(token, now)
+    }
+
     /// Finds out whether a copy was finished, and removes what is left of it when it was not.
     pub fn settle_copy(&mut self, token: &str, now: i64) -> Result<Settled, Refusal> {
         let row = self
@@ -213,20 +228,29 @@ impl Sqlite {
                         PathBuf::from(row.get::<_, String>(0)?),
                         row.get::<_, Option<i64>>(1)?,
                         number_if_any(row, 2)?,
-                        row.get::<_, bool>(3)?,
+                        row.get::<_, i64>(3)?,
                     ))
                 },
             )
             .optional()?;
-        let Some((place, on, record, mut finished)) = row else {
+        let Some((place, on, record, noted)) = row else {
             return Ok(Settled::Withdrawn);
         };
+        let (mut finished, failed) = (noted == FINISHED, noted == FAILED);
         let (written, claim) = names(&place, token);
         match fs::symlink_metadata(&written) {
+            Ok(file) if failed => {
+                let is_ours = fs::symlink_metadata(&place).is_ok_and(|there| same_file(&there, &file));
+                if is_ours && remove(&place).is_err() {
+                    return Ok(Settled::Left);
+                }
+            }
             Ok(file) if !finished && is_in_place(&file, &claim, &place) => {
                 finished = true;
-                self.file
-                    .execute("update copying set finished = 1 where token = ?", [token])?;
+                self.file.execute(
+                    "update copying set finished = ? where token = ?",
+                    params![FINISHED, token],
+                )?;
             }
             Ok(_) => {}
             // It is gone only when this is still the same disk. Another one may be missing from here.
@@ -329,15 +353,8 @@ impl Begun {
             _ => on_disk(error),
         })?;
         #[cfg(unix)]
-        folder.sync_all().map_err(|error| {
-            // The copy may not outlast a power cut, so it is not finished, and no copy is at the place (R711).
-            let is_ours =
-                |ours: Metadata| fs::symlink_metadata(&self.place).is_ok_and(|there| same_file(&ours, &there));
-            if fs::symlink_metadata(&written).is_ok_and(is_ours) {
-                let _ = remove(&self.place);
-            }
-            on_disk(error)
-        })?;
+        // Without this the copy may not outlast a power cut. Then it is not finished, and is taken away (`end_copy`).
+        folder.sync_all().map_err(on_disk)?;
         Ok(())
     }
 }

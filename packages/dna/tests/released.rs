@@ -89,3 +89,20 @@ fn a_store_that_0_1_0_wrote_answers_the_same() {
     assert!(viewpoints.contains(&added["keys"]["new"]), "{views}");
     assert!(store.check().unwrap().is_whole());
 }
+
+/// The file keeps the name that 0.1.0 gave a word, and a handle that is attached now is kept under its name of today.
+#[test]
+fn a_word_with_a_new_name_can_be_a_handle_in_a_store_that_0_1_0_wrote() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("old.dna");
+    fs::copy(fixture("by-0.1.0.dna"), &path).unwrap();
+    let mut store = Sqlite::open(&path).unwrap();
+    let views = ask(&mut store, &json!({ "do": "views" })).unwrap();
+    let (chat, me) = (&views["views"][0]["id"], &views["views"][0]["viewpoints"][0]);
+    let datums = json!([{ "key": "new", "content": "new" }, { "connects": { "alias": "viewpoint", "of": "#new" } }]);
+    let added = ask(&mut store, &json!({ "do": "capture", "by": me, "datums": datums })).unwrap();
+    let asked = json!({ "do": "handle", "handle": "viewpoint", "asked": { "view": chat } });
+    let found = ask(&mut store, &asked).unwrap();
+    assert_eq!(found["datums"], json!([added["keys"]["new"]]));
+    assert!(store.check().unwrap().is_whole());
+}

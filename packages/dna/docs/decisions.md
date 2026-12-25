@@ -682,6 +682,8 @@ The agent chose that the options have no short form, that the requests, the caus
 text of the two words in its file. A word is read by the name this DNA gives it, so the file is not changed. The numbers of the service protocol rise (D107).
 Alternatives: `instance`, which reads as a copy or a profile; `viewpoint` for the view itself, which does not go with the word for one source; `app`, `space`, `world` or `context`; `trust`, `--from` or `--add` for the option.
 What would change it: readers who take a view for a page or for a database view.
+A review found that 0.1.0 let a person name a field or a datum `view`. The command line now refuses such a text and lists both, so that it never takes the word for it without saying so. `instance` stays free as a field, because people use the word, unless the store has facts under the old word.
+A program of 0.1.0 that meets a service of this DNA is told to update, because it can neither name a view nor follow the refusal.
 
 **D135. `main` is tested on macOS each night.** Owner and agent, on 2026-12-24. The owner:
 "Since map check resources are limited, let's see if there is a different solution. Maybe do a schedule run for map check only. Or if we have a way to detect the changes could affect Mac and wait for it."

@@ -27,7 +27,8 @@ pub fn version() -> &'static str {
 /// A service from before 3 knows a view by its old name, `instance` (D144).
 const OLDEST_SERVICE: u32 = 3;
 /// The lowest number of a program that a service of this DNA can work with.
-const OLDEST_PROGRAM: u32 = 1;
+/// One from before 2 knows a view only by its old name, so it could ask for little and not follow a refusal (D144).
+const OLDEST_PROGRAM: u32 = 2;
 
 /// What a DNA tells of itself. One from before it had numbers tells none, and they are 0 here.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

@@ -120,13 +120,55 @@ impl<'a> Names<'a> {
             return Ok(Some(text.into()));
         }
         let found = match self.word(text)? {
-            Some(word) => Some(word),
+            Some(word) => {
+                self.only_the_word(text, &word, text)?;
+                Some(word)
+            }
             None => self.one_of(text, text)?,
         };
         if let Some(id) = &found {
             self.keep(id, text);
         }
         Ok(found)
+    }
+
+    /// Refuses a text that became a word of DNA in a rename, when a person had given it as this handle before. Taking the
+    /// word would read or change something else than it did (D144).
+    fn only_the_word(&self, text: &str, word: &str, handle: &str) -> Result<(), Stop> {
+        if !renamed::is_new_word(text) || self.view.is_none() {
+            return Ok(());
+        }
+        let mut found = self.handle(handle)?;
+        found.retain(|one| one != word);
+        if found.is_empty() {
+            return Ok(());
+        }
+        found.insert(0, word.into());
+        Err(self.several(text, &found))
+    }
+
+    /// Refuses the old name of a word for a new field, when facts of this store are in the field of that word. They are
+    /// shown under its new name, so a field with the old one would part them from what is said next (D144).
+    pub fn not_an_old_field(&self, text: &str) -> Result<(), Stop> {
+        let Some(new) = renamed::word(text) else {
+            return Ok(());
+        };
+        let Some(word) = self.word(new)? else {
+            return Ok(());
+        };
+        let mut asked = self.now()?;
+        asked["viewpoints"] = "every".into();
+        let connects = json!([{ "role": "field", "to": word }]);
+        let answer = self.ask(&json!({
+            "do": "connecting", "connects": connects, "corrected_too": true, "asked": asked, "part": { "most": 1 },
+        }))?;
+        match answer["answers"][0]["datums"]
+            .as_array()
+            .is_some_and(|all| !all.is_empty())
+        {
+            true => Err(self.none(text)),
+            false => Ok(()),
+        }
     }
 
     pub fn datum(&self, text: &str) -> Result<String, Stop> {
@@ -143,10 +185,12 @@ impl<'a> Names<'a> {
 
     /// The field that a text stands for, or `None` when there is none yet.
     pub fn field_if_any(&self, text: &str) -> Result<Option<String>, Stop> {
+        let handle = format!("field:{text}");
         if let Some(id) = self.found(text)? {
+            self.only_the_word(text, &id, &handle)?;
             return Ok(Some(id));
         }
-        let found = self.one_of(text, &format!("field:{text}"))?;
+        let found = self.one_of(text, &handle)?;
         if let Some(id) = &found {
             self.keep(id, text);
         }

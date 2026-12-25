@@ -433,17 +433,22 @@ impl Sqlite {
 
         self.check_words(checked, expected)?;
 
-        let handles =
-            "select count(*), count(*) filter (where datum.kind is not ? or datum.content is not handle.text) \
-                       from handle left join datum on datum.id = handle.datum \
-                       where handle.datum not in (select id from recording)";
-        let (mut count, wrong): (u64, u64) = self.file.query_row(handles, [TEXT], |row| {
-            Ok((row.get::<_, i64>(0)? as u64, row.get::<_, i64>(1)? as u64))
-        })?;
+        let handles = "select count(*) from handle where datum not in (select id from recording)";
+        let mut count = self.file.query_row(handles, [], |row| row.get::<_, i64>(0))? as u64;
+        let differing = "select handle.datum, handle.text from handle left join datum on datum.id = handle.datum \
+                         where handle.datum not in (select id from recording) \
+                         and (datum.kind is not ? or datum.content is not handle.text)";
+        let mut find = self.file.prepare(differing)?;
+        let mut rows = find.query([TEXT])?;
+        let mut agrees = true;
+        while let Some(row) = rows.next()? {
+            // The file may hold the name that a word had in an older DNA, beside a handle kept under its name now (D144).
+            let word = restored(row.get(0)?).filter(|id| id.is_vocabulary());
+            agrees &= word.is_some_and(|word| row.get_ref(1).is_ok_and(|text| text.as_str() == Ok(v::named_as(word))));
+        }
         let times = "select handle.text, recording.at from handle join recording on recording.id = handle.datum";
         let mut find = self.file.prepare(times)?;
         let mut rows = find.query([])?;
-        let mut agrees = wrong == 0;
         while let Some(row) = rows.next()? {
             count += 1;
             agrees &= row.get_ref(0)?.as_str().ok() == Some(&moment::format(row.get(1)?));

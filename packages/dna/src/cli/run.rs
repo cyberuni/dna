@@ -228,7 +228,7 @@ pub fn run() -> ExitCode {
             let said = said.split("For more information").next().unwrap_or_default();
             let said = said.split_whitespace().collect::<Vec<_>>().join(" ");
             let mut said = said.strip_prefix("error: ").unwrap_or(&said).to_owned();
-            if let Some((old, new)) = old_name(&error) {
+            if let Some((old, new)) = old_name(&error, &words) {
                 said = format!("`{old}` is now `{new}`");
             }
             let format = form_of(&path, asked_form(&words));
@@ -272,11 +272,16 @@ pub fn run() -> ExitCode {
 }
 
 /// The command or the option that was not understood, when it has an old name, with its new one.
-fn old_name(error: &clap::Error) -> Option<(String, &'static str)> {
+fn old_name(error: &clap::Error, words: &[String]) -> Option<(String, &'static str)> {
     [ContextKind::InvalidSubcommand, ContextKind::InvalidArg]
         .iter()
         .find_map(|kind| match error.get(*kind)? {
-            ContextValue::String(old) => Some((old.clone(), renamed::typed(old)?)),
+            ContextValue::String(old) => {
+                let new = renamed::typed(old)?;
+                // Only what is typed after `view` was a command of that group.
+                let of_group = matches!(old.as_str(), "set-up" | "add-voice");
+                (!of_group || words.iter().any(|word| word == "view")).then(|| (old.clone(), new))
+            }
             _ => None,
         })
 }

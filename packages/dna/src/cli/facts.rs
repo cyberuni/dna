@@ -176,6 +176,9 @@ impl Add {
             if field.is_none() && self.field.trim().is_empty() {
                 return Err(Stop::refused("not-named", "a field needs a text"));
             }
+            if field.is_none() {
+                names.not_an_old_field(&self.field)?;
+            }
             let mut datums = vec![];
             let mut unless = vec![];
             match &field {

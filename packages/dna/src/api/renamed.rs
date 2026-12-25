@@ -18,6 +18,12 @@ pub fn word(old: &str) -> Option<&'static str> {
     }
 }
 
+/// Whether a word of the starting vocabulary has this name since a rename. A store from before it may hold a handle that a
+/// person gave with that text.
+pub fn is_new_word(text: &str) -> bool {
+    matches!(text, "view" | "viewpoint")
+}
+
 /// What a command or an option is called now.
 pub fn typed(old: &str) -> Option<&'static str> {
     Some(match old {

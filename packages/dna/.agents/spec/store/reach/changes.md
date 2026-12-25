@@ -770,6 +770,8 @@ Renumbered through the command from R589 to R880.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+Code review, 2026-12-25 (decisions#D144). A person could name a field `view` in 0.1.0, and an edit then changed another fact without a word.
+
 ## R881
 
 Agent's choice, 2026-12-24 (decisions#D123). A wrong or a shared handle must not change, or erase, some other datum.
@@ -835,6 +837,8 @@ Agent's choice, 2026-12-24 (decisions#D123). A person names a field by a word an
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+Code review, 2026-12-25 (decisions#D144). Facts under the old name of a word are shown under the new one, so a new field with the old name would part them.
 
 ## R889
 

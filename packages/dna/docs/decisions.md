@@ -670,7 +670,7 @@ separate program to convert it is better.
 **D117. There are two kinds of identity: a word, and a number that a store mints.** Agent, on 2026-12-23. Until then one border, 1,000, told them apart. The owner:
 "That 1000 is a magic number. Is there a way to prevent thay by structure or convention?" The agent proposed structure, in the code and in the file, and the owner said: "no consumer yet. If we want to fix it, this is the right
 time". The rest is the agent's. Only the vocabulary makes words, and either kind can grow without end. DNA refuses the files of forms 1 to 3, because only a DNA from before the first release wrote them, and
-converting them would be code that nobody needs. How an identity is kept, and why it is not an enum, is in [design.md](design.md).
+converting them would be code that nobody needs. It still reads form 4 (D127). How an identity is kept, and why it is not an enum, is in [design.md](design.md).
 Alternatives: a named constant and a rule to keep below it, which is still a border that can be reached; a border so high that nobody reaches it, which makes every minted number long; a separate column
 for the kind, which makes each index larger; or words without numbers in the file, which takes more space in every connection. What would change it: a third kind of identity, such as one from another store.
 

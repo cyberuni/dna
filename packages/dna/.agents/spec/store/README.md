@@ -357,7 +357,7 @@ Later work, with no criteria here. Each becomes a child spec of its own before i
     <!-- ail -->
   - **UC1.5** (assumed) The DNA that would open the store is older than the form a newer one wrote it in, and cannot read it: the request is refused (E4).
     <!-- ail -->
-  - **UC1.6** (assumed) A DNA from before the first release wrote the store, in a form older than that of the first release: the request is refused (E11).
+  - **UC1.6** (assumed) A DNA from before the first release wrote the store, in a form too old to read (R26): the request is refused (E11).
     <!-- ail sdd.decided-by: decisions#D117 -->
   - **UC1.7** (directed) An earlier release of DNA wrote the store, in an older form: the request is answered as from any other store (E1).
     <!-- ail sdd.decided-by: Council 2026-12-24, decisions#D138 -->
@@ -390,7 +390,7 @@ flowchart TD
   S -->|E2: the location cannot be shared safely, or cannot be written| loc[Refused, naming the location]
   S -->|E3: the store is damaged in a way DNA must notice| dmg[Reported as damaged, and nothing captured]
   S -->|E4: no service runs, and the DNA that would open it cannot read the form a newer one wrote| newer[Refused, and the store unchanged]
-  S -->|E11: no service runs, and a DNA from before the first release wrote the store in a form older than that of the first release| early[Refused, and the store unchanged]
+  S -->|E11: no service runs, and a DNA from before the first release wrote the store in a form too old to read, as R26 has it| early[Refused, and the store unchanged]
   S -->|E5: DNA stops before it answers| stop[Told that the result is not known]
   I([Set up an instance])
   I -->|E6: a new name, an author, and at least one voice| made[The instance can be used]
@@ -427,9 +427,9 @@ flowchart TD
   <!-- ail sdd.from: UC1 -->
 - **R11** (directed) A store that holds 10 million datums takes further captures (E1).
   <!-- ail sdd.from: UC1, K21; sdd.decided-by: Council 2026-12-22 -->
-- **R26** (assumed) When no service runs, and a DNA from before the first release wrote the store, in a form older than that of the first release, the request is refused, naming that cause and no other, and the store is unchanged (E11).
+- **R26** (assumed) When no service runs, and a DNA from before the first release wrote the store, in a form older than the last one that kept nothing to find datums by their words (ask#R941), the request is refused, naming that cause and no other, and the store is unchanged (E11). A store in that last form is answered.
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D117 -->
-- **R28** (directed) A store that a released DNA wrote can be used with every DNA released later, with nothing for a person to do first. It then holds every datum it held, each with the same identity, content, connections, and recording. This also holds when DNA stops while it gives the store a newer form (E1).
+- **R28** (directed) A store that a released DNA wrote, and that is not damaged (R9), can be used with every DNA released later, with nothing for a person to do first. It then holds every datum it held, each with the same identity, content, connections, and recording. Nothing is lost either when DNA stops while it gives the store a newer form, or cannot write that form (E1).
   <!-- ail sdd.from: UC1; sdd.decided-by: Council 2026-12-24, decisions#D138 -->
 
 ### UC2
@@ -452,7 +452,7 @@ flowchart TD
   <!-- ail sdd.from: UC2, dna-spec; sdd.decided-by: decisions#D23 -->
 - **R20** (assumed) The author that set up the first instance in a store is the runner of that store, and stays so when others set up more (E6).
   <!-- ail sdd.from: UC2, K20 -->
-- **R25** (assumed) In setting up an instance, the author, a voice, and who else may erase are each a datum that the store holds or a new one by name. A name used more than once in the request is one datum. A text that is empty or holds only spaces is never a name, and neither is one that has the form of an identity, nor a word of the starting vocabulary (R27). An identity that the store does not hold is refused, and so is such a text, naming it (E6, E7).
+- **R25** (assumed) In setting up an instance, the author, a voice, and who else may erase are each a datum that the store holds or a new one by name. A name used more than once in the request is one datum. A text that is empty or holds only white space is never a name, and neither is one that has the form of an identity, nor a word of the starting vocabulary (R27). An identity that the store does not hold is refused, and so is such a text, naming it (E6, E7).
   <!-- ail sdd.from: UC2 -->
 
 ### UC*: every entry point

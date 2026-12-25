@@ -72,8 +72,8 @@ only goes up**. The numbers begin at 1, and none is ever reused, also after a dr
   A capture can be very large, so a question that wants only the recording never goes through the run. What does go through a long one first looks whether it can
   be real, in a few steps however long it is, because damage can make a recording name any number.
 
-The file has a **form**, a number that rises when the tables change. It is 4 since D117. A store of a later form is refused, and so is one of the forms 1 to 3,
-which only a DNA from before the first release wrote. A store of a form that a release wrote is given the newest one when it is opened (D138). No such older form exists yet.
+The file has a **form**, a number that rises when the tables change. It is 5 since D127, and the first release wrote that one. A store of a later form is refused, and so is one of the forms 1 to 3.
+Only a DNA from before the first release wrote the forms 1 to 4. A store of form 4, or of one that a release wrote, is given the newest one when it is opened (D138).
 So a unit test plays the later DNA, and nothing can show yet that a service keeps such a store in its list (D115).
 
 One process, the service, owns the file (D32). It gathers waiting captures into one flush, and confirms each only after it (D33).

@@ -192,12 +192,13 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
         let named = self.now.scopes_of(source)?;
         let of_answer = or_none(self.now.scopes_of(answer)?);
         if is_reading {
+            twice.itself(source, own)?;
             let scopes = if named.is_empty() { of_answer } else { or_none(named) };
             for scope in &scopes {
                 for view in [&twice.then, &twice.now] {
                     match view.at(*scope) {
                         Err(Refusal::NotOnTimeline(_) | Refusal::NotHeld(_)) => {
-                            note(Cause::CannotTell(Why::UnclearMoment), vec![], vec![]);
+                            own.reasons.push(cannot_tell(source, Why::UnclearMoment));
                             return Ok(());
                         }
                         placed => placed?,
@@ -246,6 +247,17 @@ fn or_none(scopes: Vec<Id>) -> Vec<Option<Id>> {
 }
 
 impl<N: Network + ?Sized> Twice<'_, N> {
+    /// Whether the author of a source counts at one of the two moments (R816), and whether the source was erased, which
+    /// is told also when the author does not count (R803).
+    fn itself(&self, source: Id, own: &mut Own) -> Result<bool, Refusal> {
+        let counts = self.now.heeds(source)? || self.then.heeds(source)?;
+        if !counts {
+            own.reasons.push(cannot_tell(source, Why::NotCounted));
+        }
+        self.look_for_erased(source, true, own)?;
+        Ok(counts)
+    }
+
     fn reading(&self, reading: &Datum, scopes: &[Option<Id>], own: &mut Own) -> Result<(), Refusal> {
         let parts: Vec<Id> = reading.all(v::PART).collect();
         let (mut then, mut now) = (Given::default(), Given::default());
@@ -285,11 +297,9 @@ impl<N: Network + ?Sized> Twice<'_, N> {
 
     fn fact(&self, fact: &Datum, scopes: &[Option<Id>], own: &mut Own) -> Result<(), Refusal> {
         let id = fact.id;
-        if !self.now.heeds(id)? && !self.then.heeds(id)? {
-            own.reasons.push(cannot_tell(id, Why::NotCounted));
+        if !self.itself(id, own)? {
             return Ok(());
         }
-        self.look_for_erased(id, true, own)?;
         for scope in scopes {
             let (then, now) = (gives(&self.then, fact, *scope)?, gives(&self.now, fact, *scope)?);
             match (then, now) {

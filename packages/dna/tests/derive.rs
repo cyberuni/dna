@@ -480,6 +480,39 @@ fn only_voices_that_count_change_a_report() {
 }
 
 #[test]
+fn a_reading_is_looked_at_and_not_only_what_it_reads() {
+    let mut w = World::new();
+    let (ann, home, bot) = (w.named("Ann"), w.named("home"), w.named("bot"));
+    w.fact(ann, home, 1);
+    let theirs = w.by(bot, vec![read(ann).link(v::PART, home)])[0];
+    let on_theirs = w.answer(&[theirs]);
+    assert_eq!(w.why(on_theirs), Cause::CannotTell(Why::NotCounted), "R816");
+    let heard = w.report_with(on_theirs, |asked| asked.voices = Voices::Every).unwrap();
+    assert_eq!(heard.state, Fresh, "R816: its author counts for this question");
+
+    let mine = w.put(read(ann).link(v::PART, home).with("what I read"));
+    let on_mine = w.answer(&[mine]);
+    assert_eq!(w.state(on_mine), Fresh, "R800");
+    w.erase(mine);
+    assert_eq!(w.why(on_mine), Cause::Erased, "R803: a reading is a source");
+
+    // What it gives makes the answer stale also when nobody asked about counts its author.
+    w.fact(ann, home, 2);
+    assert_eq!(w.state(on_theirs), Stale, "R805, R816");
+}
+
+#[test]
+fn an_erased_source_is_named_also_when_its_author_does_not_count() {
+    let mut w = World::new();
+    let (ann, home, bot) = (w.named("Ann"), w.named("home"), w.named("bot"));
+    let claim = w.by(bot, vec![NewDatum::fact(ann, home).with(1)])[0];
+    let answer = w.answer(&[claim]);
+    assert_eq!(w.why(answer), Cause::CannotTell(Why::NotCounted), "R816");
+    w.erase(claim);
+    assert_eq!(w.why(answer), Cause::Erased, "R803, R816: something makes it stale");
+}
+
+#[test]
 fn who_ann_is_at_chapter_ten_stands_when_chapter_twelve_is_written() {
     let mut w = World::new();
     let (story, line) = (w.named("the long road"), w.named("chapters"));

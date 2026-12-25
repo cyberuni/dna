@@ -598,6 +598,12 @@ Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Programs, also 
 
 Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
 
+Updated through the command: text; added sdd.decided-by decisions#D141.
+
+Updated through the command: text.
+
+Updated through the command: text.
+
 ## R574
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Nothing is released, so no old name is kept.

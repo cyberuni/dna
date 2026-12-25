@@ -383,7 +383,7 @@ enum ChangeDo {
         /// A point from an earlier answer, `beginning`, or `now`
         #[arg(long, default_value = "beginning")]
         after: String,
-        /// Keep going, one change for each line
+        /// Keep going, one change for each line. After `now`, the first line holds only the point
         #[arg(long)]
         follow: bool,
         /// At most this many

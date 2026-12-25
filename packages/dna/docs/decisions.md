@@ -644,6 +644,10 @@ now. Other facts with the same total still change nothing. A fact of the total t
 Alternatives: only the two totals, after which a reader has to search for the fact that made the difference; or to name every fact of a total whenever it is asked for, which a sum of thousands of facts makes long.
 What would change it: a sum so large that the facts that differ are too many to name.
 
+**D141. Following from now first gives a line with only the point.** Agent, on 2026-12-24, on [dna#81](https://github.com/cyberuni/dna/issues/81). The owner said: "actually fix any actual bugs first".
+follow#R303 promised a point at once, and the command line kept it to itself. Each change has a `point` too, so a program that keeps the point of the last line it read needs no special case.
+Alternatives: to print it on standard error, where a program does not look; or a line with a `kind` of its own, which looks like a change and is none. What would change it: another line that is no change.
+
 **D137. A pull request does not wait for a Mac.** Owner, on 2026-12-24, later than D135: "The mac runner is still not available most of the time. maybe we have to disable is for now and only do is during release?"
 The agent proposed to keep the nightly run beside the release, and the owner said: "yes, build it and merge once linux passes".
 Of the last 16 tries that had ended by then, 10 never got a machine, and one finished pull request was tried seven times in a row without one. The night holds up nothing, and warns before a release does.

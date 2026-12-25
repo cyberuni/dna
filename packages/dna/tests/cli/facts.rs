@@ -31,7 +31,7 @@ fn a_fact_is_added_and_makes_its_field() {
         "add",
         "who/ann",
         "age=30",
-        "--starts",
+        "--since",
         "2025-03-01",
         "--because",
         &why,
@@ -76,7 +76,7 @@ fn a_fact_is_added_and_makes_its_field() {
     assert_eq!(held(&ada, &ann, "age"), [json!(30), json!(31), json!(31)], "R889");
 
     ada.refused(&["fact", "add", &ann, "nothing/999=1"], "another-store");
-    ada.refused(&["fact", "add", &ann, "since=1", "--starts", "soon"], "not-an-identity");
+    ada.refused(&["fact", "add", &ann, "since=1", "--since", "soon"], "not-an-identity");
     ada.refused(&["datum", "get", "field:since"], "not-named");
     let told = ada.place.run(&["fact", "add", &ann, "age=1", "--by", &ada.me]);
     assert!(
@@ -203,7 +203,7 @@ fn a_fact_is_changed_by_thing_and_field_or_by_itself() {
     let cat = ada.add(&["--name", "Cat"]);
     ada.done(&["fact", "add", &cat, "job=nurse"]);
     ada.done(&["fact", "correct", &cat, "job=doctor"]);
-    ada.done(&["fact", "change", &cat, "job=surgeon", "--starts", "2026-01-01"]);
+    ada.done(&["fact", "change", &cat, "job=surgeon", "--since", "2026-01-01"]);
     assert_eq!(held(&ada, &cat, "job"), [json!("surgeon")], "R890");
     ada.done(&["fact", "add", &cat, "age=-3"]);
     ada.done(&["fact", "correct", &cat, "age=-4"]);
@@ -271,7 +271,7 @@ fn the_history_of_a_field_is_listed_newest_first() {
     // A plain fact, as a program captures it, so that a later one of its author ends it.
     plain(&ada, &ann, "job", "nurse", None);
     ada.done(&["fact", "correct", &ann, "job=doctor"]);
-    ada.done(&["fact", "change", &ann, "job=surgeon", "--starts", "2026-01-01"]);
+    ada.done(&["fact", "change", &ann, "job=surgeon", "--since", "2026-01-01"]);
     assert_eq!(
         history(&ada, &ann, "job"),
         [
@@ -724,4 +724,49 @@ fn a_command_of_an_older_dna_tells_the_command_of_today() {
     assert!(help[0].contains(&format!("fact change {fact} vet")), "R1015: {help:?}");
     let help = offered(&ada, &["fact", "remove", "--fact", &fact]);
     assert!(help[0].contains(&format!("fact remove {fact}")), "R1015: {help:?}");
+}
+
+#[test]
+fn the_start_of_a_fact_is_told_with_since() {
+    let ada = Ada::new();
+    let ann = ada.add(&["--name", "Ann"]);
+    // The old name is refused, records nothing, and tells the command of today, which is done.
+    for (typed, new) in [
+        (&["add", &ann, "job=nurse"][..], "job=nurse --since 2020-01-01"),
+        (&["change", &ann, "job=vet"], "job=vet --since 2020-01-01"),
+        (&["correct", &ann, "job=judge"], "job=judge --since 2020-01-01"),
+    ] {
+        let mut old = vec!["fact"];
+        old.extend(typed);
+        old.extend(["--starts", "2020-01-01"]);
+        let told = ada.run(&old);
+        assert_eq!(told.status, 2, "R1015: {}", told.out);
+        assert!(told.out.contains("`--starts` is now `--since`"), "R1015: {}", told.out);
+        assert!(told.out.contains(new), "R1015: {}", told.out);
+        ada.follow_all(&told);
+        let said = typed[2].split_once('=').unwrap().1;
+        let facts = ada.json(&["fact", "show", &ann, "job"])["facts"].clone();
+        assert_eq!(facts[0]["value"], said, "R1015: {facts}");
+        assert_eq!(facts[0]["since"], "2020-01-01", "R1015: {facts}");
+    }
+    let old = [
+        "fact",
+        "edit",
+        &ann,
+        "job",
+        "cook",
+        "--meaning",
+        "happened",
+        "--starts",
+        "2021-01-01",
+    ];
+    let told = ada.run(&old).out;
+    assert!(told.contains("job=cook --since 2021-01-01"), "R1015: {told}");
+    for verb in ["add", "change", "correct"] {
+        let help = ada.done(&["fact", verb, "--help"]);
+        assert!(
+            help.contains("--since <DATE>") && !help.contains("--starts"),
+            "R1015: {help}"
+        );
+    }
 }

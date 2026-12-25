@@ -742,6 +742,8 @@ An offered command dropped `--starts` and `--because`, found by a review, 2026-1
 
 A second independent review found that an offered command dropped `--scope`, `--only`, and `--include-all`, 2026-12-25 (decisions#D147). Updated: text.
 
+The option `--starts` is now `--since`, 2026-12-25 (decisions#D147). Updated: text.
+
 ## R584
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -894,6 +896,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). Several `field=value` in one command. Updated: text.
 
+The owner approved that `--starts` becomes `--since`, the word that the history uses, 2026-12-25 (decisions#D147). Updated: text.
+
 ## R888
 
 Agent's choice, 2026-12-24 (decisions#D123). A person names a field by a word and does not set it up first.
@@ -929,6 +933,8 @@ Agent's choice, 2026-12-24 (decisions#D123). An edit needed the identity of the 
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). `edit` became `change` and `correct`. Updated: text.
+
+The owner approved that `--starts` becomes `--since`, 2026-12-25 (decisions#D147). Updated: text.
 
 ## R891
 
@@ -1321,6 +1327,8 @@ The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Updated: text.
 
 The owner approved that `drop-replaced` leaves the command line, 2026-12-25 (decisions#D147). Updated: text.
+
+The owner approved that `--starts` becomes `--since`, 2026-12-25 (decisions#D147). Updated: text.
 
 ## R1016
 

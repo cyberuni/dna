@@ -93,7 +93,7 @@ fn a_value_that_is_added_beside_plain_facts_holds() {
     // A plain fact with a start that everything else is said after.
     plain(&ada, &ann, "city", "Rome", Some("2026-01-01"));
     ada.done(&["fact", "add", &ann, "city=Oslo"]);
-    ada.done(&["fact", "add", &ann, "city=Kyiv", "--starts", "2020-01-01"]);
+    ada.done(&["fact", "add", &ann, "city=Kyiv", "--since", "2020-01-01"]);
     assert_eq!(holds(&ada, &ann, "city"), ["Kyiv", "Oslo", "Rome"], "R1019");
 }
 
@@ -267,7 +267,7 @@ fn a_plan_ends_what_was_said_before_it_starts() {
     let ada = Ada::new();
     let ann = ada.add(&["--name", "Ann"]);
     ada.done(&["fact", "add", &ann, "job=nurse"]);
-    ada.done(&["fact", "change", &ann, "job=doctor", "--starts", "2999-01-01"]);
+    ada.done(&["fact", "change", &ann, "job=doctor", "--since", "2999-01-01"]);
     ada.done(&["fact", "change", &ann, "job=vet"]);
     ada.done(&["fact", "change", &ann, "job=surgeon"]);
     assert_eq!(holds(&ada, &ann, "job"), ["surgeon"], "R1019");
@@ -290,7 +290,7 @@ fn a_plan_is_shown_and_can_be_cancelled() {
     let ada = Ada::new();
     let ann = ada.add(&["--name", "Ann"]);
     ada.done(&["fact", "add", &ann, "job=nurse"]);
-    ada.done(&["fact", "change", &ann, "job=doctor", "--starts", "2999-01-01"]);
+    ada.done(&["fact", "change", &ann, "job=doctor", "--since", "2999-01-01"]);
     for typed in [
         &["fact", "show", &ann, "job"][..],
         &["fact", "show", &ann, "job", "--history"],
@@ -329,7 +329,7 @@ fn a_plan_is_shown_and_can_be_cancelled() {
     ada.refused(&["fact", "remove", &doctor], "not-holding");
     ada.refused(&["fact", "change", &doctor, "vet"], "not-holding");
     // One that stands alone and was only planned.
-    ada.done(&["fact", "add", &ann, "hat=red", "--starts", "2999-01-01"]);
+    ada.done(&["fact", "add", &ann, "hat=red", "--since", "2999-01-01"]);
     let told = ada.run(&["fact", "show", &ann, "hat"]);
     assert!(told.out.contains("holding: \"0 facts hold in"), "R1025: {}", told.out);
 }
@@ -339,12 +339,12 @@ fn a_change_from_an_earlier_time_holds() {
     let ada = Ada::new();
     let ann = ada.add(&["--name", "Ann"]);
     // Beside others, plain with a start, and plain and planned.
-    ada.done(&["fact", "add", &ann, "a=old", "--starts", "2020-01-01"]);
-    ada.done(&["fact", "change", &ann, "a=new", "--starts", "2019-01-01"]);
-    ada.done(&["fact", "change", &ann, "a=newer", "--starts", "2018-01-01"]);
+    ada.done(&["fact", "add", &ann, "a=old", "--since", "2020-01-01"]);
+    ada.done(&["fact", "change", &ann, "a=new", "--since", "2019-01-01"]);
+    ada.done(&["fact", "change", &ann, "a=newer", "--since", "2018-01-01"]);
     assert_eq!(holds(&ada, &ann, "a"), ["newer"], "R1019");
     plain(&ada, &ann, "b", "old", Some("2020-01-01"));
-    ada.done(&["fact", "change", &ann, "b=new", "--starts", "2019-01-01"]);
+    ada.done(&["fact", "change", &ann, "b=new", "--since", "2019-01-01"]);
     assert_eq!(holds(&ada, &ann, "b"), ["new"], "R1021");
     let plan = plain(&ada, &ann, "c", "old", Some("2999-01-01"));
     ada.done(&["fact", "change", &plan, "new"]);
@@ -362,7 +362,7 @@ fn a_change_of_one_plain_fact_leaves_the_others_of_its_capture() {
     ]);
     let made = ask(&ada, &json!({ "do": "capture", "by": ada.me, "datums": datums }));
     let cat = made["keys"]["cat"].as_str().unwrap();
-    ada.done(&["fact", "change", cat, "fox", "--starts", "2999-01-01"]);
+    ada.done(&["fact", "change", cat, "fox", "--since", "2999-01-01"]);
     let fox = ada.json(&["fact", "change", cat, "eel"]);
     assert_eq!(holds(&ada, &ann, "pet"), ["dog", "eel"], "R1021");
     ada.done(&["fact", "change", fox["fact"].as_str().unwrap(), "hen"]);
@@ -462,7 +462,7 @@ fn of_two_changes_at_once_the_later_one_holds() {
 fn a_change_from_before_an_earlier_value_is_what_holds() {
     let ada = Ada::new();
     let ann = ada.add(&["--name", "Ann"]);
-    ada.done(&["fact", "add", &ann, "job=nurse", "--starts", "2020-01-01"]);
+    ada.done(&["fact", "add", &ann, "job=nurse", "--since", "2020-01-01"]);
     plain(&ada, &ann, "role", "nurse", Some("2020-01-01"));
     for field in ["job", "role"] {
         ada.done(&["fact", "change", &ann, &format!("{field}=boss")]);
@@ -471,7 +471,7 @@ fn a_change_from_before_an_earlier_value_is_what_holds() {
             "change",
             &ann,
             &format!("{field}=cook"),
-            "--starts",
+            "--since",
             "2018-01-01",
         ]);
         for more in [&[][..], &["--at", "2021-01-01"]] {
@@ -522,7 +522,7 @@ fn a_removal_tells_what_is_planned() {
     let ada = Ada::new();
     let ann = ada.add(&["--name", "Ann"]);
     ada.done(&["fact", "add", &ann, "job=nurse"]);
-    ada.done(&["fact", "change", &ann, "job=doctor", "--starts", "2999-01-01"]);
+    ada.done(&["fact", "change", &ann, "job=doctor", "--since", "2999-01-01"]);
     let doctor = ada.json(&["fact", "show", &ann, "job"])["facts"][1]["fact"].clone();
     let typed = ["fact", "remove", &ann, "job"];
     let told = ada.run(&typed);
@@ -539,7 +539,7 @@ fn a_removal_tells_what_is_planned() {
         "R1016"
     );
     ada.done(&["fact", "add", &ann, "job=vet"]);
-    ada.done(&["fact", "change", &ann, "job=judge", "--starts", "2999-01-01"]);
+    ada.done(&["fact", "change", &ann, "job=judge", "--since", "2999-01-01"]);
     let judge = ada.json(&["fact", "show", &ann, "job"])["facts"][1]["fact"].clone();
     let answer = ada.json(&typed);
     let plan = json!([{ "fact": judge, "value": "judge", "since": "2999-01-01", "by": ada.me }]);
@@ -608,7 +608,7 @@ fn a_removal_cuts_a_long_list_of_what_is_planned() {
     let plans: Vec<String> = (0..31).map(|at| format!("job=plan{at}")).collect();
     let mut typed = vec!["fact", "add", &ann];
     typed.extend(plans.iter().map(String::as_str));
-    typed.extend(["--starts", "2999-01-01"]);
+    typed.extend(["--since", "2999-01-01"]);
     ada.done(&typed);
     let told = ada.run(&["fact", "remove", &ann, "job"]).done();
     assert!(told.contains("planned_count: 31"), "R1016: {told}");

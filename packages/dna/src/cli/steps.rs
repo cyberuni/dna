@@ -69,7 +69,7 @@ const VALUED: [&str; 24] = [
     "--recorded-by",
     "--replaces",
     "--scope",
-    "--starts",
+    "--since",
     "--view",
 ];
 

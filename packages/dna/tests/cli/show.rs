@@ -152,8 +152,8 @@ fn a_history_reads_truthfully() {
     let ada = Ada::new();
     let thing = ada.add(&["x"]);
     // What a change from an earlier time overtakes never held.
-    ada.done(&["fact", "add", &thing, "old=a", "--starts", "2020-01-01"]);
-    ada.done(&["fact", "change", &thing, "old=b", "--starts", "2019-01-01"]);
+    ada.done(&["fact", "add", &thing, "old=a", "--since", "2020-01-01"]);
+    ada.done(&["fact", "change", &thing, "old=b", "--since", "2019-01-01"]);
     let old = ada.json(&["fact", "show", &thing, "old", "--history"]);
     assert_eq!(rows(&old), [row("b", "holds"), row("a", "never-held")], "R1026: {old}");
 
@@ -178,7 +178,7 @@ fn a_history_reads_truthfully() {
     assert!(out.contains("null,holds,") && out.contains("erased"), "R1026: {out}");
 
     // One that starts later is a plan, with its start.
-    ada.done(&["fact", "add", &thing, "hat=red", "--starts", "2999-01-01"]);
+    ada.done(&["fact", "add", &thing, "hat=red", "--since", "2999-01-01"]);
     for typed in [
         &["fact", "show", &thing, "hat"][..],
         &["fact", "show", &thing, "hat", "--history"],
@@ -243,7 +243,7 @@ fn the_old_ways_to_ask_lead_to_fact_show() {
 fn a_fact_that_was_said_anew_before_it_started_holds_no_longer() {
     let ada = Ada::new();
     let thing = ada.add(&["x"]);
-    let added = ada.json(&["fact", "add", &thing, "hat=red", "--starts", "2999-01-01"]);
+    let added = ada.json(&["fact", "add", &thing, "hat=red", "--since", "2999-01-01"]);
     let red = added["keys"]["fact"].as_str().unwrap().to_owned();
     ada.done(&["fact", "correct", &red, "blue"]);
     for typed in [
@@ -290,7 +290,7 @@ fn an_offered_command_keeps_what_was_typed() {
         "add",
         "job=nurse",
         "city=Rome",
-        "--starts",
+        "--since",
         "2030-01-01",
         "--because",
         &why,
@@ -298,16 +298,16 @@ fn an_offered_command_keeps_what_was_typed() {
     let told = ada.run(&typed);
     for offered in told.help() {
         assert!(
-            offered.contains("--starts 2030-01-01") && offered.contains("--because"),
+            offered.contains("--since 2030-01-01") && offered.contains("--because"),
             "R583: {offered}"
         );
     }
     ada.follow_all(&told);
     let typed = ["fact", "add", "job=nurse", "city=Rome", "--because", &why];
     ada.follow_all(&ada.run(&typed));
-    let told = ada.run(&["fact", "change", "a/x", "a", "b", "--starts", "2030-01-01"]);
+    let told = ada.run(&["fact", "change", "a/x", "a", "b", "--since", "2030-01-01"]);
     assert!(
-        told.err.contains("--starts 2030-01-01") || told.out.contains("--starts 2030-01-01"),
+        told.err.contains("--since 2030-01-01") || told.out.contains("--since 2030-01-01"),
         "R583: {}",
         told.out
     );

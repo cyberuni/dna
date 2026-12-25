@@ -64,7 +64,9 @@ pub struct Add {
     #[arg(value_name = "FIELD=VALUE", allow_negative_numbers = true)]
     pairs: Vec<String>,
     /// Since when: a date, or a point on a timeline
-    #[arg(long)]
+    #[arg(long, value_name = "DATE")]
+    since: Option<String>,
+    #[arg(long, hide = true, conflicts_with = "since")]
     starts: Option<String>,
     /// A datum that is why
     #[arg(long, value_name = "DATUM")]
@@ -86,7 +88,9 @@ pub struct Change {
     #[arg(value_name = "WORD", allow_negative_numbers = true)]
     words: Vec<String>,
     /// When it happened, or since when the right value holds: a date, or a point on a timeline
-    #[arg(long)]
+    #[arg(long, value_name = "DATE")]
+    since: Option<String>,
+    #[arg(long, hide = true, conflicts_with = "since")]
     starts: Option<String>,
     /// Who says it
     #[arg(long, env = "DNA_BY")]
@@ -124,7 +128,7 @@ pub struct Old {
     fact: Option<String>,
     #[arg(long)]
     meaning: Option<String>,
-    #[arg(long)]
+    #[arg(long, alias = "since")]
     starts: Option<String>,
     #[arg(long, env = "DNA_BY")]
     by: Option<String>,
@@ -289,12 +293,20 @@ fn one_field(names: &Names<'_>, word: &str) -> Result<(), Stop> {
     Ok(())
 }
 
+/// `--starts` was the name of `--since` in 0.1.0.
+const NOW_SINCE: &str = "`--starts` is now `--since`";
+
 impl Add {
+    /// The start that was typed, under either name.
+    fn since(&self) -> Option<&str> {
+        self.since.as_deref().or(self.starts.as_deref())
+    }
+
     fn typed(&self, thing: &str, pairs: Vec<Word>) -> Vec<Word> {
         let mut words = command(&["fact", "add", thing]);
         words.extend(pairs);
-        if let Some(starts) = &self.starts {
-            words.extend(command(&["--starts", starts]));
+        if let Some(since) = self.since() {
+            words.extend(command(&["--since", since]));
         }
         for because in &self.because {
             words.extend(command(&["--because", because]));
@@ -305,9 +317,9 @@ impl Add {
     /// Refuses a command that names nothing for the facts to be about.
     fn about_nothing(&self, is_there: bool) -> Stop {
         let thing = self.thing.as_str();
-        // `datum add` takes what is why as a connection, and has no `--starts`: with one, it would keep something else.
+        // `datum add` takes what is why as a connection, and has no `--since`: with one, it would keep something else.
         let mut offered = vec![];
-        if self.starts.is_none() {
+        if self.since().is_none() {
             let mut alone = command(&["datum", "add", thing]);
             for because in &self.because {
                 alone.extend(command(&["--connect", &format!("because={because}")]));
@@ -372,8 +384,14 @@ impl Add {
             let pairs = command(&meant.iter().map(String::as_str).collect::<Vec<_>>());
             return Err(spaced(self.typed(&self.thing, pairs), &view));
         }
+        if self.starts.is_some() {
+            let refused = json!({ "cause": "not-understood", "message": NOW_SINCE });
+            let pairs = command(&self.pairs.iter().map(String::as_str).collect::<Vec<_>>());
+            let offered = self.typed(&self.thing, pairs);
+            return Err(Stop::misread(refused, Told::Commands(vec![offered], Some(view))));
+        }
         let because = names.datums(&self.because)?;
-        let since = self.starts.as_deref().map(|starts| start(&names, starts)).transpose()?;
+        let since = self.since().map(|since| start(&names, since)).transpose()?;
         for word in &self.pairs {
             one_field(&names, word)?;
         }
@@ -704,7 +722,7 @@ fn renamed(old: &str, verbs: &[&str], typed: &Typed<'_>) -> Stop {
         }
         // Only `change` and `correct` take a start.
         if let Some(starts) = typed.starts.filter(|_| pairs) {
-            words.extend(command(&["--starts", starts]));
+            words.extend(command(&["--since", starts]));
         }
         // What only asks says nothing as anybody. What records needs somebody, also when none was typed.
         match typed.by {
@@ -774,6 +792,11 @@ impl Old {
 }
 
 impl Change {
+    /// The start that was typed, under either name.
+    fn since(&self) -> Option<&str> {
+        self.since.as_deref().or(self.starts.as_deref())
+    }
+
     fn understood(&self, verb: &str) -> Result<(), Stop> {
         // `--fact` and `--meaning` are of 0.1.0.
         if let Some(meaning) = &self.meaning {
@@ -818,8 +841,8 @@ impl Change {
     fn typed(&self, verb: &str, words: &[&str]) -> Vec<Word> {
         let mut all = command(&["fact", verb]);
         all.extend(command(words));
-        if let Some(starts) = &self.starts {
-            all.extend(command(&["--starts", starts]));
+        if let Some(since) = self.since() {
+            all.extend(command(&["--since", since]));
         }
         with_by(all, &self.by)
     }
@@ -828,6 +851,10 @@ impl Change {
         let names = cli.names(self.view.as_deref());
         let by = names.person(&self.by)?;
         let (target, rest) = (self.words[0].as_str(), &self.words[1..]);
+        // Words that cannot be read are told first, with the option of today.
+        if self.starts.is_some() && (rest.len() == 1 || rest.iter().all(|word| pair(word).is_some())) {
+            return Err(self.anew(verb, NOW_SINCE.into()));
+        }
         match rest {
             [value] if !value.contains('=') || value.starts_with('=') => {
                 let value = value.strip_prefix('=').unwrap_or(value);
@@ -841,8 +868,8 @@ impl Change {
                     None => {
                         let mut offered = command(&["fact", verb, target]);
                         offered.extend(meant(all));
-                        if let Some(starts) = &self.starts {
-                            offered.extend(command(&["--starts", starts]));
+                        if let Some(since) = self.since() {
+                            offered.extend(command(&["--since", since]));
                         }
                         with_by(offered, &self.by)
                     }
@@ -943,8 +970,8 @@ impl Change {
             let message = format!("no fact holds now in {text:?} for {target:?}");
             let mut offered = command(&["fact", "add", target]);
             offered.extend(missing.iter().map(|(word, _)| (*word).clone().into()));
-            if let Some(starts) = &self.starts {
-                offered.extend(command(&["--starts", starts]));
+            if let Some(since) = self.since() {
+                offered.extend(command(&["--since", since]));
             }
             let offered = with_by(offered, &self.by);
             let refused = json!({ "cause": "no-fact", "message": message });
@@ -995,7 +1022,7 @@ impl Change {
         };
         let mut request = json!({
             "do": "edit", "fact": edits[0].0, "content": content(&edits[0].1), "by": by,
-            "meaning": meaning, "starts": self.starts, "view": view,
+            "meaning": meaning, "starts": self.since(), "view": view,
         });
         if edits.len() > 1 {
             let also = edits[1..]

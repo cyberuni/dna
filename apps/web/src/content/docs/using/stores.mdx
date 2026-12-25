@@ -1,0 +1,58 @@
+---
+title: How many stores
+description: Keep one DNA store for each person on each computer, and know the few reasons to make another.
+---
+
+Keep one store for each person, on each computer that person uses. That is what DNA does when you name no store: yours is in your home folder, and every app and agent you run shares it.
+
+Any datum can be attached to any other in the same store, and a question is answered from one store. A second store gives that up. So make one only when what it holds must be kept apart.
+
+## When to make another
+
+| Reason | Why another store |
+| --- | --- |
+| Somebody else runs it | The person who runs a store may erase anything in it |
+| Some of your programs must not read it | Whoever can reach a store can read all of it. A [view](/dna/concepts/views/) and a scope choose what counts in an answer, and hide nothing |
+| It is for practice, a test or a demo | You can delete the file when you are done |
+| You want to try something risky on what you have | Make a [copy](/dna/using/copies/). It is a store of its own |
+| It is handed over, archived or deleted as a whole | It is one file |
+
+To use another store, name its file with `--store` or `DNA_STORE`:
+
+```sh
+dna --store ~/practice.dna view new practice --by Ada
+```
+
+A separate file does not stop a program that runs as you from opening it. To keep a program out, run it under another account of the computer.
+
+## When not to
+
+| You have | Use |
+| --- | --- |
+| A new app, or a new way of using DNA | A [view](/dna/concepts/views/) in the same store |
+| A new project or topic | A [set](/dna/concepts/sets-and-scope/) |
+| A story with facts that are true only in it | A [scope](/dna/concepts/sets-and-scope/) |
+| People or agents who disagree | The same store. Each question says [who counts](/dna/concepts/asking/#who-counts) |
+| Very many datums | The same store. See [Speed and limits](/dna/using/speed/) |
+
+If you are not sure, begin with one. DNA does not bring two stores together later.
+
+## Several people on one computer
+
+Each has a store of their own, under their own account. DNA keeps the other accounts out.
+
+## Several computers
+
+Each computer has its own store, and DNA does not keep them the same. Sharing a store between machines is planned, and needs a design first.
+
+Until then, choose one computer for what you want to keep, and work there, for example over SSH.
+
+- **Do not put a store on a network drive.** DNA refuses it, and also refuses a Windows drive from WSL.
+- **Do not put a store in a folder that a program such as Dropbox syncs.** DNA cannot tell that it is one. The store can be damaged when its files are synced while it is in use.
+- **Do not use copies to keep two computers the same.** A copy goes its own way from the moment it is made.
+
+## A server
+
+A store on a server belongs to the account that runs the app, and only programs of that account reach it. Give each app its own account and store, unless the apps are meant to read each other's datums.
+
+DNA does not know the people who use the app. The app decides what each of them may see.

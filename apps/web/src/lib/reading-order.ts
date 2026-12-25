@@ -35,6 +35,7 @@ export const readingOrder: (Entry | Group)[] = [
 			{ label: 'Dashboard', link: '/using/dashboard/' },
 			{ label: 'Agents', link: '/using/agents/' },
 			{ label: 'Programs', link: '/using/programs/' },
+			{ label: 'How many stores', link: '/using/stores/' },
 			{ label: 'Copies', link: '/using/copies/' },
 			{ label: 'Speed and limits', link: '/using/speed/' },
 		],

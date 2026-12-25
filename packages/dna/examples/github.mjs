@@ -8,14 +8,14 @@ const [store, action, about, ...words] = process.argv.slice(2)
 const { ask } = dna({ store })
 const asked = { view: 'work' }
 
-/** The datum with a handle, or a new one for the capture that is being made. */
-async function find(handle) {
-	return (await ask({ do: 'handle', handle, asked })).datums[0]
+/** The datum with an alias, or a new one for the capture that is being made. */
+async function find(alias) {
+	return (await ask({ do: 'alias', alias, asked })).datums[0]
 }
-const make = (key, handle, ...about) => [
+const make = (key, alias, ...about) => [
 	{ key },
-	{ key: `${key}-handle`, content: handle },
-	{ connects: { alias: `#${key}-handle`, of: `#${key}` } },
+	{ key: `${key}-alias`, content: alias },
+	{ connects: { alias: `#${key}-alias`, of: `#${key}` } },
 	...about,
 ]
 
@@ -103,22 +103,22 @@ async function read(repository) {
 	console.log(`${found.length} issues read, ${changed} of them new or changed.`)
 }
 
-async function wanted(handle) {
-	const thing = await find(handle)
-	if (!thing) throw new Error(`DNA knows nothing with the handle ${handle}. Read its repository first.`)
+async function wanted(alias) {
+	const thing = await find(alias)
+	if (!thing) throw new Error(`DNA knows nothing with the alias ${alias}. Read its repository first.`)
 	return thing
 }
 
-async function show(handle) {
-	const { facts, names } = await stateOf(await wanted(handle))
+async function show(alias) {
+	const { facts, names } = await stateOf(await wanted(alias))
 	for (const [field, all] of facts) {
 		for (const fact of all) console.log(`${names[field] ?? field}: ${fact.content ?? names[fact.connects.value[0]]}`)
 	}
 }
 
 /** A note rests on what GitHub said of the issue at that moment. */
-async function note(handle) {
-	const subject = await wanted(handle)
+async function note(alias) {
+	const subject = await wanted(alias)
 	const { facts } = await stateOf(subject)
 	const rests = [fields.name, fields.state].flatMap((field) => (facts.get(field) ?? []).map((fact) => fact.id))
 	await ask({

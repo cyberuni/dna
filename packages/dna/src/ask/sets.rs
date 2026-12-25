@@ -1,4 +1,4 @@
-//! The members of a set by list, and the datums a handle leads to.
+//! The members of a set by list, and the datums an alias leads to.
 
 use super::{Condition, Network, Only, Place, Reader, Refusal, Toward};
 use crate::datum::{vocabulary as v, Id};
@@ -263,11 +263,11 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(members)
     }
 
-    /// Every datum that a handle, such as `cyberuni/dna#12`, leads to.
-    pub fn by_handle(&self, handle: &str) -> Result<Vec<Id>, Refusal> {
+    /// Every datum that an alias, such as `cyberuni/dna#12`, leads to.
+    pub fn by_alias(&self, alias: &str) -> Result<Vec<Id>, Refusal> {
         let mut found = vec![];
-        for handle in self.network.handles(handle)? {
-            for alias in self.attached(handle, v::ALIAS)? {
+        for alias in self.network.aliases(alias)? {
+            for alias in self.attached(alias, v::ALIAS)? {
                 if self.stands(alias)? && self.holds_in_time(alias, None)? {
                     found.extend(self.held(alias)?.all(v::OF));
                 }

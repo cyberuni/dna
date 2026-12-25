@@ -183,11 +183,11 @@ impl Add {
             let mut unless = vec![];
             match &field {
                 None => {
-                    let handle = format!("field:{}", self.field);
+                    let alias = format!("field:{}", self.field);
                     datums.push(json!({ "key": "field", "content": self.field }));
-                    datums.push(json!({ "key": "handle", "content": handle }));
-                    datums.push(json!({ "connects": { "alias": "#handle", "of": "#field" } }));
-                    unless.push(json!({ "do": "handle", "handle": handle, "asked": names.now()? }));
+                    datums.push(json!({ "key": "alias", "content": alias }));
+                    datums.push(json!({ "connects": { "alias": "#alias", "of": "#field" } }));
+                    unless.push(json!({ "do": "alias", "alias": alias, "asked": names.now()? }));
                 }
                 Some(field) if rule(&names, field)? == "current" => {
                     unless.push(json!({ "do": "state", "thing": thing, "field": field, "asked": names.now()? }));
@@ -262,7 +262,7 @@ fn start(names: &Names<'_>, starts: &str) -> Result<(Option<String>, String), St
     // DNA knows what a date and a point are. It refuses the question when this is neither.
     let mut asked = names.now()?;
     asked["at"] = starts.into();
-    names.ask(&json!({ "do": "handle", "handle": "", "asked": asked }))?;
+    names.ask(&json!({ "do": "alias", "alias": "", "asked": asked }))?;
     Ok(match is_identity(starts) || names.word(starts)?.is_some() {
         true => (None, starts.into()),
         false => (Some(starts.into()), "#since".into()),
@@ -550,7 +550,7 @@ impl Gathered<'_, '_> {
         };
         // DNA refuses to say what was recorded by a time that has not come.
         let question =
-            json!({ "do": "handle", "handle": "", "asked": { "view": self.names.view()?, "recorded_by": date } });
+            json!({ "do": "alias", "alias": "", "asked": { "view": self.names.view()?, "recorded_by": date } });
         match self.names.ask(&question) {
             Ok(_) => Ok(true),
             Err(Stop::Refused(refused)) if refused["cause"] == "later-than-now" => Ok(false),

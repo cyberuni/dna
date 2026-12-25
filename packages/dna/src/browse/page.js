@@ -173,7 +173,7 @@ at('find').addEventListener('submit', async (event) => {
 		if (!view) return main.replaceChildren(...noView({ page: 'changes', views, given }))
 		const { recorded_by, only } = given
 		const asked = { view, recorded_by, only: only === 'every' ? only : only?.split(',') }
-		const answer = await ask({ do: 'handle', handle: wanted, asked })
+		const answer = await ask({ do: 'alias', alias: wanted, asked })
 		know(answer)
 		if (answer.datums.length === 1) return go(answer.datums[0])
 		if (answer.datums.length) {
@@ -193,7 +193,7 @@ at('find').addEventListener('submit', async (event) => {
 		)
 		if (!why) return go(wanted)
 		const other = why.cause === 'another-store' ? ' It looks like an identity from another store.' : ''
-		main.replaceChildren(el('h1', {}, 'Nothing found'), note('', `Nothing has the handle “${wanted}”.${other}`))
+		main.replaceChildren(el('h1', {}, 'Nothing found'), note('', `Nothing has the alias “${wanted}”.${other}`))
 		say('Nothing found')
 	} catch (error) {
 		failed(error)

@@ -17,6 +17,7 @@ pub fn called(view: &Value) -> Option<&str> {
 pub static YOU: &str = "<you>";
 pub static IDENTITY: &str = "<your-identity>";
 pub static DATUM: &str = "<datum>";
+pub static ALIAS: &str = "<alias>";
 pub static TEXT: &str = "<text>";
 pub static NAME: &str = "<name>";
 pub static TOPIC: &str = "<topic>";
@@ -25,7 +26,7 @@ pub static VALUE: &str = "<value>";
 pub static FILE: &str = "<file>";
 
 fn is_placeholder(word: &str) -> bool {
-    let all = [YOU, IDENTITY, DATUM, TEXT, NAME, TOPIC, WORDS, VALUE, FILE];
+    let all = [YOU, IDENTITY, DATUM, ALIAS, TEXT, NAME, TOPIC, WORDS, VALUE, FILE];
     all.iter()
         .any(|one| std::ptr::eq(one.as_ptr(), word.as_ptr()) && one.len() == word.len())
 }

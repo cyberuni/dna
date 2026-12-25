@@ -152,7 +152,7 @@ pub trait Network {
     /// The newest recording made at or before a time.
     fn last_until(&self, at: i64) -> Result<Option<Recording>, Refusal>;
     /// The datums with exactly this text that some datum connects as an alias.
-    fn handles(&self, text: &str) -> Result<Vec<Id>, Refusal>;
+    fn aliases(&self, text: &str) -> Result<Vec<Id>, Refusal>;
     /// Datums whose text may hold all the words, in recorded order in the direction of `way`, beginning after a datum.
     /// None that holds them is left out. Gives fewer than `most` only when there are no more. Recordings and the words
     /// of the vocabulary are never among them.

@@ -18,7 +18,7 @@ async function start() {
 	}
 	const [{ includes }] = (await ask({ do: 'views' })).views
 	const [you, planner, builder] = includes
-	const { datums } = await ask({ do: 'handle', handle: 'talk/launch', asked })
+	const { datums } = await ask({ do: 'alias', alias: 'talk/launch', asked })
 	if (datums.length) return { you, planner, builder, thread: datums[0] }
 	const { keys } = await ask({
 		do: 'capture',
@@ -26,8 +26,8 @@ async function start() {
 		datums: [
 			{ key: 'thread' },
 			{ content: 'Launch', connects: { subject: '#thread', field: 'name' } },
-			{ key: 'handle', content: 'talk/launch' },
-			{ connects: { alias: '#handle', of: '#thread' } },
+			{ key: 'alias', content: 'talk/launch' },
+			{ connects: { alias: '#alias', of: '#thread' } },
 		],
 	})
 	await ask({ do: 'post', thread: keys.thread, by: planner, text: 'We launch on Friday.' })

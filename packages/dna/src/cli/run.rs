@@ -4,7 +4,7 @@ use super::{
     answers, browser, encode, examples,
     names::Names,
     shown::{self, who, How, Shown},
-    steps::{self, called, Steps, FILE, IDENTITY, NAME, TEXT, VALUE, YOU},
+    steps::{self, called, Steps, ALIAS, FILE, IDENTITY, NAME, TEXT, VALUE, YOU},
     teach, ChangeDo, Control, DatumDo, Format, StoreDo, ThreadDo, Typed, ViewDo, What,
 };
 use crate::{
@@ -45,6 +45,8 @@ pub enum Stop {
 /// What may be typed after a refusal of a command that this command line composed.
 pub enum Told {
     Get(Vec<String>),
+    /// What a text leads to, the one of them to give an alias, and the view.
+    Several(Vec<String>, String, String),
     Recent,
     Views,
     /// The kept answers of the view.
@@ -322,7 +324,7 @@ fn reads_old_variable(command: &clap::Command, matches: &ArgMatches) -> bool {
         path.push(name);
         (command, matches) = (next, of_it);
     }
-    // A new view reads a handle in the view that is in use.
+    // A new view reads an alias in the view that is in use.
     (takes || path == ["view", "new"]) && !named
 }
 
@@ -368,6 +370,11 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
         Told::Get(found) => {
             let found: Vec<_> = found.iter().map(String::as_str).collect();
             steps.offer(&[&["datum", "get"][..], &found].concat(), None);
+        }
+        Told::Several(found, other, view) => {
+            let found: Vec<_> = found.iter().map(String::as_str).collect();
+            steps.offer(&[&["datum", "get"][..], &found].concat(), None);
+            steps.offer(&["datum", "alias", &other, ALIAS, "--by", IDENTITY], Some(&view));
         }
         Told::Recent => steps.offer(&["change", "recent"], None),
         Told::Views => steps.offer(&["view", "list"], None),
@@ -637,10 +644,15 @@ impl<'a> Cli<'a> {
         let included: Vec<Value> = names.included()?.into_iter().map(Value::from).collect();
         let mut shown = Shown::new(steps);
         for (name, value) in answer.as_object().into_iter().flatten() {
-            shown.put(name, value.clone());
+            if name != "new" {
+                shown.put(name, value.clone());
+            }
         }
         let includes = self.named(&names, &included)?;
         shown.put("includes", Value::Array(includes));
+        if let Some(made) = answer["new"].as_array() {
+            shown.put("new", Value::Array(self.named(&names, made)?));
+        }
         self.out.shown(shown);
         Ok(())
     }
@@ -781,6 +793,7 @@ fn datum_command(cli: &Cli<'_>, what: &DatumDo, input: Input) -> Result<(), Stop
             false,
         ),
         DatumDo::Add(add) => add.run(cli),
+        DatumDo::Alias(alias) => alias.run(cli),
         DatumDo::Get { ids, view } => {
             let names = cli.names(view.as_deref());
             let ids = names.datums(ids)?;
@@ -793,9 +806,9 @@ fn datum_command(cli: &Cli<'_>, what: &DatumDo, input: Input) -> Result<(), Stop
             let request = json!({ "do": "state", "thing": thing, "field": field, "asked": asked.resolved(&names)? });
             cli.answer(request, &names, false)
         }
-        DatumDo::Find { handle, asked } => {
+        DatumDo::Find { alias, asked } => {
             let names = cli.names(asked.view.as_deref());
-            let request = json!({ "do": "handle", "handle": handle, "asked": asked.resolved(&names)? });
+            let request = json!({ "do": "alias", "alias": alias, "asked": asked.resolved(&names)? });
             cli.answer(request, &names, false)
         }
         DatumDo::Search {

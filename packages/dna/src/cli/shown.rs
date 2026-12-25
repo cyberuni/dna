@@ -60,7 +60,7 @@ pub fn show(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) 
         "threads" => threads(answer, how, shown),
         "members" => members(answer, how, shown),
         "connecting" => connecting(answer, how, shown),
-        "handle" => handle(answer, how, shown),
+        "alias" => alias(answer, how, shown),
         "words" => words(answer, how, shown),
         "state" => state(answer, how, shown),
         "get" => get(answer, how, shown),
@@ -575,7 +575,7 @@ fn words(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     }
 }
 
-fn handle(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
+fn alias(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let items: Vec<Value> = each(answer, "datums")
         .map(|id| json!({ "id": id, "name": answer["names"][id.as_str().unwrap_or_default()] }))
         .collect();
@@ -584,13 +584,13 @@ fn handle(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
             .steps
             .offer(&["datum", "show", first], how.request["asked"]["view"].as_str());
     } else {
-        let text = text(&how.request["handle"]);
+        let text = text(&how.request["alias"]);
         match how.request["asked"]["view"].as_str() {
             Some(view) if has_word(&text) => shown.steps.search(&text, view),
             _ => shown.steps.offer(&["change", "recent"], None),
         }
     }
-    shown.list("datums", items, "0 datums have this handle");
+    shown.list("datums", items, "0 datums have this alias");
 }
 
 fn state(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {

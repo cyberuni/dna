@@ -78,15 +78,21 @@ From the decision graph: a path that does not reach the goal, which the sources 
 
 ## UC10
 
+The owner approved `alias` in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed, also in the decision graph. Updated: text.
+
 Induced from the specification, "Identity" and "Splitting and merging".
 
 ## UC10.1
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
 
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+
 ## UC10.2
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
 ## UC10.3
 
@@ -322,11 +328,15 @@ The specification: asked with both stories named, DNA gives both answers, each w
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. A question by handle has one answer. Updated: text.
 
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+
 ## R229
 
 The specification gives both defaults. That a scope with no timeline of its own, such as a project, uses the real one is the agent's reading.
 
 On 2026-12-22, after a judge: it names its exception. Updated through the command: text.
+
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
 ## R230
 
@@ -452,13 +462,19 @@ The specification, "Identity": the old handle stays as an alias.
 
 On 2026-12-22 it was made to say what world time and scope do to an alias, as the program has it.
 
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+
 ## R253
 
 See UC10.1.
 
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+
 ## R254
 
 Names are reused in the outside world. Choosing one would hide it.
+
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
 ## R255
 
@@ -644,9 +660,13 @@ On 2026-12-22, after a judge: it says what naming a scope does. Updated through 
 
 R236 holds for it as for any other question. Updated through the command: text.
 
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+
 ## UC10.4
 
 Added on 2026-12-22 with R281.
+
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
 ## R282
 
@@ -804,6 +824,8 @@ Agent's choice, 2026-12-24. Wording from the spec judge. Says who the author is.
 
 ## UC45
 
+The owner approved `alias` in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed, also in the decision graph. Updated: text.
+
 Agent's choice, 2026-12-24 (decisions#D127). The specification, "Asking", says that a question picks datums also by the words they say. From the study on dna#46.
 
 ## UC45.1
@@ -835,6 +857,8 @@ Agent's choice, 2026-12-24 (decisions#D127). No list of fields to search, which 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. Neither has the recording that a match is given with. Updated through the command: text.
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. Wording. Updated through the command: text.
+
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
 ## R936
 
@@ -883,3 +907,5 @@ Agent's choice, 2026-12-24, from the independent spec judge's findings. R211 and
 The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. R212 spoke of facts only, and a question by handle is asked in no scope (R281). It says what the program did already. Updated: text, sources.
 
 The independent spec judge, third round, 2026-12-24, accepted by the coordinating agent. The sentence on handles could be read two ways. It says what the program did already. Updated: text.
+
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.

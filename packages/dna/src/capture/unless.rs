@@ -11,8 +11,8 @@ const MOST_FOUND: usize = 100;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Question {
-    /// What a handle leads to.
-    Handle(String),
+    /// What an alias leads to.
+    Alias(String),
     /// What connects all of these, each in the role given or in any.
     Connecting(Vec<(Option<Id>, Id)>, Only),
     /// What holds for a thing, in one field or in all.
@@ -76,7 +76,7 @@ impl Question {
     fn ask<N: Network + ?Sized>(&self, reader: &Reader<'_, N>, settings: &Settings) -> Result<Found, CaptureRefusal> {
         let mut found = Found::default();
         match self {
-            Question::Handle(handle) => reader.by_handle(handle)?.into_iter().for_each(|id| found.add(id)),
+            Question::Alias(alias) => reader.by_alias(alias)?.into_iter().for_each(|id| found.add(id)),
             Question::Connecting(named, _) => {
                 reader.all_named(named)?;
                 for scope in &settings.scopes {

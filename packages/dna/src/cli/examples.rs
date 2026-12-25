@@ -23,12 +23,16 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
         "datum add",
         &[
             "dna datum add 'Buy milk' --by <you> --view <view>",
-            "dna datum add --name Groceries --handle list:groceries --by <you> --view <view>",
+            "dna datum add --name Groceries --alias list:groceries --by <you> --view <view>",
         ],
     ),
     (
         "datum capture",
         &[r#"dna datum capture '{"by":"<your-identity>","datums":[{"content":"Ann"}]}'"#],
+    ),
+    (
+        "datum alias",
+        &["dna datum alias <datum> ada-work --by <you> --view <view>"],
     ),
     ("datum get", &["dna datum get <datum> --view <view>"]),
     (

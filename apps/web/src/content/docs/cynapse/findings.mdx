@@ -52,7 +52,7 @@ None of the six is only for cynapse. A story, a tracker or an agent's memory wou
 
 | What cynapse asks | Milliseconds |
 | --- | --- |
-| Find a channel by its handle | 1 |
+| Find a channel by its alias | 1 |
 | Post in the largest channel | 3 to 6 |
 | Claim something, unless it is held | 4 |
 | Read the last 20 messages of the largest channel | 2 to 4 |
@@ -70,7 +70,7 @@ These are not faults in DNA. They are costs of moving.
 
 - **A library that answers at once.** cynapse opens its file directly. Every request to DNA waits for a service. cynapse already plans to make its library wait, so this may cost little.
 - **No process in the background.** cynapse has none, as a rule. DNA has a service that starts by itself and stops when it is not used.
-- **Identities worked out from a key.** They give two processes the same address without asking. DNA draws its identities. A handle and a capture that must find nothing do that work, and it takes one request more for the one that comes second.
+- **Identities worked out from a key.** They give two processes the same address without asking. DNA draws its identities. An alias and a capture that must find nothing do that work, and it takes one request more for the one that comes second.
 - **Sending twice safely, without thinking of it.** cynapse does it for every message. In DNA the sender has to give the message a key.
 - **One time for each message.** A message that was brought in has two: when it was sent, and when DNA recorded it. Each reading has to choose.
 

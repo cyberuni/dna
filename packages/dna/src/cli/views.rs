@@ -10,10 +10,10 @@ use serde_json::{json, Value};
 #[derive(Args)]
 pub struct New {
     pub name: String,
-    /// Who sets it up: an identity, a handle, or a name for a new person
+    /// Who sets it up: an identity, an alias, or a name for a new person
     #[arg(long, env = "DNA_BY")]
     by: String,
-    /// Include what this one recorded, not the datum itself: an identity, a handle, or a name for a new person. Without
+    /// Include what this one recorded, not the datum itself: an identity, an alias, or a name for a new person. Without
     /// it, the view includes what the one who sets it up recorded
     #[arg(long)]
     include: Vec<String>,
@@ -23,7 +23,7 @@ pub struct New {
 pub struct Change {
     /// The view to change, by name or identity. DNA_VIEW does not stand in for it
     view: String,
-    /// Include what this one recorded, not the datum itself: an identity, a handle, or a name for a new person. Give it
+    /// Include what this one recorded, not the datum itself: an identity, an alias, or a name for a new person. Give it
     /// again for each one. All are included, or none
     #[arg(long, required = true)]
     include: Vec<String>,
@@ -32,16 +32,22 @@ pub struct Change {
     by: String,
 }
 
-/// An identity or a handle stands for who it names. Any other text stays, and names a new person.
+/// An identity, an alias, or the name of one that the view in use includes stands for who it names. Any other text
+/// stays, and names a new person.
 fn held_or_new(names: &Names<'_>, text: &str) -> Result<String, Stop> {
     let reads = names.view_if_any().is_some() && !is_identity(text) && names.word(text)?.is_none();
     if reads && !text.trim().is_empty() {
-        let found = names.handle(text)?;
+        let found = names.alias(text)?;
         if found.len() > 1 {
             return names.person(text);
         }
         if let Some(found) = found.into_iter().next() {
             return Ok(found);
+        }
+        match names.included_named(text)?.as_slice() {
+            [] => {}
+            [one] => return Ok(one.clone()),
+            _ => return names.person(text),
         }
     }
     Ok(text.into())
@@ -49,7 +55,7 @@ fn held_or_new(names: &Names<'_>, text: &str) -> Result<String, Stop> {
 
 impl New {
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        // A handle is read in the view of the environment, when the store has it.
+        // An alias is read in the view of the environment, when the store has it.
         let looking = cli.names(None);
         let used = std::env::var("DNA_VIEW").ok();
         let used = used.filter(|used| {
@@ -77,8 +83,12 @@ impl New {
             }
         }
         let request = json!({ "do": "new-view", "name": self.name, "by": by, "include": include });
-        let answer = names.ask(&request)?;
-        name_the_new(cli, &answer, &new)?;
+        let mut answer = names.ask(&request)?;
+        let given: Vec<&String> = include.iter().chain([&by]).filter(|who| is_identity(who)).collect();
+        let made = name_the_new(cli, &answer, &new, &given)?;
+        if !made.is_empty() {
+            answer["new"] = made.into();
+        }
         let mut steps = cli.out.steps();
         steps.offer(&["thread", "list"], Some(&self.name));
         cli.new_view(&answer, steps)?;
@@ -87,10 +97,10 @@ impl New {
 }
 
 /// A new view makes a new person with the name as its content. A person is found by name by the field `name`, so each new
-/// one gets that fact too.
-fn name_the_new(cli: &Cli<'_>, answer: &Value, new: &[&String]) -> Result<(), Stop> {
+/// one gets that fact too. Gives the identities of the new ones. Those that were given by identity are not new.
+fn name_the_new(cli: &Cli<'_>, answer: &Value, new: &[&String], given: &[&String]) -> Result<Vec<Value>, Stop> {
     if new.is_empty() {
-        return Ok(());
+        return Ok(vec![]);
     }
     let view = answer["view"].as_str().unwrap_or_default();
     let names = cli.names(Some(view));
@@ -101,15 +111,19 @@ fn name_the_new(cli: &Cli<'_>, answer: &Value, new: &[&String]) -> Result<(), St
         people.push(by.clone());
     }
     let got = names.ask(&json!({ "do": "get", "ids": people }))?;
-    let facts: Vec<Value> = got["datums"]
+    let made: Vec<&Value> = got["datums"]
         .as_array()
         .into_iter()
         .flatten()
+        .filter(|one| !given.iter().any(|id| one["id"] == id.as_str()))
         .filter(|one| new.iter().any(|name| one["content"] == name.as_str()))
+        .collect();
+    let facts: Vec<Value> = made
+        .iter()
         .map(|one| json!({ "content": one["content"], "connects": { "subject": one["id"], "field": "name" } }))
         .collect();
     if facts.is_empty() {
-        return Ok(());
+        return Ok(vec![]);
     }
     // Said by one that the view includes, so that it counts in the view.
     let author = match included.contains(&by) {
@@ -117,7 +131,7 @@ fn name_the_new(cli: &Cli<'_>, answer: &Value, new: &[&String]) -> Result<(), St
         false => included.first().cloned().unwrap_or(by),
     };
     names.ask(&json!({ "do": "capture", "by": author, "datums": facts }))?;
-    Ok(())
+    Ok(made.iter().map(|one| one["id"].clone()).collect())
 }
 
 impl Change {
@@ -176,17 +190,23 @@ impl Change {
         for one in &ones {
             datums.push(json!({ "connects": { "view": view, "includes": one } }));
         }
-        let answer = names.ask(&json!({ "do": "capture", "by": by, "datums": datums }))?;
+        let mut answer = names.ask(&json!({ "do": "capture", "by": by, "datums": datums }))?;
         // A new one is told by the identity that the capture gave.
+        let mut made = vec![];
         for one in &mut ones {
             if let Some(key) = one.as_str().and_then(|one| one.strip_prefix('#')) {
                 *one = answer["keys"][key].clone();
+                made.push(one.clone());
             }
         }
         let mut steps = cli.out.steps();
         steps.offer(&["view", "list"], None);
-        let shown = cli.named(&names, &ones)?;
-        cli.captured(&answer, &[("included", shown.into())], steps);
+        let mut lead = vec![("included", Value::from(cli.named(&names, &ones)?))];
+        if !made.is_empty() {
+            lead.push(("new", cli.named(&names, &made)?.into()));
+            answer["new"] = made.into();
+        }
+        cli.captured(&answer, &lead, steps);
         Ok(())
     }
 }
@@ -201,7 +221,7 @@ fn to_include(names: &Names<'_>, included: &[String], text: &str) -> Result<Opti
     } else if text.trim().is_empty() {
         return Err(Stop::refused("not-a-name", "an empty text is no name"));
     } else {
-        let mut handled = names.handle(text)?;
+        let mut handled = names.alias(text)?;
         if handled.len() > 1 {
             names.person(text)?;
         }

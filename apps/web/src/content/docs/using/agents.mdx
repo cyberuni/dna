@@ -20,7 +20,7 @@ Most agents take a configuration like this one:
 }
 ```
 
-`--by` is who the agent is: the name of one that the view includes, a [handle](/dna/concepts/identity/), or an identity. `dna mcp` reads it once, when it starts, and does not start when it leads to nobody or to several. All it captures is recorded as said by this one, whatever the agent claims. Give each agent its own identity, and [include](/dna/concepts/asking/#who-counts) it in the view, or nobody will see what it says. The agent uses your own store. For another one, such as the store of the tutorial, add `"--store", "/tmp/practice.dna"` to `args`.
+`--by` is who the agent is: the name of one that the view includes, an [alias](/dna/concepts/identity/), or an identity. `dna mcp` reads it once, when it starts, and does not start when it leads to nobody or to several. All it captures is recorded as said by this one, whatever the agent claims. Give each agent its own identity, and [include](/dna/concepts/asking/#who-counts) it in the view, or nobody will see what it says. The agent uses your own store. For another one, such as the store of the tutorial, add `"--store", "/tmp/practice.dna"` to `args`.
 
 In a new store, set up a view for you and one agent:
 
@@ -45,7 +45,7 @@ On connecting, the agent is told how to capture, ask and edit. It has a tool for
 
 ## Find what is there
 
-`dna_handle` finds a datum by its handle. `dna_words` finds datums by the words they say, such as a name, a note or a message:
+`dna_alias` finds a datum by its alias. `dna_words` finds datums by the words they say, such as a name, a note or a message:
 
 ```json
 { "words": "sourdough starter", "asked": { "view": "notebook" } }

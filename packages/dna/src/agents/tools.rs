@@ -27,7 +27,7 @@ const ACTIONS: &[&str] = &[
     "get",
     "state",
     "members",
-    "handle",
+    "alias",
     "words",
     "connecting",
     "steps",
@@ -45,7 +45,7 @@ pub fn has_author(action: &str) -> bool {
 
 pub fn place_of_view(action: &str) -> Place {
     match action {
-        "state" | "members" | "threads" | "handle" | "words" | "connecting" | "steps" | "fresh" | "derived" => {
+        "state" | "members" | "threads" | "alias" | "words" | "connecting" | "steps" | "fresh" | "derived" => {
             Place::Settings
         }
         "edit" | "erase" | "drop" | "get" | "changes" | "recent" => Place::Request,
@@ -155,7 +155,7 @@ fn tool(name: &str, title: &str, about: &str, required: &[&str], properties: Val
 fn unless() -> Value {
     json!({
         "type": "array",
-        "description": "Questions that must find nothing. When one finds something, nothing is captured, and you are told what was found. Use it to claim, register or answer something only when nobody has yet. Each is written as one of: {\"do\":\"handle\",\"handle\":\"acme/shop#12\"}, {\"do\":\"connecting\",\"connects\":[{\"role\":\"answers\",\"to\":\"<message>\"}]}, {\"do\":\"state\",\"thing\":\"<identity>\",\"field\":\"<field>\"}. Each may have `asked`. Only those that count are seen: with \"asked\":{\"only\":\"every\"} everyone is",
+        "description": "Questions that must find nothing. When one finds something, nothing is captured, and you are told what was found. Use it to claim, register or answer something only when nobody has yet. Each is written as one of: {\"do\":\"alias\",\"alias\":\"acme/shop#12\"}, {\"do\":\"connecting\",\"connects\":[{\"role\":\"answers\",\"to\":\"<message>\"}]}, {\"do\":\"state\",\"thing\":\"<identity>\",\"field\":\"<field>\"}. Each may have `asked`. Only those that count are seen: with \"asked\":{\"only\":\"every\"} everyone is",
         "items": { "type": "object" }
     })
 }
@@ -286,11 +286,11 @@ pub fn all() -> Vec<Value> {
             reads(),
         ),
         tool(
-            "dna_handle",
-            "Find by handle",
-            "Find a datum by its handle in another place, such as acme/shop#12.",
-            &["handle"],
-            json!({ "handle": text("The handle, exactly"), "asked": asked() }),
+            "dna_alias",
+            "Find by alias",
+            "Find a datum by its alias in another place, such as acme/shop#12.",
+            &["alias"],
+            json!({ "alias": text("The alias, exactly"), "asked": asked() }),
             reads(),
         ),
         tool(

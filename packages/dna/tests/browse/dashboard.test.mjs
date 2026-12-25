@@ -143,7 +143,7 @@ test('what an answer is unsure of is said beside its field, each in its own word
 	assert.deepEqual(page.errors, [])
 })
 
-test('a handle and an identity lead to a datum, and a wrong one is told apart (R608, R622)', async () => {
+test('an alias and an identity lead to a datum, and a wrong one is told apart (R608, R622)', async () => {
 	const { told, page } = await opened()
 	const find = async (words) => {
 		await page.run('document.getElementById("find-text").value = ""')
@@ -154,7 +154,7 @@ test('a handle and an identity lead to a datum, and a wrong one is told apart (R
 	await find('people/eve')
 	await page.until(has('disagreement'))
 	await find('nobody/here')
-	await page.until(has('Nothing has the handle “nobody/here”'))
+	await page.until(has('Nothing has the alias “nobody/here”'))
 	await find(told.eve.replace(/\d+$/, '99999'))
 	await page.until(has('The store does not hold'))
 	await find(told.first)

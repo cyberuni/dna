@@ -39,7 +39,7 @@ into DNA owes its actor. Each capability has a spec of its own, listed under Use
   <!-- ail sdd.from: 90048fd -->
 - **K4** (induced) External datum: a datum that lives in another store, such as GitHub, Asana, or Linear. DNA holds only its identity, aliases, connections, and observations.
   <!-- ail sdd.from: 90048fd -->
-- **K5** (induced) Alias: a datum that connects a handle to another datum, so that the handle leads to it. A handle is a text, such as a transferred issue's old native ID or its readable name.
+- **K5** (induced) Alias: a text that leads to a datum, such as a transferred issue's old native ID or its readable identifier. A datum that connects the text, as `alias`, `of` another datum makes it lead there.
   <!-- ail sdd.from: 90048fd -->
 - **K6** (induced) Version stamp: the version of the original that an observation names, so DNA can report the observation fresh, stale, or unknown.
   <!-- ail sdd.from: 90048fd -->
@@ -95,7 +95,7 @@ into DNA owes its actor. Each capability has a spec of its own, listed under Use
   <!-- ail sdd.decided-by: decisions#D57 -->
 - **K33** (assumed) Of a scope: a datum is of each scope that it names, and a replacement that names none is of the scopes of what it replaced. A correction that is no fact is of every scope. Any other datum that names no scope is of none, such as an alias or a recording. A question about no scope asks for the datums that are of none, and for those corrections.
   <!-- ail sdd.from: dna-spec -->
-- **K34** (assumed) Attached handle: a handle is attached to a datum while a counted, uncorrected alias connects the two and holds at the chosen world time, read on the timeline of dates. The scope that the alias names does not matter.
+- **K34** (assumed) Attached alias: an alias is attached to a datum while a counted, uncorrected datum connects the text, as `alias`, `of` the datum, and holds at the chosen world time, read on the timeline of dates. The scope that the alias names does not matter.
   <!-- ail sdd.from: dna-spec -->
 - **K35** (assumed) Copy: a file that DNA made from a store when an actor asked for it, with everything that was recorded in the store up to the record of that copy, and nothing later. It is a store itself. A copy is finished at the moment it is at its place, which happens in one step. Until then DNA controls the file it writes for it. From then on, or while the disk with an unfinished one cannot be reached, it is not a file that DNA controls for the store it was made from.
   <!-- ail sdd.decided-by: decisions#{D70, D71} -->

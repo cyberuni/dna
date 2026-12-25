@@ -1,4 +1,4 @@
-//! A new datum, with its name and the handles that find it again. `datum add` and `set add` make one.
+//! A new datum, with its name and the aliases that find it again. `datum add` and `set add` make one.
 
 use super::{
     names::{is_identity, listed, Names},
@@ -10,7 +10,7 @@ use serde_json::{json, Map, Value};
 pub struct New<'t> {
     pub text: Option<&'t str>,
     pub name: Option<&'t str>,
-    pub handles: &'t [String],
+    pub aliases: &'t [String],
     /// Each role, and what it connects, as identities.
     pub connects: Map<String, Value>,
 }
@@ -26,39 +26,39 @@ impl New<'_> {
         if let Some(name) = self.name {
             datums.push(json!({ "content": name, "connects": { "subject": "#it", "field": "name" } }));
         }
-        for (at, handle) in self.distinct().into_iter().enumerate() {
-            let key = format!("handle{at}");
-            datums.push(json!({ "key": key, "content": handle }));
+        for (at, alias) in self.distinct().into_iter().enumerate() {
+            let key = format!("alias{at}");
+            datums.push(json!({ "key": key, "content": alias }));
             datums.push(json!({ "connects": { "alias": format!("#{key}"), "of": "#it" } }));
         }
         datums
     }
 
     fn distinct(&self) -> Vec<&String> {
-        let mut handles: Vec<&String> = vec![];
-        for handle in self.handles {
-            if !handles.contains(&handle) {
-                handles.push(handle);
+        let mut aliases: Vec<&String> = vec![];
+        for alias in self.aliases {
+            if !aliases.contains(&alias) {
+                aliases.push(alias);
             }
         }
-        handles
+        aliases
     }
 
-    /// The questions that must find nothing, so that a handle leads to one datum only.
+    /// The questions that must find nothing, so that an alias leads to one datum only.
     pub fn guards(&self, names: &Names<'_>) -> Result<Vec<Value>, Stop> {
         let mut guards = vec![];
-        for handle in self.distinct() {
-            guards.push(json!({ "do": "handle", "handle": handle, "asked": names.now()? }));
+        for alias in self.distinct() {
+            guards.push(json!({ "do": "alias", "alias": alias, "asked": names.now()? }));
         }
         Ok(guards)
     }
 
-    /// Says which handle is taken, and by what, when a guard of this datum refused.
+    /// Says which alias is taken, and by what, when a guard of this datum refused.
     pub fn taken(&self, refused: Value) -> Stop {
         let at = refused["question"].as_u64().and_then(|at| usize::try_from(at).ok());
-        let handle = at.and_then(|at| self.distinct().get(at).copied());
-        match handle {
-            Some(handle) if refused["cause"] == "already-there" => {
+        let alias = at.and_then(|at| self.distinct().get(at).copied());
+        match alias {
+            Some(alias) if refused["cause"] == "already-there" => {
                 let found: Vec<String> = refused["found"]
                     .as_array()
                     .into_iter()
@@ -66,7 +66,7 @@ impl New<'_> {
                     .filter_map(Value::as_str)
                     .map(Into::into)
                     .collect();
-                let message = format!("the handle {handle:?} leads to {} already", listed(&found));
+                let message = format!("the alias {alias:?} leads to {} already", listed(&found));
                 let refused = json!({ "cause": "already-there", "message": message, "found": found });
                 Stop::offered(refused, Told::Get(found))
             }
@@ -85,8 +85,8 @@ pub struct Add {
     #[arg(long)]
     name: Option<String>,
     /// A text that finds the datum again, such as `acme/shop#12`
-    #[arg(long = "handle", value_name = "HANDLE")]
-    handles: Vec<String>,
+    #[arg(long = "alias", value_name = "ALIAS")]
+    aliases: Vec<String>,
     /// Connect a datum, as `role=datum`
     #[arg(long = "connect", value_parser = pair, value_name = "ROLE=DATUM")]
     connects: Vec<(String, String)>,
@@ -105,8 +105,8 @@ fn pair(text: &str) -> Result<(String, String), String> {
 
 impl Add {
     pub fn understood(&self) -> Result<(), Stop> {
-        if self.text.is_none() && self.name.is_none() && self.handles.is_empty() {
-            let why = "datum add needs a text, --name, or --handle";
+        if self.text.is_none() && self.name.is_none() && self.aliases.is_empty() {
+            let why = "datum add needs a text, --name, or --alias";
             return Err(Stop::NotUnderstood(why.into()));
         }
         Ok(())
@@ -114,7 +114,7 @@ impl Add {
 
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = cli.names(self.view.as_deref());
-        if !self.handles.is_empty() {
+        if !self.aliases.is_empty() {
             names.view()?;
         }
         let by = names.person(&self.by)?;
@@ -128,7 +128,7 @@ impl Add {
         let new = New {
             text: self.text.as_deref(),
             name: self.name.as_deref(),
-            handles: &self.handles,
+            aliases: &self.aliases,
             connects,
         };
         let capture = json!({ "do": "capture", "by": by, "datums": new.datums(), "unless": new.guards(&names)? });
@@ -137,9 +137,9 @@ impl Add {
             .map_err(|stop| stop.map_refused(|refused| new.taken(refused)))?;
         let id = answer["keys"]["it"].as_str().unwrap_or_default().to_owned();
         let mut steps = cli.out.steps();
-        match (self.handles.first(), names.view_if_any()) {
-            (Some(handle), Some(view)) if !is_identity(handle) => {
-                steps.offer(&["datum", "find", handle], Some(view));
+        match (self.aliases.first(), names.view_if_any()) {
+            (Some(alias), Some(view)) if !is_identity(alias) => {
+                steps.offer(&["datum", "find", alias], Some(view));
             }
             _ => steps.offer(&["datum", "get", &id], None),
         }

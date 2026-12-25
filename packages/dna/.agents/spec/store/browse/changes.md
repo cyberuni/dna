@@ -28,11 +28,15 @@ From the decision graph: a path that does not reach the goal, which the sources 
 
 ## UC24
 
+The owner approved `alias` in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+
 Issue 18: browse any datum and everything attached to it.
 
 ## UC24.1
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
 ## UC24.2
 
@@ -134,6 +138,8 @@ A page that looks alive and is not misleads the person. 10 seconds is an agent c
 
 There is no finding by words (N14), so these are the ways in.
 
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+
 ## R609
 
 It is all that was captured.
@@ -199,6 +205,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 ## R622
 
 See UC24.1.
+
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
 ## R623
 
@@ -441,6 +449,8 @@ Finding of the second cold judge, 2026-12-22. R16 of the parent refuses a questi
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. It did not say what a handle leads to without an instance. It says what the program did already. Updated: text.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
 ## UC27.5
 

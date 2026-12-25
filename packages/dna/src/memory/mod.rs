@@ -237,7 +237,7 @@ impl Network for Memory {
             .cloned())
     }
 
-    fn handles(&self, text: &str) -> Result<Vec<Id>, Refusal> {
+    fn aliases(&self, text: &str) -> Result<Vec<Id>, Refusal> {
         let says = |datum: &&Datum| matches!(datum.content(), Some(Content::Text(said)) if said == text);
         let mut found = vec![];
         for datum in self.datums.values().filter(says) {

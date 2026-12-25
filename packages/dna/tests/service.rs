@@ -31,7 +31,7 @@ fn as_json(typed: &[&str]) -> &'static [&'static str] {
 }
 
 /// What this program and its service say to each other (D107). A service that says less is replaced.
-const SPEAKS: u32 = 3;
+const SPEAKS: u32 = 4;
 
 struct Place {
     folder: tempfile::TempDir,
@@ -1713,7 +1713,7 @@ fn every_request(for_agents: bool, mut send: impl FnMut(&str, Value) -> Value) {
         send("timeline", json!({ "scope": thread, "asked": asked }));
     }
     send("threads", json!({ "asked": asked }));
-    send("handle", json!({ "handle": "nobody", "asked": asked }));
+    send("alias", json!({ "alias": "nobody", "asked": asked }));
     send("connecting", json!({ "connects": [{ "to": thread }], "asked": asked }));
     send(
         "steps",
@@ -1844,12 +1844,12 @@ fn each_tool_says_whether_it_reads_adds_or_removes_for_good() {
         [
             vec![
                 "about",
+                "alias",
                 "changes",
                 "connecting",
                 "derived",
                 "fresh",
                 "get",
-                "handle",
                 "members",
                 "recent",
                 "state",
@@ -2058,7 +2058,7 @@ fn a_question_that_must_find_nothing_uses_the_view_that_was_fixed_for_an_agent()
     let me = place.me();
     let view = place.dna(&["view", "list"]).unwrap()["views"][0]["name"].clone();
     let mut agent = Agent::new(&place, &["--by", &me, "--view", view.as_str().unwrap()]);
-    let unless = json!([{ "do": "handle", "handle": "job" }]);
+    let unless = json!([{ "do": "alias", "alias": "job" }]);
     let told = agent.call(
         "dna_capture",
         &json!({ "datums": [{ "content": 1 }], "unless": unless }),
@@ -2856,7 +2856,7 @@ fn dna_mcp_reads_a_handle_or_a_name_once_when_it_starts() {
         .unwrap();
     let helper = added["keys"].as_object().unwrap().values().next().unwrap().clone();
     place
-        .dna(&["datum", "add", "--handle", "who/it", "--by", &me, "--view", "chat"])
+        .dna(&["datum", "add", "--alias", "who/it", "--by", &me, "--view", "chat"])
         .unwrap();
     let found = place.dna(&["datum", "find", "who/it", "--view", "chat"]).unwrap();
     let handled = found["datums"][0].clone();
@@ -2937,6 +2937,14 @@ fn an_agent_that_uses_an_old_name_is_told_the_new_one() {
             .as_str()
             .unwrap()
             .contains("It is now dna_new_view"),
+        "{refused}"
+    );
+    let refused = agent.ask("tools/call", &json!({ "name": "dna_handle", "arguments": {} }));
+    assert!(
+        refused["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("It is now dna_alias"),
         "{refused}"
     );
     let refused = agent.call("dna_get", &json!({ "ids": [], "instance": "chat" }));

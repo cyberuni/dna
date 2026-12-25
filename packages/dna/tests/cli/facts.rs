@@ -23,7 +23,7 @@ fn held(ada: &Ada, thing: &str, field: &str) -> Vec<Value> {
 #[test]
 fn a_fact_is_added_and_makes_its_field() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann", "--handle", "who/ann"]);
+    let ann = ada.add(&["--name", "Ann", "--alias", "who/ann"]);
     let why = ada.add(&["she said so"]);
     let out = ada.done(&[
         "fact",
@@ -86,8 +86,8 @@ fn a_fact_is_added_and_makes_its_field() {
         told.out
     );
     // A field that the view reads as every, or as a total, takes another fact.
-    let pets = ada.add(&["pets", "--handle", "field:pets"]);
-    let cost = ada.add(&["cost", "--handle", "field:cost"]);
+    let pets = ada.add(&["pets", "--alias", "field:pets"]);
+    let cost = ada.add(&["cost", "--alias", "field:cost"]);
     let new_view = json!({
         "do": "new-view", "name": "home", "by": ada.me, "include": [ada.me],
         "reads": { (pets): "every", (cost): "sum" },
@@ -110,7 +110,7 @@ fn a_field_is_read_by_the_rule_that_has_effect() {
     let ada = Ada::new();
     let done = |request: Value| ada.json(&["do", &request.to_string()]);
     let view = done(json!({ "do": "views" }))["views"][0]["id"].clone();
-    let [ann, cy, cost] = [&["Ann"][..], &["Cy"], &["cost", "--handle", "field:cost"]].map(|add| ada.add(add));
+    let [ann, cy, cost] = [&["Ann"][..], &["Cy"], &["cost", "--alias", "field:cost"]].map(|add| ada.add(add));
     // Cy is not included yet, so this rule never has effect, also when Cy is included later.
     let says = |by: &str, connects: Value| {
         done(json!({ "do": "capture", "by": by, "datums": [{ "connects": connects }] }));
@@ -174,7 +174,7 @@ fn two_adds_at_once_make_one_field_and_one_fact() {
             .map(|one| words(&["fact", "add", one, &field, "1"]))
             .collect();
         assert_eq!(ada.at_once(&typed), 2, "R888");
-        // One field: the handle leads to one datum.
+        // One field: the alias leads to one datum.
         ada.done(&["datum", "get", &format!("field:{field}")]);
         assert_eq!(held(&ada, &other, &field), [json!(1)], "R888");
     }
@@ -404,7 +404,7 @@ fn a_long_history_stops_at_30_and_says_what_was_dropped() {
 #[test]
 fn an_edit_offers_the_history_of_the_field() {
     let ada = Ada::new();
-    let ann = ada.add(&["--handle", "who/ann"]);
+    let ann = ada.add(&["--alias", "who/ann"]);
     ada.done(&["fact", "add", &ann, "job", "nurse"]);
     let told = ada.run(&[
         "fact",

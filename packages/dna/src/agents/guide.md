@@ -6,9 +6,9 @@ A datum has an identity, some content (a text, a number, true, false, or none), 
 - The fields `name` and `text` are ready to use. Any other field is a datum you make once, named by its content, such as "age".
 - A member of a set, such as a message in a thread, connects `member` and `set`. Its content is a number that gives its place.
 - A reply is a message that itself connects `answers` to the other one. A fact connects its reasons as `because`. A fact that belongs only to a story or a supposition connects `claimed in`.
-- A handle finds a datum again by a text, such as "acme/shop#12" or "field:age". It takes two datums: one with the text, and one that connects it as `alias` and the thing as `of`. Give one to every field too.
+- An alias finds a datum again by a text, such as "acme/shop#12" or "field:age". It takes two datums: one with the text, and one that connects it as `alias` and the thing as `of`. Give one to every field too.
 
-Example: Ann, whose age is 30 since 2025-03-01, with a handle to find the field again, and her message in a thread.
+Example: Ann, whose age is 30 since 2025-03-01, with an alias to find the field again, and her message in a thread.
 
 ```json
 [{ "key": "ann" },
@@ -16,8 +16,8 @@ Example: Ann, whose age is 30 since 2025-03-01, with a handle to find the field 
  { "key": "age", "content": "age" },
  { "key": "since", "content": "2025-03-01" },
  { "content": 30, "connects": { "subject": "#ann", "field": "#age", "starts at": "#since" } },
- { "key": "handle", "content": "field:age" },
- { "connects": { "alias": "#handle", "of": "#age" } },
+ { "key": "alias", "content": "field:age" },
+ { "connects": { "alias": "#alias", "of": "#age" } },
  { "key": "thread" },
  { "content": "birthdays", "connects": { "subject": "#thread", "field": "name" } },
  { "key": "message" },
@@ -29,6 +29,6 @@ To ask what holds, use dna_state. To say something in a thread, use dna_post, wh
 
 dna_views lists, with their identities, who each view includes. Each is a datum already: name it by that identity, as in `awaits`, and never capture it again.
 
-Before you capture, look for what is already there, so a thing or a field does not get two identities: with dna_words first, and with dna_handle when you know the handle. dna_words finds the datums whose own text holds every word you give, such as a name, a note or a message. A match is the datum that says the words; what it connects as `subject` is the thing it is about. A word also finds longer words that begin with it, so give the shortest beginning you are sure of. It gives at most 100 at a time: go on with `next` while an answer has `more`.
+Before you capture, look for what is already there, so a thing or a field does not get two identities: with dna_words first, and with dna_alias when you know the alias. dna_words finds the datums whose own text holds every word you give, such as a name, a note or a message. A match is the datum that says the words; what it connects as `subject` is the thing it is about. A word also finds longer words that begin with it, so give the shortest beginning you are sure of. It gives at most 100 at a time: go on with `next` while an answer has `more`.
 
 Identities look like `7f3k9m2q/1042`. Every answer to a question has `names`, which gives short texts for the datums it mentions.

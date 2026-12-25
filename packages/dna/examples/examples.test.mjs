@@ -39,7 +39,7 @@ test('two agents talk, the owner joins, and nothing is done twice', async () => 
 	const { ask } = dna({ store, program })
 	const asked = { view: 'talk' }
 	const [{ includes }] = (await ask({ do: 'views' })).views
-	const [thread] = (await ask({ do: 'handle', handle: 'talk/launch', asked })).datums
+	const [thread] = (await ask({ do: 'alias', alias: 'talk/launch', asked })).datums
 	await ask({ do: 'post', thread, by: includes[0], text: 'Move it to Monday.', direction: true })
 	assert.equal(await ended, 0, said)
 	assert.match(said, /you: Move it to Monday\.\nbuilder: Done: Move it to Monday\./)

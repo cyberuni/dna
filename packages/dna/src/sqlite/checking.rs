@@ -25,7 +25,7 @@ const TABLES_IN_WORDS: [(&str, &str); 13] = [
     ("attached", "the table of what connects each datum"),
     ("place", "the table of the order in sets"),
     ("newest", "the table of the newest members"),
-    ("handle", "the table of the handles"),
+    ("handle", "the table of the aliases"),
     ("erasing", "the table of what is being erased"),
     ("copying", "the table of the copies that are being made"),
     ("dropped", "the table of what was dropped"),
@@ -248,7 +248,7 @@ impl Sqlite {
         let most: Option<i64> = self.file.query_row(most, [], |row| row.get(0))?;
         let last = most.unwrap_or(0) as usize;
         let marked = || Marked::with_room(last);
-        let (mut held, mut texts, mut handles) = (marked(), marked(), marked());
+        let (mut held, mut texts, mut aliases) = (marked(), marked(), marked());
         let mut expected = Expected {
             saying: marked(),
             upto: self.unprepared()?,
@@ -308,7 +308,7 @@ impl Sqlite {
         while let Some(row) = rows.next()? {
             let id = number(row, 0)?;
             held.mark(id);
-            // What it says is its time, which can be a handle too.
+            // What it says is its time, which can be an alias too.
             texts.mark(id);
             let mut links = vec![];
             for (at, role) in [(2, v::BY), (3, v::FROM), (4, v::WHY)] {
@@ -372,7 +372,7 @@ impl Sqlite {
                     }
                 }
                 if link.role == v::ALIAS {
-                    handles.mark(link.to);
+                    aliases.mark(link.to);
                 }
             }
             expected.attach(id, &links);
@@ -385,7 +385,7 @@ impl Sqlite {
                 expected.place(id, position, &links);
             }
         }
-        self.check_found_by(checked, &expected, &attached, handles.shared(&texts))
+        self.check_found_by(checked, &expected, &attached, aliases.shared(&texts))
     }
 
     /// The tables that only serve to find datums. Asking goes wrong when one of them does not agree with the datums.
@@ -394,7 +394,7 @@ impl Sqlite {
         checked: &mut Checked,
         expected: &Expected,
         attached: &Rows,
-        handles_held: u64,
+        aliases_held: u64,
     ) -> Result<(), Refusal> {
         if *attached != expected.attached {
             checked.note(
@@ -433,8 +433,8 @@ impl Sqlite {
 
         self.check_words(checked, expected)?;
 
-        let handles = "select count(*) from handle where datum not in (select id from recording)";
-        let mut count = self.file.query_row(handles, [], |row| row.get::<_, i64>(0))? as u64;
+        let aliases = "select count(*) from handle where datum not in (select id from recording)";
+        let mut count = self.file.query_row(aliases, [], |row| row.get::<_, i64>(0))? as u64;
         let differing = "select handle.datum, handle.text from handle left join datum on datum.id = handle.datum \
                          where handle.datum not in (select id from recording) \
                          and (datum.kind is not ? or datum.content is not handle.text)";
@@ -442,7 +442,7 @@ impl Sqlite {
         let mut rows = find.query([TEXT])?;
         let mut agrees = true;
         while let Some(row) = rows.next()? {
-            // The file may hold the name that a word had in an older DNA, beside a handle kept under its name now (D144).
+            // The file may hold the name that a word had in an older DNA, beside an alias kept under its name now (D144).
             let word = restored(row.get(0)?).filter(|id| id.is_vocabulary());
             agrees &= word.is_some_and(|word| row.get_ref(1).is_ok_and(|text| text.as_str() == Ok(v::named_as(word))));
         }
@@ -453,8 +453,8 @@ impl Sqlite {
             count += 1;
             agrees &= row.get_ref(0)?.as_str().ok() == Some(&moment::format(row.get(1)?));
         }
-        if !agrees || count != handles_held {
-            checked.note("the table of the handles does not agree with the datums", &[]);
+        if !agrees || count != aliases_held {
+            checked.note("the table of the aliases does not agree with the datums", &[]);
         }
         Ok(())
     }

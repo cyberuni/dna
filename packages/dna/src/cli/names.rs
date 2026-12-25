@@ -1,4 +1,5 @@
-//! Who or what a text names: an identity, a word of DNA, a handle, or, for a person, the name of one that the view includes.
+//! Who or what a text names: an identity, a word of DNA, an alias, or the name of one that the view includes. A field is
+//! named by its alias `field:<text>` in place of a name.
 
 use super::run::{Stop, Told};
 use crate::service::{has_word, renamed, Client};
@@ -79,31 +80,38 @@ impl<'a> Names<'a> {
         }
     }
 
-    /// What a handle leads to now, in the view in use.
-    pub fn handle(&self, handle: &str) -> Result<Vec<String>, Stop> {
-        let answer = self.ask(&json!({ "do": "handle", "handle": handle, "asked": self.now()? }))?;
+    /// What an alias leads to now, in the view in use.
+    pub fn alias(&self, alias: &str) -> Result<Vec<String>, Stop> {
+        let answer = self.ask(&json!({ "do": "alias", "alias": alias, "asked": self.now()? }))?;
         let found = answer["datums"].as_array().into_iter().flatten();
         Ok(found.filter_map(Value::as_str).map(Into::into).collect())
     }
 
-    /// The one datum that a handle leads to, when it leads to any.
-    fn one_of(&self, text: &str, handle: &str) -> Result<Option<String>, Stop> {
-        let mut found = self.handle(handle)?;
+    /// The one datum that an alias leads to, when it leads to any.
+    fn one_of(&self, text: &str, alias: &str) -> Result<Option<String>, Stop> {
+        let mut found = self.alias(alias)?;
         if found.len() > 1 {
-            return Err(self.several(text, &found));
+            return Err(self.several(text, &found, 0));
         }
         Ok(found.pop())
     }
 
-    fn several(&self, text: &str, found: &[String]) -> Stop {
-        let message = format!("{text:?} leads to {} datums: {}", found.len(), listed(found));
+    /// Refuses a text that leads to several, and offers an alias for the one at `other`, which tells it apart.
+    fn several(&self, text: &str, found: &[String], other: usize) -> Stop {
+        let message = format!(
+            "{text:?} leads to {} datums: {}. Use an identity, or give one of them an alias with `dna datum alias`",
+            found.len(),
+            listed(found)
+        );
         let refused = json!({ "cause": "several-named", "message": message, "found": found });
-        Stop::offered(refused, Told::Get(found.to_vec()))
+        let view = self.view.clone().unwrap_or_default();
+        Stop::offered(refused, Told::Several(found.to_vec(), found[other].clone(), view))
     }
 
-    /// A text that is a handle of no datum. What it says can still be searched for.
+    /// A text that is an alias of no datum. What it says can still be searched for.
     fn none(&self, text: &str) -> Stop {
-        let mut message = format!("{text:?} is no identity, no word of DNA, and no handle of a datum");
+        let mut message =
+            format!("{text:?} is no identity, no word of DNA, no alias, and no name of one that the view includes");
         if let Some(new) = renamed::word(text) {
             message += &format!(". The word {text:?} is now {new:?}");
         }
@@ -132,19 +140,19 @@ impl<'a> Names<'a> {
         Ok(found)
     }
 
-    /// Refuses a text that became a word of DNA in a rename, when a person had given it as this handle before. Taking the
+    /// Refuses a text that became a word of DNA in a rename, when a person had given it as this alias before. Taking the
     /// word would read or change something else than it did (D144).
-    fn only_the_word(&self, text: &str, word: &str, handle: &str) -> Result<(), Stop> {
+    fn only_the_word(&self, text: &str, word: &str, alias: &str) -> Result<(), Stop> {
         if !renamed::is_new_word(text) || self.view.is_none() {
             return Ok(());
         }
-        let mut found = self.handle(handle)?;
+        let mut found = self.alias(alias)?;
         found.retain(|one| one != word);
         if found.is_empty() {
             return Ok(());
         }
         found.insert(0, word.into());
-        Err(self.several(text, &found))
+        Err(self.several(text, &found, 1))
     }
 
     /// Refuses the old name of a word for a new field, when facts of this store are in the field of that word. They are
@@ -171,8 +179,25 @@ impl<'a> Names<'a> {
         }
     }
 
+    /// The datum that a text stands for, also by the name of one that the view includes.
     pub fn datum(&self, text: &str) -> Result<String, Stop> {
-        self.found(text)?.ok_or_else(|| self.none(text))
+        match self.found(text)? {
+            Some(id) => Ok(id),
+            None => self.by_name(text)?.ok_or_else(|| self.none(text)),
+        }
+    }
+
+    /// The one that the view includes and that has this name, when there is one.
+    fn by_name(&self, text: &str) -> Result<Option<String>, Stop> {
+        let mut named = self.included_named(text)?;
+        if named.len() > 1 {
+            return Err(self.several(text, &named, 0));
+        }
+        let found = named.pop();
+        if let Some(id) = &found {
+            self.keep(id, text);
+        }
+        Ok(found)
     }
 
     pub fn datums(&self, texts: &[String]) -> Result<Vec<String>, Stop> {
@@ -185,12 +210,12 @@ impl<'a> Names<'a> {
 
     /// The field that a text stands for, or `None` when there is none yet.
     pub fn field_if_any(&self, text: &str) -> Result<Option<String>, Stop> {
-        let handle = format!("field:{text}");
+        let alias = format!("field:{text}");
         if let Some(id) = self.found(text)? {
-            self.only_the_word(text, &id, &handle)?;
+            self.only_the_word(text, &id, &alias)?;
             return Ok(Some(id));
         }
-        let found = self.one_of(text, &handle)?;
+        let found = self.one_of(text, &alias)?;
         if let Some(id) = &found {
             self.keep(id, text);
         }
@@ -260,23 +285,18 @@ impl<'a> Names<'a> {
         if self.word(text)?.is_some() {
             return Err(Self::not_a_person(text));
         }
-        let found = match self.one_of(text, text)? {
-            Some(id) => id,
+        if let Some(found) = self.one_of(text, text)? {
+            self.keep(&found, text);
+            return Ok(found);
+        }
+        match self.by_name(text)? {
+            Some(found) => Ok(found),
             None => {
-                let mut named = self.included_named(text)?;
-                match named.len() {
-                    1 => named.remove(0),
-                    0 => {
-                        let message = format!("the view {} includes nobody with the name {text:?}", self.view()?);
-                        let refused = json!({ "cause": "no-such-included", "message": message });
-                        return Err(Stop::offered(refused, Told::Views));
-                    }
-                    _ => return Err(self.several(text, &named)),
-                }
+                let message = format!("the view {} includes nobody with the name {text:?}", self.view()?);
+                let refused = json!({ "cause": "no-such-included", "message": message });
+                Err(Stop::offered(refused, Told::Views))
             }
-        };
-        self.keep(&found, text);
-        Ok(found)
+        }
     }
 
     pub fn people(&self, texts: &[String]) -> Result<Vec<String>, Stop> {

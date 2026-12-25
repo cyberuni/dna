@@ -57,14 +57,14 @@ pub struct Read {
 #[derive(Args)]
 pub struct Add {
     set: String,
-    /// The datum to put there. Without it, --name or --handle makes a new one
+    /// The datum to put there. Without it, --name or --alias makes a new one
     datum: Option<String>,
     /// What the new datum is called
     #[arg(long)]
     name: Option<String>,
     /// A text that finds the new datum again
-    #[arg(long = "handle", value_name = "HANDLE")]
-    handles: Vec<String>,
+    #[arg(long = "alias", value_name = "ALIAS")]
+    aliases: Vec<String>,
     /// Who says it
     #[arg(long, env = "DNA_BY")]
     by: String,
@@ -149,9 +149,9 @@ fn not_a_member(datum: &str, set: &str) -> Stop {
 
 impl Add {
     pub fn understood(&self) -> Result<(), Stop> {
-        let makes = self.name.is_some() || !self.handles.is_empty();
+        let makes = self.name.is_some() || !self.aliases.is_empty();
         if self.datum.is_some() == makes {
-            let why = "set add takes a datum, or --name or --handle to make one, and not both";
+            let why = "set add takes a datum, or --name or --alias to make one, and not both";
             return Err(Stop::NotUnderstood(why.into()));
         }
         Ok(())
@@ -166,7 +166,7 @@ impl Add {
         let new = New {
             text: None,
             name: self.name.as_deref(),
-            handles: &self.handles,
+            aliases: &self.aliases,
             connects: Map::new(),
         };
         let (datums, unless) = match &datum {

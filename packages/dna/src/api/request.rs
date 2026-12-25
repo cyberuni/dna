@@ -55,8 +55,8 @@ pub enum Request {
         #[serde(default)]
         asked: Asked,
     },
-    Handle {
-        handle: String,
+    Alias {
+        alias: String,
         #[serde(default)]
         asked: Asked,
     },
@@ -231,8 +231,8 @@ pub struct NewCapture {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "do", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum AskedUnless {
-    Handle {
-        handle: String,
+    Alias {
+        alias: String,
         #[serde(default)]
         asked: Asked,
     },

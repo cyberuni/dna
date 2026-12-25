@@ -1,5 +1,6 @@
 //! The `dna` command. It turns what is typed into a request, and shows the answer.
 
+mod alias;
 mod answers;
 mod browser;
 mod encode;
@@ -168,7 +169,7 @@ enum What {
     },
     /// Give an agent this store, over MCP on standard input and output
     Mcp {
-        /// Who the agent is: the name of one that the view includes, a handle, or an identity. All it captures is recorded as said by this one
+        /// Who the agent is: the name of one that the view includes, an alias, or an identity. All it captures is recorded as said by this one
         #[arg(long, env = "DNA_BY")]
         by: Option<String>,
         /// The view it uses when it names none
@@ -261,8 +262,10 @@ enum ViewDo {
 
 #[derive(Subcommand)]
 enum DatumDo {
-    /// Capture one datum, with its name and handles
+    /// Capture one datum, with its name and aliases
     Add(new_datum::Add),
+    /// Give a datum an alias, a text that stands for it wherever a command takes a datum
+    Alias(alias::Give),
     /// Capture datums, written as JSON, all or none
     Capture {
         /// The capture, or `-` to read it from standard input
@@ -284,9 +287,9 @@ enum DatumDo {
         #[command(flatten)]
         asked: Asked,
     },
-    /// Find a datum by a handle, such as `cyberuni/dna#12`
+    /// Find a datum by an alias, such as `cyberuni/dna#12`
     Find {
-        handle: String,
+        alias: String,
         #[command(flatten)]
         asked: Asked,
     },

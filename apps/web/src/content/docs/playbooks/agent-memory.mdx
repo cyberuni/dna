@@ -22,12 +22,12 @@ export DNA_BY=Ada
 ## 2. Remember a thing
 
 ```sh
-dna datum add --name "web server" --handle web-server
+dna datum add --name "web server" --alias web-server
 dna fact add web-server os "Ubuntu 22.04"
 dna fact add web-server "ssh port" 2222
 ```
 
-The handle is a short name that you choose. You can use it wherever a command asks for a datum.
+The alias is a short name that you choose. You can use it wherever a command asks for a datum.
 
 ```sh
 dna datum show web-server
@@ -96,7 +96,7 @@ We tried it on 2026-12-24 with a small model, Claude Haiku, twice. Both times it
 
 - **No passwords or keys.** Everything in a store can be read by every agent that you give it to.
 - **One machine.** A store cannot be shared between machines yet.
-- **A handle is surer than a search.** Give a [handle](/dna/concepts/identity/#a-handle-is-not-an-identity) to each thing that you will need again. It leads to one thing, and many texts can hold the same words.
+- **An alias is surer than a search.** Give an [alias](/dna/concepts/identity/#an-alias-is-not-an-identity) to each thing that you will need again. It leads to one thing, and many texts can hold the same words.
 
 ## Next
 

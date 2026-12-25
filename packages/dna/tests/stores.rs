@@ -805,7 +805,7 @@ fn an_erased_secret_is_in_no_file() {
     let secret = "correct-horse-battery-staple-".repeat(400);
     let by = Some(Ref::Held(cast.people[1]));
     let note = NewDatum::fact(cast.things[0], cast.fields[0]).with(secret.as_str());
-    // It is also a handle, so it is in an index too.
+    // It is also an alias, so it is in an index too.
     let alias = NewDatum::new().link(v::ALIAS, Ref::New(0)).link(v::OF, cast.things[0]);
     let ids = store
         .capture(
@@ -1270,7 +1270,7 @@ fn neither_store_records_a_word_as_a_person() {
     }
 }
 
-/// R252, R725: a recording is a datum, and what it says is its time. So that can be a handle, as any text can.
+/// R252, R725: a recording is a datum, and what it says is its time. So that can be an alias, as any text can.
 #[test]
 fn the_time_of_a_recording_can_be_a_handle() {
     let folder = tempfile::tempdir().unwrap();
@@ -1290,7 +1290,7 @@ fn the_time_of_a_recording_can_be_a_handle() {
         let Some(Content::Text(time)) = time.content() else {
             panic!("{time:?}")
         };
-        assert_eq!(store.handles(time).unwrap(), [point]);
+        assert_eq!(store.aliases(time).unwrap(), [point]);
         assert_eq!(store.check().unwrap().problems, vec![]);
     }
     drop(file);

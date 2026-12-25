@@ -373,10 +373,10 @@ impl Sqlite {
                 number(from),
                 number(why)
             ])?;
-        for handle in written.datums.iter().flat_map(|datum| datum.all(v::ALIAS)) {
-            if let Some(Content::Text(text)) = self.find(handle)?.and_then(|datum| datum.content().cloned()) {
+        for alias in written.datums.iter().flat_map(|datum| datum.all(v::ALIAS)) {
+            if let Some(Content::Text(text)) = self.find(alias)?.and_then(|datum| datum.content().cloned()) {
                 let mut keep = self.file.prepare_cached("insert or ignore into handle values (?, ?)")?;
-                keep.execute(params![text, stored(handle)])?;
+                keep.execute(params![text, stored(alias)])?;
             }
         }
         Ok(())
@@ -946,7 +946,7 @@ impl Network for Sqlite {
         Ok(found.into_iter().next().map(|(recording, _)| recording))
     }
 
-    fn handles(&self, text: &str) -> Result<Vec<Id>, Refusal> {
+    fn aliases(&self, text: &str) -> Result<Vec<Id>, Refusal> {
         let mut find = self
             .file
             .prepare_cached("select datum from handle where text = ? order by datum")?;

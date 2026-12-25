@@ -13,9 +13,9 @@ You need the `dna` program, from [step 1 of the tutorial](/dna/start/#1-install-
 export DNA_VIEW=todo
 dna view new todo --by Ada --include Ada --include helper
 export DNA_BY=Ada
-dna datum add --name "Groceries" --handle groceries
-dna set add groceries --name "Buy milk" --handle milk
-dna set add groceries --name "Buy bread" --handle bread
+dna datum add --name "Groceries" --alias groceries
+dna set add groceries --name "Buy milk" --alias milk
+dna set add groceries --name "Buy bread" --alias bread
 dna fact add milk due 2026-12-26
 ```
 

@@ -9,6 +9,9 @@ fn an_old_command_or_option_is_refused_with_its_new_name() {
     for (typed, old, new) in [
         (&["instance", "list"][..], "instance", "view"),
         (&["view", "set-up", "chat"], "set-up", "new"),
+        (&["datum", "add", "--handle", "x"], "--handle", "--alias"),
+        (&["datum", "add", "--handle=x"], "--handle", "--alias"),
+        (&["set", "add", "x", "--handle", "y"], "--handle", "--alias"),
         (&["view", "add-voice", "Ann"], "add-voice", "change"),
         (&["datum", "show", "x", "--instance", "chat"], "--instance", "--view"),
         (&["datum", "show", "x", "-i", "chat"], "-i", "--view"),
@@ -43,9 +46,15 @@ fn a_request_with_an_old_name_is_refused_with_its_new_name() {
     for (request, said) in [
         (r#"{"do":"set-up","name":"x"}"#, "`set-up` is now `new-view`"),
         (r#"{"do":"instances"}"#, "`instances` is now `views`"),
+        (r#"{"do":"handle","handle":"a"}"#, "`handle` is now `alias`"),
+        (r#"{"do":"alias","handle":"a"}"#, "`handle` is now `alias`"),
+        (
+            r#"{"do":"capture","by":"me","datums":[],"unless":[{"do":"handle","handle":"a"}]}"#,
+            "`handle` is now `alias`",
+        ),
         (r#"{"do":"get","ids":[],"instance":"chat"}"#, "`instance` is now `view`"),
         (
-            r#"{"do":"handle","handle":"a","asked":{"voices":"every"}}"#,
+            r#"{"do":"alias","alias":"a","asked":{"voices":"every"}}"#,
             "`voices` is now `only`",
         ),
         (
@@ -98,11 +107,11 @@ fn a_name_that_became_a_word_is_never_taken_for_the_word_without_saying_so() {
     let place = Place::new();
     let (me, _) = place.chat();
     let run = |typed: &[&str]| place.run(&[typed, &["--view", "chat"]].concat());
-    run(&["datum", "add", "--name", "srv", "--handle", "srv", "--by", &me]).done();
+    run(&["datum", "add", "--name", "srv", "--alias", "srv", "--by", &me]).done();
     // As 0.1.0 made the field of `fact add srv view north`.
     let made = format!(
-        r##"{{"do":"capture","by":"{me}","datums":[{{"key":"field","content":"view"}},{{"key":"handle","content":"field:view"}},
-        {{"connects":{{"alias":"#handle","of":"#field"}}}},{{"connects":{{"alias":"includes","of":"#field"}}}}]}}"##
+        r##"{{"do":"capture","by":"{me}","datums":[{{"key":"field","content":"view"}},{{"key":"alias","content":"field:view"}},
+        {{"connects":{{"alias":"#alias","of":"#field"}}}},{{"connects":{{"alias":"includes","of":"#field"}}}}]}}"##
     );
     let answer = place.json(&["do", &made]);
     let field = answer["keys"]["field"].as_str().unwrap();
@@ -143,7 +152,7 @@ fn an_old_word_is_a_field_of_its_own_unless_facts_are_under_that_word() {
     let (me, _) = place.chat();
     let run = |typed: &[&str]| place.run(&[typed, &["--view", "chat"]].concat());
     for thing in ["a", "b"] {
-        run(&["datum", "add", "--name", thing, "--handle", thing, "--by", &me]).done();
+        run(&["datum", "add", "--name", thing, "--alias", thing, "--by", &me]).done();
     }
     run(&["fact", "add", "a", "voice", "deep", "--by", &me]).done();
     assert!(run(&["fact", "history", "a", "voice"]).done().contains("deep"));
@@ -181,7 +190,7 @@ fn a_new_name_beside_a_datum_that_has_it_is_refused() {
     let (me, _) = place.chat();
     place
         .run(&[
-            "datum", "add", "--name", "Gus", "--handle", "p/gus", "--by", &me, "--view", "chat",
+            "datum", "add", "--name", "Gus", "--alias", "p/gus", "--by", &me, "--view", "chat",
         ])
         .done();
     let before = place.run(&["view", "list"]).done();

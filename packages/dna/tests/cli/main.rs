@@ -3,6 +3,7 @@
 use serde_json::Value;
 use std::{fs, path::PathBuf, process::Command};
 
+mod alias;
 mod answers;
 mod facts;
 mod inbox;
@@ -72,7 +73,7 @@ impl Place {
             .replace("<you>", "Somebody")
             .replace("<text>", "more")
             .replace("<name>", "other")
-            .replace("<handle>", "none/1")
+            .replace("<alias>", "other-alias")
             .replace("<value>", "new")
             .replace("<file>", &file.display().to_string());
         let mut command = Command::new("sh");
@@ -162,7 +163,7 @@ fn commands_are_a_group_and_what_to_do_and_help_shows_one_node() {
         "get",
         "state",
         "members",
-        "handle",
+        "alias",
         "connecting",
         "fresh",
         "derived-list",
@@ -337,7 +338,7 @@ fn an_empty_list_says_so_in_words() {
         ),
         (
             &["datum", "find", "none/1", "--view", "chat"],
-            "datums: 0 datums have this handle".into(),
+            "datums: 0 datums have this alias".into(),
         ),
         (&["store", "check"], "problems: 0 problems".into()),
         (

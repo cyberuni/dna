@@ -479,7 +479,7 @@ fn a_check_names_what_is_wrong_and_changes_nothing() {
     let folder = tempfile::tempdir().unwrap();
     let whole = folder.path().join("whole.dna");
     let (mut store, me) = new(&whole);
-    let (it, set) = (say(&mut store, "a handle", me), say(&mut store, "a set", me));
+    let (it, set) = (say(&mut store, "an alias", me), say(&mut store, "a set", me));
     let capture = Capture {
         datums: vec![
             NewDatum::saying(1i64).link(v::MEMBER, it).link(v::SET, set),
@@ -581,8 +581,8 @@ fn a_check_names_what_is_wrong_and_changes_nothing() {
         ),
         ("update mark set first = -1".into(), "the marks"),
         ("update mark set first = 2".into(), "the marks"),
-        ("delete from handle".into(), "the handles"),
-        ("update handle set text = 'another'".into(), "the handles"),
+        ("delete from handle".into(), "the aliases"),
+        ("update handle set text = 'another'".into(), "the aliases"),
     ]
     .into_iter()
     .enumerate()

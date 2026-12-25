@@ -427,9 +427,9 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             used = Some(reader);
             json!({ "answers": answers })
         }
-        Request::Handle { handle, asked } => {
+        Request::Alias { alias, asked } => {
             let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
-            let told = json!({ "datums": names.texts(&reader.by_handle(handle)?) });
+            let told = json!({ "datums": names.texts(&reader.by_alias(alias)?) });
             used = Some(reader);
             told
         }
@@ -780,7 +780,7 @@ fn to_only(
 fn to_unless(names: &Names<'_>, asked: &[AskedUnless], now: i64) -> Result<Vec<Unless>, Failure> {
     let one = |one: &AskedUnless| {
         let (question, asked) = match one {
-            AskedUnless::Handle { handle, asked } => (Question::Handle(handle.clone()), asked),
+            AskedUnless::Alias { alias, asked } => (Question::Alias(alias.clone()), asked),
             AskedUnless::Connecting {
                 connects,
                 without,

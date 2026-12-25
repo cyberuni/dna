@@ -456,10 +456,10 @@ Alternatives: always erase the facts too, rejected because a fact can be by some
 rejected because a character or an issue has the same need; and a warning in the help alone, which is what there was.
 
 **D86. A capture can name questions that must find nothing (G2).** Agent, on 2026-12-22. In the trial for cynapse, 8 agents looked, found no
-holder, and all 8 claimed one thing. A capture or a post now takes `unless`: questions in the words DNA already has, `handle`, `connecting`
+holder, and all 8 claimed one thing. A capture or a post now takes `unless`: questions in the words DNA already has, `alias` (D145), `connecting`
 and `state`. DNA asks them in the same step as it writes, so nothing comes between. When one finds something, nothing is captured, and the
-refusal says what was found. This also makes it safe to send a request again when its answer was lost: attach a handle to what is captured,
-and name that handle. A question about the past is refused, because "not there yet" is about now. When history was dropped, or a fact
+refusal says what was found. This also makes it safe to send a request again when its answer was lost: attach an alias to what is captured,
+and name that alias. A question about the past is refused, because "not there yet" is about now. When history was dropped, or a fact
 has no place on the timeline, DNA cannot tell, so it refuses too. Alternatives: a lock that a caller takes and gives back, rejected because a
 caller that stops never gives it back; a unique constraint in the schema, rejected because it refuses facts that disagree, which DNA must
 keep; and a number that the caller gives each request, rejected because it covers only sending again.
@@ -757,12 +757,12 @@ or cut JSON too, which breaks a script that reads the whole answer. What would c
 **D123. The `dna` commands say what a person does, and take what a person knows.** Agent, on 2026-12-24. The owner asked for the revision and was then away: "you should continue to create a few more playbook to fully check the cli ergonomics. and
 adjust it to something meaningful. Focus on Screaming Architecture and AXI. make sure the CLI commands reads well and if needed compare to other cli and rate it. I'll be afk". Every choice here is the agent's. The rules are in the
 [reach spec](../.agents/spec/store/reach/README.md) (R574 to R585 and R880 to R909).
-Why: commands named what is inside DNA, such as `state` and `derived`, which are not a verb and a noun, and common jobs needed JSON written by hand. A command now takes a handle or the name of a person, because a number is nothing a person knows.
+Why: commands named what is inside DNA, such as `state` and `derived`, which are not a verb and a noun, and common jobs needed JSON written by hand. A command now takes what a person knows, such as the name of a person (D145), because a number is nothing a person knows.
 A name of nobody who is included makes no new person, because a second Ada was made without a word. Only setting up a view and including make one.
 `datum` stays, because everything is a datum. A group names what a person works with, and a command says what happens to it in a plain verb.
 The owner also named uses to try on 2026-12-24: a todo app, a second brain and a mind-map. The commands for a list, `set show`, `add` and `move`, and `fact withdraw` are the agent's choice from trying those. `set` is the model's own word, and `datum members` went away, so that one command reads a list.
 `fact add` refuses a second value in a field that holds one value, so that a change does not become a disagreement by accident.
-After letting small agents use the built commands, the agent let `dna mcp` take a name or a handle, because it started with a name and then every write failed.
+After letting small agents use the built commands, the agent let `dna mcp` take a name (D145), because it started with a name and then every write failed.
 The agent also added `answer keep --replaces`, because an answer that was written again stayed listed as stale. One answer takes one replacement, so that two writers do not leave two.
 The JSON requests, the MCP tools and the commands that programs run stay as they are, because programs depend on them. There are no aliases, because nothing is released.
 Alternatives: verbs with no group, such as `remember` and `ask`, which fill one help page; a `thing` or `thread start` command, which would suggest a second kind of thing; or new requests in DNA for each job, which changes what programs speak for a need of people at a terminal.
@@ -833,9 +833,8 @@ A word matches by its beginning, which needs no rule of any one language. DNA sa
 An answer says that history was dropped when a dropped fact could have been a match. DNA no longer has its words and does not guess them. This keeps the sentence of `spec.md` that such a question says so.
 The form of the store goes up. An older DNA would erase a text and leave its words behind, so it must not write to such a store, and R10 refuses it. There is no release yet, so no user has such a DNA from one.
 An existing store is prepared in steps while it is used, because doing it all at once can take longer than a program waits.
-In the trial, `dna datum show` refused a text that was exactly the name of one thing. The refusal now offers the search. It stays a refusal, because names are shared and change, and a command must not act on a guess. Naming in the refusal what is called so is left out, as the search shows it and the simpler rule comes first.
-Alternatives: keep leaving words out and let each application keep its own index, which drifts from the store; match any part of a word, which finds nothing for two characters, takes much more space, or is slow; let a name stand for a datum where only one has it, which changes meaning when a second one gets the name;
-or one command for handles and words, though a handle leads to one thing and words to many texts. Left out until a use needs it: whole words only, all words anywhere about one thing, words as a condition in `unless`, and a field to search in the dashboard.
+In the trial, `dna datum show` refused a text that was exactly the name of one thing. The refusal now offers the search. A name stands for a datum only as D145 says. Naming in the refusal what is called so is left out, as the search shows it and the simpler rule comes first.
+Alternatives: keep leaving words out and let each application keep its own index, which drifts from the store; match any part of a word, which finds nothing for two characters, takes much more space, or is slow; or one command for aliases and words, though an alias leads to one thing and words to many texts. Left out until a use needs it: whole words only, all words anywhere about one thing, words as a condition in `unless`, and a field to search in the dashboard.
 Not measured: 10 million datums of text, a real disk, and a check of a store that keeps words. The numbers of R4, R703, R727, R728, and R942 are measured on a disk before the code merges. What would change it: a use that needs parts of words, or an index that makes captures wait longer than cynapse can bear.
 
 **D128. The instructions no longer ask for one set of all things.** Agent, on 2026-12-24, on
@@ -856,6 +855,12 @@ and about right for these. In 200 erasures of one text, none wrote it anew. Alte
 erasure, rejected because every erasure would hold up captures; and leave the beginnings, rejected because erasing
 would be untrue. What would change it: erasures of rare words hold up captures too often, or SQLite cleans its list
 itself.
+
+**D145. An alias stands for a datum, and `alias` is what it is called.** Owner, on 2026-12-25. Two people can both be called Ada, and `--by Ada` is then refused. The owner asked: "How about adding `alias`? so user can alias `Ada` with a different name and can use that in `--by`?" The agent proposed the rules below, and the owner said: "yes, merge 102 and add `datum alias`".
+`dna datum alias <datum> <alias>` gives a datum that is there an alias. An alias leads to one datum in the view in use. One that leads to another is not given, and the refusal names that datum. `alias` replaces `handle` wherever a person or a program meets it, because the connection was already called `alias`. Every place of the command line that takes a datum takes its identity, its alias, or its name, and an option says the part that the datum plays, not the form it is typed in. An identity is read first, then a word of DNA, an alias, and a name. A name is the name of one that the view includes. A refusal for a name that leads to several offers `dna datum alias`. `view new` and `view change` tell which datums they made new.
+The agent chose the rest. A field is named by its alias `field:<text>` and never by a name, so that a person called `age` does not become the field `age`. `view new` takes the name of one that the view of `DNA_VIEW` includes, where before it made a second datum of that name. `datum alias` is refused when its author is not included, because the alias would not count. An empty text, the form of an identity, and a word of DNA are refused as `not-an-alias`. `datum add --alias` is as `--handle` was. A store keeps its table and its texts as they are. `alias` was a word of DNA in 0.1.0, so no word is renamed. The numbers of the service protocol rise (D107), because a program from before looks every text up by the old name, and a service from before does not know the new one.
+Alternatives: keep `handle`, which is a second term for what the connection already calls `alias`; and `--by-id` beside `--by`, which makes the option say the form of what is typed, and would be needed beside every option that takes a datum.
+What would change it: a name that must lead to a datum that the view does not include, or aliases that people give so often that names should be told apart another way.
 
 ## Known tensions
 

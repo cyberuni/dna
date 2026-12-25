@@ -48,8 +48,8 @@ async function everything({ ask }) {
 			{ key: 'ann' },
 			{ key: 'fact', content: 'Ann', connects: { subject: '#ann', field: 'name' } },
 			{ key: 'thread' },
-			{ key: 'handle', content: 'people/ann' },
-			{ connects: { alias: '#handle', of: '#ann' } },
+			{ key: 'alias', content: 'people/ann' },
+			{ connects: { alias: '#alias', of: '#ann' } },
 			{ key: 'line' },
 			{ connects: { subject: '#thread', timeline: '#line' } },
 			{ content: 1, connects: { member: '#ann', set: '#line' } },
@@ -69,7 +69,7 @@ async function everything({ ask }) {
 	await keep({ do: 'members', set: keys.thread, fields: ['text'], part: { from: 'last', most: 5 }, asked })
 	await keep({ do: 'timeline', scope: keys.thread, asked })
 	await keep({ do: 'threads', asked })
-	await keep({ do: 'handle', handle: 'people/ann', asked })
+	await keep({ do: 'alias', alias: 'people/ann', asked })
 	await keep({ do: 'words', words: 'call ann', corrected_too: true, part: { most: 1 }, asked })
 	await keep({ do: 'connecting', connects: [{ to: keys.ann }], corrected_too: true, part: { most: 1 }, asked })
 	await keep({ do: 'steps', from: keys.thread, ways: [{ pair: ['set', 'member'] }], asked })
@@ -212,7 +212,7 @@ test('a change whose answer is lost is not known, and is not sent again (R508, R
 	// No process can have this number, and it can work with every program, so nothing takes its place.
 	writeFileSync(
 		`${store}.door`,
-		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 3 }),
+		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 4 }),
 	)
 	const { ask } = dna({ store, program })
 	try {
@@ -247,7 +247,7 @@ test('an application is told in time when the service stops taking requests (R54
 	const store = join(folder, 'silent.dna')
 	writeFileSync(
 		`${store}.door`,
-		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 3 }),
+		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 4 }),
 	)
 	const since = Date.now()
 	try {
@@ -415,7 +415,7 @@ test('what a service does not have is named, and what may bring it (R557, R567)'
 	await new Promise((listening) => service.listen(0, '127.0.0.1', listening))
 	const store = join(folder, 'lacking.dna')
 	const refusal = async (version) => {
-		const door = { port: service.address().port, key: 'k', process: 999_999_999, version, speaks: 3 }
+		const door = { port: service.address().port, key: 'k', process: 999_999_999, version, speaks: 4 }
 		writeFileSync(`${store}.door`, JSON.stringify(door))
 		const error = await dna({ store, program })
 			.ask({ do: 'threads' })

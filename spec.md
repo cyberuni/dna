@@ -63,9 +63,9 @@ fingerprint of the content may be kept to find duplicates (D28). It is erased wi
 A datum that lives in another store is identified by that **store and the native ID it had when it was
 first referenced**, such as GitHub's `node_id` or Asana's `gid`.
 
-- **A move adds an alias.** Transferring a GitHub issue gives it a new native ID. An alias attaches the new ID
-  as a handle, and the datum keeps its identity.
-- **A readable name is a handle.** `cyberuni/dna#12` changes when the issue moves. The old handle stays
+- **A move adds an alias.** Transferring a GitHub issue gives it a new native ID. DNA attaches the new ID
+  as an alias, and the datum keeps its identity.
+- **A readable identifier is an alias.** `cyberuni/dna#12` changes when the issue moves. The old alias stays
   attached.
 - **A path is not an identity.** A hierarchy is one way of looking.
 - **A part with a stable name is a datum.** Statement `R7` of a specification has an identity: its file and
@@ -281,7 +281,7 @@ Give a part its own datum when it changes on its own, or when something depends 
 ## The starting vocabulary
 
 DNA begins with a small set of datums, so that every view can read every other. They are ordinary datums with fixed
-identities. An alias datum connects an `alias` handle `of` a datum, and a merge connects a `duplicate` `of` the
+identities. An alias datum connects a text, as `alias`, `of` a datum, and a merge connects a `duplicate` `of` the
 datum that stands for both.
 
 | For | Roles |

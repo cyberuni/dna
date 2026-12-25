@@ -234,6 +234,8 @@ decisions#D88 Updated through the command: text.
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. It did not say which parts agree. It says what the program did already. Updated: text.
 
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+
 ## R726
 
 decisions#D88

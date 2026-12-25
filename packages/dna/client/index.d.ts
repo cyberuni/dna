@@ -60,7 +60,7 @@ export interface Without {
 
 /** A question that must find nothing, or nothing is captured. Only those that count are seen: `only: "every"` sees all. */
 export type Unless =
-	| { do: 'handle'; handle: string; asked?: Asked }
+	| { do: 'alias'; alias: string; asked?: Asked }
 	| { do: 'connecting'; connects: { to: Id; role?: Id }[]; without?: Without[]; after?: Id; asked?: Asked }
 	| { do: 'state'; thing: Id; field?: Id; asked?: Asked }
 
@@ -107,7 +107,10 @@ export interface Requests {
 	members: { set: Id; fields?: Id[]; without?: Without[]; after?: Id; part?: Part; asked?: Asked }
 	timeline: { scope: Id; asked?: Asked }
 	threads: { most?: number; asked?: Asked }
-	handle: { handle: string; asked?: Asked }
+	alias: { alias: string; asked?: Asked }
+	named: { name: string; asked?: Asked }
+	/** The aliases that lead somewhere: all, those with one text, or those of one datum. */
+	aliases: { alias?: string; of?: Id; without_fields?: boolean; part?: Part; asked?: Asked }
 	/** The datums whose text holds every word in `words`, the one recorded last first, at most 100 without `part`. */
 	words: { words: string; corrected_too?: boolean; part?: Part; asked?: Asked }
 	connecting: {
@@ -298,7 +301,18 @@ export interface Answers {
 	threads: {
 		answers: { scope: Id | null; threads: { id: Id; membership: Id; recording: Recording }[]; more: boolean }[]
 	} & Named
-	handle: { datums: Id[] } & Named
+	alias: { datums: Id[] } & Named
+	named: { datums: Id[] } & Named
+	/** `connection` is the datum that connects the two. To remove an alias, capture a datum that `withdraws` it. */
+	aliases: {
+		aliases: { alias: string; of: Id; connection: Id }[]
+		count: number
+		/** How many `without_fields` left out. */
+		for_fields?: number
+		/** With `of`: some datum names it as a field or reads it by a rule, in any scope. */
+		used_as_field?: boolean
+		next?: string
+	} & Named
 	/** For each scope. Go on while there is a `next`, also when a part has no match: DNA looks at 10,000 at once. */
 	words: {
 		answers: {

@@ -350,17 +350,17 @@ fn a_thread() {
 fn handles_and_merges() {
     let mut w = World::new();
     let (issue, copy, status) = (w.named("issue"), w.named("copy"), w.named("status"));
-    for handle in ["cyberuni/dna#12", "cyberuni/core#3"] {
+    for alias in ["cyberuni/dna#12", "cyberuni/core#3"] {
         w.by(
             w.me,
             vec![
-                NewDatum::saying(handle),
+                NewDatum::saying(alias),
                 NewDatum::new().link(v::ALIAS, Ref::New(0)).link(v::OF, issue),
             ],
         );
     }
-    assert_eq!(w.ask().by_handle("cyberuni/dna#12").unwrap(), [issue], "R252");
-    assert_eq!(w.ask().by_handle("nothing").unwrap(), [], "R253");
+    assert_eq!(w.ask().by_alias("cyberuni/dna#12").unwrap(), [issue], "R252");
+    assert_eq!(w.ask().by_alias("nothing").unwrap(), [], "R253");
     let bob = w.named("bob");
     w.part(NewDatum::new().link(v::INCLUDES, bob));
     let open = w.put(NewDatum::fact(issue, status).with("open"));
@@ -787,7 +787,7 @@ fn one_handle_of_several_and_merges_in_a_chain() {
         let alias = NewDatum::new().link(v::ALIAS, Ref::New(0)).link(v::OF, of);
         w.by(w.me, vec![NewDatum::saying("both"), alias]);
     }
-    assert_eq!(w.ask().by_handle("both").unwrap(), [a, b], "R254");
+    assert_eq!(w.ask().by_alias("both").unwrap(), [a, b], "R254");
     for (duplicate, of) in [(a, b), (b, c)] {
         w.put(NewDatum::new().link(v::DUPLICATE, duplicate).link(v::OF, of));
     }
@@ -1085,18 +1085,14 @@ fn an_alias_leads_only_while_it_holds() {
     let me = w.me;
     w.by(me, vec![NewDatum::saying("old/1"), alias.clone().link(v::ENDS_AT, end)]);
     w.by(me, vec![NewDatum::saying("told/1"), alias.link(v::CLAIMED_IN, story)]);
-    assert_eq!(w.ask().by_handle("old/1").unwrap(), [], "R252, R253: ended");
+    assert_eq!(w.ask().by_alias("old/1").unwrap(), [], "R252, R253: ended");
     let then = time("2019-01-01");
     let before = w.with(|s| s.world_time = then).unwrap();
-    assert_eq!(before.by_handle("old/1").unwrap(), [issue], "R252");
-    assert_eq!(
-        w.ask().by_handle("told/1").unwrap(),
-        [issue],
-        "R252: whatever its scope"
-    );
+    assert_eq!(before.by_alias("old/1").unwrap(), [issue], "R252");
+    assert_eq!(w.ask().by_alias("told/1").unwrap(), [issue], "R252: whatever its scope");
     let (tale, chapters) = w.story("tale", 2);
     let inside = w.with(|s| (s.scopes, s.world_time) = (vec![Some(tale)], Some(WorldTime::Point(chapters[0]))));
-    let refused = inside.unwrap().by_handle("told/1");
+    let refused = inside.unwrap().by_alias("told/1");
     assert_eq!(
         refused,
         Err(Refusal::NotOnTimeline {
@@ -1106,8 +1102,8 @@ fn an_alias_leads_only_while_it_holds() {
         "R281"
     );
     let in_tale = w.with(|s| s.scopes = vec![Some(tale)]).unwrap();
-    assert_eq!(in_tale.by_handle("told/1").unwrap(), [issue], "R281: at the present");
-    assert_eq!(in_tale.by_handle("old/1").unwrap(), [], "R281: at the present");
+    assert_eq!(in_tale.by_alias("told/1").unwrap(), [issue], "R281: at the present");
+    assert_eq!(in_tale.by_alias("old/1").unwrap(), [], "R281: at the present");
     let dated = w.with(|s| (s.scopes, s.world_time) = (vec![Some(tale)], then));
     assert_eq!(dated.err(), Some(not_on_timeline(None, tale)), "R236, R281");
     // The refusal names the one that cannot be asked, and not only that there is one.

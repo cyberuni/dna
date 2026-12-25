@@ -146,6 +146,8 @@ A stranger who takes back the claim is not counted either, so DNA would say fres
 
 The specification: "It is unknown when DNA cannot tell, such as when a source gives no version."
 
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+
 ## R818
 
 A part such as "section 3" is nothing that DNA can watch. A field that is used and empty is an answer: Ann has no injuries.

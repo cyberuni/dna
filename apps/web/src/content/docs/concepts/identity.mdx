@@ -1,6 +1,6 @@
 ---
 title: Identity
-description: A datum gets its identity when it is written, or from the store that owns it. A readable name is a handle, and a move adds an alias.
+description: A datum gets its identity when it is written, or from the store that owns it. A readable identifier is an alias, and a move adds another.
 ---
 
 import DatumCard from '../../../components/DatumCard.astro'
@@ -24,17 +24,17 @@ A datum in another store is identified by that **store**, and the **native ID** 
 | Linear | The issue's UUID |
 | A database | The primary key |
 
-## A handle is not an identity
+## An alias is not an identity
 
-A readable name such as `acme/app#12` is a **handle**. People use handles because they can be read and typed.
+A readable identifier such as `acme/app#12` is an **alias**. People use aliases because they can be read and typed.
 
-A handle changes. An issue gets a new handle when it is transferred to another repository. A Linear identifier changes when its issue moves to another team. A reference that kept only the handle now points at the wrong place, or at nothing.
+An alias changes. An issue gets a new alias when it is transferred to another repository. A Linear identifier changes when its issue moves to another team. A reference that kept only the alias now points at the wrong place, or at nothing.
 
-The repository of cynapse is an example. The specification links it as `cyberuni/cynapse`, and it now lives at `spikyuni/cynapse`. The old handle still resolves, to the same repository.
+The repository of cynapse is an example. The specification links it as `cyberuni/cynapse`, and it now lives at `spikyuni/cynapse`. The old alias still resolves, to the same repository.
 
-So DNA keeps both. The store and the native ID identify the datum. A handle is attached as an **alias**, and an old one stays.
+So DNA keeps both. The store and the native ID identify the datum. DNA attaches the identifier as an **alias**, and an old one stays.
 
-Handles are useful inside DNA too. Give one to whatever you will need again, such as `field:job`, and `dna datum find` finds it.
+Aliases are useful inside DNA too. Give one to whatever you will need again, such as `field:job`, and `dna datum find` finds it.
 
 ## A move adds an alias
 
@@ -58,14 +58,14 @@ A tool refers to the issue `acme/app#12` for the first time. It records the stor
 			],
 		},
 		{ term: 'Aliases', values: [{ text: 'none' }] },
-		{ term: 'Handles', values: [{ text: 'acme/app#12' }] },
+		{ term: 'Aliases', values: [{ text: 'acme/app#12' }] },
 	]}
 />
 
 </Slide>
 <Slide title="Step 2. The issue is transferred">
 
-Someone transfers the issue to the repository `acme/export`. GitHub gives it a new native ID and a new handle. The old native ID stops resolving.
+Someone transfers the issue to the repository `acme/export`. GitHub gives it a new native ID and a new alias. The old native ID stops resolving.
 
 Nothing in DNA has changed yet. The store records the move itself, so no relation is written for it.
 
@@ -74,7 +74,7 @@ Nothing in DNA has changed yet. The store records the move itself, so no relatio
 	rows={[
 		{ term: 'Native ID', values: [{ text: 'I_kwDOA1b2c3', state: 'old' }, { text: 'I_kwDOZ9y8x7', state: 'new' }] },
 		{
-			term: 'Handles',
+			term: 'Aliases',
 			values: [
 				{ text: 'acme/app#12', note: 'redirects to the new one' },
 				{ text: 'acme/export#40', state: 'new' },
@@ -86,7 +86,7 @@ Nothing in DNA has changed yet. The store records the move itself, so no relatio
 </Slide>
 <Slide title="Step 3. The move is noticed">
 
-Later, a tool resolves the old handle `acme/app#12`. The store answers with a native ID that the datum does not have yet. That is how the move is noticed.
+Later, a tool resolves the old alias `acme/app#12`. The store answers with a native ID that the datum does not have yet. That is how the move is noticed.
 
 The new native ID becomes an alias of the same datum. The identity does not change, so every relation to the datum still holds.
 
@@ -102,9 +102,9 @@ The new native ID becomes an alias of the same datum. The identity does not chan
 		},
 		{ term: 'Aliases', values: [{ text: 'I_kwDOZ9y8x7', note: 'the native ID after the transfer', state: 'new' }] },
 		{
-			term: 'Handles',
+			term: 'Aliases',
 			values: [
-				{ text: 'acme/export#40', note: 'the current handle', state: 'new' },
+				{ text: 'acme/export#40', note: 'the current alias', state: 'new' },
 				{ text: 'acme/app#12', note: 'kept as an alias' },
 			],
 		},

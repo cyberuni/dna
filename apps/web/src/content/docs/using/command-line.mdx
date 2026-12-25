@@ -26,14 +26,26 @@ export DNA_BY=Ada              # who is speaking
 
 | To | Command |
 | --- | --- |
-| Capture one datum | `dna datum add <text>`, with `--name <name>`, `--handle <handle>`, and `--connect <role>=<datum>` as wanted |
+| Capture one datum | `dna datum add <text>`, with `--name <name>`, `--alias <alias>`, and `--connect <role>=<datum>` as wanted |
 | Capture several datums together | `dna datum capture`, with JSON as [below](#a-capture) |
 | Ask what holds for a thing | `dna datum show <thing>`, and `--field <field>` for one field |
 | See datums as they were captured | `dna datum get <datum>...` |
-| Find a datum by its handle | `dna datum find <handle>` |
+| Find a datum by its alias | `dna datum find <alias>` |
 | Find datums by the words they say, as [below](#search-by-words) | `dna datum search <words>` |
 | Find what connects a datum | `dna datum connections <datum>` |
 | Erase content for good ([a message has two parts](#erase-a-message)) | `dna datum erase <datum>...` |
+
+### Aliases
+
+| To | Command |
+| --- | --- |
+| Give a datum an alias | `dna alias add <datum> <alias>` |
+| Give its datum another alias in its place | `dna alias change <alias> <new alias>` |
+| Make an alias lead nowhere. Nothing is deleted, and it can be given again | `dna alias remove <alias>` |
+| See what an alias leads to, and each alias of that datum, with who gave it and since when | `dna alias show <alias>`, which takes an identity or a name too |
+| List the aliases in the view, each with its datum, 30 at a time. Those that DNA made for fields are only counted | `dna alias list` |
+
+A `list` gives many and takes no thing. A `show` gives one and takes that thing. `dna datum show` shows the aliases of the datum in one line.
 
 ### Sets
 
@@ -102,11 +114,24 @@ They fit the version that is installed, while the website describes the newest. 
 
 ## Name things
 
-Where a command takes a datum, give its identity, a word that DNA starts with, such as `member`, or a [handle](/dna/concepts/identity/) attached to it. A text is read as the first of these that it is. Where a command takes a field, a name such as `done` finds the field that `fact add` made.
+Where a command takes a datum, give its identity, a word that DNA starts with, such as `member`, an [alias](/dna/concepts/identity/) of it, or its name, which is what its field `name` holds. Names and aliases are read letter for letter, so `ann` is not `Ann`. A text is read as the first of these that it is, so an alias wins over a name. An option says what part the datum plays, such as `--by`, and never which of these you typed. An alias and a name are read in the view, so give `--view` or set `DNA_VIEW`. Where a command takes a field, a name such as `done` finds the field that `fact add` made, and the name of a datum is never taken for a field.
 
-Where a command takes a person (`--by`, `--awaits`, `--only`), you can also give the name of one that the view includes. A handle and a name are read in the view, so give `--view` or set `DNA_VIEW`.
+Where a command takes a person (`--by`, `--awaits`, `--only`, and `inbox`), an alias or a name is that of one that the view includes. When the view does not include the one it leads to, the refusal says so and offers `view change`. An identity is taken as typed. Where a command takes a field, an alias counts only when it leads to a field.
 
-A name or a handle that leads to nothing, or to several datums, is refused. Nothing is written then, and no person is made. To find a thing by what is said about it, [search](#search-by-words). Only `view new` and `view change` make a person from a name.
+A text that leads to nothing, or to several datums, is refused. Nothing is written then. To find a thing by what is said about it, [search](#search-by-words). Only `view new` and `view change` make a datum, from a name that nobody has, and the answer lists the new ones under `new`.
+
+### Give an alias
+
+Two people can have one name. `--by Ada` is then refused, and the refusal lists both and offers a command. Give one of them an alias, and use it wherever a command takes a datum:
+
+```sh
+dna alias add <identity> ada-work --by <identity>
+dna fact add ada-work city Taipei --by ada-work
+```
+
+An alias leads to one datum in the view. `alias add` is refused when the alias leads to a datum already, names it, and offers `alias remove`. An empty text, a text in the form of an identity, and a word of DNA cannot be an alias, and only the alias of a field begins with `field:`. The view must include the one who gives, changes, or removes the alias. When an alias leads to several datums, as a capture can make it, name the one to take it from with `--of <datum>`.
+
+An alias can be the name of another datum, which is how one of two called Ada becomes `Ada`. The alias is read first, and the answer says that the text is also a name. `datum add --name` with a name that is an alias of another datum says so too.
 
 ## Numbers and texts
 
@@ -120,7 +145,7 @@ A name or a handle that leads to nothing, or to several datums, is refused. Noth
 dna datum search sourdough starter
 ```
 
-This finds every datum whose own text holds each word you give, the one recorded last first. It looks at all texts: facts, names, messages, handles, reasons and kept answers. It does not look at numbers or at the time of a recording.
+This finds every datum whose own text holds each word you give, the one recorded last first. It looks at all texts: facts, names, messages, aliases, reasons and kept answers. It does not look at numbers or at the time of a recording.
 
 The answer is the datum that says the words, not the thing it is about, because only that datum says who said it. For a fact, the row also names the thing and the field, and a `help` line offers `datum show` for the thing.
 
@@ -138,7 +163,7 @@ Matches come in parts. `--most` and `--part` work as for `datum connections`. A 
 
 A store that an earlier DNA wrote is prepared for this while you use it. Answers are right from the first one, and only slower until it is done. An earlier DNA cannot read the store after that.
 
-A handle or a name leads to one thing. When `datum show` or `datum find` finds nothing by a text, it offers to search for it.
+An alias or a name leads to one thing. When `datum show` or `datum find` finds nothing by a text, it offers to search for it.
 
 ## Output
 
@@ -230,7 +255,7 @@ Two agents that look first and capture then can both find nothing, and both capt
 }
 ```
 
-When the question finds something, nothing is captured. The cause is `already-there`, and `found` names what is there. A question can ask for a handle (`"do": "handle"`), for what connects some datums (`"do": "connecting"`), or for what holds for a thing (`"do": "state"`). With several questions, all of them must find nothing. `dna thread post` takes one as `--unless <json>`. Each question names its view under `asked`, also when `DNA_VIEW` is set.
+When the question finds something, nothing is captured. The cause is `already-there`, and `found` names what is there. A question can ask for an alias (`"do": "alias"`), for what connects some datums (`"do": "connecting"`), or for what holds for a thing (`"do": "state"`). With several questions, all of them must find nothing. `dna thread post` takes one as `--unless <json>`. Each question names its view under `asked`, also when `DNA_VIEW` is set.
 
 A claim that has an end is out of the way once it ends, because the question asks what holds now.
 

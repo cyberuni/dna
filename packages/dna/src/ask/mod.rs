@@ -15,6 +15,7 @@ pub use holding::{Proposed, Said, SaidPart};
 pub use left::{Condition, Only};
 pub use reader::{Moment, Reader};
 pub use schema::Schema;
+pub use sets::Aliased;
 pub use sets::{Member, Members, MembersPart, Thread};
 pub use state::{FieldState, Reading, Standing};
 pub use words::Words;
@@ -151,8 +152,22 @@ pub trait Network {
     fn last(&self) -> Result<Option<Recording>, Refusal>;
     /// The newest recording made at or before a time.
     fn last_until(&self, at: i64) -> Result<Option<Recording>, Refusal>;
+    /// The datums that connect something as their field and have exactly this text as their content: the facts of one
+    /// field that say this, whether or not they hold.
+    fn saying(&self, field: Id, text: &str) -> Result<Vec<Id>, Refusal> {
+        let mut found = vec![];
+        for (_, id) in self.attached(field, Some(v::FIELD))? {
+            let says = |datum: Datum| matches!(datum.content(), Some(Content::Text(said)) if said == text);
+            if self.find(id)?.is_some_and(says) {
+                found.push(id);
+            }
+        }
+        Ok(found)
+    }
+    /// The datums that some datum connects as an alias, whatever their text.
+    fn all_aliases(&self) -> Result<Vec<Id>, Refusal>;
     /// The datums with exactly this text that some datum connects as an alias.
-    fn handles(&self, text: &str) -> Result<Vec<Id>, Refusal>;
+    fn aliases(&self, text: &str) -> Result<Vec<Id>, Refusal>;
     /// Datums whose text may hold all the words, in recorded order in the direction of `way`, beginning after a datum.
     /// None that holds them is left out. Gives fewer than `most` only when there are no more. Recordings and the words
     /// of the vocabulary are never among them.

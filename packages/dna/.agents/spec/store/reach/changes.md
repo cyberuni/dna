@@ -626,6 +626,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text. `alias` is a group, and `datum alias` is gone (decisions#D145).
+
 ## R575
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). cyberuni/dna#32 proposes the defaults in a table.
@@ -647,6 +649,8 @@ Agent's choice, 2026-12-24 (decisions#D123). The set commands and `fact withdraw
 Agent's choice, 2026-12-24 (decisions#D126). They answer from the program, not from DNA. Updated through the command: text; added sdd.decided-by decisions#D126.
 
 Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. The JSON of the lists is now said. Updated through the command: text.
+
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text. `datum show` adds `aliases`, and `alias list` and `alias show` compose their answer (decisions#D145).
 
 ## R577
 
@@ -675,6 +679,8 @@ Agent's choice, 2026-12-24 (decisions#D127). Added what a match shows, so an age
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
 ## R579
 
@@ -715,6 +721,8 @@ Agent's choice, 2026-12-24 (decisions#D123). A next step reads as what was typed
 Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. `docs` uses no store. Updated through the command: text; added sdd.decided-by decisions#D126.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text. A command that takes a name away offers the identity (decisions#D145). Also a text that begins with a hyphen (decisions#D145).
 
 ## R584
 
@@ -776,6 +784,10 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 Code review, 2026-12-25 (decisions#D144). A person could name a field `view` in 0.1.0, and an edit then changed another fact without a word.
 
+The owner asked for an alias that stands for a person, 2026-12-25 (decisions#D145). That every place which takes a datum takes its id, its alias, or its name is the brief that followed; that a field is never read by a name is the agent's choice. Updated: text.
+
+The owner approved that every place which takes a datum takes its id, its alias, or its name, 2026-12-25 (decisions#D145). The first form read a name of included ones only, which the agent had chosen, so `datum add --name Ann` and then `fact add Ann` failed. Updated: text. A plain alias names a field only when it leads to one, and merged datums are one by name (decisions#D145). A field is looked for in every scope (decisions#D145).
+
 ## R881
 
 Agent's choice, 2026-12-24 (decisions#D123). A wrong or a shared handle must not change, or erase, some other datum.
@@ -785,6 +797,8 @@ Updated through the command: text.
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+A name is now read wherever a datum is taken, so a text can lead to none or to several by name too (decisions#D145). Updated: text.
 
 ## R882
 
@@ -800,6 +814,10 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 
 Second code review, 2026-12-25 (decisions#D144). What both options together do was not said.
 
+The rule by which these read a name is now that of every datum (R880), and a refusal for several is R988 (decisions#D145). Updated: text.
+
+Who acts is still one that the view includes. What a name is comes from R880 now, and a name of one that is not included has its own refusal, R992 (decisions#D145). Updated: text. An alias obeys what a name obeys, after a review showed that an alias of one who is not included recorded what did not count (decisions#D145). Who is shut out by an alias of their name is told how to get it back (decisions#D145).
+
 ## R883
 
 Agent's choice, 2026-12-24 (decisions#D123). A handle and a voice are read in an instance, so each command that reads one must be able to name it.
@@ -809,6 +827,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Upda
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
 ## R884
 
@@ -822,6 +842,8 @@ Agent's choice, 2026-12-24 (decisions#D123). `mcp` takes `--by` and needs none. 
 
 Agent's choice, 2026-12-24 (decisions#D123). Naming a new thing needed hand-written JSON.
 
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+
 ## R886
 
 Agent's choice, 2026-12-24 (decisions#D123). A handle that leads to two things is refused everywhere it is used.
@@ -831,6 +853,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. A ha
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text. Refuses what `alias add` refuses, and offers `alias remove` (decisions#D145).
 
 ## R887
 
@@ -851,6 +875,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 Code review, 2026-12-25 (decisions#D144). Facts under the old name of a word are shown under the new one, so a new field with the old name would part them.
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text. A text that leads to no field makes one (decisions#D145). Says when the text of a new field is an alias too (decisions#D145).
 
 ## R889
 
@@ -906,6 +932,10 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums, and app
 
 Second code review, 2026-12-25 (decisions#D144). Who is given twice was not said.
 
+Updated with the word `alias` (decisions#D145). That a name someone included has is refused is said here too. Updated: text.
+
+A name that one datum has includes that datum, where it made a second one (decisions#D145). Updated: text.
+
 ## R896
 
 Agent's choice, 2026-12-24 (decisions#D123). An addition by someone who does not count has no effect (store#R18), and a second person with the name of a voice could not be told from the first.
@@ -918,6 +948,8 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums, and app
 
 Second code review, 2026-12-25 (decisions#D144). One command could include two of one name, whom no name could tell apart later.
 
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+
 ## R897
 
 Agent's choice, 2026-12-24 (decisions#D123). Set-up is where the first people of an instance are made.
@@ -925,6 +957,10 @@ Agent's choice, 2026-12-24 (decisions#D123). Set-up is where the first people of
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
+A name of one that the view of `DNA_VIEW` includes made a second datum of that name, which no name could tell apart. It is now taken, as at every other place (decisions#D145, the agent's choice). Updated: text.
+
+`--include` takes a datum of the name whether or not the view of `DNA_VIEW` includes it (decisions#D145). The rest of `view new` is left for later work. Updated: text.
 
 ## R898
 
@@ -967,6 +1003,8 @@ Agent's choice, 2026-12-24 (decisions#D123). A fresh spec judge showed that a me
 Agent's choice, 2026-12-24 (decisions#D123). Putting something on a list needed hand-written JSON.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
 ## R903
 
@@ -1018,6 +1056,8 @@ Agent's choice, 2026-12-24 (decisions#D123). Small agents ran `dna mcp --by <nam
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+
 ## R908
 
 Agent's choice, 2026-12-24 (decisions#D123). A stale answer that was written again stayed in the list beside the new one.
@@ -1048,9 +1088,11 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 ## R944
 
-Agent's choice, 2026-12-24 (decisions#D127). In the trial, `datum show` refused a text that was exactly the name of one thing, and agents then read the list of changes. R882 lets only a voice be named, because names are shared and change.
+Agent's choice, 2026-12-24 (decisions#D127). In the trial, `datum show` refused a text that was exactly the name of one thing, and agents then read the list of changes. R882 then let only a voice be named. Since decisions#D145 a name finds any datum, and the search is offered for a text that leads to none.
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. Simpler first: naming the datums that are called so is left out. Updated through the command: text.
+
+A name now stands for a datum that the view includes (R880), so the old reason was no longer true (decisions#D145). Updated: text.
 
 ## R960
 
@@ -1077,3 +1119,67 @@ Cold spec judge, 2026-12-24: the path of R962 had no extension.
 The rename of 2026-12-25 (decisions#D144). An old name that was ignored without a word would give an answer to another question than the one asked.
 
 Independent spec judge, 2026-12-25, after the rename (decisions#D144). A handle may have the old name of a word, `view new` and the tools for agents were left out, and so was E507.
+
+## R984
+
+The owner approved `alias add` as the command, 2026-12-25 (decisions#D145). Added.
+
+## R985
+
+The owner approved that an alias leads to one datum, and what is refused, 2026-12-25, and `alias remove` is offered (decisions#D145). Added. Names the datum (decisions#D145).
+
+## R986
+
+What cannot be an alias, approved 2026-12-25 (decisions#D145). Added. Holds for `alias change` too (decisions#D145). `field:` is for fields (decisions#D145).
+
+## R987
+
+The agent's choice (decisions#D145): the alias would not count, and no command would find the datum by it. Added. Holds for `change` and `remove` too (decisions#D145).
+
+## R988
+
+So that two of one name can be told apart without another option (decisions#D145). Added. Offers `alias add` (decisions#D145).
+
+## R989
+
+A mistyped name silently made a datum (decisions#D145). Added. Also tells what was there before (decisions#D145).
+
+## R990
+
+The names that `handle` had are refused as those of the rename before are (decisions#D144, D145). Added.
+
+## R992
+
+So that a refusal does not say that nobody has a name that a datum has (decisions#D145). Added.
+
+## R993
+
+Added (decisions#D145). Says where the old text still leads (decisions#D145).
+
+## R994
+
+Added (decisions#D145). Says where the text still leads, and that what is connected again is given anew (decisions#D145). The text may still lead elsewhere (decisions#D145).
+
+## R995
+
+Added (decisions#D145).
+
+## R996
+
+Added (decisions#D145).
+
+## R997
+
+Added (decisions#D145). Field aliases are counted and not listed, which the owner agreed, and the list goes in parts (decisions#D145).
+
+## R998
+
+Added (decisions#D145). Says what `--by` then means (decisions#D145).
+
+## R999
+
+Added (decisions#D145).
+
+## R1000
+
+Added (decisions#D145). Merged datums, and who gave what was connected again (decisions#D145).

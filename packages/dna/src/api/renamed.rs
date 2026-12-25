@@ -5,6 +5,7 @@ pub fn part(old: &str, of_new_view: bool) -> Option<&'static str> {
     Some(match old {
         "instances" => "views",
         "set-up" => "new-view",
+        "handle" => "alias",
         "voices" if of_new_view => "include",
         "voices" => "only",
         _ => return word(old),
@@ -20,7 +21,7 @@ pub fn word(old: &str) -> Option<&'static str> {
     }
 }
 
-/// Whether a word of the starting vocabulary has this name since a rename. A store from before it may hold a handle that a
+/// Whether a word of the starting vocabulary has this name since a rename. A store from before it may hold an alias that a
 /// person gave with that text.
 pub fn is_new_word(text: &str) -> bool {
     matches!(text, "view" | "includes")
@@ -33,6 +34,7 @@ pub fn typed(old: &str, words: &[String]) -> Option<&'static str> {
         "instance" => "view",
         "set-up" => "new",
         "add-voice" => "change",
+        "--handle" => "--alias",
         "--instance" | "-i" => "--view",
         "--voice"
             if words
@@ -56,6 +58,7 @@ pub fn tool(old: &str) -> Option<&'static str> {
     match old {
         "dna_instances" => Some("dna_views"),
         "dna_set_up" => Some("dna_new_view"),
+        "dna_handle" => Some("dna_alias"),
         _ => None,
     }
 }

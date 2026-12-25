@@ -125,7 +125,7 @@ flowchart TD
   <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D95 -->
 - **R816** (assumed) A kept answer is unknown, when nothing makes it stale, for each source that is a datum whose author the question does not count, except a datum that connects nothing (E806, E808).
   <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D96 -->
-- **R817** (induced) A kept answer is unknown, when nothing makes it stale, for each source that has no content and connects nothing, and of which nothing is recorded then or now, such as a file that DNA only has a handle for (E806, E808).
+- **R817** (induced) A kept answer is unknown, when nothing makes it stale, for each source that has no content and connects nothing, and of which nothing is recorded then or now, such as a file that DNA only has an alias for (E806, E808).
   <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D96 -->
 - **R818** (assumed) A kept answer is unknown, when nothing makes it stale, for each reading of a part that gives nothing then or now, unless the part is a word of the starting vocabulary or a field in which the store holds a fact (E806, E808).
   <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D96 -->

@@ -17,10 +17,10 @@ fn put(ada: &Ada, set: &str, name: &str) -> String {
 #[test]
 fn a_set_is_shown_in_order_with_what_is_left_out() {
     let ada = Ada::new();
-    let todo = ada.add(&["--name", "Todo", "--handle", "list:todo"]);
+    let todo = ada.add(&["--name", "Todo", "--alias", "list:todo"]);
     let milk = put(&ada, "list:todo", "Milk");
     let eggs = put(&ada, "list:todo", "Eggs");
-    let out = ada.done(&["set", "add", "list:todo", "--name", "Tea", "--handle", "shop/tea"]);
+    let out = ada.done(&["set", "add", "list:todo", "--name", "Tea", "--alias", "shop/tea"]);
     assert!(
         out.starts_with("datum: ") && out.contains("\nmembership: ") && out.contains("point: "),
         "R902: {out}"
@@ -94,12 +94,12 @@ fn a_set_is_shown_in_order_with_what_is_left_out() {
         "R903: {refused}"
     );
     ada.refused(
-        &["set", "add", &todo, "--name", "Again", "--handle", "shop/tea"],
+        &["set", "add", &todo, "--name", "Again", "--alias", "shop/tea"],
         "already-there",
     );
     ada.not_understood(&["set", "add", &todo]);
     ada.not_understood(&["set", "add", &todo, &other, "--name", "x"]);
-    ada.not_understood(&["set", "add", &todo, &other, "--handle", "x/y"]);
+    ada.not_understood(&["set", "add", &todo, &other, "--alias", "x/y"]);
     let told = ada.place.run(&["set", "add", &todo, "--name", "x", "--by", &ada.me]);
     assert!(
         told.status == 1 && told.out.contains("cause: no-view"),
@@ -118,8 +118,8 @@ fn a_set_is_shown_in_order_with_what_is_left_out() {
 #[test]
 fn a_datum_moves_from_one_set_to_another() {
     let ada = Ada::new();
-    let todo = ada.add(&["--handle", "list:todo"]);
-    let done = ada.add(&["--handle", "list:done"]);
+    let todo = ada.add(&["--alias", "list:todo"]);
+    let done = ada.add(&["--alias", "list:done"]);
     let first = put(&ada, &done, "First");
     let milk = put(&ada, &todo, "Milk");
     let eggs = put(&ada, &todo, "Eggs");
@@ -187,7 +187,7 @@ fn rows(all: &[(&str, u64)]) -> Vec<(String, u64)> {
 #[test]
 fn an_outline_goes_into_each_set_once_at_its_least_depth() {
     let ada = Ada::new();
-    let root = ada.add(&["--handle", "map/root"]);
+    let root = ada.add(&["--alias", "map/root"]);
     let a = put(&ada, &root, "a");
     let b = put(&ada, &root, "b");
     let a1 = put(&ada, &a, "a1");

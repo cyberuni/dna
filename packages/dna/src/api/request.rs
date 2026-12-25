@@ -55,8 +55,28 @@ pub enum Request {
         #[serde(default)]
         asked: Asked,
     },
-    Handle {
-        handle: String,
+    Alias {
+        alias: String,
+        #[serde(default)]
+        asked: Asked,
+    },
+    /// The aliases that lead somewhere: all, those with one text, or those of one datum.
+    Aliases {
+        #[serde(default)]
+        alias: Option<String>,
+        #[serde(default)]
+        of: Option<String>,
+        /// Leaves out the aliases whose text begins with `field:`, which DNA makes for fields, and says how many.
+        #[serde(default)]
+        without_fields: bool,
+        /// With a part, each alias of a datum is given once.
+        part: Option<AskedPart>,
+        #[serde(default)]
+        asked: Asked,
+    },
+    /// The datums whose field `name` holds exactly this text.
+    Named {
+        name: String,
         #[serde(default)]
         asked: Asked,
     },
@@ -231,8 +251,8 @@ pub struct NewCapture {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "do", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum AskedUnless {
-    Handle {
-        handle: String,
+    Alias {
+        alias: String,
         #[serde(default)]
         asked: Asked,
     },

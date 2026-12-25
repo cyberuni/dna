@@ -1,14 +1,24 @@
-//! The members of a set by list, and the datums a handle leads to.
+//! The members of a set by list, and the datums an alias or a name leads to.
 
-use super::{Condition, Network, Only, Place, Reader, Refusal, Toward};
-use crate::datum::{vocabulary as v, Id};
+use super::{Condition, Network, Only, Place, Reader, Reading, Refusal, Standing, Toward};
+use crate::datum::{vocabulary as v, Content, Id};
 use std::{
     cmp::Ordering,
-    collections::{BinaryHeap, HashSet},
+    collections::{BTreeSet, BinaryHeap, HashSet},
 };
 
 /// More than any set has, and still a number that a store can count to.
 const ALL: usize = 1 << 40;
+
+/// One alias of one datum, and the datum that connects the two.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Aliased {
+    pub alias: String,
+    pub of: Id,
+    pub connection: Id,
+    /// The datum that holds the alias as text.
+    pub text: Id,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Member {
@@ -263,11 +273,102 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(members)
     }
 
-    /// Every datum that a handle, such as `cyberuni/dna#12`, leads to.
-    pub fn by_handle(&self, handle: &str) -> Result<Vec<Id>, Refusal> {
+    /// Every datum whose field `name` holds exactly this text. Only the facts that say the text are looked at, and then
+    /// what holds for each datum that they are about.
+    pub fn by_name(&self, name: &str) -> Result<Vec<Id>, Refusal> {
+        let mut about = BTreeSet::new();
+        for fact in self.network.saying(v::NAME, name)? {
+            if let Some(fact) = self.datum(fact)? {
+                about.extend(fact.all(v::SUBJECT));
+            }
+        }
         let mut found = vec![];
-        for handle in self.network.handles(handle)? {
-            for alias in self.attached(handle, v::ALIAS)? {
+        for thing in about {
+            let state = self.field_in(thing, v::NAME, None)?;
+            let Reading::Facts(facts) = state.reading else {
+                continue;
+            };
+            let holds = |one: &Standing| matches!(one.fact.content(), Some(Content::Text(said)) if said == name);
+            if facts.iter().any(holds) {
+                // Those that were merged are one, and it is the one that they were merged into.
+                found.push(self.merged_into(thing)?);
+            }
+        }
+        found.sort_unstable();
+        found.dedup();
+        Ok(found)
+    }
+
+    /// Whether some datum names this one as a field, or reads it by a rule, in any scope and by whoever recorded it.
+    pub fn used_as_field(&self, id: Id) -> Result<bool, Refusal> {
+        Ok(!self.attached(id, v::FIELD)?.is_empty() || !self.attached(id, v::READS)?.is_empty())
+    }
+
+    /// The aliases that lead somewhere now: all of them, those with one text, or those of one datum. With no text, the
+    /// aliases of a datum are those of all that are merged with it. Ordered by the text.
+    pub fn aliased(&self, alias: Option<&str>, of: Option<Id>) -> Result<Vec<Aliased>, Refusal> {
+        let things = match of {
+            Some(of) if alias.is_none() => Some(self.merged(of)?),
+            of => of.map(|of| vec![of]),
+        };
+        let connections = match (alias, &things) {
+            (None, Some(things)) => {
+                let mut connections = vec![];
+                for thing in things {
+                    connections.extend(self.attached(*thing, v::OF)?);
+                }
+                connections
+            }
+            _ => {
+                let texts = match alias {
+                    Some(alias) => self.network.aliases(alias)?,
+                    None => self.network.all_aliases()?,
+                };
+                let mut connections = vec![];
+                for text in texts {
+                    connections.extend(self.attached(text, v::ALIAS)?);
+                }
+                connections
+            }
+        };
+        let mut found = vec![];
+        let mut seen = HashSet::new();
+        for connection in connections {
+            if !seen.insert(connection) || !self.stands(connection)? || !self.holds_in_time(connection, None)? {
+                continue;
+            }
+            let held = self.held(connection)?;
+            for text in held.all(v::ALIAS) {
+                let Some(datum) = self.datum(text)? else {
+                    continue;
+                };
+                let Some(Content::Text(said)) = datum.content() else {
+                    continue;
+                };
+                if alias.is_some_and(|alias| alias != said) {
+                    continue;
+                }
+                for one in held.all(v::OF) {
+                    if things.as_ref().is_none_or(|things| things.contains(&one)) {
+                        found.push(Aliased {
+                            alias: said.clone(),
+                            of: one,
+                            connection,
+                            text,
+                        });
+                    }
+                }
+            }
+        }
+        found.sort_by(|a, b| (&a.alias, a.of, a.connection).cmp(&(&b.alias, b.of, b.connection)));
+        Ok(found)
+    }
+
+    /// Every datum that an alias, such as `cyberuni/dna#12`, leads to.
+    pub fn by_alias(&self, alias: &str) -> Result<Vec<Id>, Refusal> {
+        let mut found = vec![];
+        for alias in self.network.aliases(alias)? {
+            for alias in self.attached(alias, v::ALIAS)? {
                 if self.stands(alias)? && self.holds_in_time(alias, None)? {
                     found.extend(self.held(alias)?.all(v::OF));
                 }

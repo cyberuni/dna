@@ -52,8 +52,8 @@ export function story({ ask }) {
 			{ content: 'Eve', connects: { subject: '#eve', field: 'name' } },
 			{ content: 30, connects: { subject: '#eve', field: '#age' } },
 			{ key: 'moved', content: 'Oslo', connects: { subject: '#eve', field: '#home' } },
-			{ key: 'handle', content: 'people/eve' },
-			{ connects: { alias: '#handle', of: '#eve' } },
+			{ key: 'alias', content: 'people/eve' },
+			{ connects: { alias: '#alias', of: '#eve' } },
 		],
 	}).keys
 	ask({ do: 'capture', by: bot, datums: [{ content: 31, connects: { subject: made.eve, field: made.age } }] })

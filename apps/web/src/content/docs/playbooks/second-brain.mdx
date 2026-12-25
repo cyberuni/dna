@@ -22,7 +22,7 @@ export DNA_BY=Ada
 One thing takes three commands: a name, an address, and one line on why you keep it:
 
 ```sh
-dna datum add --name ripgrep --handle ripgrep
+dna datum add --name ripgrep --alias ripgrep
 dna fact add ripgrep url https://github.com/BurntSushi/ripgrep
 dna fact add ripgrep note "Searches the files of a folder for a pattern, and skips what .gitignore lists."
 ```
@@ -30,7 +30,7 @@ dna fact add ripgrep note "Searches the files of a folder for a pattern, and ski
 A shell function makes that one line. Here are fourteen more:
 
 ```sh
-save() { dna datum add --name "$1" --handle "$1" && dna fact add "$1" url "$2" && dna fact add "$1" note "$3"; }
+save() { dna datum add --name "$1" --alias "$1" && dna fact add "$1" url "$2" && dna fact add "$1" note "$3"; }
 save fd https://github.com/sharkdp/fd "Finds files by their names. Simpler than find."
 save bat https://github.com/sharkdp/bat "Prints a file with syntax highlighting."
 save hyperfine https://github.com/sharkdp/hyperfine "Benchmarks commands: runs each many times and compares."
@@ -52,12 +52,12 @@ save biome https://github.com/biomejs/biome "Formats and lints JavaScript, TypeS
 A topic is a list. A thing can be in more than one:
 
 ```sh
-dna datum add --name "Terminal tools" --handle terminal
+dna datum add --name "Terminal tools" --alias terminal
 for tool in ripgrep fd bat fzf zoxide delta hyperfine jq just; do dna set add terminal $tool; done
-dna datum add --name "Python" --handle python
+dna datum add --name "Python" --alias python
 dna set add python ruff
 dna set add python uv
-dna datum add --name "Code quality" --handle quality
+dna datum add --name "Code quality" --alias quality
 for tool in ruff eslint prettier biome; do dna set add quality $tool; done
 ```
 

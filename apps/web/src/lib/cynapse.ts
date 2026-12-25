@@ -67,11 +67,11 @@ export const useCases: UseCase[] = [
 			title: 'A runtime registers a session, and later renames and retires it',
 			lanes: ['Runtime', 'DNA', 'Another process'],
 			steps: [
-				say('Runtime', 'DNA', 'capture worker-1, unless this handle leads somewhere'),
+				say('Runtime', 'DNA', 'capture worker-1, unless this alias leads somewhere'),
 				say('Another process', 'DNA', 'the same, at the same moment'),
 				reply('DNA', 'Runtime', 'made: this is its address'),
 				reply('DNA', 'Another process', 'there already: the same address'),
-				say('Runtime', 'DNA', 'attach another handle: payments'),
+				say('Runtime', 'DNA', 'attach another alias: payments'),
 				say('Runtime', 'DNA', 'attach a fact: status is retired'),
 			],
 		},
@@ -102,7 +102,7 @@ export const useCases: UseCase[] = [
 			lanes: ['Worker', 'DNA', 'GitHub'],
 			steps: [
 				say('Worker', 'GitHub', 'reads issue 7, which stays there'),
-				say('Worker', 'DNA', 'which datum has the handle github:acme/shop#7?'),
+				say('Worker', 'DNA', 'which datum has the alias github:acme/shop#7?'),
 				reply('DNA', 'Worker', 'the thread'),
 				say('Worker', 'DNA', 'post: "Card payments pass."'),
 				say('DNA', 'DNA', 'gives it the next place, and the time'),
@@ -133,7 +133,7 @@ export const useCases: UseCase[] = [
 			lanes: ['Captain', 'cynapse', 'DNA', 'Reviewer'],
 			steps: [
 				say('Captain', 'cynapse', 'send to reviewer: "Please look at #9."'),
-				say('cynapse', 'DNA', 'who has this handle?'),
+				say('cynapse', 'DNA', 'who has this alias?'),
 				reply('DNA', 'cynapse', 'two of them'),
 				reply('cynapse', 'Captain', 'refused: here are both'),
 				say('Captain', 'cynapse', 'send to shop/reviewer'),
@@ -229,16 +229,16 @@ export const useCases: UseCase[] = [
 			title: 'A repository is renamed, and both names lead to its channel',
 			lanes: ['Runtime', 'DNA', 'Another runtime'],
 			steps: [
-				say('Runtime', 'DNA', 'which datum has the handle github:acme/shop?'),
+				say('Runtime', 'DNA', 'which datum has the alias github:acme/shop?'),
 				reply('DNA', 'Runtime', 'the channel'),
-				say('Runtime', 'DNA', 'it is acme/store now: attach that handle too'),
-				say('Another runtime', 'DNA', 'which datum has the handle github:acme/shop?'),
+				say('Runtime', 'DNA', 'it is acme/store now: attach that alias too'),
+				say('Another runtime', 'DNA', 'which datum has the alias github:acme/shop?'),
 				reply('DNA', 'Another runtime', 'the same channel'),
 			],
 		},
 		mark: 'works',
 		finding:
-			'A datum has as many handles as it needs, each with when it began to hold. Making the channel for the first time is safe in the same way as in UC1.',
+			'A datum has as many aliases as it needs, each with when it began to hold. Making the channel for the first time is safe in the same way as in UC1.',
 		gaps: [],
 	},
 	{
@@ -601,7 +601,7 @@ export const useCases: UseCase[] = [
 			title: 'cyber-truss adds a type, and an app that does not know it shows it',
 			lanes: ['cyber-truss', 'DNA', 'App'],
 			steps: [
-				say('cyber-truss', 'DNA', 'a datum with the handle truss.arbitration'),
+				say('cyber-truss', 'DNA', 'a datum with the alias truss.arbitration'),
 				say('cyber-truss', 'DNA', 'this thread is typed as that datum'),
 				say('App', 'DNA', 'the thread, with its types'),
 				reply('DNA', 'App', 'typed: truss.arbitration'),

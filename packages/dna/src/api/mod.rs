@@ -12,12 +12,12 @@ pub use request::Request;
 
 use crate::{
     ask::{
-        moment, person, Condition, Match, Member, Only, Place, Reader, Schema, Settings, Toward, Way, Whose, Words,
-        WorldTime,
+        moment, person, Aliased, Condition, Match, Member, Only, Place, Reader, Schema, Settings, Toward, Way, Whose,
+        Words, WorldTime,
     },
     capture::{views, Capture, Edit, Meaning, NewDatum, NewView, Question, Ref, Start, Unless, Who, Written},
     copy::{self, elsewhere},
-    datum::{vocabulary as v, Id, Link, Recording},
+    datum::{vocabulary as v, Content, Id, Link, Recording},
     derive::{Judge, State, Wanted},
     follow::BEGINNING,
     forget::{self, Erasure},
@@ -427,9 +427,95 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             used = Some(reader);
             json!({ "answers": answers })
         }
-        Request::Handle { handle, asked } => {
+        Request::Alias { alias, asked } => {
             let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
-            let told = json!({ "datums": names.texts(&reader.by_handle(handle)?) });
+            let told = json!({ "datums": names.texts(&reader.by_alias(alias)?) });
+            used = Some(reader);
+            told
+        }
+        Request::Aliases {
+            alias,
+            of,
+            without_fields,
+            part,
+            asked,
+        } => {
+            let settings = to_settings(&names, asked, now)?;
+            let reader = Reader::new(store, &settings)?;
+            let of = of.as_ref().map(|of| names.id(of)).transpose()?;
+            let mut rows = reader.aliased(alias.as_deref(), of)?;
+            // Each alias of a datum is counted once, however many datums connect the two.
+            let mut pairs: Vec<&Aliased> = rows.iter().collect();
+            pairs.dedup_by(|a, b| (&a.alias, a.of) == (&b.alias, b.of));
+            let for_fields = match without_fields {
+                true => pairs.iter().filter(|one| is_for_a_field(&one.alias)).count(),
+                false => 0,
+            };
+            let count = pairs.len() - for_fields;
+            drop(pairs);
+            if *without_fields {
+                rows.retain(|one| !is_for_a_field(&one.alias));
+            }
+            let mut next = None;
+            if let Some(asked) = part {
+                rows.dedup_by(|a, b| (&a.alias, a.of) == (&b.alias, b.of));
+                let part = Part::of(&names, &settings, ("aliases", alias, of, without_fields), asked)?;
+                let toward_end = part.toward == Toward::End;
+                if let Some(after) = part.after {
+                    // Where the part before ended: the text of its alias, and its datum.
+                    let text = store.find(after.place.membership)?;
+                    let Some(Content::Text(said)) = text.as_ref().and_then(|text| text.content()) else {
+                        return Err(Failure::not_held(after.place.membership));
+                    };
+                    let place = (said.as_str(), after.datum);
+                    rows.retain(|one| match toward_end {
+                        true => (one.alias.as_str(), one.of) > place,
+                        false => (one.alias.as_str(), one.of) < place,
+                    });
+                }
+                if rows.len() > part.most {
+                    if toward_end {
+                        rows.truncate(part.most);
+                    } else {
+                        rows.drain(..rows.len() - part.most);
+                    }
+                    let edge = if toward_end { rows.last() } else { rows.first() };
+                    next = edge.map(|one| {
+                        let place = Place {
+                            position: None,
+                            membership: one.text,
+                        };
+                        part.next(&After {
+                            scope: None,
+                            place,
+                            datum: one.of,
+                        })
+                    });
+                }
+            }
+            let all: Vec<_> = rows
+                .into_iter()
+                .map(|one| {
+                    json!({ "alias": one.alias, "of": names.text(one.of), "connection": names.text(one.connection) })
+                })
+                .collect();
+            let used_as_field = of.map(|of| reader.used_as_field(of)).transpose()?;
+            used = Some(reader);
+            let mut told = json!({ "aliases": all, "count": count });
+            if used_as_field == Some(true) {
+                told["used_as_field"] = true.into();
+            }
+            if for_fields > 0 {
+                told["for_fields"] = for_fields.into();
+            }
+            if let Some(next) = next {
+                told["next"] = next.into();
+            }
+            told
+        }
+        Request::Named { name, asked } => {
+            let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
+            let told = json!({ "datums": names.texts(&reader.by_name(name)?) });
             used = Some(reader);
             told
         }
@@ -780,7 +866,7 @@ fn to_only(
 fn to_unless(names: &Names<'_>, asked: &[AskedUnless], now: i64) -> Result<Vec<Unless>, Failure> {
     let one = |one: &AskedUnless| {
         let (question, asked) = match one {
-            AskedUnless::Handle { handle, asked } => (Question::Handle(handle.clone()), asked),
+            AskedUnless::Alias { alias, asked } => (Question::Alias(alias.clone()), asked),
             AskedUnless::Connecting {
                 connects,
                 without,
@@ -800,6 +886,11 @@ fn to_unless(names: &Names<'_>, asked: &[AskedUnless], now: i64) -> Result<Vec<U
         Ok(Unless { question, settings })
     };
     asked.iter().map(one).collect()
+}
+
+/// Whether this is an alias that DNA makes for a field.
+fn is_for_a_field(alias: &str) -> bool {
+    alias.starts_with("field:")
 }
 
 /// What an actor is told once a capture is held.

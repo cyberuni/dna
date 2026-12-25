@@ -154,7 +154,7 @@ flowchart TD
 
 ### UC32
 
-- **R725** (assumed) A check says that a store is whole when every part of its file can be read and what the store keeps to find datums agrees with the datums (what connects each one, the order and the newest members of sets, the handles, the words, and what was dropped), every datum that a datum or a recording connects is in the store, as what is connected or as a role, also as one that was erased or dropped, and every datum of a confirmed capture has its recording. Otherwise it says that the store is not whole (E713, E714).
+- **R725** (assumed) A check says that a store is whole when every part of its file can be read and what the store keeps to find datums agrees with the datums (what connects each one, the order and the newest members of sets, the aliases, the words, and what was dropped), every datum that a datum or a recording connects is in the store, as what is connected or as a role, also as one that was erased or dropped, and every datum of a confirmed capture has its recording. Otherwise it says that the store is not whole (E713, E714).
   <!-- ail sdd.from: UC32; sdd.decided-by: decisions#D88 -->
 - **R726** (assumed) A check of a store that is not whole names what is wrong, at most 100 things, and says when there may be more. It repairs nothing, and changes nothing in the store beyond the cleaning up that any request leads to (R711, R712) (E714).
   <!-- ail sdd.from: UC32; sdd.decided-by: decisions#D88 -->

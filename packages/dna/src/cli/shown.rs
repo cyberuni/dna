@@ -60,7 +60,9 @@ pub fn show(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) 
         "threads" => threads(answer, how, shown),
         "members" => members(answer, how, shown),
         "connecting" => connecting(answer, how, shown),
-        "handle" => handle(answer, how, shown),
+        "alias" => alias(answer, how, shown),
+        "named" => named(answer, how, shown),
+        "aliases" => aliases(answer, shown),
         "words" => words(answer, how, shown),
         "state" => state(answer, how, shown),
         "get" => get(answer, how, shown),
@@ -575,7 +577,7 @@ fn words(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     }
 }
 
-fn handle(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
+fn alias(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let items: Vec<Value> = each(answer, "datums")
         .map(|id| json!({ "id": id, "name": answer["names"][id.as_str().unwrap_or_default()] }))
         .collect();
@@ -584,13 +586,48 @@ fn handle(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
             .steps
             .offer(&["datum", "show", first], how.request["asked"]["view"].as_str());
     } else {
-        let text = text(&how.request["handle"]);
+        let text = text(&how.request["alias"]);
         match how.request["asked"]["view"].as_str() {
             Some(view) if has_word(&text) => shown.steps.search(&text, view),
             _ => shown.steps.offer(&["change", "recent"], None),
         }
     }
-    shown.list("datums", items, "0 datums have this handle");
+    shown.list("datums", items, "0 datums have this alias");
+}
+
+fn named(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
+    let items: Vec<Value> = each(answer, "datums")
+        .map(|id| json!({ "id": id, "name": answer["names"][id.as_str().unwrap_or_default()] }))
+        .collect();
+    if let Some(first) = each(answer, "datums").next().and_then(Value::as_str) {
+        shown
+            .steps
+            .offer(&["datum", "show", first], how.request["asked"]["view"].as_str());
+    }
+    shown.list("datums", items, "0 datums have this name");
+}
+
+fn aliases(answer: &Value, shown: &mut Shown<'_>) {
+    let items: Vec<Value> = each(answer, "aliases")
+        .map(|one| {
+            let id = one["of"].clone();
+            json!({ "alias": one["alias"], "datum": id, "name": answer["names"][id.as_str().unwrap_or_default()] })
+        })
+        .collect();
+    shown.put("count", answer["count"].clone());
+    if let Some(many) = answer["for_fields"].as_u64() {
+        let what = if many == 1 {
+            "alias that DNA made for a field"
+        } else {
+            "aliases that DNA made for fields"
+        };
+        shown.put("not_shown", format!("{many} {what}"));
+    }
+    shown.list("aliases", items, "0 aliases");
+    if let Some(next) = answer["next"].as_str() {
+        shown.put("more", true);
+        shown.steps.go_on("--part", next);
+    }
 }
 
 fn state(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {

@@ -109,7 +109,7 @@ fn a_move_keeps_the_others_that_a_membership_holds() {
 fn a_withdrawal_does_not_take_a_fact_from_another_thing() {
     let ada = Ada::new();
     let [a, b] = ["a", "b"].map(|text| ada.add(&[text]));
-    let field = ada.add(&["--handle", "field:colour"]);
+    let field = ada.captured_alias(&["colour"], "field:colour");
     let shared = json!([{ "content": 3, "connects": { "subject": [a, b], "field": field } }]);
     capture(&ada, shared);
     let refused = ada.refused(&["fact", "withdraw", &a, "colour"], "shared-fact");

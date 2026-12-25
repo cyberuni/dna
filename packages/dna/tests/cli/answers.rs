@@ -162,7 +162,7 @@ fn a_stale_answer_offers_to_be_written_again() {
     let offered = again(&ada, &["answer", "check", &second, &first]).expect("R909");
     assert!(offered.contains(&format!("--replaces {first} ")), "R909: {offered}");
 
-    // By a handle, it is offered by that handle.
+    // By an alias, it is offered by that alias.
     ada.done(&["datum", "capture", &format!(
         r##"{{"by":"{}","datums":[{{"key":"h","content":"sum/one"}},{{"connects":{{"alias":"#h","of":"{first}"}}}}]}}"##,
         ada.me

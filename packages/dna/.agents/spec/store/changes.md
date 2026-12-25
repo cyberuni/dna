@@ -136,6 +136,8 @@ Brought in line with the specification as rewritten on 2026-12-22 around one kin
 
 On 2026-12-22 the handle and the alias were told apart, as `spec.md` has them. The alias is the datum that connects the two.
 
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+
 ## K6
 
 Record before 2026-12-22: (induced, 90048fd, the 2026-10 draft of the specification "Implementing DNA in a store", checkpoint dna-store-requirements store requirements draft 6)
@@ -757,6 +759,8 @@ It was also made to say what a question about no scope asks for.
 ## K34
 
 Added on 2026-12-22, from the text of R252, because R253 and R254 rest on it too.
+
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
 ## N22
 

@@ -2,7 +2,7 @@
 
 use super::{
     names::Names,
-    new_datum::New,
+    new_datum::{name_is_alias_of, New},
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
     Asked, Only, Part,
@@ -57,14 +57,14 @@ pub struct Read {
 #[derive(Args)]
 pub struct Add {
     set: String,
-    /// The datum to put there. Without it, --name or --handle makes a new one
+    /// The datum to put there. Without it, --name or --alias makes a new one
     datum: Option<String>,
     /// What the new datum is called
     #[arg(long)]
     name: Option<String>,
     /// A text that finds the new datum again
-    #[arg(long = "handle", value_name = "HANDLE")]
-    handles: Vec<String>,
+    #[arg(long = "alias", value_name = "ALIAS")]
+    aliases: Vec<String>,
     /// Who says it
     #[arg(long, env = "DNA_BY")]
     by: String,
@@ -149,9 +149,9 @@ fn not_a_member(datum: &str, set: &str) -> Stop {
 
 impl Add {
     pub fn understood(&self) -> Result<(), Stop> {
-        let makes = self.name.is_some() || !self.handles.is_empty();
+        let makes = self.name.is_some() || !self.aliases.is_empty();
         if self.datum.is_some() == makes {
-            let why = "set add takes a datum, or --name or --handle to make one, and not both";
+            let why = "set add takes a datum, or --name or --alias to make one, and not both";
             return Err(Stop::NotUnderstood(why.into()));
         }
         Ok(())
@@ -166,7 +166,7 @@ impl Add {
         let new = New {
             text: None,
             name: self.name.as_deref(),
-            handles: &self.handles,
+            aliases: &self.aliases,
             connects: Map::new(),
         };
         let (datums, unless) = match &datum {
@@ -178,25 +178,31 @@ impl Add {
                 (vec![membership(&names, &set, datum)?], vec![question])
             }
             None => {
+                new.can_be_made(&names)?;
                 let mut datums = new.datums();
                 datums.push(membership(&names, &set, "#it")?);
                 (datums, new.guards(&names)?)
             }
         };
         let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
-        let answer = names.ask(&capture).map_err(|stop| {
+        let taken = name_is_alias_of(&names, self.name.as_deref());
+        let mut answer = names.ask(&capture).map_err(|stop| {
             stop.map_refused(|refused| match &datum {
                 Some(datum) if refused["cause"] == "already-there" => member_already(&names, datum, &set),
-                _ => new.taken(refused),
+                _ => new.taken(cli, &names, &self.by, refused),
             })
         })?;
         let added = datum.clone().or_else(|| answer["keys"]["it"].as_str().map(Into::into));
         let mut steps = cli.out.steps();
-        steps.offer(&["set", "show", &names.typed(&set)], Some(&view));
-        let lead = [
+        steps.offer(&["set", "show", &names.said(&set)], Some(&view));
+        let mut lead = vec![
             ("datum", added.unwrap_or_default().into()),
             ("membership", answer["keys"]["place"].clone()),
         ];
+        if !taken.is_empty() {
+            lead.push(("name_is_alias_of", cli.named(&names, &taken)?.into()));
+            answer["name_is_alias_of"] = taken.into();
+        }
         cli.captured(&answer, &lead, steps);
         Ok(())
     }
@@ -275,7 +281,7 @@ impl Move {
             })
         })?;
         let mut steps = cli.out.steps();
-        steps.offer(&["set", "show", &names.typed(&to)], Some(&view));
+        steps.offer(&["set", "show", &names.said(&to)], Some(&view));
         let lead = [
             ("datum", datum.clone().into()),
             ("withdrawn", old.into()),

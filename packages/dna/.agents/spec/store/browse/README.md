@@ -47,10 +47,10 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Trigger:** a person wants to know what a datum is, or what is known about it.
 - **Entry node:** `B` for the datum, `A` for each datum attached to it, and `F` for each field.
 - **Entry points:** the dashboard.
-- **Inputs:** an identity, a handle, or any datum shown on the page.
+- **Inputs:** an identity, an alias, or any datum shown on the page.
 - **Success:** the datum as it was captured, its state, and every datum attached to it that the settings let through, each of which can be browsed in turn.
 - **Extensions:**
-  - **UC24.1** (assumed) The store holds no such datum, or nothing has the handle: the person is told so (E605).
+  - **UC24.1** (assumed) The store holds no such datum, or nothing has the alias: the person is told so (E605).
     <!-- ail -->
   - **UC24.2** (induced) More is attached than fits in one part: the first part is shown, and the page says that there is more (E606).
     <!-- ail sdd.from: store#K21 -->
@@ -219,7 +219,7 @@ flowchart TD
 
 ### UC24
 
-- **R608** (induced) A person reaches a datum by typing its identity or a handle, and by picking it wherever the dashboard shows it. A handle that leads to several datums shows all of them (E604).
+- **R608** (induced) A person reaches a datum by typing its identity or an alias, and by picking it wherever the dashboard shows it. An alias that leads to several datums shows all of them (E604).
   <!-- ail sdd.from: UC24, ask#UC10, issue -->
 - **R609** (induced) A datum is shown with its identity, its content, each datum it connects with the role, and its recording: the author, the time, and, when given, the source and the reason (E604).
   <!-- ail sdd.from: UC24, issue, dna-spec -->
@@ -247,7 +247,7 @@ flowchart TD
   <!-- ail sdd.from: UC24, store#K21, ask#{R270, R271, R275}; sdd.decided-by: decisions#D57 -->
 - **R621** (assumed) On the reference machine (K13) at the expected scale (K12), 99 of every 100 pages show their first part within 1 second, also of a datum to which 1 million others are attached, of a thread of 1 million messages, and of the inbox when it looks at 50 threads, one of them of 1 million messages (E604, E606, E614, E617, E621, E635).
   <!-- ail sdd.from: UC24, UC25, UC26, UC27, UC33, store#{K12, K13, K21}, ask#R275, follow#R320; sdd.decided-by: decisions#D57 -->
-- **R622** (assumed) A person who names a datum that the store does not hold, or a handle that nothing has, is told so, and the two are told apart (E605).
+- **R622** (assumed) A person who names a datum that the store does not hold, or an alias that nothing has, is told so, and the two are told apart (E605).
   <!-- ail sdd.from: UC24 -->
 - **R664** (induced) Wherever the dashboard names a datum, it shows what holds for its field `name`, all of them when several do; without a name, its own content; and without either, its identity. With no view, it shows its own content, else its identity (E604, E631).
   <!-- ail sdd.from: UC24, dna-spec; sdd.decided-by: decisions#D56 -->
@@ -276,7 +276,7 @@ flowchart TD
   <!-- ail sdd.from: UC25 -->
 - **R633** (assumed) When an address names no view, the only view of the store is used, and with several the person chooses (E616, E630).
   <!-- ail sdd.from: UC25, store#R16 -->
-- **R665** (assumed) In a store with no view, a datum is shown as it was captured, with its recording, and so are the changes. What is attached to the datum and its state are not shown, and the page says that these need a view and how to set one up. A person who types a handle is told the same (E631).
+- **R665** (assumed) In a store with no view, a datum is shown as it was captured, with its recording, and so are the changes. What is attached to the datum and its state are not shown, and the page says that these need a view and how to set one up. A person who types an alias is told the same (E631).
   <!-- ail sdd.from: UC25, UC24, UC26, store#R16 -->
 
 ### UC26

@@ -43,7 +43,7 @@ fn a_question_that_names_what_is_not_held_is_refused() {
         json!({ "do": "state", "thing": ann, "asked": with("scopes", json!([no])) }),
         json!({ "do": "state", "thing": ann, "asked": with("at", no.clone()) }),
         json!({ "do": "state", "thing": ann, "asked": with("recorded_by", no.clone()) }),
-        json!({ "do": "handle", "handle": "x", "asked": with("only", no.clone()) }),
+        json!({ "do": "alias", "alias": "x", "asked": with("only", no.clone()) }),
         json!({ "do": "members", "set": no, "asked": asked }),
         json!({ "do": "members", "set": set, "fields": ["text", no], "asked": asked }),
         json!({ "do": "members", "set": set, "without": [{ "role": no }], "asked": asked }),
@@ -712,12 +712,12 @@ fn a_capture_is_refused_when_a_question_finds_something() {
     let asked = json!({ "view": "chat" });
     let first = json!({ "do": "capture", "by": me, "datums": [
         { "key": "it" },
-        { "key": "handle", "content": "job:1" },
-        { "connects": { "alias": "#handle", "of": "#it" } },
+        { "key": "alias", "content": "job:1" },
+        { "connects": { "alias": "#alias", "of": "#it" } },
         { "content": "me", "connects": { "subject": "#it", "field": "name" } },
         { "connects": { "answers": message } },
-    ], "unless": [{ "do": "handle", "handle": "job:1", "asked": asked }] });
-    // Its own handle does not stand in its way.
+    ], "unless": [{ "do": "alias", "alias": "job:1", "asked": asked }] });
+    // Its own alias does not stand in its way.
     let held = ok(store, first.clone())["ids"].clone();
     let again = refused(store, first);
     assert_eq!(
@@ -731,7 +731,7 @@ fn a_capture_is_refused_when_a_question_finds_something() {
     );
 
     let before = ok(store, json!({ "do": "about" }))["last"].clone();
-    let nothing = json!({ "do": "handle", "handle": "job:2", "asked": asked });
+    let nothing = json!({ "do": "alias", "alias": "job:2", "asked": asked });
     for (question, found) in [
         (
             json!({ "do": "state", "thing": held[0], "field": "name", "asked": asked }),

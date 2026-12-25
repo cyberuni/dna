@@ -4,7 +4,7 @@ use super::{
     answers, browser, encode, examples,
     names::Names,
     shown::{self, who, How, Shown},
-    steps::{self, called, Steps, FILE, IDENTITY, NAME, TEXT, VALUE, YOU},
+    steps::{self, called, Steps, ALIAS, FILE, IDENTITY, NAME, TEXT, VALUE, YOU},
     teach, ChangeDo, Control, DatumDo, Format, StoreDo, ThreadDo, Typed, ViewDo, What,
 };
 use crate::{
@@ -45,7 +45,23 @@ pub enum Stop {
 /// What may be typed after a refusal of a command that this command line composed.
 pub enum Told {
     Get(Vec<String>),
+    /// What a text leads to, the one of them to give an alias, and the view.
+    Several(Vec<String>, String, String),
     Recent,
+    /// The aliases of the view.
+    Aliases(String),
+    /// The datum, to show what holds for it and its aliases, and the view.
+    Aliased(String, String),
+    /// The alias, the included one whose name it is too, the one it leads to, and the view.
+    Shadowed(String, String, String, String),
+    /// What a taken alias leads to, the alias, the author, and the view.
+    Taken(Vec<String>, String, String, String),
+    /// The alias, one of those it leads to, the author, and the view.
+    Remove(String, String, String, String),
+    /// The alias and the new one, one of those it leads to, the author, and the view.
+    Change([String; 2], String, String, String),
+    /// Those that have a name and that the view does not include, and the view.
+    Include(Vec<String>, String),
     Views,
     /// The kept answers of the view.
     Answers(String),
@@ -322,7 +338,7 @@ fn reads_old_variable(command: &clap::Command, matches: &ArgMatches) -> bool {
         path.push(name);
         (command, matches) = (next, of_it);
     }
-    // A new view reads a handle in the view that is in use.
+    // A new view reads an alias in the view that is in use.
     (takes || path == ["view", "new"]) && !named
 }
 
@@ -369,7 +385,44 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
             let found: Vec<_> = found.iter().map(String::as_str).collect();
             steps.offer(&[&["datum", "get"][..], &found].concat(), None);
         }
+        Told::Several(found, other, view) => {
+            let found: Vec<_> = found.iter().map(String::as_str).collect();
+            steps.offer(&[&["datum", "get"][..], &found].concat(), None);
+            steps.offer(&["alias", "add", &other, ALIAS, "--by", IDENTITY], Some(&view));
+        }
+        Told::Include(found, view) => {
+            let ids: Vec<_> = found.iter().map(String::as_str).collect();
+            steps.offer(&[&["datum", "get"][..], &ids].concat(), None);
+            if let Some(first) = ids.first() {
+                steps.offer(&["view", "change", &view, "--include", first, "--by", IDENTITY], None);
+            }
+        }
         Told::Recent => steps.offer(&["change", "recent"], None),
+        Told::Aliases(view) => steps.offer(&["alias", "list"], Some(&view)),
+        Told::Aliased(datum, view) => steps.offer(&["datum", "show", &datum], Some(&view)),
+        Told::Shadowed(alias, named, other, view) => {
+            steps.offer(&["alias", "remove", &alias, "--by", &named], Some(&view));
+            steps.offer(&["view", "change", &view, "--include", &other, "--by", &named], None);
+        }
+        Told::Taken(found, alias, by, view) => {
+            let ids: Vec<_> = found.iter().map(String::as_str).collect();
+            steps.offer(&[&["datum", "get"][..], &ids].concat(), None);
+            let mut words = vec!["alias", "remove", &alias];
+            if let [first, _, ..] = ids.as_slice() {
+                words.extend(["--of", first]);
+            }
+            words.extend(["--by", &by]);
+            steps.offer(&words, Some(&view));
+        }
+        Told::Remove(alias, of, by, view) => {
+            steps.offer(&["alias", "remove", &alias, "--of", &of, "--by", &by], Some(&view));
+        }
+        Told::Change([alias, new], of, by, view) => {
+            steps.offer(
+                &["alias", "change", &alias, &new, "--of", &of, "--by", &by],
+                Some(&view),
+            );
+        }
         Told::Views => steps.offer(&["view", "list"], None),
         Told::Answers(view) => steps.offer(&["answer", "list"], Some(&view)),
         Told::Show(set, view) => steps.offer(&["set", "show", &set], view.as_deref()),
@@ -637,10 +690,15 @@ impl<'a> Cli<'a> {
         let included: Vec<Value> = names.included()?.into_iter().map(Value::from).collect();
         let mut shown = Shown::new(steps);
         for (name, value) in answer.as_object().into_iter().flatten() {
-            shown.put(name, value.clone());
+            if name != "new" {
+                shown.put(name, value.clone());
+            }
         }
         let includes = self.named(&names, &included)?;
         shown.put("includes", Value::Array(includes));
+        if let Some(made) = answer["new"].as_array() {
+            shown.put("new", Value::Array(self.named(&names, made)?));
+        }
         self.out.shown(shown);
         Ok(())
     }
@@ -649,6 +707,14 @@ impl<'a> Cli<'a> {
     pub fn named(&self, names: &Names<'_>, ids: &[Value]) -> Result<Vec<Value>, Stop> {
         let known = self.people_of(names, ids.iter())?;
         Ok(ids.iter().map(|id| who(&known, id)).collect())
+    }
+
+    /// Datums with their names, on one line.
+    pub fn labels(&self, names: &Names<'_>, ids: &[String]) -> Result<String, Stop> {
+        let ids: Vec<Value> = ids.iter().map(|id| id.as_str().into()).collect();
+        let all = self.named(names, &ids)?;
+        let all: Vec<&str> = all.iter().filter_map(Value::as_str).collect();
+        Ok(all.join(", "))
     }
 
     /// Shows what a capture made: first what each part of it is, and then every identity and the point.
@@ -709,6 +775,7 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
         },
         What::Datum { what: Some(what) } => datum_command(cli, what, input)?,
         What::Fact { what: Some(what) } => what.run(cli)?,
+        What::Alias { what: Some(what), .. } => what.run(cli)?,
         What::Set { what: Some(what) } => what.run(cli)?,
         What::Answer { what: Some(what), .. } => what.run(cli)?,
         What::Inbox(inbox) => inbox.run(cli)?,
@@ -793,9 +860,9 @@ fn datum_command(cli: &Cli<'_>, what: &DatumDo, input: Input) -> Result<(), Stop
             let request = json!({ "do": "state", "thing": thing, "field": field, "asked": asked.resolved(&names)? });
             cli.answer(request, &names, false)
         }
-        DatumDo::Find { handle, asked } => {
+        DatumDo::Find { alias, asked } => {
             let names = cli.names(asked.view.as_deref());
-            let request = json!({ "do": "handle", "handle": handle, "asked": asked.resolved(&names)? });
+            let request = json!({ "do": "alias", "alias": alias, "asked": asked.resolved(&names)? });
             cli.answer(request, &names, false)
         }
         DatumDo::Search {
@@ -914,6 +981,15 @@ fn answer(
         }
     }
     let mut answer = client.ask(&request, Duration::ZERO)?;
+    // What a thing holds is shown with its aliases, which are no facts.
+    let aliases = match names {
+        Some(names) if !as_written && request["do"] == "state" => Some(names.aliases_of(&request)?),
+        _ => None,
+    };
+    let aliases = aliases.filter(|all| !all.is_empty()).map(Value::from);
+    if let (false, Some(aliases)) = (shows, &aliases) {
+        answer["aliases"] = aliases.clone();
+    }
     if !shows {
         say(&pretty(&answer));
         return Ok(());
@@ -934,9 +1010,18 @@ fn answer(
         ..out.typed
     };
     let mut shown = Shown::new(Steps::new(sent));
+    if let Some(aliases) = &aliases {
+        shown.put("aliases", aliases.clone());
+    }
     shown::show(&action, &answer, &how, &mut shown);
     if let (Some(names), false, "derived" | "fresh") = (names, as_written, action.as_str()) {
         answers::offer_again(names, &answer, &mut shown)?;
+    }
+    if aliases.is_some() {
+        let thing = request["thing"].as_str().unwrap_or_default();
+        shown
+            .steps
+            .offer(&["alias", "show", thing], request["asked"]["view"].as_str());
     }
     out.shown(shown);
     Ok(())
@@ -973,6 +1058,10 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
         What::Datum { .. } | What::Fact { .. } | What::Set { .. } | What::Change { .. } => {
             (json!({ "do": "recent", "most": NEWEST }), None)
         }
+        What::Alias { view: Some(view), .. } => (
+            json!({ "do": "aliases", "without_fields": true, "part": { "most": SHOWN }, "asked": { "view": view } }),
+            Some(view.as_str()),
+        ),
         What::Answer { view: Some(view), .. } => (
             json!({ "do": "derived", "states": ["stale"], "most": SHOWN, "asked": { "view": view } }),
             Some(view.as_str()),
@@ -981,7 +1070,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
             json!({ "do": "threads", "most": SHOWN, "asked": { "view": view } }),
             Some(view.as_str()),
         ),
-        What::Answer { .. } | What::Thread { .. } => (json!({ "do": "views" }), None),
+        What::Alias { .. } | What::Answer { .. } | What::Thread { .. } => (json!({ "do": "views" }), None),
         _ => return control(client, store, out, &Control::Status),
     };
     let answer = ask(&request)?;
@@ -1073,11 +1162,11 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                 steps.offer(&["change", "recent", "--before", point], None);
             }
         }
-        What::Answer { .. } | What::Thread { .. } if view.is_none() => {
-            let group = if matches!(what, What::Answer { .. }) {
-                "answer"
-            } else {
-                "thread"
+        What::Alias { .. } | What::Answer { .. } | What::Thread { .. } if view.is_none() => {
+            let group = match what {
+                What::Alias { .. } => "alias",
+                What::Answer { .. } => "answer",
+                _ => "thread",
             };
             match called(&answer["views"][0]) {
                 Some(first) => steps.offer(&[group], Some(first)),
@@ -1087,6 +1176,13 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                 ),
             }
         }
+        What::Alias { .. } => match answer["aliases"][0]["alias"].as_str() {
+            Some(first) => {
+                steps.offer(&["alias", "show", first], view);
+                steps.offer(&["alias", "list"], view);
+            }
+            _ => steps.offer(&["alias", "add", "--help"], None),
+        },
         What::Answer { .. } => {
             steps.offer(&["answer", "list"], view);
             if let Some(first) = answer["answers"][0]["id"].as_str() {

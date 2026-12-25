@@ -89,20 +89,22 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 ### **UC10** (induced) — Reach a datum by another name (A3.1)
 <!-- ail sdd.from: dna-spec; sdd.serves: store#A3.1 -->
 
-- **Trigger:** an actor has a handle, or a duplicate, of a datum it wants.
-- **Entry node:** `H` for a handle, `G` for a merge, and `Q` for the question.
+- **Trigger:** an actor has an alias, the name, or a duplicate of a datum it wants.
+- **Entry node:** `H` for an alias, `K` for a name, `G` for a merge, and `Q` for the question.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** the handle, or the datum; the view in use; any of the four settings the actor chooses.
-- **Success:** the datum the handle leads to, or the state of everything merged with the datum.
+- **Inputs:** the alias, the name, or the datum; the view in use; any of the four settings the actor chooses.
+- **Success:** the datum the alias leads to, the datums that have the name, or the state of everything merged with the datum.
 - **Extensions:**
-  - **UC10.1** (assumed) The handle is attached (K34) to no datum: the answer says so (E222).
+  - **UC10.1** (assumed) The alias is attached (K34) to no datum: the answer says so (E222).
     <!-- ail -->
-  - **UC10.2** (assumed) The handle is attached (K34) to more than one datum: all of them are returned (E223).
+  - **UC10.2** (assumed) The alias is attached (K34) to more than one datum: all of them are returned (E223).
     <!-- ail -->
   - **UC10.3** (induced) The merge was withdrawn: the two datums are apart again, unless another merge joins them (E225).
     <!-- ail sdd.from: dna-spec -->
-  - **UC10.4** (assumed) A question by handle has a world time that is no date, such as a chapter: refused (E235).
+  - **UC10.4** (assumed) A question by alias has a world time that is no date, such as a chapter: refused (E235).
     <!-- ail -->
+  - **UC10.5** (assumed) No datum has the name: the answer says so (E241).
+    <!-- ail sdd.from: UC10; sdd.decided-by: decisions#D145 -->
 
 ### **UC11** (induced) — Find datums by what they connect (A3.2, A4.1, A6.1)
 <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D26; sdd.serves: store#{A3.2, A4.1, A6.1} -->
@@ -153,7 +155,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 ### **UC45** (assumed) — Find datums by the words they say (A6.1, A11.2)
 <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D127; sdd.serves: store#{A6.1, A11.2} -->
 
-- **Trigger:** an actor remembers words that were said, and does not have a handle or an identity of what it looks for.
+- **Trigger:** an actor remembers words that were said, and does not have an alias or an identity of what it looks for.
 - **Entry node:** `S` for the question.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
 - **Inputs:** one or more words; whether corrected datums are wanted too; the view in use; any of the four settings the actor chooses; and, for a part, how many matches, and from which end or continuation (K32).
@@ -196,7 +198,7 @@ flowchart TD
   Q -->|E215: recorded by a moment later than now| q2[Refused]
   Q -->|E216: a world time that is not on the timeline of one of the scopes asked about, those in no scope counting when asked for| q3[Refused whole, naming the scope]
   Q -->|E234: it goes on from a continuation of another question, or one this store never gave| q5[Refused]
-  Q -->|E235: it asks by handle, and its world time is no date| q6[Refused, naming the world time]
+  Q -->|E235: it asks by alias, and its world time is no date| q6[Refused, naming the world time]
   Q -->|E236: recorded by a point or a moment before the view in use was set up| q7[Refused, naming the view]
   Q -->|E238: it begins after a datum that has no place in the set in any scope asked about, or also goes back from the last| q8[Refused, naming that datum]
   Q -->|E217: its settings can be met| q4[Answered by them, or by the defaults]
@@ -206,10 +208,13 @@ flowchart TD
   M -->|E219: any other| m2[It gives no member]
   M -->|E220: there is none| m3[The set has no member]
   M -->|E232: a part of the members is asked for| m4[That part, and whether there is more]
-  H([A handle])
+  H([An alias])
   H -->|E221: attached to one datum| h1[That datum]
   H -->|E222: attached to no datum| h2[Told that nothing has it]
   H -->|E223: attached to several datums| h3[All of them]
+  K([A name])
+  K -->|E240: the field name of one datum or more holds it| k1[All of them]
+  K -->|E241: that of no datum does| k2[Told that nothing is called so]
   G([A thing with a merge])
   G -->|E224: the merge is counted, and not corrected| g1[The facts of both]
   G -->|E225: the merge is not counted, or is corrected| g2[Its own facts, and those of what other merges join to it]
@@ -292,9 +297,9 @@ flowchart TD
   <!-- ail sdd.from: UC6, UC7, dna-spec; sdd.decided-by: decisions#D20 -->
 - **R227** (induced) A question that names a scope returns the facts claimed in that scope, and returns facts with no scope only when it asks for them too (E200, E217).
   <!-- ail sdd.from: UC6, UC7, dna-spec; sdd.decided-by: decisions#D20 -->
-- **R228** (assumed) A question that names several scopes, or a scope and also the facts with none, gives the answer of each apart, with its scope or with none, except a question by handle, whose one answer is the same whatever scopes it names (R281). A fact in one scope never ends a fact in another (E217).
+- **R228** (assumed) A question that names several scopes, or a scope and also the facts with none, gives the answer of each apart, with its scope or with none, except a question by alias, whose one answer is the same whatever scopes it names (R281). A fact in one scope never ends a fact in another (E217).
   <!-- ail sdd.from: UC6, UC7, dna-spec; sdd.decided-by: decisions#D20 -->
-- **R229** (assumed) A question that names no world time, other than one by handle (R281), is answered for the present, or, in a scope with a timeline of its own, for the last point of that timeline (E217).
+- **R229** (assumed) A question that names no world time, other than one by alias (R281), is answered for the present, or, in a scope with a timeline of its own, for the last point of that timeline (E217).
   <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D37 -->
 - **R230** (assumed) On the reference machine (K13) at the expected scale (K12), 99 of every 100 single questions, asked one at a time, for the latest state of a thing with 100 facts are answered within 50 ms (E217).
   <!-- ail sdd.from: UC6, store-fit, store#{K12, K13, K21}; sdd.decided-by: decisions#D13 -->
@@ -384,11 +389,11 @@ flowchart TD
 
 ### UC10
 
-- **R252** (induced) A handle that is attached (K34) to one datum leads to that datum, and an older handle still does after a newer one is attached (E221).
+- **R252** (induced) An alias that is attached (K34) to one datum leads to that datum, and an older alias still does after a newer one is attached (E221).
   <!-- ail sdd.from: UC10, dna-spec -->
-- **R253** (assumed) A handle that is attached (K34) to no datum is answered as leading to none (E222).
+- **R253** (assumed) An alias that is attached (K34) to no datum is answered as leading to none (E222).
   <!-- ail sdd.from: UC10 -->
-- **R254** (assumed) A handle that is attached (K34) to several datums leads to all of them (E223).
+- **R254** (assumed) An alias that is attached (K34) to several datums leads to all of them (E223).
   <!-- ail sdd.from: UC10 -->
 - **R255** (induced) While a merge is counted and not corrected, the state of the duplicate and the state of the datum it is merged into are the same, and draw on the facts of both (E224).
   <!-- ail sdd.from: UC10, dna-spec; sdd.decided-by: decisions#D37 -->
@@ -400,14 +405,18 @@ flowchart TD
   <!-- ail sdd.from: UC9, UC10, UC11, UC15; sdd.decided-by: decisions#D58 -->
 - **R277** (assumed) While a merge is counted, is not corrected, and holds, a question that asks for the facts with no scope (R226, R227) finds it among the datums that connect the duplicate, and among those that connect the datum it is merged into (E226).
   <!-- ail sdd.from: UC10, UC11; sdd.decided-by: decisions#D58 -->
-- **R281** (assumed) A question by handle that names no world time is answered for the present, whatever scopes it names, also a story with a timeline of its own, for which R229 has another rule. One whose world time is no date, such as a chapter of a story, is refused, naming the world time. One whose world time is a date is refused as any other question is, when that date is not on the timeline of a scope it names (R236) (E235).
+- **R281** (assumed) A question by alias that names no world time is answered for the present, whatever scopes it names, also a story with a timeline of its own, for which R229 has another rule. One whose world time is no date, such as a chapter of a story, is refused, naming the world time. One whose world time is a date is refused as any other question is, when that date is not on the timeline of a scope it names (R236) (E235).
   <!-- ail sdd.from: UC10 -->
+- **R991** (assumed) A question by name returns every datum whose field `name` holds exactly that text, letter case included, as what holds for the datum in that field and in no scope says it in the view in use, for the moment the question asks about, and no other. So a name that was changed or withdrawn, or that only authors who are not counted gave, finds nothing. A datum with that text as its content and no such fact is not returned. Datums that are merged, by counted merges that are not corrected, are one, and the one that they were merged into is returned for them, once; when the merges end in a circle, the datum of that circle that was recorded first. Every other datum that has the name is returned, however many there are and whatever the text is made of (E240, E241).
+  <!-- ail sdd.from: UC10; sdd.decided-by: decisions#D145 -->
+- **R1001** (assumed) A question of aliases returns each alias that leads to a datum in the view in use, for the moment the question asks about, with the alias as text, the datum, and the datum that connects the two. It can name one text, one datum, or both, and then returns only those. A datum that is named with no text stands also for all that are merged with it. It can be asked to leave out the aliases that begin with `field:`, and then says how many it left out. It gives the count of all the aliases of a datum that the question finds, apart from those it left out, so the count is the same on every part. With a part, it gives each alias of a datum once, ordered by the text and then the datum, at most as many as are asked, and a `next` to go on from. A connection that was withdrawn, or that only authors who are not counted gave, returns nothing. When a datum is named, the answer also says whether some datum names it as a field, or reads it by a rule, in any scope and whoever recorded it (E221, E222, E223).
+  <!-- ail sdd.from: UC10; sdd.decided-by: decisions#D145 -->
 
 ### UC11
 
 - **R258** (induced) A question that does not ask for corrected datums too, for what connects a datum in a role, returns, for each scope it asks about, every counted, uncorrected datum of that scope (K33) that does and that holds at the chosen world time, and no other. A fact does not hold once a counted, uncorrected fact of the same scope that follows it has started, except in a field read as a sum (R218). In a field read as "current", it does not hold either once a later one has ended it (R213). A datum with neither a start nor an end that nothing ended always holds (E226).
   <!-- ail sdd.from: UC11, dna-spec; sdd.decided-by: decisions#D26 -->
-- **R972** (assumed) A datum that is not a fact, such as a membership, does not hold once a counted, uncorrected datum of the same scope that follows it has started. When it was replaced in its own scope, what followed it follows the replacement. For a question by handle, an alias, whatever its scope, is ended only by a follower that is in no scope (E219, E222, E226).
+- **R972** (assumed) A datum that is not a fact, such as a membership, does not hold once a counted, uncorrected datum of the same scope that follows it has started. When it was replaced in its own scope, what followed it follows the replacement. For a question by alias, an alias, whatever its scope, is ended only by a follower that is in no scope (E219, E222, E226).
   <!-- ail sdd.from: UC11, UC9, UC10 -->
 - **R259** (assumed) A question for what connects a datum, with no role named, returns every datum that the same question would return for any one role, each with every role in which it connects that datum (E226).
   <!-- ail sdd.from: UC11, dna-spec; sdd.decided-by: decisions#D26 -->
@@ -462,7 +471,7 @@ flowchart TD
 
 ### UC45
 
-- **R935** (assumed) A question for words returns, for each scope it asks about, every counted datum of that scope (K33) that is not corrected, that holds at the chosen world time as R258 has it, and whose content is a text that holds every word the question asks for (K55), and no other. Each datum with a text is looked at, such as a fact, a handle, the reason of a recording, or a kept answer. Asked for corrected datums too, it also returns those, as R261 has them. A datum that was erased or dropped is no match, from the moment the erasure is accepted or the drop is done, at whatever point or moment the question is recorded by. A recording, whose content is its time, and a word of the starting vocabulary are no match, since neither has a recording (E875, E878).
+- **R935** (assumed) A question for words returns, for each scope it asks about, every counted datum of that scope (K33) that is not corrected, that holds at the chosen world time as R258 has it, and whose content is a text that holds every word the question asks for (K55), and no other. Each datum with a text is looked at, such as a fact, an alias, the reason of a recording, or a kept answer. Asked for corrected datums too, it also returns those, as R261 has them. A datum that was erased or dropped is no match, from the moment the erasure is accepted or the drop is done, at whatever point or moment the question is recorded by. A recording, whose content is its time, and a word of the starting vocabulary are no match, since neither has a recording (E875, E878).
   <!-- ail sdd.from: UC45, dna-spec; sdd.decided-by: decisions#D127 -->
 - **R936** (assumed) A match is the datum that says the words, given with what it connects and its recording, and never replaced by the thing it is about. Matches are given the one recorded last first (K25), in no order of how well they fit, and always in parts: a question that does not say how many it asks for gets at most 100 for each scope it asks about. A part from the other end starts with the one recorded first. R270 to R274 hold for these parts, in this order and with matches in place of members, except where a part ends early (R937), and other words make it another question (E875, E234).
   <!-- ail sdd.from: UC45; sdd.decided-by: decisions#D127 -->

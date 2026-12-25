@@ -61,6 +61,10 @@ fn derivations_index() -> String {
 const NO_FIELD: i64 = 0;
 const SEVERAL_FIELDS: i64 = i64::MIN;
 
+/// The facts of a field that say a text.
+const SAYING: &str = "select datum.id from attached cross join datum on datum.id = attached.datum \
+                      where attached.target = ? and attached.role = ? and datum.kind = ? and datum.content = ?";
+
 const LAST: &str = "select * from recording order by id desc limit 1";
 
 /// A capture is seldom larger than this many datums.
@@ -373,10 +377,10 @@ impl Sqlite {
                 number(from),
                 number(why)
             ])?;
-        for handle in written.datums.iter().flat_map(|datum| datum.all(v::ALIAS)) {
-            if let Some(Content::Text(text)) = self.find(handle)?.and_then(|datum| datum.content().cloned()) {
+        for alias in written.datums.iter().flat_map(|datum| datum.all(v::ALIAS)) {
+            if let Some(Content::Text(text)) = self.find(alias)?.and_then(|datum| datum.content().cloned()) {
                 let mut keep = self.file.prepare_cached("insert or ignore into handle values (?, ?)")?;
-                keep.execute(params![text, stored(handle)])?;
+                keep.execute(params![text, stored(alias)])?;
             }
         }
         Ok(())
@@ -946,7 +950,28 @@ impl Network for Sqlite {
         Ok(found.into_iter().next().map(|(recording, _)| recording))
     }
 
-    fn handles(&self, text: &str) -> Result<Vec<Id>, Refusal> {
+    /// `cross join` keeps the order: the facts of the field first, each then read by its identity. Without it, SQLite can
+    /// read every datum of the store for the text.
+    fn saying(&self, field: Id, text: &str) -> Result<Vec<Id>, Refusal> {
+        let mut find = self.file.prepare_cached(SAYING)?;
+        let found = find
+            .query_map(params![stored(field), stored(v::FIELD), TEXT, text], |row| {
+                number(row, 0)
+            })?
+            .collect::<Result<_, _>>()?;
+        Ok(found)
+    }
+
+    fn all_aliases(&self) -> Result<Vec<Id>, Refusal> {
+        // What says its time is in the table too, and is left out when nothing connects it as an alias.
+        let mut find = self
+            .file
+            .prepare_cached("select distinct datum from handle order by datum")?;
+        let found = find.query_map([], |row| number(row, 0))?.collect::<Result<_, _>>()?;
+        Ok(found)
+    }
+
+    fn aliases(&self, text: &str) -> Result<Vec<Id>, Refusal> {
         let mut find = self
             .file
             .prepare_cached("select datum from handle where text = ? order by datum")?;

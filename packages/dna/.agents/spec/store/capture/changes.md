@@ -234,11 +234,15 @@ decisions#D86 Updated through the command: text.
 
 decisions#D86 Updated through the command: text.
 
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+
 ## R132
 
 decisions#D86
 
 decisions#D86 Updated through the command: text.
+
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
 ## R133
 

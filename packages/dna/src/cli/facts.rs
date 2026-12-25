@@ -183,11 +183,11 @@ impl Add {
             let mut unless = vec![];
             match &field {
                 None => {
-                    let handle = format!("field:{}", self.field);
+                    let alias = format!("field:{}", self.field);
                     datums.push(json!({ "key": "field", "content": self.field }));
-                    datums.push(json!({ "key": "handle", "content": handle }));
-                    datums.push(json!({ "connects": { "alias": "#handle", "of": "#field" } }));
-                    unless.push(json!({ "do": "handle", "handle": handle, "asked": names.now()? }));
+                    datums.push(json!({ "key": "alias", "content": alias }));
+                    datums.push(json!({ "connects": { "alias": "#alias", "of": "#field" } }));
+                    unless.push(json!({ "do": "alias", "alias": alias, "asked": names.now()? }));
                 }
                 Some(field) if rule(&names, field)? == "current" => {
                     unless.push(json!({ "do": "state", "thing": thing, "field": field, "asked": names.now()? }));
@@ -207,8 +207,13 @@ impl Add {
                 connects.insert("starts at".into(), point.clone().into());
             }
             datums.push(json!({ "key": "fact", "content": content(&self.value), "connects": connects }));
+            // A text that is an alias of a datum that is no field makes a field all the same.
+            let other = match &field {
+                None => names.alias(&self.field)?,
+                Some(_) => vec![],
+            };
             let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
-            let answer = match names.ask(&capture) {
+            let mut answer = match names.ask(&capture) {
                 Ok(answer) => answer,
                 Err(Stop::Refused(refused)) if refused["cause"] == "already-there" => match &field {
                     None if tries < 3 => continue,
@@ -218,11 +223,20 @@ impl Add {
                 Err(stop) => return Err(stop),
             };
             let mut steps = cli.out.steps();
-            steps.offer(&["fact", "history", &names.typed(&thing), &self.field], Some(&view));
+            steps.offer(&["fact", "history", &names.said(&thing), &self.field], Some(&view));
             let fact = answer["keys"]["fact"].clone();
             let mut lead = vec![("fact", fact)];
             if field.is_none() {
                 lead.push(("field", answer["keys"]["field"].clone()));
+            }
+            if !other.is_empty() {
+                let note = format!(
+                    "a new field was made. {:?} is also an alias of {}, which is no field",
+                    self.field,
+                    cli.labels(&names, &other)?
+                );
+                lead.push(("note", note.clone().into()));
+                answer["note"] = note.into();
             }
             cli.captured(&answer, &lead, steps);
             return Ok(());
@@ -262,7 +276,7 @@ fn start(names: &Names<'_>, starts: &str) -> Result<(Option<String>, String), St
     // DNA knows what a date and a point are. It refuses the question when this is neither.
     let mut asked = names.now()?;
     asked["at"] = starts.into();
-    names.ask(&json!({ "do": "handle", "handle": "", "asked": asked }))?;
+    names.ask(&json!({ "do": "alias", "alias": "", "asked": asked }))?;
     Ok(match is_identity(starts) || names.word(starts)?.is_some() {
         true => (None, starts.into()),
         false => (Some(starts.into()), "#since".into()),
@@ -338,15 +352,27 @@ impl Edit {
     fn field_edited(&self, names: &Names<'_>, fact: &str) -> Result<Option<([String; 2], String)>, Stop> {
         // DNA edits in a view only, so there is one by now.
         let view = names.view()?;
-        if self.fact.is_none() {
-            let typed = [self.words[0].clone(), self.words[1].clone()];
-            return Ok(Some((typed, view.into())));
-        }
         let got = names.ask(&json!({ "do": "get", "ids": [fact], "view": view }))?;
         let connects = &got["datums"][0]["connects"];
-        let named = |role: &str| connects[role][0].as_str().map(|id| names.typed(id));
-        Ok(named("subject")
-            .zip(named("field"))
+        // Of several things, the one that the command named.
+        let things = connects["subject"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str);
+        let thing = things
+            .clone()
+            .find(|id| self.fact.is_none() && names.typed(id) == self.words[0])
+            .or_else(|| things.clone().next());
+        // A field is typed by its text, which a change of a name leaves as it is.
+        let field = match self.fact {
+            None => Some(self.words[1].clone()),
+            Some(_) => connects["field"][0].as_str().map(|id| names.typed(id)),
+        };
+        // The edit can change the name that the thing was typed by.
+        Ok(thing
+            .map(|thing| names.said(thing))
+            .zip(field)
             .map(|(thing, field)| ([thing, field], view.into())))
     }
 }
@@ -384,6 +410,8 @@ impl Withdraw {
         let names = cli.names(self.view.as_deref());
         let by = names.person(&self.by)?;
         let mut steps = cli.out.steps();
+        // The thing and the field whose history is offered, and the view to ask it in.
+        let mut history = None;
         let fact = match &self.fact {
             Some(fact) => {
                 let fact = names.datum(fact)?;
@@ -420,7 +448,7 @@ impl Withdraw {
                             let next = Told::WithdrawFact(vec![fact], self.by.clone(), view);
                             return Err(Stop::offered(refused, next));
                         }
-                        steps.offer(&["fact", "history", thing, field], Some(&view));
+                        history = Some((held.clone(), field.clone(), view));
                         fact
                     }
                     _ => {
@@ -444,6 +472,10 @@ impl Withdraw {
             "do": "capture", "by": by, "datums": [{ "connects": { "withdraws": fact } }],
         });
         let answer = names.ask(&capture)?;
+        if let Some((thing, field, view)) = history {
+            // The fact that was withdrawn can be the name that the thing was typed by.
+            steps.offer(&["fact", "history", &names.said(&thing), &field], Some(&view));
+        }
         if self.fact.is_some() {
             let id = answer["ids"][0].as_str().unwrap_or_default();
             steps.offer(&["datum", "get", id], None);
@@ -550,7 +582,7 @@ impl Gathered<'_, '_> {
         };
         // DNA refuses to say what was recorded by a time that has not come.
         let question =
-            json!({ "do": "handle", "handle": "", "asked": { "view": self.names.view()?, "recorded_by": date } });
+            json!({ "do": "alias", "alias": "", "asked": { "view": self.names.view()?, "recorded_by": date } });
         match self.names.ask(&question) {
             Ok(_) => Ok(true),
             Err(Stop::Refused(refused)) if refused["cause"] == "later-than-now" => Ok(false),

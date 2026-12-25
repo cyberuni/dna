@@ -65,13 +65,13 @@ sources that disagree.
 The owner's idea, 2026-12-22, who is not sure whether it is right. Nothing is decided. Pick keywords or phrases out of
 the text an agent is reading, and look them up in a table that leads into the DNA network.
 
-- **What exists.** A handle is a text that leads to a datum, so the table has a start. What is missing is finding the handles inside a longer
-  text, and phrases that are not handles.
+- **What exists.** An alias is a text that leads to a datum, so the table has a start. What is missing is finding the aliases inside a longer
+  text, and phrases that are not aliases.
 - **How it could fit the model.** A phrase that leads to a datum is itself an attached datum, with who said so and when. The table is only an
   index, and can be rebuilt.
 - **What could go wrong.** One phrase means several things. Common words match everywhere. Nobody wrote down the phrase that is used.
   Unasked-for matches fill an agent's context.
-- **Cheapest test.** Take real cynapse messages, mark by hand which datums each is about, and compare three ways: exact handles and
+- **Cheapest test.** Take real cynapse messages, mark by hand which datums each is about, and compare three ways: exact aliases and
   names, SQLite's word search, and phrases proposed by a language model. Count what each finds, and what it finds wrongly.
 
 ## Later: attention and consolidation

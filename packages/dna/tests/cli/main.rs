@@ -3,6 +3,7 @@
 use serde_json::Value;
 use std::{fs, path::PathBuf, process::Command};
 
+mod alias;
 mod answers;
 mod facts;
 mod inbox;
@@ -72,7 +73,7 @@ impl Place {
             .replace("<you>", "Somebody")
             .replace("<text>", "more")
             .replace("<name>", "other")
-            .replace("<handle>", "none/1")
+            .replace("<alias>", "other-alias")
             .replace("<value>", "new")
             .replace("<file>", &file.display().to_string());
         let mut command = Command::new("sh");
@@ -119,13 +120,14 @@ impl Drop for Place {
     }
 }
 
-const GROUPS: [(&str, &[&str]); 9] = [
+const GROUPS: [(&str, &[&str]); 10] = [
     ("store", &["show", "check", "copy"]),
     ("view", &["list", "new", "change"]),
     (
         "datum",
         &["add", "capture", "get", "show", "find", "connections", "erase"],
     ),
+    ("alias", &["add", "change", "remove", "show", "list"]),
     ("fact", &["add", "edit", "withdraw", "history", "drop-replaced"]),
     ("set", &["show", "add", "move"]),
     ("answer", &["keep", "list", "check"]),
@@ -162,7 +164,6 @@ fn commands_are_a_group_and_what_to_do_and_help_shows_one_node() {
         "get",
         "state",
         "members",
-        "handle",
         "connecting",
         "fresh",
         "derived-list",
@@ -186,7 +187,12 @@ fn commands_are_a_group_and_what_to_do_and_help_shows_one_node() {
         );
         assert_eq!(told.help(), ["dna --help"], "R583: {old}");
     }
-    for old in [["datum", "state"], ["datum", "members"], ["fact", "drop"]] {
+    for old in [
+        ["datum", "state"],
+        ["datum", "members"],
+        ["datum", "alias"],
+        ["fact", "drop"],
+    ] {
         let told = place.run(&old);
         assert_eq!(told.status, 2, "R574: {old:?}: {}", told.out);
     }
@@ -337,7 +343,7 @@ fn an_empty_list_says_so_in_words() {
         ),
         (
             &["datum", "find", "none/1", "--view", "chat"],
-            "datums: 0 datums have this handle".into(),
+            "datums: 0 datums have this alias".into(),
         ),
         (&["store", "check"], "problems: 0 problems".into()),
         (

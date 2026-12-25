@@ -42,4 +42,4 @@ node examples/github.mjs /tmp/issues.dna stale
 again later, and only what changed is captured. `note` keeps a note together with the facts it rests on, and `stale` lists the notes whose facts
 have changed since.
 
-It shows handles, sources, and `derived from`.
+It shows aliases, sources, and `derived from`.

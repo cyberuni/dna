@@ -22,7 +22,7 @@ dna view change <view> --include <you> --by <user>
 
 Then set `DNA_VIEW` to the view and `DNA_BY` to your name, or add `--view <view>` and `--by <you>` to the commands. Only commands that record something take `--by`. A new shell may forget a variable. The commands below leave both out.
 
-`dna view list` names who each view includes, and each is a datum already. Where a command takes a person, such as `--awaits`, name one that the view includes by name or identity. Elsewhere use the identity. Never add one of them again with `datum add` or `set add`.
+`dna view list` names who each view includes, and each is a datum already. Where a command takes a person, such as `--by` or `--awaits`, name one that the view includes by name or identity, or by its alias. Where it takes any other datum, its name, alias, or identity will do. Never add one of them again with `datum add` or `set add`.
 
 ### Look before you add
 
@@ -35,14 +35,14 @@ dna change recent --most 50
 
 `datum search` comes first. It finds the datums whose own text holds every word you give, such as a name, a note or a message. A word also finds longer words that begin with it, so give the shortest beginning you are sure of. A match is the datum that says the words. For a fact, the row also names the thing, and `dna datum show <thing>` says what holds for it.
 
-`datum find` takes a handle that you know. A command takes a handle or an identity, such as `7f3k9m2q/1042`, and not the name of a thing, so search for the name first.
+`datum find` takes an alias that you know. A command takes an identity, such as `7f3k9m2q/1042`, an alias, or a name. A name is what the field `name` holds, letter case included. Search first when you do not know it exactly. When a name leads to several, give one of them an alias with `dna alias add <identity> <alias>`. `dna alias show <alias>` says what an alias leads to, and `dna alias change` and `dna alias remove` take it from there.
 
 ### Record a thing and facts about it
 
-Give each thing, and each person whom the view does not include, a handle of the form kind:name.
+Give each thing, and each person whom the view does not include, an alias of the form kind:name.
 
 ```sh
-dna datum add --name 'web server' --handle server:web
+dna datum add --name 'web server' --alias server:web
 dna fact add server:web 'Ubuntu version' 22.04
 dna fact add server:web offset -- -5
 dna datum show server:web
@@ -75,8 +75,8 @@ dna datum show server:web --recorded-by <point>
 ### Keep a list
 
 ```sh
-dna datum add --name Groceries --handle list:groceries
-dna set add list:groceries --name Milk --handle item:milk
+dna datum add --name Groceries --alias list:groceries
+dna set add list:groceries --name Milk --alias item:milk
 dna fact add item:milk done true
 dna set show list:groceries --without-field done
 ```
@@ -86,7 +86,7 @@ Any value of `done` leaves the member out. The last command is refused while not
 ### Talk in a thread
 
 ```sh
-dna datum add --name Plans --handle thread:plans
+dna datum add --name Plans --alias thread:plans
 dna thread post thread:plans 'Shall we ship?' --awaits <person>
 dna thread read thread:plans --part last --most 20
 dna inbox

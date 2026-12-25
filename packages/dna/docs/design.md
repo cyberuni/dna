@@ -73,7 +73,7 @@ only goes up**. The numbers begin at 1, and none is ever reused, also after a dr
   be real, in a few steps however long it is, because damage can make a recording name any number.
 
 The file has a **form**, a number that rises when the tables change. It is 4 since D117. A store of a later form is refused, and so is one of the forms 1 to 3,
-which only a DNA from before the first release wrote. A store of an earlier form that DNA can read is given the newest one when it is opened. No such form exists yet.
+which only a DNA from before the first release wrote. A store of a form that a release wrote is given the newest one when it is opened (D138). No such older form exists yet.
 So a unit test plays the later DNA, and nothing can show yet that a service keeps such a store in its list (D115).
 
 One process, the service, owns the file (D32). It gathers waiting captures into one flush, and confirms each only after it (D33).

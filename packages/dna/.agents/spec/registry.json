@@ -13639,6 +13639,27 @@
 						}
 					]
 				},
+				"R28": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC1",
+							"resolved": [
+								".agents/spec/store/README.md#UC1"
+							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "Council 2026-12-24",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D138",
+							"resolved": []
+						}
+					]
+				},
 				"UC1": {
 					"references": [
 						{
@@ -13695,6 +13716,20 @@
 						{
 							"list": "sdd.decided-by",
 							"item": "decisions#D117",
+							"resolved": []
+						}
+					]
+				},
+				"UC1.7": {
+					"references": [
+						{
+							"list": "sdd.decided-by",
+							"item": "Council 2026-12-24",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D138",
 							"resolved": []
 						}
 					]

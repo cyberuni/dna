@@ -661,6 +661,12 @@ Why: with one role left out, the answer to the same question depends on the orde
 Alternatives: every role for the first and one for each other, which is what the program did; or one role for each, which says less than DNA holds. What would change it: questions that name many datums with many
 roles each, where all of them are too much to read.
 
+**D138. Every later DNA opens any store that a released one wrote, with nothing lost.** Owner, on 2026-12-24. An independent judge found that the specification said nothing about it. The agent recommended the promise and asked:
+"Want DNA to promise that every later version opens any store a released version wrote, with nothing lost?" The owner said: "yes". The rule is store#R28.
+Why: an update starts DNA anew by itself, and a store that then cannot be read would lock a person out of what they kept. The cost: each version keeps the code that reads every form a release wrote.
+Alternatives: a new version may drop an old form when it says so and leaves the store unchanged, which needs less code, and an older DNA to get the content out. What would change it: a form that is so costly to keep that a
+separate program to convert it is better.
+
 **D117. There are two kinds of identity: a word, and a number that a store mints.** Agent, on 2026-12-23. Until then one border, 1,000, told them apart. The owner:
 "That 1000 is a magic number. Is there a way to prevent thay by structure or convention?" The agent proposed structure, in the code and in the file, and the owner said: "no consumer yet. If we want to fix it, this is the right
 time". The rest is the agent's. Only the vocabulary makes words, and either kind can grow without end. DNA refuses the files of forms 1 to 3, because only a DNA from before the first release wrote them, and

@@ -482,9 +482,53 @@ fn a_new_view_is_set_up_by_the_datum_of_the_exact_name() {
     let cy = ada.add(&["--name", "Cy"]);
     let new = ada.json(&["view", "new", "four", "--by", "cy"]);
     assert_eq!(new["by"], *cy, "{new}");
-    ada.refused(&["view", "new", "five", "--by", "BOB"], "several-named");
+    // By case, the one that the view includes comes before any other.
+    let new = ada.json(&["view", "new", "five", "--by", "BOB"]);
+    assert_eq!(new["by"], bob, "{new}");
     ada.add(&["--name", "Bob"]);
     ada.refused(&["view", "new", "six", "--by", "Bob"], "several-named");
+}
+
+/// R897: who sets up a view is looked for first among those that the view in use includes.
+#[test]
+fn who_sets_up_a_view_is_the_included_one_of_the_name() {
+    let ada = Ada::new();
+    let dee = ada.json(&["view", "change", "chat", "--include", "Dee"])["new"][0].clone();
+    let dee = dee.as_str().unwrap();
+    let other = ada.add(&["--name", "Dee", "--alias", "other-dee"]);
+
+    // Exactly: the included one of the name, also given to `--include` with the same text.
+    let new = ada.json(&["view", "new", "one", "--by", "Dee"]);
+    assert_eq!(new["by"], dee, "{new}");
+    let new = ada.json(&["view", "new", "two", "--by", "Dee", "--include", "Dee"]);
+    assert_eq!(new["by"], dee, "{new}");
+    assert!(new["new"].is_null(), "{new}");
+    ada.refused(
+        &["view", "new", "three", "--by", "Ada", "--include", "Dee"],
+        "several-named",
+    );
+    // The answer shows the name and the identity.
+    let shown = ada.done(&["view", "new", "four", "--by", "Dee"]);
+    assert!(shown.contains(&format!("by: Dee ({dee})")), "{shown}");
+    // An alias of one that is not included is taken.
+    let new = ada.json(&["view", "new", "five", "--by", "other-dee"]);
+    assert_eq!(new["by"], *other, "{new}");
+    // By case: the included one first.
+    let new = ada.json(&["view", "new", "six", "--by", "DEE"]);
+    assert_eq!(new["by"], dee, "{new}");
+    // Then any other, and several of them are refused.
+    let eve = ada.add(&["--name", "Eve"]);
+    let new = ada.json(&["view", "new", "seven", "--by", "eve"]);
+    assert_eq!(new["by"], *eve, "{new}");
+    ada.add(&["--name", "Eve"]);
+    ada.refused(&["view", "new", "eight", "--by", "Eve"], "several-named");
+    ada.refused(&["view", "new", "nine", "--by", "eve"], "several-named");
+    // Two included ones of the name are refused.
+    ada.json(&["view", "change", "chat", "--include", other.as_str()]);
+    ada.refused(&["view", "new", "ten", "--by", "Dee"], "several-named");
+    // Else a new one.
+    let new = ada.json(&["view", "new", "eleven", "--by", "Fay"]);
+    assert_eq!(new["new"].as_array().unwrap().len(), 1, "{new}");
 }
 
 /// R1009: a program asks for the matches that list a datum, in parts, from either end.

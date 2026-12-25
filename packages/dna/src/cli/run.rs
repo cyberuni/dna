@@ -697,7 +697,10 @@ impl<'a> Cli<'a> {
         let included: Vec<Value> = names.included()?.into_iter().map(Value::from).collect();
         let mut shown = Shown::new(steps);
         for (name, value) in answer.as_object().into_iter().flatten() {
-            if name != "new" {
+            if name == "by" {
+                let by = self.named(&names, std::slice::from_ref(value))?;
+                shown.put(name, by.into_iter().next().unwrap_or_default());
+            } else if name != "new" {
                 shown.put(name, value.clone());
             }
         }

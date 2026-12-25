@@ -34,8 +34,8 @@ pub struct Change {
 }
 
 /// An identity, an alias, or a name stands for who it names, also one that the view in use does not include. Any other
-/// text stays, and names a new person.
-fn held_or_new(names: &Names<'_>, text: &str) -> Result<String, Stop> {
+/// text stays, and names a new person. Who is acting is looked for first among those that the view includes.
+fn held_or_new(names: &Names<'_>, text: &str, acting: bool) -> Result<String, Stop> {
     let reads = names.view_if_any().is_some() && !is_identity(text) && names.word(text)?.is_none();
     if reads && !text.trim().is_empty() {
         for any_case in [false, true] {
@@ -45,6 +45,12 @@ fn held_or_new(names: &Names<'_>, text: &str) -> Result<String, Stop> {
             }
             if let Some(found) = names.one_of(text, text, any_case)? {
                 return Ok(found);
+            }
+            if acting {
+                let included = names.included_named(text, any_case)?;
+                if let Some(one) = names.only_one(text, included)? {
+                    return Ok(one);
+                }
             }
             let named = names.having(text, any_case)?;
             if let Some(one) = names.only_one(text, named)? {
@@ -73,10 +79,15 @@ impl New {
         } else {
             &self.include
         };
-        let mut by = held_or_new(&names, &self.by)?;
+        let mut by = held_or_new(&names, &self.by, true)?;
+        // The same text as `--by` means the same one.
+        let taken = by.clone();
         let mut include = include
             .iter()
-            .map(|one| held_or_new(&names, one))
+            .map(|one| match *one == self.by {
+                true => Ok(taken.clone()),
+                false => held_or_new(&names, one, false),
+            })
             .collect::<Result<Vec<_>, _>>()?;
         // New persons whose names differ only by case are one, with the name that `--by` gives, else the first of
         // `--include`.

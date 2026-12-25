@@ -253,6 +253,9 @@ pub(super) fn marks(item: &Value) -> Vec<String> {
             all.push(mark.to_owned());
         }
     }
+    if !item["removed_by"][0].is_null() {
+        all.push("removed".to_owned());
+    }
     if let Some(gone) = item["gone"].as_str() {
         all.push(gone.to_owned());
     }

@@ -12,8 +12,8 @@ pub use request::Request;
 
 use crate::{
     ask::{
-        moment, person, Aliased, Condition, Listing, Match, Member, Only, Place, Reader, Said, Schema, Settings,
-        Toward, Way, Whose, Words, WorldTime,
+        moment, person, Aliased, Condition, Listing, Match, Member, Only, Others, Place, Reader, Said, Schema,
+        Settings, Toward, Way, Whose, Words, WorldTime,
     },
     capture::{views, Capture, Edit, Meaning, NewDatum, NewView, Question, Ref, Start, Unless, Who, Written},
     copy::{self, elsewhere},
@@ -351,17 +351,37 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 .collect();
             json!({ "changes": changes, "point": point })
         }
-        Request::State { thing, field, asked } => {
+        Request::State {
+            thing,
+            field,
+            others_too,
+            asked,
+        } => {
             let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
             let thing = names.id(thing)?;
             let states = match field {
                 Some(field) => reader.field(thing, names.id(field)?)?,
-                None => reader.state(thing)?,
+                None => reader.state_of_all(thing)?,
             };
-            let told =
-                json!({ "state": states.iter().map(|state| shape::field(&names, &reader, state)).collect::<Vec<_>>() });
+            let mut told = vec![];
+            for state in &states {
+                let others = match others_too {
+                    true => reader.others(thing, state)?,
+                    false => Others::default(),
+                };
+                // A field that was not asked for by name is left out when there is nothing to say of it.
+                if field.is_none() && others == Others::default() && !state.says_something() {
+                    continue;
+                }
+                let mut shown = shape::field(&names, &reader, state);
+                if *others_too {
+                    shown["others"] = others.facts.iter().map(|one| shape::other(&names, one)).collect();
+                    shown["others_dropped"] = others.history_dropped.into();
+                }
+                told.push(shown);
+            }
             used = Some(reader);
-            told
+            json!({ "state": told })
         }
         Request::Members {
             set,
@@ -559,8 +579,8 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 let after = part.after.map(|after| after.datum);
                 let mut listing = Listing::default();
                 let lists = |one: Said| {
-                    // A corrected match stands for itself.
-                    if !*listed_only || one.corrected {
+                    // A match that was corrected or removed stands for itself.
+                    if !*listed_only || one.corrected || one.removed {
                         return Ok(true);
                     }
                     let leads = reader.leads(&words, one.datum, *scope, &mut listing)?;
@@ -574,9 +594,12 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     let mut datum = shape::datum(&names, &datum);
                     datum["corrected"] = one.corrected.into();
                     datum["corrected_by"] = names.texts(&reader.corrected_by(one.datum)?).into();
+                    if one.removed {
+                        datum["removed_by"] = names.texts(&reader.what_removed(one.datum, *scope)?).into();
+                    }
                     let by = store.recording(one.datum)?;
                     datum["recording"] = by.map(|by| shape::recording(&names, &by)).into();
-                    if !one.corrected {
+                    if !one.corrected && !one.removed {
                         if let Some(leads) = reader.leads(&words, one.datum, *scope, &mut listing)? {
                             datum["leads_to"] = leads
                                 .iter()
@@ -632,6 +655,9 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     datum["all_roles"] = one.roles.iter().map(|roles| names.texts(roles)).collect::<Value>();
                     datum["corrected"] = one.corrected.into();
                     datum["corrected_by"] = names.texts(&reader.corrected_by(one.datum)?).into();
+                    if !one.removed_by.is_empty() {
+                        datum["removed_by"] = names.texts(&one.removed_by).into();
+                    }
                     let by = store.recording(one.datum)?;
                     datum["recording"] = by.map(|by| shape::recording(&names, &by)).into();
                     shown.push(datum);

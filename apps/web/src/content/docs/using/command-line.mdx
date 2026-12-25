@@ -93,6 +93,7 @@ The new value comes after the fact, without a field. Write `=` before a value th
 | `became` | What it says |
 | --- | --- |
 | `holds` | It holds now |
+| `not-yet` | It is planned, and starts at the time under `since` |
 | `changed` | It held until the fact that `into` names took its place |
 | `never-held` | The fact that `into` names took its place from no later than it started |
 | `corrected` | It was recorded wrongly, so it never held. `into` names what was recorded in its place |
@@ -100,9 +101,9 @@ The new value comes after the fact, without a field. Write `=` before a value th
 | `ended` | It reached the end that it was recorded with |
 | `gone` | It no longer holds, and DNA cannot say why |
 
-A time that is not known is left empty. One fact that is shown by itself can also be `not-yet`, `not-counted` by the view, or `unplaced` on its timeline.
+A time that is not known is left empty. One fact that is shown by itself can also be `not-counted` by the view, or `unplaced` on its timeline.
 
-`fact remove` keeps the old fact in the history. `dna datum erase` deletes for good. What gave way to the removed value does not come back. To take a mistaken change back, say the earlier value again: `fact correct` when the change never happened, or `fact change` when the world has changed back.
+`fact remove` keeps the old fact in the history. `dna datum erase` deletes for good. What gave way to the removed value does not come back. A value that is planned for later is shown by `fact show`, and `fact remove <fact>` cancels it: what holds before it then goes on. To take a mistaken change back, say the earlier value again: `fact correct` when the change never happened, or `fact change` when the world has changed back.
 
 ### Threads and the inbox
 
@@ -207,7 +208,7 @@ How words match:
 - Anything that is no letter or number ends a word, so `cyberuni/dna#12` is three words. Emoji are no words.
 - Japanese, Chinese, Thai, Lao, Khmer and Burmese are written without spaces, so there a word is found anywhere: `会議` finds "東京で会議室を予約した". Korean writes spaces, so there a word is found at its beginning.
 
-What was corrected is not found by its old words. Add `--corrected-too` to find it. What was erased or dropped is never found. When a dropped fact could have been a match, the answer says `history_dropped`, because DNA no longer has its words.
+What was corrected or removed is not found by its old words. Add `--corrected-too` to find it. What was erased or dropped is never found. When a dropped fact could have been a match, the answer says `history_dropped`, because DNA no longer has its words.
 
 Matches come in parts. `--most` and `--part` work as for `datum connections`. A part is filled up to `--most` with matches that list a datum. One match that is an alias of several datums gives a row for each. A part can end early, even with no match, when DNA had to pass over very many datums that do not count. It then says `more: true`, and the `help` line goes on from there.
 

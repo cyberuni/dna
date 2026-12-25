@@ -2,7 +2,7 @@
 #![cfg(unix)]
 
 use dna::{
-    ask::{Network, Refusal},
+    ask::{Network, Reader, Reading, Refusal, Settings},
     capture::*,
     copy::{elsewhere, CopyRefusal, Request},
     datum::{vocabulary as v, *},
@@ -117,6 +117,42 @@ fn a_copy_holds_everything_up_to_its_record_and_nothing_later() {
     assert!(copied.find(later).unwrap().is_none(), "R700");
     assert_eq!(views(&copied).unwrap(), views(&store).unwrap(), "R715");
     assert_eq!(runner(&copied).unwrap(), runner(&store).unwrap(), "R715");
+}
+
+#[test]
+fn a_copy_answers_the_same_of_lines_and_removals() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut store, me) = new(&folder.path().join("a.dna"));
+    let [ann, job] = ["ann", "job"].map(|text| say(&mut store, text, me));
+    let mut put = |datum: NewDatum| {
+        let capture = Capture {
+            datums: vec![datum],
+            by: Some(me.into()),
+            ..Default::default()
+        };
+        store.capture(&capture, NOW).unwrap().ids()[0]
+    };
+    let nurse = put(NewDatum::fact(ann, job)
+        .with("nurse")
+        .link(v::STARTS_AT, Ref::Recording));
+    let vet = put(NewDatum::fact(ann, job).with("vet").link(v::ADDED_BESIDE, job));
+    let cook = put(NewDatum::fact(ann, job).with("cook").link(v::ADDED_BESIDE, job));
+    put(NewDatum::new().link(v::REMOVES, vet).link(v::STARTS_AT, Ref::Recording));
+    let place = folder.path().join("b.dna");
+    copy(&mut store, &place, me);
+    let copied = Sqlite::open(&place).unwrap();
+    let state = |store: &Sqlite| {
+        let view = views(store).unwrap()[0];
+        let reader = Reader::new(store, &Settings::of(view, NOW)).unwrap();
+        let state = reader.field(ann, job).unwrap().remove(0);
+        (reader.others(ann, &state).unwrap(), state)
+    };
+    assert_eq!(state(&copied), state(&store), "R700");
+    let Reading::Facts(facts) = state(&copied).1.reading else {
+        panic!("facts");
+    };
+    let held: Vec<Id> = facts.iter().map(|one| one.fact.id).collect();
+    assert_eq!(held, [nurse, cook], "ask#R1019, ask#R1032");
 }
 
 #[test]

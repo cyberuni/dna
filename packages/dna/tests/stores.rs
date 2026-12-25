@@ -90,6 +90,20 @@ enum Step {
         scope: bool,
         seen: Option<usize>,
     },
+    /// One more value beside the others, which can be a change of one of them.
+    Beside {
+        by: usize,
+        thing: usize,
+        field: usize,
+        start: Option<usize>,
+        follows: Option<usize>,
+    },
+    /// From a day on, or from its own recording. It can name a removal.
+    Remove {
+        by: usize,
+        what: usize,
+        start: Option<usize>,
+    },
     Drop,
 }
 
@@ -117,6 +131,9 @@ fn step() -> impl Strategy<Value = Step> {
             .prop_map(|(by, thing, part, start, scope, seen)| Step::Read { by, thing, part, start, scope, seen }),
         8 => (0..3usize, prop::collection::vec(any_one(), 1..4), prop::option::of((0..4usize, 0..4usize)), any::<bool>(), prop::option::of(any_one()))
             .prop_map(|(by, from, about, scope, seen)| Step::Derive { by, from, about, scope, seen }),
+        3 => (0..3usize, 0..4usize, 0..4usize, prop::option::of(0..4usize), prop::option::of(any_one()))
+            .prop_map(|(by, thing, field, start, follows)| Step::Beside { by, thing, field, start, follows }),
+        4 => (0..3usize, any_one(), prop::option::of(0..4usize)).prop_map(|(by, what, start)| Step::Remove { by, what, start }),
         4 => Just(Step::Drop),
     ]
 }
@@ -332,6 +349,32 @@ fn act(step: &Step, cast: &Cast, store: &Memory, facts: &[Id], all: &[Id]) -> Ac
             }
             capture(*by, placed(answer, *scope, *seen, cast, store))
         }
+        Step::Beside {
+            by,
+            thing,
+            field,
+            start,
+            follows,
+        } => {
+            let followed = follows.and_then(|at| pick(facts, at));
+            let mut fact = match followed.map(|id| store.find(id).unwrap().unwrap()) {
+                Some(one) => NewDatum::fact(one.one(v::SUBJECT).unwrap(), one.one(v::FIELD).unwrap())
+                    .link(v::FOLLOWS, one.id)
+                    .link(v::ADDED_BESIDE, one.one(v::FIELD).unwrap()),
+                None => {
+                    NewDatum::fact(cast.things[*thing], cast.fields[*field]).link(v::ADDED_BESIDE, cast.fields[*field])
+                }
+            };
+            fact.content = Some(Content::Whole(6));
+            if let Some(start) = start {
+                fact = fact.link(v::STARTS_AT, cast.days[*start]);
+            }
+            capture(*by, fact)
+        }
+        Step::Remove { by, what, start } => pick(all, *what).map_or(Act::Nothing, |id| {
+            let since = start.map_or(Ref::Recording, |start| cast.days[start].into());
+            capture(*by, NewDatum::new().link(v::REMOVES, id).link(v::STARTS_AT, since))
+        }),
         Step::Drop => Act::Drop,
     }
 }
@@ -410,6 +453,7 @@ fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
                 threads(&reader, &cast.things, cast.story);
                 for thing in &cast.things {
                     answers.push(format!("{:?}", reader.state(*thing)));
+                    answers.push(what_became(&reader, *thing));
                     answers.push(format!("{:?}", reader.members(*thing)));
                     if *whose == Whose::Included {
                         in_parts(&reader, *thing, cast.story);
@@ -429,6 +473,30 @@ fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
         }
     }
     answers
+}
+
+/// What became of each fact that does not hold. A field gives a fact or tells what became of it, and never both (R1033).
+fn what_became<N: dna::ask::Network + ?Sized>(reader: &Reader<'_, N>, thing: Id) -> String {
+    let mut told = String::new();
+    for state in reader.state_of_all(thing).into_iter().flatten() {
+        let others = reader.others(thing, &state).unwrap();
+        for other in &others.facts {
+            let given = match &state.reading {
+                Reading::Facts(facts) => facts.iter().any(|one| one.fact.id == other.fact.id),
+                _ => state.summed.contains(&other.fact.id),
+            };
+            assert!(!given, "{state:?} {other:?}");
+            let reasons = [&other.corrected_by, &other.removed_by, &other.ended_by];
+            assert!(reasons.iter().filter(|by| !by.is_empty()).count() < 2, "{other:?}");
+            let is_explained = reasons.iter().any(|by| !by.is_empty())
+                || other.starts_later
+                || other.fact.is_dropped()
+                || state.unplaced.contains(&other.fact.id);
+            assert!(is_explained, "{state:?} {other:?}");
+        }
+        told += &format!("{others:?}");
+    }
+    told
 }
 
 /// A question with a condition gives what the same question gives without the ones that asking for each finds (R294).

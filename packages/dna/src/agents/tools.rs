@@ -197,6 +197,9 @@ pub fn all() -> Vec<Value> {
             "Capture new datums, all or none. Use it to add things, facts, messages, members and connections. \
              Give a datum a `key` to connect others of the same capture to it as `#key`. Example, a titled note: \
              [{\"key\":\"note\"},{\"content\":\"Launch plan\",\"connects\":{\"subject\":\"#note\",\"field\":\"<identity of the title field>\"}}]. \
+             A fact takes the place of the one that you said before in the same field. To say one more value, so that the \
+             others go on, connect the field as `added beside` too. To change a value, use dna_edit. To say that a fact \
+             holds no longer, with nothing in its place, capture {\"connects\":{\"removes\":\"<fact>\",\"starts at\":\"#recording\"}}. \
              When you keep something you worked out, such as a summary, connect what you read in the role `derived from`, \
              so dna_fresh can tell when it is out of date. Name facts, things or sets. For one field of a thing, or what \
              connects it in one role, name a datum such as {\"key\":\"read\",\"connects\":{\"of\":\"<thing>\",\"part\":\"<field or role>\"}}. \
@@ -285,7 +288,12 @@ pub fn all() -> Vec<Value> {
             "What holds for a thing",
             "Give the facts that hold for a thing, by field.",
             &["thing"],
-            json!({ "thing": text("Its identity"), "field": text("Only this field"), "asked": asked() }),
+            json!({
+                "thing": text("Its identity"),
+                "field": text("Only this field"),
+                "others_too": { "type": "boolean", "description": "Also give, under `others`, the facts that do not hold, and what became of each" },
+                "asked": asked()
+            }),
             reads(),
         ),
         tool(
@@ -327,7 +335,7 @@ pub fn all() -> Vec<Value> {
             &["words"],
             json!({
                 "words": text("The words, such as: sourdough starter"),
-                "corrected_too": { "type": "boolean", "description": "Also give what was corrected" },
+                "corrected_too": { "type": "boolean", "description": "Also give what was corrected or removed" },
                 "listed_only": { "type": "boolean", "description": "Give only the matches that list a datum: see `leads_to`" },
                 "part": part_of_words(),
                 "asked": asked()
@@ -350,7 +358,7 @@ pub fn all() -> Vec<Value> {
                         "required": ["to"]
                     }
                 },
-                "corrected_too": { "type": "boolean", "description": "Also give what was corrected" },
+                "corrected_too": { "type": "boolean", "description": "Also give what was corrected or removed" },
                 "without": without(),
                 "after": text("Only what was recorded after this datum"),
                 "part": part(),

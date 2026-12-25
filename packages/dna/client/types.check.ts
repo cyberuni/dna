@@ -11,6 +11,10 @@ export async function right(error: DnaError) {
 		asked: { view: 'x', only: 'every', scopes: [null, 'a/2'] },
 	})
 	const said: string | number | boolean | null | undefined = state[0]?.facts?.[0]?.content
+	const next = await ask({ do: 'state', thing: 'a/1', others_too: true })
+	if (next.state[0]?.others?.[0]?.starts_later) return next.state[0].others[0].removed_by
+	const [match] = (await ask({ do: 'connecting', connects: [{ to: 'a/1' }], corrected_too: true })).answers
+	if (error.cause === 'removed') return match?.datums[0]?.removed_by
 	for await (const change of follow({ after: 'beginning' })) if (change.kind === 'erased') return change.gone
 	return error.cause === 'result-not-known' ? said : undefined
 }

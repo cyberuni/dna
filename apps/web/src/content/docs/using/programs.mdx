@@ -30,6 +30,28 @@ console.log(state[0].facts?.[0].content) // Mara
 
 Every request that the [command line](/dna/using/command-line/) has is here too. Your editor lists them, with the parts of each and of its answer.
 
+## Several values, and values that end
+
+A fact takes the place of the one that its author said before in the same field. To say one more value, so that the others go on, connect the field as `added beside` too. To say that a value holds no longer, with nothing in its place, capture a datum that `removes` it.
+
+```ts
+const pets = await ask({
+	do: 'capture',
+	by,
+	datums: [
+		{ key: 'pet', content: 'pet' },
+		{ key: 'cat', content: 'cat', connects: { subject: keys.mara, field: '#pet', 'added beside': '#pet' } },
+		{ key: 'dog', content: 'dog', connects: { subject: keys.mara, field: '#pet', 'added beside': '#pet' } },
+	],
+})
+await ask({ do: 'capture', by, datums: [{ connects: { removes: pets.keys.cat, 'starts at': '#recording' } }] })
+const now = await ask({ do: 'state', thing: keys.mara, field: pets.keys.pet, others_too: true, asked: { view: 'notebook' } })
+console.log(now.state[0].facts?.map((fact) => fact.content)) // [ 'dog' ]
+console.log(now.state[0].others?.map((fact) => fact.content)) // [ 'cat' ]
+```
+
+With `others_too`, each of `others` says what became of it: `corrected_by`, `removed_by`, `ended_by`, or `starts_later`. To take a removal back, capture a datum that `withdraws` it. To give a value another one, use the request `edit`.
+
 ## Find by words
 
 ```ts

@@ -166,6 +166,11 @@ impl Datum {
             .any(|link| link.role == vocabulary::REPLACES || link.role == vocabulary::WITHDRAWS)
     }
 
+    /// It says of others that they hold no longer from a time on.
+    pub fn is_removal(&self) -> bool {
+        self.one(vocabulary::REMOVES).is_some()
+    }
+
     /// Every datum connected in this role, in the order they were captured.
     pub fn all(&self, role: Id) -> impl Iterator<Item = Id> + '_ {
         self.links

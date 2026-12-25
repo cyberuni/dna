@@ -152,7 +152,7 @@ impl From<CaptureRefusal> for Failure {
             }
             CaptureRefusal::CorrectsItsOwnCapture(at) => Failure::new(
                 "corrects-its-own-capture",
-                format!("datum {at} corrects a datum of the same capture"),
+                format!("datum {at} corrects or removes a datum of the same capture"),
             ),
             CaptureRefusal::ReplacesAnother {
                 datum,
@@ -188,6 +188,11 @@ impl From<CaptureRefusal> for Failure {
             ),
             CaptureRefusal::When => Failure::new("when", "something happened in a story, so say when"),
             CaptureRefusal::NotAFact(id) => Failure::about("not-a-fact", "{} is not a fact here", &[id]),
+            CaptureRefusal::Removed(id) => Failure::about(
+                "removed",
+                "{} was removed, so there is nothing to change. Capture a new fact",
+                &[id],
+            ),
             CaptureRefusal::NothingIncluded => {
                 Failure::new("nothing-included", "a view needs to include at least one datum")
             }

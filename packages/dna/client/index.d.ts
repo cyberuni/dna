@@ -29,7 +29,16 @@ export interface NewDatum {
 	/** A name inside this capture. Others refer to it as `#key`. */
 	key?: string
 	content?: Content
-	/** Role to one datum or several. */
+	/**
+	 * Role to one datum or several.
+	 *
+	 * A fact connects its `subject` and its `field`. A plain fact takes the place of the one that its author said before
+	 * in that field. To say one more value, so that the others go on, connect the field as `'added beside'` too. To give
+	 * a value another one, use the request `edit`.
+	 *
+	 * To say that a fact, or anything else that connects, holds no longer, with nothing in its place, capture
+	 * `{ connects: { removes: id, 'starts at': '#recording' } }`. What is captured as `withdraws` never held.
+	 */
 	connects?: Record<string, Id | Id[]>
 }
 
@@ -105,7 +114,8 @@ export interface Requests {
 		also?: { fact: Id; content?: Content; value?: Id }[]
 	} & Why
 	get: { ids: Id[]; view?: string }
-	state: { thing: Id; field?: Id; asked?: Asked }
+	/** With `others_too`, each field also gives the facts that do not hold, and what became of each. */
+	state: { thing: Id; field?: Id; others_too?: boolean; asked?: Asked }
 	members: { set: Id; fields?: Id[]; without?: Without[]; after?: Id; part?: Part; asked?: Asked }
 	timeline: { scope: Id; asked?: Asked }
 	threads: { most?: number; asked?: Asked }
@@ -114,10 +124,14 @@ export interface Requests {
 	named: { name: string; any_case?: boolean; asked?: Asked }
 	/** The aliases that lead somewhere: all, those with one text, or those of one datum. */
 	aliases: { alias?: string; any_case?: boolean; of?: Id; without_fields?: boolean; part?: Part; asked?: Asked }
-	/** The datums whose text holds every word in `words`, the one recorded last first, at most 100 without `part`. */
+	/**
+	 * The datums whose text holds every word in `words`, the one recorded last first, at most 100 without `part`. With
+	 * `corrected_too`, also those that were corrected or removed.
+	 */
 	words: { words: string; corrected_too?: boolean; listed_only?: boolean; part?: Part; asked?: Asked }
 	connecting: {
 		connects: { to: Id; role?: Id }[]
+		/** Also give what was corrected or removed. */
 		corrected_too?: boolean
 		without?: Without[]
 		after?: Id
@@ -178,6 +192,18 @@ export interface Fact extends Datum {
 	in_doubt: boolean
 }
 
+/** A fact that its field does not give. With nothing in the lists and no `starts_later`, it reached its own end. */
+export interface Other extends Fact {
+	/** It was recorded wrongly. These say so. */
+	corrected_by: Id[]
+	/** It held until these said that it does no longer. */
+	removed_by: Id[]
+	/** The facts that took its place. */
+	ended_by: Id[]
+	/** It has not started yet. */
+	starts_later: boolean
+}
+
 export interface FieldState {
 	field: Id
 	scope: Id | null
@@ -196,6 +222,10 @@ export interface FieldState {
 	rule_unusable: boolean
 	unplaced: Id[]
 	history_dropped: boolean
+	/** Given when the question asked for `others_too`. */
+	others?: Other[]
+	/** Given with `others`: some that would be among them were dropped. */
+	others_dropped?: boolean
 }
 
 export interface Member extends Datum {
@@ -220,6 +250,8 @@ export interface Match extends Datum {
 	all_roles: Id[][]
 	corrected: boolean
 	corrected_by: Id[]
+	/** What removed it. Given when it was removed and not corrected. */
+	removed_by?: Id[]
 	recording: Recording | null
 }
 
@@ -233,6 +265,8 @@ export interface Said extends Datum {
 	leads_to?: { datum: Id; aliases: string[]; listed: boolean }[]
 	corrected: boolean
 	corrected_by: Id[]
+	/** What removed it. Given when it was removed and not corrected. */
+	removed_by?: Id[]
 	recording: Recording | null
 }
 
@@ -430,6 +464,7 @@ export type Cause =
 	| 'only-dna-writes'
 	| 'place-taken'
 	| 'program-too-old'
+	| 'removed'
 	| 'replaces-another-fact'
 	| 'result-not-known'
 	| 'store-gone'

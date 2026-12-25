@@ -2,7 +2,7 @@
 
 use super::{Capture, CaptureRefusal, NewDatum, Ref};
 use crate::{
-    ask::{Network, Reader, Refusal, Settings},
+    ask::{moment, Network, Reader, Refusal, Settings},
     datum::{vocabulary as v, Content, Id},
 };
 
@@ -87,7 +87,7 @@ impl Edit {
             Err(refusal) => return Err(refusal.into()),
         };
         // The first field says how an edit of the fact is read. The new fact gets every thing and field (R125).
-        let (Some(_), Some(field)) = (fact.one(v::SUBJECT), fact.one(v::FIELD)) else {
+        let (Some(thing), Some(field)) = (fact.one(v::SUBJECT), fact.one(v::FIELD)) else {
             return Err(CaptureRefusal::NotAFact(self.fact));
         };
         let meaning = self.meaning.or(match reader.schema().edit_means(field) {
@@ -110,6 +110,16 @@ impl Edit {
         for scope in &scopes {
             edited = edited.link(v::CLAIMED_IN, *scope);
         }
+        // Who removed it and who edits it did not see each other.
+        let in_scopes = match scopes.is_empty() {
+            true => vec![None],
+            false => scopes.iter().copied().map(Some).collect(),
+        };
+        for scope in in_scopes {
+            if !reader.what_removed(self.fact, scope)?.is_empty() {
+                return Err(CaptureRefusal::Removed(self.fact));
+            }
+        }
         let mut datums = vec![];
         let start = match &self.start {
             Some(Start::Point(point)) => Some(Ref::Held(*point)),
@@ -131,8 +141,35 @@ impl Edit {
             edited = edited.link(v::STARTS_AT, start);
         }
         edited = match meaning {
-            // It takes the place of the fact that it follows, and of no other value of the field.
-            Meaning::Happened => edited.link(v::FOLLOWS, self.fact).link(v::ADDED_BESIDE, field),
+            Meaning::Happened => {
+                let followed = edited.link(v::FOLLOWS, self.fact);
+                // It takes the place of the fact that it follows. It is said beside the others where a line of plain facts
+                // would do more than that: where its source has another value in the line, which nobody named, or where
+                // the plain fact starts no earlier than this one, and so would end it (R1021).
+                let source = match self.from.unwrap_or(by) {
+                    Ref::Held(source) => Some(source),
+                    _ => None,
+                };
+                let scope = scopes.first().copied();
+                let starts = match &self.start {
+                    Some(Start::Point(point)) => reader.place(*point, scope)?,
+                    Some(Start::Date(date)) => moment::parse(date),
+                    // Its recording comes after all that is there.
+                    None => Some(reader.at(scope)? + 1),
+                };
+                let is_first = match (starts, reader.span(self.fact, scope)?) {
+                    (Some(starts), Some(span)) => starts <= span.starts && reader.line_of_values(self.fact)?.is_none(),
+                    _ => false,
+                };
+                let has_company = match source {
+                    Some(source) => reader.has_company(self.fact, thing, field, source)?,
+                    None => false,
+                };
+                match is_first || has_company {
+                    true => followed.link(v::ADDED_BESIDE, field),
+                    false => followed,
+                }
+            }
             Meaning::RecordedWrongly => edited.link(v::REPLACES, self.fact),
         };
         datums.insert(0, edited);

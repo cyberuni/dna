@@ -25,8 +25,8 @@ pub fn version() -> &'static str {
 
 /// The lowest number of a service that a program of this DNA can work with.
 /// A service from before 4 knows an alias by its old name, `handle` (D145). One from before 5 does not understand
-/// `any_case`, which the commands send (D146). One from before 6 has no word `added beside`, so it refuses what
-/// `fact add` captures, and no `also` in an edit (D147).
+/// `any_case`, which the commands send (D146). One from before 6 has no words `added beside` and `removes`,
+/// so it refuses what `fact add` and `fact remove` capture, no `also` in an edit, and no `others_too` (D147).
 const OLDEST_SERVICE: u32 = 6;
 /// The lowest number of a program that a service of this DNA can work with.
 /// One from before 4 looks every text up by the old name of an alias, so it could name nothing by a text (D145).

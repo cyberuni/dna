@@ -2,7 +2,7 @@
 
 use super::{names::Names, Failure};
 use crate::{
-    ask::{moment, FieldState, Member, Network, Reader, Reading},
+    ask::{moment, FieldState, Member, Network, Other, Reader, Reading},
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
     derive::{Cause, Reason, Report, State, Why},
     follow::{Change, Kind},
@@ -111,14 +111,10 @@ pub fn field<N: Network + ?Sized>(names: &Names<'_>, reader: &Reader<'_, N>, sta
             shown["disagree"] = (is_current && facts.len() > 1).into();
             // Whether an application says that the field holds one value, or DNA only reads it so.
             shown["rule_set"] = reader.schema().sets_rule(state.field).into();
-            let fact = |standing: &crate::ask::Standing| {
-                let mut shown = datum(names, &standing.fact);
-                shown["recording"] = recording(names, &standing.recording);
-                shown["source"] = names.text(standing.source).into();
-                shown["in_doubt"] = standing.in_doubt.into();
-                shown
-            };
-            shown["facts"] = facts.iter().map(fact).collect::<Vec<_>>().into();
+            shown["facts"] = facts
+                .iter()
+                .map(|one| fact(names, &one.fact, &one.recording, one.source, one.in_doubt))
+                .collect();
         }
         Reading::Total(total) => {
             shown["total"] = content(Some(total));
@@ -129,6 +125,24 @@ pub fn field<N: Network + ?Sized>(names: &Names<'_>, reader: &Reader<'_, N>, sta
     shown["rule_unusable"] = state.rule_unusable.into();
     shown["unplaced"] = names.texts(&state.unplaced).into();
     shown["history_dropped"] = state.history_dropped.into();
+    shown
+}
+
+fn fact(names: &Names<'_>, fact: &Datum, by: &Recording, source: Id, in_doubt: bool) -> Value {
+    let mut shown = datum(names, fact);
+    shown["recording"] = recording(names, by);
+    shown["source"] = names.text(source).into();
+    shown["in_doubt"] = in_doubt.into();
+    shown
+}
+
+/// A fact that its field does not give, with what became of it.
+pub fn other(names: &Names<'_>, other: &Other) -> Value {
+    let mut shown = fact(names, &other.fact, &other.recording, other.source, other.in_doubt);
+    shown["corrected_by"] = names.texts(&other.corrected_by).into();
+    shown["removed_by"] = names.texts(&other.removed_by).into();
+    shown["ended_by"] = names.texts(&other.ended_by).into();
+    shown["starts_later"] = other.starts_later.into();
     shown
 }
 

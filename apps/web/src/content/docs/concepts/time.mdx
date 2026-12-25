@@ -28,7 +28,9 @@ A fact holds from its `starts at`. With no start, it holds from the beginning. I
 - a fact that `follows` it, whoever says so, or
 - for a field with one value at a time, a fact from the same source that starts later.
 
-A value that was added beside others, with `dna fact add`, is one of several values. Another one that only starts later does not end it, also from the same source. One that follows it does, as with `dna fact change`.
+A value that was added beside others, with `dna fact add`, is one of several values and has a line of its own. A later value from the same source ends only what is in its own line. A change or a correction stays in the line of the value that it names, so `dna fact change` ends that one and leaves the others.
+
+A fact can also be **removed**, with `dna fact remove`. It held until then, and nothing takes its place. The removal is a datum that names the fact in the role `removes` and copies nothing of it. A value that was planned for later and removed before it started never held, so what it would have ended goes on.
 
 A later fact from someone else that follows nothing does not end it. The two **disagree**, and DNA gives both.
 

@@ -177,10 +177,16 @@ fn a_history_reads_truthfully() {
     let out = ada.done(&["fact", "show", &thing, "nick", "--history"]);
     assert!(out.contains("null,holds,") && out.contains("erased"), "R1026: {out}");
 
-    // One that starts later is not listed until it starts, unless it was recorded wrongly.
+    // One that starts later is a plan, with its start.
     ada.done(&["fact", "add", &thing, "hat=red", "--starts", "2999-01-01"]);
-    let hat = ada.done(&["fact", "show", &thing, "hat", "--history"]);
-    assert!(hat.starts_with("facts: \"0 facts of"), "R1026: {hat}");
+    for typed in [
+        &["fact", "show", &thing, "hat"][..],
+        &["fact", "show", &thing, "hat", "--history"],
+    ] {
+        let hat = ada.done(typed);
+        assert!(hat.contains("red,2999-01-01,not-yet,"), "R1026: {hat}");
+        assert!(hat.contains("holding: \"0 facts hold in \\\"hat\\\""), "R1025: {hat}");
+    }
 }
 
 #[test]

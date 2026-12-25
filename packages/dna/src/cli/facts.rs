@@ -2,7 +2,7 @@
 
 mod show;
 
-use show::{first, number, Gathered, Past, Show};
+use show::{first, Show};
 
 use super::{
     names::{is_identity, listed, Names},
@@ -13,7 +13,6 @@ use super::{
 use crate::service::caseless;
 use clap::{Args, Subcommand};
 use serde_json::{json, Map, Value};
-use std::collections::BTreeMap;
 
 #[derive(Subcommand)]
 pub enum FactDo {
@@ -35,7 +34,7 @@ pub enum FactDo {
     ///
     /// What gave way to it, by `fact change` or `fact correct`, does not come back. To take a mistaken change back,
     /// say the earlier value again: `fact correct` when the change never happened, or `fact change` when the world has
-    /// changed back
+    /// changed back. A value that is planned for later is cancelled the same way
     #[command(override_usage = "dna fact remove <DATUM> <FIELD> --by <BY>\n       dna fact remove <FACT> --by <BY>")]
     Remove(Remove),
     /// Show the facts about a thing, those of one field, or one fact. `--history` adds what no longer holds
@@ -131,15 +130,6 @@ pub struct Old {
     by: Option<String>,
     #[arg(long, short = 'i', alias = "instance", env = "DNA_VIEW")]
     pub view: Option<String>,
-}
-
-/// The rule by which DNA reads a field now. It is the same for every thing, so it is asked for the field itself, about
-/// which little is said, and not for a thing that can have thousands of facts in the field. DNA alone knows which rules of the schema have effect, so it is
-/// asked and never worked out here.
-fn rule(names: &Names<'_>, field: &str) -> Result<String, Stop> {
-    let answer = names.ask(&json!({ "do": "state", "thing": field, "field": field, "asked": names.now()? }))?;
-    let rule = answer["state"][0]["rule"].as_str().map(Into::into);
-    rule.ok_or_else(|| Stop::refused("trouble", "DNA did not say how it reads the field"))
 }
 
 /// What a fact holds: its content, or the datum that it connects as its value.
@@ -581,46 +571,41 @@ fn still_holds(
 ) -> Result<(), Stop> {
     let thing = first(datum, "subject").unwrap_or_default();
     let field = first(datum, "field").unwrap_or_default();
-    // A replacement says only what differs from the fact that it replaced.
-    let mut gathered = Gathered {
-        names,
-        facts: BTreeMap::new(),
-        dates: BTreeMap::new(),
-    };
-    let mut at = datum.clone();
-    loop {
-        let one = at["id"].as_str().unwrap_or_default().to_owned();
-        let replaced = first(&at, "replaces").map(str::to_owned);
-        let past = Past {
-            fact: at,
-            ..Past::default()
-        };
-        gathered.facts.insert(number(&one), (one, past));
-        let Some(replaced) = replaced else {
-            break;
-        };
-        let got = names.ask(&json!({ "do": "get", "ids": [replaced] }))?;
-        at = got["datums"][0].clone();
+    let scope = scope_of(&replaced_by(names, datum)?);
+    let mut asked = names.now()?;
+    if !scope.is_null() {
+        asked["scopes"] = json!([scope]);
     }
-    let scope = gathered.taken(id, "claimed in").map_or(Value::Null, Value::from);
-    let (held, _, unplaced) = held_in(names, thing, field, &scope)?;
+    let answer = names.ask(&json!({
+        "do": "state", "thing": thing, "field": field, "others_too": true, "asked": asked,
+    }))?;
+    let (mut held, ..) = held_in(names, thing, field, &scope)?;
     if held.iter().any(|one| one["fact"] == id) {
         return Ok(());
     }
+    let others = answer["state"][0]["others"].as_array().cloned().unwrap_or_default();
+    let other = |id: &str| others.iter().find(|one| one["id"] == id);
     let by = datum["recording"]["by"].as_str().unwrap_or_default();
     let counted = names.included()?.iter().any(|one| one == by);
-    // What was said in its place since, and whether anything was: also a fact that starts later can be gone.
-    let (gone, latest) = said_since(names, thing, field, id)?;
-    // One that starts later, or has no place on a timeline, holds nothing now and still stands.
-    let is_unplaced = unplaced.as_array().is_some_and(|all| all.iter().any(|one| one == id));
-    if counted && !gone && (is_unplaced || !gathered.started(id)?) {
-        return Ok(());
-    }
-    let mut held = held;
-    if let Some(latest) = latest {
-        if !held.iter().any(|one| one["fact"] == latest["id"]) {
-            held.push(json!({ "fact": latest["id"], "value": value_of(&latest), "by": latest["recording"]["by"] }));
+    if let Some(one) = other(id) {
+        let is_none = |name: &str| one[name].as_array().is_none_or(Vec::is_empty);
+        let is_unplaced = answer["state"][0]["unplaced"]
+            .as_array()
+            .is_some_and(|all| all.iter().any(|one| one == id));
+        // One that starts later, or has no place on a timeline, holds nothing now and still stands.
+        if ["corrected_by", "removed_by", "ended_by"].into_iter().all(is_none)
+            && (is_unplaced || one["starts_later"] == true)
+        {
+            return Ok(());
         }
+    }
+    // What was said in its place, which can start later too.
+    let mut at = other(id);
+    while let Some(next) = at.and_then(|one| one["corrected_by"][0].as_str()) {
+        at = other(next);
+    }
+    if let Some(latest) = at.filter(|one| one["id"] != id && one["removed_by"][0].is_null()) {
+        held.push(json!({ "fact": latest["id"], "value": value_of(latest), "by": latest["recording"]["by"] }));
     }
     let message = match counted {
         true => format!("{id} holds no longer: it was changed, corrected, or removed, or it ended"),
@@ -644,31 +629,6 @@ fn still_holds(
         refused,
         Told::Commands(lines, Some(names.view()?.into())),
     ))
-}
-
-/// Whether a fact was corrected, replaced or withdrawn, and the fact that says in its place now, if one does.
-fn said_since(names: &Names<'_>, thing: &str, field: &str, id: &str) -> Result<(bool, Option<Value>), Stop> {
-    let connects = json!([{ "role": "subject", "to": thing }, { "role": "field", "to": field }]);
-    let answer = names.ask(&json!({
-        "do": "connecting", "connects": connects, "corrected_too": true, "asked": names.now()?,
-    }))?;
-    let all = answer["answers"][0]["datums"].as_array().cloned().unwrap_or_default();
-    let (mut at, mut gone, mut latest) = (id.to_owned(), false, None);
-    while let Some(one) = all.iter().find(|one| one["id"] == at.as_str()) {
-        let Some(next) = one["corrected_by"][0].as_str() else {
-            break;
-        };
-        gone = true;
-        let got = names.ask(&json!({ "do": "get", "ids": [next] }))?;
-        let after = got["datums"][0].clone();
-        // A withdrawal or a removal says nothing in its place.
-        if !after["connects"]["withdraws"].is_null() || is_removal(&after) {
-            return Ok((true, None));
-        }
-        at = next.to_owned();
-        latest = Some(after);
-    }
-    Ok((gone, latest))
 }
 
 /// Refuses a word in the place of one fact, which is none.
@@ -791,18 +751,14 @@ fn verbs_of(meaning: Option<&str>) -> &'static [&'static str] {
 }
 
 impl Old {
-    /// `drop-replaced` of 0.1.0: no command can set the schema that it needs, so only a program asks for it.
-    fn dropped(&self) -> Stop {
-        let request = json!({
-            "do": "drop",
-            "view": self.view.as_deref().unwrap_or("<view>"),
-            "by": self.by.as_deref().unwrap_or(IDENTITY),
-        });
-        let message = "`fact drop-replaced` is gone: no command can set the schema that allows a drop. A program asks \
-                       for it with the request `drop`";
-        let refused = json!({ "cause": "not-understood", "message": message });
-        let offered = command(&["do", &request.to_string()]);
-        Stop::misread(refused, Told::Commands(vec![offered], None))
+    /// `drop-replaced` of 0.1.0: no command can set the schema that it needs, so only a program asks for it, and there is no
+    /// command to offer.
+    fn dropped() -> Stop {
+        Stop::NotUnderstood(
+            "`fact drop-replaced` is gone: no command can set the schema that allows a drop. A program asks for it with \
+             the request `drop`"
+                .into(),
+        )
     }
 
     fn told(&self, old: &str, verbs: &[&str]) -> Stop {
@@ -1046,7 +1002,15 @@ impl Change {
                 .map(|(fact, value, _)| json!({ "fact": fact, "content": content(value) }));
             request["also"] = also.collect::<Vec<_>>().into();
         }
-        let mut answer = names.ask(&request)?;
+        let mut answer = names.ask(&request).map_err(|stop| {
+            stop.map_refused(|refused| match refused["cause"] == "removed" {
+                true => Stop::refused(
+                    "not-holding",
+                    "the fact was removed while this command ran. Nothing was recorded",
+                ),
+                false => refused.into(),
+            })
+        })?;
         let mut steps = cli.out.steps();
         for (thing, field) in history {
             // The edit can change the name that the thing was typed by.
@@ -1179,25 +1143,23 @@ impl Remove {
         let thing_id = first(&datum, "subject").unwrap_or_default().to_owned();
         let chain = replaced_by(&names, &datum)?;
         let scope = scope_of(&chain);
-        can_end(&names, &id, &thing_id, &field_id, &chain, &scope)?;
-        // A removal ends the fact. A field read as every keeps what has ended, so there the fact is withdrawn, with
-        // what it corrected, which would hold again otherwise.
-        let every = rule(&names, &field_id)? == "every";
-        let datums: Vec<Value> = match every {
-            true => chain
-                .iter()
-                .map(|one| json!({ "connects": { "withdraws": one["id"] } }))
-                .collect(),
-            false => vec![ended(&datum)],
-        };
-        // Nobody else has changed it meanwhile.
-        let replaced = json!([{ "role": "replaces", "to": id }]);
-        let unless = json!([{ "do": "connecting", "connects": replaced, "asked": names.now()? }]);
-        let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
+        can_end(&names, &id, &thing_id, &field_id, &scope)?;
+        let removal = json!([{ "connects": { "removes": id, "starts at": "#recording" } }]);
+        // Nobody else has changed, corrected, or removed it meanwhile.
+        let mut asked = names.now()?;
+        if !scope.is_null() {
+            asked["scopes"] = json!([scope]);
+        }
+        let unless: Vec<Value> = ["replaces", "follows", "removes"]
+            .iter()
+            .map(|role| json!({ "do": "connecting", "connects": [{ "role": role, "to": id }], "asked": asked }))
+            .collect();
+        let capture = json!({ "do": "capture", "by": by, "datums": removal, "unless": unless });
         let was = json!({ "fact": id, "value": value_of(&datum), "by": datum["recording"]["by"] });
         let mut answer = match names.ask(&capture) {
             Err(Stop::Refused(refused)) if refused["cause"] == "already-there" => {
-                let message = format!("{id} was changed while this command ran. Nothing was removed");
+                let message =
+                    format!("{id} was changed, corrected, or removed while this command ran. Nothing was recorded");
                 return Err(Stop::refused("not-holding", message));
             }
             answer => answer?,
@@ -1256,8 +1218,8 @@ fn scope_of(chain: &[Value]) -> Value {
         .unwrap_or_default()
 }
 
-/// Refuses to end a fact when "now" says nothing about it: it has not started, or its time is not counted in dates.
-fn can_end(names: &Names<'_>, id: &str, thing: &str, field: &str, chain: &[Value], scope: &Value) -> Result<(), Stop> {
+/// Refuses to remove a fact from now on when "now" is no place on its timeline.
+fn can_end(names: &Names<'_>, id: &str, thing: &str, field: &str, scope: &Value) -> Result<(), Stop> {
     let own_timeline = match scope.is_null() {
         true => false,
         false => {
@@ -1265,42 +1227,17 @@ fn can_end(names: &Names<'_>, id: &str, thing: &str, field: &str, chain: &[Value
             !asked["points"].is_null()
         }
     };
-    let (held, _, unplaced) = held_in(names, thing, field, scope)?;
-    let is_unplaced = unplaced.as_array().is_some_and(|all| all.iter().any(|one| one == id));
-    let message = if own_timeline || is_unplaced {
-        format!("{id} is not on a timeline of dates, so DNA cannot say that it ends now")
-    } else if !held.iter().any(|one| one["fact"] == id)
-        && chain.iter().any(|one| !one["connects"]["starts at"].is_null())
-    {
-        format!("{id} has not started, so there is nothing to end yet")
-    } else {
+    let (.., unplaced) = held_in(names, thing, field, scope)?;
+    if !own_timeline && !unplaced.as_array().is_some_and(|all| all.iter().any(|one| one == id)) {
         return Ok(());
-    };
+    }
+    let message = format!("{id} is not on a timeline of dates, so DNA cannot say that it ends now");
     let refused = json!({ "cause": "no-end", "message": message });
     let offered = command(&["datum", "get", id]);
     Err(Stop::offered(
         refused,
         Told::Commands(vec![offered], Some(names.view()?.into())),
     ))
-}
-
-/// The same fact with its end at the time of the capture that holds it. It replaces the fact, so what gave way to the
-/// fact stays as it was.
-fn ended(datum: &Value) -> Value {
-    let mut connects = Map::new();
-    for role in ["subject", "field", "value"] {
-        if !datum["connects"][role].is_null() {
-            connects.insert(role.into(), datum["connects"][role].clone());
-        }
-    }
-    connects.insert("replaces".into(), datum["id"].clone());
-    connects.insert("ends at".into(), "#recording".into());
-    json!({ "content": datum["content"], "connects": connects })
-}
-
-/// Whether this is a fact as `fact remove` records its end: it ends at the time of its own recording.
-fn is_removal(fact: &Value) -> bool {
-    first(fact, "replaces").is_some() && first(fact, "ends at") == fact["recording"]["id"].as_str()
 }
 
 /// The fact of a field of a thing that holds now, among facts that were recorded.
@@ -1321,7 +1258,7 @@ impl FactDo {
             FactDo::Remove(remove) => remove.understood(),
             FactDo::Edit(old) => Err(old.told("fact edit", verbs_of(old.meaning.as_deref()))),
             FactDo::Withdraw(old) => Err(old.told("fact withdraw", &["remove"])),
-            FactDo::DropReplaced(old) => Err(old.dropped()),
+            FactDo::DropReplaced(_) => Err(Old::dropped()),
             FactDo::History(old) => Err(old.told("fact history", &["show"])),
             FactDo::Show(show) => show.understood(),
         }

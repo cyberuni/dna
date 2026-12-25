@@ -26,6 +26,9 @@ pub enum Request {
     State {
         thing: String,
         field: Option<String>,
+        /// Gives also the facts of the field that do not hold, with what became of each.
+        #[serde(default)]
+        others_too: bool,
         #[serde(default)]
         asked: Asked,
     },

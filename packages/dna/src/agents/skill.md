@@ -59,7 +59,7 @@ dna fact correct server:web 'Ubuntu version'=24.10
 dna fact remove server:web 'Ubuntu version'
 ```
 
-`change` means that the world changed. `correct` means that the old value was never true. `remove` means that it no longer holds and nothing takes its place. An earlier value does not come back after `remove`; say it again with `correct` or `change`. Each acts on the one value that holds. When several hold, the command lists them; name one by its identity, with the new value and no field: `dna fact change <fact> <value>`.
+`change` means that the world changed. `correct` means that the old value was never true. `remove` means that it no longer holds and nothing takes its place. An earlier value does not come back after `remove`; say it again with `correct` or `change`. A value planned with a later `--starts` is cancelled with `dna fact remove <fact>`. Each acts on the one value that holds. When several hold, the command lists them; name one by its identity, with the new value and no field: `dna fact change <fact> <value>`.
 
 ### Ask about the past
 
@@ -70,7 +70,7 @@ dna datum show server:web --at 2026-01-01
 dna datum show server:web --recorded-by <point>
 ```
 
-`fact show` says the facts that hold now about a datum, or in one field of it, or one fact by its identity. `--history` adds what no longer holds, and `became` says what became of each: `changed`, `corrected`, which means that it was never true, `removed`, `ended`, or `never-held`. `--at` asks what held in the world then. `--recorded-by` asks what had been recorded by a date, or by the `point` of an earlier answer.
+`fact show` says the facts that hold now about a datum, or in one field of it, or one fact by its identity. `--history` adds what no longer holds, and `became` says what became of each: `changed`, `corrected`, which means that it was never true, `removed`, `ended`, or `never-held`. A planned value is `not-yet`. `--at` asks what held in the world then. `--recorded-by` asks what had been recorded by a date, or by the `point` of an earlier answer.
 
 ### Keep a list
 

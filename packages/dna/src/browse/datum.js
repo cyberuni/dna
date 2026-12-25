@@ -20,16 +20,17 @@ export async function open(screen) {
 	let states
 	/** The answers for each role, as they come. */
 	const attached = new Map()
-	/** Each datum that removed one, or that corrected and did not remove, so that the two are told apart. */
+	/** For each datum that removed or corrected one: who removed, or nothing when it is a correction. */
 	const correctors = new Map()
-	/** Asks for what corrected the attached datums, before they are shown. */
+	/** Asks for what removed or corrected the attached datums, before they are shown. */
 	async function readCorrectors(answers) {
-		const all = answers.flatMap((one) => one.datums.flatMap((datum) => datum.corrected_by ?? []))
+		const all = answers.flatMap((one) => one.datums.flatMap(takenBy))
 		const ids = [...new Set(all)].filter((id) => !correctors.has(id))
 		if (!ids.length) return
 		const answer = await ask({ do: 'get', ids, view: screen.settings.view })
 		know(answer)
-		for (const one of answer.datums) correctors.set(one.id, removedBy(one))
+		for (const { id, connects, recording } of answer.datums)
+			correctors.set(id, connects.removes || connects.withdraws ? recording?.by : undefined)
 	}
 
 	function draw() {
@@ -227,19 +228,14 @@ function field(screen, state) {
 	]
 }
 
-/**
- * Who removed the fact that this datum ended or withdrew, or nothing when it is a correction. A removal (`fact remove`)
- * replaces the fact and ends it at its own recording, or, in a field that keeps what has ended, withdraws it.
- */
-function removedBy(datum) {
-	const { replaces, withdraws } = datum.connects
-	const atOnce = replaces && datum.connects['ends at']?.[0] === datum.recording?.id
-	return withdraws || atOnce ? datum.recording.by : undefined
+/** What removed or corrected an attached datum. One that was corrected is not also told as removed. */
+function takenBy(one) {
+	return one.corrected ? one.corrected_by : (one.removed_by ?? [])
 }
 
 /** That an attached datum holds no longer: removed, by whom, or else corrected, by what. */
 function changed(one, correctors) {
-	const removal = one.corrected_by.find((id) => correctors.get(id))
+	const removal = takenBy(one).find((id) => correctors.get(id))
 	if (removal)
 		return el('span', {}, tag('removed', 'bad'), ' by ', link(correctors.get(removal)), ', ', link(removal, removal))
 	return el(
@@ -274,7 +270,7 @@ function group(screen, role, answers, correctors, further) {
 				{ class: 'line' },
 				content(one),
 				link(one.id, el('span', { class: 'id' }, one.id)),
-				one.corrected && changed(one, correctors),
+				takenBy(one).length > 0 && changed(one, correctors),
 			),
 			connects(one, [role]),
 			el('div', { class: 'links' }, recording(one.recording), moments(screen, one.recording)),

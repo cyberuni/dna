@@ -301,7 +301,7 @@ enum DatumDo {
     Search {
         #[arg(required = true)]
         words: Vec<String>,
-        /// Also find what was corrected, such as the old words of an edited fact
+        /// Also find what was corrected or removed, such as the old words of an edited fact
         #[arg(long)]
         corrected_too: bool,
         #[command(flatten)]
@@ -314,6 +314,7 @@ enum DatumDo {
         to: String,
         #[arg(long)]
         role: Option<String>,
+        /// Also find what was corrected or removed
         #[arg(long)]
         corrected_too: bool,
         #[command(flatten)]

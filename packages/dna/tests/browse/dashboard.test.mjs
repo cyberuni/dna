@@ -111,6 +111,8 @@ test('a fact that was removed is shown as removed, not as corrected (R612)', asy
 	const shown = await page.run(main)
 	assert.ok(shown.includes('cat'), shown)
 	assert.ok(!shown.includes('corrected'), shown)
+	assert.ok(shown.includes('No fact holds for it'), shown)
+	assert.match(shown, /removed by me/)
 })
 
 test('several values with no rule are shown with who said each, and not as a disagreement', async () => {
@@ -274,7 +276,8 @@ test('each recording on a page leads to that moment and to the one before it (R6
 	const { told, page, visit } = await opened(({ eve }) => datum(eve))
 	await page.until(has('Rome'))
 	const recordings = 'document.querySelectorAll("main details.moments").length'
-	assert.ok((await page.run(recordings)) > 5)
+	// What is attached comes after the state, one role at a time.
+	await page.until(`${recordings} > 5`)
 	const open = (within) =>
 		page.run(`(() => {
 			for (const one of document.querySelectorAll('details[open]')) one.open = false

@@ -1,5 +1,6 @@
 //! Facts: add, change, correct, remove, and what a field held.
 
+use super::lines::plain;
 use super::names::{words, Ada};
 use serde_json::{json, Value};
 
@@ -209,6 +210,7 @@ fn a_fact_is_changed_by_thing_and_field_or_by_itself() {
     assert_eq!(held(&ada, &cat, "age"), [json!(-4)], "R890");
 
     // Two facts in one field, which disagree.
+    ada.done(&["fact", "remove", &ann, "job"]);
     let field = ada.json(&["alias", "show", "field:job"])["datum"]
         .as_str()
         .unwrap()
@@ -266,7 +268,8 @@ fn a_fact_is_removed() {
 fn the_history_of_a_field_is_listed_newest_first() {
     let ada = Ada::new();
     let ann = ada.add(&["--name", "Ann"]);
-    ada.done(&["fact", "add", &ann, "job=nurse"]);
+    // A plain fact, as a program captures it, so that a later one of its author ends it.
+    plain(&ada, &ann, "job", "nurse", None);
     ada.done(&["fact", "correct", &ann, "job=doctor"]);
     ada.done(&["fact", "change", &ann, "job=surgeon", "--starts", "2026-01-01"]);
     assert_eq!(
@@ -296,7 +299,7 @@ fn the_history_of_a_field_is_listed_newest_first() {
         ada.me
     );
     ada.done(&["datum", "capture", &earlier]);
-    // A fact that starts in the future never held yet, and one of somebody who is not included does not count.
+    // A fact that starts in the future is there as a plan, and one of somebody who is not included does not count.
     let later = earlier
         .replace("2020-01-01", "2999-01-01")
         .replace("student", "retired");
@@ -307,7 +310,13 @@ fn the_history_of_a_field_is_listed_newest_first() {
     let values: Vec<_> = history(&ada, &ann, "job").into_iter().map(|one| one.0).collect();
     assert_eq!(
         values,
-        [json!("surgeon"), json!("student"), json!("doctor"), json!("nurse")],
+        [
+            json!("retired"),
+            json!("surgeon"),
+            json!("student"),
+            json!("doctor"),
+            json!("nurse")
+        ],
         "R891"
     );
 
@@ -322,7 +331,7 @@ fn the_history_of_a_field_is_listed_newest_first() {
     );
     // What was removed still ends the student.
     assert!(held(&ada, &ann, "job").is_empty(), "R1016");
-    assert_eq!(facts[0]["value"], "surgeon", "R891: {answer}");
+    assert_eq!(facts[0]["became"], "not-yet", "R891: {answer}");
     assert_eq!(answer["history_dropped"], false);
     assert!(
         ada.done(&["fact", "show", &ann, "job", "--history"])
@@ -386,11 +395,9 @@ fn the_drop_of_replaced_facts_is_asked_for_by_programs() {
     assert_eq!(told.status, 2, "R1017: {}", told.out);
     let all = format!("{}{}", told.out, told.err);
     assert!(all.contains("the request `drop`"), "R1017: {all}");
-    let help = told.help();
-    assert!(
-        help[0].contains(r#" do '{"do":"drop","view":"tidy","by":"Ada"}'"#),
-        "R1017: {help:?}"
-    );
+    // No command that would be refused is offered.
+    assert!(told.help().iter().all(|one| !one.contains(" do ")), "R1017: {all}");
+    ada.follow_all(&told);
     ada.not_understood(&["store", "drop-replaced", "--view", "chat"]);
 }
 
@@ -518,6 +525,7 @@ fn a_fact_about_more_than_was_named_is_changed_only_when_named() {
     let ada = Ada::new();
     let [ann, bo] = ["Ann", "Bo"].map(|one| ada.add(&["--name", one]));
     ada.done(&["fact", "add", &ann, "city=Oslo"]);
+    ada.done(&["fact", "remove", &ann, "city"]);
     let field = ada.json(&["alias", "show", "field:city"])["datum"].clone();
     let both = json!({ "by": ada.me, "datums": [{ "content": "Rome", "connects": { "subject": [ann, bo], "field": field } }] });
     ada.done(&["datum", "capture", &both.to_string()]);
@@ -635,7 +643,7 @@ fn a_removal_holds_for_a_fact_of_another_a_rival_and_a_merged_thing() {
 }
 
 #[test]
-fn a_removal_in_a_field_that_keeps_what_has_ended_withdraws_it() {
+fn a_removal_holds_in_a_field_that_keeps_what_has_ended() {
     let ada = Ada::new();
     let ann = ada.add(&["--name", "Ann"]);
     ada.done(&["fact", "add", &ann, "mentions=bo"]);
@@ -648,10 +656,7 @@ fn a_removal_in_a_field_that_keeps_what_has_ended_withdraws_it() {
 fn a_fact_that_now_says_nothing_about_is_not_removed() {
     let ada = Ada::new();
     let ann = ada.add(&["--name", "Ann"]);
-    let later = made(&ada, &["fact", "add", &ann, "job=vet", "--starts", "2999-01-01"]);
-    ada.refused(&["fact", "remove", &later], "no-end");
-    ada.follow_all(&ada.run(&["fact", "remove", &later]));
-
+    made(&ada, &["fact", "add", &ann, "job=vet"]);
     let field = ada.json(&["alias", "show", "field:job"])["datum"].clone();
     let story = json!({ "by": ada.me, "datums": [
         { "key": "story", "content": "story" },

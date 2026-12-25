@@ -54,6 +54,8 @@ async function everything({ ask }) {
 			{ connects: { subject: '#thread', timeline: '#line' } },
 			{ content: 1, connects: { member: '#ann', set: '#line' } },
 			{ key: 'gone', content: 'gone' },
+			{ key: 'tea', content: 'tea', connects: { subject: '#ann', field: 'text' } },
+			{ key: 'milk', content: 'milk', connects: { subject: '#ann', field: 'text', 'added beside': 'text' } },
 			{ key: 'kept', content: 'She is called Ann.', connects: { 'derived from': '#fact' } },
 		],
 	})
@@ -65,7 +67,8 @@ async function everything({ ask }) {
 	await keep({ do: 'fresh', answers: [keys.kept], asked })
 	await keep({ do: 'derived', from: [keys.fact], states: ['stale'], asked })
 	await keep({ do: 'get', ids: [keys.ann, 'subject'], view: 'x' })
-	await keep({ do: 'state', thing: keys.ann, asked })
+	await ask({ do: 'capture', by, datums: [{ connects: { removes: keys.tea, 'starts at': '#recording' } }] })
+	await keep({ do: 'state', thing: keys.ann, others_too: true, asked })
 	await keep({ do: 'members', set: keys.thread, fields: ['text'], part: { from: 'last', most: 5 }, asked })
 	await keep({ do: 'timeline', scope: keys.thread, asked })
 	await keep({ do: 'threads', asked })
@@ -88,7 +91,11 @@ async function everything({ ask }) {
 
 test('it sends every request, starts the service, and its types are what DNA says (R539, R540, R543)', async () => {
 	const answers = await everything(opened())
-	assert.equal(answers.state.state[0].facts[0].content, 'Anna')
+	const [name, text] = ['name', 'text'].map((field) => answers.state.state.find((one) => one.field === field))
+	assert.equal(name.facts[0].content, 'Anna')
+	assert.equal(name.others[0].corrected_by[0], name.facts[0].id)
+	assert.deepEqual([text.facts[0].content, text.others[0].content], ['milk', 'tea'])
+	assert.equal(text.others[0].removed_by.length, 1)
 	assert.equal(answers.fresh.answers[0].because[0].cause, 'corrected')
 	assert.deepEqual(answers.derived.answers, answers.fresh.answers)
 	assert.equal(answers.erase.copies[0].record, answers.copy.record)

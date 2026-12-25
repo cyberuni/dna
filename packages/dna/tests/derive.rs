@@ -901,3 +901,37 @@ fn a_change_reaches_what_gave_the_fact_that_it_ended() {
     assert_eq!(w.state(answer), Stale, "R806");
     assert_eq!(w.found(Some(&[moved])), [answer], "R830");
 }
+
+#[test]
+fn a_fact_that_was_removed_changes_an_answer_and_does_not_correct_it() {
+    let mut w = World::new();
+    let [ann, job] = ["ann", "job"].map(|text| w.named(text));
+    let nurse = w.fact(ann, job, 1);
+    let about_her = w.put(read(ann));
+    let (of_fact, of_ann) = (w.answer(&[nurse]), w.answer(&[about_her]));
+    let removal = w.put(
+        NewDatum::new()
+            .link(v::REMOVES, nurse)
+            .link(v::STARTS_AT, Ref::Recording),
+    );
+    for answer in [of_fact, of_ann] {
+        let report = w.report(answer);
+        assert_eq!(
+            (report.state, report.because[0].cause),
+            (Stale, Cause::Changed),
+            "ask#R1032"
+        );
+        assert_eq!(
+            (&report.because[0].was, &report.because[0].now),
+            (&vec![nurse], &vec![])
+        );
+    }
+    assert_eq!(w.found(Some(&[removal])), [of_fact, of_ann], "R834");
+    // A kept answer that was removed itself is given no longer.
+    w.put(
+        NewDatum::new()
+            .link(v::REMOVES, of_ann)
+            .link(v::STARTS_AT, Ref::Recording),
+    );
+    assert_eq!(w.found(None), [of_fact], "ask#R1032");
+}

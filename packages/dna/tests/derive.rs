@@ -173,6 +173,7 @@ fn an_answer_is_stale_once_a_fact_it_rests_on_is_corrected() {
         cause: Cause::Corrected,
         was: vec![fact],
         now: vec![new],
+        totals: vec![],
     };
     assert_eq!(
         w.report(answer),
@@ -222,6 +223,7 @@ fn a_fact_that_another_one_ended_makes_an_answer_stale() {
         cause: Cause::Changed,
         was: vec![open],
         now: vec![closed],
+        totals: vec![],
     };
     assert_eq!(w.report(note).because, [reason], "R802");
 
@@ -268,6 +270,96 @@ fn every_and_a_sum_have_their_own_ends() {
 }
 
 #[test]
+fn a_stale_answer_about_a_sum_says_what_changed() {
+    let mut w = World::new();
+    let (ann, hours) = (w.named("ann"), w.named("hours"));
+    let rule = NewDatum::new().link(v::INSTANCE, w.instance).link(v::READS, hours);
+    w.put(rule.link(v::BY_RULE, v::SUM));
+    let (three, four) = (w.fact(ann, hours, 3), w.fact(ann, hours, 4));
+    let total = w.put(read(ann).link(v::PART, hours));
+    let [on_fact, on_total, on_ann] = [four, total, ann].map(|source| w.answer(&[source]));
+    let five = w.put(NewDatum::fact(ann, hours).with(5).link(v::REPLACES, four));
+
+    let fact = &w.report(on_fact).because[0];
+    assert_eq!((&fact.was, &fact.now), (&vec![four], &vec![three, five]), "R802");
+    for answer in [on_total, on_ann] {
+        let reason = &w.report(answer).because[0];
+        assert_eq!((&reason.was, &reason.now), (&vec![four], &vec![five]), "R822");
+        let told = OtherTotal {
+            thing: ann,
+            scope: None,
+            field: hours,
+            was: Some(7.into()),
+            now: Some(8.into()),
+        };
+        assert_eq!(reason.totals, [told], "R822");
+    }
+    // Another fact and the same total: the source gives what it gave (K41).
+    let again = w.answer(&[total]);
+    w.put(NewDatum::fact(ann, hours).with(5).link(v::REPLACES, five));
+    assert_eq!(w.state(again), Fresh, "R800");
+}
+
+#[test]
+fn an_answer_about_a_sum_is_judged_by_each_of_its_facts() {
+    let mut w = World::new();
+    let [ann, bob, hours] = ["ann", "bob", "hours"].map(|name| w.named(name));
+    let reads = |w: &World, rule| {
+        let part = NewDatum::new().link(v::INSTANCE, w.instance).link(v::READS, hours);
+        part.link(v::BY_RULE, rule)
+    };
+    let sum = w.put(reads(&w, v::SUM));
+    let (three, _) = (w.fact(ann, hours, 3), w.fact(ann, hours, 4));
+    w.fact(bob, hours, 4);
+    let of_both = w.put(read(ann).link(v::OF, bob).link(v::PART, hours));
+    let of_ann = w.put(read(ann).link(v::PART, hours));
+    let on_both = w.answer(&[of_both]);
+    let ten = w.fact(ann, hours, 10);
+    let reason = &w.report(on_both).because[0];
+    assert_eq!((&reason.was, &reason.now), (&vec![], &vec![ten]), "R822");
+    let [total] = &reason.totals[..] else {
+        panic!("{reason:?}")
+    };
+    assert_eq!(
+        (total.thing, &total.was, &total.now),
+        (ann, &Some(7.into()), &Some(17.into())),
+        "R822"
+    );
+
+    // What was worked out from Ann is no news about her (R812).
+    let on_ann = w.answer(&[ann]);
+    w.put(derived(&[ann]).link(v::SUBJECT, ann).link(v::FIELD, hours));
+    assert_eq!(w.state(on_ann), Fresh, "R812");
+
+    let answers = [w.answer(&[of_ann]), w.answer(&[ann])];
+    assert_eq!(answers.map(|answer| w.state(answer)), [Fresh, Fresh]);
+    w.erase(three);
+    assert_eq!(answers.map(|answer| w.state(answer)), [Stale, Stale], "R803");
+
+    // Read by another rule, each fact is given itself.
+    let bobs = w.put(read(bob).link(v::PART, hours));
+    let on_bob = w.answer(&[bobs]);
+    let more = w.fact(bob, hours, 1);
+    w.withdraw(sum);
+    let reason = &w.report(on_bob).because[0];
+    assert!(reason.now.contains(&more), "R822: {reason:?}");
+    assert_eq!(reason.totals[0].now, None, "R822");
+}
+
+#[test]
+fn a_reading_that_is_a_stale_answer_makes_what_rests_on_it_stale() {
+    let mut w = World::new();
+    let (ann, age, home) = (w.named("ann"), w.named("age"), w.named("home"));
+    let fact = w.fact(ann, age, 30);
+    w.fact(ann, home, 1);
+    let reading = w.put(read(ann).link(v::PART, home).link(v::DERIVED_FROM, fact));
+    let answer = w.answer(&[reading]);
+    assert_eq!(w.state(answer), Fresh);
+    w.withdraw(fact);
+    assert_eq!(w.why(answer), Cause::Derived(Stale), "R810");
+}
+
+#[test]
 fn erasing_reaches_what_was_derived() {
     let mut w = World::new();
     let (ann, home, rome) = (w.named("ann"), w.named("home"), w.named("rome"));
@@ -308,6 +400,7 @@ fn a_new_fact_reaches_the_summary_of_a_thing_and_of_its_field() {
         cause: Cause::Changed,
         was: vec![old],
         now: vec![next],
+        totals: vec![],
     };
     assert_eq!(w.report(part).because, [reason], "R805 R822");
 }
@@ -477,6 +570,39 @@ fn only_voices_that_count_change_a_report() {
     let later = w.answer(&[ann]);
     w.put(NewDatum::new().link(v::INSTANCE, w.instance).link(v::VOICE, stranger));
     assert_eq!(w.state(later), Stale, "R813: what the new voice said before counts now");
+}
+
+#[test]
+fn a_reading_is_looked_at_and_not_only_what_it_reads() {
+    let mut w = World::new();
+    let (ann, home, bot) = (w.named("Ann"), w.named("home"), w.named("bot"));
+    w.fact(ann, home, 1);
+    let theirs = w.by(bot, vec![read(ann).link(v::PART, home)])[0];
+    let on_theirs = w.answer(&[theirs]);
+    assert_eq!(w.why(on_theirs), Cause::CannotTell(Why::NotCounted), "R816");
+    let heard = w.report_with(on_theirs, |asked| asked.voices = Voices::Every).unwrap();
+    assert_eq!(heard.state, Fresh, "R816: its author counts for this question");
+
+    let mine = w.put(read(ann).link(v::PART, home).with("what I read"));
+    let on_mine = w.answer(&[mine]);
+    assert_eq!(w.state(on_mine), Fresh, "R800");
+    w.erase(mine);
+    assert_eq!(w.why(on_mine), Cause::Erased, "R803: a reading is a source");
+
+    // What it gives makes the answer stale also when nobody asked about counts its author.
+    w.fact(ann, home, 2);
+    assert_eq!(w.state(on_theirs), Stale, "R805, R816");
+}
+
+#[test]
+fn an_erased_source_is_named_also_when_its_author_does_not_count() {
+    let mut w = World::new();
+    let (ann, home, bot) = (w.named("Ann"), w.named("home"), w.named("bot"));
+    let claim = w.by(bot, vec![NewDatum::fact(ann, home).with(1)])[0];
+    let answer = w.answer(&[claim]);
+    assert_eq!(w.why(answer), Cause::CannotTell(Why::NotCounted), "R816");
+    w.erase(claim);
+    assert_eq!(w.why(answer), Cause::Erased, "R803, R816: something makes it stale");
 }
 
 #[test]

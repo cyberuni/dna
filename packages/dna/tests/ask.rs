@@ -154,7 +154,7 @@ fn ann_at_a_chapter() {
     );
     let real = w.named("2026-01-01");
     let wrong = w.with(|s| (s.scopes, s.world_time) = (vec![Some(story)], Some(WorldTime::Point(real))));
-    assert_eq!(wrong.err(), Some(Refusal::NotOnTimeline(Some(real))));
+    assert_eq!(wrong.err(), Some(not_on_timeline(Some(real), story)));
 }
 
 #[test]
@@ -1078,12 +1078,29 @@ fn an_alias_leads_only_while_it_holds() {
     let (tale, chapters) = w.story("tale", 2);
     let inside = w.with(|s| (s.scopes, s.world_time) = (vec![Some(tale)], Some(WorldTime::Point(chapters[0]))));
     let refused = inside.unwrap().by_handle("told/1");
-    assert_eq!(refused, Err(Refusal::NotOnTimeline(Some(chapters[0]))), "R281");
+    assert_eq!(
+        refused,
+        Err(Refusal::NotOnTimeline {
+            point: Some(chapters[0]),
+            scope: None
+        }),
+        "R281"
+    );
     let in_tale = w.with(|s| s.scopes = vec![Some(tale)]).unwrap();
     assert_eq!(in_tale.by_handle("told/1").unwrap(), [issue], "R281: at the present");
     assert_eq!(in_tale.by_handle("old/1").unwrap(), [], "R281: at the present");
     let dated = w.with(|s| (s.scopes, s.world_time) = (vec![Some(tale)], then));
-    assert_eq!(dated.err(), Some(Refusal::NotOnTimeline(None)), "R236, R281");
+    assert_eq!(dated.err(), Some(not_on_timeline(None, tale)), "R236, R281");
+    // The refusal names the one that cannot be asked, and not only that there is one.
+    let two = w.with(|s| (s.scopes, s.world_time) = (vec![None, Some(tale)], then));
+    assert_eq!(two.err(), Some(not_on_timeline(None, tale)), "R236");
+}
+
+fn not_on_timeline(point: Option<Id>, scope: Id) -> Refusal {
+    Refusal::NotOnTimeline {
+        point,
+        scope: Some(scope),
+    }
 }
 
 #[test]

@@ -90,6 +90,7 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
                     cause,
                     was: vec![],
                     now: vec![*on],
+                    totals: vec![],
                 }),
             }
         }
@@ -173,6 +174,7 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
                 cause,
                 was,
                 now,
+                totals: vec![],
             })
         };
         if datum.one(v::OBSERVED).is_some() || datum.one(v::VERSION).is_some() {
@@ -192,12 +194,16 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
         let named = self.now.scopes_of(source)?;
         let of_answer = or_none(self.now.scopes_of(answer)?);
         if is_reading {
+            twice.itself(source, own)?;
+            if sources(&self.now, source)?.is_some() {
+                own.rests_on.push((source, source));
+            }
             let scopes = if named.is_empty() { of_answer } else { or_none(named) };
             for scope in &scopes {
                 for view in [&twice.then, &twice.now] {
                     match view.at(*scope) {
-                        Err(Refusal::NotOnTimeline(_) | Refusal::NotHeld(_)) => {
-                            note(Cause::CannotTell(Why::UnclearMoment), vec![], vec![]);
+                        Err(Refusal::NotOnTimeline { .. } | Refusal::NotHeld(_)) => {
+                            own.reasons.push(cannot_tell(source, Why::UnclearMoment));
                             return Ok(());
                         }
                         placed => placed?,
@@ -246,6 +252,17 @@ fn or_none(scopes: Vec<Id>) -> Vec<Option<Id>> {
 }
 
 impl<N: Network + ?Sized> Twice<'_, N> {
+    /// Whether the author of a source counts at one of the two moments (R816), and whether the source was erased, which
+    /// is told also when the author does not count (R803).
+    fn itself(&self, source: Id, own: &mut Own) -> Result<bool, Refusal> {
+        let counts = self.now.heeds(source)? || self.then.heeds(source)?;
+        if !counts {
+            own.reasons.push(cannot_tell(source, Why::NotCounted));
+        }
+        self.look_for_erased(source, true, own)?;
+        Ok(counts)
+    }
+
     fn reading(&self, reading: &Datum, scopes: &[Option<Id>], own: &mut Own) -> Result<(), Refusal> {
         let parts: Vec<Id> = reading.all(v::PART).collect();
         let (mut then, mut now) = (Given::default(), Given::default());
@@ -262,11 +279,7 @@ impl<N: Network + ?Sized> Twice<'_, N> {
                     own.reasons.push(cannot_tell(reading.id, Why::UnusedPart));
                 }
                 for (all, one) in [(&mut then, was), (&mut now, is)] {
-                    all.facts.extend(one.facts);
-                    all.others.extend(one.others);
-                    all.totals.extend(one.totals);
-                    all.in_doubt.extend(one.in_doubt);
-                    all.history_dropped |= one.history_dropped;
+                    all.add(one);
                 }
             }
             if parts.is_empty() && then.is_empty() && now.is_empty() && is_bare(&*self.now.held(thing)?) {
@@ -285,11 +298,9 @@ impl<N: Network + ?Sized> Twice<'_, N> {
 
     fn fact(&self, fact: &Datum, scopes: &[Option<Id>], own: &mut Own) -> Result<(), Refusal> {
         let id = fact.id;
-        if !self.now.heeds(id)? && !self.then.heeds(id)? {
-            own.reasons.push(cannot_tell(id, Why::NotCounted));
+        if !self.itself(id, own)? {
             return Ok(());
         }
-        self.look_for_erased(id, true, own)?;
         for scope in scopes {
             let (then, now) = (gives(&self.then, fact, *scope)?, gives(&self.now, fact, *scope)?);
             match (then, now) {
@@ -327,7 +338,10 @@ impl<N: Network + ?Sized> Twice<'_, N> {
         for (thing, field) in fact.one(v::SUBJECT).into_iter().zip(fact.one(v::FIELD)) {
             given.part(&self.now, thing, field, scopes)?;
         }
-        Ok(given.facts.into_iter().filter(|one| *one != fact.id).collect())
+        Ok((&given.facts | &given.summed)
+            .into_iter()
+            .filter(|one| *one != fact.id)
+            .collect())
     }
 
     /// Any other datum: itself, what holds for it, and its members.
@@ -367,11 +381,23 @@ impl<N: Network + ?Sized> Twice<'_, N> {
 
     fn compare(&self, source: Id, then: &Given, now: &Given, own: &mut Own) -> Result<(), Refusal> {
         let (was, is) = (then.all(), now.all());
-        let differs = was != is || then.totals != now.totals;
+        let differs = was != is || !then.other_totals(now).is_empty();
         // Only what was replaced is dropped, so what was given then is not given any more (R838).
         if differs || (then.history_dropped && !now.history_dropped) {
-            let only = |one: &BTreeSet<Id>, other: &BTreeSet<Id>| one.difference(other).copied().collect();
-            own.reasons.push(changed(source, only(&was, &is), only(&is, &was)));
+            // A total does not name its facts, but why it is another one does (R822). A fact that is given at both moments,
+            // once itself and once in a total, is named where it was given itself.
+            let only =
+                |given: &BTreeSet<Id>, summed: &BTreeSet<Id>, other: &BTreeSet<Id>, other_summed: &BTreeSet<Id>| {
+                    let in_total = &(summed - other) - other_summed;
+                    (&(given - other) | &in_total).into_iter().collect()
+                };
+            let mut reason = changed(
+                source,
+                only(&was, &then.summed, &is, &now.summed),
+                only(&is, &now.summed, &was, &then.summed),
+            );
+            reason.totals = then.other_totals(now);
+            own.reasons.push(reason);
         } else if then.history_dropped || now.history_dropped {
             own.reasons.push(cannot_tell(source, Why::HistoryDropped));
         }
@@ -383,7 +409,8 @@ impl<N: Network + ?Sized> Twice<'_, N> {
         if !doubts.is_empty() {
             own.reasons.push(in_doubt(source, doubts));
         }
-        for id in was.intersection(&is) {
+        // Of a total too: an erased number is missing from it at both moments, as nobody can read it any more.
+        for id in was.intersection(&is).chain(then.summed.intersection(&now.summed)) {
             self.look_for_erased_in(source, *id, false, own)?;
         }
         for id in &now.facts {
@@ -415,6 +442,7 @@ impl<N: Network + ?Sized> Twice<'_, N> {
                     cause: Cause::Erased,
                     was: vec![one],
                     now: vec![],
+                    totals: vec![],
                 });
             }
         }
@@ -455,6 +483,7 @@ fn changed(source: Id, was: Vec<Id>, now: Vec<Id>) -> Reason {
         cause: Cause::Changed,
         was,
         now,
+        totals: vec![],
     }
 }
 
@@ -464,6 +493,7 @@ fn in_doubt(source: Id, now: Vec<Id>) -> Reason {
         cause: Cause::InDoubt,
         was: vec![],
         now,
+        totals: vec![],
     }
 }
 
@@ -473,5 +503,6 @@ fn cannot_tell(source: Id, why: Why) -> Reason {
         cause: Cause::CannotTell(why),
         was: vec![],
         now: vec![],
+        totals: vec![],
     }
 }

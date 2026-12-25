@@ -239,6 +239,8 @@ export interface Reason {
 	was: Id[]
 	/** What it gives only now. */
 	now: Id[]
+	/** Each total that is another one now. `null` stands for no total, such as when no fact counts. */
+	totals: { thing: Id; scope: Id | null; field: Id; was: number | null; now: number | null }[]
 }
 
 export interface KeptAnswer extends Datum {

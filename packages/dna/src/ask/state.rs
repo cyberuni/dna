@@ -34,6 +34,8 @@ pub struct FieldState {
     pub reading: Reading,
     /// The schema gave a rule that could not be used, so the field was read by its default one.
     pub rule_unusable: bool,
+    /// The facts that a total counts. An answer does not name them (R218).
+    pub summed: Vec<Id>,
     /// The facts of a total whose cause was corrected (R287). Listed facts say it themselves.
     pub total_in_doubt: Vec<Id>,
     /// Facts whose start or end is not on the timeline of the scope.
@@ -119,10 +121,11 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 in_doubt,
             });
         }
-        let mut total_in_doubt = vec![];
+        let (mut summed, mut total_in_doubt) = (vec![], vec![]);
         let reading = if rule == v::SUM && !standing.is_empty() {
+            summed.extend(standing.iter().map(|one| one.fact.id));
             total_in_doubt.extend(standing.iter().filter(|one| one.in_doubt).map(|one| one.fact.id));
-            self.total(&standing)?
+            self.total(&summed)?
         } else {
             Reading::Facts(standing)
         };
@@ -131,6 +134,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             scope,
             reading,
             rule_unusable,
+            summed,
             total_in_doubt,
             unplaced: left.unplaced,
             history_dropped,
@@ -253,9 +257,11 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(false)
     }
 
-    fn total(&self, standing: &[Standing]) -> Result<Reading, Refusal> {
+    /// What these facts add up to.
+    pub(crate) fn total(&self, facts: &[Id]) -> Result<Reading, Refusal> {
         let (mut whole, mut fraction, mut missing) = (Some(0i64), 0f64, vec![]);
-        for Standing { fact, .. } in standing {
+        for id in facts {
+            let fact = self.held(*id)?;
             let content = match (fact.is_erased(), fact.one(v::VALUE)) {
                 (false, Some(value)) => self.held(value)?.content().cloned(),
                 _ => fact.content().cloned(),

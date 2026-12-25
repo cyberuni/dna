@@ -95,11 +95,27 @@ impl From<Refusal> for Failure {
             ),
             Refusal::Dropped(id) => Failure::about("dropped", "{} was dropped", &[id]),
             Refusal::LaterThanNow => Failure::new("later-than-now", "nothing is recorded yet at that time"),
-            Refusal::NotOnTimeline(None) => Failure::new(
+            Refusal::NotOnTimeline { point: None, scope } => Failure::about(
                 "not-on-timeline",
-                "the scope has a timeline of its own, and a date is not on it",
+                "the scope {} has a timeline of its own, and a date is not on it",
+                scope.as_slice(),
             ),
-            Refusal::NotOnTimeline(Some(id)) => Failure::about("not-on-timeline", "{} is not on the timeline", &[id]),
+            Refusal::NotOnTimeline {
+                point: Some(point),
+                scope: Some(scope),
+            } => Failure::about(
+                "not-on-timeline",
+                "{} is not on the timeline of the scope {}",
+                &[point, scope],
+            ),
+            Refusal::NotOnTimeline {
+                point: Some(point),
+                scope: None,
+            } => Failure::about(
+                "not-on-timeline",
+                "{} is no date, so it is not on the timeline of what is in no scope",
+                &[point],
+            ),
             Refusal::NoInstance => Failure::new(
                 "no-instance",
                 "no instance is named: give `instance`, or on the command line --instance or DNA_INSTANCE",

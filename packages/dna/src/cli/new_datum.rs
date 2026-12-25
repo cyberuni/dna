@@ -4,6 +4,7 @@ use super::{
     names::{is_identity, Names},
     run::{content, Cli, Stop, Told},
 };
+use crate::service::caseless;
 use serde_json::{json, Map, Value};
 
 /// What a new datum is given.
@@ -48,15 +49,20 @@ impl New<'_> {
     pub fn guards(&self, names: &Names<'_>) -> Result<Vec<Value>, Stop> {
         let mut guards = vec![];
         for alias in self.distinct() {
-            guards.push(json!({ "do": "alias", "alias": alias, "asked": names.now()? }));
+            guards.push(json!({ "do": "alias", "alias": alias, "any_case": true, "asked": names.now()? }));
         }
         Ok(guards)
     }
 
     /// Refuses what `alias add` refuses, for each alias of the new datum.
     pub fn can_be_made(&self, names: &Names<'_>) -> Result<(), Stop> {
-        for alias in self.distinct() {
+        let aliases = self.distinct();
+        for (at, alias) in aliases.iter().enumerate() {
             names.can_be_an_alias(alias, None)?;
+            if let Some(one) = aliases[..at].iter().find(|one| caseless(one) == caseless(alias)) {
+                let why = format!("{one:?} and {alias:?} differ only by case. Give one of them");
+                return Err(Stop::refused("not-an-alias", why));
+            }
         }
         Ok(())
     }
@@ -74,21 +80,80 @@ impl New<'_> {
                     .filter_map(Value::as_str)
                     .map(Into::into)
                     .collect();
-                let told = names
-                    .view()
-                    .map(str::to_owned)
-                    .and_then(|view| Ok((view, cli.labels(names, &found)?)));
-                let (view, labels) = match told {
-                    Ok(told) => told,
-                    Err(stop) => return stop,
-                };
-                let message = format!("the alias {alias:?} leads to {labels} already");
-                let refused = json!({ "cause": "already-there", "message": message, "found": found });
-                Stop::offered(refused, Told::Taken(found, alias.clone(), by.into(), view))
+                taken_already(cli, names, alias, None, by, found)
             }
             _ => refused.into(),
         }
     }
+}
+
+/// Refuses an alias that is in use, or that differs only by case from one that is, and says what that one leads to.
+/// `datum` is the one that the alias was to be given to, when it was in the store.
+pub fn taken_already(
+    cli: &Cli<'_>,
+    names: &Names<'_>,
+    alias: &str,
+    datum: Option<&str>,
+    by: &str,
+    found: Vec<String>,
+) -> Stop {
+    let told = names
+        .view()
+        .map(str::to_owned)
+        .and_then(|view| Ok((view, names.aliases_like(alias)?)));
+    let (view, in_use) = match told {
+        Ok(told) => told,
+        Err(stop) => return stop,
+    };
+    // The alias that stands in the way: this very text, or else one that differs from it by case. What is said, and
+    // what is offered, is of that one alone.
+    let held = match in_use.iter().any(|(held, _)| held == alias) {
+        true => alias.to_owned(),
+        false => in_use
+            .first()
+            .map_or_else(|| alias.to_owned(), |(held, _)| held.clone()),
+    };
+    let mut of_held: Vec<String> = in_use
+        .into_iter()
+        .filter_map(|(text, of)| (text == held).then_some(of))
+        .collect();
+    of_held.dedup();
+    let found = if of_held.is_empty() { found } else { of_held };
+    let labels = match cli.labels(names, &found) {
+        Ok(labels) => labels,
+        Err(stop) => return stop,
+    };
+    let is_own = matches!(found.as_slice(), [one] if Some(one.as_str()) == datum);
+    let message = match (held == alias, is_own) {
+        (true, true) => format!("{alias:?} is an alias of {labels} already"),
+        (true, false) => format!("the alias {alias:?} leads to {labels} already"),
+        (false, _) => {
+            format!("{alias:?} differs only by case from the alias {held:?}, which leads to {labels} already")
+        }
+    };
+    let refused = json!({ "cause": "already-there", "message": message, "found": found });
+    let next = match is_own {
+        true => Told::Get(found),
+        false => Told::Taken(found, held, by.into(), view),
+    };
+    Stop::offered(refused, next)
+}
+
+/// The datums whose alias or name differs from a new name only by case. It is only said, as what the name leads to as
+/// an alias is.
+pub fn differing_by_case(names: &Names<'_>, name: Option<&str>) -> Vec<Value> {
+    let Some(name) = name.filter(|_| names.view_if_any().is_some()) else {
+        return vec![];
+    };
+    let all = || -> Result<Vec<String>, Stop> {
+        let exact = [names.alias(name)?, names.having(name, false)?].concat();
+        let mut found = [names.alias_in_any_case(name)?, names.having(name, true)?].concat();
+        found.retain(|one| !exact.contains(one));
+        found.sort_unstable();
+        found.dedup();
+        Ok(found)
+    };
+    all().unwrap_or_default().into_iter().map(Value::from).collect()
 }
 
 /// What the name of a new datum leads to as an alias, which is read before a name. Asked before the datum is made. It
@@ -159,6 +224,7 @@ impl Add {
         new.can_be_made(&names)?;
         let capture = json!({ "do": "capture", "by": by, "datums": new.datums(), "unless": new.guards(&names)? });
         let taken = name_is_alias_of(&names, self.name.as_deref());
+        let like = differing_by_case(&names, self.name.as_deref());
         let mut answer = names
             .ask(&capture)
             .map_err(|stop| stop.map_refused(|refused| new.taken(cli, &names, &self.by, refused)))?;
@@ -166,7 +232,7 @@ impl Add {
         let mut steps = cli.out.steps();
         match (self.aliases.first(), names.view_if_any()) {
             (Some(alias), Some(view)) if !is_identity(alias) => {
-                steps.offer(&["datum", "find", alias], Some(view));
+                steps.offer(&["datum", "show", alias], Some(view));
             }
             _ => steps.offer(&["datum", "get", &id], None),
         }
@@ -174,6 +240,10 @@ impl Add {
         if !taken.is_empty() {
             lead.push(("name_is_alias_of", cli.named(&names, &taken)?.into()));
             answer["name_is_alias_of"] = taken.into();
+        }
+        if !like.is_empty() {
+            lead.push(("name_differs_by_case_from", cli.named(&names, &like)?.into()));
+            answer["name_differs_by_case_from"] = like.into();
         }
         cli.captured(&answer, &lead, steps);
         Ok(())

@@ -38,7 +38,6 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
             "dna datum show <datum> --field name --view <view>",
         ],
     ),
-    ("datum find", &["dna datum find acme/shop#12 --view <view>"]),
     (
         "datum search",
         &[

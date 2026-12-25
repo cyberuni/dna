@@ -293,6 +293,13 @@ fn old_name(error: &clap::Error, words: &[String]) -> Option<String> {
         .iter()
         .find_map(|kind| match error.get(*kind)? {
             ContextValue::String(old) => {
+                if old == "find" && words.iter().any(|word| word == "datum") {
+                    return Some(
+                        "`datum find` is gone: use `datum search <text>` to find by words, or `datum show <alias>` \
+                         for what an alias leads to"
+                            .into(),
+                    );
+                }
                 // This command takes the view as its argument, and no option for it.
                 let changes = words.windows(2).any(|two| two == ["view", "change"]);
                 let new = match old.as_str() {
@@ -858,11 +865,6 @@ fn datum_command(cli: &Cli<'_>, what: &DatumDo, input: Input) -> Result<(), Stop
             let thing = names.datum(thing)?;
             let field = field.as_ref().map(|field| names.field(field)).transpose()?;
             let request = json!({ "do": "state", "thing": thing, "field": field, "asked": asked.resolved(&names)? });
-            cli.answer(request, &names, false)
-        }
-        DatumDo::Find { alias, asked } => {
-            let names = cli.names(asked.view.as_deref());
-            let request = json!({ "do": "alias", "alias": alias, "asked": asked.resolved(&names)? });
             cli.answer(request, &names, false)
         }
         DatumDo::Search {

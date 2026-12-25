@@ -57,6 +57,9 @@ pub enum Request {
     },
     Alias {
         alias: String,
+        /// Letter case is not regarded.
+        #[serde(default)]
+        any_case: bool,
         #[serde(default)]
         asked: Asked,
     },
@@ -66,6 +69,9 @@ pub enum Request {
         alias: Option<String>,
         #[serde(default)]
         of: Option<String>,
+        /// The text of `alias` is compared without regard to letter case.
+        #[serde(default)]
+        any_case: bool,
         /// Leaves out the aliases whose text begins with `field:`, which DNA makes for fields, and says how many.
         #[serde(default)]
         without_fields: bool,
@@ -77,6 +83,9 @@ pub enum Request {
     /// The datums whose field `name` holds exactly this text.
     Named {
         name: String,
+        /// Letter case is not regarded.
+        #[serde(default)]
+        any_case: bool,
         #[serde(default)]
         asked: Asked,
     },
@@ -247,12 +256,23 @@ pub struct NewCapture {
     pub unless: Vec<AskedUnless>,
 }
 
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedBut {
+    pub alias: String,
+    pub of: String,
+}
+
 /// A question that must find nothing, or nothing is captured. It is written as the request that asks it.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "do", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum AskedUnless {
     Alias {
         alias: String,
+        #[serde(default)]
+        any_case: bool,
+        /// An alias that does not count, for the one datum that the same capture takes it from.
+        but: Option<AskedBut>,
         #[serde(default)]
         asked: Asked,
     },

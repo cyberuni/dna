@@ -3,10 +3,12 @@
 use super::Part;
 use super::{
     names::{listed, Names},
+    new_datum::taken_already,
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
     steps::{Steps, ALIAS, IDENTITY},
 };
+use crate::service::caseless;
 use clap::Subcommand;
 use serde_json::{json, Map, Value};
 
@@ -91,15 +93,41 @@ fn author(names: &Names<'_>, by: &str) -> Result<String, Stop> {
     Err(Stop::offered(refused, Told::Views))
 }
 
+/// An alias that leads to one datum, and what connects the two.
+struct Leading {
+    /// As it is held, which can differ by case from what was typed.
+    alias: String,
+    of: String,
+    found: Vec<Found>,
+}
+
 /// The one datum that an alias leads to, and what connects the two. `of` settles it when there are several.
-fn leading(
-    names: &Names<'_>,
-    alias: &str,
-    of: Option<&str>,
-    offer: impl Fn(String) -> Told,
-) -> Result<(String, Vec<Found>), Stop> {
+fn leading(names: &Names<'_>, typed: &str, of: Option<&str>, offer: impl Fn(String) -> Told) -> Result<Leading, Stop> {
     let of = of.map(|of| names.datum(of)).transpose()?;
-    let answer = names.ask(&json!({ "do": "aliases", "alias": alias, "of": of, "asked": names.now()? }))?;
+    let mut request = json!({ "do": "aliases", "alias": typed, "of": of, "asked": names.now()? });
+    let mut answer = names.ask(&request)?;
+    if answer["aliases"].as_array().is_none_or(Vec::is_empty) {
+        request["any_case"] = true.into();
+        answer = names.ask(&request)?;
+    }
+    let all_of = |key: &str| {
+        let all = answer["aliases"].as_array().into_iter().flatten();
+        let mut all: Vec<String> = all.filter_map(|one| one[key].as_str()).map(Into::into).collect();
+        // Ordered by the text and then the datum, as the answer is.
+        all.sort();
+        all.dedup();
+        all
+    };
+    let texts = all_of("alias");
+    if texts.len() > 1 {
+        let quoted: Vec<String> = texts.iter().map(|text| format!("{text:?}")).collect();
+        let message = format!(
+            "{typed:?} differs only by case from several aliases: {}. Type one of them exactly",
+            quoted.join(", ")
+        );
+        let refused = json!({ "cause": "several-named", "message": message });
+        return Err(Stop::offered(refused, Told::Aliases(names.view()?.into())));
+    }
     let found: Vec<Found> = answer["aliases"]
         .as_array()
         .into_iter()
@@ -109,15 +137,17 @@ fn leading(
             connection: one["connection"].as_str().unwrap_or_default().into(),
         })
         .collect();
-    let mut all: Vec<String> = found.iter().map(|one| one.of.clone()).collect();
-    // Ordered by the datum already, as the answer is.
-    all.dedup();
-    match all.len() {
-        1 => Ok((all.remove(0), found)),
-        0 => {
+    let mut all = all_of("of");
+    match (all.len(), texts.into_iter().next()) {
+        (1, Some(alias)) => Ok(Leading {
+            alias,
+            of: all.remove(0),
+            found,
+        }),
+        (0, _) | (_, None) => {
             let message = match &of {
-                Some(of) => format!("{alias:?} is no alias of {of}"),
-                None => format!("{alias:?} is no alias of a datum"),
+                Some(of) => format!("{typed:?} is no alias of {of}"),
+                None => format!("{typed:?} is no alias of a datum"),
             };
             let refused = json!({ "cause": "not-named", "message": message });
             let view = names.view()?.to_owned();
@@ -128,8 +158,14 @@ fn leading(
             Err(Stop::offered(refused, next))
         }
         _ => {
+            let all: Vec<String> = found.iter().map(|one| one.of.clone()).fold(vec![], |mut all, of| {
+                if !all.contains(&of) {
+                    all.push(of);
+                }
+                all
+            });
             let message = format!(
-                "the alias {alias:?} leads to {} datums: {}. Name one with --of",
+                "the alias {typed:?} leads to {} datums: {}. Name one with --of",
                 all.len(),
                 listed(&all)
             );
@@ -194,36 +230,27 @@ fn given(alias: &str, of: &str) -> [Value; 2] {
     ]
 }
 
-/// Says what the alias leads to already, when the question whether it leads anywhere found something.
+/// Says what stands in the way, when the question whether the alias leads anywhere found something.
 fn taken(cli: &Cli<'_>, names: &Names<'_>, given: (&str, &str), by: &str, refused: &Value) -> Stop {
     let (alias, datum) = given;
-    let found = texts(&refused["found"]);
-    let labels = match names
-        .view()
-        .map(str::to_owned)
-        .and_then(|view| Ok((view, cli.labels(names, &found)?)))
-    {
-        Ok(labels) => labels,
-        Err(stop) => return stop,
-    };
-    let (view, labels) = labels;
-    let message = match found.as_slice() {
-        [one] if one == datum => format!("{alias:?} is an alias of {labels} already"),
-        _ => format!("the alias {alias:?} leads to {labels} already"),
-    };
-    let refused = json!({ "cause": "already-there", "message": message, "found": found });
-    let next = match found.as_slice() {
-        [one] if one == datum => Told::Get(found),
-        _ => Told::Taken(found, alias.into(), by.into(), view),
-    };
-    Stop::offered(refused, next)
+    taken_already(cli, names, alias, Some(datum), by, texts(&refused["found"]))
 }
 
-/// Where a text that was taken from a datum still leads: what it is an alias of, else what it is the name of.
+/// Where a text that was taken from a datum still leads: what it is an alias of, else what it is the name of, read as
+/// any text that names a datum is.
 fn still_leads(cli: &Cli<'_>, names: &Names<'_>, text: &str) -> Result<Option<(Value, Value)>, Stop> {
-    let mut found = names.alias(text)?;
-    if found.is_empty() {
-        found = names.having(text)?;
+    let mut found = vec![];
+    for any_case in [false, true] {
+        found = match any_case {
+            true => names.alias_in_any_case(text)?,
+            false => names.alias(text)?,
+        };
+        if found.is_empty() {
+            found = names.having(text, any_case)?;
+        }
+        if !found.is_empty() {
+            break;
+        }
     }
     if found.is_empty() {
         return Ok(None);
@@ -243,13 +270,14 @@ fn gone(alias: &str, view: &str) -> Stop {
 
 /// What else the text is the name of. An alias is read before a name, so the text no longer finds those.
 fn also_name_of(names: &Names<'_>, alias: &str, datum: &str) -> Result<Vec<Value>, Stop> {
-    let having = names.having(alias)?;
+    // Also those whose name differs only by case, which the text found until now.
+    let having = names.having(alias, true)?;
     Ok(having.into_iter().filter(|one| one != datum).map(Value::from).collect())
 }
 
 /// The next step after an alias was given.
 fn find_it(steps: &mut Steps<'_>, alias: &str, view: &str) {
-    steps.offer(&["datum", "find", alias], Some(view));
+    steps.offer(&["datum", "show", alias], Some(view));
 }
 
 fn told(
@@ -310,7 +338,7 @@ fn add(cli: &Cli<'_>, datum: &str, alias: &str, who: &Who) -> Result<(), Stop> {
     let by = author(&names, &who.by)?;
     let datum = names.datum(datum)?;
     names.can_be_an_alias(alias, Some(&datum))?;
-    let unless = json!([{ "do": "alias", "alias": alias, "asked": names.now()? }]);
+    let unless = json!([{ "do": "alias", "alias": alias, "any_case": true, "asked": names.now()? }]);
     let capture = json!({ "do": "capture", "by": by, "datums": given(alias, &datum), "unless": unless });
     let answer = names.ask(&capture).map_err(|stop| {
         stop.map_refused(|refused| match refused["cause"] == "already-there" {
@@ -326,11 +354,21 @@ fn change(cli: &Cli<'_>, alias: &str, new: &str, of: Option<&str>, who: &Who) ->
     let view = names.view()?.to_owned();
     let by = author(&names, &who.by)?;
     let offer = |first: String| Told::Change([alias.into(), new.into()], first, who.by.clone(), view.clone());
-    let (datum, found) = leading(&names, alias, of, offer)?;
+    let Leading {
+        alias,
+        of: datum,
+        found,
+    } = leading(&names, alias, of, offer)?;
+    let alias = alias.as_str();
     names.can_be_an_alias(new, Some(&datum))?;
     let (mut datums, mut unless) = taken_from(&names, alias, &datum, &found)?;
     datums.extend(given(new, &datum));
-    unless.insert(0, json!({ "do": "alias", "alias": new, "asked": names.now()? }));
+    let mut free = json!({ "do": "alias", "alias": new, "any_case": true, "asked": names.now()? });
+    // A change of case only: what is taken away does not stand in the way.
+    if new != alias && caseless(new) == caseless(alias) {
+        free["but"] = json!({ "alias": alias, "of": datum });
+    }
+    unless.insert(0, free);
     let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
     let answer = names.ask(&capture).map_err(|stop| {
         stop.map_refused(
@@ -343,7 +381,12 @@ fn change(cli: &Cli<'_>, alias: &str, new: &str, of: Option<&str>, who: &Who) ->
     })?;
     let mut answer = answer;
     let mut more = vec![("removed", alias.into())];
-    if let Some((found, shown)) = still_leads(cli, &names, alias)? {
+    // After a change of case only, the old text leads where the new one does.
+    let other = match caseless(new) == caseless(alias) {
+        true => None,
+        false => still_leads(cli, &names, alias)?,
+    };
+    if let Some((found, shown)) = other {
         more.push(("still_leads_to", shown));
         answer["still_leads_to"] = found;
     }
@@ -355,7 +398,12 @@ fn remove(cli: &Cli<'_>, alias: &str, of: Option<&str>, who: &Who) -> Result<(),
     let view = names.view()?.to_owned();
     let by = author(&names, &who.by)?;
     let offer = |first: String| Told::Remove(alias.into(), first, who.by.clone(), view.clone());
-    let (datum, found) = leading(&names, alias, of, offer)?;
+    let Leading {
+        alias,
+        of: datum,
+        found,
+    } = leading(&names, alias, of, offer)?;
+    let alias = alias.as_str();
     let (datums, unless) = taken_from(&names, alias, &datum, &found)?;
     let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
     let answer = names.ask(&capture).map_err(|stop| {

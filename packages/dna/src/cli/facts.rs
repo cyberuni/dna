@@ -187,7 +187,7 @@ impl Add {
                     datums.push(json!({ "key": "field", "content": self.field }));
                     datums.push(json!({ "key": "alias", "content": alias }));
                     datums.push(json!({ "connects": { "alias": "#alias", "of": "#field" } }));
-                    unless.push(json!({ "do": "alias", "alias": alias, "asked": names.now()? }));
+                    unless.push(json!({ "do": "alias", "alias": alias, "any_case": true, "asked": names.now()? }));
                 }
                 Some(field) if rule(&names, field)? == "current" => {
                     unless.push(json!({ "do": "state", "thing": thing, "field": field, "asked": names.now()? }));
@@ -209,7 +209,10 @@ impl Add {
             datums.push(json!({ "key": "fact", "content": content(&self.value), "connects": connects }));
             // A text that is an alias of a datum that is no field makes a field all the same.
             let other = match &field {
-                None => names.alias(&self.field)?,
+                None => match names.alias(&self.field)? {
+                    exact if exact.is_empty() => names.alias_in_any_case(&self.field)?,
+                    exact => exact,
+                },
                 Some(_) => vec![],
             };
             let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
@@ -228,6 +231,11 @@ impl Add {
             let mut lead = vec![("fact", fact)];
             if field.is_none() {
                 lead.push(("field", answer["keys"]["field"].clone()));
+            }
+            // The field that was used, when the text differs from it by case.
+            if let Some(used) = field.as_deref().filter(|used| names.was_folded(used)) {
+                lead.push(("field", cli.labels(&names, &[used.to_owned()])?.into()));
+                answer["field"] = used.into();
             }
             if !other.is_empty() {
                 let note = format!(

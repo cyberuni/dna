@@ -10,7 +10,7 @@ pub use copying::{Begun, Settled};
 
 use self::stored::{restored, stored};
 use crate::{
-    ask::{Network, Place, Proposed, Refusal, Toward, Words},
+    ask::{words::caseless, Network, Place, Proposed, Refusal, Toward, Words},
     capture::{as_datum, prepare, Capture, CaptureRefusal, Written},
     check::Checked,
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
@@ -64,6 +64,13 @@ const SEVERAL_FIELDS: i64 = i64::MIN;
 /// The facts of a field that say a text.
 const SAYING: &str = "select datum.id from attached cross join datum on datum.id = attached.datum \
                       where attached.target = ? and attached.role = ? and datum.kind = ? and datum.content = ?";
+
+/// Every text that is connected as an alias, and the facts of a field with their texts. A comparison without regard
+/// to letter case reads them all: SQLite compares only ASCII that way.
+const EVERY_ALIAS: &str = "select datum, text from handle";
+const EVERY_SAYING: &str =
+    "select datum.id, datum.content from attached cross join datum on datum.id = attached.datum \
+                            where attached.target = ? and attached.role = ? and datum.kind = ?";
 
 const LAST: &str = "select * from recording order by id desc limit 1";
 
@@ -959,6 +966,32 @@ impl Network for Sqlite {
                 number(row, 0)
             })?
             .collect::<Result<_, _>>()?;
+        Ok(found)
+    }
+
+    fn aliases_in_any_case(&self, text: &str) -> Result<Vec<Id>, Refusal> {
+        let asked = caseless(text);
+        let mut find = self.file.prepare_cached(EVERY_ALIAS)?;
+        let mut rows = find.query([])?;
+        let mut found = vec![];
+        while let Some(row) = rows.next()? {
+            if caseless(&row.get::<_, String>(1)?) == asked {
+                found.push(number(row, 0)?);
+            }
+        }
+        Ok(found)
+    }
+
+    fn saying_in_any_case(&self, field: Id, text: &str) -> Result<Vec<Id>, Refusal> {
+        let asked = caseless(text);
+        let mut find = self.file.prepare_cached(EVERY_SAYING)?;
+        let mut rows = find.query(params![stored(field), stored(v::FIELD), TEXT])?;
+        let mut found = vec![];
+        while let Some(row) = rows.next()? {
+            if caseless(&row.get::<_, String>(1)?) == asked {
+                found.push(number(row, 0)?);
+            }
+        }
         Ok(found)
     }
 

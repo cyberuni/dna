@@ -46,6 +46,28 @@ pub fn form(text: &str) -> Cow<'_, str> {
     Cow::Owned(folded.nfd().filter(is_kept).nfc().collect())
 }
 
+/// A text as it is compared without regard to letter case (R1003): decomposed (NFD), each letter as the small form of
+/// the capital form of its small form by the full case mappings of Unicode, and composed again (NFC). Accents and
+/// other marks are kept. The dotless ı stays itself, as in the default case folding of Unicode.
+pub fn caseless(text: &str) -> Cow<'_, str> {
+    if text.is_ascii() {
+        return match text.bytes().any(|byte| byte.is_ascii_uppercase()) {
+            true => Cow::Owned(text.to_ascii_lowercase()),
+            false => Cow::Borrowed(text),
+        };
+    }
+    let folded = text.nfd().flat_map(|one| {
+        let letters = (one != 'ı').then(|| {
+            one.to_lowercase()
+                .flat_map(char::to_uppercase)
+                .flat_map(char::to_lowercase)
+        });
+        let kept = (one == 'ı').then_some(one);
+        letters.into_iter().flatten().chain(kept)
+    });
+    Cow::Owned(folded.nfd().nfc().collect())
+}
+
 enum Kind {
     /// A letter or a number, and whether its script writes no spaces.
     Letter(bool),
@@ -290,6 +312,29 @@ mod tests {
         let begun = std::time::Instant::now();
         assert!(asked.held_by(&long));
         assert!(begun.elapsed().as_secs() < 3, "{:?}", begun.elapsed());
+    }
+
+    #[test]
+    fn a_text_is_compared_without_case() {
+        for (one, other) in [
+            ("Ann", "ANN"),
+            ("ÉLODIE", "élodie"),
+            ("é", "e\u{301}"),
+            ("STRASSE", "straße"),
+            ("ΟΔΟΣ", "οδοσ"),
+            ("οδος", "οδοσ"),
+            ("İ", "i\u{307}"),
+        ] {
+            assert_eq!(caseless(one), caseless(other), "R1003: {one} and {other}");
+        }
+        for (one, other) in [("cafe", "café"), ("ｄｎａ", "dna"), ("ı", "i")] {
+            assert_ne!(caseless(one), caseless(other), "R1003: {one} and {other}");
+        }
+        for one in '\0'..=char::MAX {
+            let text = one.to_string();
+            let once = caseless(&text);
+            assert_eq!(caseless(&once), once, "{one:?}");
+        }
     }
 
     /// The form of a form is itself, so a word that is asked for again is the same word.

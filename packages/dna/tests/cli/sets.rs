@@ -25,7 +25,7 @@ fn a_set_is_shown_in_order_with_what_is_left_out() {
         out.starts_with("datum: ") && out.contains("\nmembership: ") && out.contains("point: "),
         "R902: {out}"
     );
-    let tea = ada.json(&["datum", "find", "shop/tea"])["datums"][0]
+    let tea = ada.json(&["alias", "show", "shop/tea"])["datum"]
         .as_str()
         .unwrap()
         .to_owned();

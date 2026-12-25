@@ -512,6 +512,70 @@ fn connecting(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     }
 }
 
+/// The rows that a match of words gives, each with what the next command shows. A match that leads to datums lists
+/// those that no other match lists, each with its aliases that hold the words (R1005).
+fn said(answer: &Value, one: &Value, full: bool) -> Vec<(Map<String, Value>, Value)> {
+    let of = |role: &str| &one["connects"][role][0];
+    let is_fact = !of("subject").is_null() && !of("field").is_null();
+    let thing = if is_fact { of("subject") } else { &one["id"] };
+    let own = |aliases: Value| {
+        let mut item = match full {
+            true => one.as_object().cloned().unwrap_or_default(),
+            false => row([
+                ("id", one["id"].clone()),
+                (
+                    "thing",
+                    if is_fact {
+                        who(answer, of("subject"))
+                    } else {
+                        Value::Null
+                    },
+                ),
+                ("field", if is_fact { who(answer, of("field")) } else { Value::Null }),
+                ("text", cut(one["content"].clone())),
+                ("by", who(answer, &one["recording"]["by"])),
+                ("at", one["recording"]["at"].clone()),
+                ("marks", marks(one).join("; ").into()),
+            ]),
+        };
+        if !full {
+            item.insert("alias".into(), aliases);
+        }
+        (item, thing.clone())
+    };
+    let Some(leads) = one["leads_to"].as_array() else {
+        return vec![own(Value::Null)];
+    };
+    let listed = leads.iter().filter(|lead| lead["listed"] == true);
+    listed
+        .map(|lead| {
+            let datum = &lead["datum"];
+            let aliases = joined(each(lead, "aliases"));
+            let aliases = if aliases.is_empty() {
+                Value::Null
+            } else {
+                aliases.into()
+            };
+            // The match says the words itself: it is the datum, or a name of it.
+            if full || *datum == one["id"] || (is_fact && datum == of("subject")) {
+                return own(aliases);
+            }
+            // The match only holds the text of an alias, so the datum that it leads to is listed for it.
+            let item = row([
+                ("id", datum.clone()),
+                ("thing", answer["names"][datum.as_str().unwrap_or_default()].clone()),
+                ("field", Value::Null),
+                ("text", Value::Null),
+                ("by", who(answer, &one["recording"]["by"])),
+                ("at", one["recording"]["at"].clone()),
+                ("marks", Value::Null),
+                ("alias", aliases),
+            ]);
+            (item, datum.clone())
+        })
+        .collect()
+}
+
 /// The datums that say some words. A fact is shown with the thing it is about.
 fn words(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let asked = text(&how.request["words"]);
@@ -524,33 +588,13 @@ fn words(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         dropped |= scope["history_dropped"] == true;
         nexts.extend(scope["next"].as_str());
         for one in each(scope, "datums") {
-            let of = |role: &str| &one["connects"][role][0];
-            let is_fact = !of("subject").is_null() && !of("field").is_null();
-            let thing = if is_fact { of("subject") } else { &one["id"] };
-            first = first.or_else(|| thing.as_str().map(str::to_owned));
-            let mut item = match how.full {
-                true => one.as_object().cloned().unwrap_or_default(),
-                false => row([
-                    ("id", one["id"].clone()),
-                    (
-                        "thing",
-                        if is_fact {
-                            who(answer, of("subject"))
-                        } else {
-                            Value::Null
-                        },
-                    ),
-                    ("field", if is_fact { who(answer, of("field")) } else { Value::Null }),
-                    ("text", cut(one["content"].clone())),
-                    ("by", who(answer, &one["recording"]["by"])),
-                    ("at", one["recording"]["at"].clone()),
-                    ("marks", marks(one).join("; ").into()),
-                ]),
-            };
-            if !scope["scope"].is_null() {
-                item.insert("scope".into(), scope["scope"].clone());
+            for (mut item, thing) in said(answer, one, how.full) {
+                first = first.or_else(|| thing.as_str().map(str::to_owned));
+                if !scope["scope"].is_null() {
+                    item.insert("scope".into(), scope["scope"].clone());
+                }
+                items.push(item);
             }
-            items.push(item);
         }
     }
     if items.iter().any(|item| item.contains_key("scope")) {
@@ -562,7 +606,11 @@ fn words(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         true => format!("0 datums say {asked} among those looked at so far"),
         false => format!("0 datums say {asked}"),
     };
-    shown.list("datums", filled(items, &["thing", "field", "marks"]), &none);
+    shown.list(
+        "datums",
+        filled(items, &["thing", "field", "text", "marks", "alias"]),
+        &none,
+    );
     if dropped {
         shown.put("history_dropped", true);
     }

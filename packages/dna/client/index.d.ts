@@ -60,7 +60,7 @@ export interface Without {
 
 /** A question that must find nothing, or nothing is captured. Only those that count are seen: `only: "every"` sees all. */
 export type Unless =
-	| { do: 'alias'; alias: string; asked?: Asked }
+	| { do: 'alias'; alias: string; any_case?: boolean; but?: { alias: string; of: Id }; asked?: Asked }
 	| { do: 'connecting'; connects: { to: Id; role?: Id }[]; without?: Without[]; after?: Id; asked?: Asked }
 	| { do: 'state'; thing: Id; field?: Id; asked?: Asked }
 
@@ -107,10 +107,11 @@ export interface Requests {
 	members: { set: Id; fields?: Id[]; without?: Without[]; after?: Id; part?: Part; asked?: Asked }
 	timeline: { scope: Id; asked?: Asked }
 	threads: { most?: number; asked?: Asked }
-	alias: { alias: string; asked?: Asked }
-	named: { name: string; asked?: Asked }
+	/** With `any_case`, letter case is not regarded. */
+	alias: { alias: string; any_case?: boolean; asked?: Asked }
+	named: { name: string; any_case?: boolean; asked?: Asked }
 	/** The aliases that lead somewhere: all, those with one text, or those of one datum. */
-	aliases: { alias?: string; of?: Id; without_fields?: boolean; part?: Part; asked?: Asked }
+	aliases: { alias?: string; any_case?: boolean; of?: Id; without_fields?: boolean; part?: Part; asked?: Asked }
 	/** The datums whose text holds every word in `words`, the one recorded last first, at most 100 without `part`. */
 	words: { words: string; corrected_too?: boolean; part?: Part; asked?: Asked }
 	connecting: {
@@ -220,6 +221,11 @@ export interface Match extends Datum {
 
 /** A datum that says the words that were asked for. */
 export interface Said extends Datum {
+	/**
+	 * Given when the match is an alias or a name of datums, or has aliases that hold the words: each such datum, those
+	 * aliases, and `listed`, which is true on one match of that datum. A text that is only an alias connects nothing.
+	 */
+	leads_to?: { datum: Id; aliases: string[]; listed: boolean }[]
 	corrected: boolean
 	corrected_by: Id[]
 	recording: Recording | null

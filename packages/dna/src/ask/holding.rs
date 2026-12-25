@@ -1,7 +1,8 @@
 //! The datums that say some words, the one recorded last first.
 
-use super::{Reader, Refusal, Toward, Words};
-use crate::datum::{Content, Id};
+use super::{Reader, Reading, Refusal, Toward, Words};
+use crate::datum::{vocabulary as v, Content, Id};
+use std::collections::BTreeSet;
 
 /// The most datums that hold every word and are no match, after which one part of one scope ends.
 const LOOKED_AT: usize = 10_000;
@@ -24,6 +25,19 @@ pub struct Said {
     pub datum: Id,
     pub corrected: bool,
 }
+
+/// A datum that a match leads to (R1005).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Lead {
+    pub datum: Id,
+    /// The aliases of the datum that hold the words, ordered by their text.
+    pub aliases: Vec<String>,
+    /// This is the one match that lists the datum. The others are of the same datum.
+    pub listed: bool,
+}
+
+/// The aliases of a datum that hold some words, each with its text datum.
+type Holding = Vec<(String, Id)>;
 
 /// Some of the matches in one scope.
 #[derive(Clone, Debug, PartialEq)]
@@ -109,6 +123,78 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
             // A part that the first datums did not fill may have to pass over many.
             at_once = LOOKED_AT + 1;
         }
+    }
+
+    /// The datums that a match that is not corrected leads to, so that a datum is listed once however many of its
+    /// aliases and names hold the words (R1005). `None` when the match stands for itself and nothing is to be added.
+    pub fn leads(&self, words: &Words, id: Id, scope: Option<Id>) -> Result<Option<Vec<Lead>>, Refusal> {
+        let held = self.held(id)?;
+        let subjects: Vec<Id> = held.all(v::SUBJECT).collect();
+        let is_name = held.all(v::FIELD).any(|field| field == v::NAME) && subjects.len() == 1;
+        let roles = self.network.roles(id)?;
+        // A text that is connected as an alias and as nothing else, and connects nothing, only holds that text.
+        let only_alias = held.links.is_empty() && roles == [v::ALIAS];
+        let datums = match (only_alias, is_name) {
+            (true, _) => {
+                let mut all = BTreeSet::new();
+                for connection in self.attached(id, v::ALIAS)? {
+                    if self.stands(connection)? && self.holds_in_time(connection, None)? {
+                        all.extend(self.held(connection)?.all(v::OF));
+                    }
+                }
+                all.into_iter().collect()
+            }
+            (false, true) => subjects,
+            (false, false) => vec![id],
+        };
+        let mut leads = vec![];
+        for datum in datums {
+            let (aliases, listed) = self.lead(words, datum, scope)?;
+            leads.push(Lead {
+                datum,
+                aliases: aliases.iter().map(|(said, _)| said.clone()).collect(),
+                // A match is never lost: where nothing else stands for the datum, this one lists it.
+                listed: listed.is_none_or(|one| one == id),
+            });
+        }
+        // A match that stands for itself and has no alias to show is left as it is.
+        let plain = !only_alias && leads.iter().all(|one| one.aliases.is_empty() && one.listed);
+        Ok((!plain).then_some(leads))
+    }
+
+    /// The aliases of a datum that hold the words, each with its text datum, and the one match that lists the datum:
+    /// the datum itself when it is a match, else the one recorded last of those texts and of its names that hold the
+    /// words.
+    fn lead(&self, words: &Words, datum: Id, scope: Option<Id>) -> Result<(Holding, Option<Id>), Refusal> {
+        let holds = |id: Id| -> Result<bool, Refusal> {
+            let says = |content: Option<&Content>| matches!(content, Some(Content::Text(text)) if words.held_by(text));
+            Ok(says(self.held(id)?.content()) && self.says(id, None, false, scope)? == Some(false))
+        };
+        let mut aliases: Holding = self
+            .aliased(None, Some(datum), false)?
+            .into_iter()
+            .filter(|one| one.of == datum && words.held_by(&one.alias))
+            .map(|one| (one.alias, one.text))
+            .collect();
+        aliases.dedup_by(|a, b| a.0 == b.0);
+        if holds(datum)? {
+            return Ok((aliases, Some(datum)));
+        }
+        let mut matches = vec![];
+        for (_, text) in &aliases {
+            if holds(*text)? {
+                matches.push(*text);
+            }
+        }
+        if let Reading::Facts(facts) = self.field_in(datum, v::NAME, scope)?.reading {
+            for fact in facts {
+                let id = fact.fact.id;
+                if holds(id)? {
+                    matches.push(id);
+                }
+            }
+        }
+        Ok((aliases, matches.into_iter().max()))
     }
 
     /// Whether a datum is a match, as far as its words go, and then whether it is corrected.

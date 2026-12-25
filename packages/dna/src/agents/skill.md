@@ -28,14 +28,14 @@ Then set `DNA_VIEW` to the view and `DNA_BY` to your name, or add `--view <view>
 
 ```sh
 dna datum search web server
-dna datum find server:web
+dna datum show server:web
 dna thread list
 dna change recent --most 50
 ```
 
-`datum search` comes first. It finds the datums whose own text holds every word you give, such as a name, a note or a message. A word also finds longer words that begin with it, so give the shortest beginning you are sure of. A match is the datum that says the words. For a fact, the row also names the thing, and `dna datum show <thing>` says what holds for it.
+`datum search` comes first. It finds the datums whose own text holds every word you give, such as a name, a note or a message. A word also finds longer words that begin with it, so give the shortest beginning you are sure of. For a fact, the row also names the thing, and `dna datum show <thing>` says what holds for it. A word of an alias or a name finds the thing itself, once.
 
-`datum find` takes an alias that you know. A command takes an identity, such as `7f3k9m2q/1042`, an alias, or a name. A name is what the field `name` holds, letter case included. Search first when you do not know it exactly. When a name leads to several, give one of them an alias with `dna alias add <identity> <alias>`. `dna alias show <alias>` says what an alias leads to, and `dna alias change` and `dna alias remove` take it from there.
+`datum show` takes an alias or a name that you know. A command takes an identity, such as `7f3k9m2q/1042`, an alias, or a name. A name is what the field `name` holds. An exact match comes first. Without one, letter case is not regarded. Search first when you do not know the name. When a name leads to several, give one of them an alias with `dna alias add <identity> <alias>`. `dna alias show <alias>` says what an alias leads to, and `dna alias change` and `dna alias remove` take it from there.
 
 ### Record a thing and facts about it
 

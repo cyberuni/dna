@@ -5,6 +5,7 @@ use std::{fs, path::PathBuf, process::Command};
 
 mod alias;
 mod answers;
+mod case;
 mod facts;
 mod inbox;
 mod names;
@@ -125,7 +126,7 @@ const GROUPS: [(&str, &[&str]); 10] = [
     ("view", &["list", "new", "change"]),
     (
         "datum",
-        &["add", "capture", "get", "show", "find", "connections", "erase"],
+        &["add", "capture", "get", "show", "search", "connections", "erase"],
     ),
     ("alias", &["add", "change", "remove", "show", "list"]),
     ("fact", &["add", "edit", "withdraw", "history", "drop-replaced"]),
@@ -342,8 +343,8 @@ fn an_empty_list_says_so_in_words() {
             "answers: 0 derived answers in this part of the store".into(),
         ),
         (
-            &["datum", "find", "none/1", "--view", "chat"],
-            "datums: 0 datums have this alias".into(),
+            &["datum", "search", "zzz", "--view", "chat"],
+            "datums: 0 datums say zzz".into(),
         ),
         (&["store", "check"], "problems: 0 problems".into()),
         (
@@ -615,7 +616,7 @@ fn every_command_that_is_offered_is_done() {
         &["set", "show", &thread, "--view", "chat"],
         &["datum", "get", &message, "--view", "chat"],
         &["datum", "show", &message, "--view", "chat"],
-        &["datum", "find", "none/1", "--view", "chat"],
+        &["datum", "search", "none", "--view", "chat"],
         &["answer", "list", "--view", "chat"],
         &["change", "list"],
         &["change", "recent"],

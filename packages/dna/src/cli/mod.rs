@@ -294,15 +294,10 @@ enum DatumDo {
         #[command(flatten)]
         asked: Asked,
     },
-    /// Find a datum by an alias, such as `cyberuni/dna#12`
-    Find {
-        alias: String,
-        #[command(flatten)]
-        asked: Asked,
-    },
     /// Find the datums that say some words, the one recorded last first
     ///
-    /// A datum matches when its own text holds every word. A word also finds longer words that begin with it.
+    /// A datum matches when its own text holds every word. A word also finds longer words that begin with it. An alias
+    /// or a name that holds them lists the datum that it is of, once. `datum show` takes an alias that you know.
     Search {
         #[arg(required = true)]
         words: Vec<String>,

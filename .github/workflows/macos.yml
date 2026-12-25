@@ -1,6 +1,6 @@
 name: macos
 # Tests `main` on macOS each night, when something was merged since it last passed there (D135).
-# When GitHub has no Mac, the next night tries again. When a test fails, it opens an issue.
+# To test a branch, start it by hand there. When GitHub has no Mac, the next night tries again. When a test fails, it opens an issue.
 on:
   schedule:
     - cron: '23 9 * * *'
@@ -37,6 +37,7 @@ jobs:
     uses: repobuddy/.github/.github/workflows/pnpm-verify.yml@v2
     with:
       command: verify
+      # The oldest macOS that DNA supports, on the Apple processor (D116). A release is tested on Intel too.
       os: '["macos-15"]'
       node-version: '["24"]'
       skip-codecov: true

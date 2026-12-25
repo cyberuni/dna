@@ -923,3 +923,5 @@ The extension for a name that nothing has (decisions#D145). Added.
 ## R1001
 
 So that the aliases of a datum, and all of a view, can be listed, shown, and withdrawn (decisions#D145). Added. Count, parts, leaving out field aliases, and merged datums (decisions#D145). The count is the whole count (decisions#D145).
+
+The answer said whether a named datum is used as a field, and no statement did. Found in review, 2026-12-25.

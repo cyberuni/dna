@@ -416,10 +416,13 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             (None, None) => Ok(self.present),
             (None, Some(line)) => Ok(line.len() as i64 - 1),
             (Some(WorldTime::Time(at)), None) => Ok(at),
-            (Some(WorldTime::Time(_)), Some(_)) => Err(Refusal::NotOnTimeline(None)),
+            (Some(WorldTime::Time(_)), Some(_)) => Err(Refusal::NotOnTimeline { point: None, scope }),
             (Some(WorldTime::Point(point)), _) => {
                 self.named(point)?;
-                self.place(point, scope)?.ok_or(Refusal::NotOnTimeline(Some(point)))
+                self.place(point, scope)?.ok_or(Refusal::NotOnTimeline {
+                    point: Some(point),
+                    scope,
+                })
             }
         }
     }

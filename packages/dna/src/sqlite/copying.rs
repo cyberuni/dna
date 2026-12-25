@@ -321,14 +321,23 @@ impl Begun {
         if !go_on() {
             return Err(ended());
         }
+        // Opened first, so that a folder that cannot be opened is known before the copy is at its place.
+        #[cfg(unix)]
+        let folder = File::open(folder(&self.place)).map_err(on_disk)?;
         fs::hard_link(&written, &self.place).map_err(|error| match error.kind() {
             ErrorKind::AlreadyExists => failed(format!("something else is at {} now", self.place.display())),
             _ => on_disk(error),
         })?;
         #[cfg(unix)]
-        File::open(folder(&self.place))
-            .and_then(|folder| folder.sync_all())
-            .map_err(on_disk)?;
+        folder.sync_all().map_err(|error| {
+            // The copy may not outlast a power cut, so it is not finished, and no copy is at the place (R711).
+            let is_ours =
+                |ours: Metadata| fs::symlink_metadata(&self.place).is_ok_and(|there| same_file(&ours, &there));
+            if fs::symlink_metadata(&written).is_ok_and(is_ours) {
+                let _ = remove(&self.place);
+            }
+            on_disk(error)
+        })?;
         Ok(())
     }
 }

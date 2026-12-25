@@ -11,7 +11,7 @@ use crate::{
     datum::{vocabulary as v, Datum, Id},
 };
 use std::{
-    collections::{BTreeSet, HashMap, HashSet},
+    collections::{HashMap, HashSet},
     rc::Rc,
 };
 
@@ -90,6 +90,7 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
                     cause,
                     was: vec![],
                     now: vec![*on],
+                    totals: vec![],
                 }),
             }
         }
@@ -173,6 +174,7 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
                 cause,
                 was,
                 now,
+                totals: vec![],
             })
         };
         if datum.one(v::OBSERVED).is_some() || datum.one(v::VERSION).is_some() {
@@ -197,7 +199,7 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
             for scope in &scopes {
                 for view in [&twice.then, &twice.now] {
                     match view.at(*scope) {
-                        Err(Refusal::NotOnTimeline(_) | Refusal::NotHeld(_)) => {
+                        Err(Refusal::NotOnTimeline { .. } | Refusal::NotHeld(_)) => {
                             own.reasons.push(cannot_tell(source, Why::UnclearMoment));
                             return Ok(());
                         }
@@ -277,6 +279,7 @@ impl<N: Network + ?Sized> Twice<'_, N> {
                     all.facts.extend(one.facts);
                     all.others.extend(one.others);
                     all.totals.extend(one.totals);
+                    all.summed.extend(one.summed);
                     all.in_doubt.extend(one.in_doubt);
                     all.history_dropped |= one.history_dropped;
                 }
@@ -337,7 +340,10 @@ impl<N: Network + ?Sized> Twice<'_, N> {
         for (thing, field) in fact.one(v::SUBJECT).into_iter().zip(fact.one(v::FIELD)) {
             given.part(&self.now, thing, field, scopes)?;
         }
-        Ok(given.facts.into_iter().filter(|one| *one != fact.id).collect())
+        Ok((&given.facts | &given.summed)
+            .into_iter()
+            .filter(|one| *one != fact.id)
+            .collect())
     }
 
     /// Any other datum: itself, what holds for it, and its members.
@@ -377,11 +383,18 @@ impl<N: Network + ?Sized> Twice<'_, N> {
 
     fn compare(&self, source: Id, then: &Given, now: &Given, own: &mut Own) -> Result<(), Refusal> {
         let (was, is) = (then.all(), now.all());
-        let differs = was != is || then.totals != now.totals;
+        let differs = was != is || !then.other_totals(now).is_empty();
         // Only what was replaced is dropped, so what was given then is not given any more (R838).
         if differs || (then.history_dropped && !now.history_dropped) {
-            let only = |one: &BTreeSet<Id>, other: &BTreeSet<Id>| one.difference(other).copied().collect();
-            own.reasons.push(changed(source, only(&was, &is), only(&is, &was)));
+            // A total does not name its facts, but why it is another one does (R822).
+            let (was, is) = (&was | &then.summed, &is | &now.summed);
+            let mut reason = changed(
+                source,
+                (&was - &is).into_iter().collect(),
+                (&is - &was).into_iter().collect(),
+            );
+            reason.totals = then.other_totals(now);
+            own.reasons.push(reason);
         } else if then.history_dropped || now.history_dropped {
             own.reasons.push(cannot_tell(source, Why::HistoryDropped));
         }
@@ -425,6 +438,7 @@ impl<N: Network + ?Sized> Twice<'_, N> {
                     cause: Cause::Erased,
                     was: vec![one],
                     now: vec![],
+                    totals: vec![],
                 });
             }
         }
@@ -465,6 +479,7 @@ fn changed(source: Id, was: Vec<Id>, now: Vec<Id>) -> Reason {
         cause: Cause::Changed,
         was,
         now,
+        totals: vec![],
     }
 }
 
@@ -474,6 +489,7 @@ fn in_doubt(source: Id, now: Vec<Id>) -> Reason {
         cause: Cause::InDoubt,
         was: vec![],
         now,
+        totals: vec![],
     }
 }
 
@@ -483,5 +499,6 @@ fn cannot_tell(source: Id, why: Why) -> Reason {
         cause: Cause::CannotTell(why),
         was: vec![],
         now: vec![],
+        totals: vec![],
     }
 }

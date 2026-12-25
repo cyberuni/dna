@@ -170,8 +170,12 @@ pub enum Refusal {
     /// A person has to be named here, and this is a word of the vocabulary.
     NotAPerson(Id),
     LaterThanNow,
-    /// The world time is not on the timeline the question is about.
-    NotOnTimeline(Option<Id>),
+    /// The world time is not on the timeline of a scope that the question is about. Without a point it is a date, and
+    /// without a scope the timeline is the real one.
+    NotOnTimeline {
+        point: Option<Id>,
+        scope: Option<Id>,
+    },
     NoInstance,
     NotAnInstance(Id),
     /// It was set up later than the moment that is asked about.

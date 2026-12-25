@@ -1,6 +1,6 @@
 //! What a source gives (K41), as seen from one moment.
 
-use super::is_reading;
+use super::{is_reading, OtherTotal};
 use crate::{
     ask::{Network, Reader, Reading, Refusal},
     datum::{vocabulary as v, Id},
@@ -15,8 +15,10 @@ pub struct Given {
     pub facts: BTreeSet<Id>,
     /// Memberships, and what connects a thing in a role.
     pub others: BTreeSet<Id>,
-    /// The total of each field that is read as a sum, written out.
-    pub totals: BTreeMap<(Option<Id>, Id), String>,
+    /// What each field that is read as a sum gives.
+    pub totals: BTreeMap<(Option<Id>, Id), Reading>,
+    /// The facts in those totals, which a source does not give (K41).
+    pub summed: BTreeSet<Id>,
     pub in_doubt: BTreeSet<Id>,
     pub history_dropped: bool,
 }
@@ -28,6 +30,28 @@ impl Given {
 
     pub fn all(&self) -> BTreeSet<Id> {
         self.facts.union(&self.others).copied().collect()
+    }
+
+    /// The totals that are not the same now.
+    pub fn other_totals(&self, now: &Self) -> Vec<OtherTotal> {
+        let mut keys: Vec<_> = self.totals.keys().chain(now.totals.keys()).collect();
+        keys.sort_unstable();
+        keys.dedup();
+        let total = |reading: Option<&Reading>| match reading {
+            Some(Reading::Total(total)) => Some(total.clone()),
+            _ => None,
+        };
+        keys.into_iter()
+            .map(|key| (key, self.totals.get(key), now.totals.get(key)))
+            // Compared as written, because what is not a number is not equal to itself.
+            .filter(|(_, was, now)| format!("{was:?}") != format!("{now:?}"))
+            .map(|(&(scope, field), was, now)| OtherTotal {
+                scope,
+                field,
+                was: total(was),
+                now: total(now),
+            })
+            .collect()
     }
 
     /// All that holds for a thing, without what is no news about it.
@@ -58,6 +82,7 @@ impl Given {
         self.facts.extend(found.facts);
         self.others.extend(found.others);
         self.totals.extend(found.totals);
+        self.summed.extend(found.summed);
         self.in_doubt.extend(found.in_doubt);
         self.history_dropped |= found.history_dropped;
         Ok(())
@@ -93,7 +118,8 @@ impl Given {
                         .extend(facts.iter().filter(|one| one.in_doubt).map(|one| one.fact.id));
                 }
                 total => {
-                    self.totals.insert((*scope, field), format!("{total:?}"));
+                    self.totals.insert((*scope, field), total.clone());
+                    self.summed.extend(&state.summed);
                 }
             }
         }

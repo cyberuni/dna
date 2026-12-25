@@ -170,12 +170,21 @@ fn reason(names: &Names<'_>, reason: &Reason) -> Value {
             }),
         ),
     };
+    let totals = reason.totals.iter().map(|one| {
+        json!({
+            "scope": one.scope.map(|id| names.text(id)),
+            "field": names.text(one.field),
+            "was": content(one.was.as_ref()),
+            "now": content(one.now.as_ref()),
+        })
+    });
     json!({
         "source": names.text(reason.source),
         "cause": cause,
         "why": why,
         "was": names.texts(&reason.was),
         "now": names.texts(&reason.now),
+        "totals": totals.collect::<Vec<_>>(),
     })
 }
 

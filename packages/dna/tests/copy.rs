@@ -181,6 +181,30 @@ fn what_was_erased_is_not_in_a_copy() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn a_copy_in_a_folder_that_cannot_be_opened_leaves_nothing() {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = tempfile::tempdir().unwrap();
+    let closed = folder.path().join("closed");
+    fs::create_dir(&closed).unwrap();
+    let allow = |mode| fs::set_permissions(&closed, fs::Permissions::from_mode(mode)).unwrap();
+    allow(0o300);
+    if fs::read_dir(&closed).is_ok() {
+        return; // An administrator can read every folder.
+    }
+    let (mut store, me) = new(&folder.path().join("a.dna"));
+    let begun = begin(&mut store, &closed.join("b.dna"), me).unwrap();
+    let (token, record) = (begun.token.clone(), begun.record);
+    let made = begun.write(|| true);
+    let settled = store.settle_copy(&token, NOW).unwrap();
+    allow(0o700);
+    assert!(matches!(made, Err(CopyRefusal::NotFinished(_))), "R711: {made:?}");
+    assert_eq!(settled, Settled::Withdrawn, "R711");
+    assert_eq!(files(&closed), [] as [String; 0], "R711");
+    assert!(is_withdrawn(&store, record), "R711");
+}
+
 #[test]
 fn a_copy_that_was_cut_short_leaves_nothing() {
     let folder = tempfile::tempdir().unwrap();

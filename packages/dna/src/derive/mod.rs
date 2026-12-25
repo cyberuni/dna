@@ -11,7 +11,7 @@ pub use reach::{Derived, Wanted};
 
 use crate::{
     ask::Refusal,
-    datum::{vocabulary as v, Datum, Id},
+    datum::{vocabulary as v, Content, Datum, Id},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -71,6 +71,17 @@ pub struct Reason {
     pub was: Vec<Id>,
     /// What it gives only now.
     pub now: Vec<Id>,
+    /// Each total that it gave and does not give now, or the reverse.
+    pub totals: Vec<OtherTotal>,
+}
+
+/// The total of a field that is read as a sum, at two moments. `None` stands for no fact, or for one without a number.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OtherTotal {
+    pub scope: Option<Id>,
+    pub field: Id,
+    pub was: Option<Content>,
+    pub now: Option<Content>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

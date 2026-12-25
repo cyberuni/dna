@@ -638,6 +638,12 @@ GitHub is often short of Macs, and cancels a check that found none after 15 minu
 The cost: a fault on macOS that only two changes together make shows up after the merge, and not before it.
 Alternatives: keep both, and start the check again until a Mac is free, which held four finished pull requests for hours; or test on macOS only at a release, which finds each fault late. What would change it: such a fault that reached `main`, or Macs that are free again.
 
+**D139. A stale answer about a sum names the facts that changed the total.** Agent, on 2026-12-24, on [dna#80](https://github.com/cyberuni/dna/issues/80). The owner said: "actually fix any actual bugs first".
+A total does not name its facts (ask#R218), so a report about one said that it changed, and not why. The report now holds the total then and now, as derive#R822 already promised, and the facts that count only then or only
+now. What makes the answer stale stays the total alone: other facts with the same total change nothing.
+Alternatives: only the two totals, after which a reader has to search for the fact that made the difference; or to name every fact of a total whenever it is asked for, which a sum of thousands of facts makes long.
+What would change it: a sum so large that the facts that differ are too many to name.
+
 **D137. A pull request does not wait for a Mac.** Owner, on 2026-12-24, later than D135: "The mac runner is still not available most of the time. maybe we have to disable is for now and only do is during release?"
 The agent proposed to keep the nightly run beside the release, and the owner said: "yes, build it and merge once linux passes".
 Of the last 16 tries that had ended by then, 10 never got a machine, and one finished pull request was tried seven times in a row without one. The night holds up nothing, and warns before a release does.

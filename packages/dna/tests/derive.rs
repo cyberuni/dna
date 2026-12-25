@@ -173,6 +173,7 @@ fn an_answer_is_stale_once_a_fact_it_rests_on_is_corrected() {
         cause: Cause::Corrected,
         was: vec![fact],
         now: vec![new],
+        totals: vec![],
     };
     assert_eq!(
         w.report(answer),
@@ -222,6 +223,7 @@ fn a_fact_that_another_one_ended_makes_an_answer_stale() {
         cause: Cause::Changed,
         was: vec![open],
         now: vec![closed],
+        totals: vec![],
     };
     assert_eq!(w.report(note).because, [reason], "R802");
 
@@ -268,6 +270,36 @@ fn every_and_a_sum_have_their_own_ends() {
 }
 
 #[test]
+fn a_stale_answer_about_a_sum_says_what_changed() {
+    let mut w = World::new();
+    let (ann, hours) = (w.named("ann"), w.named("hours"));
+    let rule = NewDatum::new().link(v::INSTANCE, w.instance).link(v::READS, hours);
+    w.put(rule.link(v::BY_RULE, v::SUM));
+    let (three, four) = (w.fact(ann, hours, 3), w.fact(ann, hours, 4));
+    let total = w.put(read(ann).link(v::PART, hours));
+    let [on_fact, on_total, on_ann] = [four, total, ann].map(|source| w.answer(&[source]));
+    let five = w.put(NewDatum::fact(ann, hours).with(5).link(v::REPLACES, four));
+
+    let fact = &w.report(on_fact).because[0];
+    assert_eq!((&fact.was, &fact.now), (&vec![four], &vec![three, five]), "R802");
+    for answer in [on_total, on_ann] {
+        let reason = &w.report(answer).because[0];
+        assert_eq!((&reason.was, &reason.now), (&vec![four], &vec![five]), "R822");
+        let told = OtherTotal {
+            scope: None,
+            field: hours,
+            was: Some(7.into()),
+            now: Some(8.into()),
+        };
+        assert_eq!(reason.totals, [told], "R822");
+    }
+    // Another fact and the same total: the source gives what it gave (K41).
+    let again = w.answer(&[total]);
+    w.put(NewDatum::fact(ann, hours).with(5).link(v::REPLACES, five));
+    assert_eq!(w.state(again), Fresh, "R800");
+}
+
+#[test]
 fn erasing_reaches_what_was_derived() {
     let mut w = World::new();
     let (ann, home, rome) = (w.named("ann"), w.named("home"), w.named("rome"));
@@ -308,6 +340,7 @@ fn a_new_fact_reaches_the_summary_of_a_thing_and_of_its_field() {
         cause: Cause::Changed,
         was: vec![old],
         now: vec![next],
+        totals: vec![],
     };
     assert_eq!(w.report(part).because, [reason], "R805 R822");
 }

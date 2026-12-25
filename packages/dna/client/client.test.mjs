@@ -128,7 +128,13 @@ test('a refusal has its cause, and a missing program is told apart (R542)', asyn
 	const { ask, store } = opened()
 	await assert.rejects(ask({ do: 'get', ids: ['nothing/1'] }), { name: 'DnaError', cause: 'another-store' })
 	await assert.rejects(ask({ do: 'fly' }), { cause: 'not-understood' })
-	await assert.rejects(dna({ store, program: join(folder, 'dna') }).ask({ do: 'about' }), { cause: 'no-dna' })
+	const absent = join(folder, 'dna')
+	await assert.rejects(dna({ store, program: absent }).ask({ do: 'about' }), (error) => {
+		assert.equal(error.cause, 'no-dna', 'R542')
+		for (const said of [absent, '/install.sh | sh', 'DNA_PROGRAM', 'dna({ program })'])
+			assert.ok(error.message.includes(said), `R960: ${said}`)
+		return true
+	})
 	await assert.rejects(
 		dna({ store: '/proc/nowhere/a.dna', program }).ask({ do: 'about' }),
 		(error) => error.cause !== 'no-dna' && error.message.length > 0,
@@ -376,11 +382,28 @@ test('a DNA that is too old for the client is named (R555, R567)', async () => {
 	// A program from before the numbers gives a door that tells none.
 	const old = join(folder, 'old-dna')
 	writeFileSync(old, `#!/bin/sh\necho '{"port":1,"key":"k","process":1,"version":"0.1.0"}'\n`, { mode: 0o755 })
-	await assert.rejects(dna({ store, program: old }).ask({ do: 'about' }), { cause: 'dna-too-old' }, 'R555')
+	// What DNA 0.1.0 says, and what a newer one says.
+	const refusing = join(folder, 'refusing-dna')
+	for (const [said, heard] of [
+		['Update DNA', `Update DNA. Run \`${refusing} update\``],
+		['Update DNA with `dna update`', 'Update DNA with `dna update`'],
+	]) {
+		const refusal = JSON.stringify({ cause: 'dna-too-old', message: said })
+		writeFileSync(refusing, `#!/bin/sh\ncat >&2 <<'END'\n${refusal}\nEND\nexit 1\n`, { mode: 0o755 })
+		await assert.rejects(dna({ store, program: refusing }).ask({ do: 'about' }), (error) => {
+			assert.deepEqual([error.cause, error.message], ['dna-too-old', heard], 'R961')
+			return true
+		})
+	}
+	await assert.rejects(dna({ store, program: old }).ask({ do: 'about' }), (error) => {
+		assert.equal(error.cause, 'dna-too-old', 'R555')
+		assert.ok(error.message.includes(`\`${old} update\``), 'R961')
+		return true
+	})
 })
 
 test('what a service does not have is named, and what may bring it (R557, R567)', async () => {
-	const why = 'unknown variant `threads`, expected `about`'
+	let why = 'unknown variant `threads`, expected `about`'
 	const service = createServer((request, answer) => {
 		let body = ''
 		request.on('data', (part) => (body += part))
@@ -402,7 +425,12 @@ test('what a service does not have is named, and what may bring it (R557, R567)'
 	}
 	try {
 		assert.equal(await refusal('0.0.1'), `${why}. A restart of the service may bring it: \`dna service restart\``)
-		assert.equal(await refusal('999.0.0'), why, 'R557: a restart would not bring it')
+		const newer = `${why}. If that part is spelled right, a newer DNA may have it: run \`${program} update\``
+		assert.equal(await refusal('999.0.0'), newer, 'R557, R962: a restart would not bring it')
+		for (const mistake of ['missing field `by`', 'invalid type: integer `1`, expected a string']) {
+			why = mistake
+			assert.equal(await refusal('0.0.1'), mistake, 'R962: a plain mistake does not blame the version')
+		}
 	} finally {
 		service.close()
 	}

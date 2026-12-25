@@ -730,6 +730,34 @@ Only facts are checked, because a membership, a kept answer that is no fact and 
 To move a fact to another thing, withdraw it and capture it anew. A store that holds such a replacement is left as it is, because nothing is released.
 Alternatives: take the thing and field over in silence, which adds a rule that every reader of the network must know; or accept a merged datum.
 What would change it: facts that are often moved between merged datums, or another kind of datum whose replacement hides it.
+**D130. The client has a version of its own.** Agent, on 2026-12-24, on [dna#38](https://github.com/cyberuni/dna/issues/38), with the owner away. The client's version
+is the one in `packages/dna/package.json`, and the program's is the one in `Cargo.toml`. Each is raised by hand, in a pull request, when that one
+is to be released. Whether the two work together is decided by the protocol numbers (D107), never by the versions. The client starts at 0.1.0. A
+version that needs a newer DNA than the version before it raises the minor number, so an application that asks for `^0.1.0` does not get it by surprise.
+No changesets: one package, raised by hand, gains nothing from a tool, a configuration and a pull request that a bot keeps.
+Alternatives: one version for both, every program release would publish an unchanged client, and every fix of the client would release the program.
+What would change it: more packages to publish from this repository, or people who cannot tell which client goes with which DNA.
+**D131. The client is published by a workflow of its own, after the owner's yes.** Agent, on 2026-12-24, with the owner away. It follows D111: a
+publish puts code on other people's machines, and an npm version cannot be taken back. The workflow `publish-client` is started by hand on main.
+It tests the packed client on Linux against the newest DNA that is offered (pull requests test macOS), and then publishes that same file through npm's trusted publishing, with no
+stored token. So a client that needs a DNA that is not released yet cannot go out. The publishing job uses the environment `release`, and the
+trusted publisher on npm names that environment, so npm itself refuses a job that nobody said yes to.
+npm has to have the package before a trusted publisher can be set, and a new trusted publisher expires unless it publishes within two days. So the
+owner first publishes `0.0.0` by hand, with a second factor, holding no code, and then sets the publisher. Every version that holds the client is
+then tested and carries provenance.
+Alternatives: an environment of its own, a second setting for the same person; `npm stage publish`, where the owner approves on npmjs.com with a
+second factor, stronger, but a second place to say yes; publishing 0.1.0 by hand, without provenance; or a job in `release.yml`, which ties the two
+versions together. What would change it: a fear that the workflow itself can be changed to publish other code, which `npm stage publish` answers.
+**D132. The client supports the Node lines that Node supports.** Agent, on 2026-12-24. The spec asked for this already (reach#R544). The package asks
+for Node 22 or newer, with no upper end. A publish tests the client on each line that Node's own schedule lists as supported on that day: today 22,
+24 and 26. The list is read when the workflow runs, so it cannot go stale. When a line ends, the next version raises the lowest one.
+Alternatives: a fixed list in the workflow, which goes stale; or testing only Node 24, which leaves R544 unchecked.
+**D133. A refusal about DNA says what to do.** Agent, on 2026-12-24. When the program is not found, the client names what it looked for, how to
+install DNA, and how to name a program elsewhere (`DNA_PROGRAM`, or `program`). When DNA is too old, it says to run `dna update`, which also tells a
+person whose DNA came another way how to update it (install#R858). Two versions that are free to differ (D130) add one case: the client types a
+request that an older installed DNA does not know. The protocol numbers do not change for that (D107), so the refusal of an unknown part also says
+that a newer DNA may have it, and how to update. Alternative: raise the protocol number for each new request, which would refuse every older DNA for
+requests that most applications never send. What would change it: the service telling which parts it knows, so the client can say for certain.
 
 **D126. The program holds its own documentation and the instructions for an agent.** Agent, on 2026-12-24, on [dna#41](https://github.com/cyberuni/dna/issues/41), while the owner was away. Every choice here is the agent's. The rules are in the
 [teach spec](../.agents/spec/store/teach/README.md).

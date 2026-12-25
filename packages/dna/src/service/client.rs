@@ -100,7 +100,7 @@ impl Client {
             let (serves, version) = (&door.program.version, &current.version);
             let message = format!(
                 "DNA is too old for the program that asks. DNA {serves} serves the store, and DNA {version} is the one \
-                 on this machine. Update DNA"
+                 on this machine. Update DNA with `dna update`"
             );
             return Err(refused("dna-too-old", message));
         }

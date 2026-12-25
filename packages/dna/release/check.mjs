@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 
 const numbers = (version) => version.split('.').map(Number)
 
-function isNewer(one, other) {
+export function isNewer(one, other) {
 	const [a, b] = [numbers(one), numbers(other)]
 	const at = a.findIndex((number, index) => number !== b[index])
 	return at >= 0 && a[at] > b[at]
@@ -26,11 +26,17 @@ export function reasons({ ref, version, tags, environments }) {
 				`Version ${version} is not newer than ${other}, which has a tag. Raise the version in packages/dna/Cargo.toml. If ${other} was never offered, delete its tag instead.`,
 			)
 	} else found.push(`Version ${version} is not three numbers, such as 1.2.3.`)
+	found.push(...unasked(environments))
+	return found
+}
+
+/** Why nobody would be asked for a yes. */
+export function unasked(environments) {
 	const release = environments.find(({ name }) => name === 'release')
 	// GitHub makes an environment that does not exist by itself, and that one waits for nobody.
-	if (!release?.protection_rules?.some((rule) => rule.type === 'required_reviewers' && rule.reviewers?.length > 0))
-		found.push('The environment `release` has no required reviewer, so nobody would be asked. Set one in the settings.')
-	return found
+	if (release?.protection_rules?.some((rule) => rule.type === 'required_reviewers' && rule.reviewers?.length > 0))
+		return []
+	return ['The environment `release` has no required reviewer, so nobody would be asked. Set one in the settings.']
 }
 
 /** Asks GitHub, and gives the lines of its answer. */

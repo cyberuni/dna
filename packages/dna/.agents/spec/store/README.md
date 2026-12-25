@@ -431,6 +431,8 @@ flowchart TD
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D117 -->
 - **R28** (directed) A store that a released DNA wrote, and that is not damaged (R9), can be used with every DNA released later, with nothing for a person to do first. It then holds every datum it held, each with the same identity, content, connections, and recording. Nothing is lost either when DNA stops while it gives the store a newer form, or cannot write that form (E1).
   <!-- ail sdd.from: UC1; sdd.decided-by: Council 2026-12-24, decisions#D138 -->
+- **R29** (assumed) A word of the starting vocabulary keeps its identity from one release to the next, and its content is the name that the DNA that answers gives it. So a store that an older DNA wrote gives the word that was named `instance` as `view`, and the one that was named `voice` as `viewpoint`. This is the one exception to the content that R28 keeps (E1).
+  <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D144 -->
 
 ### UC2
 

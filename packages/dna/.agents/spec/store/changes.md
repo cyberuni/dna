@@ -12,6 +12,10 @@ The independent spec judge, 2026-12-24, found that nothing said what a later DNA
 
 The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. A damaged store and a full disk were left open.
 
+## R29
+
+The rename of 2026-12-25 (decisions#D144) changed the names of two words. R28 keeps the content of every datum, so the exception is stated.
+
 ## G1
 
 Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Consumers")

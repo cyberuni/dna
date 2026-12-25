@@ -1033,3 +1033,7 @@ Cold spec judge, 2026-12-24. The client cannot know what a restart would bring. 
 ## UC21.3
 
 Cold spec judge, 2026-12-24: the path of R962 had no extension.
+
+## R983
+
+The rename of 2026-12-25 (decisions#D144). An old name that was ignored without a word would give an answer to another question than the one asked.

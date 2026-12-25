@@ -495,7 +495,9 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 for one in matches {
                     let datum = store.find(one.datum)?.ok_or_else(|| Failure::not_held(one.datum))?;
                     let mut datum = shape::datum(&names, &datum);
-                    datum["roles"] = names.texts(&one.roles).into();
+                    // One role of each, for programs that were written for DNA 0.1.0 (D142).
+                    datum["roles"] = one.roles.iter().map(|roles| names.text(roles[0])).collect::<Value>();
+                    datum["all_roles"] = one.roles.iter().map(|roles| names.texts(roles)).collect::<Value>();
                     datum["corrected"] = one.corrected.into();
                     datum["corrected_by"] = names.texts(&reader.corrected_by(one.datum)?).into();
                     let by = store.recording(one.datum)?;
@@ -506,7 +508,12 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 Ok(json!({ "scope": scope, "datums": shown, "history_dropped": history_dropped }))
             };
             if let Some(part) = part {
-                let part = Part::of(&names, &settings, ("connecting", &named, corrected_too, &only), part)?;
+                // The order of the names makes no other question (R260), so a part can go on in another order.
+                let mut in_order = named.clone();
+                in_order.sort_unstable();
+                let part_of = |named| Part::of(&names, &settings, ("connecting", named, corrected_too, &only), part);
+                // An older service gave its continuations for the names as they were asked.
+                let part = part_of(&in_order).or_else(|_| part_of(&named))?;
                 for scope in settings.scopes.iter().filter(|scope| part.is_of(**scope)) {
                     let after = part.after.map(|after| after.datum);
                     let found =

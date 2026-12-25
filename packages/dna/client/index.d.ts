@@ -206,7 +206,10 @@ interface Further {
 }
 
 export interface Match extends Datum {
+	/** One role for each datum that was named, in the same order. A datum can be connected in more than one. */
 	roles: Id[]
+	/** Every role for each datum that was named, in the same order. A service of DNA 0.1.0 does not give it. */
+	all_roles: Id[][]
 	corrected: boolean
 	corrected_by: Id[]
 	recording: Recording | null

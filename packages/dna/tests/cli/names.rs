@@ -418,6 +418,11 @@ fn every_command_takes_a_name_where_it_takes_a_person_or_a_datum() {
     ada.add(&["x", "--connect", "because=n/why"]);
     let listed = ada.done(&["datum", "connections", "n/why", "--role", "because"]);
     assert!(listed.starts_with("datums["), "R880: {listed}");
+    // Every role of a datum is in its one row.
+    let twice = ada.add(&["y", "--connect", "because=n/why", "--connect", "of=n/why"]);
+    let listed = ada.done(&["datum", "connections", "n/why"]);
+    let rows: Vec<_> = listed.lines().filter(|row| row.contains(&twice)).collect();
+    assert!(rows.len() == 1 && rows[0].contains(",because of,y"), "R260: {listed}");
     let erased = ada.json(&["datum", "erase", "n/note", "--field", "name"]);
     assert!(
         erased["erased"]

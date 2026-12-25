@@ -322,6 +322,7 @@ pub fn all() -> Vec<Value> {
             json!({
                 "words": text("The words, such as: sourdough starter"),
                 "corrected_too": { "type": "boolean", "description": "Also give what was corrected" },
+                "listed_only": { "type": "boolean", "description": "Give only the matches that list a datum: see `leads_to`" },
                 "part": part_of_words(),
                 "asked": asked()
             }),

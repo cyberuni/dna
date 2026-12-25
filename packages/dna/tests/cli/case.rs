@@ -465,3 +465,91 @@ fn an_edit_and_a_withdrawal_name_the_field_that_differs_only_by_case() {
     let out = ada.done(&["fact", "withdraw", "Ann", "Job"]);
     assert!(out.contains(&job), "{out}");
 }
+
+/// R897: an exact name comes before one by case, also when the view in use does not include its datum.
+#[test]
+fn a_new_view_is_set_up_by_the_datum_of_the_exact_name() {
+    let ada = Ada::new();
+    let bob = ada.json(&["view", "change", "chat", "--include", "bob"])["new"][0].clone();
+    let other = ada.add(&["--name", "Bob"]);
+    let new = ada.json(&["view", "new", "one", "--by", "Bob"]);
+    assert_eq!(new["by"], *other, "{new}");
+    let new = ada.json(&["view", "new", "two", "--by", "bob"]);
+    assert_eq!(new["by"], bob, "{new}");
+    // One that matches only by case is taken.
+    let new = ada.json(&["view", "new", "three", "--by", "BOB2", "--include", "Ada"]);
+    assert_eq!(new["new"].as_array().unwrap().len(), 1, "{new}");
+    let cy = ada.add(&["--name", "Cy"]);
+    let new = ada.json(&["view", "new", "four", "--by", "cy"]);
+    assert_eq!(new["by"], *cy, "{new}");
+    ada.refused(&["view", "new", "five", "--by", "BOB"], "several-named");
+    ada.add(&["--name", "Bob"]);
+    ada.refused(&["view", "new", "six", "--by", "Bob"], "several-named");
+}
+
+/// R1009: a program asks for the matches that list a datum, in parts, from either end.
+#[test]
+fn a_question_for_listing_matches_goes_on_in_parts_from_either_end() {
+    let ada = Ada::new();
+    for at in 0..3 {
+        ada.add(&[&format!("fig {at}"), "--alias", &format!("fig-{at}")]);
+    }
+    let ask = |part: Value, listed_only: bool| {
+        let request = json!({
+            "do": "words", "words": "fig", "listed_only": listed_only, "part": part, "asked": { "view": "chat" },
+        });
+        ada.json(&["do", &request.to_string()])["answers"][0].clone()
+    };
+    // `first` begins with the one recorded last (K25), and `last` with the one recorded first.
+    for (from, expected) in [
+        ("first", ["fig 2", "fig 1", "fig 0"]),
+        ("last", ["fig 0", "fig 1", "fig 2"]),
+    ] {
+        let mut part = json!({ "from": from, "most": 1 });
+        let mut said = vec![];
+        loop {
+            let answer = ask(part, true);
+            let datums = answer["datums"].as_array().unwrap().clone();
+            assert!(datums.len() <= 1, "{answer}");
+            said.extend(datums.iter().map(|one| one["content"].as_str().unwrap().to_owned()));
+            let Some(next) = answer["next"].as_str() else { break };
+            part = json!({ "from": next, "most": 1 });
+        }
+        assert_eq!(said, expected, "{from}");
+    }
+    // Without it, the texts of the aliases are given too.
+    assert_eq!(
+        ask(json!({ "most": 100 }), false)["datums"].as_array().unwrap().len(),
+        6
+    );
+    assert_eq!(ask(json!({ "most": 100 }), true)["datums"].as_array().unwrap().len(), 3);
+}
+
+/// R1005: a datum that was merged into two is listed as one of them, and no datum is named that nothing lists.
+#[test]
+fn a_datum_merged_into_two_leaves_none_named_and_not_listed() {
+    let ada = Ada::new();
+    let [a, b, d] =
+        ["plum a", "plum b", "plum d"].map(|name| ada.add(&["--name", name, "--alias", &name.replace(' ', "-")]));
+    for of in [&a, &b] {
+        let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": d, "of": of } }] });
+        ada.done(&["datum", "capture", &merge.to_string()]);
+    }
+    let answer = ada.json(&["datum", "search", "plum"]);
+    let leads: Vec<&Value> = answer["answers"][0]["datums"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|one| one["leads_to"].as_array().into_iter().flatten())
+        .collect();
+    let mut named: Vec<&str> = leads.iter().map(|lead| lead["datum"].as_str().unwrap()).collect();
+    let mut listed: Vec<&str> = leads
+        .iter()
+        .filter(|lead| lead["listed"] == true)
+        .map(|lead| lead["datum"].as_str().unwrap())
+        .collect();
+    named.sort_unstable();
+    named.dedup();
+    listed.sort_unstable();
+    assert_eq!(named, listed, "{answer}");
+}

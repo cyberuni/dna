@@ -33,9 +33,9 @@ pub struct Change {
     by: String,
 }
 
-/// An identity, an alias, or a name stands for who it names. Any other text stays, and names a new person. `wide` looks
-/// for every datum of the name, and otherwise only for those that the view in use includes.
-fn held_or_new(names: &Names<'_>, text: &str, wide: bool) -> Result<String, Stop> {
+/// An identity, an alias, or a name stands for who it names, also one that the view in use does not include. Any other
+/// text stays, and names a new person.
+fn held_or_new(names: &Names<'_>, text: &str) -> Result<String, Stop> {
     let reads = names.view_if_any().is_some() && !is_identity(text) && names.word(text)?.is_none();
     if reads && !text.trim().is_empty() {
         for any_case in [false, true] {
@@ -46,10 +46,7 @@ fn held_or_new(names: &Names<'_>, text: &str, wide: bool) -> Result<String, Stop
             if let Some(found) = names.one_of(text, text, any_case)? {
                 return Ok(found);
             }
-            let named = match wide {
-                true => names.having(text, any_case)?,
-                false => names.included_named(text, any_case)?,
-            };
+            let named = names.having(text, any_case)?;
             if let Some(one) = names.only_one(text, named)? {
                 return Ok(one);
             }
@@ -76,12 +73,10 @@ impl New {
         } else {
             &self.include
         };
-        // Who sets it up is read as before, unless the same text is included, which then stands for one datum.
-        let is_included = self.include.iter().any(|one| caseless(one) == caseless(&self.by));
-        let mut by = held_or_new(&names, &self.by, is_included)?;
+        let mut by = held_or_new(&names, &self.by)?;
         let mut include = include
             .iter()
-            .map(|one| held_or_new(&names, one, !self.include.is_empty()))
+            .map(|one| held_or_new(&names, one))
             .collect::<Result<Vec<_>, _>>()?;
         // New persons whose names differ only by case are one, with the name that `--by` gives, else the first of
         // `--include`.

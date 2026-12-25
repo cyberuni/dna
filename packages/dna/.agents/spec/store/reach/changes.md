@@ -974,6 +974,8 @@ A name of one that the view of `DNA_VIEW` includes made a second datum of that n
 
 `--include` takes a datum of the name whether or not the view of `DNA_VIEW` includes it (decisions#D145). The rest of `view new` is left for later work. Updated: text.
 
+Independent review, 2026-12-25 (decisions#D146). `view new --by Bob` set the view up by an included `bob` while another datum was named `Bob`. `--by` is read as `--include` is. Updated: text.
+
 ## R898
 
 Agent's choice, 2026-12-24 (decisions#D123). AXI asks for examples, which show the shape of a command faster than its options.
@@ -1213,6 +1215,8 @@ Added (decisions#D145). Merged datums, and who gave what was connected again (de
 The owner approved that the commands read a text exactly first and then without regard to case, 2026-12-25 (decisions#D146). Added.
 
 Independent review, 2026-12-25 (decisions#D146). `--by Bob` was recorded by `bob` while another datum was named `Bob`. An exact alias or name now stops a match by case, and the statement was made clearer. `fact edit` and `fact withdraw` name the field. Updated: text.
+
+Independent review, 2026-12-25 (decisions#D146). Points to R897 for `view new --by`. Updated: text.
 
 ## R1004
 

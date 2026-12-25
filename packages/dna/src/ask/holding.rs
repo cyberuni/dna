@@ -231,8 +231,18 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
             let says = |content: Option<&Content>| matches!(content, Some(Content::Text(text)) if words.held_by(text));
             Ok(says(self.held(id)?.content()) && self.says(id, None, false, scope)? == Some(false))
         };
+        // Those that are listed as this one. A datum that was merged into two is listed as one of them only.
+        let mut own = vec![];
+        for one in self.merged(datum)? {
+            if self.merged_into(one)? == datum {
+                own.push(one);
+            }
+        }
         let found = self.aliased(None, Some(datum), false)?;
-        let held: Vec<_> = found.iter().filter(|one| words.held_by(&one.alias)).collect();
+        let held: Vec<_> = found
+            .iter()
+            .filter(|one| own.contains(&one.of) && words.held_by(&one.alias))
+            .collect();
         let mut aliases: Vec<String> = held.iter().map(|one| one.alias.clone()).collect();
         // Ordered by the text already, as the answer is.
         aliases.dedup();
@@ -245,7 +255,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
                 matches.push(one.text);
             }
         }
-        for merged in self.merged(datum)? {
+        for &merged in &own {
             if merged != datum && holds(merged)? {
                 matches.push(merged);
             }
@@ -253,7 +263,8 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         if let Reading::Facts(facts) = self.field_in(datum, v::NAME, scope)?.reading {
             for fact in facts {
                 let id = fact.fact.id;
-                if holds(id)? {
+                let of_own = fact.fact.all(v::SUBJECT).any(|one| own.contains(&one));
+                if of_own && holds(id)? {
                     matches.push(id);
                 }
             }

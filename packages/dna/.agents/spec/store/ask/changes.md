@@ -940,6 +940,8 @@ A search for an alias gave the text of the alias and not the datum (decisions#D1
 
 Independent review, 2026-12-25 (decisions#D146). A fact by one who is not counted, on the text of an alias, took the datum out of a search. The alias connections now decide. Merged datums are one. Aliases are given once, where the datum is listed. Updated: text.
 
+Independent review, 2026-12-25 (decisions#D146). A datum merged into two was named as one that no match listed. Updated: text.
+
 ## R1009
 
 So that a part of a search lists as many as are asked, and programs that ask without it get every match (decisions#D146). Added.

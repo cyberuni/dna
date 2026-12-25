@@ -64,10 +64,21 @@ test('it wears the same icon as the site', async () => {
 
 test('a datum is shown whole, and everything on it leads on (R608 to R617, R664)', async () => {
 	const { told, page, visit } = await opened(({ eve }) => datum(eve))
-	await page.until(has('disagreement'))
-	const shown = await page.run(main)
-	for (const words of ['Eve', told.eve, 'no content', '30', '31', 'ann', 'bot', 'Rome', 'Oslo', 'corrected'])
-		assert.ok(shown.includes(words), words)
+	// Each part of the page is asked for on its own, and comes when it is ready.
+	for (const words of [
+		'disagreement',
+		'Eve',
+		told.eve,
+		'no content',
+		'30',
+		'31',
+		'ann',
+		'bot',
+		'Rome',
+		'Oslo',
+		'corrected',
+	])
+		await page.until(has(words))
 	await page.click('home')
 	await page.until(`location.hash.includes(${JSON.stringify(encodeURIComponent(told.home.split('/')[1]))})`)
 	await visit(datum(told.secret))

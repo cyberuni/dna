@@ -1671,7 +1671,11 @@ fn an_update_waits_for_a_copy() {
         .to_owned();
     home.fill(&store, &me);
     let (mut waited, mut ended) = (0, 0);
-    for at in 0..12 {
+    // A copy can be done before the update or the person gets to it. So it goes on until enough were met, up to a limit.
+    for at in 0..60 {
+        if at >= 12 && waited > 2 && ended > 0 {
+            break;
+        }
         tell_version(&store, "0.0.1");
         let service = process(&store);
         let place = home.store(&format!("copy{at}.dna"));

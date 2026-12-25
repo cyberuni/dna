@@ -1,9 +1,9 @@
 ---
-/** One datum of a tree view and, below it, the datums it leads to. Used by `ViewTree.astro`. */
-import type { ViewNode } from '../lib/view-tree'
+/** One datum of a tree and, below it, the datums it leads to. Used by `RootedTree.astro`. */
+import type { TreeNode } from '../lib/rooted-tree'
 
 interface Props {
-	node: ViewNode
+	node: TreeNode
 	showType: boolean
 }
 

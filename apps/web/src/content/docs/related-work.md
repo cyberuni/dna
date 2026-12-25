@@ -46,7 +46,7 @@ DNA's [facts](/dna/concepts/facts-and-edits/) and [time](/dna/concepts/time/) fo
 - **Erasure.** Every store that tried has an erase step outside its timeline, such as Datomic's excision and XTDB's `ERASE` (F5).
 - **Keystrokes.** No product studied keeps every keystroke as a permanent fact. Figma, Notion and Google all coalesce (F4).
 
-Purity does not decide how concurrent edits merge, does not make derived views cheap, and cannot express erasure. DNA answers the keystroke case with a rule of its own: [typing is not capturing](/dna/concepts/facts-and-edits/#capturing).
+Purity does not decide how concurrent edits merge, does not make derived answers cheap, and cannot express erasure. DNA answers the keystroke case with a rule of its own: [typing is not capturing](/dna/concepts/facts-and-edits/#capturing).
 
 ## Neural networks and language models
 
@@ -65,7 +65,7 @@ Some measured failures of language models are things DNA's rules prevent by cons
 | Failure of a language model | DNA rule |
 | --- | --- |
 | It answers a relation in one direction and fails in the reverse direction. | A connection is a datum that is found from every end. |
-| An edited fact does not update the facts that depend on it. | A fact has one home, and dependent facts are views composed when read. |
+| An edited fact does not update the facts that depend on it. | A fact has one home, and dependent facts are composed when read. |
 | It invents identifiers such as citations. | A store plus a native ID can be checked. |
 | It reconstructs where a fact came from as text. | A recording says who said it, and from where. |
 

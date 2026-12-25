@@ -102,13 +102,13 @@ fn a_set_is_shown_in_order_with_what_is_left_out() {
     ada.not_understood(&["set", "add", &todo, &other, "--handle", "x/y"]);
     let told = ada.place.run(&["set", "add", &todo, "--name", "x", "--by", &ada.me]);
     assert!(
-        told.status == 1 && told.out.contains("cause: no-instance"),
+        told.status == 1 && told.out.contains("cause: no-view"),
         "R902: {}",
         told.out
     );
     let told = ada.place.run(&["set", "show", &todo]);
     assert!(
-        told.status == 1 && told.out.contains("cause: no-instance"),
+        told.status == 1 && told.out.contains("cause: no-view"),
         "R899: {}",
         told.out
     );

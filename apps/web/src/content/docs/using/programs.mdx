@@ -16,13 +16,13 @@ import { dna } from '@cyberuni/dna'
 
 const { ask, follow } = dna()
 
-const { by } = await ask({ do: 'set-up', name: 'notebook', by: 'Ada', voices: ['Ada'] })
+const { by } = await ask({ do: 'new-view', name: 'notebook', by: 'Ada', viewpoints: ['Ada'] })
 const { keys } = await ask({
 	do: 'capture',
 	by,
 	datums: [{ key: 'mara' }, { content: 'Mara', connects: { subject: '#mara', field: 'name' } }],
 })
-const { state } = await ask({ do: 'state', thing: keys.mara, asked: { instance: 'notebook' } })
+const { state } = await ask({ do: 'state', thing: keys.mara, asked: { view: 'notebook' } })
 console.log(state[0].facts?.[0].content) // Mara
 ```
 
@@ -33,7 +33,7 @@ Every request that the [command line](/dna/using/command-line/) has is here too.
 ## Find by words
 
 ```ts
-const { answers } = await ask({ do: 'words', words: 'mara', asked: { instance: 'notebook' } })
+const { answers } = await ask({ do: 'words', words: 'mara', asked: { view: 'notebook' } })
 for (const match of answers[0].datums) console.log(match.content, match.connects.subject)
 ```
 

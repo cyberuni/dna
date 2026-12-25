@@ -20,8 +20,8 @@ impl<S: Store> World<S> {
             me: String::new(),
             now: NOW,
         };
-        let set_up = world.run(json!({ "do": "set-up", "name": "nb", "by": "me", "voices": ["me"] }));
-        world.me = text(&set_up["by"]);
+        let new_view = world.run(json!({ "do": "new-view", "name": "nb", "by": "me", "viewpoints": ["me"] }));
+        world.me = text(&new_view["by"]);
         world
     }
 
@@ -52,7 +52,7 @@ impl<S: Store> World<S> {
 
     /// A question for words, with whatever else is given.
     fn words(&mut self, words: &str, more: Value) -> Value {
-        let mut request = json!({ "do": "words", "words": words, "asked": { "instance": "nb" } });
+        let mut request = json!({ "do": "words", "words": words, "asked": { "view": "nb" } });
         for (name, value) in more.as_object().into_iter().flatten() {
             match name.as_str() {
                 "asked" => {
@@ -166,7 +166,7 @@ fn a_word_is_found_as_k55_says<S: Store>(mut w: World<S>) {
     assert_eq!(w.found(&many), [many.as_str()]);
     assert_eq!(w.found(&format!("{many} w400")), [""; 0]);
     for none in ["", "!?", "🎉", "❤\u{fe0f}", "_ - \""] {
-        let refused = w.try_run(json!({ "do": "words", "words": none, "asked": { "instance": "nb" } }));
+        let refused = w.try_run(json!({ "do": "words", "words": none, "asked": { "view": "nb" } }));
         assert_eq!(refused, Err("not-understood"), "R939: {none:?}");
     }
     // Nothing that means something to an index does so here.
@@ -216,11 +216,11 @@ fn a_match_is_the_datum_that_says_the_words<S: Store>(mut w: World<S>) {
     assert_eq!(w.found("subject"), [""; 0], "R935");
     assert_eq!(w.found("zzz"), [""; 0], "R938");
     assert_eq!(next(&w.words("zzz", json!({}))), None, "R938");
-    // An author who does not count, until every voice is counted.
+    // An author who does not count, until every viewpoint is counted.
     let stranger = w.say("stranger");
     w.run(json!({ "do": "capture", "by": stranger, "datums": [{ "content": "bread is bad" }] }));
     assert_eq!(w.found("bad"), [""; 0], "R935");
-    let every = json!({ "asked": { "voices": "every" } });
+    let every = json!({ "asked": { "viewpoints": "every" } });
     assert_eq!(contents(&w.words("bad", every)), ["bread is bad"], "R935");
 }
 
@@ -231,7 +231,7 @@ fn what_is_corrected_is_not_found_by_its_old_words<S: Store>(mut w: World<S>) {
     let by = w.me.clone();
     w.run(
         json!({ "do": "edit", "fact": fact, "content": "the newword", "meaning": "recorded wrongly", "by": by,
-                  "instance": "nb" }),
+                  "view": "nb" }),
     );
     assert_eq!(w.found("oldword"), [""; 0], "R935");
     assert_eq!(w.found("newword"), ["the newword"], "R935");
@@ -348,13 +348,12 @@ fn matches_come_in_parts_the_newest_first<S: Store>(mut w: World<S>) {
         ("loa", json!({})),
         ("loaf n1", json!({})),
         ("loaf", json!({ "corrected_too": true })),
-        ("loaf", json!({ "asked": { "voices": "every" } })),
+        ("loaf", json!({ "asked": { "viewpoints": "every" } })),
     ] {
-        let mut request =
-            json!({ "do": "words", "words": words, "asked": { "instance": "nb" }, "part": { "from": from } });
+        let mut request = json!({ "do": "words", "words": words, "asked": { "view": "nb" }, "part": { "from": from } });
         for (name, value) in more.as_object().unwrap() {
             match name.as_str() {
-                "asked" => request["asked"]["voices"] = value["voices"].clone(),
+                "asked" => request["asked"]["viewpoints"] = value["viewpoints"].clone(),
                 _ => request[name] = value.clone(),
             }
         }
@@ -364,8 +363,7 @@ fn matches_come_in_parts_the_newest_first<S: Store>(mut w: World<S>) {
             "R936, E234: {words} {more}"
         );
     }
-    let made_up =
-        json!({ "do": "words", "words": "loaf", "asked": { "instance": "nb" }, "part": { "from": "e...1.1.0" } });
+    let made_up = json!({ "do": "words", "words": "loaf", "asked": { "view": "nb" }, "part": { "from": "e...1.1.0" } });
     assert_eq!(w.try_run(made_up), Err("another-question"), "E234");
 
     // Others capture while the parts are read. None is given twice or left out.
@@ -435,8 +433,8 @@ fn a_part_ends_after_ten_thousand_that_are_no_match<S: Store>(mut w: World<S>) {
 fn a_dropped_fact_that_could_have_matched_is_told<S: Store>(mut w: World<S>) {
     let note = w.say("note");
     let me = w.me.clone();
-    // Only who set up the first instance may drop, and only where a schema allows it.
-    w.run(json!({ "do": "set-up", "name": "may", "by": me, "voices": [me], "may_drop": [note] }));
+    // Only who set up the first view may drop, and only where a schema allows it.
+    w.run(json!({ "do": "new-view", "name": "may", "by": me, "viewpoints": [me], "may_drop": [note] }));
     let thing = w.say("thing");
     let story = w.say("the long road");
     w.say("unrelated words");
@@ -445,14 +443,14 @@ fn a_dropped_fact_that_could_have_matched_is_told<S: Store>(mut w: World<S>) {
     let before = w.point();
     w.run(
         json!({ "do": "edit", "fact": fact, "content": "final note", "meaning": "recorded wrongly", "by": me,
-                  "instance": "nb" }),
+                  "view": "nb" }),
     );
     let told = |w: &mut World<S>, words: &str, more: Value| {
         w.words(words, more)["answers"][0]["history_dropped"].as_bool().unwrap()
     };
     let too = json!({ "corrected_too": true });
     assert!(!told(&mut w, "zebra", too.clone()), "R940: nothing is dropped yet");
-    let dropped = w.run(json!({ "do": "drop", "by": me, "instance": "may" }));
+    let dropped = w.run(json!({ "do": "drop", "by": me, "view": "may" }));
     assert_eq!(dropped["dropped"], json!([fact]));
     assert_eq!(w.found("zebra"), [""; 0], "R935");
     // Corrected, so no match of a plain question, whatever it said.
@@ -525,7 +523,7 @@ fn answers(w: &mut World<Sqlite>) -> Vec<Value> {
                 let mut from = from.to_owned();
                 loop {
                     let more = json!({ "corrected_too": corrected_too, "part": { "from": from, "most": 2 },
-                                       "asked": { "voices": "every" } });
+                                       "asked": { "viewpoints": "every" } });
                     let answer = w.words(words, more);
                     all.push(answer["answers"].clone());
                     match next(&answer) {
@@ -684,15 +682,15 @@ fn a_store_that_is_being_prepared_takes_captures_erasures_and_drops() {
         let edited = text(&w.words("newword", json!({}))["answers"][0]["datums"][0]["id"]);
         w.run(
             json!({ "do": "edit", "fact": edited, "content": "the lastword starter", "meaning": "recorded wrongly",
-                      "by": by, "instance": "nb" }),
+                      "by": by, "view": "nb" }),
         );
         step(w);
         let note = text(&w.words("final", json!({}))["answers"][0]["datums"][0]["id"]);
         w.run(
             json!({ "do": "edit", "fact": note, "content": "very final note", "meaning": "recorded wrongly",
-                      "by": by, "instance": "nb" }),
+                      "by": by, "view": "nb" }),
         );
-        let dropped = w.run(json!({ "do": "drop", "by": by, "instance": "nb" }));
+        let dropped = w.run(json!({ "do": "drop", "by": by, "view": "nb" }));
         assert_eq!(dropped["dropped"], json!([note]));
         step(w);
     };
@@ -771,7 +769,7 @@ fn no_word_of_an_erased_or_a_dropped_datum_is_in_any_file() {
     let mut w = World::new(store);
     let note = w.say("note");
     let me = w.me.clone();
-    w.run(json!({ "do": "set-up", "name": "may", "by": me, "voices": [me], "may_drop": [note] }));
+    w.run(json!({ "do": "new-view", "name": "may", "by": me, "viewpoints": [me], "may_drop": [note] }));
     let thing = w.say("thing");
     // Enough of them that the index has many pages, and words on them that are next to each other.
     let mut erased = vec![];
@@ -792,7 +790,7 @@ fn no_word_of_an_erased_or_a_dropped_datum_is_in_any_file() {
     let fact = w.add(json!({ "content": "okapidraftwording", "connects": { "subject": thing, "field": note } }));
     w.run(
         json!({ "do": "edit", "fact": fact, "content": "final", "meaning": "recorded wrongly", "by": me,
-                  "instance": "nb" }),
+                  "view": "nb" }),
     );
     let some: Vec<&[u8]> = secrets
         .iter()
@@ -808,7 +806,7 @@ fn no_word_of_an_erased_or_a_dropped_datum_is_in_any_file() {
         let told = w.run(json!({ "do": "erase", "datums": part, "by": me }));
         assert_eq!(told["pending"], false);
     }
-    let dropped = w.run(json!({ "do": "drop", "by": me, "instance": "may" }));
+    let dropped = w.run(json!({ "do": "drop", "by": me, "view": "may" }));
     assert_eq!(dropped["dropped"], json!([fact]));
 
     // The store is still open, so its log is among the files.

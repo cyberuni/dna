@@ -15,7 +15,7 @@ time, type, scope or correction. It tests expressiveness only. It says nothing a
 
 **F32. Anyone can attach a correction, so anyone can change an answer.** A stranger replaced "Canberra"
 with "Sydney", and a reader who trusts everyone saw Sydney. Openness is DNA's key point, so the fix is
-in reading: every query says whose datums count. The default is an instance's own members, not everyone.
+in reading: every query says whose datums count. The default is a view's own members, not everyone.
 
 **F33. A qualifier that arrives late is dangerous.** "The sun implodes in 3000", captured before it was
 placed in its story, read as a plain fact. It still did after the story was attached, because the reader did
@@ -34,7 +34,7 @@ it asked as well as what it read, and a new datum that matches the question make
 
 **F36. Two observations of one outside field look like a disagreement.** GitHub's issue read as both open
 and closed. The fix: a field says how it is read, such as "the newest from its owner wins" or "keep all".
-That rule is a datum attached to the field, so an instance's schema is made of datums too.
+That rule is a datum attached to the field, so a view's schema is made of datums too.
 
 ## Not tested
 

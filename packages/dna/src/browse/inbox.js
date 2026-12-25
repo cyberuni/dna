@@ -6,10 +6,10 @@ import { chooser, isKnown, whoIs } from './person.js'
 import { content, el, fill, know, link, nameOf, note, quiet, say, tag, time } from './show.js'
 import { answer, dealWith, MOST, markRead, unread, waiting, whole } from './waits.js'
 
-export const settings = 'instance'
-export const needsInstance = true
+export const settings = 'view'
+export const needsView = true
 
-export async function open(view) {
+export async function open(screen) {
 	const parts = el('div')
 	const explains = el('p', { class: 'quiet small' })
 	/** What was typed, and what went wrong, by message or thread. They outlive a card that is drawn again. */
@@ -17,23 +17,23 @@ export async function open(view) {
 	const told = new Map()
 	let turn = 0
 
-	const who = chooser(view, {
+	const who = chooser(screen, {
 		as: 'What waits for',
 		changed: () => refresh(),
 	})
 	/** The person counts here, also when the schema does not name them. */
 	const asking = (me) => ({
-		instance: view.settings.instance,
-		voices: isKnown(me) ? [...new Set([...view.voices, me.by])] : view.voices,
+		view: screen.settings.view,
+		viewpoints: isKnown(me) ? [...new Set([...screen.viewpoints, me.by])] : screen.viewpoints,
 	})
 
 	async function refresh() {
 		const mine = ++turn
-		const me = whoIs(view)
+		const me = whoIs(screen)
 		explains.replaceChildren(
 			'This shows what holds now, in no scope. It counts ',
-			...view.voices.flatMap((id, at) => (at ? [', ', link(id)] : [link(id)])),
-			me && !view.voices.includes(me.by) ? ' and you.' : '.',
+			...screen.viewpoints.flatMap((id, at) => (at ? [', ', link(id)] : [link(id)])),
+			me && !screen.viewpoints.includes(me.by) ? ' and you.' : '.',
 		)
 		if (!me) return parts.replaceChildren(el('p', {}, 'Say who you are to see what waits for you.'))
 		const asked = asking(me)
@@ -50,7 +50,7 @@ export async function open(view) {
 			),
 		])
 		const messages = await Promise.all(waits.messages.map((id) => whole(id, asked)))
-		if (!view.isCurrent() || mine !== turn) return
+		if (!screen.isCurrent() || mine !== turn) return
 		messages.forEach(know)
 		const news = counts.filter((one) => one.count)
 		const before = parts.dataset.count
@@ -89,7 +89,7 @@ export async function open(view) {
 	/** Runs what a person asked for, once, and says what became of it. */
 	function doing(key, card, words, run) {
 		return async () => {
-			const me = whoIs(view)
+			const me = whoIs(screen)
 			const buttons = [...card.querySelectorAll('button')]
 			if (buttons.some((one) => one.disabled)) return
 			for (const one of buttons) one.disabled = true
@@ -115,7 +115,7 @@ export async function open(view) {
 	}
 	const alert = (key) => el('div', { role: 'alert' }, told.has(key) && note('bad', told.get(key)))
 	const toThread = (id) =>
-		el('a', { href: write({ page: 'thread', id, settings: view.given }), dir: 'auto' }, nameOf(id))
+		el('a', { href: write({ page: 'thread', id, settings: screen.given }), dir: 'auto' }, nameOf(id))
 
 	function wait({ message, facts, threads }) {
 		const key = message.id
@@ -201,7 +201,7 @@ export async function open(view) {
 	}
 
 	await refresh()
-	if (!view.isCurrent()) return
-	view.main.replaceChildren(el('h1', {}, 'Inbox'), ...who.nodes, explains, parts)
+	if (!screen.isCurrent()) return
+	screen.main.replaceChildren(el('h1', {}, 'Inbox'), ...who.nodes, explains, parts)
 	return { refresh, followsTime: true }
 }

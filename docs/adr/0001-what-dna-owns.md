@@ -41,8 +41,8 @@ If only one of them needs it, it belongs to the application.
 | Corrections, removals included | Captures replacements and withdrawals, and applies them when asked | Says which kind an ordinary edit is | Changes its own datums | spec "Capturing", D37 |
 | Datums with no other home | The native store is their home | Defines their types and fields | None | D8 |
 | Datums that live elsewhere | Keeps observations: what was seen, at which version, and when | Reads them through DNA or from the store | Is their home | spec "Datums in other stores" |
-| Asking | Answers by author time, world time, scope and voices | Chooses the settings | None | spec "Asking", D19 |
-| How a field is read, whose voices count, what is dropped | Applies the rules | States them in its schema | None | spec "Instances", D23 |
+| Asking | Answers by author time, world time, scope and viewpoints | Chooses the settings | None | spec "Asking", D19 |
+| How a field is read, whose viewpoints count, what is dropped | Applies the rules | States them in its schema | None | spec "Views", D23 |
 | Staleness | Reports a kept answer as fresh, stale or unknown | Registers what it derived; decides what to do when it is stale | Gives a version where it can | spec "Kept answers and staleness", D22 |
 | Disagreement | Shows it | A person or an agent settles it, by capturing a correction | None | spec "Asking" |
 | Erasure | Removes the content everywhere DNA controls, and records it | Asks for it; may allow more people to | Erases its own | spec "Forgetting", D25 |
@@ -72,7 +72,7 @@ question with its recommendation, and answered "yes to all your recommendations"
 - **Q3. Who may read a connection between a private datum and a public one?** Only someone who may read both, and in
   general everything the datum connects.
 - **Q4. Where do computed associations fit,** such as "these two look related"? A program that proposes one is a
-  voice, and its proposal is a kept answer. It counts only for a reader who counts that voice.
+  viewpoint, and its proposal is a kept answer. It counts only for a reader who counts that viewpoint.
 - **Q5. Is DNA shared between machines?** Not for now. A store is one machine's, because one local service owns the file (D32)
   and that store assigns author time. Sharing is designed before anyone relies on two stores. The requirements follow this
   answer (N11).

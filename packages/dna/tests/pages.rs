@@ -118,7 +118,7 @@ fn a_drawing_gives_way_to_the_words_that_the_page_writes_for_it() {
         "R916"
     );
     assert_eq!(
-        shown("Before.\n\n<ViewTree graph={library} root=\"ada\" />\n\nAfter."),
+        shown("Before.\n\n<RootedTree graph={library} root=\"ada\" />\n\nAfter."),
         "Before.\n\nAfter.",
         "R916"
     );

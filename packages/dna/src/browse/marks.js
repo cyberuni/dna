@@ -1,7 +1,7 @@
 // Tells what another setting changes in a thread (R627).
 
-export const CHANGED = 'changed from the view before'
-const NEW = 'new in this view'
+export const CHANGED = 'changed from the page before'
+const NEW = 'new on this page'
 
 const said = (message) => JSON.stringify([message.state[0]?.facts?.map((fact) => fact.id), message.waits ?? []])
 const none = { members: [], more: false }
@@ -21,7 +21,7 @@ function lacking(list, other) {
 	return isLater ? missing.map(({ message }) => message) : []
 }
 
-/** Compares a thread with the view before, if there was one. */
+/** Compares a thread with the page before, if there was one. */
 export function comparer(before) {
 	const marks = new Map()
 	/** For each scope, the messages that were compared already. */

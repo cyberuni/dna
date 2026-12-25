@@ -41,7 +41,7 @@ export async function waiting(person, asked) {
 /** A message with what it says, who said it, and the threads it is in. */
 export async function whole(id, asked) {
 	const [got, state, places] = await Promise.all([
-		ask({ do: 'get', ids: [id], instance: asked.instance }),
+		ask({ do: 'get', ids: [id], view: asked.view }),
 		ask({ do: 'state', thing: id, field: 'text', asked }),
 		ask({ do: 'connecting', connects: [{ role: 'member', to: id }], asked }),
 	])
@@ -63,7 +63,12 @@ async function isThread(set, asked) {
 
 /** The mark that a person recorded last in a thread, if any. */
 async function markOf(thread, person, asked) {
-	const { state } = await ask({ do: 'state', thing: thread, field: 'read to', asked: { ...asked, voices: [person] } })
+	const { state } = await ask({
+		do: 'state',
+		thing: thread,
+		field: 'read to',
+		asked: { ...asked, viewpoints: [person] },
+	})
 	const number = (fact) => Number(fact.id.split('/').at(-1))
 	return (state[0]?.facts ?? []).sort((one, other) => number(other) - number(one))[0]
 }
@@ -104,7 +109,7 @@ export async function markRead(thread, last, who, asked) {
 		const datums = [{ connects: { subject: thread, field: 'read to', value: last } }]
 		return isNow(who, await capture(who, datums))
 	}
-	await ask({ do: 'edit', fact: mark.id, value: last, meaning: 'happened', by: who.by, instance: asked.instance })
+	await ask({ do: 'edit', fact: mark.id, value: last, meaning: 'happened', by: who.by, view: asked.view })
 	return who
 }
 

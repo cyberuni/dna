@@ -67,7 +67,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           docker run --rm --volume "$PWD/packages/dna/target/offer:/offer:ro" alpine:3.25 \
-            sh -c 'cp /offer/dna-linux-*64 /dna && /dna --version && /dna instance set-up chat --by me && /dna store show'
+            sh -c 'cp /offer/dna-linux-*64 /dna && /dna --version && /dna view new chat --by me && /dna store show'
       - uses: actions/upload-artifact@v7
         with:
           name: dna-${{ matrix.target }}

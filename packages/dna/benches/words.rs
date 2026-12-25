@@ -82,7 +82,7 @@ fn text(dice: &mut Dice, most: usize) -> String {
 
 struct Loader {
     store: Sqlite,
-    instance: Id,
+    view: Id,
     me: Id,
     other: Id,
     fields: Vec<Id>,
@@ -94,22 +94,22 @@ impl Loader {
         let file = folder.join("dna.db");
         assert!(!file.exists(), "there is a store already");
         let mut store = Sqlite::open(&file).unwrap();
-        let mut set_up = |name: &str, person: &str| {
+        let mut new_view = |name: &str, person: &str| {
             let person = Who::Named(person.into());
-            let new = NewInstance {
+            let new = NewView {
                 name: name.into(),
                 by: Some(person.clone()),
-                voices: vec![person],
+                viewpoints: vec![person],
                 ..Default::default()
             };
             let written = store.capture(&new.capture(&store).unwrap(), START).unwrap();
             (written.ids()[0], written.recording.by)
         };
-        let (instance, me) = set_up("nb", "me");
-        let (_, other) = set_up("theirs", "other");
+        let (view, me) = new_view("nb", "me");
+        let (_, other) = new_view("theirs", "other");
         let mut loader = Loader {
             store,
-            instance,
+            view,
             me,
             other,
             fields: vec![],
@@ -142,7 +142,7 @@ impl Loader {
             format!("{name} {}\n", ids.join(" "))
         };
         let fields = &self.fields;
-        let fixed = [self.instance, self.me, fields[0], fields[1], fields[2], fields[3]];
+        let fixed = [self.view, self.me, fields[0], fields[1], fields[2], fields[3]];
         fs::write(
             folder.join("names.txt"),
             line("fixed", &fixed) + &line("things", things),
@@ -159,7 +159,7 @@ fn capture_of(by: Id, datums: Vec<NewDatum>) -> Capture {
     }
 }
 
-/// About eight datums to a thing, four of them texts. One thing in ten was written by somebody whom the instance does
+/// About eight datums to a thing, four of them texts. One thing in ten was written by somebody whom the view does
 /// not count, and whose texts all hold `zyxwv`.
 fn texts(folder: &Path, things: usize) {
     let mut loader = Loader::new(folder);

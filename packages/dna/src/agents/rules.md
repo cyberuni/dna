@@ -7,7 +7,7 @@ Everything in DNA is a datum. A datum never changes. To say something about a da
 - A thing, such as a person, a server, a message or a thread, is a datum of its own.
 - What a thing holds is a fact: the thing, a field and a value. Always say `name` for what a thing is called, and `text` for what a message says, as facts. A fact can be edited. A datum cannot.
 - A handle is a text, such as `server:web`, that finds a datum again. Give one to every thing and field that you will need later.
-- Each voice of an instance, such as the user or you, is a datum already. Never add it again. Only other people get a handle of their own.
+- Each viewpoint of a view, such as the user or you, is a datum already. Never add it again. Only other people get a handle of their own.
 - Search for what is there before you record it, so that one thing does not get two datums.
 - To change what holds, edit the fact. Do not record the same fact again, and do not change the thing. Say that the world changed when it did, and that it was recorded wrongly when it was a mistake.
 - A kept answer that you write again always `replaces` the old one, whatever the reason. Never connect it as `follows`.

@@ -41,7 +41,7 @@ try {
 	if (code !== 0) throw new Error(`the install command ended with ${code}`)
 	if (!readFileSync(place).equals(readFileSync(join(offer, name)))) throw new Error('another program was installed')
 	isUsed = true
-	dna('instance', 'set-up', 'chat', '--by', 'me')
+	dna('view', 'new', 'chat', '--by', 'me')
 	const { names } = JSON.parse(dna('store', 'show', '--format', 'json'))
 	if (!Object.values(names).includes('me')) throw new Error('the installed program does not answer')
 	// macOS asks about a file only when the program that brought it marked it so.

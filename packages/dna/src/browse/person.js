@@ -17,13 +17,13 @@ export function remember(name, value) {
 }
 
 /** Who the person at this browser is in this store: an identity, or a new name until DNA made a datum for it. */
-export const whoIs = (view) => recall(`who-${view.store}`)
+export const whoIs = (screen) => recall(`who-${screen.store}`)
 export const isKnown = (who) => who.by.includes('/')
 
-/** Fails when a new name is a word of DNA. DNA knows its words, and tells so when one is named as a voice. */
+/** Fails when a new name is a word of DNA. DNA knows its words, and tells so when one is named as a viewpoint. */
 export async function checkName(name) {
 	try {
-		await askDna({ do: 'threads', most: 1, asked: { voices: [name] } })
+		await askDna({ do: 'threads', most: 1, asked: { viewpoints: [name] } })
 	} catch (error) {
 		// Any other name is no identity, so it is refused too. That is how a new name should be.
 		if (!(error instanceof Refused) || error.cause === 'not-a-person') throw error
@@ -31,16 +31,16 @@ export async function checkName(name) {
 }
 
 /** Says who the person is, and lets them choose. `alone` stands under the choice and can say more. */
-export function chooser(view, { as, changed, alone = () => [] }) {
+export function chooser(screen, { as, changed, alone = () => [] }) {
 	const place = el('p', {})
 	const what = el('div', { role: 'alert' })
-	const keep = (who) => remember(`who-${view.store}`, who)
+	const keep = (who) => remember(`who-${screen.store}`, who)
 	function choice() {
 		const known = el(
 			'select',
 			{ id: 'known' },
 			el('option', { value: '' }, 'Choose…'),
-			view.voices.map((id) => el('option', { value: id }, nameOf(id))),
+			screen.viewpoints.map((id) => el('option', { value: id }, nameOf(id))),
 		)
 		const other = el('input', { id: 'other', autocomplete: 'off', placeholder: 'A new name, or an identity' })
 		const set = async () => {
@@ -69,7 +69,7 @@ export function chooser(view, { as, changed, alone = () => [] }) {
 		]
 	}
 	function draw() {
-		const who = whoIs(view)
+		const who = whoIs(screen)
 		what.replaceChildren()
 		if (!who) return place.replaceChildren(...choice())
 		const change = () => {

@@ -38,5 +38,5 @@ pub trait Store: Network {
     /// Looks at everything the store holds, and says what is wrong with it. It changes nothing.
     fn check(&self) -> Result<Checked, Refusal>;
 
-    fn drop_replaced(&mut self, instance: Option<Id>, by: Id, now: i64) -> Result<Dropped, DropRefusal>;
+    fn drop_replaced(&mut self, view: Option<Id>, by: Id, now: i64) -> Result<Dropped, DropRefusal>;
 }

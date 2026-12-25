@@ -14,27 +14,27 @@ Most agents take a configuration like this one:
   "mcpServers": {
     "dna": {
       "command": "dna",
-      "args": ["mcp", "--by", "helper", "--instance", "notebook"]
+      "args": ["mcp", "--by", "helper", "--view", "notebook"]
     }
   }
 }
 ```
 
-`--by` is who the agent is: the name of a voice of the instance, a [handle](/dna/concepts/identity/), or an identity. `dna mcp` reads it once, when it starts, and does not start when it leads to nobody or to several. All it captures is recorded as said by this one, whatever the agent claims. Give each agent its own identity, and make it a [voice](/dna/concepts/asking/#voices) of the instance, or nobody will see what it says. The agent uses your own store. For another one, such as the store of the tutorial, add `"--store", "/tmp/practice.dna"` to `args`.
+`--by` is who the agent is: the name of a viewpoint of the view, a [handle](/dna/concepts/identity/), or an identity. `dna mcp` reads it once, when it starts, and does not start when it leads to nobody or to several. All it captures is recorded as said by this one, whatever the agent claims. Give each agent its own identity, and make it a [viewpoint](/dna/concepts/asking/#viewpoints) of the view, or nobody will see what it says. The agent uses your own store. For another one, such as the store of the tutorial, add `"--store", "/tmp/practice.dna"` to `args`.
 
-In a new store, set up an instance for you and one agent:
+In a new store, set up a view for you and one agent:
 
 ```sh
-dna instance set-up notebook --by Ada --voice Ada --voice helper
-dna instance list
+dna view new notebook --by Ada --viewpoint Ada --viewpoint helper
+dna view list
 ```
 
-The second command lists the voices, in that order.
+The second command lists the viewpoints, in that order.
 
-When you have an instance already, as after [the tutorial](/dna/start/), add the agent to it:
+When you have a view already, as after [the tutorial](/dna/start/), add the agent to it:
 
 ```sh
-dna instance add-voice helper --by Ada --instance notebook
+dna view add-viewpoint helper --by Ada --view notebook
 ```
 
 Its name, `helper`, goes after `--by` in the configuration.
@@ -48,7 +48,7 @@ On connecting, the agent is told how to capture, ask and edit. It has a tool for
 `dna_handle` finds a datum by its handle. `dna_words` finds datums by the words they say, such as a name, a note or a message:
 
 ```json
-{ "words": "sourdough starter", "asked": { "instance": "notebook" } }
+{ "words": "sourdough starter", "asked": { "view": "notebook" } }
 ```
 
 Each match is the datum whose own text holds every word, the one recorded last first. A fact connects the thing it is about as `subject`. A word also finds longer words that begin with it. The answer gives at most 100 matches for each scope. While it has a `next`, ask again with `part: { "from": next }`. The [command line page](/dna/using/command-line/#search-by-words) says how words match.

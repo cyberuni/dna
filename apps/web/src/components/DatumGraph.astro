@@ -5,7 +5,7 @@
  *
  * The visual language, used by every figure on the site:
  * - a box is a datum, with its type in small text above its name
- * - a pill is a relation that is itself a datum, a group, or a view
+ * - a pill is a relation that is itself a datum, a group, or a reading
  * - a line is a relation, named once near each end, as each end records it
  * - a line with an arrowhead is a flow of data, not a relation
  * - a tinted outline is a store or a context, and its colour marks the store
@@ -223,7 +223,7 @@ const regions = (graph.regions ?? []).map((region) => ({ region, label: regionLa
 		stroke: color-mix(in srgb, var(--c) 55%, transparent);
 		stroke-width: 1;
 	}
-	.region.kind-view rect {
+	.region.kind-lane rect {
 		fill: none;
 		stroke-dasharray: 5 4;
 	}

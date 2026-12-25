@@ -6,6 +6,8 @@ import { readingOrder } from './src/lib/reading-order.ts'
 export default defineConfig({
 	site: 'https://cyberuni.github.io',
 	base: '/dna',
+	// A page that was renamed keeps its old address (D144).
+	redirects: { '/concepts/instances': '/dna/concepts/views/' },
 	integrations: [
 		starlight({
 			title: 'DNA',

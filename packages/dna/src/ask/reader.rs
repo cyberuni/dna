@@ -1,6 +1,6 @@
 //! Which datums count, which are corrected, and which hold. Everything else asked is built on these.
 
-use super::{moment, Network, Only, RecordedBy, Refusal, Schema, Settings, Voices, WorldTime};
+use super::{moment, Network, Only, RecordedBy, Refusal, Schema, Settings, Viewpoints, WorldTime};
 use crate::datum::{vocabulary as v, Content, Datum, Id, Recording};
 use std::{
     cell::RefCell,
@@ -10,7 +10,7 @@ use std::{
 
 type Seen<K, V> = RefCell<HashMap<K, V>>;
 
-/// One question's view of the network. It remembers what it worked out, and is thrown away with the question.
+/// What one question sees of the network. It remembers what it worked out, and is thrown away with the question.
 pub struct Reader<'n, N: Network + ?Sized> {
     pub(super) network: &'n N,
     pub(super) cut: Id,
@@ -75,7 +75,7 @@ impl Span {
 
 impl<'n, N: Network + ?Sized> Reader<'n, N> {
     pub fn new(network: &'n N, settings: &Settings) -> Result<Self, Refusal> {
-        let instance = settings.instance.ok_or(Refusal::NoInstance)?;
+        let view = settings.view.ok_or(Refusal::NoView)?;
         let last = network.last()?;
         let present = last.as_ref().map_or(settings.now, |last| last.at.max(settings.now));
         let newest = last.map_or(Id::BEFORE_MINTED, |last| last.id);
@@ -85,11 +85,11 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             Some(RecordedBy::Time(at)) => network.last_until(at)?.map_or(Id::BEFORE_MINTED, |last| last.id),
             Some(RecordedBy::Datum(id)) => network.recording(id)?.ok_or(Refusal::NotHeld(id))?.id,
         };
-        let schema = Schema::read(network, instance, cut)?;
-        let counts = match &settings.voices {
-            Voices::Every => None,
-            Voices::Only(voices) => Some(voices.iter().copied().collect()),
-            Voices::Schema => Some(schema.voices.clone()),
+        let schema = Schema::read(network, view, cut)?;
+        let counts = match &settings.viewpoints {
+            Viewpoints::Every => None,
+            Viewpoints::Only(viewpoints) => Some(viewpoints.iter().copied().collect()),
+            Viewpoints::Schema => Some(schema.viewpoints.clone()),
         };
         let reader = Reader {
             network,
@@ -112,8 +112,8 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             lines: Seen::default(),
             current: Seen::default(),
         };
-        let voices = match &settings.voices {
-            Voices::Only(voices) => voices.as_slice(),
+        let viewpoints = match &settings.viewpoints {
+            Viewpoints::Only(viewpoints) => viewpoints.as_slice(),
             _ => &[],
         };
         // Here too, because a question can be about no scope at all.
@@ -121,7 +121,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             Some(WorldTime::Point(point)) => Some(point),
             _ => None,
         };
-        for named in settings.scopes.iter().flatten().chain(voices).chain(point) {
+        for named in settings.scopes.iter().flatten().chain(viewpoints).chain(point) {
             reader.named(*named)?;
         }
         for scope in &settings.scopes {
@@ -131,15 +131,15 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     }
 
     /// The same question, with the network as it was at another moment. `also` names later captures that count as well.
-    /// The schema is that of the moment, or this one when the instance was set up later.
+    /// The schema is that of the moment, or this one when the view was set up later.
     pub fn at_moment(&self, moment: Moment, also: &[Id], world_time: Option<Id>) -> Result<Self, Refusal> {
-        let instance = self.settings.instance.ok_or(Refusal::NoInstance)?;
-        let schema = match Schema::read(self.network, instance, moment.cut) {
-            Err(Refusal::NotYetAnInstance(_)) => self.schema.clone(),
+        let view = self.settings.view.ok_or(Refusal::NoView)?;
+        let schema = match Schema::read(self.network, view, moment.cut) {
+            Err(Refusal::NotYetAView(_)) => self.schema.clone(),
             schema => schema?,
         };
-        let counts = match &self.settings.voices {
-            Voices::Schema => Some(schema.voices.clone()),
+        let counts = match &self.settings.viewpoints {
+            Viewpoints::Schema => Some(schema.viewpoints.clone()),
             _ => self.counts.clone(),
         };
         Ok(Reader {
@@ -193,7 +193,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
                     .is_some_and(|recording| self.also.contains(&recording.id))))
     }
 
-    /// Whether its author is among the voices, whenever it was recorded.
+    /// Whether its author is among the viewpoints, whenever it was recorded.
     pub fn heeds(&self, id: Id) -> Result<bool, Refusal> {
         let Some(counts) = self.counts.as_ref().filter(|_| !id.is_vocabulary()) else {
             return Ok(true);
@@ -240,7 +240,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(recording)
     }
 
-    /// Recorded by the chosen point, by an author among the chosen voices. The starting vocabulary always counts.
+    /// Recorded by the chosen point, by an author among the chosen viewpoints. The starting vocabulary always counts.
     pub(crate) fn counted(&self, id: Id) -> Result<bool, Refusal> {
         if id.is_vocabulary() {
             return Ok(true);

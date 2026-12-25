@@ -1,15 +1,15 @@
 ---
 /**
  * Shows a graph as the tree a reader gets by starting from one datum. The tree is derived
- * by `src/lib/view-tree.ts`, so the same graph gives a different tree from each root.
+ * by `src/lib/rooted-tree.ts`, so the same graph gives a different tree from each root.
  */
 import type { Graph } from '../lib/graph'
-import { treeFrom } from '../lib/view-tree'
-import ViewTreeNode from './ViewTreeNode.astro'
+import { treeFrom } from '../lib/rooted-tree'
+import RootedTreeNode from './RootedTreeNode.astro'
 
 interface Props {
 	graph: Graph
-	/** Id of the datum the view starts from. */
+	/** Id of the datum the tree starts from. */
 	root: string
 	/** How many relations to follow outward. */
 	depth?: number
@@ -21,14 +21,14 @@ const { graph, root, depth, compact = false } = Astro.props
 const tree = treeFrom(graph, root, depth)
 ---
 
-<div class="view-tree not-content">
-	<ul aria-label={`Tree view starting from ${tree.label}`}>
-		<ViewTreeNode node={tree} showType={!compact} />
+<div class="rooted-tree not-content">
+	<ul aria-label={`Tree starting from ${tree.label}`}>
+		<RootedTreeNode node={tree} showType={!compact} />
 	</ul>
 </div>
 
 <style>
-	.view-tree {
+	.rooted-tree {
 		margin: 1rem 0;
 		padding: 0.75rem 1rem;
 		border: 1px solid var(--sl-color-hairline-light);
@@ -37,7 +37,7 @@ const tree = treeFrom(graph, root, depth)
 		overflow-x: auto;
 	}
 
-	.view-tree > ul {
+	.rooted-tree > ul {
 		margin: 0;
 		padding: 0;
 	}

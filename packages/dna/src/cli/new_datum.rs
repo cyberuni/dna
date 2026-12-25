@@ -93,9 +93,9 @@ pub struct Add {
     /// Who says it
     #[arg(long, env = "DNA_BY")]
     by: String,
-    /// The instance in use, by name or identity
-    #[arg(long, short, env = "DNA_INSTANCE")]
-    pub instance: Option<String>,
+    /// The view in use, by name or identity
+    #[arg(long, env = "DNA_VIEW")]
+    pub view: Option<String>,
 }
 
 fn pair(text: &str) -> Result<(String, String), String> {
@@ -113,9 +113,9 @@ impl Add {
     }
 
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let names = cli.names(self.instance.as_deref());
+        let names = cli.names(self.view.as_deref());
         if !self.handles.is_empty() {
-            names.instance()?;
+            names.view()?;
         }
         let by = names.person(&self.by)?;
         let mut connects = Map::new();
@@ -137,9 +137,9 @@ impl Add {
             .map_err(|stop| stop.map_refused(|refused| new.taken(refused)))?;
         let id = answer["keys"]["it"].as_str().unwrap_or_default().to_owned();
         let mut steps = cli.out.steps();
-        match (self.handles.first(), names.instance_if_any()) {
-            (Some(handle), Some(instance)) if !is_identity(handle) => {
-                steps.offer(&["datum", "find", handle], Some(instance));
+        match (self.handles.first(), names.view_if_any()) {
+            (Some(handle), Some(view)) if !is_identity(handle) => {
+                steps.offer(&["datum", "find", handle], Some(view));
             }
             _ => steps.offer(&["datum", "get", &id], None),
         }

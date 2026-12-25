@@ -38,7 +38,7 @@ fn search_shows_the_datum_that_says_the_words_and_the_thing() {
         );
         assert_eq!(
             bare(&offered(&out)[0]),
-            format!("dna datum show {note} --instance chat"),
+            format!("dna datum show {note} --view chat"),
             "R943"
         );
     }
@@ -66,11 +66,11 @@ fn search_shows_the_datum_that_says_the_words_and_the_thing() {
     ada.not_understood(&["datum", "search"]);
     assert_eq!(ada.last(), last, "R943: nothing is recorded");
 
-    // Without an instance, there is nobody's voice to count.
+    // Without a view, there is nobody's viewpoint to count.
     let mut command = ada.command(&["datum", "search", "bread"]);
-    command.env_remove("DNA_INSTANCE");
+    command.env_remove("DNA_VIEW");
     let told = command.output().unwrap();
-    assert!(String::from_utf8_lossy(&told.stdout).contains("no-instance"), "R943");
+    assert!(String::from_utf8_lossy(&told.stdout).contains("no-view"), "R943");
 
     let json = ada.json(&["datum", "search", "bread"]);
     assert_eq!(
@@ -150,7 +150,7 @@ fn a_text_that_names_nothing_offers_a_search_for_it() {
 
     let refused = ada.run(&["datum", "show", "Bread starters"]);
     assert_eq!(refused.status, 1, "R944: the command stays refused");
-    let search = "dna datum search 'Bread starters' --instance chat";
+    let search = "dna datum search 'Bread starters' --view chat";
     let next = offered(&refused.out);
     assert_eq!(bare(&next[0]), search, "R944, E855");
     let found = ada.follow(&next[0]).done();
@@ -194,7 +194,7 @@ fn a_store_from_before_words_were_kept_is_searched_at_once_and_prepared_by_its_s
     std::fs::remove_file(&store).unwrap();
     let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/before-words.dna");
     std::fs::copy(fixture, &store).unwrap();
-    let request = r#"{"do":"words","words":"DNA","asked":{"instance":"nb","voices":"every"}}"#;
+    let request = r#"{"do":"words","words":"DNA","asked":{"view":"nb","viewpoints":"every"}}"#;
     let found = ada.json(&["do", request]);
     assert_eq!(found["answers"][0]["datums"][0]["content"], "東京DNA会議", "R941, E880");
     let left = || {
@@ -241,18 +241,14 @@ fn an_offered_line_takes_no_word_for_a_placeholder_and_stays_one_line() {
     let out = ada.run(&["datum", "show", "<text>"]);
     assert_eq!(
         bare(&offered(&out.out)[0]),
-        "dna datum search '<text>' --instance chat",
+        "dna datum search '<text>' --view chat",
         "R583"
     );
     ada.follow(&offered(&out.out)[0]).done();
 
     let out = ada.run(&["datum", "show", "bread\nstarters"]);
     let next = offered(&out.out);
-    assert_eq!(
-        bare(&next[0]),
-        "dna datum search 'bread starters' --instance chat",
-        "R583"
-    );
+    assert_eq!(bare(&next[0]), "dna datum search 'bread starters' --view chat", "R583");
 
     // A word with a line break that is typed again comes back as it was.
     for at in 0..2 {

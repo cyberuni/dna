@@ -11,16 +11,16 @@ pub enum Request {
     About {},
     /// Whether the store is whole.
     Check {},
-    Instances {},
-    SetUp(SetUp),
+    Views {},
+    NewView(AskedView),
     Capture(NewCapture),
     Post(NewPost),
     Edit(AskedEdit),
     /// Datums as they were captured.
     Get {
         ids: Vec<String>,
-        /// The instance to read names in.
-        instance: Option<String>,
+        /// The view to read names in.
+        view: Option<String>,
     },
     /// What holds for a thing.
     State {
@@ -116,14 +116,14 @@ pub enum Request {
         most: Option<NonZeroUsize>,
         /// At most this many datums of each change. `count` tells how many it has.
         within: Option<usize>,
-        instance: Option<String>,
+        view: Option<String>,
     },
     Changes {
         after: Option<String>,
         most: Option<NonZeroUsize>,
         /// At most this many datums of each change. `count` tells how many it has.
         within: Option<usize>,
-        instance: Option<String>,
+        view: Option<String>,
     },
     Erase(AskedErase),
     Copy(AskedCopy),
@@ -132,10 +132,10 @@ pub enum Request {
 
 impl Request {
     pub fn changes_the_store(&self) -> bool {
-        use Request::{Capture, Copy, Drop, Edit, Erase, Post, SetUp};
+        use Request::{Capture, Copy, Drop, Edit, Erase, NewView, Post};
         matches!(
             self,
-            SetUp(_) | Capture(_) | Post(_) | Edit(_) | Erase(_) | Drop(_) | Copy(_)
+            NewView(_) | Capture(_) | Post(_) | Edit(_) | Erase(_) | Drop(_) | Copy(_)
         )
     }
 }
@@ -180,29 +180,29 @@ pub struct AskedPart {
     pub most: Option<NonZeroUsize>,
 }
 
-/// The instance in use, and the settings of a question. What is left out has its default.
+/// The view in use, and the settings of a question. What is left out has its default.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Asked {
-    /// The name or the identity of an instance.
-    pub instance: Option<String>,
+    /// The name or the identity of a view.
+    pub view: Option<String>,
     /// A time, or the identity of a recording.
     pub recorded_by: Option<String>,
     /// A date, or the identity of a point on a timeline.
     pub at: Option<String>,
     /// `null` in the list stands for the facts that belong to no scope.
     pub scopes: Option<Vec<Option<String>>>,
-    /// `"every"`, or the identities of the voices to count.
-    pub voices: Option<OneOrMany>,
+    /// `"every"`, or the identities of the viewpoints to count.
+    pub viewpoints: Option<OneOrMany>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct SetUp {
+pub struct AskedView {
     pub name: String,
     pub by: Option<String>,
     #[serde(default)]
-    pub voices: Vec<String>,
+    pub viewpoints: Vec<String>,
     /// Field to reading rule.
     #[serde(default)]
     pub reads: BTreeMap<String, String>,
@@ -306,7 +306,7 @@ pub struct AskedEdit {
     pub meaning: Option<String>,
     /// A date, or the identity of a point on a timeline.
     pub starts: Option<String>,
-    pub instance: Option<String>,
+    pub view: Option<String>,
     pub by: Option<String>,
     pub from: Option<String>,
     pub why: Option<String>,
@@ -373,13 +373,13 @@ pub struct AskedErase {
     pub fields: Vec<String>,
     pub by: Option<String>,
     pub why: Option<String>,
-    pub instance: Option<String>,
+    pub view: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AskedDrop {
-    pub instance: Option<String>,
+    pub view: Option<String>,
     pub by: Option<String>,
 }
 

@@ -51,7 +51,7 @@ export const readingOrder: (Entry | Group)[] = [
 			{ label: 'Asking', link: '/concepts/asking/' },
 			{ label: 'Sets and scope', link: '/concepts/sets-and-scope/' },
 			{ label: 'Types', link: '/concepts/types/' },
-			{ label: 'Instances', link: '/concepts/instances/' },
+			{ label: 'Views', link: '/concepts/views/' },
 			{ label: 'Splitting and merging', link: '/concepts/splitting-and-merging/' },
 			{ label: 'Kept answers', link: '/concepts/kept-answers/' },
 			{ label: 'Context', link: '/concepts/context/' },

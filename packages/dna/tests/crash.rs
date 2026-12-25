@@ -84,18 +84,18 @@ fn held(store: &Sqlite, after: Id) -> Vec<(usize, Id)> {
         .collect()
 }
 
-fn set_up(store: &mut Sqlite) -> Id {
+fn new_view(store: &mut Sqlite) -> Id {
     if let Some(me) = runner(store).unwrap() {
         return me;
     }
     let me = Who::Named("me".into());
-    let instance = NewInstance {
+    let view = NewView {
         name: "crash".into(),
         by: Some(me.clone()),
-        voices: vec![me],
+        viewpoints: vec![me],
         ..Default::default()
     };
-    let capture = instance.capture(store).unwrap();
+    let capture = view.capture(store).unwrap();
     store.capture(&capture, NOW).unwrap().recording.by
 }
 
@@ -104,7 +104,7 @@ fn set_up(store: &mut Sqlite) -> Id {
 fn child_that_captures_until_it_is_killed() {
     let Some(place) = env::var_os(PLACE) else { return };
     let mut store = Sqlite::open(Path::new(&place)).unwrap();
-    let me = set_up(&mut store);
+    let me = new_view(&mut store);
     let mut next = held(&store, BEGINNING).len();
     let mut out = std::io::stdout();
     loop {

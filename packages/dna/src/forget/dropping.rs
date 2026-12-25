@@ -1,7 +1,7 @@
 use super::record;
 use crate::{
     ask::{person, Network, Reader, Refusal, Settings},
-    capture::{instances, runner, Written},
+    capture::{runner, views, Written},
     datum::{vocabulary as v, Id, Recording},
 };
 use std::collections::BTreeSet;
@@ -33,11 +33,11 @@ pub fn plan_drop<N: Network + ?Sized>(
     network: &N,
     next: Id,
     now: i64,
-    instance: Option<Id>,
+    view: Option<Id>,
     by: Id,
 ) -> Result<(Dropped, Option<Written>), DropRefusal> {
-    let instance = instance.ok_or(Refusal::NoInstance)?;
-    let reader = Reader::new(network, &Settings::of(instance, now))?;
+    let view = view.ok_or(Refusal::NoView)?;
+    let reader = Reader::new(network, &Settings::of(view, now))?;
     person(by)?;
     if network.find(by)?.is_none() {
         return Err(Refusal::NotHeld(by).into());
@@ -46,12 +46,12 @@ pub fn plan_drop<N: Network + ?Sized>(
         return Err(DropRefusal::NotTheRunner);
     }
     if reader.schema().may_drop.is_empty() {
-        return Err(DropRefusal::NotAllowed(instance));
+        return Err(DropRefusal::NotAllowed(view));
     }
-    // One instance must not drop what still holds for another (R418).
-    let every: Vec<Reader<'_, N>> = instances(network)?
+    // One view must not drop what still holds for another (R418).
+    let every: Vec<Reader<'_, N>> = views(network)?
         .into_iter()
-        .map(|instance| Reader::new(network, &Settings::of(instance, now)))
+        .map(|view| Reader::new(network, &Settings::of(view, now)))
         .collect::<Result<_, _>>()?;
     let mut dropped = BTreeSet::new();
     for field in &reader.schema().may_drop {

@@ -305,7 +305,7 @@ export const useCases: UseCase[] = [
 		},
 		mark: 'awkward',
 		finding:
-			'DNA alone decides when something was recorded, so nobody can date an entry back. An old message therefore needs a second time attached, and each view has to know to show that one.',
+			'DNA alone decides when something was recorded, so nobody can date an entry back. An old message therefore needs a second time attached, and each reading has to know to show that one.',
 		gaps: [],
 	},
 	{
@@ -502,7 +502,7 @@ export const useCases: UseCase[] = [
 		extensions: [
 			'A message is only in the wrong thread: it is taken out, and nothing is erased.',
 			'A copy of the store still holds the words: the copy is named.',
-			'Someone else wrote it, and the instance does not let this person erase: refused.',
+			'Someone else wrote it, and the view does not let this person erase: refused.',
 		],
 		criteria: [
 			['R19', 'When a message is said to be erased, its words are gone.'],

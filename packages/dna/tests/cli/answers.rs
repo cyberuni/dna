@@ -74,7 +74,7 @@ fn an_answer_takes_the_place_of_an_older_one() {
         &ada.me,
     ]);
     assert!(
-        told.status == 1 && told.out.contains("cause: no-instance"),
+        told.status == 1 && told.out.contains("cause: no-view"),
         "R908: {}",
         told.out
     );

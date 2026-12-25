@@ -4,15 +4,15 @@ import { write } from './address.js'
 import { ask } from './ask.js'
 import { connects, content, el, fill, know, link, recording, say, tag } from './show.js'
 
-export const settings = 'instance'
+export const settings = 'view'
 
 const MOST = 50
 const WITHIN = 20
 
-export async function open(view) {
-	const { instance } = view.settings
-	const first = await ask({ do: 'recent', most: MOST, within: WITHIN, instance })
-	if (!view.isCurrent()) return
+export async function open(screen) {
+	const { view } = screen.settings
+	const first = await ask({ do: 'recent', most: MOST, within: WITHIN, view })
+	if (!screen.isCurrent()) return
 	know(first)
 	let { changes, more } = first
 	/** Those that came while the person was reading farther down. */
@@ -37,8 +37,8 @@ export async function open(view) {
 			onclick: async () => {
 				earlier.disabled = true
 				try {
-					const next = await ask({ do: 'recent', most: MOST, within: WITHIN, instance, before: changes.at(-1).point })
-					if (!view.isCurrent()) return
+					const next = await ask({ do: 'recent', most: MOST, within: WITHIN, view, before: changes.at(-1).point })
+					if (!screen.isCurrent()) return
 					know(next)
 					changes.push(...next.changes)
 					more = next.more
@@ -51,12 +51,12 @@ export async function open(view) {
 		'Show earlier changes',
 	)
 	const start = el('p', { class: 'quiet' }, 'This is the first change of the store.')
-	view.main.replaceChildren(el('h1', {}, 'Changes'), fresh, none, items, earlier, start)
+	screen.main.replaceChildren(el('h1', {}, 'Changes'), fresh, none, items, earlier, start)
 
 	function draw() {
 		fill(
 			items,
-			changes.map((change) => [change.point, change, () => item(view, change)]),
+			changes.map((change) => [change.point, change, () => item(screen, change)]),
 		)
 		none.hidden = changes.length > 0
 		earlier.hidden = !more
@@ -75,8 +75,8 @@ export async function open(view) {
 			if (!news) return
 			// Read on from the newest one known here, however many there are, so there is no gap.
 			for (;;) {
-				const told = await ask({ do: 'changes', after: newest, most: 100, within: WITHIN, instance })
-				if (!view.isCurrent()) return
+				const told = await ask({ do: 'changes', after: newest, most: 100, within: WITHIN, view })
+				if (!screen.isCurrent()) return
 				if (!told.changes.length) break
 				know(told)
 				newest = told.point
@@ -102,10 +102,10 @@ function lose(changes, { kind, gone }) {
 
 const KIND = { captured: ['capture', ''], erased: ['erasure', 'bad'], dropped: ['drop', 'bad'] }
 
-function item(view, change) {
+function item(screen, change) {
 	const [kind, look] = KIND[change.kind]
 	const { count = change.datums.length } = change
-	const all = write({ page: 'datum', id: change.recording.id, settings: view.given })
+	const all = write({ page: 'datum', id: change.recording.id, settings: screen.given })
 	return el(
 		'li',
 		{ class: 'card' },

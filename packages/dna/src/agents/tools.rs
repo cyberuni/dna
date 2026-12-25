@@ -1,5 +1,6 @@
 //! The tools an agent sees. Each one is a request of the same name.
 
+use crate::service::renamed;
 use serde_json::{json, Value};
 
 pub enum Place {
@@ -17,8 +18,8 @@ pub fn action(tool: &str) -> Option<&'static str> {
 
 const ACTIONS: &[&str] = &[
     "about",
-    "instances",
-    "set-up",
+    "views",
+    "new-view",
     "capture",
     "post",
     "threads",
@@ -39,10 +40,10 @@ const ACTIONS: &[&str] = &[
 ];
 
 pub fn has_author(action: &str) -> bool {
-    matches!(action, "capture" | "post" | "edit" | "erase" | "set-up" | "drop")
+    matches!(action, "capture" | "post" | "edit" | "erase" | "new-view" | "drop")
 }
 
-pub fn place_of_instance(action: &str) -> Place {
+pub fn place_of_view(action: &str) -> Place {
     match action {
         "state" | "members" | "threads" | "handle" | "words" | "connecting" | "steps" | "fresh" | "derived" => {
             Place::Settings
@@ -66,7 +67,7 @@ fn asked() -> Value {
         "description": "How to read. Leave out what you do not need.",
         "additionalProperties": false,
         "properties": {
-            "instance": text("The name or identity of the instance in use"),
+            "view": text("The name or identity of the view in use"),
             "recorded_by": text("Answer from what was recorded by then: a time such as 2026-03-01, or a point from an earlier answer"),
             "at": text("What held in the world then: a date, or a point on a timeline, such as a chapter"),
             "scopes": {
@@ -74,8 +75,8 @@ fn asked() -> Value {
                 "items": { "type": ["string", "null"] },
                 "description": "Scopes to read, such as a story. null stands for facts in no scope, which is the default"
             },
-            "voices": {
-                "description": "Whose datums count: \"every\", or a list of identities. The instance decides by default",
+            "viewpoints": {
+                "description": "Whose datums count: \"every\", or a list of identities. The view decides by default",
                 "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }]
             }
         }
@@ -154,7 +155,7 @@ fn tool(name: &str, title: &str, about: &str, required: &[&str], properties: Val
 fn unless() -> Value {
     json!({
         "type": "array",
-        "description": "Questions that must find nothing. When one finds something, nothing is captured, and you are told what was found. Use it to claim, register or answer something only when nobody has yet. Each is written as one of: {\"do\":\"handle\",\"handle\":\"acme/shop#12\"}, {\"do\":\"connecting\",\"connects\":[{\"role\":\"answers\",\"to\":\"<message>\"}]}, {\"do\":\"state\",\"thing\":\"<identity>\",\"field\":\"<field>\"}. Each may have `asked`. Only voices that count are seen: with \"asked\":{\"voices\":\"every\"} everyone is",
+        "description": "Questions that must find nothing. When one finds something, nothing is captured, and you are told what was found. Use it to claim, register or answer something only when nobody has yet. Each is written as one of: {\"do\":\"handle\",\"handle\":\"acme/shop#12\"}, {\"do\":\"connecting\",\"connects\":[{\"role\":\"answers\",\"to\":\"<message>\"}]}, {\"do\":\"state\",\"thing\":\"<identity>\",\"field\":\"<field>\"}. Each may have `asked`. Only viewpoints that count are seen: with \"asked\":{\"viewpoints\":\"every\"} everyone is",
         "items": { "type": "object" }
     })
 }
@@ -168,16 +169,16 @@ pub fn all() -> Vec<Value> {
     let by = || text("Who says it: an identity. Not needed when this connection already knows who you are");
     vec![
         tool("dna_about", "About this store", "Show the store and the last thing recorded.", &[], json!({}), reads()),
-        tool("dna_instances", "List instances", "List the instances, which are ways of using this store.", &[], json!({}), reads()),
+        tool("dna_views", "List views", "List the views: the viewpoints that each chooses.", &[], json!({}), reads()),
         tool(
-            "dna_set_up",
-            "Set up an instance",
-            "Set up a new instance. Needed once for each use of DNA, before asking anything.",
+            "dna_new_view",
+            "Set up a view",
+            "Set up a new view. Needed once for each use of DNA, before asking anything.",
             &["name"],
             json!({
                 "name": text("What to call it"),
                 "by": text("Who sets it up: an identity, or a name for a new person"),
-                "voices": texts("Whose datums count: identities, or names for new people"),
+                "viewpoints": texts("Whose datums count: identities, or names for new people"),
                 "may_erase": texts("Who else may erase"),
                 "reads": { "type": "object", "description": "Field to reading rule: current, every, or sum" },
                 "edits": { "type": "object", "description": "Field to what an ordinary edit means: happened or recorded wrongly" },
@@ -260,14 +261,14 @@ pub fn all() -> Vec<Value> {
                 "value": text("The new value when it is a datum: its identity"),
                 "meaning": { "type": "string", "enum": ["happened", "recorded wrongly"], "description": "Did the world change, or was it a mistake" },
                 "starts": text("When it happened: a date, or a point on a timeline"),
-                "instance": text("The instance in use"),
+                "view": text("The view in use"),
                 "by": by(),
                 "from": text("Where it comes from: an identity"),
                 "why": text("Why: the identity of what led to it")
             }),
             adds(),
         ),
-        tool("dna_get", "Show datums", "Show datums as they were captured.", &["ids"], json!({ "ids": texts("Identities"), "instance": text("The instance to read names in") }), reads()),
+        tool("dna_get", "Show datums", "Show datums as they were captured.", &["ids"], json!({ "ids": texts("Identities"), "view": text("The view to read names in") }), reads()),
         tool(
             "dna_state",
             "What holds for a thing",
@@ -390,7 +391,7 @@ pub fn all() -> Vec<Value> {
                 "after": text("A point from an earlier answer, \"now\", or \"beginning\", which is the default"),
                 "most": { "type": "integer", "minimum": 1 },
                 "wait_seconds": { "type": "integer", "minimum": 0, "description": "Wait this long for a change when there is none, 60 at most" },
-                "instance": text("The instance to read names in")
+                "view": text("The view to read names in")
             }),
             reads(),
         ),
@@ -402,7 +403,7 @@ pub fn all() -> Vec<Value> {
             json!({
                 "before": text("Only what was recorded before this point"),
                 "most": { "type": "integer", "minimum": 1, "description": "At most this many. 100 by default" },
-                "instance": text("The instance to read names in")
+                "view": text("The view to read names in")
             }),
             reads(),
         ),
@@ -416,7 +417,7 @@ pub fn all() -> Vec<Value> {
                 "fields": texts("Erase the facts about the datums in these fields too, in every version, such as `text`"),
                 "by": by(),
                 "why": text("Why: an identity"),
-                "instance": text("The instance that allows you to erase what others captured")
+                "view": text("The view that allows you to erase what others captured")
             }),
             destroys(),
         ),
@@ -426,7 +427,7 @@ pub fn all() -> Vec<Value> {
             "Drop the content of replaced facts that nothing depends on, for good. Only the person who runs the store may, \
              and only for fields whose schema allows it. Use it only when a person asks for it.",
             &[],
-            json!({ "by": by(), "instance": text("The instance in use") }),
+            json!({ "by": by(), "view": text("The view in use") }),
             destroys(),
         ),
     ]
@@ -484,7 +485,13 @@ fn fits(schema: &Value, value: &Value, at: &str) -> Result<(), String> {
             for (name, one) in all {
                 match (schema["properties"].get(name), &schema["additionalProperties"]) {
                     (Some(known), _) => fits(known, one, &path(name))?,
-                    (None, Value::Bool(false)) => return Err(format!("{} is not known here", path(name))),
+                    (None, Value::Bool(false)) => {
+                        let now = renamed::told(format!("unknown field `{name}`"));
+                        return Err(match now.starts_with('`') {
+                            true => format!("{} is not known here: {now}", path(name)),
+                            false => format!("{} is not known here", path(name)),
+                        });
+                    }
                     (None, any @ Value::Object(_)) => fits(any, one, &path(name))?,
                     _ => {}
                 }

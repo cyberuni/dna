@@ -110,7 +110,7 @@ export const relationDatum: Graph = {
 	],
 }
 
-/** A small network with no stores, used to derive tree views from different roots. */
+/** A small network with no stores, used to derive trees from different roots. */
 export const library: Graph = {
 	title: 'Two libraries, two books and one author',
 	width: 760,
@@ -202,9 +202,9 @@ export const rolesPerRelation: Graph = {
 	],
 }
 
-/** Each datum lives in a context. A view can show datums from several. */
+/** Each datum lives in a context. A board can show datums from several. */
 export const contexts: Graph = {
-	title: 'Three contexts, and one view that shows a datum from each',
+	title: 'Three contexts, and one board that shows a datum from each',
 	width: 720,
 	height: 290,
 	regions: [
@@ -216,7 +216,7 @@ export const contexts: Graph = {
 		{ id: 'alias', type: 'gh.issue', label: 'Fix alias lookup', store: 'github', x: 124, y: 86 },
 		{ id: 'channel', type: 'gh.issue', label: 'Channel by datum', store: 'github', x: 360, y: 86 },
 		{ id: 'plan', type: 'asana.task', label: 'Plan Q1 release', store: 'asana', x: 596, y: 86 },
-		{ id: 'board', type: 'view', label: 'Release board', shape: 'pill', x: 360, y: 246, w: 160 },
+		{ id: 'board', type: 'board', label: 'Release board', shape: 'pill', x: 360, y: 246, w: 160 },
 	],
 	edges: [
 		{ from: 'board', to: 'alias', fromLabel: 'shows', labelAt: [0.3, 0.3], dashed: true },
@@ -347,8 +347,8 @@ export const twoClocks: Graph = {
 	width: 760,
 	height: 340,
 	regions: [
-		{ label: 'World time: what happened', kind: 'view', x: 14, y: 14, w: 732, h: 140 },
-		{ label: 'Author time: what was written', kind: 'view', x: 14, y: 176, w: 732, h: 150 },
+		{ label: 'World time: what happened', kind: 'lane', x: 14, y: 14, w: 732, h: 140 },
+		{ label: 'Author time: what was written', kind: 'lane', x: 14, y: 176, w: 732, h: 150 },
 	],
 	nodes: [
 		{ id: 'born', type: 'event', label: 'Mara is born', shape: 'pill', x: 100, y: 95, w: 150 },

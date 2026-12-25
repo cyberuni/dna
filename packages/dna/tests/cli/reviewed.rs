@@ -15,19 +15,19 @@ fn members(ada: &Ada, set: &str) -> Vec<String> {
 }
 
 #[test]
-fn a_voice_with_no_name_fact_is_known_by_its_content() {
+fn a_viewpoint_with_no_name_fact_is_known_by_its_content() {
     let ada = Ada::new();
-    // Set up as `do` sends it, which records no name, and as a set-up that was stopped half way leaves it.
-    let request = json!({ "do": "set-up", "name": "home", "by": "Cy", "voices": ["Cy"] });
+    // Set up as `do` sends it, which records no name, and as a new view that was stopped half way leaves it.
+    let request = json!({ "do": "new-view", "name": "home", "by": "Cy", "viewpoints": ["Cy"] });
     ada.done(&["do", &request.to_string()]);
-    let thing = ada.add(&["x", "--by", "Cy", "-i", "home"]);
+    let thing = ada.add(&["x", "--by", "Cy", "--view", "home"]);
     assert!(!thing.is_empty(), "R882");
     ada.refused(
-        &["instance", "add-voice", "Cy", "--by", "Cy", "-i", "home"],
+        &["view", "add-viewpoint", "Cy", "--by", "Cy", "--view", "home"],
         "already-there",
     );
 
-    // A voice that has a name is known by that alone.
+    // A viewpoint that has a name is known by that alone.
     let dee = capture(
         &ada,
         json!([
@@ -38,9 +38,9 @@ fn a_voice_with_no_name_fact_is_known_by_its_content() {
         .as_str()
         .unwrap()
         .to_owned();
-    ada.done(&["instance", "add-voice", &dee]);
+    ada.done(&["view", "add-viewpoint", &dee]);
     ada.done(&["datum", "add", "y", "--by", "Dee"]);
-    ada.refused(&["datum", "add", "y", "--by", "old"], "no-such-voice");
+    ada.refused(&["datum", "add", "y", "--by", "old"], "no-such-viewpoint");
     // Once its name is withdrawn, no fact holds, and the content counts again.
     let shown = ada.json(&["datum", "show", &dee, "--field", "name"]);
     let fact = shown["state"][0]["facts"][0]["id"].as_str().unwrap().to_owned();

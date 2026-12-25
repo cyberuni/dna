@@ -7,9 +7,9 @@ import { moments } from './moments.js'
 import { el, fill, know, link, nameOf, quiet, tag, time } from './show.js'
 
 export const settings = 'all'
-export const needsInstance = true
+export const needsView = true
 
-export async function open(view) {
+export async function open(screen) {
 	let most = 50
 	/** The name of each thread when it was first shown here, to tell what another setting changes (R627). */
 	const names = {}
@@ -28,27 +28,27 @@ export async function open(view) {
 	)
 
 	async function refresh() {
-		const answer = await ask({ do: 'threads', most, asked: asked(view.settings) })
-		if (!view.isCurrent()) return
+		const answer = await ask({ do: 'threads', most, asked: asked(screen.settings) })
+		if (!screen.isCurrent()) return
 		know(answer)
 		for (const { threads } of answer.answers) for (const { id } of threads) names[id] ??= nameOf(id)
-		const isRenamed = (id) => view.before?.[id] !== undefined && view.before[id] !== names[id]
+		const isRenamed = (id) => screen.before?.[id] !== undefined && screen.before[id] !== names[id]
 		more.hidden = !answer.answers.some((one) => one.more)
 		fill(
 			parts,
 			answer.answers.map((one) => [
 				one.scope ?? 'none',
 				one,
-				() => scope(view, one, answer.answers.length > 1, isRenamed),
+				() => scope(screen, one, answer.answers.length > 1, isRenamed),
 			]),
 		)
-		if (!parts.isConnected) view.main.replaceChildren(el('h1', {}, 'Threads'), parts, more)
+		if (!parts.isConnected) screen.main.replaceChildren(el('h1', {}, 'Threads'), parts, more)
 	}
 	await refresh()
-	return { refresh, state: () => names, followsTime: !view.settings.at }
+	return { refresh, state: () => names, followsTime: !screen.settings.at }
 }
 
-function scope(view, { scope, threads }, isNamed, isRenamed) {
+function scope(screen, { scope, threads }, isNamed, isRenamed) {
 	const item = (one) =>
 		el(
 			'li',
@@ -63,8 +63,8 @@ function scope(view, { scope, threads }, isNamed, isRenamed) {
 							page: 'thread',
 							id: one.id,
 							settings: {
-								...view.given,
-								scopes: scopesOf(view.given).length > 1 ? (scope ?? undefined) : view.given.scopes,
+								...screen.given,
+								scopes: scopesOf(screen.given).length > 1 ? (scope ?? undefined) : screen.given.scopes,
 							},
 						}),
 						dir: 'auto',
@@ -73,7 +73,7 @@ function scope(view, { scope, threads }, isNamed, isRenamed) {
 				),
 				isRenamed(one.id) && tag(CHANGED, 'warn'),
 				quiet('newest message ', time(one.recording.at), ' by ', link(one.recording.by)),
-				moments(view, one.recording),
+				moments(screen, one.recording),
 			),
 		)
 	return el(

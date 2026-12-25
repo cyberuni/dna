@@ -13,7 +13,7 @@ struct Told {
 fn run_with(home: &Path, env: &[(&str, &str)], typed: &[&str]) -> Told {
     let mut command = Command::new(DNA);
     command.env("HOME", home);
-    for name in ["XDG_DATA_HOME", "DNA_STORE", "DNA_INSTANCE", "DNA_BY"] {
+    for name in ["XDG_DATA_HOME", "DNA_STORE", "DNA_VIEW", "DNA_BY"] {
         command.env_remove(name);
     }
     command.envs(env.iter().copied()).args(typed);
@@ -218,9 +218,9 @@ fn skill_prints_the_instructions() {
     for told in [
         "Before you say that you do not know",
         "is a datum already. Never add it again",
-        "name a voice by its name or identity",
+        "name a viewpoint by its name or identity",
         "dna datum search",
-        "dna instance set-up",
+        "dna view new",
         "DNA_BY",
         "dna datum find",
         "dna thread list",
@@ -268,11 +268,7 @@ fn what_the_commands_for_learning_answer_does_not_depend_on_a_store() {
         let plain = done(typed);
         let named = run_with(
             home.path(),
-            &[
-                ("DNA_INSTANCE", "gone"),
-                ("DNA_BY", "nobody"),
-                ("DNA_STORE", broken_path),
-            ],
+            &[("DNA_VIEW", "gone"), ("DNA_BY", "nobody"), ("DNA_STORE", broken_path)],
             typed,
         );
         assert_eq!((named.status, &named.out), (0, &plain), "R922: {typed:?}");

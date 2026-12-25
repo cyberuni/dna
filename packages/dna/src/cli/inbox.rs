@@ -2,8 +2,8 @@
 
 use super::{
     run::{Cli, Stop, SHOWN},
+    shown::{self, Shown},
     steps::TEXT,
-    view::{self, View},
 };
 use clap::Args;
 use serde_json::{json, Map, Value};
@@ -14,21 +14,21 @@ pub struct Inbox {
     /// Whose inbox
     #[arg(long, env = "DNA_BY")]
     by: String,
-    /// The instance in use, by name or identity
-    #[arg(long, short, env = "DNA_INSTANCE")]
-    pub instance: Option<String>,
+    /// The view in use, by name or identity
+    #[arg(long, env = "DNA_VIEW")]
+    pub view: Option<String>,
 }
 
 impl Inbox {
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let names = cli.names(self.instance.as_deref());
-        let instance = names.instance()?.to_owned();
+        let names = cli.names(self.view.as_deref());
+        let view = names.view()?.to_owned();
         let person = names.person(&self.by)?;
-        let mut voices = names.voices()?;
-        if !voices.contains(&person) {
-            voices.push(person.clone());
+        let mut viewpoints = names.viewpoints()?;
+        if !viewpoints.contains(&person) {
+            viewpoints.push(person.clone());
         }
-        let asked = json!({ "instance": instance, "voices": voices });
+        let asked = json!({ "view": view, "viewpoints": viewpoints });
         // A wait ends when the one who is waited for answers, or it is dealt with. An answer by anyone else leaves it.
         let waits = names.ask(&json!({
             "do": "connecting",
@@ -55,7 +55,7 @@ impl Inbox {
         // Whether a set is a thread is looked at once, however many messages of it wait.
         let mut is_thread = HashMap::new();
         for message in &messages[..shown] {
-            let got = names.ask(&json!({ "do": "get", "ids": [message], "instance": instance }))?;
+            let got = names.ask(&json!({ "do": "get", "ids": [message], "view": view }))?;
             let datum = &got["datums"][0];
             let state = names.ask(&json!({ "do": "state", "thing": message, "field": "text", "asked": asked }))?;
             let facts = state["state"][0]["facts"].as_array().cloned().unwrap_or_default();
@@ -68,11 +68,11 @@ impl Inbox {
                 true => datum["content"].clone(),
                 false => texts.join(" / ").into(),
             };
-            let mut marks = view::marks(datum);
+            let mut marks = shown::marks(datum);
             if state["state"][0]["disagree"] == true {
                 marks.push("disagree".into());
             }
-            marks.extend(facts.iter().flat_map(view::marks));
+            marks.extend(facts.iter().flat_map(shown::marks));
             marks.sort();
             marks.dedup();
             rows.push(json!({
@@ -102,8 +102,8 @@ impl Inbox {
                     all.collect::<Vec<_>>()
                 };
                 item.insert("threads".into(), joined("threads").join(" ").into());
-                item.insert("by".into(), view::who(&people, &row["by"]));
-                item.insert("text".into(), view::cut(row["text"].clone()));
+                item.insert("by".into(), shown::who(&people, &row["by"]));
+                item.insert("text".into(), shown::cut(row["text"].clone()));
                 item.insert("marks".into(), joined("marks").join("; ").into());
                 item
             })
@@ -111,30 +111,30 @@ impl Inbox {
         let name = people["names"][&person]
             .as_str()
             .map_or_else(|| self.by.clone(), Into::into);
-        let mut view = View::new(cli.out.steps());
-        view.list(
+        let mut listing = Shown::new(cli.out.steps());
+        listing.list(
             "messages",
-            view::filled(items, &["marks"]),
+            shown::filled(items, &["marks"]),
             &format!("0 messages wait for {name}"),
         );
         if messages.len() > shown {
-            view.put("more", true);
-            view.steps.again_full();
+            listing.put("more", true);
+            listing.steps.again_full();
         }
         if let Some(first) = rows.first() {
             let message = first["id"].as_str().unwrap_or_default();
             match first["threads"][0].as_str() {
                 Some(thread) => {
-                    view.steps.offer(
+                    listing.steps.offer(
                         &["thread", "post", thread, TEXT, "--by", &self.by, "--answers", message],
-                        Some(&instance),
+                        Some(&view),
                     );
-                    view.steps.offer(&["thread", "read", thread], Some(&instance));
+                    listing.steps.offer(&["thread", "read", thread], Some(&view));
                 }
-                None => view.steps.offer(&["datum", "get", message], Some(&instance)),
+                None => listing.steps.offer(&["datum", "get", message], Some(&view)),
             }
         }
-        cli.out.view(view);
+        cli.out.shown(listing);
         Ok(())
     }
 }

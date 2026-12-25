@@ -3,8 +3,8 @@
 use super::{
     names::Names,
     run::{Cli, Stop, Told},
+    shown::Shown,
     steps::{DATUM, IDENTITY, TEXT},
-    view::View,
     Asked,
 };
 use clap::Subcommand;
@@ -29,9 +29,9 @@ pub enum AnswerDo {
         /// Who says it
         #[arg(long, env = "DNA_BY")]
         by: String,
-        /// The instance in use, by name or identity
-        #[arg(long, short, env = "DNA_INSTANCE")]
-        instance: Option<String>,
+        /// The view in use, by name or identity
+        #[arg(long, env = "DNA_VIEW")]
+        view: Option<String>,
     },
     /// Find what was derived from some datums, and whether each still stands. Without any, everything that was derived
     List {
@@ -65,9 +65,9 @@ impl AnswerDo {
                 from,
                 replaces,
                 by,
-                instance,
+                view,
             } => {
-                let names = cli.names(instance.as_deref());
+                let names = cli.names(view.as_deref());
                 let by = names.person(by)?;
                 let from = names.datums(from)?;
                 let mut connects = json!({ "derived from": from });
@@ -101,8 +101,8 @@ impl AnswerDo {
                 })?;
                 let id = answer["keys"]["answer"].as_str().unwrap_or_default().to_owned();
                 let mut steps = cli.out.steps();
-                match names.instance_if_any() {
-                    Some(instance) => steps.offer(&["answer", "check", &id], Some(instance)),
+                match names.view_if_any() {
+                    Some(view) => steps.offer(&["answer", "check", &id], Some(view)),
                     None => steps.offer(&["datum", "get", &id], None),
                 }
                 cli.captured(&answer, &[("answer", id.as_str().into())], steps);
@@ -115,7 +115,7 @@ impl AnswerDo {
                 most,
                 asked,
             } => {
-                let names = cli.names(asked.instance.as_deref());
+                let names = cli.names(asked.view.as_deref());
                 let from = names.datums(from)?;
                 let after = names.optional(after.as_ref())?;
                 let request = json!({
@@ -125,7 +125,7 @@ impl AnswerDo {
                 cli.answer(request, &names, false)
             }
             AnswerDo::Check { answers, asked } => {
-                let names = cli.names(asked.instance.as_deref());
+                let names = cli.names(asked.view.as_deref());
                 let answers = names.datums(answers)?;
                 let request = json!({ "do": "fresh", "answers": answers, "asked": asked.resolved(&names)? });
                 cli.answer(request, &names, false)
@@ -136,7 +136,7 @@ impl AnswerDo {
 
 /// An answer that replaces a fact is a fact of the same things and fields (R908).
 fn keep_what_the_fact_names(names: &Names<'_>, older: &str, connects: &mut Value) -> Result<(), Stop> {
-    let got = names.ask(&json!({ "do": "get", "ids": [older], "instance": names.instance_if_any() }))?;
+    let got = names.ask(&json!({ "do": "get", "ids": [older], "view": names.view_if_any() }))?;
     let old = &got["datums"][0]["connects"];
     if old["subject"].is_array() && old["field"].is_array() {
         connects["subject"] = old["subject"].clone();
@@ -146,8 +146,8 @@ fn keep_what_the_fact_names(names: &Names<'_>, older: &str, connects: &mut Value
 }
 
 /// Offers to write again the first stale answer shown that `answer keep` would not refuse.
-pub fn offer_again(names: &Names<'_>, answer: &Value, view: &mut View<'_>) -> Result<(), Stop> {
-    let Some(instance) = names.instance_if_any() else {
+pub fn offer_again(names: &Names<'_>, answer: &Value, told: &mut Shown<'_>) -> Result<(), Stop> {
+    let Some(view) = names.view_if_any() else {
         return Ok(());
     };
     let shown = answer["answers"].as_array().into_iter().flatten();
@@ -166,7 +166,7 @@ pub fn offer_again(names: &Names<'_>, answer: &Value, view: &mut View<'_>) -> Re
                 "--by",
                 IDENTITY,
             ];
-            view.steps.offer(&words, Some(instance));
+            told.steps.offer(&words, Some(view));
             break;
         }
     }
@@ -191,9 +191,9 @@ impl No {
                 format!("{named:?} was replaced or withdrawn already"),
             ),
         };
-        let instance = asked["instance"].as_str().unwrap_or_default().to_owned();
+        let view = asked["view"].as_str().unwrap_or_default().to_owned();
         let refused = json!({ "cause": cause, "message": message });
-        Stop::offered(refused, Told::Answers(instance))
+        Stop::offered(refused, Told::Answers(view))
     }
 }
 
@@ -225,7 +225,7 @@ fn is_kept(names: &Names<'_>, answer: &str) -> Result<bool, Stop> {
         if !seen.insert(id.clone()) {
             continue;
         }
-        let got = names.ask(&json!({ "do": "get", "ids": [id], "instance": names.instance_if_any() }))?;
+        let got = names.ask(&json!({ "do": "get", "ids": [id], "view": names.view_if_any() }))?;
         let connects = &got["datums"][0]["connects"];
         if connects["derived from"]
             .as_array()

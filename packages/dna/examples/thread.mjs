@@ -8,16 +8,16 @@ if (!store) {
 	process.exit(1)
 }
 const { ask, follow } = dna({ store })
-const asked = { instance: 'talk' }
+const asked = { view: 'talk' }
 
 /** The people, the agents and the thread, made once and found again after that. */
 async function start() {
-	const { instances } = await ask({ do: 'instances' })
-	if (!instances.length) {
-		await ask({ do: 'set-up', name: 'talk', by: 'you', voices: ['you', 'planner', 'builder'] })
+	const { views } = await ask({ do: 'views' })
+	if (!views.length) {
+		await ask({ do: 'new-view', name: 'talk', by: 'you', viewpoints: ['you', 'planner', 'builder'] })
 	}
-	const [{ voices }] = (await ask({ do: 'instances' })).instances
-	const [you, planner, builder] = voices
+	const [{ viewpoints }] = (await ask({ do: 'views' })).views
+	const [you, planner, builder] = viewpoints
 	const { datums } = await ask({ do: 'handle', handle: 'talk/launch', asked })
 	if (datums.length) return { you, planner, builder, thread: datums[0] }
 	const { keys } = await ask({

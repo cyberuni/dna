@@ -1,34 +1,34 @@
 /**
- * Derives a tree view from a graph of datums. The tree is what a reader sees when they
+ * Derives a tree from a graph of datums. The tree is what a reader sees when they
  * start from one datum and follow its relations outward, so the same graph gives a
- * different tree from each root. `ViewTree.astro` is the renderer.
+ * different tree from each root. `RootedTree.astro` is the renderer.
  */
 import type { Graph } from './graph'
 
-export interface ViewNode {
+export interface TreeNode {
 	id: string
 	label: string
 	type?: string
 	/** The relation that led here, named from the parent's end. The root has none. */
 	via?: string
-	children: ViewNode[]
+	children: TreeNode[]
 }
 
 /**
  * Follows relations outward from `rootId` for `depth` levels.
  *
- * A datum appears under every parent it is related to, because a view does not own the
+ * A datum appears under every parent it is related to, because a tree does not own the
  * datums it shows. Only a datum already on the path from the root is left out, which keeps
  * the walk from going back the way it came.
  */
-export function treeFrom(graph: Graph, rootId: string, depth = 2): ViewNode {
+export function treeFrom(graph: Graph, rootId: string, depth = 2): TreeNode {
 	const root = graph.nodes.find((n) => n.id === rootId)
 	if (!root) throw new Error(`Graph "${graph.title}": no node "${rootId}"`)
 
-	const expand = (id: string, via: string | undefined, path: string[], level: number): ViewNode => {
+	const expand = (id: string, via: string | undefined, path: string[], level: number): TreeNode => {
 		const node = graph.nodes.find((n) => n.id === id)
 		if (!node) throw new Error(`Graph "${graph.title}": no node "${id}"`)
-		const children: ViewNode[] = []
+		const children: TreeNode[] = []
 		if (level < depth) {
 			for (const edge of graph.edges) {
 				if (edge.flow !== undefined) continue
@@ -45,7 +45,7 @@ export function treeFrom(graph: Graph, rootId: string, depth = 2): ViewNode {
 }
 
 /** How many times each datum appears in a tree. */
-export function countAppearances(tree: ViewNode, counts = new Map<string, number>()): Map<string, number> {
+export function countAppearances(tree: TreeNode, counts = new Map<string, number>()): Map<string, number> {
 	counts.set(tree.id, (counts.get(tree.id) ?? 0) + 1)
 	for (const child of tree.children) countAppearances(child, counts)
 	return counts

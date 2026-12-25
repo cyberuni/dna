@@ -9,6 +9,7 @@ use super::{
     LARGEST, LONGEST_WAIT, LOOK_AGAIN,
 };
 use crate::{
+    api::renamed,
     api::{Failure, Request},
     browse,
 };
@@ -418,7 +419,7 @@ async fn answer(
         Err(error) => {
             return refuse(
                 StatusCode::BAD_REQUEST,
-                &Failure::new("not-understood", error.to_string()),
+                &Failure::new("not-understood", renamed::told(error.to_string())),
             )
         }
     };

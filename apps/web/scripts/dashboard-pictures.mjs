@@ -11,8 +11,8 @@ const to = (name) => fileURLToPath(new URL(`../src/assets/dashboard/${name}.png`
 
 /** A novel that its author and two agents work on: a thread about it, and a character whose life the chapters tell. */
 function novel({ ask }) {
-	const { by: mia } = ask({ do: 'set-up', name: 'novel', by: 'Mia', voices: ['Mia', 'editor', 'researcher'] })
-	const [, editor, researcher] = ask({ do: 'instances' }).instances[0].voices
+	const { by: mia } = ask({ do: 'new-view', name: 'novel', by: 'Mia', viewpoints: ['Mia', 'editor', 'researcher'] })
+	const [, editor, researcher] = ask({ do: 'views' }).views[0].viewpoints
 	const inStory = (field, content, from) => ({
 		content,
 		connects: { subject: '#ann', field, 'claimed in': '#story', 'starts at': `#c${from}` },
@@ -41,7 +41,7 @@ function novel({ ask }) {
 			inStory('#arms', 1, 8),
 		],
 	})
-	ask({ do: 'edit', fact: keys.captain, content: 'spy', meaning: 'recorded wrongly', by: mia, instance: 'novel' })
+	ask({ do: 'edit', fact: keys.captain, content: 'spy', meaning: 'recorded wrongly', by: mia, view: 'novel' })
 	const post = (thread, by, text, more) => ask({ do: 'post', thread, by, text, ...more }).message
 	const asks = post(
 		keys.bridge,
@@ -69,10 +69,10 @@ try {
 	const keys = novel(dna)
 	const page = await browser.page()
 	const shots = {
-		inbox: { view: '/inbox', person: keys.mia, shows: 'Which one moves?', height: 930 },
-		thread: { view: `/thread/${keys.bridge}`, shows: 'with her teeth', height: 1030 },
+		inbox: { path: '/inbox', person: keys.mia, shows: 'Which one moves?', height: 930 },
+		thread: { path: `/thread/${keys.bridge}`, shows: 'with her teeth', height: 1030 },
 		datum: {
-			view: `/datum/${keys.ann}?scopes=${encodeURIComponent(keys.story)}&at=${encodeURIComponent(keys.c10)}`,
+			path: `/datum/${keys.ann}?scopes=${encodeURIComponent(keys.story)}&at=${encodeURIComponent(keys.c10)}`,
 			shows: 'spy',
 			height: 810,
 		},
@@ -82,10 +82,10 @@ try {
 	await page.tell('Emulation.setScrollbarsHidden', { hidden: true })
 	for (const theme of ['light', 'dark']) {
 		await page.tell('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] })
-		for (const [name, { view, person, shows, height }] of Object.entries(shots)) {
+		for (const [name, { path, person, shows, height }] of Object.entries(shots)) {
 			await size(height)
 			await page.go('about:blank')
-			await page.go(dna.open(`#${view}`))
+			await page.go(dna.open(`#${path}`))
 			// The browser remembers who it is for the second theme.
 			if (person && theme === 'light') {
 				await page.until('document.getElementById("known")')

@@ -31,21 +31,21 @@ struct Own {
     rests_on: Vec<(Id, Id)>,
 }
 
-type View<'n, N> = Rc<Reader<'n, N>>;
+type Shared<'n, N> = Rc<Reader<'n, N>>;
 
 /// Judges kept answers for one question. It remembers what it worked out, and is thrown away with the question.
 pub struct Judge<'n, N: Network + ?Sized> {
-    now: View<'n, N>,
+    now: Shared<'n, N>,
     moment: Moment,
-    views: HashMap<(Moment, Vec<Id>, Option<Id>), View<'n, N>>,
+    readers: HashMap<(Moment, Vec<Id>, Option<Id>), Shared<'n, N>>,
     own: HashMap<Id, Own>,
     states: HashMap<Id, State>,
 }
 
 /// One source, read twice.
 struct Twice<'n, N: Network + ?Sized> {
-    then: View<'n, N>,
-    now: View<'n, N>,
+    then: Shared<'n, N>,
+    now: Shared<'n, N>,
     read: Read,
 }
 
@@ -55,7 +55,7 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
         Ok(Judge {
             now: Rc::new(asked.at_moment(moment, &[], None)?),
             moment,
-            views: HashMap::new(),
+            readers: HashMap::new(),
             own: HashMap::new(),
             states: HashMap::new(),
         })
@@ -142,14 +142,14 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
         Ok(())
     }
 
-    fn view(&mut self, moment: Moment, also: &[Id], world_time: Option<Id>) -> Result<View<'n, N>, Refusal> {
+    fn reader(&mut self, moment: Moment, also: &[Id], world_time: Option<Id>) -> Result<Shared<'n, N>, Refusal> {
         let key = (moment, also.to_vec(), world_time);
-        if let Some(view) = self.views.get(&key) {
-            return Ok(view.clone());
+        if let Some(reader) = self.readers.get(&key) {
+            return Ok(reader.clone());
         }
-        let view = Rc::new(self.now.at_moment(moment, also, world_time)?);
-        self.views.insert(key, view.clone());
-        Ok(view)
+        let reader = Rc::new(self.now.at_moment(moment, also, world_time)?);
+        self.readers.insert(key, reader.clone());
+        Ok(reader)
     }
 
     fn look(&mut self, answer: Id) -> Result<Own, Refusal> {
@@ -187,8 +187,8 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
         };
         let world_time = datum.one(v::STARTS_AT).filter(|_| is_reading);
         let twice = Twice {
-            then: self.view(read.moment, &from.captures, world_time)?,
-            now: self.view(self.moment, &[], world_time)?,
+            then: self.reader(read.moment, &from.captures, world_time)?,
+            now: self.reader(self.moment, &[], world_time)?,
             read,
         };
         let named = self.now.scopes_of(source)?;
@@ -200,8 +200,8 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
             }
             let scopes = if named.is_empty() { of_answer } else { or_none(named) };
             for scope in &scopes {
-                for view in [&twice.then, &twice.now] {
-                    match view.at(*scope) {
+                for reader in [&twice.then, &twice.now] {
+                    match reader.at(*scope) {
                         Err(Refusal::NotOnTimeline { .. } | Refusal::NotHeld(_)) => {
                             own.reasons.push(cannot_tell(source, Why::UnclearMoment));
                             return Ok(());
@@ -239,7 +239,7 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
         if !self.now.is_corrected(source)? {
             return Ok(false);
         }
-        Ok(!read.is_named || !self.view(read.moment, &[], None)?.is_corrected(source)?)
+        Ok(!read.is_named || !self.reader(read.moment, &[], None)?.is_corrected(source)?)
     }
 }
 
@@ -359,8 +359,9 @@ impl<N: Network + ?Sized> Twice<'_, N> {
                 own.reasons.push(cannot_tell(id, Why::NotCounted));
             } else {
                 for scope in own_scopes {
-                    let stands =
-                        |view: &Reader<'_, N>| Ok::<_, Refusal>(view.stands(id)? && view.holds_in_time(id, *scope)?);
+                    let stands = |reader: &Reader<'_, N>| {
+                        Ok::<_, Refusal>(reader.stands(id)? && reader.holds_in_time(id, *scope)?)
+                    };
                     let (then, now) = (stands(&self.then)?, stands(&self.now)?);
                     if then != now {
                         let only = |is: bool| if is { vec![id] } else { vec![] };
@@ -451,24 +452,24 @@ impl<N: Network + ?Sized> Twice<'_, N> {
 }
 
 /// Whether a fact is in the state of its field, or counts in the total of a sum.
-fn gives<N: Network + ?Sized>(view: &Reader<'_, N>, fact: &Datum, scope: Option<Id>) -> Result<bool, Refusal> {
+fn gives<N: Network + ?Sized>(reader: &Reader<'_, N>, fact: &Datum, scope: Option<Id>) -> Result<bool, Refusal> {
     let id = fact.id;
-    if !view.stands(id)? || !view.in_scope(id, scope)? {
+    if !reader.stands(id)? || !reader.in_scope(id, scope)? {
         return Ok(false);
     }
     let rule = fact
         .one(v::FIELD)
-        .map_or(v::CURRENT, |field| view.schema().rule(field).0);
+        .map_or(v::CURRENT, |field| reader.schema().rule(field).0);
     if rule == v::EVERY {
-        let at = view.at(scope)?;
-        return Ok(view.span(id, scope)?.is_some_and(|span| span.started(at)));
+        let at = reader.at(scope)?;
+        return Ok(reader.span(id, scope)?.is_some_and(|span| span.started(at)));
     }
-    view.holds_in_time(id, scope)
+    reader.holds_in_time(id, scope)
 }
 
-fn doubted<N: Network + ?Sized>(view: &Reader<'_, N>, id: Id) -> Result<bool, Refusal> {
-    match view.recording(id)? {
-        Some(recording) => view.in_doubt(id, &recording),
+fn doubted<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Result<bool, Refusal> {
+    match reader.recording(id)? {
+        Some(recording) => reader.in_doubt(id, &recording),
         None => Ok(false),
     }
 }

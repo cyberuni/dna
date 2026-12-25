@@ -116,14 +116,12 @@ impl From<Refusal> for Failure {
                 "{} is no date, so it is not on the timeline of what is in no scope",
                 &[point],
             ),
-            Refusal::NoInstance => Failure::new(
-                "no-instance",
-                "no instance is named: give `instance`, or on the command line --instance or DNA_INSTANCE",
+            Refusal::NoView => Failure::new(
+                "no-view",
+                "no view is named: give `view`, or on the command line --view or DNA_VIEW",
             ),
-            Refusal::NotAnInstance(id) => Failure::about("not-an-instance", "{} is not an instance", &[id]),
-            Refusal::NotYetAnInstance(id) => {
-                Failure::about("not-an-instance-yet", "{} was not set up yet at that moment", &[id])
-            }
+            Refusal::NotAView(id) => Failure::about("not-a-view", "{} is not a view", &[id]),
+            Refusal::NotYetAView(id) => Failure::about("not-a-view-yet", "{} was not set up yet at that moment", &[id]),
             Refusal::NotAMember(id) => Failure::about("not-a-member", "{} never was a member of this set", &[id]),
             Refusal::Full => Failure::new("full", "the disk is full, and nothing was kept"),
             Refusal::Damaged(why) => Failure::new("damaged", format!("the store is damaged: {why}")),
@@ -190,8 +188,8 @@ impl From<CaptureRefusal> for Failure {
             ),
             CaptureRefusal::When => Failure::new("when", "something happened in a story, so say when"),
             CaptureRefusal::NotAFact(id) => Failure::about("not-a-fact", "{} is not a fact here", &[id]),
-            CaptureRefusal::NoVoice => Failure::new("no-voice", "an instance needs at least one voice"),
-            CaptureRefusal::NameInUse(_) => Failure::new("name-in-use", "another instance has this name"),
+            CaptureRefusal::NoViewpoint => Failure::new("no-viewpoint", "a view needs at least one viewpoint"),
+            CaptureRefusal::NameInUse(_) => Failure::new("name-in-use", "another view has this name"),
             CaptureRefusal::AlreadyThere { question, found } => Failure {
                 about: found,
                 ..Failure::question(ALREADY_THERE, question, "found something")
@@ -255,7 +253,7 @@ impl From<DropRefusal> for Failure {
             DropRefusal::NotTheRunner => {
                 Failure::new("not-allowed", "only the person who runs the store may drop facts")
             }
-            DropRefusal::NotAllowed(_) => Failure::new("nothing-may-drop", "the schema of the instance allows no drop"),
+            DropRefusal::NotAllowed(_) => Failure::new("nothing-may-drop", "the schema of the view allows no drop"),
             DropRefusal::Asking(refusal) => refusal.into(),
         }
     }

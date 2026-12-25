@@ -2,20 +2,20 @@
 
 import { asked, scopesOf, write } from './address.js'
 import { ask } from './ask.js'
-import { noInstance } from './instance.js'
 import { beforeButton, moments, thenLink } from './moments.js'
 import { connects, content, el, fill, know, link, nameOf, note, quiet, recording, tag, text, time } from './show.js'
+import { noView } from './view.js'
 
 export const settings = 'all'
 export const needsId = true
 
 const MOST = 100
 
-export async function open(view) {
-	const { id, given } = view
+export async function open(screen) {
+	const { id, given } = screen
 	const shown = {}
 	const parts = el('div')
-	const hasInstance = Boolean(view.settings.instance)
+	const hasView = Boolean(screen.settings.view)
 	let datum
 	let states
 	/** The answers for each role, as they come. */
@@ -23,13 +23,13 @@ export async function open(view) {
 
 	function draw() {
 		const waits = (words) => () => el('p', { class: 'quiet' }, words)
-		const roles = hasInstance ? datum.connected_as : []
+		const roles = hasView ? datum.connected_as : []
 		fill(parts, [
-			['datum', [datum, given], () => head(view, datum)],
-			!hasInstance
-				? ['none', 0, () => el('section', {}, noInstance(view))]
+			['datum', [datum, given], () => head(screen, datum)],
+			!hasView
+				? ['none', 0, () => el('section', {}, noView(screen))]
 				: states
-					? ['state', states, () => holds(view, states)]
+					? ['state', states, () => holds(screen, states)]
 					: ['state', 'waits', waits('Reading what holds for it…')],
 			...roles.flatMap((role) => {
 				if (!attached.has(role))
@@ -41,7 +41,7 @@ export async function open(view) {
 						`role ${role}`,
 						answers,
 						() =>
-							group(view, role, answers, () => {
+							group(screen, role, answers, () => {
 								shown[role] += MOST
 								return refresh()
 							}),
@@ -49,21 +49,21 @@ export async function open(view) {
 				]
 			}),
 		])
-		if (!parts.isConnected) view.main.replaceChildren(parts)
+		if (!parts.isConnected) screen.main.replaceChildren(parts)
 	}
 
 	/** Each part is shown when it comes, so a thing with very many facts keeps nobody waiting for the rest. */
 	async function refresh() {
-		const { instance } = view.settings
+		const { view } = screen.settings
 		const take = (keep) => (answer) => {
-			if (!view.isCurrent()) return
+			if (!screen.isCurrent()) return
 			know(answer)
 			keep(answer)
 			draw()
 		}
-		const about = asked(view.settings)
-		await ask({ do: 'get', ids: [id], instance }).then(take((answer) => ([datum] = answer.datums)))
-		if (!hasInstance || !view.isCurrent()) return
+		const about = asked(screen.settings)
+		await ask({ do: 'get', ids: [id], view }).then(take((answer) => ([datum] = answer.datums)))
+		if (!hasView || !screen.isCurrent()) return
 		await Promise.all([
 			ask({ do: 'state', thing: id, asked: about }).then(take((answer) => (states = answer.state))),
 			...datum.connected_as.map((role) =>
@@ -78,14 +78,14 @@ export async function open(view) {
 		])
 	}
 	// Settings that cannot be used are known before anything is shown for them.
-	if (hasInstance) await ask({ do: 'state', thing: id, field: 'name', asked: asked(view.settings) }).then(know)
-	if (!view.isCurrent()) return
+	if (hasView) await ask({ do: 'state', thing: id, field: 'name', asked: asked(screen.settings) }).then(know)
+	if (!screen.isCurrent()) return
 	const first = refresh()
-	return { first, refresh, state: () => states, followsTime: !view.settings.at }
+	return { first, refresh, state: () => states, followsTime: !screen.settings.at }
 }
 
-function head(view, datum) {
-	const { given } = view
+function head(screen, datum) {
+	const { given } = screen
 	const to = (page, settings, label) =>
 		el('a', { href: write({ page, id: datum.id, settings: { ...given, ...settings } }) }, label)
 	const by = datum.recording
@@ -106,9 +106,9 @@ function head(view, datum) {
 				'p',
 				{ class: 'line' },
 				'See this page as of ',
-				thenLink(view, by, 'when it was recorded'),
+				thenLink(screen, by, 'when it was recorded'),
 				' or ',
-				beforeButton(view, by, 'just before it was recorded'),
+				beforeButton(screen, by, 'just before it was recorded'),
 			),
 		el(
 			'p',
@@ -120,7 +120,7 @@ function head(view, datum) {
 	)
 }
 
-function holds(view, states) {
+function holds(screen, states) {
 	const key = (state) => `${state.scope} ${state.field}`
 	const said = (state) =>
 		JSON.stringify([
@@ -129,20 +129,20 @@ function holds(view, states) {
 			state.total_in_doubt_because_of,
 			state.no_total_because_of,
 		])
-	const before = view.before && new Map(view.before.map((state) => [key(state), said(state)]))
+	const before = screen.before && new Map(screen.before.map((state) => [key(state), said(state)]))
 	const now = new Set(states.map(key))
-	const gone = (view.before ?? []).filter((state) => !now.has(key(state)))
+	const gone = (screen.before ?? []).filter((state) => !now.has(key(state)))
 	const mark = (state) => {
 		if (!before) return
-		if (!before.has(key(state))) return tag('new in this view', 'warn')
-		if (before.get(key(state)) !== said(state)) return tag('changed from the view before', 'warn')
+		if (!before.has(key(state))) return tag('new on this page', 'warn')
+		if (before.get(key(state)) !== said(state)) return tag('changed from the page before', 'warn')
 	}
-	const isMany = scopesOf(view.settings).length > 1
+	const isMany = scopesOf(screen.settings).length > 1
 	const row = (state, isGone) => {
-		const marked = isGone ? tag('not in this view any more', 'warn') : mark(state)
+		const marked = isGone ? tag('not on this page any more', 'warn') : mark(state)
 		return [
 			el('dt', {}, link(state.field), isMany && [' ', quiet('in ', state.scope ? link(state.scope) : 'no scope')]),
-			el('dd', { class: marked && 'changed' }, !isGone && field(view, state), marked && el('div', {}, marked)),
+			el('dd', { class: marked && 'changed' }, !isGone && field(screen, state), marked && el('div', {}, marked)),
 		]
 	}
 	return el(
@@ -156,11 +156,11 @@ function holds(view, states) {
 					states.map((state) => row(state)),
 					gone.map((state) => row(state, true)),
 				)
-			: el('p', { class: 'quiet' }, 'No fact holds for it in this view.'),
+			: el('p', { class: 'quiet' }, 'No fact holds for it on this page.'),
 	)
 }
 
-function field(view, state) {
+function field(screen, state) {
 	const facts = state.facts ?? []
 	const value = (fact) =>
 		el(
@@ -172,7 +172,7 @@ function field(view, state) {
 			' ',
 			fact.in_doubt && [tag('in doubt', 'warn'), ' '],
 			quiet(link(fact.recording.by), ', ', link(fact.id, time(fact.recording.at))),
-			moments(view, fact.recording),
+			moments(screen, fact.recording),
 		)
 	return [
 		state.disagree && tag('disagreement', 'warn'),
@@ -208,12 +208,12 @@ function field(view, state) {
 				state.unplaced.map((id) => [link(id), ' ']),
 			),
 		state.rule_unusable &&
-			el('div', {}, tag('rule not usable', 'warn'), ' the instance names no single rule that can read this field'),
+			el('div', {}, tag('rule not usable', 'warn'), ' the view names no single rule that can read this field'),
 		state.history_dropped && el('div', {}, tag('history dropped', 'warn'), ' earlier facts of this field were dropped'),
 	]
 }
 
-function group(view, role, answers, further) {
+function group(screen, role, answers, further) {
 	const more =
 		answers.some((one) => one.more) &&
 		el(
@@ -246,7 +246,7 @@ function group(view, role, answers, further) {
 					),
 			),
 			connects(one, [role]),
-			el('div', { class: 'links' }, recording(one.recording), moments(view, one.recording)),
+			el('div', { class: 'links' }, recording(one.recording), moments(screen, one.recording)),
 		)
 	return el(
 		'section',

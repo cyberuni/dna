@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { library } from './examples'
-import { countAppearances, treeFrom, type ViewNode } from './view-tree'
+import { countAppearances, type TreeNode, treeFrom } from './rooted-tree'
 
-/** A tree as indented lines, so a whole view can be compared at once. */
-function outline(node: ViewNode, level = 0): string[] {
+/** A tree as indented lines, so a whole tree can be compared at once. */
+function outline(node: TreeNode, level = 0): string[] {
 	const line = `${'  '.repeat(level)}${node.via ? `${node.via}: ` : ''}${node.label}`
 	return [line, ...node.children.flatMap((child) => outline(child, level + 1))]
 }
@@ -39,7 +39,7 @@ describe('treeFrom', () => {
 
 	it('does not walk back to a datum on the path from the root', () => {
 		const tree = treeFrom(library, 'harbor', 4)
-		const walk = (node: ViewNode, path: string[]): void => {
+		const walk = (node: TreeNode, path: string[]): void => {
 			expect(path).not.toContain(node.id)
 			for (const child of node.children) walk(child, [...path, node.id])
 		}

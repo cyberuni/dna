@@ -49,9 +49,9 @@ vocabulary! {
 
     READS = 60, "reads";
     BY_RULE = 61, "by rule";
-    VOICE = 62, "voice";
+    VIEWPOINT = 62, "viewpoint";
 
-    INSTANCE = 70, "instance";
+    VIEW = 70, "view";
     EDITS_AS = 71, "edits as";
     MAY_DROP = 72, "may drop";
     MAY_ERASE = 73, "may erase";

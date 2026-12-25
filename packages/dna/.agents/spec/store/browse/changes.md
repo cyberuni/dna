@@ -166,6 +166,8 @@ The state is what a person asks for first.
 
 The specification: a disagreement is an answer.
 
+The owner approved that several values are not called a disagreement, 2026-12-25 (decisions#D147). Updated: text.
+
 ## R615
 
 Each is an answer that a person would otherwise take for a plain value.
@@ -347,6 +349,8 @@ The parent takes the first form for granted (Q6), and nothing keeps an applicati
 D56 names the field. Datums made by others may still hold their text as content. Updated through the command: text; added sdd.from dna-spec; added sdd.decided-by decisions#D56.
 
 Finding of the second cold judge, 2026-12-22. The same rule as R614. Updated through the command: text.
+
+The owner approved that several values are not called a disagreement, 2026-12-25 (decisions#D147). Updated: text.
 
 ## R646
 

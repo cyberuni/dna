@@ -175,7 +175,7 @@ function field(screen, state) {
 			moments(screen, fact.recording),
 		)
 	return [
-		state.disagree && tag('disagreement', 'warn'),
+		state.disagree && state.rule_set && tag('disagreement', 'warn'),
 		facts.map(value),
 		state.total !== undefined &&
 			el(

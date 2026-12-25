@@ -315,3 +315,11 @@ Agent's choice, 2026-12-24, from the independent spec judge's findings. An edit 
 ## R1008
 
 The refusal of an alias that differs only by case is one step with the capture (decisions#D146). Added.
+
+## R1021
+
+The owner approved that a change acts on one value, 2026-12-25 (decisions#D147). Added.
+
+## R1022
+
+The owner approved that several changes are done all or none, 2026-12-25 (decisions#D147). The request is the agent's choice. Added.

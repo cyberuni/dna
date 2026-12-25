@@ -298,6 +298,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From an independent review of the b
 
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge: which commands read a number from a text, and how a quoted text is read, were not said. Updated through the command: text.
 
+The owner approved the new fact commands, 2026-12-25 (decisions#D147). The commands have new names. Updated: text.
+
 ## R526
 
 Both eras are in use, and many agents still open with a handshake. The versions are named because a program of another version cannot connect. D51 is the evidence.
@@ -630,6 +632,8 @@ The owner approved `alias` for the connection and what a person types, in place 
 
 `datum find` is gone (decisions#D146). Updated: text.
 
+The owner approved the new fact commands, 2026-12-25 (decisions#D147). The commands have new names, and drop-replaced moved to `store`. Updated: text.
+
 ## R575
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). cyberuni/dna#32 proposes the defaults in a table.
@@ -874,6 +878,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Upda
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The owner approved the new fact commands, 2026-12-25 (decisions#D147). Several `field=value` in one command. Updated: text.
+
 ## R888
 
 Agent's choice, 2026-12-24 (decisions#D123). A person names a field by a word and does not set it up first.
@@ -898,11 +904,15 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Upda
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The owner approved the new fact commands, 2026-12-25 (decisions#D147). `fact add` always adds. Not refusing is the approved behaviour, and keeping the same value twice as two datums is the agent's choice. Updated: text.
+
 ## R890
 
 Agent's choice, 2026-12-24 (decisions#D123). An edit needed the identity of the fact.
 
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
+
+The owner approved the new fact commands, 2026-12-25 (decisions#D147). `edit` became `change` and `correct`. Updated: text.
 
 ## R891
 
@@ -913,6 +923,8 @@ Agent's choice, 2026-12-24 (decisions#D123). A withdrawal is listed, with who ma
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner approved the new fact commands, 2026-12-25 (decisions#D147). `withdraw` became `remove`, so the column of TOON and text is `removed_by`. Updated: text.
 
 ## R892
 
@@ -1068,6 +1080,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From an independent review of the b
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The owner approved the new fact commands, 2026-12-25 (decisions#D147). `withdraw` became `remove`, and `--fact` went. Updated: text.
+
 ## R907
 
 Agent's choice, 2026-12-24 (decisions#D123). Small agents ran `dna mcp --by <name>`: it started, and every write then failed.
@@ -1222,6 +1236,8 @@ Independent review, 2026-12-25 (decisions#D146). `--by Bob` was recorded by `bob
 
 Independent review, 2026-12-25 (decisions#D146). Points to R897 for `view new --by`. Updated: text.
 
+The owner approved the new fact commands, 2026-12-25 (decisions#D147). The commands have new names. Updated: text.
+
 ## R1004
 
 The owner approved that a new alias that differs only by case is refused and that a name may differ so, 2026-12-25 (decisions#D146). Added.
@@ -1237,3 +1253,39 @@ The owner approved that `datum find` goes, 2026-12-25 (decisions#D146). Added.
 The owner approved that a search leads to the datum, 2026-12-25 (decisions#D146). The rows are the agent's choice. Added.
 
 Independent review, 2026-12-25 (decisions#D146). A part could show no row while a datum matched, and two items of `--full` could not be told apart. Updated: text.
+
+## R1010
+
+The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
+
+## R1011
+
+The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
+
+## R1012
+
+The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
+
+## R1013
+
+The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
+
+## R1014
+
+The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
+
+## R1015
+
+The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
+
+## R1016
+
+The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
+
+## R1017
+
+The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
+
+## R1018
+
+The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.

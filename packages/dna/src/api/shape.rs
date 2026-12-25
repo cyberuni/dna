@@ -109,6 +109,8 @@ pub fn field<N: Network + ?Sized>(names: &Names<'_>, reader: &Reader<'_, N>, sta
             // A field read as "every" has several facts, and they do not contradict each other.
             let is_current = rule == v::CURRENT;
             shown["disagree"] = (is_current && facts.len() > 1).into();
+            // Whether an application says that the field holds one value, or DNA only reads it so.
+            shown["rule_set"] = reader.schema().sets_rule(state.field).into();
             let fact = |standing: &crate::ask::Standing| {
                 let mut shown = datum(names, &standing.fact);
                 shown["recording"] = recording(names, &standing.recording);

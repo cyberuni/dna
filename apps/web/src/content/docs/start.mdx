@@ -86,10 +86,10 @@ The answer has one fact, with the value `nurse`. It says who recorded it, and th
 
 ## 5. Correct a mistake
 
-You were wrong: she was a doctor all along. Edit the fact, and say that it was recorded wrongly.
+You were wrong: she was a doctor all along. Correct the fact.
 
 ```sh
-dna fact edit --fact $FACT doctor --by $ADA --meaning recorded-wrongly
+dna fact correct $FACT doctor --by $ADA
 ```
 
 Keep the `fact` of the answer. It is a new datum, which replaces the first one. Nothing was overwritten.
@@ -100,10 +100,10 @@ DOCTOR=bcymfsap/13
 
 ## 6. Record a change
 
-In September she became a surgeon. This time the world changed, so say that it happened, and since when.
+In September she became a surgeon. This time the world changed, so say `change`, and since when.
 
 ```sh
-dna fact edit --fact $DOCTOR surgeon --by $ADA --meaning happened --starts 2026-09-01
+dna fact change $DOCTOR surgeon --by $ADA --starts 2026-09-01
 ```
 
 ## 7. Ask about the past

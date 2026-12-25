@@ -123,7 +123,7 @@ enum What {
         #[command(subcommand)]
         what: Option<alias::AliasDo>,
     },
-    /// Facts: say, change and withdraw what a thing holds in a field, and see how it changed
+    /// Facts: add, change, correct and remove what a thing holds in a field, and see how it changed
     Fact {
         #[command(subcommand)]
         what: Option<FactDo>,
@@ -257,6 +257,8 @@ enum StoreDo {
         #[arg(long, env = "DNA_VIEW")]
         view: Option<String>,
     },
+    /// Drop replaced facts that nothing depends on
+    DropReplaced(facts::DropReplaced),
 }
 
 #[derive(Subcommand)]

@@ -101,6 +101,8 @@ export interface Requests {
 		starts?: string
 		view?: string
 		by: Id
+		/** More facts to edit in the same capture, with the same meaning and start: all are kept, or none. */
+		also?: { fact: Id; content?: Content; value?: Id }[]
 	} & Why
 	get: { ids: Id[]; view?: string }
 	state: { thing: Id; field?: Id; asked?: Asked }
@@ -185,6 +187,8 @@ export interface FieldState {
 	facts?: Fact[]
 	/** The field is to have one value, and several hold. */
 	disagree?: boolean
+	/** The view sets a rule for the field. Without one, DNA cannot know whether several values are one. */
+	rule_set: boolean
 	total?: number
 	/** Facts in the total whose cause was corrected later. */
 	total_in_doubt_because_of?: Id[]
@@ -297,7 +301,7 @@ export interface Answers {
 	'new-view': { view: Id; by: Id; point: Id }
 	capture: { ids: Id[]; keys: Record<string, Id>; point: Id; at: string }
 	post: { message: Id; by: Id; point: Id; at: string }
-	edit: { fact: Id; point: Id }
+	edit: { fact: Id; also?: Id[]; point: Id }
 	get: {
 		datums: (Datum & { recording: Recording | null; connected_as: Id[]; erasure: 'pending' | 'finished' | null })[]
 	} & Named

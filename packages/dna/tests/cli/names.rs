@@ -85,7 +85,10 @@ impl Ada {
             .strip_prefix("dna ")
             .unwrap()
             .replace("<your-identity>", &self.me)
-            .replace("<alias>", "other-alias");
+            .replace("<alias>", "other-alias")
+            .replace("<value>", "new")
+            .replace("<field>", "colour")
+            .replace("<datum>", "Ada");
         let mut command = Command::new("sh");
         Place::set(&mut command, self.place.folder.path());
         command.env("DNA_VIEW", "chat").env("DNA_BY", "Ada");
@@ -330,7 +333,7 @@ fn what_is_included_counts_from_then_on() {
     assert!(listed.contains("Ada") && listed.contains("helper"), "R895: {listed}");
     // What the newly included one records counts in a question.
     let thing = ada.add(&["--name", "Door"]);
-    ada.done(&["fact", "add", &thing, "colour", "red", "--by", "helper"]);
+    ada.done(&["fact", "add", &thing, "colour=red", "--by", "helper"]);
     let shown = ada.json(&["datum", "show", &thing, "--field", "colour"]);
     assert_eq!(shown["state"][0]["facts"][0]["content"], "red", "R895");
 
@@ -501,8 +504,8 @@ fn an_offered_command_quotes_what_was_typed() {
     ada.follow_all(&out);
     ada.follow_all(&ada.run(&["set", "show", &alias]));
     ada.follow_all(&ada.run(&["datum", "show", &alias]));
-    ada.follow_all(&ada.run(&["fact", "add", &alias, "a $(field)", "1"]));
-    ada.follow_all(&ada.run(&["fact", "add", &alias, "a $(field)", "2"]));
+    ada.follow_all(&ada.run(&["fact", "add", &alias, "a $(field)=1"]));
+    ada.follow_all(&ada.run(&["fact", "add", &alias, "a $(field)=2"]));
     ada.follow_all(&ada.run(&["fact", "history", &alias, "a $(field)"]));
     assert!(!mark.exists(), "R583");
     assert!(!set.is_empty());
@@ -545,13 +548,13 @@ fn every_command_takes_a_name_where_it_takes_a_person_or_a_datum() {
     ada.done(&["datum", "show", "t/one", "--scope", "n/why", "--scope", "none"]);
     // A long value is cut in a refusal too.
     let long = "x".repeat(600);
-    ada.done(&["fact", "add", "t/one", "name", &long]);
-    let told = ada.run(&["fact", "add", "t/one", "name", "y"]);
+    ada.done(&["fact", "add", "t/one", &format!("name={}", long)]);
+    let told = ada.run(&["fact", "add", "t/one", "name=y"]);
     assert!(
         told.out.contains("(600 characters, --full shows all)") && !told.out.contains(&long),
         "R582: {}",
         told.out
     );
-    let refused = ada.refused(&["fact", "add", "t/one", "name", "y"], "already-there");
+    let refused = ada.refused(&["fact", "change", "t/one", "name=z"], "several-facts");
     assert!(refused.to_string().contains(&long), "R582");
 }

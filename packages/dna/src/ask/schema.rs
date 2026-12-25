@@ -124,6 +124,11 @@ impl Schema {
         }
     }
 
+    /// Whether the view sets a rule for a field, also one that cannot be used.
+    pub fn sets_rule(&self, field: Id) -> bool {
+        self.rules.get(&field).is_some_and(|rules| !rules.is_empty())
+    }
+
     /// What an ordinary edit of a field means, when the schema says one thing.
     pub fn edit_means(&self, field: Id) -> Option<Id> {
         let meanings = self.edits.get(&field)?;

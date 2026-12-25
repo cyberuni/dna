@@ -54,6 +54,8 @@ pub(crate) struct Taken {
     pub source: Option<Id>,
     /// This datum, what it replaced, what that replaced, and so on.
     pub chain: Vec<Id>,
+    /// It was said as one more value of its field, or it replaces one that was.
+    pub beside: bool,
 }
 
 /// Where a datum stands on the timeline of a scope.
@@ -330,6 +332,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
                 because: or(own(v::BECAUSE), &old.because),
                 follows: or(own(v::FOLLOWS), &old.follows),
                 source,
+                beside: datum.all(v::ADDED_BESIDE).next().is_some() || old.beside,
                 chain: chain[at..].to_vec(),
             }));
         }

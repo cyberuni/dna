@@ -23,8 +23,8 @@ export DNA_BY=Ada
 
 ```sh
 dna datum add --name "web server" --alias web-server
-dna fact add web-server os "Ubuntu 22.04"
-dna fact add web-server "ssh port" 2222
+dna fact add web-server os="Ubuntu 22.04"
+dna fact add web-server "ssh port"=2222
 ```
 
 The alias is a short name that you choose. You can use it wherever a command asks for a datum.
@@ -42,10 +42,10 @@ state[3]{field,value,by,fact}:
 
 ## 3. Change a fact
 
-The server got a new version. Edit the fact, and say that the world changed:
+The server got a new version. The world changed, so say `change`:
 
 ```sh
-dna fact edit web-server os "Ubuntu 24.04" --meaning happened
+dna fact change web-server os="Ubuntu 24.04"
 dna fact history web-server os
 ```
 
@@ -55,7 +55,7 @@ facts[2]{value,since,by,how,fact}:
   Ubuntu 22.04,null,Ada (nnpm2w62/3),"",nnpm2w62/19
 ```
 
-If you only typed it wrongly, use `--meaning recorded-wrongly`. Then DNA knows that the old value was never true.
+If you only typed it wrongly, use `fact correct`. Then DNA knows that the old value was never true.
 
 When you do not remember what you called something, [search for its words](/dna/using/command-line/#search-by-words):
 

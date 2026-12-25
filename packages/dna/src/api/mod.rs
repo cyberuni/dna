@@ -73,7 +73,7 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             }))
         }
         Request::Edit(asked) => {
-            let (edit, settings) = {
+            let (edits, settings) = {
                 let names = Names::of(store)?;
                 let mut edit = Edit::of(names.id(&asked.fact)?, Id::BEFORE_MINTED);
                 edit.by = asked.by.as_deref().map(|by| names.id(by).map(Ref::Held)).transpose()?;
@@ -99,18 +99,37 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                     })
                     .transpose()?;
                 let view = names.view(asked.view.as_deref())?;
+                let mut edits = vec![edit.clone()];
+                for one in &asked.also {
+                    let mut also = edit.clone();
+                    also.fact = names.id(&one.fact)?;
+                    also.content = one.content.as_ref().map(shape::to_content).transpose()?.flatten();
+                    also.value = one.value.as_deref().map(|value| names.id(value)).transpose()?;
+                    edits.push(also);
+                }
                 (
-                    edit,
+                    edits,
                     Settings {
                         view,
                         ..Settings::of(Id::BEFORE_MINTED, now)
                     },
                 )
             };
-            let capture = edit.capture(store, &settings)?;
+            let mut capture = edits[0].capture(store, &settings)?;
+            // Where the fact of each edit is among the datums of the capture.
+            let mut at = vec![0];
+            for edit in &edits[1..] {
+                at.push(capture.datums.len());
+                capture.and(edit.capture(store, &settings)?);
+            }
             let written = store.capture(&capture, now)?;
             let names = Names::of(store)?;
-            Ok(json!({ "fact": names.text(written.ids()[0]), "point": names.text(written.recording.id) }))
+            let ids = written.ids();
+            let mut told = json!({ "fact": names.text(ids[0]), "point": names.text(written.recording.id) });
+            if at.len() > 1 {
+                told["also"] = at[1..].iter().map(|at| names.text(ids[*at])).collect::<Vec<_>>().into();
+            }
+            Ok(told)
         }
         Request::NewView(asked) => {
             let capture = {

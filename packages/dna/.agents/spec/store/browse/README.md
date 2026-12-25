@@ -156,7 +156,7 @@ flowchart TD
   A -->|E609: corrected| a2[Shown as corrected, with its correction]
   F([A field of a thing])
   F -->|E610: one fact is left| f1[Its value, who said it, and when]
-  F -->|E611: several facts are left| f2[All of them, as a disagreement where one was expected]
+  F -->|E611: several facts are left| f2[All of them, as a disagreement where a rule expects one]
   F -->|E612: in doubt, unplaced, no total, or a rule that cannot be used| f3[Said beside the field]
   F -->|E613: history was dropped| f4[Said beside the field]
   S([A person changes a setting])
@@ -231,8 +231,8 @@ flowchart TD
   <!-- ail sdd.from: UC24, ask#R261; sdd.decided-by: decisions#D19 -->
 - **R613** (induced) A thing is shown with its state: for each field, the value, who said it, and when (E610).
   <!-- ail sdd.from: UC24, ask#R201 -->
-- **R614** (induced) When a field read as "current" has more than one fact left, all of them are shown as a disagreement, each with its author, and none is shown as the right one (E611).
-  <!-- ail sdd.from: UC24, ask#R237; sdd.decided-by: decisions#D37 -->
+- **R614** (induced) When a field read as "current" has more than one fact left, all of them are shown, each with its author, and none is shown as the right one. They are shown as a disagreement only when a schema of the view sets a rule for the field (ask#R1020) (E611).
+  <!-- ail sdd.from: UC24, ask#R237; sdd.decided-by: decisions#{D37, D147} -->
 - **R615** (induced) A fact in doubt, a fact that is unplaced, a sum with no total, and a reading rule that could not be used are each shown as such, told apart from each other, and with the datum that is the cause where the answer names one (E612).
   <!-- ail sdd.from: UC24, ask#{R219, R220, R223, R224} -->
 - **R616** (induced) An erased content is shown as erased, or as pending while the erasure is, and a dropped fact as dropped. A field whose history was dropped says so (E607, E613).
@@ -308,8 +308,8 @@ flowchart TD
   <!-- ail sdd.from: UC27, issue, ask#R246 -->
 - **R644** (assumed) A thread of more than 100 messages opens with the newest 100, and the person can go back to the first, part by part (E621).
   <!-- ail sdd.from: UC27, store#K21, ask#{R269, R271, R275}; sdd.decided-by: decisions#D57 -->
-- **R645** (assumed) The text of a message is shown from its field `text`, or, when it has no such fact, from its own content. When several facts hold for that field, all of them are shown as a disagreement, each with its author (E621).
-  <!-- ail sdd.from: UC27, store#Q6, dna-spec; sdd.decided-by: decisions#{D21, D56} -->
+- **R645** (assumed) The text of a message is shown from its field `text`, or, when it has no such fact, from its own content. When several facts hold for that field, all of them are shown, each with its author, and as a disagreement only as R614 says (E621).
+  <!-- ail sdd.from: UC27, store#Q6, dna-spec; sdd.decided-by: decisions#{D21, D56, D147} -->
 - **R646** (induced) A message whose text was replaced shows the text that holds, is marked as edited, and leads to the earlier texts (E621).
   <!-- ail sdd.from: UC27, ask#R249; sdd.decided-by: decisions#D21 -->
 - **R647** (induced) A message that a person posts is recorded as said by the person they chose to be, and by nobody else (E622).

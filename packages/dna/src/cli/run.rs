@@ -1,10 +1,10 @@
 //! Does what was typed: asks the service, and prints what it answers or why it refused.
 
 use super::{
-    answers, browser, encode, examples,
+    answers, browser, encode, examples, facts,
     names::Names,
     shown::{self, who, How, Shown},
-    steps::{self, called, Steps, ALIAS, FILE, IDENTITY, NAME, TEXT, VALUE, YOU},
+    steps::{self, called, Steps, Word, ALIAS, FILE, IDENTITY, NAME, TEXT, VALUE, YOU},
     teach, ChangeDo, Control, DatumDo, Format, StoreDo, ThreadDo, Typed, ViewDo, What,
 };
 use crate::{
@@ -40,6 +40,8 @@ pub enum Stop {
     Refused(Value),
     /// Refused, with what may be typed next.
     Offered(Value, Box<Told>),
+    /// Nothing was sent, and what was likely meant may be typed.
+    Misread(Value, Box<Told>),
 }
 
 /// What may be typed after a refusal of a command that this command line composed.
@@ -67,15 +69,10 @@ pub enum Told {
     Answers(String),
     /// The set, and the view.
     Show(String, Option<String>),
-    /// The thing, field, and value; the author; and the view.
-    Edit([String; 3], String, String),
-    Add([String; 3], String, String),
-    /// The facts, the value, the author, and the view.
-    EditFact(Vec<String>, String, String, String),
+    /// Commands as their words, and the view.
+    Commands(Vec<Vec<Word>>, Option<String>),
     /// The thing and field, and the view.
     History([String; 2], String),
-    /// The facts, the author, and the view.
-    WithdrawFact(Vec<String>, String, String),
     /// The topics that are near the one that no page has.
     Pages(Vec<&'static str>),
     /// The words that name nothing, and the view.
@@ -89,6 +86,10 @@ impl Stop {
 
     pub fn offered(refused: Value, next: Told) -> Self {
         Stop::Offered(refused, next.into())
+    }
+
+    pub fn misread(refused: Value, next: Told) -> Self {
+        Stop::Misread(refused, next.into())
     }
 
     /// Says a refusal of DNA in other words.
@@ -386,7 +387,6 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
         store,
         sent: None,
     });
-    let meanings = ["happened", "recorded-wrongly"];
     match next {
         Told::Get(found) => {
             let found: Vec<_> = found.iter().map(String::as_str).collect();
@@ -433,42 +433,11 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
         Told::Views => steps.offer(&["view", "list"], None),
         Told::Answers(view) => steps.offer(&["answer", "list"], Some(&view)),
         Told::Show(set, view) => steps.offer(&["set", "show", &set], view.as_deref()),
-        Told::Edit([thing, field, value], by, view) => {
-            for meaning in meanings {
-                let words = [
-                    "fact",
-                    "edit",
-                    &thing,
-                    &field,
-                    &value,
-                    "--by",
-                    &by,
-                    "--meaning",
-                    meaning,
-                ];
-                steps.offer(&words, Some(&view));
+        Told::Commands(commands, view) => {
+            for words in commands {
+                let words: Vec<&str> = words.iter().map(|word| word.as_ref()).collect();
+                steps.offer(&words, view.as_deref());
             }
-        }
-        Told::EditFact(facts, value, by, view) => {
-            for fact in facts {
-                for meaning in meanings {
-                    let words = [
-                        "fact",
-                        "edit",
-                        "--fact",
-                        &fact,
-                        &value,
-                        "--by",
-                        &by,
-                        "--meaning",
-                        meaning,
-                    ];
-                    steps.offer(&words, Some(&view));
-                }
-            }
-        }
-        Told::Add([thing, field, value], by, view) => {
-            steps.offer(&["fact", "add", &thing, &field, &value, "--by", &by], Some(&view));
         }
         Told::Search(words, view) => steps.search(&words, &view),
         Told::History([thing, field], view) => {
@@ -486,11 +455,6 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
                 steps.offer(&["docs", topic], None);
             }
             return steps.all();
-        }
-        Told::WithdrawFact(facts, by, view) => {
-            for fact in facts {
-                steps.offer(&["fact", "withdraw", "--fact", &fact, "--by", &by], Some(&view));
-            }
         }
     }
     steps.all()
@@ -514,6 +478,7 @@ fn refuse(stop: Stop, format: Format, path: &[String], programs: bool, store: Op
             (refused, ExitCode::FAILURE, steps)
         }
         Stop::Offered(refused, next) => (refused, ExitCode::FAILURE, next_steps(*next, store)),
+        Stop::Misread(refused, next) => (refused, ExitCode::from(NOT_UNDERSTOOD), next_steps(*next, store)),
     };
     let message = refused["message"].as_str().unwrap_or_default().to_owned();
     if is_install {
@@ -789,6 +754,7 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
                     false,
                 )?;
             }
+            StoreDo::DropReplaced(drop) => drop.run(cli)?,
         },
         What::View { what: Some(what) } => match what {
             ViewDo::List => plain(json!({ "do": "views" }))?,
@@ -956,6 +922,21 @@ fn and_more(client: &Client, request: &Value, answer: &mut Value) -> Result<(), 
     Ok(())
 }
 
+/// Takes away that facts disagree where only DNA reads the field as one value, because it cannot know whether they are
+/// one. An application that sets a rule for the field says that they are.
+fn not_a_dispute(answer: &mut Value) {
+    match answer {
+        Value::Array(all) => all.iter_mut().for_each(not_a_dispute),
+        Value::Object(all) => {
+            if all.get("rule_set") == Some(&Value::Bool(false)) {
+                all.shift_remove("disagree");
+            }
+            all.values_mut().for_each(not_a_dispute);
+        }
+        _ => {}
+    }
+}
+
 /// The facts in the field `text` of a datum, read as the request that was answered reads.
 fn text_of(client: &Client, request: &Value, id: &str) -> Vec<Value> {
     let asked = match &request["asked"] {
@@ -971,7 +952,7 @@ fn text_of(client: &Client, request: &Value, id: &str) -> Vec<Value> {
             let facts = state["facts"].as_array().into_iter().flatten();
             facts.map(|fact| {
                 let mut fact = fact.clone();
-                fact["disagree"] = state["disagree"].clone();
+                fact["disagree"] = (state["rule_set"] == true && state["disagree"] == true).into();
                 fact
             })
         })
@@ -1016,6 +997,7 @@ fn answer(
         return Ok(());
     }
     and_more(client, &request, &mut answer)?;
+    not_a_dispute(&mut answer);
     let action = request["do"].as_str().unwrap_or_default().to_owned();
     let said = |id: &str| text_of(client, &request, id);
     let typed = |id: &str| names.map_or_else(|| id.to_owned(), |names| names.typed(id));
@@ -1150,19 +1132,11 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                         let thing = fact["connects"]["subject"][0].as_str().unwrap_or_default();
                         let field = fact["connects"]["field"][0].as_str().unwrap_or_default();
                         steps.offer(&["fact", "history", thing, field], Some(view));
-                        let id = fact["id"].as_str().unwrap_or_default();
-                        let words = [
-                            "fact",
-                            "edit",
-                            "--fact",
-                            id,
-                            VALUE,
-                            "--by",
-                            IDENTITY,
-                            "--meaning",
-                            "recorded-wrongly",
-                        ];
-                        steps.offer(&words, Some(view));
+                        // The newest fact can be one that was changed or removed since.
+                        if facts::holds(&Names::new(client, Some(view)), fact)? {
+                            let id = fact["id"].as_str().unwrap_or_default();
+                            steps.offer(&["fact", "correct", id, VALUE, "--by", IDENTITY], Some(view));
+                        }
                     }
                     _ => steps.offer(&["fact", "add", "--help"], None),
                 },

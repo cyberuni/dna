@@ -87,15 +87,7 @@ fn search_shows_the_datum_that_says_the_words_and_the_thing() {
 fn search_takes_corrected_too_and_parts_and_shows_thirty() {
     let ada = Ada::new();
     let thing = ada.add(&["--name", "oldword loaf"]);
-    ada.done(&[
-        "fact",
-        "edit",
-        &thing,
-        "name",
-        "newword loaf",
-        "--meaning",
-        "recorded-wrongly",
-    ]);
+    ada.done(&["fact", "correct", &thing, "name=newword loaf"]);
     assert_eq!(
         ada.done(&["datum", "search", "oldword"]),
         "datums: 0 datums say oldword\n"

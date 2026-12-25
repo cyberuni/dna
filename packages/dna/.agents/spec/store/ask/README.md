@@ -267,8 +267,10 @@ flowchart TD
   <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D35 -->
 - **R212** (induced) When a fact is replaced in its own scope, the facts that followed it follow the replacement, and end it where they start, except in a field read as a sum (R218) (E204).
   <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D37 -->
-- **R213** (assumed) A fact read as "current" stops holding where a counted, uncorrected fact of the same thing, field, scope, and source (K19) starts later, where merged things are one thing. When both start at the same point, the one captured later ends the other, a replacement taking the place in time of the fact it replaced. Two facts that start at the same point do not end each other by this rule when they were captured together, or when the facts that they stand in the place of were, a fact that replaced nothing standing in its own. Nor do two facts that each replace one same fact, directly or through a chain of replacements, whatever their starts. In each of these cases, one that follows the other still ends it (R211) (E204).
-  <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D35 -->
+- **R213** (assumed) A fact read as "current" stops holding where a counted, uncorrected fact of the same thing, field, scope, and source (K19) starts later, where merged things are one thing. When both start at the same point, the one captured later ends the other, a replacement taking the place in time of the fact it replaced. Two facts that start at the same point do not end each other by this rule when they were captured together, or when the facts that they stand in the place of were, a fact that replaced nothing standing in its own. Nor do two facts that each replace one same fact, directly or through a chain of replacements, whatever their starts. In each of these cases, one that follows the other still ends it (R211). A fact that was said beside the others ends fewer (R1019) (E204).
+  <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#{D35, D147} -->
+- **R1019** (assumed) A fact that connects a datum as `added beside`, or replaces such a fact, directly or through a chain, was said as one value beside the others. By R213 it ends only a fact that follows the same fact as it does, which is two edits of one value, and a fact that was not said beside, starts earlier, and was captured after it, which was said about the past.
+  <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D147 -->
 - **R214** (induced) A fact that a later one ended does not hold again when that later one ends (E204).
   <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D37 -->
 - **R215** (induced) The state does not return a fact that starts after the chosen world time (E203).
@@ -307,6 +309,8 @@ flowchart TD
   <!-- ail sdd.from: UC6 -->
 - **R300** (assumed) The state of a field says that its facts disagree when the field is read as "current" and more than one fact is left, and never when it is read by another rule. So several mentions (K49 of the parent) of one message do not disagree, and neither do several of its waits (K36 of the parent), by the default rule (E208, E210).
   <!-- ail sdd.from: UC6, store#{K49, K36}; sdd.decided-by: decisions#{D119, D120} -->
+- **R1020** (assumed) The state of a field that is read for its facts says under `rule_set` whether a schema of the view sets a rule for the field, so that who reads it can tell a disagreement that an application expects from several values that may all be true (E208).
+  <!-- ail sdd.from: UC6; sdd.decided-by: decisions#D147 -->
 
 ### UC7
 

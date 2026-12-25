@@ -135,6 +135,7 @@ mod tests {
             "<file>" => "copy.dna",
             "<topic>" => "start",
             "<role>=<datum>" => "member=abc/1",
+            "<field>=<value>" => "age=3",
             _ => "abc/1",
         };
         format!("{}{value}", &one[..start])

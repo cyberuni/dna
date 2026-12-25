@@ -269,7 +269,13 @@ pub fn all() -> Vec<Value> {
                 "view": text("The view in use"),
                 "by": by(),
                 "from": text("Where it comes from: an identity"),
-                "why": text("Why: the identity of what led to it")
+                "why": text("Why: the identity of what led to it"),
+                "also": { "type": "array", "description": "Further facts to edit with the same meaning: all or none", "items": {
+                    "type": "object",
+                    "properties": { "fact": text("The identity of the fact"), "content": content("The new value"), "value": text("The new value when it is a datum: its identity") },
+                    "required": ["fact"],
+                    "additionalProperties": false
+                } }
             }),
             adds(),
         ),

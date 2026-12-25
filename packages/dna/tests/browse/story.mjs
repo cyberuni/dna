@@ -38,7 +38,7 @@ export function store() {
 }
 
 export function story({ ask }) {
-	const { by: ann } = ask({ do: 'new-view', name: 'chat', by: 'ann', include: ['ann', 'bot'] })
+	const { by: ann, view } = ask({ do: 'new-view', name: 'chat', by: 'ann', include: ['ann', 'bot'] })
 	const [, bot] = ask({ do: 'views' }).views[0].includes
 	const made = ask({
 		do: 'capture',
@@ -57,6 +57,8 @@ export function story({ ask }) {
 		],
 	}).keys
 	ask({ do: 'capture', by: bot, datums: [{ content: 31, connects: { subject: made.eve, field: made.age } }] })
+	// The application says that an age is one value, so two that hold are a disagreement.
+	ask({ do: 'capture', by: ann, datums: [{ connects: { view, reads: made.age, 'by rule': 'current' } }] })
 	ask({ do: 'edit', fact: made.moved, content: 'Rome', meaning: 'recorded wrongly', by: ann, view: 'chat' })
 	const first = ask({ do: 'post', thread: made.thread, text: 'Shall we ship?', by: ann })
 	const second = ask({

@@ -69,7 +69,7 @@ impl Inbox {
                 false => texts.join(" / ").into(),
             };
             let mut marks = shown::marks(datum);
-            if state["state"][0]["disagree"] == true {
+            if state["state"][0]["disagree"] == true && state["state"][0]["rule_set"] == true {
                 marks.push("disagree".into());
             }
             marks.extend(facts.iter().flat_map(shown::marks));

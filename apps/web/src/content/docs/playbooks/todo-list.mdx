@@ -16,7 +16,7 @@ export DNA_BY=Ada
 dna datum add --name "Groceries" --alias groceries
 dna set add groceries --name "Buy milk" --alias milk
 dna set add groceries --name "Buy bread" --alias bread
-dna fact add milk due 2026-12-26
+dna fact add milk due=2026-12-26
 ```
 
 ## 2. Finish one, and see what is open
@@ -24,7 +24,7 @@ dna fact add milk due 2026-12-26
 A todo is open as long as it has no fact `done`:
 
 ```sh
-dna fact add bread done true
+dna fact add bread done=true
 dna set show groceries --field name --field due --without-field done
 ```
 
@@ -35,10 +35,10 @@ members[1]{id,by,name,due}:
 
 ## 3. It was not done after all
 
-Take the fact back. Do not write `done false`, because the todo would then still have a fact `done`, and stay hidden:
+Remove the fact. Do not write `done false`, because the todo would then still have a fact `done`, and stay hidden:
 
 ```sh
-dna fact withdraw bread done
+dna fact remove bread done
 dna set show groceries --field name --field due --without-field done
 ```
 

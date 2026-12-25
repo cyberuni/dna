@@ -33,6 +33,21 @@ pub struct Edit {
     pub why: Option<Ref>,
 }
 
+impl Capture {
+    /// Puts the datums of another capture of the same author after these, so that both are kept or neither.
+    pub fn and(&mut self, other: Capture) {
+        let before = self.datums.len();
+        self.datums.extend(other.datums.into_iter().map(|mut datum| {
+            for link in &mut datum.links {
+                if let Ref::New(at) = &mut link.to {
+                    *at += before;
+                }
+            }
+            datum
+        }));
+    }
+}
+
 impl Edit {
     pub fn of(fact: Id, by: Id) -> Self {
         Edit {
@@ -116,7 +131,8 @@ impl Edit {
             edited = edited.link(v::STARTS_AT, start);
         }
         edited = match meaning {
-            Meaning::Happened => edited.link(v::FOLLOWS, self.fact),
+            // It takes the place of the fact that it follows, and of no other value of the field.
+            Meaning::Happened => edited.link(v::FOLLOWS, self.fact).link(v::ADDED_BESIDE, field),
             Meaning::RecordedWrongly => edited.link(v::REPLACES, self.fact),
         };
         datums.insert(0, edited);

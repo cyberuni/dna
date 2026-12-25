@@ -171,17 +171,26 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             chain: HashSet<Id>,
             captures: [Id; 2],
             order: (i64, Id),
+            beside: bool,
+            /// The first of each chain that it follows.
+            follows: HashSet<Id>,
         }
         let mut sources: HashMap<Option<Id>, Vec<Place>> = HashMap::new();
         for (id, span) in placed.iter().filter(|(_, span)| span.started(at)) {
             let taken = self.taken(*id)?;
             let first = *taken.chain.last().unwrap_or(id);
             let capture = |id| Ok::<_, Refusal>(self.recording(id)?.map_or(id, |recording| recording.id));
+            let mut follows = HashSet::new();
+            for followed in &taken.follows {
+                follows.insert(*self.taken(*followed)?.chain.last().unwrap_or(followed));
+            }
             sources.entry(taken.source).or_default().push(Place {
                 id: *id,
                 chain: taken.chain.iter().copied().collect(),
                 captures: [capture(*id)?, capture(first)?],
                 order: (span.starts, first),
+                beside: taken.beside,
+                follows,
             });
         }
         let mut ended_by_later: HashMap<Id, Id> = HashMap::new();
@@ -196,7 +205,12 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                         let starts_later = later.order.0 > earlier.order.0;
                         let is_apart =
                             later.captures[0] != earlier.captures[0] && later.captures[1] != earlier.captures[1];
-                        (starts_later || is_apart) && later.chain.is_disjoint(&earlier.chain)
+                        // One that was said beside the others ends another that follows the same fact, and one that was
+                        // captured after it, not beside, and that starts earlier in the world (D147).
+                        let takes_place = !later.beside
+                            || !later.follows.is_disjoint(&earlier.follows)
+                            || (!earlier.beside && starts_later && earlier.captures[1] > later.captures[1]);
+                        (starts_later || is_apart) && takes_place && later.chain.is_disjoint(&earlier.chain)
                     });
                 if let Some(later) = later {
                     ended_by_later.insert(earlier.id, later.id);

@@ -89,6 +89,30 @@ test('a datum is shown whole, and everything on it leads on (R608 to R617, R664)
 	await page.until(has('part of the starting vocabulary'))
 })
 
+test('several values with no rule are shown with who said each, and not as a disagreement', async () => {
+	const { page } = await opened(
+		({ shop }) => datum(shop),
+		({ ask }) => {
+			const { by } = ask({ do: 'new-view', name: 'x', by: 'me', include: ['me', 'you'] })
+			const [, you] = ask({ do: 'views' }).views[0].includes
+			const made = ask({
+				do: 'capture',
+				by,
+				datums: [
+					{ key: 'shop', content: 'shop' },
+					{ content: 'tea', connects: { subject: '#shop', field: 'name' } },
+				],
+			}).keys
+			ask({ do: 'capture', by: you, datums: [{ content: 'coffee', connects: { subject: made.shop, field: 'name' } }] })
+			return made
+		},
+	)
+	await page.until(has('coffee'))
+	const shown = await page.run(main)
+	assert.ok(shown.includes('tea') && shown.includes('you'), shown)
+	assert.ok(!shown.includes('disagreement'), shown)
+})
+
 test('what an answer is unsure of is said beside its field, each in its own words (R615)', async () => {
 	const { told, page, visit } = await opened(
 		({ shop }) => datum(shop),

@@ -80,6 +80,8 @@ vocabulary! {
     READ_TO = 141, "read to";
     DEALT_WITH = 142, "dealt with";
     MENTIONS = 143, "mentions";
+    // A fact that is one more value of its field, so it ends no value that is there (D147).
+    ADDED_BESIDE = 144, "added beside";
 
     CURRENT = 200, "current";
     EVERY = 201, "every";

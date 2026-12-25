@@ -188,6 +188,10 @@ flowchart TD
   <!-- ail sdd.from: UC5 -->
 - **R128** (assumed) An edit is refused when the actor does not say whether something happened or was recorded wrongly, and the schema of the view in use says neither for that field, or says both (E109).
   <!-- ail sdd.from: UC5; sdd.decided-by: decisions#D2 -->
+- **R1021** (assumed) A fact that an edit adds because something happened connects its field as `added beside` (ask#R1019), so that it takes the place of the one fact that the edit names, and of no other that holds (E107).
+  <!-- ail sdd.from: UC5; sdd.decided-by: decisions#D147 -->
+- **R1022** (assumed) An edit can name further facts, each with its new value, under `also`, with one meaning, start, and author for all. All are edited in one capture, or none is when one of them is refused (E101, E107, E108).
+  <!-- ail sdd.from: UC5; sdd.decided-by: decisions#D147 -->
 - **R129** (assumed) Two edits that name the same fact are both kept, each as a fact of its own (E107, E108).
   <!-- ail sdd.from: UC5; sdd.decided-by: decisions#D37 -->
 - **R130** (assumed) An edit that names a datum which is no fact, which the store does not hold, or which was dropped, is refused, naming it (E111).

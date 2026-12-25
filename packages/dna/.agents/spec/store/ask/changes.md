@@ -220,6 +220,8 @@ replacements stay a disagreement, because both claim the same place. `spec.md` s
 
 A third judge asked about a replacement captured with another fact. The wording now says what decides: the captures, of the facts and of what they stand for.
 
+The owner approved that `fact add` always adds, 2026-12-25 (decisions#D147). What a fact ends is narrowed for one that was said beside the others. Updated: text.
+
 ## R214
 
 The specification: a fact holds until the fact that follows it starts.
@@ -945,3 +947,11 @@ Independent review, 2026-12-25 (decisions#D146). A datum merged into two was nam
 ## R1009
 
 So that a part of a search lists as many as are asked, and programs that ask without it get every match (decisions#D146). Added.
+
+## R1019
+
+The owner approved that `fact add` always adds, 2026-12-25 (decisions#D147). How the model holds it is the agent's choice. Added.
+
+## R1020
+
+The owner approved that several values are not called a disagreement, 2026-12-25 (decisions#D147). The field of the answer is the agent's choice. Added.

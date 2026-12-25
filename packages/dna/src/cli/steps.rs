@@ -2,6 +2,9 @@
 
 use serde_json::Value;
 
+/// One word of a command that is offered. A placeholder is borrowed, so that it is still known as one.
+pub type Word = std::borrow::Cow<'static, str>;
+
 /// How a view is named in a command: by its name, unless that cannot stand on one line.
 pub fn called(view: &Value) -> Option<&str> {
     let name = view["name"].as_str();
@@ -17,6 +20,7 @@ pub fn called(view: &Value) -> Option<&str> {
 pub static YOU: &str = "<you>";
 pub static IDENTITY: &str = "<your-identity>";
 pub static DATUM: &str = "<datum>";
+pub static FIELD: &str = "<field>";
 pub static ALIAS: &str = "<alias>";
 pub static TEXT: &str = "<text>";
 pub static NAME: &str = "<name>";
@@ -26,16 +30,19 @@ pub static VALUE: &str = "<value>";
 pub static FILE: &str = "<file>";
 
 fn is_placeholder(word: &str) -> bool {
-    let all = [YOU, IDENTITY, DATUM, ALIAS, TEXT, NAME, TOPIC, WORDS, VALUE, FILE];
+    let all = [
+        YOU, IDENTITY, DATUM, FIELD, ALIAS, TEXT, NAME, TOPIC, WORDS, VALUE, FILE,
+    ];
     all.iter()
         .any(|one| std::ptr::eq(one.as_ptr(), word.as_ptr()) && one.len() == word.len())
 }
 
 /// The flags of offered commands that take no value, and those that take one.
 const SWITCHES: [&str; 5] = ["--help", "--full", "--follow", "--corrected-too", "--include-all"];
-const VALUED: [&str; 17] = [
+const VALUED: [&str; 19] = [
     "--after",
     "--answers",
+    "--because",
     "--before",
     "--by",
     "--fact",
@@ -50,6 +57,7 @@ const VALUED: [&str; 17] = [
     "--of",
     "--part",
     "--replaces",
+    "--starts",
     "--view",
 ];
 
@@ -233,7 +241,9 @@ fn quoted(word: &str) -> String {
         let escaped = word.replace('\\', "\\\\").replace('\n', "\\n").replace('\r', "\\r");
         return format!("\"$(printf %b {})\"", quoted(&escaped));
     }
+    // zsh reads a word that begins with `=` as the name of a command.
     let is_bare = !word.is_empty()
+        && !word.starts_with('=')
         && word
             .chars()
             .all(|one| one.is_ascii_alphanumeric() || "_-./:=@,+".contains(one));

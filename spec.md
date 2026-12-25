@@ -118,7 +118,8 @@ DNA has no built-in clock. Two kinds of time are connected, like anything else.
 
 A fact with no start holds from the beginning of its scope's timeline. A fact holds until the `ends at` it was captured
 with, or until the fact that follows it starts. For a field read as "current", a later fact from the same source also ends the
-earlier one, with or without `follows`. Later means that it starts later, or, when both start together, that it was recorded later. Facts of one capture that start together do not end each other. The source is what the recording says it is `from`, or its author when it says nothing.
+earlier one, with or without `follows`, unless the later one was said as one value beside the others, through the role
+`added beside`. Such a fact ends one that follows the same fact as it does, and one said about the past after it. Later means that it starts later, or, when both start together, that it was recorded later. Facts of one capture that start together do not end each other. The source is what the recording says it is `from`, or its author when it says nothing.
 A later fact from another source that follows nothing does not end it: the two disagree. So do two replacements of one same fact,
 whatever their starts, because both claim its place.
 
@@ -286,7 +287,7 @@ datum that stands for both.
 
 | For | Roles |
 | --- | --- |
-| Facts | subject, field, value, because |
+| Facts | subject, field, value, because, added beside |
 | Recording | recorded, by, from, why |
 | World time | starts at, ends at, follows, timeline |
 | Correction | replaces, withdraws, confirms |

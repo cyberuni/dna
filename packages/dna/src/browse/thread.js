@@ -161,7 +161,7 @@ function item(screen, message, who, reply, mark) {
 			moments(screen, message.recording),
 		),
 		facts.length > 1 && [
-			tag('disagreement', 'warn'),
+			state.disagree && state.rule_set && tag('disagreement', 'warn'),
 			facts.map((fact) => el('div', { class: 'datum' }, link(fact.recording.by), ': ', says(fact))),
 		],
 		facts.length === 1 && [says(facts[0]), facts[0].in_doubt && tag('in doubt', 'warn')],

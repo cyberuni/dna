@@ -7,4 +7,4 @@
 
 | Spec | Sections | Judge | Date | Commit | Inputs |
 | --- | --- | --- | --- | --- | --- |
-| README.md | Non-goals, Key terms, Actors and goals, Use cases, Open questions | claude-opus-5-6 | 2026-12-24 | bd7a719 | README.md@25c22c60580c |
+| README.md | all | claude-sonnet-5-6 | 2026-12-24 | 65c9e0c | README.md@f8028d956cb3 |

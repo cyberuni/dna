@@ -254,8 +254,10 @@ fn broken(steps: &[Step], held: &[usize], holds: &[usize]) -> Option<&'static st
     let is_planned = starts_later(steps, new);
     let (named, may_be_back) = match steps[new] {
         Plain(..) => {
-            let is_left_empty = !held.is_empty() && holds.is_empty();
             let own = |one: usize| line(steps, one) == line(steps, new);
+            // A removal says that nothing holds after it, also instead of a value that is said later and starts before.
+            let was_removed = steps.iter().any(|step| matches!(*step, Remove(named, _) if own(named)));
+            let is_left_empty = !held.is_empty() && holds.is_empty() && !was_removed;
             let ends_another = held.iter().any(|one| !holds.contains(one) && !own(*one));
             return (is_back || is_left_empty || ends_another).then_some("a plain fact ends only its own line");
         }

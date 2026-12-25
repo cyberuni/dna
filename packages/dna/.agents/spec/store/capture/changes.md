@@ -346,4 +346,4 @@ A third independent review found that a correction from an earlier time left not
 
 ## R1037
 
-Three reviews each found a new corner, 2026-12-25 (decisions#D147). The coordinator of the work asked for what must be true after every edit, and a test over all short histories. Two exceptions came from that test. Added.
+Three reviews each found a new corner, 2026-12-25 (decisions#D147). The coordinator of the work asked for what must be true after every edit, and a test over all short histories. The exceptions came from that test. Added.

@@ -84,7 +84,7 @@ fn the_old_variable_is_refused_unless_the_new_one_or_the_option_names_the_view()
         Place::told(command)
     };
     for typed in [
-        &["datum", "find", "a"][..],
+        &["datum", "search", "a"][..],
         &["thread"],
         &["answer"],
         &["change", "recent"],
@@ -94,8 +94,8 @@ fn the_old_variable_is_refused_unless_the_new_one_or_the_option_names_the_view()
         assert_eq!(told.status, 2, "{typed:?}: {}", told.out);
         assert!(told.out.contains("DNA_INSTANCE is now DNA_VIEW"), "{}", told.out);
     }
-    run(&["datum", "find", "a"], true).done();
-    run(&["datum", "find", "a", "--view", "chat"], false).done();
+    run(&["datum", "search", "a"], true).done();
+    run(&["datum", "search", "a", "--view", "chat"], false).done();
     // These take no view, so they read neither.
     run(&["view", "list"], false).done();
     run(&["store", "show"], false).done();

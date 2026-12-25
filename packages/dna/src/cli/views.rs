@@ -4,6 +4,7 @@ use super::{
     names::{is_identity, listed, Names},
     run::{Cli, Stop, Told},
 };
+use crate::service::caseless;
 use clap::Args;
 use serde_json::{json, Value};
 
@@ -32,24 +33,29 @@ pub struct Change {
     by: String,
 }
 
-/// An identity, an alias, or a name stands for who it names. Any other text stays, and names a new person. `wide` looks
-/// for every datum of the name, and otherwise only for those that the view in use includes.
-fn held_or_new(names: &Names<'_>, text: &str, wide: bool) -> Result<String, Stop> {
+/// An identity, an alias, or a name stands for who it names, also one that the view in use does not include. Any other
+/// text stays, and names a new person. Who is acting is looked for first among those that the view includes.
+fn held_or_new(names: &Names<'_>, text: &str, acting: bool) -> Result<String, Stop> {
     let reads = names.view_if_any().is_some() && !is_identity(text) && names.word(text)?.is_none();
     if reads && !text.trim().is_empty() {
-        let found = names.alias(text)?;
-        if found.len() > 1 {
-            return names.person(text);
-        }
-        if let Some(found) = found.into_iter().next() {
-            return Ok(found);
-        }
-        let named = match wide {
-            true => names.having(text)?,
-            false => names.included_named(text)?,
-        };
-        if let Some(one) = names.only_one(text, named)? {
-            return Ok(one);
+        for any_case in [false, true] {
+            // A word of DNA is given as it is held, and is then refused as that word.
+            if any_case && names.word_in_any_case(text)?.is_some() {
+                return Ok(caseless(text).into_owned());
+            }
+            if let Some(found) = names.one_of(text, text, any_case)? {
+                return Ok(found);
+            }
+            if acting {
+                let included = names.included_named(text, any_case)?;
+                if let Some(one) = names.only_one(text, included)? {
+                    return Ok(one);
+                }
+            }
+            let named = names.having(text, any_case)?;
+            if let Some(one) = names.only_one(text, named)? {
+                return Ok(one);
+            }
         }
     }
     Ok(text.into())
@@ -73,12 +79,28 @@ impl New {
         } else {
             &self.include
         };
-        // Who sets it up is read as before, unless the same text is included, which then stands for one datum.
-        let by = held_or_new(&names, &self.by, self.include.contains(&self.by))?;
-        let include = include
+        let mut by = held_or_new(&names, &self.by, true)?;
+        // The same text as `--by` means the same one.
+        let taken = by.clone();
+        let mut include = include
             .iter()
-            .map(|one| held_or_new(&names, one, !self.include.is_empty()))
+            .map(|one| match *one == self.by {
+                true => Ok(taken.clone()),
+                false => held_or_new(&names, one, false),
+            })
             .collect::<Result<Vec<_>, _>>()?;
+        // New persons whose names differ only by case are one, with the name that `--by` gives, else the first of
+        // `--include`.
+        let mut first: Vec<String> = vec![];
+        for who in [&mut by].into_iter().chain(&mut include) {
+            if is_identity(who) {
+                continue;
+            }
+            match first.iter().find(|one| caseless(one) == caseless(who)) {
+                Some(one) => *who = one.clone(),
+                None => first.push(who.clone()),
+            }
+        }
         let mut new: Vec<&String> = vec![];
         for who in include.iter().chain([&by]) {
             if !is_identity(who) && !new.contains(&who) {
@@ -94,7 +116,7 @@ impl New {
         }
         let mut steps = cli.out.steps();
         steps.offer(&["thread", "list"], Some(&self.name));
-        cli.new_view(&answer, steps)?;
+        cli.new_view(&answer, &names, steps)?;
         Ok(())
     }
 }
@@ -164,7 +186,7 @@ impl Change {
                     }
                 }
                 // A name that is given twice is one new person.
-                None if new.contains(&text) => {}
+                None if new.iter().any(|one| caseless(one) == caseless(text)) => {}
                 None => {
                     new.push(text);
                     let key = format!("who{}", new.len());
@@ -181,7 +203,7 @@ impl Change {
             .filter_map(|one| one.as_str().filter(|one| !one.starts_with('#')).map(Into::into))
             .collect();
         for name in new {
-            let same = names.named_among(&held, name)?;
+            let same = names.named_among(&held, name, true)?;
             if !same.is_empty() {
                 let message = format!("{name:?} is also the name of {}, which is given too", listed(&same));
                 return Err(Stop::offered(
@@ -230,14 +252,20 @@ fn to_include(names: &Names<'_>, included: &[String], text: &str) -> Result<Opti
     } else if text.trim().is_empty() {
         return Err(Stop::refused("not-a-name", "an empty text is no name"));
     } else {
-        let mut handled = names.alias(text)?;
-        if handled.len() > 1 {
-            names.person(text)?;
+        let mut found = None;
+        for any_case in [false, true] {
+            if any_case && names.word_in_any_case(text)?.is_some() {
+                return Err(Names::not_a_person(text));
+            }
+            found = match names.one_of(text, text, any_case)? {
+                Some(one) => Some(one),
+                None => names.only_one(text, names.having(text, any_case)?)?,
+            };
+            if found.is_some() {
+                break;
+            }
         }
-        match handled.pop() {
-            Some(one) => Some(one),
-            None => names.only_one(text, names.having(text)?)?,
-        }
+        found
     };
     if found.as_ref().is_some_and(|found| included.contains(found)) {
         let message = format!("the view includes {text:?} already");

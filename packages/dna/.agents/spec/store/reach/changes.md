@@ -628,6 +628,8 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 
 The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text. `alias` is a group, and `datum alias` is gone (decisions#D145).
 
+`datum find` is gone (decisions#D146). Updated: text.
+
 ## R575
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). cyberuni/dna#32 proposes the defaults in a table.
@@ -788,6 +790,8 @@ The owner asked for an alias that stands for a person, 2026-12-25 (decisions#D14
 
 The owner approved that every place which takes a datum takes its id, its alias, or its name, 2026-12-25 (decisions#D145). The first form read a name of included ones only, which the agent had chosen, so `datum add --name Ann` and then `fact add Ann` failed. Updated: text. A plain alias names a field only when it leads to one, and merged datums are one by name (decisions#D145). A field is looked for in every scope (decisions#D145).
 
+Letter case is read as R1002 says, and `datum find` is gone (decisions#D146). Updated: text.
+
 ## R881
 
 Agent's choice, 2026-12-24 (decisions#D123). A wrong or a shared handle must not change, or erase, some other datum.
@@ -817,6 +821,10 @@ Second code review, 2026-12-25 (decisions#D144). What both options together do w
 The rule by which these read a name is now that of every datum (R880), and a refusal for several is R988 (decisions#D145). Updated: text.
 
 Who acts is still one that the view includes. What a name is comes from R880 now, and a name of one that is not included has its own refusal, R992 (decisions#D145). Updated: text. An alias obeys what a name obeys, after a review showed that an alias of one who is not included recorded what did not count (decisions#D145). Who is shut out by an alias of their name is told how to get it back (decisions#D145).
+
+Letter case (decisions#D146). Updated: text.
+
+An exact alias or name of a datum that is not included is not passed over (decisions#D146). Updated: text.
 
 ## R883
 
@@ -856,6 +864,8 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 
 The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text. Refuses what `alias add` refuses, and offers `alias remove` (decisions#D145).
 
+Letter case (decisions#D146). Updated: text.
+
 ## R887
 
 Agent's choice, 2026-12-24 (decisions#D123). Saying something about a thing needed hand-written JSON.
@@ -877,6 +887,8 @@ Code review, 2026-12-25 (decisions#D144). Facts under the old name of a word are
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text. A text that leads to no field makes one (decisions#D145). Says when the text of a new field is an alias too (decisions#D145).
+
+A field that differs only by case is used, and the answer names it (decisions#D146). Updated: text.
 
 ## R889
 
@@ -961,6 +973,12 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 A name of one that the view of `DNA_VIEW` includes made a second datum of that name, which no name could tell apart. It is now taken, as at every other place (decisions#D145, the agent's choice). Updated: text.
 
 `--include` takes a datum of the name whether or not the view of `DNA_VIEW` includes it (decisions#D145). The rest of `view new` is left for later work. Updated: text.
+
+Independent review, 2026-12-25 (decisions#D146). `view new --by Bob` set the view up by an included `bob` while another datum was named `Bob`. `--by` is read as `--include` is. Updated: text.
+
+The owner approved this fix, 2026-12-25 (decisions#D146). `view new` read `--by` as it read `--include`, so `--by Dee` was refused when the view in use included one Dee and the store held another. In every other command `--by Dee` takes the included one. `--by` of `view new` now takes it too, and only then looks at the others. `--include` is unchanged, except that the same text as `--by` means the same one. The answer now shows who was taken for `--by` by name and identity. Updated: text.
+
+The name was read in the new view, which may not include who gave it, so one that was not included showed no name. Found in review, 2026-12-25 (decisions#D146).
 
 ## R898
 
@@ -1086,6 +1104,8 @@ Updated through the command: text; added sdd.from ask#R935; removed sdd.from ask
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+A search leads to the datum (decisions#D146). Updated: text.
+
 ## R944
 
 Agent's choice, 2026-12-24 (decisions#D127). In the trial, `datum show` refused a text that was exactly the name of one thing, and agents then read the list of changes. R882 then let only a voice be named. Since decisions#D145 a name finds any datum, and the search is offered for a text that leads to none.
@@ -1093,6 +1113,8 @@ Agent's choice, 2026-12-24 (decisions#D127). In the trial, `datum show` refused 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. Simpler first: naming the datums that are called so is left out. Updated through the command: text.
 
 A name now stands for a datum that the view includes (R880), so the old reason was no longer true (decisions#D145). Updated: text.
+
+`datum find` is gone (decisions#D146). Updated: text.
 
 ## R960
 
@@ -1123,6 +1145,8 @@ Independent spec judge, 2026-12-25, after the rename (decisions#D144). A handle 
 ## R984
 
 The owner approved `alias add` as the command, 2026-12-25 (decisions#D145). Added.
+
+`datum find` is gone (decisions#D146). Updated: text.
 
 ## R985
 
@@ -1156,9 +1180,13 @@ So that a refusal does not say that nobody has a name that a datum has (decision
 
 Added (decisions#D145). Says where the old text still leads (decisions#D145).
 
+Letter case (decisions#D146). Updated: text.
+
 ## R994
 
 Added (decisions#D145). Says where the text still leads, and that what is connected again is given anew (decisions#D145). The text may still lead elsewhere (decisions#D145).
+
+Letter case (decisions#D146). Updated: text.
 
 ## R995
 
@@ -1180,6 +1208,32 @@ Added (decisions#D145). Says what `--by` then means (decisions#D145).
 
 Added (decisions#D145).
 
+Letter case (decisions#D146). Updated: text.
+
 ## R1000
 
 Added (decisions#D145). Merged datums, and who gave what was connected again (decisions#D145).
+
+## R1002
+
+The owner approved that the commands read a text exactly first and then without regard to case, 2026-12-25 (decisions#D146). Added.
+
+Independent review, 2026-12-25 (decisions#D146). `--by Bob` was recorded by `bob` while another datum was named `Bob`. An exact alias or name now stops a match by case, and the statement was made clearer. `fact edit` and `fact withdraw` name the field. Updated: text.
+
+Independent review, 2026-12-25 (decisions#D146). Points to R897 for `view new --by`. Updated: text.
+
+## R1004
+
+The owner approved that a new alias that differs only by case is refused and that a name may differ so, 2026-12-25 (decisions#D146). Added.
+
+Independent review, 2026-12-25 (decisions#D146). Two aliases of one command lead nowhere yet, so the refusal names the two texts. The alias that is changed does not stand in its own way. Updated: text.
+
+## R1006
+
+The owner approved that `datum find` goes, 2026-12-25 (decisions#D146). Added.
+
+## R1007
+
+The owner approved that a search leads to the datum, 2026-12-25 (decisions#D146). The rows are the agent's choice. Added.
+
+Independent review, 2026-12-25 (decisions#D146). A part could show no row while a datum matched, and two items of `--full` could not be told apart. Updated: text.

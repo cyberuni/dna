@@ -187,7 +187,7 @@ impl Add {
                     datums.push(json!({ "key": "field", "content": self.field }));
                     datums.push(json!({ "key": "alias", "content": alias }));
                     datums.push(json!({ "connects": { "alias": "#alias", "of": "#field" } }));
-                    unless.push(json!({ "do": "alias", "alias": alias, "asked": names.now()? }));
+                    unless.push(json!({ "do": "alias", "alias": alias, "any_case": true, "asked": names.now()? }));
                 }
                 Some(field) if rule(&names, field)? == "current" => {
                     unless.push(json!({ "do": "state", "thing": thing, "field": field, "asked": names.now()? }));
@@ -209,7 +209,10 @@ impl Add {
             datums.push(json!({ "key": "fact", "content": content(&self.value), "connects": connects }));
             // A text that is an alias of a datum that is no field makes a field all the same.
             let other = match &field {
-                None => names.alias(&self.field)?,
+                None => match names.alias(&self.field)? {
+                    exact if exact.is_empty() => names.alias_in_any_case(&self.field)?,
+                    exact => exact,
+                },
                 Some(_) => vec![],
             };
             let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
@@ -228,6 +231,11 @@ impl Add {
             let mut lead = vec![("fact", fact)];
             if field.is_none() {
                 lead.push(("field", answer["keys"]["field"].clone()));
+            }
+            // The field that was used, when the text differs from it by case.
+            if let Some(used) = field.as_deref().filter(|used| names.was_folded(used)) {
+                lead.push(("field", cli.labels(&names, &[used.to_owned()])?.into()));
+                answer["field"] = used.into();
             }
             if !other.is_empty() {
                 let note = format!(
@@ -296,6 +304,8 @@ impl Edit {
     fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = cli.names(self.view.as_deref());
         let by = names.person(&self.by)?;
+        // The field that was used, when the text differs from it by case.
+        let mut folded = None;
         let (fact, value) = match &self.fact {
             Some(fact) => (names.datum(fact)?, &self.words[0]),
             None => {
@@ -313,6 +323,7 @@ impl Edit {
                 let Some(field_held) = names.field_if_any(field)? else {
                     return Err(none(next));
                 };
+                folded = names.was_folded(&field_held).then(|| field_held.clone());
                 let facts = holding(&names, &held, &field_held)?;
                 match facts.as_slice() {
                     [] => return Err(none(next)),
@@ -338,8 +349,14 @@ impl Edit {
             "do": "edit", "fact": fact, "content": content(value), "by": by,
             "meaning": self.meaning, "starts": self.starts, "view": names.view_if_any(),
         });
-        let answer = names.ask(&request)?;
+        let mut answer = names.ask(&request)?;
         let mut steps = cli.out.steps();
+        if let Some(used) = folded {
+            answer["field"] = match cli.out.is_json() {
+                true => used.into(),
+                false => cli.labels(&names, &[used])?.into(),
+            };
+        }
         match self.field_edited(&names, &fact)? {
             Some(([thing, field], view)) => steps.offer(&["fact", "history", &thing, &field], Some(&view)),
             None => steps.offer(&["datum", "get", answer["fact"].as_str().unwrap_or_default()], None),
@@ -412,6 +429,7 @@ impl Withdraw {
         let mut steps = cli.out.steps();
         // The thing and the field whose history is offered, and the view to ask it in.
         let mut history = None;
+        let mut folded = None;
         let fact = match &self.fact {
             Some(fact) => {
                 let fact = names.datum(fact)?;
@@ -426,7 +444,9 @@ impl Withdraw {
                 let [thing, field] = [&self.words[0], &self.words[1]];
                 let view = names.view()?.to_owned();
                 let held = names.datum(thing)?;
-                let facts = holding(&names, &held, &names.field(field)?)?;
+                let field_held = names.field(field)?;
+                folded = names.was_folded(&field_held).then(|| field_held.clone());
+                let facts = holding(&names, &held, &field_held)?;
                 match facts.as_slice() {
                     [] => {
                         let message = format!("no fact holds now in {field:?} for {thing:?}");
@@ -471,7 +491,7 @@ impl Withdraw {
         let capture = json!({
             "do": "capture", "by": by, "datums": [{ "connects": { "withdraws": fact } }],
         });
-        let answer = names.ask(&capture)?;
+        let mut answer = names.ask(&capture)?;
         if let Some((thing, field, view)) = history {
             // The fact that was withdrawn can be the name that the thing was typed by.
             steps.offer(&["fact", "history", &names.said(&thing), &field], Some(&view));
@@ -480,7 +500,12 @@ impl Withdraw {
             let id = answer["ids"][0].as_str().unwrap_or_default();
             steps.offer(&["datum", "get", id], None);
         }
-        cli.captured(&answer, &[("withdrawn", json!([fact]))], steps);
+        let mut lead = vec![("withdrawn", json!([fact]))];
+        if let Some(used) = folded {
+            lead.push(("field", cli.labels(&names, std::slice::from_ref(&used))?.into()));
+            answer["field"] = used.into();
+        }
+        cli.captured(&answer, &lead, steps);
         Ok(())
     }
 }

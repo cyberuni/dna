@@ -222,7 +222,7 @@ fn skill_prints_the_instructions() {
         "dna datum search",
         "dna view new",
         "DNA_BY",
-        "dna datum find",
+        "dna datum show <thing>",
         "dna thread list",
         "dna set show",
         "dna datum add",
@@ -247,7 +247,7 @@ fn skill_prints_the_instructions() {
     assert!(text.contains(told), "R976");
     let at = |command: &str| text.find(command).unwrap();
     assert!(
-        at("dna datum search") < at("dna datum find"),
+        at("dna datum search") < at("dna datum show"),
         "R924: search comes first"
     );
     assert!(!text.contains("list:things"), "D128");

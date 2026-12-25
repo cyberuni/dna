@@ -54,6 +54,10 @@ pub fn place_of_view(action: &str) -> Place {
     }
 }
 
+fn any_case() -> Value {
+    json!({ "type": "boolean", "description": "Do not regard letter case in the text" })
+}
+
 fn text(about: &str) -> Value {
     json!({ "type": "string", "description": about })
 }
@@ -156,7 +160,7 @@ fn tool(name: &str, title: &str, about: &str, required: &[&str], properties: Val
 fn unless() -> Value {
     json!({
         "type": "array",
-        "description": "Questions that must find nothing. When one finds something, nothing is captured, and you are told what was found. Use it to claim, register or answer something only when nobody has yet. Each is written as one of: {\"do\":\"alias\",\"alias\":\"acme/shop#12\"}, {\"do\":\"connecting\",\"connects\":[{\"role\":\"answers\",\"to\":\"<message>\"}]}, {\"do\":\"state\",\"thing\":\"<identity>\",\"field\":\"<field>\"}. Each may have `asked`. Only those that count are seen: with \"asked\":{\"only\":\"every\"} everyone is",
+        "description": "Questions that must find nothing. When one finds something, nothing is captured, and you are told what was found. Use it to claim, register or answer something only when nobody has yet. Each is written as one of: {\"do\":\"alias\",\"alias\":\"acme/shop#12\"}, which with \"any_case\":true also finds an alias that differs only by case, and with \"but\":{\"alias\":\"<text>\",\"of\":\"<identity>\"} does not count that one alias of that datum, {\"do\":\"connecting\",\"connects\":[{\"role\":\"answers\",\"to\":\"<message>\"}]}, {\"do\":\"state\",\"thing\":\"<identity>\",\"field\":\"<field>\"}. Each may have `asked`. Only those that count are seen: with \"asked\":{\"only\":\"every\"} everyone is",
         "items": { "type": "object" }
     })
 }
@@ -291,15 +295,15 @@ pub fn all() -> Vec<Value> {
             "Find by alias",
             "Find a datum by its alias in another place, such as acme/shop#12.",
             &["alias"],
-            json!({ "alias": text("The alias, exactly"), "asked": asked() }),
+            json!({ "alias": text("The alias, exactly"), "any_case": any_case(), "asked": asked() }),
             reads(),
         ),
         tool(
             "dna_named",
             "Find by name",
-            "Find the datums whose field `name` holds exactly this text, letter case included.",
+            "Find the datums whose field `name` holds exactly this text, letter case included unless `any_case` is true.",
             &["name"],
-            json!({ "name": text("The name, exactly"), "asked": asked() }),
+            json!({ "name": text("The name, exactly"), "any_case": any_case(), "asked": asked() }),
             reads(),
         ),
         tool(
@@ -307,7 +311,7 @@ pub fn all() -> Vec<Value> {
             "List aliases",
             "List the aliases that lead somewhere, each with its datum and the datum that connects the two. To remove one, capture a datum that `withdraws` that connection.",
             &[],
-            json!({ "alias": text("Only this alias, exactly"), "of": text("Only those of this datum, by identity, and of all merged with it"), "without_fields": { "type": "boolean", "description": "Leave out the aliases that begin with `field:`, and count them" }, "part": part(), "asked": asked() }),
+            json!({ "alias": text("Only this alias, exactly"), "any_case": any_case(), "of": text("Only those of this datum, by identity, and of all merged with it"), "without_fields": { "type": "boolean", "description": "Leave out the aliases that begin with `field:`, and count them" }, "part": part(), "asked": asked() }),
             reads(),
         ),
         tool(
@@ -318,6 +322,7 @@ pub fn all() -> Vec<Value> {
             json!({
                 "words": text("The words, such as: sourdough starter"),
                 "corrected_too": { "type": "boolean", "description": "Also give what was corrected" },
+                "listed_only": { "type": "boolean", "description": "Give only the matches that list a datum: see `leads_to`" },
                 "part": part_of_words(),
                 "asked": asked()
             }),

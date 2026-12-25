@@ -144,6 +144,8 @@ flowchart TD
   <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D86 -->
 - **R134** (assumed) A question that must find nothing sees every capture confirmed before, and nothing of the capture that names it (E100, E112).
   <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D86 -->
+- **R1008** (assumed) A question that must find nothing and asks what an alias leads to can ask with `any_case` (ask#R1003). It can also name one alias of one datum in `but`, which then does not count, so that a capture that takes that alias away can give one that differs from it only by case (E100, E112).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D146 -->
 - **R135** (assumed) A capture is refused, saying why, when one of its questions would be refused in Ask, or names a point or a moment for it to be recorded by (ask#R292) (E113).
   <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D86 -->
 - **R136** (assumed) A capture is refused, saying that DNA cannot tell, when one of its questions finds nothing and its answer says that history was dropped, or that a fact has no place on the timeline (E113).

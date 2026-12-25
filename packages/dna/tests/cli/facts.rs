@@ -42,7 +42,7 @@ fn a_fact_is_added_and_makes_its_field() {
     );
     assert_eq!(held(&ada, &ann, "age"), [json!(30)], "R887");
     // The field is found again by its text.
-    let field = ada.json(&["datum", "find", "field:age"])["datums"][0].clone();
+    let field = ada.json(&["alias", "show", "field:age"])["datum"].clone();
     let fact = ada.json(&["datum", "show", &ann])["state"].clone();
     let fact = fact
         .as_array()
@@ -223,7 +223,7 @@ fn a_fact_is_edited_by_thing_and_field_or_by_itself() {
     assert_eq!(held(&ada, &cat, "age"), [json!(-4)], "R890");
 
     // Two facts in one field, which disagree.
-    let field = ada.json(&["datum", "find", "field:job"])["datums"][0]
+    let field = ada.json(&["alias", "show", "field:job"])["datum"]
         .as_str()
         .unwrap()
         .to_owned();
@@ -308,7 +308,7 @@ fn the_history_of_a_field_is_listed_newest_first() {
     assert_eq!(ada.last(), before, "R891");
 
     // A fact that was recorded later, about an earlier time, stands before what ended it.
-    let field = ada.json(&["datum", "find", "field:job"])["datums"][0]
+    let field = ada.json(&["alias", "show", "field:job"])["datum"]
         .as_str()
         .unwrap()
         .to_owned();
@@ -385,7 +385,7 @@ fn a_long_history_stops_at_30_and_says_what_was_dropped() {
     assert!(ada.follow(&next).done().starts_with("facts[32]"), "R581, R583: {next}");
     assert_eq!(history(&ada, &thing, "count").len(), 32, "R576");
 
-    let field = ada.json(&["datum", "find", "field:count"])["datums"][0]
+    let field = ada.json(&["alias", "show", "field:count"])["datum"]
         .as_str()
         .unwrap()
         .to_owned();

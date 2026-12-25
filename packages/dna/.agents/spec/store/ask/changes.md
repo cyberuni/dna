@@ -916,6 +916,8 @@ The owner approved `alias` for the connection and what a person types, in place 
 
 The command line needs to find a datum by its name (decisions#D145), and no question did so exactly: a search for words has a limit and misses a name with no word. Added. Merged datums are one (decisions#D145). A circle of merges (decisions#D145).
 
+Letter case (decisions#D146). Updated: text.
+
 ## UC10.5
 
 The extension for a name that nothing has (decisions#D145). Added.
@@ -925,3 +927,21 @@ The extension for a name that nothing has (decisions#D145). Added.
 So that the aliases of a datum, and all of a view, can be listed, shown, and withdrawn (decisions#D145). Added. Count, parts, leaving out field aliases, and merged datums (decisions#D145). The count is the whole count (decisions#D145).
 
 The answer said whether a named datum is used as a field, and no statement did. Found in review, 2026-12-25.
+
+Letter case (decisions#D146). Updated: text.
+
+## R1003
+
+The commands need the service to compare without case, and programs stay exact unless they ask (decisions#D146). The rule of comparison is the agent's choice. Added.
+
+## R1005
+
+A search for an alias gave the text of the alias and not the datum (decisions#D146). The answer is added to, so that programs that read it go on. Added.
+
+Independent review, 2026-12-25 (decisions#D146). A fact by one who is not counted, on the text of an alias, took the datum out of a search. The alias connections now decide. Merged datums are one. Aliases are given once, where the datum is listed. Updated: text.
+
+Independent review, 2026-12-25 (decisions#D146). A datum merged into two was named as one that no match listed. Updated: text.
+
+## R1009
+
+So that a part of a search lists as many as are asked, and programs that ask without it get every match (decisions#D146). Added.

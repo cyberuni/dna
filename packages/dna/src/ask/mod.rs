@@ -11,7 +11,7 @@ mod state;
 pub mod words;
 
 pub use connect::{Match, Matches, MatchesPart, Reached, Steps, Way};
-pub use holding::{Proposed, Said, SaidPart};
+pub use holding::{Lead, Listing, Proposed, Said, SaidPart};
 pub use left::{Condition, Only};
 pub use reader::{Moment, Reader};
 pub use schema::Schema;
@@ -168,6 +168,11 @@ pub trait Network {
     fn all_aliases(&self) -> Result<Vec<Id>, Refusal>;
     /// The datums with exactly this text that some datum connects as an alias.
     fn aliases(&self, text: &str) -> Result<Vec<Id>, Refusal>;
+    /// The datums that some datum connects as an alias and whose text is this one without regard to letter case
+    /// (R1003).
+    fn aliases_in_any_case(&self, text: &str) -> Result<Vec<Id>, Refusal>;
+    /// As `saying`, without regard to letter case.
+    fn saying_in_any_case(&self, field: Id, text: &str) -> Result<Vec<Id>, Refusal>;
     /// Datums whose text may hold all the words, in recorded order in the direction of `way`, beginning after a datum.
     /// None that holds them is left out. Gives fewer than `most` only when there are no more. Recordings and the words
     /// of the vocabulary are never among them.

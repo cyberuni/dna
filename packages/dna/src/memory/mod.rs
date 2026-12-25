@@ -1,5 +1,6 @@
 //! A store in memory: the plainest thing that satisfies the ports. The SQLite store must agree with it.
 
+use crate::ask::words::caseless;
 use crate::{
     ask::{Network, Proposed, Refusal, Toward, Words},
     capture::{prepare, Capture, CaptureRefusal, Written},
@@ -253,6 +254,30 @@ impl Network for Memory {
         for datum in self.datums.values().filter(says) {
             if !self.attached(datum.id, Some(v::ALIAS))?.is_empty() {
                 found.push(datum.id);
+            }
+        }
+        Ok(found)
+    }
+
+    fn aliases_in_any_case(&self, text: &str) -> Result<Vec<Id>, Refusal> {
+        let asked = caseless(text);
+        let mut found = vec![];
+        for datum in self.datums.values() {
+            let says = matches!(datum.content(), Some(Content::Text(said)) if caseless(said) == asked);
+            if says && !self.attached(datum.id, Some(v::ALIAS))?.is_empty() {
+                found.push(datum.id);
+            }
+        }
+        Ok(found)
+    }
+
+    fn saying_in_any_case(&self, field: Id, text: &str) -> Result<Vec<Id>, Refusal> {
+        let asked = caseless(text);
+        let mut found = vec![];
+        for (_, id) in self.attached(field, Some(v::FIELD))? {
+            let says = |datum: Datum| matches!(datum.content(), Some(Content::Text(said)) if caseless(said) == asked);
+            if self.find(id)?.is_some_and(says) {
+                found.push(id);
             }
         }
         Ok(found)

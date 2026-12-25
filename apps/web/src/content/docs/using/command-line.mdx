@@ -28,9 +28,8 @@ export DNA_BY=Ada              # who is speaking
 | --- | --- |
 | Capture one datum | `dna datum add <text>`, with `--name <name>`, `--alias <alias>`, and `--connect <role>=<datum>` as wanted |
 | Capture several datums together | `dna datum capture`, with JSON as [below](#a-capture) |
-| Ask what holds for a thing | `dna datum show <thing>`, and `--field <field>` for one field |
+| Ask what holds for a thing, named by identity, alias, or name | `dna datum show <thing>`, and `--field <field>` for one field |
 | See datums as they were captured | `dna datum get <datum>...` |
-| Find a datum by its alias | `dna datum find <alias>` |
 | Find datums by the words they say, as [below](#search-by-words) | `dna datum search <words>` |
 | Find what connects a datum | `dna datum connections <datum>` |
 | Erase content for good ([a message has two parts](#erase-a-message)) | `dna datum erase <datum>...` |
@@ -129,9 +128,21 @@ dna alias add <identity> ada-work --by <identity>
 dna fact add ada-work city Taipei --by ada-work
 ```
 
-An alias leads to one datum in the view. `alias add` is refused when the alias leads to a datum already, names it, and offers `alias remove`. An empty text, a text in the form of an identity, and a word of DNA cannot be an alias, and only the alias of a field begins with `field:`. The view must include the one who gives, changes, or removes the alias. When an alias leads to several datums, as a capture can make it, name the one to take it from with `--of <datum>`.
+An alias leads to one datum in the view. `alias add` is refused when the alias leads to a datum already, names it, and offers `alias remove`. It is refused too when the alias differs only by [case](#letter-case) from one in use. An empty text, a text in the form of an identity, and a word of DNA cannot be an alias, and only the alias of a field begins with `field:`. The view must include the one who gives, changes, or removes the alias. When an alias leads to several datums, as a capture can make it, name the one to take it from with `--of <datum>`.
 
 An alias can be the name of another datum, which is how one of two called Ada becomes `Ada`. The alias is read first, and the answer says that the text is also a name. `datum add --name` with a name that is an alias of another datum says so too.
+
+## Letter case
+
+A command reads a text that names a datum, a field, or who acts as the first of these that it is: an identity, a word of DNA, an alias, or a name. It first looks for the text exactly. When nothing is named so, it looks in the same order without regard to letter case, so `ann` finds Ann. When a text then fits several datums, the command is refused and lists them.
+
+Where a command takes a person, such as `--by`, an exact alias or name is never passed over. When the view includes `bob` and another datum is named `Bob`, `--by Bob` is refused, and the message names `bob`.
+
+Accents count, so `cafe` does not name "café". Two texts are compared by the full case mappings of Unicode, after both are decomposed, so `STRASSE` names "straße" and `ΟΔΟΣ` names "οδοσ".
+
+Two names may differ only by case. `datum add --name` then says so in its answer. A new alias may not differ only by case from one in use. A store written by DNA 0.1.0 can hold such aliases, and each is still found by its exact text.
+
+This is how the commands read a text. A request of a program is exact unless it asks with `any_case`.
 
 ## Numbers and texts
 
@@ -149,6 +160,10 @@ This finds every datum whose own text holds each word you give, the one recorded
 
 The answer is the datum that says the words, not the thing it is about, because only that datum says who said it. For a fact, the row also names the thing and the field, and a `help` line offers `datum show` for the thing.
 
+An alias is different. A word of an alias lists the datum that the alias leads to, with the alias in the column `alias`, and not the text of the alias. So `dna datum search annie` gives Ann with `annie`. A datum is listed once however many of its aliases and names hold the words. This holds within one part of the answer and across parts. Datums that were merged are listed once, as the one that they were merged into.
+
+As JSON, each match is what DNA holds, and a match that leads to datums also has `leads_to`. It gives each datum, the aliases of it that hold the words, and `listed`, which is true on the one match that lists that datum. A match that lists no datum is in the answer too, so ask with `listed_only` when you want only those that do.
+
 How words match:
 
 - A word finds every word that begins with it. `start` finds "starters". `dough` does not find "sourdough".
@@ -159,11 +174,11 @@ How words match:
 
 What was corrected is not found by its old words. Add `--corrected-too` to find it. What was erased or dropped is never found. When a dropped fact could have been a match, the answer says `history_dropped`, because DNA no longer has its words.
 
-Matches come in parts. `--most` and `--part` work as for `datum connections`. A part can end early, even with no match, when DNA had to pass over very many datums that do not count. It then says `more: true`, and the `help` line goes on from there.
+Matches come in parts. `--most` and `--part` work as for `datum connections`. A part is filled up to `--most` with matches that list a datum. One match that is an alias of several datums gives a row for each. A part can end early, even with no match, when DNA had to pass over very many datums that do not count. It then says `more: true`, and the `help` line goes on from there.
 
 A store that an earlier DNA wrote is prepared for this while you use it. Answers are right from the first one, and only slower until it is done. An earlier DNA cannot read the store after that.
 
-An alias or a name leads to one thing. When `datum show` or `datum find` finds nothing by a text, it offers to search for it.
+An alias or a name leads to one thing. When `datum show` finds nothing by a text, it offers to search for it.
 
 ## Output
 
@@ -280,7 +295,7 @@ A check cannot find content that was changed into other content that can be read
 
 ## Settings of a question
 
-`datum show`, `set show`, `datum connections`, `datum find`, `datum search`, `thread list`, `answer check` and `answer list` take the four [settings](/dna/concepts/asking/#four-settings):
+`datum show`, `set show`, `datum connections`, `datum search`, `thread list`, `answer check` and `answer list` take the four [settings](/dna/concepts/asking/#four-settings):
 
 | Option | Example |
 | --- | --- |

@@ -28,7 +28,7 @@ fn an_alias_is_given_to_a_datum_that_is_there() {
         "{out}"
     );
     assert!(
-        out.contains("dna --store ") && out.contains("datum find shop/milk"),
+        out.contains("dna --store ") && out.contains("datum show shop/milk"),
         "{out}"
     );
     assert_eq!(ada.json(&["datum", "get", "shop/milk"])["datums"][0]["id"], *milk);
@@ -214,7 +214,9 @@ fn a_datum_that_was_added_with_a_name_is_named_by_it() {
     assert!(ada.done(&["datum", "show", "Ann"]).contains("nurse"));
     ada.done(&["alias", "add", "Ann", "annie"]);
     assert_eq!(ada.json(&["datum", "get", "annie"])["datums"][0]["id"], *ann);
-    ada.refused(&["datum", "show", "ann"], "not-named");
+    // The alias `annie` is no `ann`, which the name is without regard to case.
+    assert_eq!(ada.json(&["datum", "get", "ann"])["datums"][0]["id"], *ann);
+    ada.refused(&["datum", "show", "an"], "not-named");
 
     // Names with no word are found as any other.
     for name in ["C++", "++", "日本"] {

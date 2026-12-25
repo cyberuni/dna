@@ -171,16 +171,13 @@ fn a_text_that_names_nothing_offers_a_search_for_it() {
         );
     }
 
-    let out = ada.done(&["datum", "find", "Bread starters"]);
-    assert_eq!(bare(&offered(&out)[0]), search, "R944, E554");
-    ada.follow(&offered(&out)[0]).done();
-    let out = ada.done(&["datum", "find", "--", "-starters"]);
-    let next = &offered(&out)[0];
+    let refused = ada.run(&["datum", "show", "--", "-starters"]);
+    let next = &offered(&refused.out)[0];
     assert!(next.ends_with("-- -starters"), "{next}");
     assert!(ada.follow(next).done().contains(&thing));
 
     // No word, so nothing to search for.
-    for typed in [["datum", "find", "🎉"], ["datum", "show", "!?"]] {
+    for typed in [["datum", "show", "🎉"], ["datum", "show", "!?"]] {
         let told = ada.run(&typed);
         assert!(!told.out.contains("datum search"), "R944: {}", told.out);
     }
@@ -221,7 +218,7 @@ fn the_next_part_of_a_text_that_begins_like_a_flag_goes_on_with_it() {
     for at in 0..3 {
         ada.done(&["datum", "add", "--", &format!("-foo {at}")]);
     }
-    let out = ada.done(&["datum", "find", "--", "-foo"]);
+    let out = ada.run(&["datum", "show", "--", "-foo"]).out;
     let first = ada.follow(&offered(&out)[0]).done();
     assert!(first.starts_with("datums[3]"), "R944: {first}");
     for typed in [

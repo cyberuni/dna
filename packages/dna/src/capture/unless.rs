@@ -12,7 +12,13 @@ const MOST_FOUND: usize = 100;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Question {
     /// What an alias leads to.
-    Alias(String),
+    Alias {
+        alias: String,
+        /// Letter case is not regarded.
+        any_case: bool,
+        /// The alias of one datum that does not count.
+        but: Option<(String, Id)>,
+    },
     /// What connects all of these, each in the role given or in any.
     Connecting(Vec<(Option<Id>, Id)>, Only),
     /// What holds for a thing, in one field or in all.
@@ -76,7 +82,23 @@ impl Question {
     fn ask<N: Network + ?Sized>(&self, reader: &Reader<'_, N>, settings: &Settings) -> Result<Found, CaptureRefusal> {
         let mut found = Found::default();
         match self {
-            Question::Alias(alias) => reader.by_alias(alias)?.into_iter().for_each(|id| found.add(id)),
+            Question::Alias {
+                alias,
+                any_case,
+                but: None,
+            } => reader
+                .by_alias_as(alias, *any_case)?
+                .into_iter()
+                .for_each(|id| found.add(id)),
+            Question::Alias {
+                alias,
+                any_case,
+                but: Some((text, of)),
+            } => {
+                let all = reader.aliased(Some(alias), None, *any_case)?.into_iter();
+                let others = all.filter(|one| one.alias != *text || one.of != *of);
+                others.for_each(|one| found.add(one.of));
+            }
             Question::Connecting(named, _) => {
                 reader.all_named(named)?;
                 for scope in &settings.scopes {

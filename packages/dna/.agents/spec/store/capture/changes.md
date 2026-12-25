@@ -311,3 +311,7 @@ Agent's choice, 2026-12-24 (decisions#D125). From the decision graph.
 ## R977
 
 Agent's choice, 2026-12-24, from the independent spec judge's findings. An edit with both or with neither was not specified. The program keeps it as given, as it does for a fact that is captured.
+
+## R1008
+
+The refusal of an alias that differs only by case is one step with the capture (decisions#D146). Added.

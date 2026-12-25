@@ -31,7 +31,7 @@ fn as_json(typed: &[&str]) -> &'static [&'static str] {
 }
 
 /// What this program and its service say to each other (D107). A service that says less is replaced.
-const SPEAKS: u32 = 4;
+const SPEAKS: u32 = 5;
 
 struct Place {
     folder: tempfile::TempDir,
@@ -2866,8 +2866,8 @@ fn dna_mcp_reads_a_handle_or_a_name_once_when_it_starts() {
     place
         .dna(&["view", "change", "chat", "--include", "who/it", "--by", &me])
         .unwrap();
-    let found = place.dna(&["datum", "find", "who/it", "--view", "chat"]).unwrap();
-    let handled = found["datums"][0].clone();
+    let found = place.dna(&["alias", "show", "who/it", "--view", "chat"]).unwrap();
+    let handled = found["datum"].clone();
     let mut agents = vec![];
     for (named, by) in [("helper", &helper), ("who/it", &handled)] {
         let mut agent = Agent::new(&place, &["--by", named, "--view", "chat"]);

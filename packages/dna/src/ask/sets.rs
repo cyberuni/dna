@@ -1,5 +1,6 @@
 //! The members of a set by list, and the datums an alias or a name leads to.
 
+use super::words::caseless;
 use super::{Condition, Network, Only, Place, Reader, Reading, Refusal, Standing, Toward};
 use crate::datum::{vocabulary as v, Content, Id};
 use std::{
@@ -276,8 +277,17 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     /// Every datum whose field `name` holds exactly this text. Only the facts that say the text are looked at, and then
     /// what holds for each datum that they are about.
     pub fn by_name(&self, name: &str) -> Result<Vec<Id>, Refusal> {
+        self.by_name_as(name, false)
+    }
+
+    /// The same. With `any_case`, letter case is not regarded (R1003).
+    pub fn by_name_as(&self, name: &str, any_case: bool) -> Result<Vec<Id>, Refusal> {
         let mut about = BTreeSet::new();
-        for fact in self.network.saying(v::NAME, name)? {
+        let facts = match any_case {
+            true => self.network.saying_in_any_case(v::NAME, name)?,
+            false => self.network.saying(v::NAME, name)?,
+        };
+        for fact in facts {
             if let Some(fact) = self.datum(fact)? {
                 about.extend(fact.all(v::SUBJECT));
             }
@@ -288,7 +298,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             let Reading::Facts(facts) = state.reading else {
                 continue;
             };
-            let holds = |one: &Standing| matches!(one.fact.content(), Some(Content::Text(said)) if said == name);
+            let holds =
+                |one: &Standing| matches!(one.fact.content(), Some(Content::Text(said)) if says(said, name, any_case));
             if facts.iter().any(holds) {
                 // Those that were merged are one, and it is the one that they were merged into.
                 found.push(self.merged_into(thing)?);
@@ -306,7 +317,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
 
     /// The aliases that lead somewhere now: all of them, those with one text, or those of one datum. With no text, the
     /// aliases of a datum are those of all that are merged with it. Ordered by the text.
-    pub fn aliased(&self, alias: Option<&str>, of: Option<Id>) -> Result<Vec<Aliased>, Refusal> {
+    pub fn aliased(&self, alias: Option<&str>, of: Option<Id>, any_case: bool) -> Result<Vec<Aliased>, Refusal> {
         let things = match of {
             Some(of) if alias.is_none() => Some(self.merged(of)?),
             of => of.map(|of| vec![of]),
@@ -321,7 +332,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             }
             _ => {
                 let texts = match alias {
-                    Some(alias) => self.network.aliases(alias)?,
+                    Some(alias) => self.aliases_with(alias, any_case)?,
                     None => self.network.all_aliases()?,
                 };
                 let mut connections = vec![];
@@ -345,7 +356,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 let Some(Content::Text(said)) = datum.content() else {
                     continue;
                 };
-                if alias.is_some_and(|alias| alias != said) {
+                if alias.is_some_and(|alias| !says(said, alias, any_case)) {
                     continue;
                 }
                 for one in held.all(v::OF) {
@@ -364,10 +375,22 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(found)
     }
 
+    fn aliases_with(&self, alias: &str, any_case: bool) -> Result<Vec<Id>, Refusal> {
+        match any_case {
+            true => self.network.aliases_in_any_case(alias),
+            false => self.network.aliases(alias),
+        }
+    }
+
     /// Every datum that an alias, such as `cyberuni/dna#12`, leads to.
     pub fn by_alias(&self, alias: &str) -> Result<Vec<Id>, Refusal> {
+        self.by_alias_as(alias, false)
+    }
+
+    /// The same. With `any_case`, letter case is not regarded (R1003).
+    pub fn by_alias_as(&self, alias: &str, any_case: bool) -> Result<Vec<Id>, Refusal> {
         let mut found = vec![];
-        for alias in self.network.aliases(alias)? {
+        for alias in self.aliases_with(alias, any_case)? {
             for alias in self.attached(alias, v::ALIAS)? {
                 if self.stands(alias)? && self.holds_in_time(alias, None)? {
                     found.extend(self.held(alias)?.all(v::OF));
@@ -377,5 +400,13 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         found.sort_unstable();
         found.dedup();
         Ok(found)
+    }
+}
+
+/// Whether a text that is held is the one that is asked for.
+fn says(held: &str, asked: &str, any_case: bool) -> bool {
+    match any_case {
+        true => caseless(held) == caseless(asked),
+        false => held == asked,
     }
 }

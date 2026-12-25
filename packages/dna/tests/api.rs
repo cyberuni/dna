@@ -329,6 +329,24 @@ fn ask_cause(store: &mut Memory, request: Value) -> String {
 }
 
 #[test]
+fn an_unknown_part_of_a_connection_is_named() {
+    let store = &mut Memory::default();
+    let why = |store: &mut Memory, to: Value| {
+        let datums = json!([{ "connects": { "subject": to } }]);
+        ask_cause(store, json!({ "do": "capture", "by": "me", "datums": datums }))
+    };
+    let expected = "expected a string or a list of strings, in `connects`, for the role `subject`";
+    for to in [json!({ "idd": "a/1" }), json!(["a/1", { "idd": "a/1" }])] {
+        assert_eq!(why(store, to), format!("unknown field `idd`, {expected}"), "R557");
+    }
+    let number = why(store, json!(5));
+    assert!(number.starts_with("invalid type: integer `5`"), "{number}");
+    assert!(number.ends_with("for the role `subject`"), "{number}");
+    let voices = json!({ "do": "state", "thing": "a/1", "asked": { "voices": { "but": "a/1" } } });
+    assert!(ask_cause(store, voices).starts_with("unknown field `but`"), "R557");
+}
+
+#[test]
 fn the_newest_changes_come_first() {
     let store = &mut Memory::default();
     assert_eq!(

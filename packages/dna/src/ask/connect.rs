@@ -60,14 +60,20 @@ pub struct Steps {
 impl<N: Network + ?Sized> Reader<'_, N> {
     /// Every datum that connects all the named ones, each in the role given, or in any.
     pub fn connecting(&self, named: &[(Option<Id>, Id)], corrected_too: bool) -> Result<Vec<Matches>, Refusal> {
-        for (role, to) in named {
-            self.named(*to)?;
-            role.map(|role| self.named(role)).transpose()?;
-        }
+        self.all_named(named)?;
         self.scopes
             .iter()
             .map(|scope| self.connecting_in(named, corrected_too, *scope))
             .collect()
+    }
+
+    /// Refuses a question about datums or roles of which one is not held.
+    pub fn all_named(&self, named: &[(Option<Id>, Id)]) -> Result<(), Refusal> {
+        for (role, to) in named {
+            self.named(*to)?;
+            role.map(|role| self.named(role)).transpose()?;
+        }
+        Ok(())
     }
 
     pub(crate) fn connecting_in(
@@ -148,10 +154,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         way: Toward,
         most: usize,
     ) -> Result<MatchesPart, Refusal> {
-        for (role, to) in named {
-            self.named(*to)?;
-            role.map(|role| self.named(role)).transpose()?;
-        }
+        self.all_named(named)?;
         let mut part = MatchesPart {
             scope,
             matches: vec![],

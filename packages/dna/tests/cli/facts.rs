@@ -120,6 +120,24 @@ fn a_field_is_read_by_the_rule_that_has_effect() {
     ada.done(&["fact", "add", &ann, "cost", "1"]);
     ada.refused(&["fact", "add", &ann, "cost", "2"], "already-there");
     assert_eq!(held(&ada, &ann, "cost").len(), 1, "R889");
+    // One value holds at a time, so the one that starts later comes first in the history, though it was recorded first.
+    let bob = ada.add(&["Bob"]);
+    let mut facts = vec![];
+    for (value, since) in [(5, "2026-02-01"), (4, "2026-01-01")] {
+        let made = done(json!({ "do": "capture", "by": ada.me, "datums": [
+            { "key": "since", "content": since },
+            { "key": "fact", "content": value, "connects": { "subject": bob, "field": cost, "starts at": "#since" } },
+        ]}));
+        facts.push(made["keys"]["fact"].clone());
+    }
+    let history = ada.json(&["fact", "history", &bob, "cost"]);
+    let listed: Vec<_> = history["facts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["fact"].clone())
+        .collect();
+    assert_eq!(listed, facts, "{history}");
 
     // The set-up has effect whoever wrote it.
     let set_up = json!({

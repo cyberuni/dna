@@ -354,6 +354,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             let only = to_only(&names, without, after.as_deref(), part.as_ref())?;
             let reader = Reader::new(store, &settings)?.only(only.clone())?;
             let set = names.id(set)?;
+            reader.named(set)?;
             let fields = fields.iter().map(|field| names.id(field));
             let fields = fields.collect::<Result<Vec<_>, _>>()?;
             // Also when the set has no member whose fields are read.
@@ -487,6 +488,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             let only = to_only(&names, without, after.as_deref(), part.as_ref())?;
             let reader = Reader::new(store, &settings)?.only(only.clone())?;
             let named = to_named(&names, connects)?;
+            reader.all_named(&named)?;
             let mut answers = vec![];
             let show = |scope: Option<Id>, matches: &[Match], history_dropped: bool| -> Answer {
                 let mut shown = vec![];

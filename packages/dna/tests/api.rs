@@ -55,6 +55,9 @@ fn a_question_that_names_what_is_not_held_is_refused() {
         json!({ "do": "steps", "from": ann, "ways": [{ "pair": ["member", no] }], "asked": asked }),
         json!({ "do": "timeline", "scope": no, "asked": asked }),
         json!({ "do": "derived", "from": [no], "asked": asked }),
+        json!({ "do": "state", "thing": ann, "asked": { "instance": "work", "scopes": [], "at": no } }),
+        json!({ "do": "members", "set": no, "part": {}, "asked": with("scopes", json!([])) }),
+        json!({ "do": "connecting", "connects": [{ "to": no }], "part": {}, "asked": with("scopes", json!([])) }),
     ];
     for question in questions {
         let request: api::Request = serde_json::from_value(question.clone()).expect("a question");
@@ -66,6 +69,9 @@ fn a_question_that_names_what_is_not_held_is_refused() {
             refused.message
         );
     }
+    let unless = json!([{ "do": "connecting", "connects": [{ "to": no }], "asked": with("scopes", json!([])) }]);
+    let capture = json!({ "do": "capture", "by": me, "datums": [{ "content": "x" }], "unless": unless });
+    assert_eq!(ask(store, capture), Err("not-held".into()), "R222");
     // Somebody who came later was not held at an earlier moment either.
     let later = ok(
         store,

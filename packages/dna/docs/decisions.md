@@ -641,6 +641,7 @@ Alternatives: keep both, and start the check again until a Mac is free, which he
 **D140. What holds for a field comes with the rule it was read by.** Agent, on 2026-12-24, on [dna#54](https://github.com/cyberuni/dna/issues/54). The owner said: "actually fix any actual bugs first".
 The commands for facts worked out the rule by themselves, and not always as the store does, so one could end a fact that it should have kept. Only DNA knows which parts of a schema have effect (store#R18). The answer now says `rule`:
 `current`, `every` or `sum`.
+A service that does not say so is too old for this program, which replaces it (D107).
 Alternatives: to repeat the store's reasoning in the command line, which was the fault; or a request of its own for a schema, which is more to learn for the same word. What would change it: a program that needs the whole schema.
 
 **D137. A pull request does not wait for a Mac.** Owner, on 2026-12-24, later than D135: "The mac runner is still not available most of the time. maybe we have to disable is for now and only do is during release?"

@@ -109,11 +109,13 @@ pub struct DropReplaced {
     pub instance: String,
 }
 
-/// The rule by which DNA reads a field of a thing now. DNA alone knows which rules of the schema have effect, so it is
+/// The rule by which DNA reads a field now. It is the same for every thing, so it is asked for the field itself, about
+/// which little is said, and not for a thing that can have thousands of facts in the field. DNA alone knows which rules of the schema have effect, so it is
 /// asked and never worked out here.
-fn rule(names: &Names<'_>, thing: &str, field: &str) -> Result<String, Stop> {
-    let answer = names.ask(&json!({ "do": "state", "thing": thing, "field": field, "asked": names.now()? }))?;
-    Ok(answer["state"][0]["rule"].as_str().unwrap_or("current").into())
+fn rule(names: &Names<'_>, field: &str) -> Result<String, Stop> {
+    let answer = names.ask(&json!({ "do": "state", "thing": field, "field": field, "asked": names.now()? }))?;
+    let rule = answer["state"][0]["rule"].as_str().map(Into::into);
+    rule.ok_or_else(|| Stop::refused("trouble", "DNA did not say how it reads the field"))
 }
 
 /// What a fact holds: its content, or the datum that it connects as its value.
@@ -184,7 +186,7 @@ impl Add {
                     datums.push(json!({ "connects": { "alias": "#handle", "of": "#field" } }));
                     unless.push(json!({ "do": "handle", "handle": handle, "asked": names.now()? }));
                 }
-                Some(field) if rule(&names, &thing, field)? == "current" => {
+                Some(field) if rule(&names, field)? == "current" => {
                     unless.push(json!({ "do": "state", "thing": thing, "field": field, "asked": names.now()? }));
                 }
                 Some(_) => {}
@@ -702,7 +704,7 @@ impl History {
                 listed.push(id);
             }
         }
-        let ordered = order(&mut gathered, &listed, rule(&names, &thing, &field)? == "current")?;
+        let ordered = order(&mut gathered, &listed, rule(&names, &field)? == "current")?;
         let mut rows = vec![];
         for id in ordered {
             let since = gathered.since(&id)?;

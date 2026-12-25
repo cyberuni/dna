@@ -116,7 +116,12 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             Voices::Only(voices) => voices.as_slice(),
             _ => &[],
         };
-        for named in settings.scopes.iter().flatten().chain(voices) {
+        // Here too, because a question can be about no scope at all.
+        let point = match &settings.world_time {
+            Some(WorldTime::Point(point)) => Some(point),
+            _ => None,
+        };
+        for named in settings.scopes.iter().flatten().chain(voices).chain(point) {
             reader.named(*named)?;
         }
         for scope in &settings.scopes {

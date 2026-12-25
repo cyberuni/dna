@@ -553,8 +553,8 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(self.ended_by_follower(id, scope, at)?.is_none())
     }
 
-    /// The datum that this one was merged into, followed to the end, or itself. Merges that go in a circle lead to the
-    /// one of them that was recorded first.
+    /// The datum that this one was merged into, followed to the end, or itself. Merges that end in a circle lead to the
+    /// datum of that circle that was recorded first.
     pub(super) fn merged_into(&self, thing: Id) -> Result<Id, Refusal> {
         let mut seen = vec![thing];
         let mut at = thing;
@@ -568,8 +568,10 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             }
             match next {
                 None => return Ok(at),
-                Some(next) if seen.contains(&next) => return Ok(seen.into_iter().min().unwrap_or(thing)),
                 Some(next) => {
+                    if let Some(start) = seen.iter().position(|one| *one == next) {
+                        return Ok(seen.drain(start..).min().unwrap_or(thing));
+                    }
                     seen.push(next);
                     at = next;
                 }

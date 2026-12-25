@@ -309,6 +309,8 @@ export interface Answers {
 		count: number
 		/** How many `without_fields` left out. */
 		for_fields?: number
+		/** With `of`: some datum names it as a field or reads it by a rule, in any scope. */
+		used_as_field?: boolean
 		next?: string
 	} & Named
 	/** For each scope. Go on while there is a `next`, also when a part has no match: DNA looks at 10,000 at once. */

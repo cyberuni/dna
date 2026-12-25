@@ -223,10 +223,15 @@ impl<'a> Names<'a> {
                 .flat_map(|merge| merge["connects"]["of"].as_array().into_iter().flatten())
                 .filter_map(Value::as_str)
                 .find(|one| *one != at);
-            match next {
-                Some(next) if !seen.iter().any(|one| one == next) => seen.push(next.into()),
-                _ => return Ok(at),
+            let Some(next) = next else {
+                return Ok(at);
+            };
+            // In a circle it is the one that was recorded first, so that all that lead there agree.
+            if let Some(start) = seen.iter().position(|one| one == next) {
+                let number = |id: &String| id.rsplit('/').next().and_then(|number| number.parse::<u64>().ok());
+                return Ok(seen.drain(start..).min_by_key(number).unwrap_or(at));
             }
+            seen.push(next.into());
         }
     }
 
@@ -256,25 +261,12 @@ impl<'a> Names<'a> {
         }
         let mut asked = self.now()?;
         asked["only"] = "every".into();
-        let aliases = self.ask(&json!({ "do": "aliases", "of": id, "asked": asked }))?;
-        let mut aliases = aliases["aliases"].as_array().into_iter().flatten();
-        if aliases.any(|one| one["of"] == id && one["alias"].as_str().is_some_and(|alias| alias.starts_with("field:")))
-        {
-            return Ok(true);
-        }
-        for role in ["field", "reads"] {
-            let connects = json!([{ "role": role, "to": id }]);
-            let answer = self.ask(&json!({
-                "do": "connecting", "connects": connects, "corrected_too": true, "asked": asked, "part": { "most": 1 },
-            }))?;
-            if answer["answers"][0]["datums"]
-                .as_array()
-                .is_some_and(|all| !all.is_empty())
-            {
-                return Ok(true);
-            }
-        }
-        Ok(false)
+        let answer = self.ask(&json!({ "do": "aliases", "of": id, "asked": asked }))?;
+        // Whether a datum names it as a field is looked at in every scope, whoever recorded that datum.
+        let mut aliases = answer["aliases"].as_array().into_iter().flatten();
+        Ok(answer["used_as_field"] == true
+            || aliases
+                .any(|one| one["of"] == id && one["alias"].as_str().is_some_and(|alias| alias.starts_with("field:"))))
     }
 
     /// Refuses a text that would never lead where it is given: one that is read as something else before any alias is,
@@ -456,9 +448,18 @@ impl<'a> Names<'a> {
             // An alias of one that the view does not include would record what does not count, without a word.
             if !self.included()?.contains(&found) {
                 let view = self.view()?;
-                let message = format!("the view {view} does not include {text:?}, which is an alias of {found}");
+                let mut message = format!("the view {view} does not include {text:?}, which is an alias of {found}");
+                // One that the view includes can have the text as its name, and be who typed it.
+                let named = self.merged_once(self.included_named(text)?)?;
+                let next = match named.as_slice() {
+                    [one] => {
+                        message += &format!(". The view includes {text} ({one}), whose name it is too");
+                        Told::Shadowed(text.into(), one.clone(), found.clone(), view.into())
+                    }
+                    _ => Told::Include(vec![found.clone()], view.into()),
+                };
                 let refused = json!({ "cause": "not-included", "message": message, "found": [found] });
-                return Err(Stop::offered(refused, Told::Include(vec![found], view.into())));
+                return Err(Stop::offered(refused, next));
             }
             self.keep(&found, text);
             return Ok(found);

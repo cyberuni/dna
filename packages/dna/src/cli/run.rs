@@ -52,6 +52,8 @@ pub enum Told {
     Aliases(String),
     /// The datum, to show what holds for it and its aliases, and the view.
     Aliased(String, String),
+    /// The alias, the included one whose name it is too, the one it leads to, and the view.
+    Shadowed(String, String, String, String),
     /// What a taken alias leads to, the alias, the author, and the view.
     Taken(Vec<String>, String, String, String),
     /// The alias, one of those it leads to, the author, and the view.
@@ -398,6 +400,10 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
         Told::Recent => steps.offer(&["change", "recent"], None),
         Told::Aliases(view) => steps.offer(&["alias", "list"], Some(&view)),
         Told::Aliased(datum, view) => steps.offer(&["datum", "show", &datum], Some(&view)),
+        Told::Shadowed(alias, named, other, view) => {
+            steps.offer(&["alias", "remove", &alias, "--by", &named], Some(&view));
+            steps.offer(&["view", "change", &view, "--include", &other, "--by", &named], None);
+        }
         Told::Taken(found, alias, by, view) => {
             let ids: Vec<_> = found.iter().map(String::as_str).collect();
             steps.offer(&[&["datum", "get"][..], &ids].concat(), None);
@@ -1171,8 +1177,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
             }
         }
         What::Alias { .. } => match answer["aliases"][0]["alias"].as_str() {
-            // One that begins with a hyphen would be read as an option.
-            Some(first) if !first.starts_with('-') => {
+            Some(first) => {
                 steps.offer(&["alias", "show", first], view);
                 steps.offer(&["alias", "list"], view);
             }

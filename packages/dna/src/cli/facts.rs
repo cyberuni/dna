@@ -207,8 +207,13 @@ impl Add {
                 connects.insert("starts at".into(), point.clone().into());
             }
             datums.push(json!({ "key": "fact", "content": content(&self.value), "connects": connects }));
+            // A text that is an alias of a datum that is no field makes a field all the same.
+            let other = match &field {
+                None => names.alias(&self.field)?,
+                Some(_) => vec![],
+            };
             let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
-            let answer = match names.ask(&capture) {
+            let mut answer = match names.ask(&capture) {
                 Ok(answer) => answer,
                 Err(Stop::Refused(refused)) if refused["cause"] == "already-there" => match &field {
                     None if tries < 3 => continue,
@@ -223,6 +228,15 @@ impl Add {
             let mut lead = vec![("fact", fact)];
             if field.is_none() {
                 lead.push(("field", answer["keys"]["field"].clone()));
+            }
+            if !other.is_empty() {
+                let note = format!(
+                    "a new field was made. {:?} is also an alias of {}, which is no field",
+                    self.field,
+                    cli.labels(&names, &other)?
+                );
+                lead.push(("note", note.clone().into()));
+                answer["note"] = note.into();
             }
             cli.captured(&answer, &lead, steps);
             return Ok(());

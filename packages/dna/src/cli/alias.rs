@@ -248,12 +248,8 @@ fn also_name_of(names: &Names<'_>, alias: &str, datum: &str) -> Result<Vec<Value
 }
 
 /// The next step after an alias was given.
-fn find_it(steps: &mut Steps<'_>, alias: &str, datum: &str, view: &str) {
-    match alias.starts_with('-') {
-        // It would be read as an option.
-        true => steps.offer(&["datum", "get", datum], None),
-        false => steps.offer(&["datum", "find", alias], Some(view)),
-    }
+fn find_it(steps: &mut Steps<'_>, alias: &str, view: &str) {
+    steps.offer(&["datum", "find", alias], Some(view));
 }
 
 fn told(
@@ -266,12 +262,26 @@ fn told(
 ) -> Result<(), Stop> {
     let view = names.view()?.to_owned();
     let mut steps = cli.out.steps();
-    find_it(&mut steps, alias, datum, &view);
+    find_it(&mut steps, alias, &view);
     let mut lead = vec![("datum", datum.into()), ("alias", alias.into())];
     lead.extend(more);
     let also = also_name_of(names, alias, datum)?;
     if !also.is_empty() {
         lead.push(("also_name_of", cli.named(names, &also)?.into()));
+        // One that the view includes can be called so, and now the text means another where a command takes a person.
+        let included = names.included()?;
+        if also
+            .iter()
+            .any(|one| one.as_str().is_some_and(|one| included.iter().any(|id| id == one)))
+        {
+            let label = cli.labels(names, &[datum.to_owned()])?;
+            let note = match included.iter().any(|id| id == datum) {
+                true => format!("`--by {alias}` now means {label}"),
+                false => format!("`--by {alias}` is refused as long as the view does not include {label}"),
+            };
+            lead.push(("note", note.clone().into()));
+            answer["note"] = note.into();
+        }
         answer["also_name_of"] = also.into();
     }
     cli.captured(&answer, &lead, steps);

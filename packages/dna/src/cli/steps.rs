@@ -31,6 +31,28 @@ fn is_placeholder(word: &str) -> bool {
         .any(|one| std::ptr::eq(one.as_ptr(), word.as_ptr()) && one.len() == word.len())
 }
 
+/// The flags of offered commands that take no value, and those that take one.
+const SWITCHES: [&str; 5] = ["--help", "--full", "--follow", "--corrected-too", "--include-all"];
+const VALUED: [&str; 17] = [
+    "--after",
+    "--answers",
+    "--before",
+    "--by",
+    "--fact",
+    "--field",
+    "--find",
+    "--format",
+    "--from",
+    "--include",
+    "--meaning",
+    "--most",
+    "--name",
+    "--of",
+    "--part",
+    "--replaces",
+    "--view",
+];
+
 #[derive(Clone, Copy)]
 pub struct Typed<'a> {
     /// The words after the name of the program.
@@ -55,11 +77,37 @@ impl<'a> Steps<'a> {
         if let Some(store) = store {
             line.extend(["--store".into(), quoted(store)]);
         }
-        line.extend(words.iter().map(|word| quoted(word)));
+        // A text that begins with a hyphen would be read as a flag. As the value of one it is joined to it, and else it
+        // goes after `--`, with every text after it, so that they keep their order.
+        let mut after = vec![];
+        let mut words = words.iter();
+        while let Some(word) = words.next() {
+            if VALUED.contains(word) {
+                if let Some(value) = words.next() {
+                    Self::flag(&mut line, word, value);
+                    continue;
+                }
+            }
+            match !SWITCHES.contains(word) && (word.starts_with('-') || !after.is_empty()) {
+                true => after.push(quoted(word)),
+                false => line.push(quoted(word)),
+            }
+        }
         if let Some(view) = view {
-            line.extend(["--view".into(), quoted(view)]);
+            Self::flag(&mut line, "--view", view);
+        }
+        if !after.is_empty() {
+            line.push("--".into());
+            line.append(&mut after);
         }
         line.join(" ")
+    }
+
+    fn flag(line: &mut Vec<String>, flag: &str, value: &str) {
+        match value.starts_with('-') {
+            true => line.push(format!("{flag}={}", quoted(value))),
+            false => line.extend([flag.to_owned(), quoted(value)]),
+        }
     }
 
     /// A command, with the view it is to read in, when it takes one.
@@ -71,19 +119,11 @@ impl<'a> Steps<'a> {
         self.add(line);
     }
 
-    /// A search for a text that names nothing. One that begins like a flag is put after `--`.
+    /// A search for a text that names nothing.
     pub fn search(&mut self, words: &str, view: &str) {
         // A line break ends a word as a space does, and would split the line that offers this.
-        let words = &words.replace(char::is_control, " ");
-        match words.starts_with('-') {
-            true => {
-                let mut line = Self::line(self.typed.store, &["datum", "search"], Some(view));
-                line += " -- ";
-                line += &quoted(words);
-                self.add(line);
-            }
-            false => self.offer(&["datum", "search", words], Some(view)),
-        }
+        let words = words.replace(char::is_control, " ");
+        self.offer(&["datum", "search", &words], Some(view));
     }
 
     /// A command on another store.

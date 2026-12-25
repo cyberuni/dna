@@ -499,8 +499,12 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     json!({ "alias": one.alias, "of": names.text(one.of), "connection": names.text(one.connection) })
                 })
                 .collect();
+            let used_as_field = of.map(|of| reader.used_as_field(of)).transpose()?;
             used = Some(reader);
             let mut told = json!({ "aliases": all, "count": count });
+            if used_as_field == Some(true) {
+                told["used_as_field"] = true.into();
+            }
             if for_fields > 0 {
                 told["for_fields"] = for_fields.into();
             }

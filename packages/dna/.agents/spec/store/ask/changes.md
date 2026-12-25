@@ -914,7 +914,7 @@ The owner approved `alias` for the connection and what a person types, in place 
 
 ## R991
 
-The command line needs to find a datum by its name (decisions#D145), and no question did so exactly: a search for words has a limit and misses a name with no word. Added. Merged datums are one (decisions#D145).
+The command line needs to find a datum by its name (decisions#D145), and no question did so exactly: a search for words has a limit and misses a name with no word. Added. Merged datums are one (decisions#D145). A circle of merges (decisions#D145).
 
 ## UC10.5
 
@@ -922,4 +922,4 @@ The extension for a name that nothing has (decisions#D145). Added.
 
 ## R1001
 
-So that the aliases of a datum, and all of a view, can be listed, shown, and withdrawn (decisions#D145). Added. Count, parts, leaving out field aliases, and merged datums (decisions#D145).
+So that the aliases of a datum, and all of a view, can be listed, shown, and withdrawn (decisions#D145). Added. Count, parts, leaving out field aliases, and merged datums (decisions#D145). The count is the whole count (decisions#D145).

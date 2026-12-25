@@ -299,6 +299,11 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(found)
     }
 
+    /// Whether some datum names this one as a field, or reads it by a rule, in any scope and by whoever recorded it.
+    pub fn used_as_field(&self, id: Id) -> Result<bool, Refusal> {
+        Ok(!self.attached(id, v::FIELD)?.is_empty() || !self.attached(id, v::READS)?.is_empty())
+    }
+
     /// The aliases that lead somewhere now: all of them, those with one text, or those of one datum. With no text, the
     /// aliases of a datum are those of all that are merged with it. Ordered by the text.
     pub fn aliased(&self, alias: Option<&str>, of: Option<Id>) -> Result<Vec<Aliased>, Refusal> {

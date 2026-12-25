@@ -966,6 +966,8 @@ An independent review found that a value could be recorded that never holds, and
 
 A second independent review found that a program that names the first fact in each edit was left with two values that hold, 2026-12-25 (decisions#D147). Random edits showed that two lines of one value come apart, so all that came from one first fact is one line. Updated: text.
 
+A third independent review found that an ended value came back after a change from an earlier time, 2026-12-25 (decisions#D147). A test over all short histories led the agent to say with each fact what it stands beside, in place of a third kind of line. Updated: text.
+
 ## R1020
 
 The owner approved that several values are not called a disagreement, 2026-12-25 (decisions#D147). The field of the answer is the agent's choice. Added.

@@ -328,6 +328,8 @@ An independent review found that a value could be recorded that never holds, and
 
 A second independent review found that a program that names the first fact in each edit was left with two values that hold, 2026-12-25 (decisions#D147). The agent chose that all that came from one first fact is one value. Updated: text.
 
+A third independent review found that an ended value came back after a change from an earlier time, 2026-12-25 (decisions#D147). The new fact stands to each other value as the named one did. Updated: text.
+
 ## R1022
 
 The owner approved that several changes are done all or none, 2026-12-25 (decisions#D147). The request is the agent's choice. Added.
@@ -339,3 +341,9 @@ An independent review found that a change and a removal at once were both kept, 
 ## R1036
 
 A second independent review found that a change from before an earlier value left nothing that holds, 2026-12-25 (decisions#D147). The agent chose that the new value holds. Added.
+
+A third independent review found that a correction from an earlier time left nothing that holds, 2026-12-25 (decisions#D147). The rule holds for both meanings and for every fact in the way. Updated: text.
+
+## R1037
+
+Three reviews each found a new corner, 2026-12-25 (decisions#D147). The coordinator of the work asked for what must be true after every edit, and a test over all short histories. Two exceptions came from that test. Added.

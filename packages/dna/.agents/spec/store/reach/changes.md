@@ -1112,6 +1112,8 @@ An independent review found that a change and a removal at once were both kept, 
 
 A second independent review found that a removal was always refused in a field read as "every" when the value had been changed, 2026-12-25 (decisions#D147). Updated: text.
 
+A third independent review found that a sentence was garbled, 2026-12-25 (decisions#D147). Updated: text.
+
 ## R907
 
 Agent's choice, 2026-12-24 (decisions#D123). Small agents ran `dna mcp --by <name>`: it started, and every write then failed.
@@ -1329,6 +1331,8 @@ The owner approved `fact remove` as no longer holds, with nothing in its place, 
 An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Updated: text.
 
 A second independent review found that a removal said nothing of a value that is planned and still stands, 2026-12-25 (decisions#D147). Updated: text.
+
+A third independent review found that a removal listed every planned value without end, 2026-12-25 (decisions#D147). Updated: text.
 
 ## R1017
 

@@ -329,6 +329,56 @@ fn ask_cause(store: &mut Memory, request: Value) -> String {
 }
 
 #[test]
+fn each_match_has_every_role_whatever_the_order() {
+    let store = &mut Memory::default();
+    let set_up = json!({ "do": "set-up", "name": "x", "by": "me", "voices": ["me"] });
+    let me = ok(store, set_up)["by"].clone();
+    let made = ok(
+        store,
+        json!({ "do": "capture", "by": me, "datums": [
+            { "key": "ann" }, { "key": "bob" },
+            { "key": "first", "connects": { "subject": "#ann", "value": ["#ann", "#bob"] } },
+            { "key": "second", "connects": { "subject": "#bob", "value": ["#ann", "#bob"] } },
+        ]}),
+    )["keys"]
+        .clone();
+    let (ann, bob) = (made["ann"].clone(), made["bob"].clone());
+    let ask = |store: &mut Memory, order: [&Value; 2], part: Value| {
+        let named = json!([{ "to": order[0] }, { "to": order[1] }]);
+        let asked = json!({ "instance": "x" });
+        let question = json!({ "do": "connecting", "connects": named, "part": part, "asked": asked });
+        ok(store, question)["answers"][0].clone()
+    };
+    let one = ask(store, [&ann, &bob], json!({ "most": 1 }));
+    assert_eq!(one["datums"].as_array().unwrap().len(), 1, "R270");
+    assert_eq!(one["datums"][0]["id"], made["first"]);
+    assert_eq!(
+        one["datums"][0]["all_roles"],
+        json!([["subject", "value"], ["value"]]),
+        "R260"
+    );
+    assert_eq!(
+        one["datums"][0]["roles"],
+        json!(["subject", "value"]),
+        "as DNA 0.1.0 gave them"
+    );
+    // The rest is the same question, also with the names in another order.
+    let rest = ask(store, [&bob, &ann], json!({ "most": 1, "from": one["next"] }));
+    assert_eq!(rest["datums"][0]["id"], made["second"], "R272");
+    assert_eq!(
+        rest["datums"][0]["all_roles"],
+        json!([["subject", "value"], ["value"]]),
+        "R260"
+    );
+    let other = ask(store, [&bob, &ann], json!({ "most": 1 }));
+    assert_eq!(
+        other["datums"][0]["all_roles"],
+        json!([["value"], ["subject", "value"]]),
+        "R260"
+    );
+}
+
+#[test]
 fn the_newest_changes_come_first() {
     let store = &mut Memory::default();
     assert_eq!(

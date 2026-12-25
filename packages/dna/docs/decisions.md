@@ -662,6 +662,11 @@ The commands for facts worked out the rule by themselves, and not always as the 
 A service that does not say so is too old for this program, which replaces it (D107).
 Alternatives: to repeat the store's reasoning in the command line, which was the fault; or a request of its own for a schema, which is more to learn for the same word. What would change it: a program that needs the whole schema.
 
+**D142. A match is given once, with every role for each datum named.** Agent, on 2026-12-24, on [dna#84](https://github.com/cyberuni/dna/issues/84), after the owner decided that the order of the names changes no
+role (ask#R260). `all_roles` holds one list for each name. `roles` keeps its form, one role for each name, so that a program written for DNA 0.1.0 reads it as before. Until now, a match came once for each role of the
+first name, so a part could hold more than was asked for, and the roles of the other names were cut short. A part goes on also when the names come in another order, because that is no other question.
+Alternatives: a list in `roles` itself, which older programs cannot read; or a row for each combination, which grows fast. What would change it: a version of DNA that may break what programs read.
+
 **D135. `main` is tested on macOS each night.** Owner and agent, on 2026-12-24. The owner:
 "Since map check resources are limited, let's see if there is a different solution. Maybe do a schedule run for map check only. Or if we have a way to detect the changes could affect Mac and wait for it."
 The agent proposed to do both, and the owner said: "Yeah, go ahead and do it."

@@ -419,7 +419,7 @@ fn connections_and_steps() {
         .clone();
     assert_eq!(
         (found.len(), found[0].datum, found[0].roles.clone()),
-        (1, friend, vec![v::SUBJECT, v::VALUE]),
+        (1, friend, vec![vec![v::SUBJECT], vec![v::VALUE]]),
         "R260"
     );
     w.put(NewDatum::new().link(v::WITHDRAWS, friend));
@@ -429,6 +429,29 @@ fn connections_and_steps() {
         w.ask().connecting(&named, true).unwrap()[0].matches[0].corrected,
         "R261"
     );
+
+    // Each connected in two roles, and named in either order.
+    let both = NewDatum::fact(people[0], knows)
+        .link(v::VALUE, people[1])
+        .link(v::OF, people[0]);
+    let both = w.put(both.link(v::OF, people[1]));
+    let (one, other) = (vec![v::SUBJECT, v::OF], vec![v::VALUE, v::OF]);
+    let sorted = |mut roles: Vec<Id>| {
+        roles.sort_unstable();
+        roles
+    };
+    let (one, other) = (sorted(one), sorted(other));
+    let asked = |named: &[(Option<Id>, Id)]| w.ask().connecting(named, false).unwrap()[0].matches.clone();
+    for (named, roles) in [([0, 1], [&one, &other]), ([1, 0], [&other, &one])] {
+        let found = asked(&named.map(|at| (None, people[at])));
+        let found: Vec<_> = found.iter().filter(|one| one.datum == both).collect();
+        assert_eq!(found.len(), 1, "R260: given once");
+        assert_eq!(found[0].roles.iter().collect::<Vec<_>>(), roles, "R260");
+    }
+    // The same datum named twice: each naming has the roles that it asks for.
+    let twice = asked(&[(Some(v::OF), people[0]), (None, people[0])]);
+    let twice = twice.iter().find(|one| one.datum == both).unwrap();
+    assert_eq!(twice.roles, [vec![v::OF], one], "R260");
 }
 
 #[test]
@@ -737,7 +760,7 @@ fn members_once_and_only_of_this_set() {
         found[0]
             .matches
             .iter()
-            .map(|one| (one.datum, one.roles[0]))
+            .flat_map(|one| one.roles[0].iter().map(|role| (one.datum, *role)))
             .collect::<Vec<_>>()
     };
     let steps = w
@@ -803,7 +826,7 @@ fn what_connects_a_datum_now() {
         found[0]
             .matches
             .iter()
-            .map(|one| (one.datum, one.roles[0]))
+            .flat_map(|one| one.roles[0].iter().map(|role| (one.datum, *role)))
             .collect::<Vec<_>>()
     };
     assert_eq!(

@@ -7,8 +7,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 #[derive(Clone, Debug, PartialEq)]
 pub struct Match {
     pub datum: Id,
-    /// The role in which it connects each datum the question named, in the same order.
-    pub roles: Vec<Id>,
+    /// For each datum the question named, in the same order, every role in which it connects that one.
+    pub roles: Vec<Vec<Id>>,
     pub corrected: bool,
 }
 
@@ -100,7 +100,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(found)
     }
 
-    /// Adds each role in which one datum connects the named ones, when it counts. Says whether it was dropped.
+    /// Adds one datum with the roles in which it connects the named ones, when it counts. Says whether it was dropped.
     pub(super) fn matches_of(
         &self,
         id: Id,
@@ -109,10 +109,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         scope: Option<Id>,
         found: &mut Vec<Match>,
     ) -> Result<bool, Refusal> {
-        let Some(((role, to), others)) = named.split_first() else {
-            return Ok(false);
-        };
-        if !self.counted(id)? {
+        if named.is_empty() || !self.counted(id)? {
             return Ok(false);
         }
         let corrected = self.is_corrected(id)?;
@@ -120,27 +117,26 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             return Ok(false);
         }
         let datum = self.held(id)?;
-        let fitting = |(role, to): &(Option<Id>, Id)| {
+        let roles_of = |(role, to): &(Option<Id>, Id)| {
             let fits = |link: &&Link| link.to == *to && role.is_none_or(|role| role == link.role);
-            datum.links.iter().find(fits).map(|link| link.role)
+            let roles: BTreeSet<Id> = datum.links.iter().filter(fits).map(|link| link.role).collect();
+            roles.into_iter().collect()
         };
-        let Some(others) = others.iter().map(fitting).collect::<Option<Vec<Id>>>() else {
+        let roles: Vec<Vec<Id>> = named.iter().map(roles_of).collect();
+        if roles.iter().any(Vec::is_empty) {
             return Ok(false);
-        };
+        }
         if !corrected && !self.holds_in_time(id, scope)? {
             return Ok(false);
         }
         if datum.is_dropped() {
             return Ok(true);
         }
-        // It may connect the first of them in more than one role. Each is a match.
-        let fits = |link: &&Link| link.to == *to && role.is_none_or(|role| role == link.role);
-        let roles: BTreeSet<Id> = datum.links.iter().filter(fits).map(|link| link.role).collect();
-        found.extend(roles.into_iter().map(|role| Match {
+        found.push(Match {
             datum: id,
-            roles: [vec![role], others.clone()].concat(),
+            roles,
             corrected,
-        }));
+        });
         Ok(false)
     }
 

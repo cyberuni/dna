@@ -478,7 +478,7 @@ fn connecting(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
                     let (said, marks) = says(one, how);
                     row([
                         ("id", one["id"].clone()),
-                        ("roles", joined(each(one, "roles")).into()),
+                        ("roles", joined(each(&one["all_roles"], "0")).into()),
                         ("says", said),
                         ("marks", marks.join("; ").into()),
                     ])

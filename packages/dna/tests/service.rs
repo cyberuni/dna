@@ -242,7 +242,8 @@ fn a_follower_hears_a_change_at_once() {
         .spawn()
         .unwrap();
     let mut lines = BufReader::new(follower.stdout.take().unwrap()).lines();
-    thread::sleep(Duration::from_millis(300));
+    let first: Value = serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+    assert_eq!(first, json!({ "point": first["point"] }), "R303, R573");
     for text in ["one", "two"] {
         let said = Instant::now();
         place.dna(&["datum", "add", text, "--by", &me]).unwrap();
@@ -647,6 +648,29 @@ fn a_request_that_is_too_large_is_refused_as_such() {
 }
 
 #[test]
+fn a_follower_that_stops_before_the_first_change_goes_on_from_its_point() {
+    let place = Place::new();
+    let me = place.me();
+    let follow = |after: &str| {
+        let mut follower = place
+            .command(&["change", "list", "--after", after, "--follow"])
+            .spawn()
+            .unwrap();
+        let mut line = String::new();
+        let mut out = BufReader::new(follower.stdout.take().unwrap());
+        out.read_line(&mut line).unwrap();
+        follower.kill().unwrap();
+        follower.wait().unwrap();
+        serde_json::from_str::<Value>(&line).unwrap()
+    };
+    let told = follow("now");
+    place.dna(&["datum", "add", "missed", "--by", &me]).unwrap();
+    // From a point there is no such line: the first one is the change after it.
+    let next = follow(told["point"].as_str().unwrap());
+    assert_eq!(next["datums"][0]["content"], "missed", "R301, R303");
+}
+
+#[test]
 fn a_follower_from_now_misses_nothing_when_dna_stops() {
     let place = Place::new();
     let me = place.me();
@@ -655,8 +679,9 @@ fn a_follower_from_now_misses_nothing_when_dna_stops() {
         .spawn()
         .unwrap();
     let mut lines = BufReader::new(follower.stdout.take().unwrap()).lines();
-    thread::sleep(Duration::from_millis(300));
-    // It was given nothing yet.
+    let first: Value = serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+    assert_eq!(first, json!({ "point": first["point"] }), "R303, R573");
+    // It was given no change yet.
     for text in ["one", "two", "three"] {
         place.kill();
         place.dna(&["datum", "add", text, "--by", &me]).unwrap();

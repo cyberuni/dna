@@ -1232,9 +1232,13 @@ fn follow(client: &Client, after: &str, instance: Option<&str>) -> Result<(), Va
         let request = json!({ "do": "changes", "after": after, "instance": instance });
         client.ask(&request, wait)
     };
-    // "now" is settled first. If DNA stops later, nothing recorded since is left out.
+    // "now" is settled first, and told at once. Whoever stops before the first change can go on from there (R303).
     let mut after = if after == "now" {
-        ask(&after.into(), Duration::ZERO)?["point"].clone()
+        let point = ask(&after.into(), Duration::ZERO)?["point"].clone();
+        if !say(&json!({ "point": point }).to_string()) {
+            return Ok(());
+        }
+        point
     } else {
         after.into()
     };

@@ -10470,7 +10470,7 @@
 						},
 						{
 							"list": "sdd.decided-by",
-							"item": "decisions#D122",
+							"item": "decisions#{D122, D141}",
 							"resolved": []
 						}
 					]

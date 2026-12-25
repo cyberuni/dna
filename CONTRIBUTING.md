@@ -6,6 +6,7 @@ repository:
 | Command | What it does |
 | --- | --- |
 | `pnpm install` | Gets what the client, the dashboard's tests and the site need |
+| `pnpm build` | Builds everything: `dna` in `packages/dna/target/release`, and the site in `apps/web/dist` |
 | `cargo install --path packages/dna` | Builds `dna` from your copy, and puts it in `~/.cargo/bin` |
 | `pnpm check` | The quick look: format, lint and types |
 | `pnpm test` | Every test |

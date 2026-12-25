@@ -804,7 +804,7 @@ fn an_agent_that_calls_wrongly_is_told_what_is_wrong() {
 fn an_agent_whose_fixed_author_is_unknown_records_nothing() {
     let place = Place::new();
     let me = place.me();
-    let new = json!({ "do": "new-view", "name": "x", "by": me, "viewpoints": [me], "may_drop": ["text"] });
+    let new = json!({ "do": "new-view", "name": "x", "by": me, "include": [me], "may_drop": ["text"] });
     place.dna(&["do", &new.to_string()]).unwrap();
     let thread = place.dna(&["datum", "add", "a thread", "--by", &me]).unwrap()["ids"][0].clone();
     let fact = json!({ "content": "a", "connects": { "subject": thread, "field": "text" } });
@@ -820,7 +820,7 @@ fn an_agent_whose_fixed_author_is_unknown_records_nothing() {
             "dna_edit",
             json!({ "fact": fact, "content": "x", "meaning": "recorded wrongly", "view": "x" }),
         ),
-        ("dna_new_view", json!({ "name": "y", "viewpoints": [me] })),
+        ("dna_new_view", json!({ "name": "y", "include": [me] })),
         ("dna_erase", json!({ "datums": [fact] })),
         ("dna_drop", json!({ "view": "x" })),
     ] {
@@ -1692,7 +1692,7 @@ fn every_content_is_captured_exactly_from_the_command_line() {
 /// Sends every request by `send`, which gives the answer. The points of a timeline are asked for by the dashboard only.
 fn every_request(for_agents: bool, mut send: impl FnMut(&str, Value) -> Value) {
     let asked = json!({ "view": "x" });
-    let by = send("new-view", json!({ "name": "x", "by": "me", "viewpoints": ["me"] }))["by"].clone();
+    let by = send("new-view", json!({ "name": "x", "by": "me", "include": ["me"] }))["by"].clone();
     send("about", json!({}));
     send("views", json!({}));
     let datums = json!([
@@ -1724,7 +1724,7 @@ fn every_request(for_agents: bool, mut send: impl FnMut(&str, Value) -> Value) {
     send("erase", json!({ "datums": [keys["gone"]], "by": by }));
     send(
         "new-view",
-        json!({ "name": "tidy", "by": by, "viewpoints": [by], "may_drop": [keys["field"]] }),
+        json!({ "name": "tidy", "by": by, "include": [by], "may_drop": [keys["field"]] }),
     );
     send("drop", json!({ "by": by, "view": "tidy" }));
 }
@@ -1805,7 +1805,7 @@ fn an_agent_is_told_how_to_use_dna_when_it_connects() {
         let told = found["result"]["instructions"].as_str().unwrap();
         for part in [
             "To say something about a datum, capture a new one",
-            "Each viewpoint of a view, such as the user or you, is a datum already",
+            "Whoever a view includes, such as the user or you, is a datum already",
             "name it by that identity",
             "A fact about a thing connects `subject`",
             "To ask what holds, use dna_state",
@@ -1886,7 +1886,7 @@ fn an_agent_with_no_fixed_author_records_as_the_one_it_names() {
         ("dna_capture", json!({ "datums": datums })),
         ("dna_post", json!({ "thread": id, "text": "x" })),
         ("dna_edit", json!({ "fact": id, "content": 2 })),
-        ("dna_new_view", json!({ "name": "new", "viewpoints": ["me"] })),
+        ("dna_new_view", json!({ "name": "new", "include": ["me"] })),
         ("dna_erase", json!({ "datums": [id] })),
         ("dna_drop", json!({ "view": "chat" })),
     ] {
@@ -1911,7 +1911,7 @@ fn an_erasure_uses_the_view_that_was_fixed_for_an_agent() {
     let me = place.me();
     let keeper = place.dna(&["view", "new", "other", "--by", "keeper"]).unwrap()["by"].clone();
     let keeper = keeper.as_str().unwrap();
-    let new = json!({ "do": "new-view", "name": "kept", "by": me, "viewpoints": [me], "may_erase": [keeper] });
+    let new = json!({ "do": "new-view", "name": "kept", "by": me, "include": [me], "may_erase": [keeper] });
     place.dna(&["do", &new.to_string()]).unwrap();
     let secret = place.dna(&["datum", "add", "a secret", "--by", &me]).unwrap()["ids"][0].clone();
     let mut agent = Agent::new(&place, &["--by", keeper, "--view", "kept"]);
@@ -1936,15 +1936,15 @@ fn every_way_in_refuses_the_same_requests() {
     let mut agent = Agent::new(&place, &["--by", &me]);
     let held = place.dna(&["change", "list"]).unwrap();
     for (request, arguments, cause) in [
-        ("new-view", json!({ "name": "none" }), "no-viewpoint"),
+        ("new-view", json!({ "name": "none" }), "nothing-included"),
         (
             "new-view",
-            json!({ "name": "odd", "viewpoints": ["a/b"] }),
+            json!({ "name": "odd", "include": ["a/b"] }),
             "not-an-identity",
         ),
         (
             "new-view",
-            json!({ "name": "odd", "viewpoints": [" "] }),
+            json!({ "name": "odd", "include": [" "] }),
             "not-an-identity",
         ),
         ("changes", json!({ "most": 0 }), "not-understood"),
@@ -2799,7 +2799,7 @@ fn a_word_of_dna_is_refused_as_a_person_on_each_way_in() {
     let typed: [&[&str]; 11] = [
         &["view", "new", "other", "--by", "awaits"],
         &["view", "new", "other", "--by", "read-to"],
-        &["view", "new", "other", "--by", &me, "--viewpoint", "awaits"],
+        &["view", "new", "other", "--by", &me, "--include", "awaits"],
         &["thread", "post", thread, "hi", "--by", "awaits"],
         &["thread", "post", thread, "hi", "--by", "read-to"],
         &["thread", "post", thread, "hi", "--by", &me, "--awaits", "awaits"],
@@ -2807,7 +2807,7 @@ fn a_word_of_dna_is_refused_as_a_person_on_each_way_in() {
         &["datum", "erase", thread, "--by", "awaits"],
         &["fact", "drop-replaced", "--by", "awaits", "--view", "chat"],
         &["store", "copy", copy, "--by", "awaits"],
-        &["datum", "show", thread, "--viewpoint", "awaits", "--view", "chat"],
+        &["datum", "show", thread, "--only", "awaits", "--view", "chat"],
     ];
     for typed in typed {
         let refused = place.dna(typed).unwrap_err();
@@ -2833,12 +2833,12 @@ fn a_word_of_dna_is_refused_as_a_person_on_each_way_in() {
     let mut agent = Agent::new(&place, &["--by", &me, "--view", "chat"]);
     let waits = json!({ "thread": thread, "text": "hi", "awaits": ["awaits"] });
     assert_eq!(agent.refusal("dna_post", &waits).0, "not-a-person");
-    let viewpoints = json!({ "thing": thread, "asked": { "viewpoints": ["awaits"] } });
-    assert_eq!(agent.refusal("dna_state", &viewpoints).0, "not-a-person");
+    let asked = json!({ "thing": thread, "asked": { "only": ["awaits"] } });
+    assert_eq!(agent.refusal("dna_state", &asked).0, "not-a-person");
     agent.end();
 }
 
-/// What the viewpoint records, told by who recorded it.
+/// What the included one records, told by who recorded it.
 fn author_of_what_it_adds(place: &Place, agent: &mut Agent) -> Value {
     let added = agent.call("dna_capture", &json!({ "datums": [{ "key": "it", "content": "x" }] }));
     let id = added["structuredContent"]["keys"]["it"]
@@ -2852,7 +2852,7 @@ fn dna_mcp_reads_a_handle_or_a_name_once_when_it_starts() {
     let place = Place::new();
     let me = place.me();
     let added = place
-        .dna(&["view", "add-viewpoint", "helper", "--by", &me, "--view", "chat"])
+        .dna(&["view", "change", "chat", "--include", "helper", "--by", &me])
         .unwrap();
     let helper = added["keys"].as_object().unwrap().values().next().unwrap().clone();
     place
@@ -2869,7 +2869,7 @@ fn dna_mcp_reads_a_handle_or_a_name_once_when_it_starts() {
     // What the text leads to later does not change who speaks.
     let chat = place.dna(&["view", "list"]).unwrap()["views"][0]["id"].clone();
     let other = format!(
-        r##"{{"by":"{me}","datums":[{{"key":"p","content":"helper"}},{{"content":"helper","connects":{{"subject":"#p","field":"name"}}}},{{"key":"h","content":"who/it"}},{{"connects":{{"alias":"#h","of":"#p"}}}},{{"connects":{{"view":{chat},"viewpoint":"#p"}}}}]}}"##
+        r##"{{"by":"{me}","datums":[{{"key":"p","content":"helper"}},{{"content":"helper","connects":{{"subject":"#p","field":"name"}}}},{{"key":"h","content":"who/it"}},{{"connects":{{"alias":"#h","of":"#p"}}}},{{"connects":{{"view":{chat},"includes":"#p"}}}}]}}"##
     );
     place.dna(&["datum", "capture", &other]).unwrap();
     for (mut agent, by) in agents {
@@ -2906,7 +2906,7 @@ fn dna_mcp_is_refused_when_its_author_leads_nobody_and_speaks_no_protocol() {
         assert!(refused.get("help").is_none(), "R573: {refused}");
         refused["cause"].as_str().unwrap().to_owned()
     };
-    assert_eq!(refused(&["--by", "nobody", "--view", "chat"]), "no-such-viewpoint");
+    assert_eq!(refused(&["--by", "nobody", "--view", "chat"]), "no-such-included");
     assert_eq!(refused(&["--by", "awaits", "--view", "chat"]), "not-a-person");
     assert_eq!(refused(&["--by", "nobody"]), "no-view");
     assert_eq!(refused(&["--by", "me"]), "no-view");

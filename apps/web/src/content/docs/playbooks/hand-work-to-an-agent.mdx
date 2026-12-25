@@ -13,7 +13,7 @@ You need the `dna` program, from [step 1 of the tutorial](/dna/start/#1-install-
 
 ```sh
 export DNA_VIEW=work
-dna view new work --by Ada --viewpoint Ada --viewpoint builder
+dna view new work --by Ada --include Ada --include builder
 export DNA_BY=Ada
 ```
 
@@ -59,10 +59,10 @@ messages: 0 messages wait for Ada
 
 ## 5. Add another agent
 
-Only a viewpoint counts, so add each new agent as one:
+Only what the view includes counts, so include each new agent:
 
 ```sh
-dna view add-viewpoint reviewer
+dna view change work --include reviewer
 ```
 
 ## 6. Connect a real agent

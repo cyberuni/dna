@@ -9,10 +9,17 @@ fn an_old_command_or_option_is_refused_with_its_new_name() {
     for (typed, old, new) in [
         (&["instance", "list"][..], "instance", "view"),
         (&["view", "set-up", "chat"], "set-up", "new"),
-        (&["view", "add-voice", "Ann"], "add-voice", "add-viewpoint"),
+        (&["view", "add-voice", "Ann"], "add-voice", "change"),
         (&["datum", "show", "x", "--instance", "chat"], "--instance", "--view"),
         (&["datum", "show", "x", "-i", "chat"], "-i", "--view"),
-        (&["datum", "show", "x", "--voice", "me"], "--voice", "--viewpoint"),
+        (&["datum", "show", "x", "--voice", "me"], "--voice", "--only"),
+        (&["datum", "show", "x", "--voice", "every"], "--voice", "--include-all"),
+        (&["datum", "show", "x", "--voice=every"], "--voice", "--include-all"),
+        (
+            &["view", "new", "x", "--by", "me", "--voice", "me"],
+            "--voice",
+            "--include",
+        ),
     ] {
         let told = place.run(typed);
         assert_eq!(told.status, 2, "{typed:?}: {}", told.out);
@@ -22,6 +29,10 @@ fn an_old_command_or_option_is_refused_with_its_new_name() {
             told.out
         );
     }
+    // `view change` takes the view as its argument, so no option for it has a new name there.
+    let told = place.run(&["view", "change", "chat", "--instance", "chat", "--include", "Ann"]);
+    assert_eq!(told.status, 2, "{}", told.out);
+    assert!(told.out.contains("name the view first"), "{}", told.out);
     assert!(!place.store().exists(), "nothing was sent");
 }
 
@@ -35,9 +46,13 @@ fn a_request_with_an_old_name_is_refused_with_its_new_name() {
         (r#"{"do":"get","ids":[],"instance":"chat"}"#, "`instance` is now `view`"),
         (
             r#"{"do":"handle","handle":"a","asked":{"voices":"every"}}"#,
-            "`voices` is now `viewpoints`",
+            "`voices` is now `only`",
         ),
-        (r#"{"do":"get","ids":["voice"]}"#, "the word is now \\\"viewpoint\\\""),
+        (
+            r#"{"do":"new-view","name":"x","by":"me","voices":["me"]}"#,
+            "`voices` is now `include`",
+        ),
+        (r#"{"do":"get","ids":["voice"]}"#, "the word is now \\\"includes\\\""),
     ] {
         let told = place.run(&["do", request, "--format", "json"]);
         assert_ne!(told.status, 0, "{request}: {}", told.out);
@@ -87,7 +102,7 @@ fn a_name_that_became_a_word_is_never_taken_for_the_word_without_saying_so() {
     // As 0.1.0 made the field of `fact add srv view north`.
     let made = format!(
         r##"{{"do":"capture","by":"{me}","datums":[{{"key":"field","content":"view"}},{{"key":"handle","content":"field:view"}},
-        {{"connects":{{"alias":"#handle","of":"#field"}}}},{{"connects":{{"alias":"viewpoint","of":"#field"}}}}]}}"##
+        {{"connects":{{"alias":"#handle","of":"#field"}}}},{{"connects":{{"alias":"includes","of":"#field"}}}}]}}"##
     );
     let answer = place.json(&["do", &made]);
     let field = answer["keys"]["field"].as_str().unwrap();
@@ -107,7 +122,7 @@ fn a_name_that_became_a_word_is_never_taken_for_the_word_without_saying_so() {
             &me,
         ],
         &["datum", "show", "srv", "--field", "view"],
-        &["datum", "show", "viewpoint"],
+        &["datum", "show", "includes"],
     ] {
         let told = run(typed);
         assert_eq!(told.status, 1, "{typed:?}: {}", told.out);

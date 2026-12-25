@@ -46,14 +46,14 @@ export function draw(screen, kind) {
 		controls.recorded_by = input('recorded_by', 'now')
 		controls.at = input('at', 'the present')
 		controls.scopes = input('scopes', 'none')
-		controls.viewpoints = input('viewpoints', 'the view’s')
-		const viewpoints = el(
+		controls.only = input('only', 'the view’s')
+		const included = el(
 			'span',
 			{},
 			'Default: ',
-			screen.viewpoints.length
-				? screen.viewpoints.flatMap((id, at) => (at ? [', ', link(id)] : [link(id)]))
-				: 'those the view names',
+			screen.includes.length
+				? screen.includes.flatMap((id, at) => (at ? [', ', link(id)] : [link(id)]))
+				: 'those the view includes',
 		)
 		fields.push(
 			field(
@@ -77,14 +77,10 @@ export function draw(screen, kind) {
 					: 'Default: facts that belong to no scope',
 			),
 			field(
-				'viewpoints',
-				'Viewpoints',
-				controls.viewpoints,
-				given.viewpoints && given.viewpoints !== 'every'
-					? says('viewpoints')
-					: given.viewpoints
-						? 'Everyone counts'
-						: viewpoints,
+				'only',
+				'Who counts',
+				controls.only,
+				given.only && given.only !== 'every' ? says('only') : given.only ? 'Everyone counts' : included,
 			),
 			el('div', { class: 'do' }, el('button', {}, 'Apply')),
 		)
@@ -151,7 +147,7 @@ const SETTING = {
 
 /** Says the cause beside the setting that was refused, and gives the words for the page. */
 export function refuse(error) {
-	const named = ['at', 'recorded_by', 'scopes', 'viewpoints', 'view'].find((name) =>
+	const named = ['at', 'recorded_by', 'scopes', 'only', 'view'].find((name) =>
 		(shown[name] ?? '').split(',').some((one) => one.trim() && error.message.includes(one.trim())),
 	)
 	const setting = SETTING[error.cause] ?? (read().id && error.message.includes(read().id) ? undefined : named)

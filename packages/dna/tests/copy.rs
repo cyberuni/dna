@@ -30,7 +30,7 @@ fn new(place: &Path) -> (Sqlite, Id) {
     let view = NewView {
         name: "copying".into(),
         by: Some(me.clone()),
-        viewpoints: vec![me],
+        include: vec![me],
         ..Default::default()
     };
     let capture = view.capture(&store).unwrap();

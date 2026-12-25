@@ -20,7 +20,7 @@ impl<S: Store> World<S> {
             me: String::new(),
             now: NOW,
         };
-        let new_view = world.run(json!({ "do": "new-view", "name": "nb", "by": "me", "viewpoints": ["me"] }));
+        let new_view = world.run(json!({ "do": "new-view", "name": "nb", "by": "me", "include": ["me"] }));
         world.me = text(&new_view["by"]);
         world
     }
@@ -216,11 +216,11 @@ fn a_match_is_the_datum_that_says_the_words<S: Store>(mut w: World<S>) {
     assert_eq!(w.found("subject"), [""; 0], "R935");
     assert_eq!(w.found("zzz"), [""; 0], "R938");
     assert_eq!(next(&w.words("zzz", json!({}))), None, "R938");
-    // An author who does not count, until every viewpoint is counted.
+    // An author who does not count, until everyone is counted.
     let stranger = w.say("stranger");
     w.run(json!({ "do": "capture", "by": stranger, "datums": [{ "content": "bread is bad" }] }));
     assert_eq!(w.found("bad"), [""; 0], "R935");
-    let every = json!({ "asked": { "viewpoints": "every" } });
+    let every = json!({ "asked": { "only": "every" } });
     assert_eq!(contents(&w.words("bad", every)), ["bread is bad"], "R935");
 }
 
@@ -348,12 +348,12 @@ fn matches_come_in_parts_the_newest_first<S: Store>(mut w: World<S>) {
         ("loa", json!({})),
         ("loaf n1", json!({})),
         ("loaf", json!({ "corrected_too": true })),
-        ("loaf", json!({ "asked": { "viewpoints": "every" } })),
+        ("loaf", json!({ "asked": { "only": "every" } })),
     ] {
         let mut request = json!({ "do": "words", "words": words, "asked": { "view": "nb" }, "part": { "from": from } });
         for (name, value) in more.as_object().unwrap() {
             match name.as_str() {
-                "asked" => request["asked"]["viewpoints"] = value["viewpoints"].clone(),
+                "asked" => request["asked"]["only"] = value["only"].clone(),
                 _ => request[name] = value.clone(),
             }
         }
@@ -434,7 +434,7 @@ fn a_dropped_fact_that_could_have_matched_is_told<S: Store>(mut w: World<S>) {
     let note = w.say("note");
     let me = w.me.clone();
     // Only who set up the first view may drop, and only where a schema allows it.
-    w.run(json!({ "do": "new-view", "name": "may", "by": me, "viewpoints": [me], "may_drop": [note] }));
+    w.run(json!({ "do": "new-view", "name": "may", "by": me, "include": [me], "may_drop": [note] }));
     let thing = w.say("thing");
     let story = w.say("the long road");
     w.say("unrelated words");
@@ -523,7 +523,7 @@ fn answers(w: &mut World<Sqlite>) -> Vec<Value> {
                 let mut from = from.to_owned();
                 loop {
                     let more = json!({ "corrected_too": corrected_too, "part": { "from": from, "most": 2 },
-                                       "asked": { "viewpoints": "every" } });
+                                       "asked": { "only": "every" } });
                     let answer = w.words(words, more);
                     all.push(answer["answers"].clone());
                     match next(&answer) {
@@ -769,7 +769,7 @@ fn no_word_of_an_erased_or_a_dropped_datum_is_in_any_file() {
     let mut w = World::new(store);
     let note = w.say("note");
     let me = w.me.clone();
-    w.run(json!({ "do": "new-view", "name": "may", "by": me, "viewpoints": [me], "may_drop": [note] }));
+    w.run(json!({ "do": "new-view", "name": "may", "by": me, "include": [me], "may_drop": [note] }));
     let thing = w.say("thing");
     // Enough of them that the index has many pages, and words on them that are next to each other.
     let mut erased = vec![];

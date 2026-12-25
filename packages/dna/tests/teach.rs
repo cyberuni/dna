@@ -218,7 +218,7 @@ fn skill_prints_the_instructions() {
     for told in [
         "Before you say that you do not know",
         "is a datum already. Never add it again",
-        "name a viewpoint by its name or identity",
+        "name one that the view includes by name or identity",
         "dna datum search",
         "dna view new",
         "DNA_BY",

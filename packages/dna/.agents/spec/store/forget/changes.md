@@ -142,6 +142,8 @@ For that instance the fact is not replaced but current. The specification lets o
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## R419
 
 The specification lets an instance drop facts that were replaced, and no others.

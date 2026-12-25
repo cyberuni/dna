@@ -192,8 +192,8 @@ pub struct Asked {
     pub at: Option<String>,
     /// `null` in the list stands for the facts that belong to no scope.
     pub scopes: Option<Vec<Option<String>>>,
-    /// `"every"`, or the identities of the viewpoints to count.
-    pub viewpoints: Option<OneOrMany>,
+    /// `"every"`, or the identities of those whose datums count, in place of what the view includes.
+    pub only: Option<OneOrMany>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -202,7 +202,7 @@ pub struct AskedView {
     pub name: String,
     pub by: Option<String>,
     #[serde(default)]
-    pub viewpoints: Vec<String>,
+    pub include: Vec<String>,
     /// Field to reading rule.
     #[serde(default)]
     pub reads: BTreeMap<String, String>,

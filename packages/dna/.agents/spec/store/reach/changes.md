@@ -624,6 +624,8 @@ Agent's choice, 2026-12-24 (decisions#D127). Added `datum search` (R943). Update
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## R575
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). cyberuni/dna#32 proposes the defaults in a table.
@@ -671,6 +673,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From an independent review of the b
 Agent's choice, 2026-12-24 (decisions#D127). Added what a match shows, so an agent can go on at once. Updated through the command: text; added sdd.decided-by decisions#D127.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 ## R579
 
@@ -792,6 +796,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From an independent review of the b
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## R883
 
 Agent's choice, 2026-12-24 (decisions#D123). A handle and a voice are read in an instance, so each command that reads one must be able to name it.
@@ -822,6 +828,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. A ha
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## R887
 
 Agent's choice, 2026-12-24 (decisions#D123). Saying something about a thing needed hand-written JSON.
@@ -839,6 +847,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Upda
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 Code review, 2026-12-25 (decisions#D144). Facts under the old name of a word are shown under the new one, so a new field with the old name would part them.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 ## R889
 
@@ -870,6 +880,8 @@ Agent's choice, 2026-12-24 (decisions#D123). Only the dashboard showed what wait
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## R893
 
 Agent's choice, 2026-12-24 (decisions#D123). Keeping what was worked out needed the role typed by hand.
@@ -888,6 +900,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Upda
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums, and approved `view change <view> --include` for the command, which takes the view as its argument and several `--include` at once (decisions#D144). Updated: text.
+
 ## R896
 
 Agent's choice, 2026-12-24 (decisions#D123). An addition by someone who does not count has no effect (store#R18), and a second person with the name of a voice could not be told from the first.
@@ -896,11 +910,15 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Upda
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums, and approved `view change <view> --include` for the command, which takes the view as its argument and several `--include` at once (decisions#D144). Updated: text.
+
 ## R897
 
 Agent's choice, 2026-12-24 (decisions#D123). Set-up is where the first people of an instance are made.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 ## R898
 
@@ -952,6 +970,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## R904
 
 Agent's choice, 2026-12-24 (decisions#D123). A card moves between lists, and must not be left in both or in neither.
@@ -964,6 +984,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge: what was liste
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## R905
 
 Agent's choice, 2026-12-24 (decisions#D123). A move of what was moved meanwhile would leave the datum in two lists.
@@ -971,6 +993,8 @@ Agent's choice, 2026-12-24 (decisions#D123). A move of what was moved meanwhile 
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 ## R906
 
@@ -997,6 +1021,8 @@ Agent's choice, 2026-12-24 (decisions#D123). The judge failed the clause: a ques
 Agent's choice, 2026-12-24 (decisions#D125). Without them the capture would be refused (capture#R911). Updated through the command: text; added sdd.decided-by decisions#D125.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 ## R909
 

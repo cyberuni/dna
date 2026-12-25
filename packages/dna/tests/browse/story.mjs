@@ -38,8 +38,8 @@ export function store() {
 }
 
 export function story({ ask }) {
-	const { by: ann } = ask({ do: 'new-view', name: 'chat', by: 'ann', viewpoints: ['ann', 'bot'] })
-	const [, bot] = ask({ do: 'views' }).views[0].viewpoints
+	const { by: ann } = ask({ do: 'new-view', name: 'chat', by: 'ann', include: ['ann', 'bot'] })
+	const [, bot] = ask({ do: 'views' }).views[0].includes
 	const made = ask({
 		do: 'capture',
 		by: ann,

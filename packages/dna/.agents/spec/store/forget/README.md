@@ -130,7 +130,7 @@ flowchart TD
   <!-- ail sdd.from: UC14, dna-spec; sdd.decided-by: decisions#D36 -->
 - **R417** (induced) A replaced fact to which anything else is attached stays after a drop, and can be read (E407).
   <!-- ail sdd.from: UC14, dna-spec -->
-- **R418** (assumed) A replaced fact stays after a drop when, by the viewpoints of some view of the store, it is not corrected (K24) (E407).
+- **R418** (assumed) A replaced fact stays after a drop when, by what some view of the store includes, it is not corrected (K24) (E407).
   <!-- ail sdd.from: UC14; sdd.decided-by: decisions#D19 -->
 - **R419** (induced) A fact that was withdrawn with nothing in its place stays after a drop (E407).
   <!-- ail sdd.from: UC14, dna-spec -->

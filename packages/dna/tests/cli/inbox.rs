@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 #[test]
 fn the_inbox_lists_what_waits_the_longest_first() {
     let ada = Ada::new();
-    ada.done(&["view", "add-viewpoint", "Ben"]);
+    ada.done(&["view", "change", "chat", "--include", "Ben"]);
     let thread = ada.add(&["--name", "Launch", "--handle", "t/launch"]);
     let empty = ada.done(&["inbox", "--by", "Ben"]);
     assert!(
@@ -57,7 +57,7 @@ fn the_inbox_lists_what_waits_the_longest_first() {
     ada.done(&["do", &dealt.to_string()]);
     assert!(ids(ada.json(&["inbox", "--by", "Ben"])).is_empty(), "R892");
 
-    // Somebody who is no viewpoint counts beside the viewpoints for their own inbox.
+    // Somebody who is not included counts beside those who are, for their own inbox.
     let eve = ada.add(&["--name", "Eve"]);
     ada.done(&["thread", "post", &thread, "hello Eve", "--awaits", &eve]);
     assert_eq!(ids(ada.json(&["inbox", "--by", &eve])).len(), 1, "R892");

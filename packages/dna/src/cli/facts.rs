@@ -615,7 +615,7 @@ impl History {
         let view = names.view()?.to_owned();
         let thing = names.datum(&self.thing)?;
         let field = names.field(&self.field)?;
-        let viewpoints: HashSet<String> = names.viewpoints()?.into_iter().collect();
+        let included: HashSet<String> = names.included()?.into_iter().collect();
         let things = merged(&names, &thing)?;
         let mut gathered = Gathered {
             names: &names,
@@ -668,7 +668,7 @@ impl History {
             }
             for change in changes.iter().filter(|change| change["kind"] == "captured") {
                 let by = &change["recording"]["by"];
-                if !by.as_str().is_some_and(|by| viewpoints.contains(by)) {
+                if !by.as_str().is_some_and(|by| included.contains(by)) {
                     continue;
                 }
                 for datum in change["datums"].as_array().into_iter().flatten() {

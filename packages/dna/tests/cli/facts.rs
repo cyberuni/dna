@@ -89,7 +89,7 @@ fn a_fact_is_added_and_makes_its_field() {
     let pets = ada.add(&["pets", "--handle", "field:pets"]);
     let cost = ada.add(&["cost", "--handle", "field:cost"]);
     let new_view = json!({
-        "do": "new-view", "name": "home", "by": ada.me, "viewpoints": [ada.me],
+        "do": "new-view", "name": "home", "by": ada.me, "include": [ada.me],
         "reads": { (pets): "every", (cost): "sum" },
     });
     ada.done(&["do", &new_view.to_string()]);
@@ -111,12 +111,12 @@ fn a_field_is_read_by_the_rule_that_has_effect() {
     let done = |request: Value| ada.json(&["do", &request.to_string()]);
     let view = done(json!({ "do": "views" }))["views"][0]["id"].clone();
     let [ann, cy, cost] = [&["Ann"][..], &["Cy"], &["cost", "--handle", "field:cost"]].map(|add| ada.add(add));
-    // Cy is no viewpoint yet, so this rule never has effect, also when Cy becomes one.
+    // Cy is not included yet, so this rule never has effect, also when Cy is included later.
     let says = |by: &str, connects: Value| {
         done(json!({ "do": "capture", "by": by, "datums": [{ "connects": connects }] }));
     };
     says(&cy, json!({ "view": view, "reads": cost, "by rule": "every" }));
-    says(&ada.me, json!({ "view": view, "viewpoint": cy }));
+    says(&ada.me, json!({ "view": view, "includes": cy }));
     ada.done(&["fact", "add", &ann, "cost", "1"]);
     ada.refused(&["fact", "add", &ann, "cost", "2"], "already-there");
     assert_eq!(held(&ada, &ann, "cost").len(), 1, "R889");
@@ -141,7 +141,7 @@ fn a_field_is_read_by_the_rule_that_has_effect() {
 
     // The new view has effect whoever wrote it.
     let new_view = json!({
-        "do": "new-view", "name": "other", "by": "Dee", "viewpoints": [ada.me], "reads": { (cost): "every" },
+        "do": "new-view", "name": "other", "by": "Dee", "include": [ada.me], "reads": { (cost): "every" },
     });
     done(new_view);
     for value in ["3", "4"] {
@@ -316,7 +316,7 @@ fn the_history_of_a_field_is_listed_newest_first() {
         ada.me
     );
     ada.done(&["datum", "capture", &earlier]);
-    // A fact that starts in the future never held yet, and one of somebody who is no viewpoint does not count.
+    // A fact that starts in the future never held yet, and one of somebody who is not included does not count.
     let later = earlier
         .replace("2020-01-01", "2999-01-01")
         .replace("student", "retired");
@@ -388,8 +388,7 @@ fn a_long_history_stops_at_30_and_says_what_was_dropped() {
         .as_str()
         .unwrap()
         .to_owned();
-    let new_view =
-        json!({ "do": "new-view", "name": "tidy", "by": ada.me, "viewpoints": [ada.me], "may_drop": [field] });
+    let new_view = json!({ "do": "new-view", "name": "tidy", "by": ada.me, "include": [ada.me], "may_drop": [field] });
     ada.done(&["do", &new_view.to_string()]);
     let dropped = ada.json(&["fact", "drop-replaced", "--view", "tidy"]);
     assert!(!dropped["dropped"].as_array().unwrap().is_empty(), "{dropped}");

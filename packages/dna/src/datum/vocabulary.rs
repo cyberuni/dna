@@ -49,7 +49,7 @@ vocabulary! {
 
     READS = 60, "reads";
     BY_RULE = 61, "by rule";
-    VIEWPOINT = 62, "viewpoint";
+    INCLUDES = 62, "includes";
 
     VIEW = 70, "view";
     EDITS_AS = 71, "edits as";

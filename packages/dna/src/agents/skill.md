@@ -11,18 +11,18 @@ dna view list
 A view says whose datums count. With none, set one up, and name the user and yourself:
 
 ```sh
-dna view new work --by <user> --viewpoint <user> --viewpoint <you>
+dna view new work --by <user> --include <user> --include <you>
 ```
 
-With one that does not list you as a viewpoint, add yourself, or nobody sees what you say:
+With one that does not include you, include yourself, or nobody sees what you say:
 
 ```sh
-dna view add-viewpoint <you> --by <user> --view <view>
+dna view change <view> --include <you> --by <user>
 ```
 
 Then set `DNA_VIEW` to the view and `DNA_BY` to your name, or add `--view <view>` and `--by <you>` to the commands. Only commands that record something take `--by`. A new shell may forget a variable. The commands below leave both out.
 
-`dna view list` names the viewpoints, and each is a datum already. Where a command takes a person, such as `--awaits`, name a viewpoint by its name or identity. Elsewhere use its identity. Never add a viewpoint with `datum add` or `set add`.
+`dna view list` names who each view includes, and each is a datum already. Where a command takes a person, such as `--awaits`, name one that the view includes by name or identity. Elsewhere use the identity. Never add one of them again with `datum add` or `set add`.
 
 ### Look before you add
 
@@ -39,7 +39,7 @@ dna change recent --most 50
 
 ### Record a thing and facts about it
 
-Give each thing, and each person who is no viewpoint, a handle of the form kind:name.
+Give each thing, and each person whom the view does not include, a handle of the form kind:name.
 
 ```sh
 dna datum add --name 'web server' --handle server:web

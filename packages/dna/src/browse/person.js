@@ -20,10 +20,10 @@ export function remember(name, value) {
 export const whoIs = (screen) => recall(`who-${screen.store}`)
 export const isKnown = (who) => who.by.includes('/')
 
-/** Fails when a new name is a word of DNA. DNA knows its words, and tells so when one is named as a viewpoint. */
+/** Fails when a new name is a word of DNA. DNA knows its words, and tells so when one is named as a person to count. */
 export async function checkName(name) {
 	try {
-		await askDna({ do: 'threads', most: 1, asked: { viewpoints: [name] } })
+		await askDna({ do: 'threads', most: 1, asked: { only: [name] } })
 	} catch (error) {
 		// Any other name is no identity, so it is refused too. That is how a new name should be.
 		if (!(error instanceof Refused) || error.cause === 'not-a-person') throw error
@@ -40,7 +40,7 @@ export function chooser(screen, { as, changed, alone = () => [] }) {
 			'select',
 			{ id: 'known' },
 			el('option', { value: '' }, 'Choose…'),
-			screen.viewpoints.map((id) => el('option', { value: id }, nameOf(id))),
+			screen.includes.map((id) => el('option', { value: id }, nameOf(id))),
 		)
 		const other = el('input', { id: 'other', autocomplete: 'off', placeholder: 'A new name, or an identity' })
 		const set = async () => {

@@ -3,7 +3,7 @@
 use super::{
     answers, browser, encode, examples,
     names::Names,
-    shown::{self, How, Shown},
+    shown::{self, who, How, Shown},
     steps::{self, called, Steps, FILE, IDENTITY, NAME, TEXT, VALUE, YOU},
     teach, ChangeDo, Control, DatumDo, Format, StoreDo, ThreadDo, Typed, ViewDo, What,
 };
@@ -228,8 +228,8 @@ pub fn run() -> ExitCode {
             let said = said.split("For more information").next().unwrap_or_default();
             let said = said.split_whitespace().collect::<Vec<_>>().join(" ");
             let mut said = said.strip_prefix("error: ").unwrap_or(&said).to_owned();
-            if let Some((old, new)) = old_name(&error, &words) {
-                said = format!("`{old}` is now `{new}`");
+            if let Some(now) = old_name(&error, &words) {
+                said = now;
             }
             let format = form_of(&path, asked_form(&words));
             return refuse(Stop::NotUnderstood(said), format, &path, programs, None);
@@ -272,15 +272,23 @@ pub fn run() -> ExitCode {
 }
 
 /// The command or the option that was not understood, when it has an old name, with its new one.
-fn old_name(error: &clap::Error, words: &[String]) -> Option<(String, &'static str)> {
+fn old_name(error: &clap::Error, words: &[String]) -> Option<String> {
     [ContextKind::InvalidSubcommand, ContextKind::InvalidArg]
         .iter()
         .find_map(|kind| match error.get(*kind)? {
             ContextValue::String(old) => {
-                let new = renamed::typed(old)?;
+                let new = renamed::typed(old, words)?;
                 // Only what is typed after `view` was a command of that group.
                 let of_group = matches!(old.as_str(), "set-up" | "add-voice");
-                (!of_group || words.iter().any(|word| word == "view")).then(|| (old.clone(), new))
+                if of_group && !words.iter().any(|word| word == "view") {
+                    return None;
+                }
+                // This command takes the view as its argument, and no option for it.
+                let changes = words.windows(2).any(|two| two == ["view", "change"]);
+                Some(match changes && new == "--view" {
+                    true => format!("`{old}` is not known here: name the view first, as in `view change <view>`"),
+                    false => format!("`{old}` is now `{new}`"),
+                })
             }
             _ => None,
         })
@@ -613,6 +621,30 @@ impl<'a> Cli<'a> {
         self.out.shown(shown);
     }
 
+    /// Shows a new view, and names all that it includes.
+    pub fn new_view(&self, answer: &Value, steps: Steps<'_>) -> Result<(), Stop> {
+        if self.out.is_json() {
+            self.out.json(answer);
+            return Ok(());
+        }
+        let names = self.names(answer["view"].as_str());
+        let included: Vec<Value> = names.included()?.into_iter().map(Value::from).collect();
+        let mut shown = Shown::new(steps);
+        for (name, value) in answer.as_object().into_iter().flatten() {
+            shown.put(name, value.clone());
+        }
+        let includes = self.named(&names, &included)?;
+        shown.put("includes", Value::Array(includes));
+        self.out.shown(shown);
+        Ok(())
+    }
+
+    /// Datums with their names, as a list shows them.
+    pub fn named(&self, names: &Names<'_>, ids: &[Value]) -> Result<Vec<Value>, Stop> {
+        let known = self.people_of(names, ids.iter())?;
+        Ok(ids.iter().map(|id| who(&known, id)).collect())
+    }
+
     /// Shows what a capture made: first what each part of it is, and then every identity and the point.
     pub fn captured(&self, answer: &Value, parts: &[(&str, Value)], steps: Steps<'_>) {
         if self.out.is_json() {
@@ -667,7 +699,7 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
         What::View { what: Some(what) } => match what {
             ViewDo::List => plain(json!({ "do": "views" }))?,
             ViewDo::New(new) => new.run(cli)?,
-            ViewDo::AddViewpoint(add) => add.run(cli)?,
+            ViewDo::Change(change) => change.run(cli)?,
         },
         What::Datum { what: Some(what) } => datum_command(cli, what, input)?,
         What::Fact { what: Some(what) } => what.run(cli)?,

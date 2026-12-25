@@ -107,9 +107,9 @@ export async function open(screen) {
 			none.hidden = members.length > 0
 		})
 		if (isFirst) screen.main.replaceChildren(title, missing, earlier, parts, post.node)
-		// The inbox counts the viewpoints of the view and the person, so the mark names a message that it knows.
+		// The inbox counts those that the view includes and the person, so the mark names a message that it knows.
 		const me = whoIs(screen)?.by
-		const isCounted = ({ recording }) => recording.by === me || screen.viewpoints.includes(recording.by)
+		const isCounted = ({ recording }) => recording.by === me || screen.includes.includes(recording.by)
 		post.shown(answer.sets[0]?.members.find(isCounted)?.id)
 		const newest = answer.sets.map((one) => one.members[0]?.id).join()
 		if (last !== undefined && newest !== last) say('A new message')
@@ -209,13 +209,10 @@ function compose(screen, scopes, posted) {
 	const what = el('div', { role: 'alert' })
 	const to = el('p', { hidden: true })
 
-	const everyone = () => screen.settings.viewpoints === 'every'
+	const everyone = () => screen.settings.only === 'every'
 	const counted = (id) =>
 		everyone() ||
-		(screen.settings.viewpoints
-			? screen.settings.viewpoints.split(',').map((one) => one.trim())
-			: screen.viewpoints
-		).includes(id)
+		(screen.settings.only ? screen.settings.only.split(',').map((one) => one.trim()) : screen.includes).includes(id)
 	const who = chooser(screen, {
 		as: 'You are',
 		changed(isChosen) {
@@ -229,12 +226,12 @@ function compose(screen, scopes, posted) {
 						note(
 							'',
 							'This page does not count what this person says, so it will not show the message. ',
-							el('a', { href: write({ ...screen, settings: { ...given, viewpoints: 'every' } }) }, 'Count everyone'),
+							el('a', { href: write({ ...screen, settings: { ...given, only: 'every' } }) }, 'Count everyone'),
 						),
 					],
 	})
 
-	const people = screen.viewpoints.map((id, at) => {
+	const people = screen.includes.map((id, at) => {
 		const box = el('input', { type: 'checkbox', id: `for-${at}`, value: id })
 		return [box, ' ', el('label', { for: box.id }, nameOf(id)), ' ']
 	})

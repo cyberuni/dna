@@ -157,7 +157,7 @@ flowchart TD
 
 ### UC4
 
-- **R119** (induced) A correction of a datum by someone who is not its author, and is no viewpoint of any view, is kept (E100).
+- **R119** (induced) A correction of a datum by someone who is not its author, and is included in no view, is kept (E100).
   <!-- ail sdd.from: UC4, dna-spec; sdd.decided-by: decisions#D19 -->
 - **R120** (induced) A capture in which a correction names a datum of the same capture is refused, naming that datum (E103).
   <!-- ail sdd.from: UC4, dna-spec; sdd.decided-by: decisions#D35 -->

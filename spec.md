@@ -140,22 +140,22 @@ has four settings, and each has a default.
 | Recorded by | only datums recorded up to a point in author time | now |
 | World time | what holds at a point on a timeline | the present on the real timeline, the last point in a story |
 | Scope | which story or project the answer is about | facts that belong to no scope |
-| Viewpoints | whose datums count | the viewpoints the view's schema names |
+| Only | whose datums count, in place of what the view includes, or everyone's | what the view includes |
 
 - **Scope is closed.** A plain question leaves out facts that belong to a scope, so a story's facts are never
   read as real. A question that names a scope gets only that scope's facts, unless it also asks for facts
   with none.
-- **Viewpoints protect an open network.** Anyone may attach a correction. It counts only for a reader who counts its
-  author. It is still recorded, and a reader who asks can see it (D19). The schema names the first
-  viewpoints. Only a viewpoint that already counts can add or remove another, taken in the order recorded, so nobody can admit
-  themselves. The same holds for every other change to the schema.
+- **Choosing who counts protects an open network.** Anyone may attach a correction. It counts only for a reader who counts
+  its author. It is still recorded, and a reader who asks can see it (D19). The schema says what the view includes at
+  first. Only an author the view already includes can include another, or withdraw one, taken in the order recorded, so
+  nobody can include themselves. The same holds for every other change to the schema.
 
 **State** is the answer to "what holds for this thing?" To find a field's state:
 
 1. Gather the facts about that thing and field, and about every datum merged with it by a merge that passes recorded by
-   and viewpoints, and is not corrected.
-2. Keep those that pass recorded by, scope and viewpoints.
-3. Leave out each one with a correction that passes recorded by and viewpoints, and is not itself corrected.
+   and whose datums count, and is not corrected.
+2. Keep those that pass recorded by, scope and whose datums count.
+3. Leave out each one with a correction that passes recorded by and whose datums count, and is not itself corrected.
 4. Keep the facts that hold at the chosen world time. Only a fact that reached this step can end another.
 5. Read what is left by the field's **reading rule**: **current** (all that still hold), **every** (all that started, ended
    or not), **newest from its owner**, a sum, and so on.
@@ -239,11 +239,11 @@ dropped, or its world time was "the present".
 
 ## Views
 
-A **viewpoint** is one whose datums can be counted, by having recorded them. It can be any datum: a person, an agent, a program.
-A **view** is the viewpoints that are chosen, and how to read what they recorded. There is one for each way of
+A **view** includes what was recorded by the datums you choose, and says how to read it. Any datum can be included: a
+person, an agent, a program. What comes in is what it recorded, not the datum itself. There is one view for each way of
 using DNA, such as fiction writing or agent communication. One view serves every
 story a writer writes. It is not a store. Its schema says which types, fields and roles it
-uses, what an ordinary edit means for each field, how each field is read, which viewpoints count, and what is dropped.
+uses, what an ordinary edit means for each field, how each field is read, what the view includes, and what is dropped.
 
 A schema describes and guides. It does not close the network: a datum the schema never mentioned can
 still be attached.
@@ -292,7 +292,7 @@ datum that stands for both.
 | Correction | replaces, withdraws, confirms |
 | Sets and scope | member, set, claimed in |
 | Identity | alias, duplicate, of |
-| Reading | reads, by rule, viewpoint |
+| Reading | reads, by rule, includes |
 | Schema | view, edits as, may drop, may erase |
 | Other stores | observed, version, seen at |
 | Forgetting | erased, dropped |

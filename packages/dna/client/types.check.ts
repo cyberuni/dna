@@ -8,7 +8,7 @@ export async function right(error: DnaError) {
 	const { state } = await ask({
 		do: 'state',
 		thing: 'a/1',
-		asked: { view: 'x', viewpoints: 'every', scopes: [null, 'a/2'] },
+		asked: { view: 'x', only: 'every', scopes: [null, 'a/2'] },
 	})
 	const said: string | number | boolean | null | undefined = state[0]?.facts?.[0]?.content
 	for await (const change of follow({ after: 'beginning' })) if (change.kind === 'erased') return change.gone

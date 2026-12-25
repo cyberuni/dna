@@ -60,10 +60,10 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 ### **UC25** (induced) — Move through time and see the state change (A10.1, A11.2, A8.1)
 <!-- ail sdd.from: issue; sdd.serves: store#{A10.1, A11.2, A8.1} -->
 
-- **Trigger:** a person wants to know what held, or what was believed, at another moment, or for other viewpoints or another scope.
+- **Trigger:** a person wants to know what held, or what was believed, at another moment, or counting others or in another scope.
 - **Entry node:** `S`
 - **Entry points:** the dashboard.
-- **Inputs:** the view in use, and any of the four settings: recorded by, world time, scope, and viewpoints.
+- **Inputs:** the view in use, and any of the four settings: recorded by, world time, scope, and who counts.
 - **Success:** the same datum or list with the new settings, and each field shown whose state differs is marked.
 - **Extensions:**
   - **UC25.1** (induced) DNA refuses the settings, such as a moment later than now: the person is told why, beside the setting (E615).
@@ -254,7 +254,7 @@ flowchart TD
 
 ### UC25
 
-- **R623** (induced) Each page whose answer depends on them always shows the view in use and all four settings (recorded by, world time, scope, and viewpoints), those left at their default included, with what each default stands for (E614).
+- **R623** (induced) Each page whose answer depends on them always shows the view in use and all four settings (recorded by, world time, scope, and who counts), those left at their default included, with what each default stands for (E614).
   <!-- ail sdd.from: UC24, UC25, UC26, UC27, UC33, dna-spec; sdd.decided-by: decisions#D2 -->
 - **R624** (induced) A person can set the view in use and each of the four settings, and the page then gives the answer that a question with those settings gets (E614).
   <!-- ail sdd.from: UC25, issue, dna-spec; sdd.decided-by: decisions#D2 -->
@@ -368,7 +368,7 @@ flowchart TD
   <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->
 - **R674** (assumed) Looking at the inbox, a thread, or a datum captures nothing. Only what a person does with a control of R671 to R673 or posts is captured, as said by that person (E635, E638).
   <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->
-- **R675** (assumed) The inbox follows the store as R640 asks, asks about now and about the facts in no scope, and counts the person beside the viewpoints of the view, also when the schema does not name them. The person can choose the view in use there and no other setting, so R623 to R628 do not apply to it, and the page says what it asks with (E635).
+- **R675** (assumed) The inbox follows the store as R640 asks, asks about now and about the facts in no scope, and counts the person beside those the view includes, also when the schema does not name them. The person can choose the view in use there and no other setting, so R623 to R628 do not apply to it, and the page says what it asks with (E635).
   <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->
 - **R676** (assumed) Until a person says who they are, as R648 asks, the inbox asks for that and says nothing about what waits. Who the inbox is for is always shown, and can be changed there (E634).
   <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->

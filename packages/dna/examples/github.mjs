@@ -21,7 +21,7 @@ const make = (key, handle, ...about) => [
 
 async function start() {
 	if ((await ask({ do: 'views' })).views.length === 0) {
-		const { by } = await ask({ do: 'new-view', name: 'work', by: 'me', viewpoints: ['me'] })
+		const { by } = await ask({ do: 'new-view', name: 'work', by: 'me', include: ['me'] })
 		const datums = [
 			...make('github', 'github.com', { content: 'GitHub', connects: { subject: '#github', field: 'name' } }),
 			...['state', 'mentions', 'note'].flatMap((field) =>
@@ -35,10 +35,10 @@ async function start() {
 		const rules = several.map((field) => ({ connects: { view: id, reads: field, 'by rule': 'every' } }))
 		await ask({ do: 'capture', by, datums: rules })
 	}
-	const [{ viewpoints }] = (await ask({ do: 'views' })).views
+	const [{ includes }] = (await ask({ do: 'views' })).views
 	const fields = { name: 'name' }
 	for (const field of ['state', 'mentions', 'note']) fields[field] = await find(`field:${field}`)
-	return { me: viewpoints[0], github: await find('github.com'), fields }
+	return { me: includes[0], github: await find('github.com'), fields }
 }
 
 const { me, github, fields } = await start()

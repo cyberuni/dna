@@ -22,7 +22,7 @@ export interface Asked {
 	/** The scopes to read. `null` stands for the facts that belong to none, which is the default. */
 	scopes?: (Id | null)[]
 	/** Whose datums count. The view decides by default. */
-	viewpoints?: 'every' | Id[]
+	only?: 'every' | Id[]
 }
 
 export interface NewDatum {
@@ -58,7 +58,7 @@ export interface Without {
 	author?: Id
 }
 
-/** A question that must find nothing, or nothing is captured. Only the viewpoints that count are seen: `every` sees all. */
+/** A question that must find nothing, or nothing is captured. Only those that count are seen: `only: "every"` sees all. */
 export type Unless =
 	| { do: 'handle'; handle: string; asked?: Asked }
 	| { do: 'connecting'; connects: { to: Id; role?: Id }[]; without?: Without[]; after?: Id; asked?: Asked }
@@ -75,7 +75,7 @@ export interface Requests {
 	'new-view': {
 		name: string
 		by?: string
-		viewpoints: string[]
+		include: string[]
 		reads?: Record<Id, 'current' | 'every' | 'sum'>
 		edits?: Record<Id, 'happened' | 'recorded wrongly'>
 		may_drop?: Id[]
@@ -283,7 +283,7 @@ export interface Answers {
 		/** What a check cannot find. */
 		cannot_find: string
 	} & Named
-	views: { views: { id: Id; name: string | null; viewpoints: Id[] }[] } & Named
+	views: { views: { id: Id; name: string | null; includes: Id[] }[] } & Named
 	'new-view': { view: Id; by: Id; point: Id }
 	capture: { ids: Id[]; keys: Record<string, Id>; point: Id; at: string }
 	post: { message: Id; by: Id; point: Id; at: string }
@@ -385,7 +385,7 @@ export type Cause =
 	| 'no-location'
 	| 'no-such-key'
 	| 'no-text'
-	| 'no-viewpoint'
+	| 'nothing-included'
 	| 'no-world-time'
 	| 'not-a-fact'
 	| 'not-a-store'

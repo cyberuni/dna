@@ -14,13 +14,13 @@ export DNA_BY=Ada              # who is speaking
 
 ## Commands
 
-### Views and viewpoints
+### Views
 
 | To | Command |
 | --- | --- |
-| Set up a view | `dna view new <name> --by <you>`. Only your datums count then. To count others, give `--viewpoint <name>` for each one, yourself included |
-| List the views and their viewpoints | `dna view list` |
-| Count one more person or agent | `dna view add-viewpoint <name or person>` |
+| Set up a view | `dna view new <name> --by <you>`. The view then includes what you recorded. To include what others recorded, give `--include <name>` for each one, yourself included |
+| List the views and who each includes | `dna view list` |
+| Include what more people or agents recorded | `dna view change <view> --include <name or person>`, with `--include` again for each one. All are included, or none. `DNA_VIEW` does not name the view here |
 
 ### Datums
 
@@ -104,9 +104,9 @@ They fit the version that is installed, while the website describes the newest. 
 
 Where a command takes a datum, give its identity, a word that DNA starts with, such as `member`, or a [handle](/dna/concepts/identity/) attached to it. A text is read as the first of these that it is. Where a command takes a field, a name such as `done` finds the field that `fact add` made.
 
-Where a command takes a person (`--by`, `--awaits`, `--viewpoint`), you can also give the name of a viewpoint of the view. A handle and a name are read in the view, so give `--view` or set `DNA_VIEW`.
+Where a command takes a person (`--by`, `--awaits`, `--only`), you can also give the name of one that the view includes. A handle and a name are read in the view, so give `--view` or set `DNA_VIEW`.
 
-A name or a handle that leads to nothing, or to several datums, is refused. Nothing is written then, and no person is made. To find a thing by what is said about it, [search](#search-by-words). Only `view new` and `view add-viewpoint` make a person from a name.
+A name or a handle that leads to nothing, or to several datums, is refused. Nothing is written then, and no person is made. To find a thing by what is said about it, [search](#search-by-words). Only `view new` and `view change` make a person from a name.
 
 ## Numbers and texts
 
@@ -263,7 +263,8 @@ A check cannot find content that was changed into other content that can be read
 | `--at` | `--at 2026-03-01`, or a point on a story's timeline. Not for `answer check` and `answer list` |
 | `--recorded-by` | `--recorded-by 2026-12-01`, or a point from an earlier answer |
 | `--scope` | `--scope <story>`, with the identity of the story. Give it again for another story, or `--scope none` for the facts that belong to none |
-| `--viewpoint` | `--viewpoint every` |
+| `--only` | `--only Ada`, to count just these in place of what the view includes. Give it again for another |
+| `--include-all` | `--include-all`, to count everyone. Not with `--only` |
 
 ## Environment
 

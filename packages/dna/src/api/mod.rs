@@ -12,8 +12,8 @@ pub use request::Request;
 
 use crate::{
     ask::{
-        moment, person, Condition, Match, Member, Only, Place, Reader, Schema, Settings, Toward, Viewpoints, Way,
-        Words, WorldTime,
+        moment, person, Condition, Match, Member, Only, Place, Reader, Schema, Settings, Toward, Way, Whose, Words,
+        WorldTime,
     },
     capture::{views, Capture, Edit, Meaning, NewDatum, NewView, Question, Ref, Start, Unless, Who, Written},
     copy::{self, elsewhere},
@@ -125,7 +125,7 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                     by: asked.by.as_ref().map(who).transpose()?,
                     ..Default::default()
                 };
-                new.viewpoints = asked.viewpoints.iter().map(who).collect::<Result<_, _>>()?;
+                new.include = asked.include.iter().map(who).collect::<Result<_, _>>()?;
                 new.may_erase = asked.may_erase.iter().map(who).collect::<Result<_, _>>()?;
                 for (field, rule) in &asked.reads {
                     new.reads.push((names.id(field)?, names.id(rule)?));
@@ -258,11 +258,10 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             let mut found = vec![];
             for id in views(store)? {
                 let now = store.last()?.map_or(id, |last| last.id);
-                let mut viewpoints: Vec<Id> = Schema::read(store, id, now)?.viewpoints.into_iter().collect();
-                viewpoints.sort_unstable();
-                found.push(
-                    json!({ "id": names.text(id), "name": names.said(id)?, "viewpoints": names.texts(&viewpoints) }),
-                );
+                let mut includes: Vec<Id> = Schema::read(store, id, now)?.includes.into_iter().collect();
+                includes.sort_unstable();
+                found
+                    .push(json!({ "id": names.text(id), "name": names.said(id)?, "includes": names.texts(&includes) }));
             }
             json!({ "views": found })
         }
@@ -825,14 +824,12 @@ fn to_settings(names: &Names<'_>, asked: &Asked, now: i64) -> Result<Settings, F
             scopes.iter().map(scope).collect::<Result<_, _>>()?
         }
     };
-    let viewpoint = |viewpoint: &String| Ok::<_, Failure>(person(names.id(viewpoint)?)?);
-    let viewpoints = match &asked.viewpoints {
-        None => Viewpoints::Schema,
-        Some(OneOrMany::One(every)) if every == "every" => Viewpoints::Every,
-        Some(OneOrMany::One(one)) => Viewpoints::Only(vec![viewpoint(one)?]),
-        Some(OneOrMany::Many(viewpoints)) => {
-            Viewpoints::Only(viewpoints.iter().map(viewpoint).collect::<Result<_, _>>()?)
-        }
+    let one_of_them = |text: &String| Ok::<_, Failure>(person(names.id(text)?)?);
+    let whose = match &asked.only {
+        None => Whose::Included,
+        Some(OneOrMany::One(every)) if every == "every" => Whose::Every,
+        Some(OneOrMany::One(one)) => Whose::Only(vec![one_of_them(one)?]),
+        Some(OneOrMany::Many(only)) => Whose::Only(only.iter().map(one_of_them).collect::<Result<_, _>>()?),
     };
     let recorded_by = match asked.recorded_by.as_deref() {
         None => None,
@@ -853,7 +850,7 @@ fn to_settings(names: &Names<'_>, asked: &Asked, now: i64) -> Result<Settings, F
         recorded_by,
         world_time,
         scopes,
-        viewpoints,
+        whose,
         now,
     })
 }

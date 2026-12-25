@@ -11,8 +11,8 @@ const to = (name) => fileURLToPath(new URL(`../src/assets/dashboard/${name}.png`
 
 /** A novel that its author and two agents work on: a thread about it, and a character whose life the chapters tell. */
 function novel({ ask }) {
-	const { by: mia } = ask({ do: 'new-view', name: 'novel', by: 'Mia', viewpoints: ['Mia', 'editor', 'researcher'] })
-	const [, editor, researcher] = ask({ do: 'views' }).views[0].viewpoints
+	const { by: mia } = ask({ do: 'new-view', name: 'novel', by: 'Mia', include: ['Mia', 'editor', 'researcher'] })
+	const [, editor, researcher] = ask({ do: 'views' }).views[0].includes
 	const inStory = (field, content, from) => ({
 		content,
 		connects: { subject: '#ann', field, 'claimed in': '#story', 'starts at': `#c${from}` },

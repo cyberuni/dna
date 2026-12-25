@@ -14,10 +14,10 @@ const asked = { view: 'talk' }
 async function start() {
 	const { views } = await ask({ do: 'views' })
 	if (!views.length) {
-		await ask({ do: 'new-view', name: 'talk', by: 'you', viewpoints: ['you', 'planner', 'builder'] })
+		await ask({ do: 'new-view', name: 'talk', by: 'you', include: ['you', 'planner', 'builder'] })
 	}
-	const [{ viewpoints }] = (await ask({ do: 'views' })).views
-	const [you, planner, builder] = viewpoints
+	const [{ includes }] = (await ask({ do: 'views' })).views
+	const [you, planner, builder] = includes
 	const { datums } = await ask({ do: 'handle', handle: 'talk/launch', asked })
 	if (datums.length) return { you, planner, builder, thread: datums[0] }
 	const { keys } = await ask({

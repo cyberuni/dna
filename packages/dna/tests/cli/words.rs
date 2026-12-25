@@ -66,7 +66,7 @@ fn search_shows_the_datum_that_says_the_words_and_the_thing() {
     ada.not_understood(&["datum", "search"]);
     assert_eq!(ada.last(), last, "R943: nothing is recorded");
 
-    // Without a view, there is nobody's viewpoint to count.
+    // Without a view, there is nothing included to count.
     let mut command = ada.command(&["datum", "search", "bread"]);
     command.env_remove("DNA_VIEW");
     let told = command.output().unwrap();
@@ -194,7 +194,7 @@ fn a_store_from_before_words_were_kept_is_searched_at_once_and_prepared_by_its_s
     std::fs::remove_file(&store).unwrap();
     let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/before-words.dna");
     std::fs::copy(fixture, &store).unwrap();
-    let request = r#"{"do":"words","words":"DNA","asked":{"view":"nb","viewpoints":"every"}}"#;
+    let request = r#"{"do":"words","words":"DNA","asked":{"view":"nb","only":"every"}}"#;
     let found = ada.json(&["do", request]);
     assert_eq!(found["answers"][0]["datums"][0]["content"], "東京DNA会議", "R941, E880");
     let left = || {

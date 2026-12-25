@@ -18,8 +18,8 @@ fn now(text: &str) -> &str {
     match text {
         "instance" => "view",
         "instances" => "views",
-        "voice" => "viewpoint",
-        "voices" => "viewpoints",
+        "voice" => "includes",
+        "voices" => "only",
         text => text,
     }
 }
@@ -29,7 +29,15 @@ fn renamed(value: &Value) -> Value {
         Value::String(text) => now(text).into(),
         Value::Array(all) => all.iter().map(renamed).collect(),
         Value::Object(all) => {
-            let parts = all.iter().map(|(name, value)| (now(name).to_owned(), renamed(value)));
+            // A list of voices has one name in a view and another in the settings of a question.
+            let of_view = all.contains_key("id");
+            let parts = all.iter().map(|(name, value)| {
+                let new = match of_view && name == "voices" {
+                    true => "includes",
+                    false => now(name),
+                };
+                (new.to_owned(), renamed(value))
+            });
             parts.collect::<Map<_, _>>().into()
         }
         value => value.clone(),
@@ -71,7 +79,7 @@ fn a_store_that_0_1_0_wrote_answers_the_same() {
     }
 
     // A word is asked for by its new name only, and the refusal of the old one says it.
-    for (old, new) in [("instance", "view"), ("voice", "viewpoint")] {
+    for (old, new) in [("instance", "view"), ("voice", "includes")] {
         let got = ask(&mut store, &json!({ "do": "get", "ids": [new] })).unwrap();
         assert_eq!(got["datums"][0]["content"], new);
         let refused = ask(&mut store, &json!({ "do": "get", "ids": [old] })).unwrap_err();
@@ -81,12 +89,12 @@ fn a_store_that_0_1_0_wrote_answers_the_same() {
 
     // What is recorded now goes with what the old store holds.
     let views = ask(&mut store, &json!({ "do": "views" })).unwrap();
-    let (chat, me) = (&views["views"][0]["id"], &views["views"][0]["viewpoints"][0]);
-    let datums = json!([{ "key": "new", "content": "new" }, { "connects": { "view": chat, "viewpoint": "#new" } }]);
+    let (chat, me) = (&views["views"][0]["id"], &views["views"][0]["includes"][0]);
+    let datums = json!([{ "key": "new", "content": "new" }, { "connects": { "view": chat, "includes": "#new" } }]);
     let added = ask(&mut store, &json!({ "do": "capture", "by": me, "datums": datums })).unwrap();
     let views = ask(&mut store, &json!({ "do": "views" })).unwrap();
-    let viewpoints = views["views"][0]["viewpoints"].as_array().unwrap();
-    assert!(viewpoints.contains(&added["keys"]["new"]), "{views}");
+    let includes = views["views"][0]["includes"].as_array().unwrap();
+    assert!(includes.contains(&added["keys"]["new"]), "{views}");
     assert!(store.check().unwrap().is_whole());
 }
 
@@ -98,10 +106,10 @@ fn a_word_with_a_new_name_can_be_a_handle_in_a_store_that_0_1_0_wrote() {
     fs::copy(fixture("by-0.1.0.dna"), &path).unwrap();
     let mut store = Sqlite::open(&path).unwrap();
     let views = ask(&mut store, &json!({ "do": "views" })).unwrap();
-    let (chat, me) = (&views["views"][0]["id"], &views["views"][0]["viewpoints"][0]);
-    let datums = json!([{ "key": "new", "content": "new" }, { "connects": { "alias": "viewpoint", "of": "#new" } }]);
+    let (chat, me) = (&views["views"][0]["id"], &views["views"][0]["includes"][0]);
+    let datums = json!([{ "key": "new", "content": "new" }, { "connects": { "alias": "includes", "of": "#new" } }]);
     let added = ask(&mut store, &json!({ "do": "capture", "by": me, "datums": datums })).unwrap();
-    let asked = json!({ "do": "handle", "handle": "viewpoint", "asked": { "view": chat } });
+    let asked = json!({ "do": "handle", "handle": "includes", "asked": { "view": chat } });
     let found = ask(&mut store, &asked).unwrap();
     assert_eq!(found["datums"], json!([added["keys"]["new"]]));
     assert!(store.check().unwrap().is_whole());

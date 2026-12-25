@@ -193,7 +193,7 @@ fn load(folder: &Path, count: usize) {
     let first = NewView {
         name: "first".into(),
         by: Some(me.clone()),
-        viewpoints: vec![me],
+        include: vec![me],
         ..Default::default()
     };
     let me = store
@@ -219,7 +219,7 @@ fn load(folder: &Path, count: usize) {
     let working = NewView {
         name: "work".into(),
         by: Some(Who::Held(me)),
-        viewpoints: vec![Who::Held(me)],
+        include: vec![Who::Held(me)],
         reads: vec![(links, v::EVERY)],
         ..Default::default()
     };

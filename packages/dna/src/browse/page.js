@@ -52,10 +52,10 @@ async function show() {
 		const view = address.settings.view ?? (views.length === 1 ? views[0].id : undefined)
 		const used = { ...address.settings, view }
 		const screen = { ...address, settings: used, given: address.settings, views, before, store, isCurrent, main }
-		screen.viewpoints = views.find((one) => one.id === view || one.name === view)?.viewpoints ?? []
+		screen.includes = views.find((one) => one.id === view || one.name === view)?.includes ?? []
 		// The settings are shown by name too. One that cannot be read is refused by the page itself.
 		const mentioned = [
-			...screen.viewpoints,
+			...screen.includes,
 			...Object.values(address.settings)
 				.flatMap((one) => one.split(','))
 				.map((one) => one.trim())
@@ -171,8 +171,8 @@ at('find').addEventListener('submit', async (event) => {
 		const { views } = await ask({ do: 'views' })
 		const view = given.view ?? (views.length === 1 ? views[0].id : undefined)
 		if (!view) return main.replaceChildren(...noView({ page: 'changes', views, given }))
-		const { recorded_by, viewpoints } = given
-		const asked = { view, recorded_by, viewpoints: viewpoints === 'every' ? viewpoints : viewpoints?.split(',') }
+		const { recorded_by, only } = given
+		const asked = { view, recorded_by, only: only === 'every' ? only : only?.split(',') }
 		const answer = await ask({ do: 'handle', handle: wanted, asked })
 		know(answer)
 		if (answer.datums.length === 1) return go(answer.datums[0])

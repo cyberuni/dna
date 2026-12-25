@@ -67,7 +67,7 @@ async function markOf(thread, person, asked) {
 		do: 'state',
 		thing: thread,
 		field: 'read to',
-		asked: { ...asked, viewpoints: [person] },
+		asked: { ...asked, only: [person] },
 	})
 	const number = (fact) => Number(fact.id.split('/').at(-1))
 	return (state[0]?.facts ?? []).sort((one, other) => number(other) - number(one))[0]

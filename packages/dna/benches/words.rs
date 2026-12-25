@@ -99,7 +99,7 @@ impl Loader {
             let new = NewView {
                 name: name.into(),
                 by: Some(person.clone()),
-                viewpoints: vec![person],
+                include: vec![person],
                 ..Default::default()
             };
             let written = store.capture(&new.capture(&store).unwrap(), START).unwrap();

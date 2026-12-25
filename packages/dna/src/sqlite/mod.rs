@@ -1100,7 +1100,7 @@ mod tests {
         let new = NewView {
             name: "work".into(),
             by: Some(me()),
-            viewpoints: vec![me()],
+            include: vec![me()],
             ..Default::default()
         };
         let new_view = store.capture(&new.capture(&*store).unwrap(), 1).unwrap();

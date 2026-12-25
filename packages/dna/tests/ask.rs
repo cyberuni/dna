@@ -23,7 +23,7 @@ impl World {
         let new_view = NewView {
             name: "writing".into(),
             by: Some(Who::Named("me".into())),
-            viewpoints: vec![Who::Named("me".into())],
+            include: vec![Who::Named("me".into())],
             ..Default::default()
         };
         let new_view = new_view.capture(&store).unwrap();
@@ -218,7 +218,7 @@ fn a_later_fact_ends_an_earlier_one_from_the_same_source() {
 
     // Someone else's fix of the later fact does not revive the earlier one (K19).
     let bob = w.named("bob");
-    w.part(NewDatum::new().link(v::VIEWPOINT, bob));
+    w.part(NewDatum::new().link(v::INCLUDES, bob));
     let fixed = w
         .edit(Edit::of(new, bob).to(32).meaning(Meaning::RecordedWrongly))
         .unwrap();
@@ -235,7 +235,7 @@ fn a_later_fact_ends_an_earlier_one_from_the_same_source() {
 }
 
 #[test]
-fn only_viewpoints_count_and_nobody_admits_themselves() {
+fn only_the_included_count_and_nobody_includes_themselves() {
     let mut w = World::new();
     let (ann, age, eve) = (w.named("ann"), w.named("age"), w.named("eve"));
     let fact = w.put(NewDatum::fact(ann, age).with(31));
@@ -247,18 +247,18 @@ fn only_viewpoints_count_and_nobody_admits_themselves() {
         ],
     )[0];
     let view = w.view;
-    let admit = NewDatum::new().link(v::VIEW, view).link(v::VIEWPOINT, eve);
+    let admit = NewDatum::new().link(v::VIEW, view).link(v::INCLUDES, eve);
     w.by(eve, vec![admit.clone()]);
     assert_eq!(one(&w.ask(), ann, age), [fact], "R208, R18");
-    let every = w.with(|s| s.viewpoints = Viewpoints::Every).unwrap();
+    let every = w.with(|s| s.whose = Whose::Every).unwrap();
     assert_eq!(one(&every, ann, age), [lie], "R240");
-    let only = w.with(|s| s.viewpoints = Viewpoints::Only(vec![eve])).unwrap();
+    let only = w.with(|s| s.whose = Whose::Only(vec![eve])).unwrap();
     assert_eq!(one(&only, ann, age), [lie], "R239");
-    let viewpoint = w.put(admit);
+    let added = w.put(admit);
     assert_eq!(one(&w.ask(), ann, age), [lie], "R241: her earlier datums count too");
     let before = w.with(|s| s.recorded_by = Some(RecordedBy::Datum(lie))).unwrap();
-    assert_eq!(one(&before, ann, age), [fact], "R231, R286: she was no viewpoint then");
-    w.put(NewDatum::new().link(v::WITHDRAWS, viewpoint));
+    assert_eq!(one(&before, ann, age), [fact], "R231, R286: she was not included then");
+    w.put(NewDatum::new().link(v::WITHDRAWS, added));
     assert_eq!(one(&w.ask(), ann, age), [fact], "R241");
 }
 
@@ -362,7 +362,7 @@ fn handles_and_merges() {
     assert_eq!(w.ask().by_handle("cyberuni/dna#12").unwrap(), [issue], "R252");
     assert_eq!(w.ask().by_handle("nothing").unwrap(), [], "R253");
     let bob = w.named("bob");
-    w.part(NewDatum::new().link(v::VIEWPOINT, bob));
+    w.part(NewDatum::new().link(v::INCLUDES, bob));
     let open = w.put(NewDatum::fact(issue, status).with("open"));
     let done = w.by(bob, vec![NewDatum::fact(copy, status).with("done")])[0];
     let merge = w.put(NewDatum::new().link(v::DUPLICATE, copy).link(v::OF, issue));
@@ -500,7 +500,7 @@ fn what_is_refused() {
     let again = NewView {
         name: "writing".into(),
         by: Some(Who::Held(w.me)),
-        viewpoints: vec![Who::Held(w.me)],
+        include: vec![Who::Held(w.me)],
         ..Default::default()
     };
     assert_eq!(again.capture(&w.store), Err(CaptureRefusal::NameInUse(w.view)), "R15");
@@ -568,7 +568,7 @@ fn a_replacement_stands_in_the_place_of_what_it_replaced() {
     let fix = |fact: Id, said: &str| NewDatum::fact(ann, job).with(said).link(v::REPLACES, fact);
     // Someone else fixes it, and says nothing but the new value.
     let bob = w.named("bob");
-    w.part(NewDatum::new().link(v::VIEWPOINT, bob));
+    w.part(NewDatum::new().link(v::INCLUDES, bob));
     let major = w.by(bob, vec![fix(captain, "major")])[0];
     let at = |w: &World, scope: Id, chapter: Option<usize>| {
         let time = chapter.map(|chapter| WorldTime::Point(chapters[chapter - 1]));
@@ -616,7 +616,7 @@ fn what_follows_a_fact_ends_it() {
     let mut w = World::new();
     let (ann, home, bob) = (w.named("ann"), w.named("home"), w.named("bob"));
     let (y1, y2) = (w.named("2020-01-01"), w.named("2022-01-01"));
-    w.part(NewDatum::new().link(v::VIEWPOINT, bob));
+    w.part(NewDatum::new().link(v::INCLUDES, bob));
     let oslo = w.put(NewDatum::fact(ann, home).with("Oslo"));
     let rome = NewDatum::fact(ann, home).with("Rome").link(v::STARTS_AT, y1);
     let rome = w.by(bob, vec![rome.link(v::FOLLOWS, oslo).link(v::ENDS_AT, y2)])[0];
@@ -991,7 +991,7 @@ fn a_replacement_may_name_its_own_source() {
     // A correction that names no source has that of what it corrected, whoever made it.
     let (home, bob) = (w.named("home"), w.named("bob"));
     let said = from(&mut w, paper, NewDatum::fact(ann, home).with("Olso"));
-    w.part(NewDatum::new().link(v::VIEWPOINT, bob));
+    w.part(NewDatum::new().link(v::INCLUDES, bob));
     w.by(
         bob,
         vec![NewDatum::fact(ann, home).with("Oslo").link(v::REPLACES, said)],
@@ -1011,7 +1011,7 @@ fn each_view_reads_with_its_own_schema() {
     let other = NewView {
         name: "log".into(),
         by: Some(Who::Held(w.me)),
-        viewpoints: vec![Who::Held(w.me), Who::Named("eve".into()), Who::Named("eve".into())],
+        include: vec![Who::Held(w.me), Who::Named("eve".into()), Who::Named("eve".into())],
         reads: vec![(job, v::EVERY)],
         ..Default::default()
     };
@@ -1028,7 +1028,7 @@ fn each_view_reads_with_its_own_schema() {
     assert_eq!(one(&w.ask(), ann, job), [jobs[1]], "R13, R17");
     let in_log = w.with(|s| s.view = Some(log)).unwrap();
     assert_eq!(one(&in_log, ann, job), jobs, "R13");
-    // Bob is no viewpoint, so his change of the schema is kept and has no effect.
+    // Bob is not included, so his change of the schema is kept and has no effect.
     let change = NewDatum::new().link(v::READS, job).link(v::BY_RULE, v::EVERY);
     let change = change.link(v::VIEW, w.view);
     let kept = w.by(bob, vec![change.clone()])[0];
@@ -1038,16 +1038,16 @@ fn each_view_reads_with_its_own_schema() {
     assert_eq!(one(&w.ask(), ann, job), jobs, "R18");
     // Every part of a schema is a datum with its recording.
     let parts = w.store.attached(log, Some(v::VIEW)).unwrap();
-    assert_eq!(parts.len(), 4, "R19: three viewpoints and a rule");
+    assert_eq!(parts.len(), 4, "R19: three included and a rule");
     for (_, part) in parts {
         assert_eq!(w.store.recording(part).unwrap().unwrap().by, w.me, "R19");
     }
-    w.part(NewDatum::new().link(v::VIEWPOINT, bob));
+    w.part(NewDatum::new().link(v::INCLUDES, bob));
     let his = w.by(bob, vec![NewDatum::fact(ann, job).with("king")])[0];
     assert_eq!(
         one(&w.ask(), ann, job),
         [jobs[0], jobs[1], his],
-        "R12: a viewpoint added since"
+        "R12: one included since"
     );
 }
 
@@ -1209,7 +1209,7 @@ fn what_a_question_leaves_out() {
     let new = NewView {
         name: "new".into(),
         by: Some(Who::Held(w.me)),
-        viewpoints: vec![Who::Held(w.me)],
+        include: vec![Who::Held(w.me)],
         ..Default::default()
     };
     let new = new.capture(&w.store).unwrap();

@@ -59,7 +59,7 @@ enum Step {
         one: usize,
         other: usize,
     },
-    Viewpoint {
+    Include {
         by: usize,
         who: usize,
     },
@@ -109,7 +109,7 @@ fn step() -> impl Strategy<Value = Step> {
         1 => (0..3usize, n.clone()).prop_map(|(by, fact)| Step::Confirm { by, fact }),
         2 => (0..3usize, 0..4usize, 0..4usize, prop::option::of(0..5i64)).prop_map(|(by, thing, set, at)| Step::Join { by, thing, set, at }),
         1 => (0..3usize, 0..4usize, 0..4usize).prop_map(|(by, one, other)| Step::Merge { by, one, other }),
-        1 => (0..3usize, 0..3usize).prop_map(|(by, who)| Step::Viewpoint { by, who }),
+        1 => (0..3usize, 0..3usize).prop_map(|(by, who)| Step::Include { by, who }),
         1 => (0..3usize, (0..4usize, 0..4usize), (0..4usize, 0..4usize))
             .prop_map(|(by, things, fields)| Step::Several { by, things, fields }),
         1 => (0..3usize, n).prop_map(|(by, what)| Step::Erase { by, what }),
@@ -135,7 +135,7 @@ fn new_view(store: &mut dyn Store) -> Cast {
     let first = NewView {
         name: "one".into(),
         by: Some(me()),
-        viewpoints: vec![me()],
+        include: vec![me()],
         ..Default::default()
     };
     let written = store.capture(&first.capture(&*store).unwrap(), NOW).unwrap();
@@ -164,7 +164,7 @@ fn new_view(store: &mut dyn Store) -> Cast {
     let second = NewView {
         name: "two".into(),
         by: Some(Who::Held(me)),
-        viewpoints: vec![Who::Held(me), Who::Held(others[0])],
+        include: vec![Who::Held(me), Who::Held(others[0])],
         reads: vec![(fields[1], v::EVERY), (fields[2], v::SUM)],
         may_drop: vec![fields[0], fields[3]],
         ..Default::default()
@@ -281,11 +281,11 @@ fn act(step: &Step, cast: &Cast, store: &Memory, facts: &[Id], all: &[Id]) -> Ac
                 .link(v::SUBJECT, cast.things[things.1])
                 .link(v::VALUE, cast.things[things.0]),
         ),
-        Step::Viewpoint { by, who } => capture(
+        Step::Include { by, who } => capture(
             *by,
             NewDatum::new()
                 .link(v::VIEW, cast.view)
-                .link(v::VIEWPOINT, cast.people[*who]),
+                .link(v::INCLUDES, cast.people[*who]),
         ),
         Step::Erase { by, what } => pick(all, *what).map_or(Act::Nothing, |id| {
             Act::Erase(Request {
@@ -348,10 +348,10 @@ fn placed(mut datum: NewDatum, scope: bool, seen: Option<usize>, cast: &Cast, st
 }
 
 /// Every kept answer, or those that some datums reach, with whether it stands.
-fn kept(store: &dyn Store, cast: &Cast, from: Option<&[Id]>, viewpoints: Viewpoints, by: Option<Id>) -> Vec<Report> {
+fn kept(store: &dyn Store, cast: &Cast, from: Option<&[Id]>, whose: Whose, by: Option<Id>) -> Vec<Report> {
     let mut settings = Settings::of(cast.view, NOW);
     settings.scopes = vec![None, Some(cast.story)];
-    (settings.viewpoints, settings.recorded_by) = (viewpoints, by.map(RecordedBy::Datum));
+    (settings.whose, settings.recorded_by) = (whose, by.map(RecordedBy::Datum));
     let reader = Reader::new(store, &settings).unwrap();
     let wanted = Wanted {
         from: from.map(<[Id]>::to_vec),
@@ -366,7 +366,7 @@ fn kept(store: &dyn Store, cast: &Cast, from: Option<&[Id]>, viewpoints: Viewpoi
 
 /// Whatever a change made stale is found by asking what its datums reach (derive#R830).
 fn reaches(store: &dyn Store, cast: &Cast, before: &[Report], after: &[Report], change: &[Id]) {
-    let found = kept(store, cast, Some(change), Viewpoints::Schema, None);
+    let found = kept(store, cast, Some(change), Whose::Included, None);
     for report in after.iter().filter(|report| report.state == State::Stale) {
         let was = before.iter().find(|before| before.answer == report.answer);
         if was.is_some_and(|was| was.state != State::Stale) {
@@ -384,10 +384,10 @@ fn reaches(store: &dyn Store, cast: &Cast, before: &[Report], after: &[Report], 
 /// Every question worth asking of a small network, with its answer written out.
 fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
     let mut answers = vec![];
-    let viewpoints = [
-        Viewpoints::Schema,
-        Viewpoints::Every,
-        Viewpoints::Only(vec![cast.people[1], cast.people[2]]),
+    let every_whose = [
+        Whose::Included,
+        Whose::Every,
+        Whose::Only(vec![cast.people[1], cast.people[2]]),
     ];
     let days = [None, Some(WorldTime::Point(cast.days[1]))];
     // Each point is asked for by its recording, and the first also by its time.
@@ -395,12 +395,11 @@ fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
     let by_time = by_time.map(|recording| Some(RecordedBy::Time(recording.at)));
     let by_datum = points.iter().map(|point| Some(RecordedBy::Datum(*point)));
     for recorded_by in by_time.into_iter().chain(by_datum).chain([None]) {
-        for viewpoints in &viewpoints {
+        for whose in &every_whose {
             for world_time in days {
                 let mut settings = Settings::of(cast.view, NOW);
                 settings.scopes = vec![None, Some(cast.story)];
-                (settings.recorded_by, settings.world_time, settings.viewpoints) =
-                    (recorded_by, world_time, viewpoints.clone());
+                (settings.recorded_by, settings.world_time, settings.whose) = (recorded_by, world_time, whose.clone());
                 let reader = match Reader::new(store, &settings) {
                     Ok(reader) => reader,
                     Err(refusal) => {
@@ -412,7 +411,7 @@ fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
                 for thing in &cast.things {
                     answers.push(format!("{:?}", reader.state(*thing)));
                     answers.push(format!("{:?}", reader.members(*thing)));
-                    if *viewpoints == Viewpoints::Schema {
+                    if *whose == Whose::Included {
                         in_parts(&reader, *thing, cast.story);
                         what_is_left(store, &settings, &reader, *thing, cast);
                     }
@@ -598,7 +597,7 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
         reader.schema().clone()
     };
     for (at, step) in steps.iter().enumerate() {
-        let before = kept(&memory, &cast, None, Viewpoints::Schema, None);
+        let before = kept(&memory, &cast, None, Whose::Included, None);
         let schema_before = schema(&memory);
         let point = memory.last().unwrap().unwrap().id;
         match act(step, &cast, &memory, &facts, &all) {
@@ -632,7 +631,7 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
             }
             Act::Nothing => {}
         }
-        let after = kept(&memory, &cast, None, Viewpoints::Schema, None);
+        let after = kept(&memory, &cast, None, Whose::Included, None);
         let change: Vec<Id> = match memory.changes(point, 9999).unwrap().as_slice() {
             [] => vec![],
             changes => point
@@ -653,28 +652,24 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
         }
     }
     for (point, stood) in &stood {
-        let again = kept(&memory, &cast, None, Viewpoints::Schema, Some(*point));
+        let again = kept(&memory, &cast, None, Whose::Included, Some(*point));
         prop_assert_eq!(&again, stood, "derive#R823");
     }
     // Asked one by one, each is the same (derive#R833).
     let mut settings = Settings::of(cast.view, NOW);
     settings.scopes = vec![None, Some(cast.story)];
     let reader = Reader::new(&memory, &settings).unwrap();
-    for report in kept(&memory, &cast, None, Viewpoints::Schema, None) {
+    for report in kept(&memory, &cast, None, Whose::Included, None) {
         let alone = Judge::new(&reader).unwrap().report(report.answer).unwrap();
         prop_assert_eq!(alone, report);
     }
-    for viewpoints in [
-        Viewpoints::Schema,
-        Viewpoints::Every,
-        Viewpoints::Only(vec![cast.people[1]]),
-    ] {
+    for whose in [Whose::Included, Whose::Every, Whose::Only(vec![cast.people[1]])] {
         for point in points.iter().copied().map(Some).chain([None]) {
-            let told = kept(&memory, &cast, None, viewpoints.clone(), point);
-            prop_assert_eq!(kept(&file, &cast, None, viewpoints.clone(), point), told);
+            let told = kept(&memory, &cast, None, whose.clone(), point);
+            prop_assert_eq!(kept(&file, &cast, None, whose.clone(), point), told);
         }
-        let told = kept(&memory, &cast, Some(&all), viewpoints.clone(), None);
-        prop_assert_eq!(kept(&file, &cast, Some(&all), viewpoints, None), told);
+        let told = kept(&memory, &cast, Some(&all), whose.clone(), None);
+        prop_assert_eq!(kept(&file, &cast, Some(&all), whose, None), told);
     }
     let told = answers(&memory, &cast, &points);
     if std::env::var("SHOW").is_ok() {
@@ -687,7 +682,7 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
                 .filter(|change| change.kind == kind)
                 .count()
         };
-        let reports = kept(&memory, &cast, None, Viewpoints::Schema, None);
+        let reports = kept(&memory, &cast, None, Whose::Included, None);
         for state in [State::Fresh, State::Unknown, State::Stale] {
             eprint!("{state:?}={} ", reports.iter().filter(|one| one.state == state).count());
         }
@@ -1089,7 +1084,7 @@ fn dropping(store: &mut dyn Store) {
     let second = put(store, me, fact("second").link(v::REPLACES, first));
     let noted = put(store, me, fact("noted").link(v::REPLACES, second));
     let note = put(store, me, NewDatum::saying("why?").link(v::ANSWERS, second));
-    // Ann is a viewpoint of this view and not of the other, which still reads the fact she replaced (R418).
+    // This view includes Ann and the other does not, which still reads the fact she replaced (R418).
     let hers = put(store, ann, NewDatum::fact(cast.things[1], field).with("hers"));
     let mine = put(store, me, NewDatum::fact(cast.things[2], field).with("mine"));
     let over_mine = put(
@@ -1250,12 +1245,12 @@ fn neither_store_records_a_word_as_a_person() {
             Refusal::NotAPerson(word).into()
         );
         let me = Who::Held(cast.people[0]);
-        for (by, viewpoint, eraser) in [(1, 0, 0), (0, 1, 0), (0, 0, 1)] {
+        for (by, included, eraser) in [(1, 0, 0), (0, 1, 0), (0, 0, 1)] {
             let who = |which| if which == 1 { Who::Held(word) } else { me.clone() };
             let new = NewView {
                 name: "three".into(),
                 by: Some(who(by)),
-                viewpoints: vec![who(viewpoint)],
+                include: vec![who(included)],
                 may_erase: vec![who(eraser)],
                 ..Default::default()
             };
@@ -1317,10 +1312,8 @@ fn a_message_waits_for_each_person_on_its_own() {
             let read = serde_json::from_value(request.clone()).unwrap();
             dna::api::run(store, &read, NOW).unwrap_or_else(|failure| panic!("{failure:?}: {request}"))
         };
-        let ana = ask(json!({ "do": "new-view", "name": "chat", "by": "Ana", "viewpoints": ["Ana"] }))["by"].clone();
-        ask(
-            json!({ "do": "new-view", "name": "one", "by": ana, "viewpoints": [ana], "reads": { "awaits": "current" } }),
-        );
+        let ana = ask(json!({ "do": "new-view", "name": "chat", "by": "Ana", "include": ["Ana"] }))["by"].clone();
+        ask(json!({ "do": "new-view", "name": "one", "by": ana, "include": [ana], "reads": { "awaits": "current" } }));
         let made = ask(json!({ "do": "capture", "by": ana, "datums": [
             { "key": "ben" }, { "key": "cy" }, { "key": "dee" }, { "key": "thread" },
         ] }));
@@ -1439,10 +1432,8 @@ fn a_message_mentions_whom_the_app_names() {
             let read = serde_json::from_value(request.clone()).unwrap();
             dna::api::run(store, &read, NOW).unwrap_or_else(|failure| panic!("{failure:?}: {request}"))
         };
-        let me = ask(json!({ "do": "new-view", "name": "chat", "by": "me", "viewpoints": ["me"] }))["by"].clone();
-        ask(
-            json!({ "do": "new-view", "name": "one", "by": me, "viewpoints": [me], "reads": { "mentions": "current" } }),
-        );
+        let me = ask(json!({ "do": "new-view", "name": "chat", "by": "me", "include": ["me"] }))["by"].clone();
+        ask(json!({ "do": "new-view", "name": "one", "by": me, "include": [me], "reads": { "mentions": "current" } }));
         let made = ask(json!({ "do": "capture", "by": me, "datums": [
             { "key": "ben" }, { "content": "Ben", "connects": { "subject": "#ben", "field": "name" } },
             { "key": "other" }, { "content": "Ben", "connects": { "subject": "#other", "field": "name" } },

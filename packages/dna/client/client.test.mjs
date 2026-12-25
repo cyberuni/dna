@@ -38,7 +38,7 @@ async function everything({ ask }) {
 	const answers = {}
 	const keep = async (request) => (answers[request.do] = await ask(request))
 	const asked = { view: 'x' }
-	await keep({ do: 'new-view', name: 'x', by: 'me', viewpoints: ['me'] })
+	await keep({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
 	const { by } = answers['new-view']
 	await ask({ do: 'about' })
 	const { keys } = await keep({
@@ -143,7 +143,7 @@ test('a refusal has its cause, and a missing program is told apart (R542)', asyn
 
 test('it goes on when the service stopped, and nothing is done twice (R540)', async () => {
 	const { ask, stop } = opened()
-	const { by } = await ask({ do: 'new-view', name: 'x', by: 'me', viewpoints: ['me'] })
+	const { by } = await ask({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
 	for (let at = 0; at < 5; at++) {
 		stop()
 		await Promise.all([0, 1, 2].map((one) => ask({ do: 'capture', by, datums: [{ content: at * 3 + one }] })))
@@ -158,7 +158,7 @@ test('it goes on when the service stopped, and nothing is done twice (R540)', as
 
 test('it follows changes from now, each once, also when the service is killed (R547)', async () => {
 	const { ask, follow, stop } = opened()
-	const { by } = await ask({ do: 'new-view', name: 'x', by: 'me', viewpoints: ['me'] })
+	const { by } = await ask({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
 	const ending = new AbortController()
 	const heard = []
 	const following = (async () => {
@@ -218,7 +218,7 @@ test('a change whose answer is lost is not known, and is not sent again (R508, R
 	try {
 		for (const request of [
 			{ do: 'edit', fact: 'a/1', content: 1, by: 'a/1' },
-			{ do: 'new-view', name: 'x', by: 'me', viewpoints: ['me'] },
+			{ do: 'new-view', name: 'x', by: 'me', include: ['me'] },
 			{ do: 'erase', datums: ['a/1'], by: 'a/1' },
 			{ do: 'copy', place: '/a.dna', by: 'a/1' },
 			{ do: 'drop', by: 'a/1', view: 'x' },
@@ -261,7 +261,7 @@ test('an application is told in time when the service stops taking requests (R54
 
 test('a wait that is cut off is not known, and gives every change when sent again (R550)', async () => {
 	const { ask, stop } = opened()
-	const { by, point } = await ask({ do: 'new-view', name: 'x', by: 'me', viewpoints: ['me'] })
+	const { by, point } = await ask({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
 	const cut = assert.rejects(ask({ do: 'changes', after: point }, { wait: 30_000 }), { cause: 'result-not-known' })
 	await new Promise((soon) => setTimeout(soon, 500))
 	stop()
@@ -316,7 +316,7 @@ test('with no store named, every way in uses the own store of the person (R522)'
 
 test('what must not be there yet is named, and what is left can be asked for', async () => {
 	const { ask } = opened()
-	const { by } = await ask({ do: 'new-view', name: 'x', by: 'me', viewpoints: ['me'] })
+	const { by } = await ask({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
 	const asked = { view: 'x' }
 	const { keys } = await ask({ do: 'capture', by, datums: [{ key: 'thread' }] })
 	const first = await ask({ do: 'post', thread: keys.thread, text: 'one', by })
@@ -349,7 +349,7 @@ function told() {
 
 test('numbers decide whether the client and the service work together (R506, R507, R554, R556, R567)', async () => {
 	const { ask, door, tell } = told()
-	const { by } = await ask({ do: 'new-view', name: 'x', by: 'me', viewpoints: ['me'] })
+	const { by } = await ask({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
 	const first = door().process
 	for (const version of ['0.0.1', '999.0.0']) {
 		tell({ version })

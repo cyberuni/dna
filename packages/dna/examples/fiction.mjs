@@ -13,7 +13,7 @@ if ((await ask({ do: 'views' })).views.length) {
 	process.exit(1)
 }
 
-const { by: author } = await ask({ do: 'new-view', name: 'novel', by: 'the author', viewpoints: ['the author'] })
+const { by: author } = await ask({ do: 'new-view', name: 'novel', by: 'the author', include: ['the author'] })
 const chapters = Array.from({ length: 12 }, (_, at) => at + 1)
 
 /** A fact about Ann that belongs to the story, from a chapter on. */

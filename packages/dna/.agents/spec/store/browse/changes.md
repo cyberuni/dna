@@ -48,6 +48,8 @@ Issue 18: move through time and see the state change. The settings are those of 
 
 Independent spec judge, 2026-12-25, after the rename (decisions#D144). A page (K29) holds its settings, so with new settings it is another page.
 
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## UC25.1
 
 Induced from the source it names.
@@ -203,6 +205,8 @@ See UC24.1.
 An answer is only right for its settings, so a person must see them.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 ## R624
 
@@ -549,6 +553,8 @@ The independent spec judge, 2026-12-24, accepted by the coordinating agent. The 
 The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. The inbox asks about now, so it is never a view of the past. Updated: text.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 ## R676
 

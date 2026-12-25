@@ -156,7 +156,7 @@ enum What {
         #[arg(long)]
         no_browser: bool,
     },
-    /// Views: the viewpoints that are chosen, and how to read what they recorded
+    /// Views: what each includes of what was recorded, and how to read it
     View {
         #[command(subcommand)]
         what: Option<ViewDo>,
@@ -168,7 +168,7 @@ enum What {
     },
     /// Give an agent this store, over MCP on standard input and output
     Mcp {
-        /// Who the agent is: the name of a viewpoint, a handle, or an identity. All it captures is recorded as said by this one
+        /// Who the agent is: the name of one that the view includes, a handle, or an identity. All it captures is recorded as said by this one
         #[arg(long, env = "DNA_BY")]
         by: Option<String>,
         /// The view it uses when it names none
@@ -253,10 +253,10 @@ enum StoreDo {
 enum ViewDo {
     /// List the views of the store
     List,
-    /// Make a view: the viewpoints that are chosen, and how to read them
+    /// Make a view: whose records it includes, and how to read them
     New(views::New),
-    /// Count one more viewpoint, such as a person or a program
-    AddViewpoint(views::AddViewpoint),
+    /// Change what a view includes, such as to include a person or a program
+    Change(views::Change),
 }
 
 #[derive(Subcommand)]
@@ -441,9 +441,12 @@ struct Asked {
     /// Ask in this scope, such as a story. `none` stands for facts in no scope
     #[arg(long = "scope")]
     scopes: Vec<String>,
-    /// Count only these viewpoints, or `every` one
-    #[arg(long = "viewpoint")]
-    viewpoints: Vec<String>,
+    /// Count only what these recorded, in place of what the view includes
+    #[arg(long)]
+    only: Vec<String>,
+    /// Count what everyone recorded, whatever the view includes
+    #[arg(long, conflicts_with = "only")]
+    include_all: bool,
 }
 
 impl Asked {
@@ -461,15 +464,15 @@ impl Asked {
                 .collect();
             put("scopes", json!(scopes));
         }
-        match self.viewpoints.as_slice() {
-            [] => {}
-            [every] if every == "every" => put("viewpoints", json!("every")),
-            viewpoints => put("viewpoints", json!(viewpoints)),
+        if self.include_all {
+            put("only", json!("every"));
+        } else if !self.only.is_empty() {
+            put("only", json!(self.only));
         }
         asked.into()
     }
 
-    /// The settings with each scope and viewpoint named by identity. The point and the date are no datums.
+    /// The settings with each scope and person named by identity. The point and the date are no datums.
     fn resolved(&self, names: &Names<'_>) -> Result<Value, Stop> {
         let mut asked = self.json();
         if !self.scopes.is_empty() {
@@ -479,10 +482,8 @@ impl Asked {
             };
             asked["scopes"] = self.scopes.iter().map(scope).collect::<Result<Vec<_>, Stop>>()?.into();
         }
-        match self.viewpoints.as_slice() {
-            [] => {}
-            [every] if every == "every" => {}
-            viewpoints => asked["viewpoints"] = names.people(viewpoints)?.into(),
+        if !self.only.is_empty() {
+            asked["only"] = names.people(&self.only)?.into();
         }
         Ok(asked)
     }

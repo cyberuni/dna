@@ -1,11 +1,13 @@
 //! Names that DNA gave up. Each one is refused, and the refusal says the new name (D144).
 
-/// What a part of a request is called now.
-fn part(old: &str) -> Option<&'static str> {
+/// What a part of a request is called now. A list of `voices` has one name in a new view and another in a question.
+pub fn part(old: &str, of_new_view: bool) -> Option<&'static str> {
     Some(match old {
         "instances" => "views",
         "set-up" => "new-view",
-        _ => return word(old).or_else(|| (old == "voices").then_some("viewpoints")),
+        "voices" if of_new_view => "include",
+        "voices" => "only",
+        _ => return word(old),
     })
 }
 
@@ -13,7 +15,7 @@ fn part(old: &str) -> Option<&'static str> {
 pub fn word(old: &str) -> Option<&'static str> {
     match old {
         "instance" => Some("view"),
-        "voice" => Some("viewpoint"),
+        "voice" => Some("includes"),
         _ => None,
     }
 }
@@ -21,19 +23,26 @@ pub fn word(old: &str) -> Option<&'static str> {
 /// Whether a word of the starting vocabulary has this name since a rename. A store from before it may hold a handle that a
 /// person gave with that text.
 pub fn is_new_word(text: &str) -> bool {
-    matches!(text, "view" | "viewpoint")
+    matches!(text, "view" | "includes")
 }
 
-/// What a command or an option is called now.
-pub fn typed(old: &str) -> Option<&'static str> {
+/// What a command or an option is called now. `words` is all that was typed, because `--voice` has one name on a new view
+/// and another on a question, and there `every` has a flag of its own.
+pub fn typed(old: &str, words: &[String]) -> Option<&'static str> {
     Some(match old {
         "instance" => "view",
         "set-up" => "new",
-        "add-voice" => "add-viewpoint",
+        "add-voice" => "change",
         "--instance" | "-i" => "--view",
-        "--voice" => "--viewpoint",
+        "--voice" if words.windows(2).any(|two| two == ["view", "new"]) => "--include",
+        "--voice" if every_voice(words) => "--include-all",
+        "--voice" => "--only",
         _ => return None,
     })
+}
+
+fn every_voice(words: &[String]) -> bool {
+    words.iter().any(|word| word == "--voice=every") || words.windows(2).any(|two| two == ["--voice", "every"])
 }
 
 /// What a tool for agents is called now.
@@ -50,7 +59,8 @@ pub fn told(why: String) -> String {
     let named = ["unknown field `", "unknown variant `"]
         .iter()
         .find_map(|start| why.strip_prefix(start)?.split_once('`'));
-    match named.and_then(|(old, _)| Some((old, part(old)?))) {
+    // The parts that a new view expects are told after the name that it does not know.
+    match named.and_then(|(old, expected)| Some((old, part(old, expected.contains("`include`"))?))) {
         Some((old, new)) => format!("`{old}` is now `{new}`: {why}"),
         None => why,
     }

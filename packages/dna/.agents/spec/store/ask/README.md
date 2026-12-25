@@ -61,10 +61,10 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 ### **UC8** (induced) — See who disagrees (A11.2, A8.1)
 <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D19, D37}; sdd.serves: store#{A11.2, A8.1} -->
 
-- **Trigger:** an actor wants to know which sources say different things, or what the viewpoints it counts leave out.
+- **Trigger:** an actor wants to know which sources say different things, or what is left out by counting those it counts.
 - **Entry node:** `L` for a field, and `Q` for the question.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** the inputs of UC6, with the viewpoints to count, or every viewpoint.
+- **Inputs:** the inputs of UC6, with whose datums to count, or everyone's.
 - **Success:** every fact that is left, with its author and its source, and none chosen over another. A sum gives its total instead.
 - **Extensions:** none, the refusals of UC6 cover this question too.
 
@@ -305,7 +305,7 @@ flowchart TD
 
 ### UC7
 
-- **R231** (induced) A question recorded by a past point or moment, with its world time, scopes, and viewpoints named, gives the answer the same question gave then, unless something it used was erased or dropped since (E217).
+- **R231** (induced) A question recorded by a past point or moment, with its world time, scopes, and whose datums count named, gives the answer the same question gave then, unless something it used was erased or dropped since (E217).
   <!-- ail sdd.from: UC7, dna-spec; sdd.decided-by: decisions#D2 -->
 - **R232** (induced) A datum with a start or an end, such as a fact or a membership, holds at its start, and no longer holds at its end (E202, E204).
   <!-- ail sdd.from: UC7, dna-spec -->
@@ -332,15 +332,15 @@ flowchart TD
   <!-- ail sdd.from: UC8, UC6, dna-spec; sdd.decided-by: decisions#D37 -->
 - **R238** (induced) For a field read as "current", two counted, uncorrected facts from different sources (K19) that hold at the chosen world time, neither of which follows the other, are both returned, whichever was recorded later (E202, E208).
   <!-- ail sdd.from: UC8, dna-spec; sdd.decided-by: decisions#D35 -->
-- **R239** (induced) A question that names its viewpoints counts those and no others, whatever the schema says (E200, E217).
+- **R239** (induced) A question that names whose datums count counts those and no others, whatever the schema says (E200, E217).
   <!-- ail sdd.from: UC8, dna-spec; sdd.decided-by: decisions#D19 -->
-- **R240** (induced) A question that asks for every viewpoint returns facts by authors the schema does not count, each with its author (E202, E217).
+- **R240** (induced) A question that asks for everyone returns facts by authors the schema does not count, each with its author (E202, E217).
   <!-- ail sdd.from: UC8, dna-spec; sdd.decided-by: decisions#D19 -->
-- **R241** (assumed) After a viewpoint that counts adds an author as a viewpoint, a question by default counts the datums of that author, the earlier ones included. After a viewpoint that counts removes it, the question counts none of them (E200, E217).
+- **R241** (assumed) After an author that counts includes another author, a question by default counts the datums of that author, the earlier ones included. After an author that counts withdraws that inclusion, the question counts none of them (E200, E217).
   <!-- ail sdd.from: UC8, dna-spec; sdd.decided-by: decisions#D35 -->
 - **R282** (assumed) Each fact that the state returns is given, under every reading rule, with its recording, which names its author, and with its source (K19), also when a replacement has the source of the fact it replaced (E202, E208).
   <!-- ail sdd.from: UC8 -->
-- **R286** (assumed) A question that names no viewpoints and is recorded by an earlier point or moment counts the viewpoints that the schema of the view in use had then, so a viewpoint added later does not count in it (E217).
+- **R286** (assumed) A question that does not name whose datums count and is recorded by an earlier point or moment counts what the schema of the view in use included then, so what was included later does not count in it (E217).
   <!-- ail sdd.from: UC8 -->
 
 ### UC9
@@ -449,11 +449,11 @@ flowchart TD
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
 - **R295** (assumed) A condition can name a step, which is a role. It then looks at the datums that the member or the match itself connects in that role, in place of the member or the match, and leaves it out when it finds something for one of them. A member or a match that connects none in that role is not left out by it (E237, E239).
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
-- **R296** (assumed) A condition can name the recording: with the role recorded, and an author in the role by, it leaves out what that author captured, whether or not that author is a viewpoint that counts, and in every scope the question asks about (E237, E239).
+- **R296** (assumed) A condition can name the recording: with the role recorded, and an author in the role by, it leaves out what that author captured, whether or not that author counts, and in every scope the question asks about (E237, E239).
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
 - **R297** (assumed) A member or a match that is left out is not given, and counts neither in the number a part gives (R269, R270) nor in whether there is more (R271). When none is left, the answer is that of a set with no member (R250), or of no match (R262) (E220, E227, E232, E233, E237, E239).
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
-- **R298** (assumed) A question for the members of a set that begins after a datum gives only the members listed after the place at which that datum is listed itself (R248). When it is no member, its place is the one that its membership recorded last (K25) gave it, among those that have started. Only memberships that count in the question, by their viewpoint and by the point or moment it is recorded by, give a place, those in the scope of the answer, corrected and ended ones included. A question for what connects a datum that begins after a datum gives only the matches recorded after it (K25) (E218, E226).
+- **R298** (assumed) A question for the members of a set that begins after a datum gives only the members listed after the place at which that datum is listed itself (R248). When it is no member, its place is the one that its membership recorded last (K25) gave it, among those that have started. Only memberships that count in the question, by their author and by the point or moment it is recorded by, give a place, those in the scope of the answer, corrected and ended ones included. A question for what connects a datum that begins after a datum gives only the matches recorded after it (K25) (E218, E226).
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
 - **R299** (assumed) A question for the members of a set that begins after a datum which has no such place (R298) in any scope it asks about is refused, naming that datum. In a scope where it has none, while it has one in another, no member is left out for it. A question that begins after a datum and also asks for a part from the last is refused, and told apart from it (E238).
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->

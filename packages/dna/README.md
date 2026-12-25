@@ -21,7 +21,7 @@ import { dna } from '@cyberuni/dna'
 
 const { ask } = dna()
 
-const { by } = await ask({ do: 'new-view', name: 'notebook', by: 'Ada', viewpoints: ['Ada'] })
+const { by } = await ask({ do: 'new-view', name: 'notebook', by: 'Ada', include: ['Ada'] })
 const { keys } = await ask({
 	do: 'capture',
 	by,

@@ -1,6 +1,6 @@
 //! Which datums count, which are corrected, and which hold. Everything else asked is built on these.
 
-use super::{moment, Network, Only, RecordedBy, Refusal, Schema, Settings, Viewpoints, WorldTime};
+use super::{moment, Network, Only, RecordedBy, Refusal, Schema, Settings, Whose, WorldTime};
 use crate::datum::{vocabulary as v, Content, Datum, Id, Recording};
 use std::{
     cell::RefCell,
@@ -86,10 +86,10 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             Some(RecordedBy::Datum(id)) => network.recording(id)?.ok_or(Refusal::NotHeld(id))?.id,
         };
         let schema = Schema::read(network, view, cut)?;
-        let counts = match &settings.viewpoints {
-            Viewpoints::Every => None,
-            Viewpoints::Only(viewpoints) => Some(viewpoints.iter().copied().collect()),
-            Viewpoints::Schema => Some(schema.viewpoints.clone()),
+        let counts = match &settings.whose {
+            Whose::Every => None,
+            Whose::Only(only) => Some(only.iter().copied().collect()),
+            Whose::Included => Some(schema.includes.clone()),
         };
         let reader = Reader {
             network,
@@ -112,8 +112,8 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             lines: Seen::default(),
             current: Seen::default(),
         };
-        let viewpoints = match &settings.viewpoints {
-            Viewpoints::Only(viewpoints) => viewpoints.as_slice(),
+        let only = match &settings.whose {
+            Whose::Only(only) => only.as_slice(),
             _ => &[],
         };
         // Here too, because a question can be about no scope at all.
@@ -121,7 +121,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             Some(WorldTime::Point(point)) => Some(point),
             _ => None,
         };
-        for named in settings.scopes.iter().flatten().chain(viewpoints).chain(point) {
+        for named in settings.scopes.iter().flatten().chain(only).chain(point) {
             reader.named(*named)?;
         }
         for scope in &settings.scopes {
@@ -138,8 +138,8 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             Err(Refusal::NotYetAView(_)) => self.schema.clone(),
             schema => schema?,
         };
-        let counts = match &self.settings.viewpoints {
-            Viewpoints::Schema => Some(schema.viewpoints.clone()),
+        let counts = match &self.settings.whose {
+            Whose::Included => Some(schema.includes.clone()),
             _ => self.counts.clone(),
         };
         Ok(Reader {
@@ -193,7 +193,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
                     .is_some_and(|recording| self.also.contains(&recording.id))))
     }
 
-    /// Whether its author is among the viewpoints, whenever it was recorded.
+    /// Whether its author counts, whenever it was recorded.
     pub fn heeds(&self, id: Id) -> Result<bool, Refusal> {
         let Some(counts) = self.counts.as_ref().filter(|_| !id.is_vocabulary()) else {
             return Ok(true);
@@ -240,7 +240,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(recording)
     }
 
-    /// Recorded by the chosen point, by an author among the chosen viewpoints. The starting vocabulary always counts.
+    /// Recorded by the chosen point, by an author that counts. The starting vocabulary always counts.
     pub(crate) fn counted(&self, id: Id) -> Result<bool, Refusal> {
         if id.is_vocabulary() {
             return Ok(true);

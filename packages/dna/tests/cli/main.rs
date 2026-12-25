@@ -121,7 +121,7 @@ impl Drop for Place {
 
 const GROUPS: [(&str, &[&str]); 9] = [
     ("store", &["show", "check", "copy"]),
-    ("view", &["list", "new", "add-viewpoint"]),
+    ("view", &["list", "new", "change"]),
     (
         "datum",
         &["add", "capture", "get", "show", "find", "connections", "erase"],
@@ -146,7 +146,9 @@ fn commands_are_a_group_and_what_to_do_and_help_shows_one_node() {
         let help = place.run(&[group, "--help", "--format", "json"]).done();
         for verb in verbs {
             assert!(help.contains(&format!("\n  {verb}")), "R586: {help}");
-            assert!(!top.contains(&format!("\n  {verb} ")), "R586: {top}");
+            // A verb that is a group too, as `change` is, is listed once, as that group.
+            let listed = usize::from(GROUPS.iter().any(|(group, _)| group == verb));
+            assert_eq!(top.matches(&format!("\n  {verb} ")).count(), listed, "R586: {top}");
             place.run(&[group, verb, "--help"]).done();
         }
     }
@@ -265,7 +267,7 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
     let threads = place.run(&["thread", "list", "--view", "chat"]).done();
     assert!(threads.starts_with("threads[1]{id,name,by,at}:\n"), "R578: {threads}");
     let views = place.run(&["view", "list"]).done();
-    assert!(views.starts_with("views[1]{id,name,viewpoints}:\n"), "R578: {views}");
+    assert!(views.starts_with("views[1]{id,name,includes}:\n"), "R578: {views}");
     let changes = place.run(&["change", "recent", "--most", "1"]).done();
     assert!(
         changes.starts_with("changes[1]{kind,point,by,count,says}:\n"),
@@ -297,7 +299,7 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
     let opened = place.run(&["open", "--no-browser"]).done();
     assert!(opened.starts_with("address: http://127.0.0.1:"), "R575: {opened}");
     let sent = place.run(&["do", r#"{"do":"views"}"#]).done();
-    assert!(sent.starts_with("views[1]{id,name,viewpoints}:\n"), "R575: {sent}");
+    assert!(sent.starts_with("views[1]{id,name,includes}:\n"), "R575: {sent}");
 }
 
 #[test]
@@ -543,21 +545,11 @@ fn what_a_datum_says_is_marked_and_counted_whole() {
     let message = place.post(&thread, &"a".repeat(600), &me);
     let recent = place.run(&["change", "recent", "--most", "1"]).done();
     assert!(!recent.contains("(540 characters"), "R582: {recent}");
-    // A second viewpoint gives the message another text.
-    let added = place.json(&["view", "add-viewpoint", "Ben", "--by", &me, "--view", "chat"]);
-    let ben = added["keys"]["who"].as_str().unwrap().to_owned();
+    // A second included person gives the message another text.
+    let added = place.json(&["view", "change", "chat", "--include", "Ben", "--by", &me]);
+    let ben = added["keys"]["who1"].as_str().unwrap().to_owned();
     place
-        .run(&[
-            "view",
-            "new",
-            "both",
-            "--by",
-            &me,
-            "--viewpoint",
-            &me,
-            "--viewpoint",
-            &ben,
-        ])
+        .run(&["view", "new", "both", "--by", &me, "--include", &me, "--include", &ben])
         .done();
     let other = format!(
         r##"{{"by":"{ben}","datums":[{{"content":"other","connects":{{"subject":"{message}","field":"text"}}}}]}}"##

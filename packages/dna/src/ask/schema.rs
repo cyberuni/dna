@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Schema {
-    pub viewpoints: HashSet<Id>,
+    pub includes: HashSet<Id>,
     rules: HashMap<Id, HashSet<Id>>,
     edits: HashMap<Id, HashSet<Id>>,
     pub may_drop: HashSet<Id>,
@@ -26,7 +26,7 @@ fn default_rule(field: Id) -> Id {
 }
 
 impl Schema {
-    /// The schema as recorded up to `cut`. A change has effect only when its author was a viewpoint when it was
+    /// The schema as recorded up to `cut`. A change has effect only when the view included its author when it was
     /// recorded, so nobody can admit themselves (R18).
     pub fn read<N: Network + ?Sized>(network: &N, view: Id, cut: Id) -> Result<Schema, Refusal> {
         let new_view = match network.recording(view)? {
@@ -72,7 +72,7 @@ impl Schema {
         let mut in_effect: HashSet<Id> = HashSet::new();
         let mut schema = Schema::default();
         for (recording, (by, ids)) in captures {
-            if recording == new_view || schema.viewpoints.contains(&by) {
+            if recording == new_view || schema.includes.contains(&by) {
                 in_effect.extend(ids);
                 schema = Schema::of(view, &parts, &corrections, &in_effect);
             }
@@ -97,7 +97,7 @@ impl Schema {
             if !in_effect.contains(id) || corrected[id] || part.one(v::VIEW) != Some(view) {
                 continue;
             }
-            schema.viewpoints.extend(part.all(v::VIEWPOINT));
+            schema.includes.extend(part.all(v::INCLUDES));
             schema.may_drop.extend(part.all(v::MAY_DROP));
             schema.may_erase.extend(part.all(v::MAY_ERASE));
             for field in part.all(v::READS) {

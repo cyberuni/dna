@@ -34,7 +34,7 @@ impl World {
         let mut new_view = NewView {
             name: "work".into(),
             by: Some(Who::Named("me".into())),
-            viewpoints: vec![Who::Named("me".into())],
+            include: vec![Who::Named("me".into())],
             ..Default::default()
         };
         change(&mut new_view);
@@ -554,25 +554,25 @@ fn what_an_answer_rests_on_passes_on_its_state() {
 }
 
 #[test]
-fn only_viewpoints_that_count_change_a_report() {
+fn only_authors_that_count_change_a_report() {
     let mut w = World::new();
     let (ann, age, stranger) = (w.named("ann"), w.named("age"), w.named("stranger"));
     let fact = w.fact(ann, age, 30);
     let answers = [w.answer(&[fact]), w.answer(&[ann])];
     w.by(stranger, vec![NewDatum::new().link(v::WITHDRAWS, fact)]);
     assert_eq!(answers.map(|answer| w.state(answer)), [Fresh, Fresh], "R813");
-    let every = w.report_with(answers[0], |s| s.viewpoints = Viewpoints::Every).unwrap();
+    let every = w.report_with(answers[0], |s| s.whose = Whose::Every).unwrap();
     assert_eq!(every.state, Stale, "R813");
 
     let claim = w.by(stranger, vec![NewDatum::fact(ann, age).with(99)])[0];
     let on_claim = w.answer(&[claim]);
     assert_eq!(w.why(on_claim), Cause::CannotTell(Why::NotCounted), "R816");
     let later = w.answer(&[ann]);
-    w.put(NewDatum::new().link(v::VIEW, w.view).link(v::VIEWPOINT, stranger));
+    w.put(NewDatum::new().link(v::VIEW, w.view).link(v::INCLUDES, stranger));
     assert_eq!(
         w.state(later),
         Stale,
-        "R813: what the new viewpoint said before counts now"
+        "R813: what the newly included one said before counts now"
     );
 }
 
@@ -584,9 +584,7 @@ fn a_reading_is_looked_at_and_not_only_what_it_reads() {
     let theirs = w.by(bot, vec![read(ann).link(v::PART, home)])[0];
     let on_theirs = w.answer(&[theirs]);
     assert_eq!(w.why(on_theirs), Cause::CannotTell(Why::NotCounted), "R816");
-    let heard = w
-        .report_with(on_theirs, |asked| asked.viewpoints = Viewpoints::Every)
-        .unwrap();
+    let heard = w.report_with(on_theirs, |asked| asked.whose = Whose::Every).unwrap();
     assert_eq!(heard.state, Fresh, "R816: its author counts for this question");
 
     let mine = w.put(read(ann).link(v::PART, home).with("what I read"));

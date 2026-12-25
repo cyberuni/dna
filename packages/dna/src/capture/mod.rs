@@ -106,7 +106,7 @@ pub enum CaptureRefusal {
     /// Something happened in a story, and nobody said when.
     When,
     NotAFact(Id),
-    NoViewpoint,
+    NothingIncluded,
     NameInUse(Id),
     /// This question, which must find nothing, found these, or a total.
     AlreadyThere {
@@ -214,7 +214,7 @@ pub fn prepare<N: Network + ?Sized>(
 }
 
 /// Whoever replaces a fact names the things and fields that it names, or it would hide the fact and be found by
-/// nobody who asks about them (R911). The same is the same datum: a capture names no viewpoints, so no merge holds here.
+/// nobody who asks about them (R911). The same is the same datum: a capture names nothing to include, so no merge holds here.
 fn names_what_it_replaces<N: Network + ?Sized>(network: &N, at: usize, links: &[Link]) -> Result<(), CaptureRefusal> {
     let named = |links: &[Link]| -> BTreeSet<(Id, Id)> {
         let about = links.iter().filter(|link| [v::SUBJECT, v::FIELD].contains(&link.role));

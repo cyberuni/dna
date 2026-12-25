@@ -1,6 +1,6 @@
 ---
 title: Asking
-description: State is the answer to a question. Every question has four settings, recorded by, world time, scope and viewpoints, and each has a default.
+description: State is the answer to a question. Every question has four settings, recorded by, world time, scope and who counts, and each has a default.
 ---
 
 import { TabItem, Tabs } from '@astrojs/starlight/components'
@@ -17,13 +17,13 @@ DNA keeps what was captured. What it means is a **question**, and the same quest
 | Recorded by | Only what was recorded up to a point | Now | `--recorded-by` |
 | World time | What holds at a point on a timeline | The present, or the last point of a story | `--at` |
 | Scope | Which story or project it is about | Facts that belong to no scope | `--scope` |
-| Viewpoints | Whose datums count | Those the [view](/dna/concepts/views/) names | `--viewpoint` |
+| Who counts | Whose datums count | Those the [view](/dna/concepts/views/) includes | `--only`, `--include-all` |
 
-## Viewpoints
+## Who counts
 
-Anyone may attach anything, also a correction of what you said. It counts only for a reader who counts its author. It is still recorded, and a reader who asks for every viewpoint sees it.
+Anyone may attach anything, also a correction of what you said. It counts only for a reader who counts its author. It is still recorded, and a reader who asks for everyone, with `--include-all`, sees it. `--only` counts just the ones you give, in place of what the view includes.
 
-So a new person's messages do not count until a viewpoint that already counts adds them.
+So a new person's messages do not count until someone the view already includes includes them.
 
 ## State
 

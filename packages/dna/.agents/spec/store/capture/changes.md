@@ -156,6 +156,8 @@ D19: a rejected correction is still worth recording.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## R120
 
 The specification: a correction may name only datums from an earlier capture.

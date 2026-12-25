@@ -215,10 +215,10 @@ pub enum WorldTime {
 }
 
 #[derive(Clone, Debug, PartialEq, Default)]
-pub enum Viewpoints {
-    /// The viewpoints the view's schema names.
+pub enum Whose {
+    /// What the view includes.
     #[default]
-    Schema,
+    Included,
     Only(Vec<Id>),
     Every,
 }
@@ -231,7 +231,7 @@ pub struct Settings {
     pub world_time: Option<WorldTime>,
     /// Each scope is answered apart. `None` stands for the facts that belong to no scope.
     pub scopes: Vec<Option<Id>>,
-    pub viewpoints: Viewpoints,
+    pub whose: Whose,
     /// The clock of the machine. It is part of the question, so the answer depends on nothing hidden.
     pub now: i64,
 }
@@ -243,7 +243,7 @@ impl Settings {
             recorded_by: None,
             world_time: None,
             scopes: vec![None],
-            viewpoints: Viewpoints::Schema,
+            whose: Whose::Included,
             now,
         }
     }

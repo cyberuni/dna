@@ -280,8 +280,8 @@ fn views(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
             if how.full {
                 return one.clone();
             }
-            let viewpoints: Vec<_> = each(one, "viewpoints").map(|id| text(&who(answer, id))).collect();
-            json!({ "id": one["id"], "name": one["name"], "viewpoints": viewpoints.join("; ") })
+            let includes: Vec<_> = each(one, "includes").map(|id| text(&who(answer, id))).collect();
+            json!({ "id": one["id"], "name": one["name"], "includes": includes.join("; ") })
         })
         .collect();
     match each(answer, "views").next() {

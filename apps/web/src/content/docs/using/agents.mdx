@@ -20,21 +20,21 @@ Most agents take a configuration like this one:
 }
 ```
 
-`--by` is who the agent is: the name of a viewpoint of the view, a [handle](/dna/concepts/identity/), or an identity. `dna mcp` reads it once, when it starts, and does not start when it leads to nobody or to several. All it captures is recorded as said by this one, whatever the agent claims. Give each agent its own identity, and make it a [viewpoint](/dna/concepts/asking/#viewpoints) of the view, or nobody will see what it says. The agent uses your own store. For another one, such as the store of the tutorial, add `"--store", "/tmp/practice.dna"` to `args`.
+`--by` is who the agent is: the name of one that the view includes, a [handle](/dna/concepts/identity/), or an identity. `dna mcp` reads it once, when it starts, and does not start when it leads to nobody or to several. All it captures is recorded as said by this one, whatever the agent claims. Give each agent its own identity, and [include](/dna/concepts/asking/#who-counts) it in the view, or nobody will see what it says. The agent uses your own store. For another one, such as the store of the tutorial, add `"--store", "/tmp/practice.dna"` to `args`.
 
 In a new store, set up a view for you and one agent:
 
 ```sh
-dna view new notebook --by Ada --viewpoint Ada --viewpoint helper
+dna view new notebook --by Ada --include Ada --include helper
 dna view list
 ```
 
-The second command lists the viewpoints, in that order.
+The second command lists who the view includes, in that order.
 
 When you have a view already, as after [the tutorial](/dna/start/), add the agent to it:
 
 ```sh
-dna view add-viewpoint helper --by Ada --view notebook
+dna view change notebook --include helper --by Ada
 ```
 
 Its name, `helper`, goes after `--by` in the configuration.

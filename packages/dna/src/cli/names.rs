@@ -1,4 +1,4 @@
-//! Who or what a text names: an identity, a word of DNA, a handle, or, for a person, the name of a viewpoint.
+//! Who or what a text names: an identity, a word of DNA, a handle, or, for a person, the name of one that the view includes.
 
 use super::run::{Stop, Told};
 use crate::service::{has_word, renamed, Client};
@@ -157,7 +157,7 @@ impl<'a> Names<'a> {
             return Ok(());
         };
         let mut asked = self.now()?;
-        asked["viewpoints"] = "every".into();
+        asked["only"] = "every".into();
         let connects = json!([{ "role": "field", "to": word }]);
         let answer = self.ask(&json!({
             "do": "connecting", "connects": connects, "corrected_too": true, "asked": asked, "part": { "most": 1 },
@@ -215,27 +215,27 @@ impl<'a> Names<'a> {
             .ok_or_else(|| Stop::refused("not-a-view", format!("the store has no view {named:?}")))
     }
 
-    pub fn viewpoints(&self) -> Result<Vec<String>, Stop> {
+    pub fn included(&self) -> Result<Vec<String>, Stop> {
         let entry = self.view_entry()?;
-        let viewpoints = entry["viewpoints"].as_array().into_iter().flatten();
-        Ok(viewpoints.filter_map(Value::as_str).map(Into::into).collect())
+        let includes = entry["includes"].as_array().into_iter().flatten();
+        Ok(includes.filter_map(Value::as_str).map(Into::into).collect())
     }
 
-    /// The viewpoints of the view in use that have this name: what the field `name` holds, or, for a viewpoint with no
+    /// Those that the view in use includes and that have this name: what the field `name` holds, or, for one with no
     /// such fact, its content.
-    pub fn viewpoints_named(&self, name: &str) -> Result<Vec<String>, Stop> {
+    pub fn included_named(&self, name: &str) -> Result<Vec<String>, Stop> {
         let mut named = vec![];
-        for viewpoint in self.viewpoints()? {
-            let question = json!({ "do": "state", "thing": viewpoint, "field": "name", "asked": self.now()? });
+        for one in self.included()? {
+            let question = json!({ "do": "state", "thing": one, "field": "name", "asked": self.now()? });
             let answer = self.ask(&question)?;
             let states = answer["state"].as_array().into_iter().flatten();
             let mut facts = states.flat_map(|state| state["facts"].as_array().into_iter().flatten());
             let is_named = match facts.next() {
                 Some(first) => first["content"] == name || facts.any(|fact| fact["content"] == name),
-                None => self.ask(&json!({ "do": "get", "ids": [viewpoint] }))?["datums"][0]["content"] == name,
+                None => self.ask(&json!({ "do": "get", "ids": [one] }))?["datums"][0]["content"] == name,
             };
             if is_named {
-                named.push(viewpoint);
+                named.push(one);
             }
         }
         Ok(named)
@@ -258,12 +258,12 @@ impl<'a> Names<'a> {
         let found = match self.one_of(text, text)? {
             Some(id) => id,
             None => {
-                let mut named = self.viewpoints_named(text)?;
+                let mut named = self.included_named(text)?;
                 match named.len() {
                     1 => named.remove(0),
                     0 => {
-                        let message = format!("no viewpoint of the view {} has the name {text:?}", self.view()?);
-                        let refused = json!({ "cause": "no-such-viewpoint", "message": message });
+                        let message = format!("the view {} includes nobody with the name {text:?}", self.view()?);
+                        let refused = json!({ "cause": "no-such-included", "message": message });
                         return Err(Stop::offered(refused, Told::Views));
                     }
                     _ => return Err(self.several(text, &named)),

@@ -27,7 +27,7 @@ An answer is kept by capturing it (UC3) with its sources (K39). This spec says w
 - **Trigger:** an actor is about to rely on an answer that was worked out earlier, such as a summary.
 - **Entry node:** `Q` for the question, `S` for each source, and `A` for the kept answer.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** one or more kept answers (K38); the view in use; and, of the settings of a question, what it is recorded by and the viewpoints.
+- **Inputs:** one or more kept answers (K38); the view in use; and, of the settings of a question, what it is recorded by and whose datums count.
 - **Success:** each is reported fresh, stale, or unknown, with each source that makes it so, and what that source gave then and gives now.
 - **Extensions:**
   - **UC34.1** (induced) A source gives something else now: the answer is stale, and the source is named (E801 to E804).
@@ -45,7 +45,7 @@ An answer is kept by capturing it (UC3) with its sources (K39). This spec says w
 - **Trigger:** a source changed, or an actor wants to know what went stale.
 - **Entry node:** `D` for the question, and `S` and `A` as in UC34.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** the datums that changed, such as those of one change of the feed (K7), or none for every kept answer; which of fresh, stale, and unknown are wanted; the view in use; what the question is recorded by, the scopes, and the viewpoints; how many to give, and the kept answer to begin after.
+- **Inputs:** the datums that changed, such as those of one change of the feed (K7), or none for every kept answer; which of fresh, stale, and unknown are wanted; the view in use; what the question is recorded by, the scopes, and whose datums count; how many to give, and the kept answer to begin after.
 - **Success:** every kept answer that was derived from them, directly or through others, each as UC34 reports it.
 - **Extensions:**
   - **UC35.1** (assumed) Nothing was derived from them, or nothing in a wanted state: the answer says so (E815).
@@ -117,7 +117,7 @@ flowchart TD
   <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D94 -->
 - **R812** (assumed) For a source that is a thing or a set and no reading, two kinds of facts about it change nothing: those in the fields `awaits`, `read to`, and `dealt with`, and those that are themselves derived from it, from a reading of it, or from a fact about it (E800).
   <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D94 -->
-- **R813** (induced) A correction or a fact whose author counts at neither moment, and that is no source itself (R816), changes no report. Viewpoints that the question names count for what a source gave and for what it gives. Without any, those count that the schema of the view in use had at each of the two moments (ask#R286), or that it has now when it was set up after the moment read. So a viewpoint that was added since makes an answer stale when what it recorded, however early, changes what a source gives (E800, E802).
+- **R813** (induced) A correction or a fact whose author counts at neither moment, and that is no source itself (R816), changes no report. Those that the question names count for what a source gave and for what it gives. Without any, those count that the schema of the view in use included at each of the two moments (ask#R286), or that it includes now when it was set up after the moment read. So one that was included since makes an answer stale when what it recorded, however early, changes what a source gives (E800, E802).
   <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D93 -->
 - **R814** (assumed) A source is read in the scopes that it names, and one that names none in the scopes of the kept answer, or in none when that has none either. A thing or a set that names a scope is read in the scopes of the kept answer too, or in none. A reading that names a start is read as of that point in world time, then and now, so an answer about Ann at chapter 10 stays fresh when something happens to her at chapter 12 (E800, E802).
   <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D97 -->

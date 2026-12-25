@@ -75,8 +75,8 @@ fn asked() -> Value {
                 "items": { "type": ["string", "null"] },
                 "description": "Scopes to read, such as a story. null stands for facts in no scope, which is the default"
             },
-            "viewpoints": {
-                "description": "Whose datums count: \"every\", or a list of identities. The view decides by default",
+            "only": {
+                "description": "Count only these: \"every\", or a list of identities. Without it, those that the view includes",
                 "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }]
             }
         }
@@ -155,7 +155,7 @@ fn tool(name: &str, title: &str, about: &str, required: &[&str], properties: Val
 fn unless() -> Value {
     json!({
         "type": "array",
-        "description": "Questions that must find nothing. When one finds something, nothing is captured, and you are told what was found. Use it to claim, register or answer something only when nobody has yet. Each is written as one of: {\"do\":\"handle\",\"handle\":\"acme/shop#12\"}, {\"do\":\"connecting\",\"connects\":[{\"role\":\"answers\",\"to\":\"<message>\"}]}, {\"do\":\"state\",\"thing\":\"<identity>\",\"field\":\"<field>\"}. Each may have `asked`. Only viewpoints that count are seen: with \"asked\":{\"viewpoints\":\"every\"} everyone is",
+        "description": "Questions that must find nothing. When one finds something, nothing is captured, and you are told what was found. Use it to claim, register or answer something only when nobody has yet. Each is written as one of: {\"do\":\"handle\",\"handle\":\"acme/shop#12\"}, {\"do\":\"connecting\",\"connects\":[{\"role\":\"answers\",\"to\":\"<message>\"}]}, {\"do\":\"state\",\"thing\":\"<identity>\",\"field\":\"<field>\"}. Each may have `asked`. Only those that count are seen: with \"asked\":{\"only\":\"every\"} everyone is",
         "items": { "type": "object" }
     })
 }
@@ -169,7 +169,7 @@ pub fn all() -> Vec<Value> {
     let by = || text("Who says it: an identity. Not needed when this connection already knows who you are");
     vec![
         tool("dna_about", "About this store", "Show the store and the last thing recorded.", &[], json!({}), reads()),
-        tool("dna_views", "List views", "List the views: the viewpoints that each chooses.", &[], json!({}), reads()),
+        tool("dna_views", "List views", "List the views: whose records each includes.", &[], json!({}), reads()),
         tool(
             "dna_new_view",
             "Set up a view",
@@ -178,7 +178,7 @@ pub fn all() -> Vec<Value> {
             json!({
                 "name": text("What to call it"),
                 "by": text("Who sets it up: an identity, or a name for a new person"),
-                "viewpoints": texts("Whose datums count: identities, or names for new people"),
+                "include": texts("Whose records the view includes: identities, or names for new people. What each recorded comes in, not the datum itself"),
                 "may_erase": texts("Who else may erase"),
                 "reads": { "type": "object", "description": "Field to reading rule: current, every, or sum" },
                 "edits": { "type": "object", "description": "Field to what an ordinary edit means: happened or recorded wrongly" },
@@ -486,10 +486,10 @@ fn fits(schema: &Value, value: &Value, at: &str) -> Result<(), String> {
                 match (schema["properties"].get(name), &schema["additionalProperties"]) {
                     (Some(known), _) => fits(known, one, &path(name))?,
                     (None, Value::Bool(false)) => {
-                        let now = renamed::told(format!("unknown field `{name}`"));
-                        return Err(match now.starts_with('`') {
-                            true => format!("{} is not known here: {now}", path(name)),
-                            false => format!("{} is not known here", path(name)),
+                        let of_new_view = schema["properties"].get("include").is_some();
+                        return Err(match renamed::part(name, of_new_view) {
+                            Some(new) => format!("{} is not known here: `{name}` is now `{new}`", path(name)),
+                            None => format!("{} is not known here", path(name)),
                         });
                     }
                     (None, any @ Value::Object(_)) => fits(any, one, &path(name))?,

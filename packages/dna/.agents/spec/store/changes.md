@@ -16,6 +16,8 @@ The independent spec judge, second round, 2026-12-24, accepted by the coordinati
 
 The rename of 2026-12-25 (decisions#D144) changed the names of two words. R28 keeps the content of every datum, so the exception is stated.
 
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## G1
 
 Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Consumers")
@@ -111,6 +113,8 @@ Record before 2026-12-22: (induced, 90048fd, the 2026-10 draft of the specificat
 Brought in line with the specification as rewritten on 2026-12-22 around one kind of datum (decisions D1 to D37): its words, and no reference to an answered question. Updated through the command: text.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 ## K3
 
@@ -352,6 +356,8 @@ The specification, "Asking", settings and steps 1 to 3 of state.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## K19
 
 The specification, "Time". Its list of what a replacement takes over does not name the source. Without it, a correction by someone else would bring back the older fact that the corrected one had ended. Reported as a gap of the specification.
@@ -391,6 +397,8 @@ Council 2026-12-22: "yes to all your recommendations", on the five open question
 It stays a definition: a suggesting program is a voice, so R239 to R241 already say when its connections count. No use case is about one yet.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 ## N17
 
@@ -496,6 +504,8 @@ Induced from the specification, "Instances" and "Asking".
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## UC2.1
 
 With no first voice nobody could ever be admitted, since only a voice that counts can add another.
@@ -505,6 +515,8 @@ From D118, 2026-12-23. Updated through the command: text.
 Cold judge for D118, 2026-12-23. Who else may erase was left out. Updated through the command: text.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 ## UC2.2
 
@@ -584,6 +596,8 @@ On 2026-12-22, after a judge: it did not say what a question about the past coun
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## R13
 
 The specification, "Instances", and D23.
@@ -597,6 +611,8 @@ See UC2.1.
 Finding of the cold judge, second round, 2026-12-22. It agrees with R24. Updated through the command: text.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 ## R15
 
@@ -621,6 +637,8 @@ The specification, "Instances": a schema does not close the network.
 A schema is made of datums (D23), and a datum counts by its author (D19).
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 ## R19
 
@@ -725,6 +743,8 @@ The independent spec judge, 2026-12-24, accepted by the coordinating agent. Upda
 The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. The program refuses tabs and line ends too.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 ## K33
 
@@ -950,6 +970,8 @@ The independent spec judge, 2026-12-24, accepted by the coordinating agent. Upda
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## K49
 
 From D119, 2026-12-23.
@@ -999,3 +1021,7 @@ Cold spec judge, 2026-12-24. A version that holds no client is not published in 
 The owner was away, so the agent chose, 2026-12-24.
 
 Renumbered through the command from Q49 to Q51.
+
+## Q11
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.

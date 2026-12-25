@@ -24,7 +24,7 @@ export async function open(screen) {
 	/** The person counts here, also when the schema does not name them. */
 	const asking = (me) => ({
 		view: screen.settings.view,
-		viewpoints: isKnown(me) ? [...new Set([...screen.viewpoints, me.by])] : screen.viewpoints,
+		only: isKnown(me) ? [...new Set([...screen.includes, me.by])] : screen.includes,
 	})
 
 	async function refresh() {
@@ -32,8 +32,8 @@ export async function open(screen) {
 		const me = whoIs(screen)
 		explains.replaceChildren(
 			'This shows what holds now, in no scope. It counts ',
-			...screen.viewpoints.flatMap((id, at) => (at ? [', ', link(id)] : [link(id)])),
-			me && !screen.viewpoints.includes(me.by) ? ' and you.' : '.',
+			...screen.includes.flatMap((id, at) => (at ? [', ', link(id)] : [link(id)])),
+			me && !screen.includes.includes(me.by) ? ' and you.' : '.',
 		)
 		if (!me) return parts.replaceChildren(el('p', {}, 'Say who you are to see what waits for you.'))
 		const asked = asking(me)

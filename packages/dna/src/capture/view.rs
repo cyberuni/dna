@@ -17,7 +17,7 @@ pub enum Who {
 pub struct NewView {
     pub name: String,
     pub by: Option<Who>,
-    pub viewpoints: Vec<Who>,
+    pub include: Vec<Who>,
     pub reads: Vec<(Id, Id)>,
     pub edits: Vec<(Id, Meaning)>,
     pub may_drop: Vec<Id>,
@@ -28,10 +28,10 @@ impl NewView {
     /// The capture that sets the view up. The view is its first datum.
     pub fn capture<N: Network + ?Sized>(&self, network: &N) -> Result<Capture, CaptureRefusal> {
         let by = self.by.as_ref().ok_or(CaptureRefusal::NoAuthor)?;
-        if self.viewpoints.is_empty() {
-            return Err(CaptureRefusal::NoViewpoint);
+        if self.include.is_empty() {
+            return Err(CaptureRefusal::NothingIncluded);
         }
-        for who in [by].into_iter().chain(&self.viewpoints).chain(&self.may_erase) {
+        for who in [by].into_iter().chain(&self.include).chain(&self.may_erase) {
             if let Who::Held(id) = who {
                 person(*id)?;
             }
@@ -59,9 +59,9 @@ impl NewView {
         };
         let by = who(by, &mut datums);
         let part = || NewDatum::new().link(v::VIEW, Ref::New(0));
-        for viewpoint in &self.viewpoints {
-            let viewpoint = who(viewpoint, &mut datums);
-            datums.push(part().link(v::VIEWPOINT, viewpoint));
+        for one in &self.include {
+            let one = who(one, &mut datums);
+            datums.push(part().link(v::INCLUDES, one));
         }
         for eraser in &self.may_erase {
             let eraser = who(eraser, &mut datums);

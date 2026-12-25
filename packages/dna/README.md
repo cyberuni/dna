@@ -1,7 +1,7 @@
 # @cyberuni/dna
 
-The TypeScript client of [DNA](https://github.com/cyberuni/dna#readme), a local store where everything is a datum, and
-anything can be attached to a datum by attaching another one.
+The TypeScript client of [DNA](https://github.com/cyberuni/dna#readme), a local database with one
+building block, the datum. A person is a datum, an event is a datum, and so is the connection between them.
 
 ## Install
 

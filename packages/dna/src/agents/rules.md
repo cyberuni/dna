@@ -1,4 +1,4 @@
-DNA remembers what you, other agents and people record, from one session to the next.
+DNA is a database with one building block, the datum: a person, an event, and the connection between them. What you, other agents and people record in it stays from one session to the next.
 
 **When to look.** Before you say that you do not know something about the user, their projects, machines, plans or decisions, look in DNA: search it by words first. Look in DNA before you ask them.
 

@@ -34,7 +34,7 @@ enum Format {
     Text,
 }
 
-/// Remember anything as datums, connect them, and ask what holds.
+/// A database with one building block, the datum: a person, an event, and the connection between them
 #[derive(Parser)]
 #[command(name = "dna", version = version(), disable_help_subcommand = true)]
 struct Typed {

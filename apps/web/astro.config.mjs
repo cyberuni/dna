@@ -9,7 +9,7 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'DNA',
-			description: 'Datum Network Architecture: a way to remember anything about the world as a network of datums.',
+			description: 'Datum Network Architecture: a database with one building block, the datum.',
 			logo: { src: './public/favicon.svg', alt: '' },
 			head: [
 				{ tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/dna/apple-touch-icon.png' } },

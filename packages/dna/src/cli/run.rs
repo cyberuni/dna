@@ -1058,7 +1058,7 @@ fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
     view.put("dna", place()?.display().to_string());
     view.put(
         "about",
-        "Remember anything as datums, connect them, and ask what holds.",
+        "A database with one building block, the datum: a person, an event, and the connection between them.",
     );
     view.put("file", store.display().to_string());
     let mut told = View::new(out.steps());

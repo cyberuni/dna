@@ -2,7 +2,7 @@
 	"name": "@cyberuni/dna",
 	"version": "0.1.0",
 	"license": "MIT",
-	"description": "The TypeScript client of DNA, a local store where anything can be attached to anything. It needs the dna program on the same machine.",
+	"description": "The TypeScript client of DNA, a local database with one building block, the datum. It needs the dna program on the same machine.",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/cyberuni/dna.git",

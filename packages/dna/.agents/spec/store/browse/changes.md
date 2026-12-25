@@ -46,6 +46,8 @@ The specification, "Asking": an erased value is returned as erased, and dropped 
 
 Issue 18: move through time and see the state change. The settings are those of the specification, "Asking".
 
+Independent spec judge, 2026-12-25, after the rename (decisions#D144). A page (K29) holds its settings, so with new settings it is another page.
+
 ## UC25.1
 
 Induced from the source it names.
@@ -233,6 +235,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 Agent decision given with the request for this spec: a view can be shared or reloaded.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
+
+Independent spec judge, 2026-12-25, after the rename (decisions#D144). The sentence said the same thing twice.
 
 ## R630
 

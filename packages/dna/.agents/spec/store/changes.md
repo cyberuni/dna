@@ -96,6 +96,8 @@ Brought in line with the specification as rewritten on 2026-12-22 around one kin
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+Independent spec judge, 2026-12-25, after the rename (decisions#D144). The specification says proof of author.
+
 ## K1
 
 Record before 2026-12-22: (induced, 90048fd, sdd spec-controller split rule)
@@ -685,6 +687,8 @@ design.md, "Ways in": the port and a random key are in a file that only the same
 Agent wording. The four settings are those of the specification, "Asking".
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
+
+Independent spec judge, 2026-12-25, after the rename (decisions#D144). The wording was circular.
 
 ## K30
 

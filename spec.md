@@ -239,11 +239,11 @@ dropped, or its world time was "the present".
 
 ## Views
 
-A **viewpoint** is one source of what was recorded. It can be any datum: a person, an agent, a program.
+A **viewpoint** is one whose datums can be counted, by having recorded them. It can be any datum: a person, an agent, a program.
 A **view** is the viewpoints that are chosen, and how to read what they recorded. There is one for each way of
 using DNA, such as fiction writing or agent communication. One view serves every
 story a writer writes. It is not a store. Its schema says which types, fields and roles it
-uses, what an ordinary edit means for each field, how each field is read, whose viewpoints count, and what is dropped.
+uses, what an ordinary edit means for each field, how each field is read, which viewpoints count, and what is dropped.
 
 A schema describes and guides. It does not close the network: a datum the schema never mentioned can
 still be attached.

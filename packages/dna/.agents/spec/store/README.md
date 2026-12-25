@@ -85,7 +85,7 @@ into DNA owes its actor. Each capability has a spec of its own, listed under Use
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D32 -->
 - **K28** (assumed) Key: a secret that a service makes when it starts, and that a request must carry to be answered.
   <!-- ail sdd.decided-by: decisions#D32 -->
-- **K29** (assumed) Page of the dashboard: a page of the dashboard, with everything that decides what it shows: the datum or the list, the view in use, and the four settings of a question.
+- **K29** (assumed) Page of the dashboard: what one address of the dashboard shows, with everything that decides it: the datum or the list, the view in use, and the four settings of a question.
   <!-- ail sdd.from: dna-spec -->
 - **K30** (assumed) Thread: a set by list whose members are read in order, as messages, and that has, among the last 100 of its members in the order of the set, at least one with a fact in the field `text` of the starting vocabulary. Every member of a thread is a message. What it says is that fact, or its own content where it has none.
   <!-- ail sdd.from: dna-spec -->
@@ -171,7 +171,7 @@ into DNA owes its actor. Each capability has a spec of its own, listed under Use
   <!-- ail sdd.from: 90048fd -->
 - **N9** (induced) Settling change across cyber-truss artifact-sets: its criteria, their join, and its controllers stay in cyber-truss.
   <!-- ail sdd.from: 90048fd -->
-- **N10** (induced) Settling the model's own open questions, such as finding duplicates, shared names beyond the starting vocabulary, erasing connections, proof of viewpoint, and conflicting orders of world time. The specification owns them.
+- **N10** (induced) Settling the model's own open questions, such as finding duplicates, shared names beyond the starting vocabulary, erasing connections, proof of author, and conflicting orders of world time. The specification owns them.
   <!-- ail sdd.from: 90048fd -->
 - **N11** (directed) Sharing one store between machines. A store belongs to one machine for now, and sharing is designed before anyone relies on two.
   <!-- ail sdd.from: store-fit; sdd.decided-by: Council 2026-12-22, decisions#D42 -->
@@ -431,7 +431,7 @@ flowchart TD
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D117 -->
 - **R28** (directed) A store that a released DNA wrote, and that is not damaged (R9), can be used with every DNA released later, with nothing for a person to do first. It then holds every datum it held, each with the same identity, content, connections, and recording. Nothing is lost either when DNA stops while it gives the store a newer form, or cannot write that form (E1).
   <!-- ail sdd.from: UC1; sdd.decided-by: Council 2026-12-24, decisions#D138 -->
-- **R29** (assumed) A word of the starting vocabulary keeps its identity from one release to the next, and its content is the name that the DNA that answers gives it. So a store that an older DNA wrote gives the word that was named `instance` as `view`, and the one that was named `voice` as `viewpoint`. This is the one exception to the content that R28 keeps (E1).
+- **R29** (assumed) A word of the starting vocabulary keeps its identity from one release to the next, and its content is the name that the DNA that answers gives it. So a store that an older DNA wrote gives the word that was named `instance` as `view`, and the one that was named `voice` as `viewpoint`. This is the one exception to what R28 says of content (E1).
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D144 -->
 
 ### UC2

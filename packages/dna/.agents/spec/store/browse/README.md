@@ -64,7 +64,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Entry node:** `S`
 - **Entry points:** the dashboard.
 - **Inputs:** the view in use, and any of the four settings: recorded by, world time, scope, and viewpoints.
-- **Success:** the same page with the new settings, and each field shown whose state differs is marked.
+- **Success:** the same datum or list with the new settings, and each field shown whose state differs is marked.
 - **Extensions:**
   - **UC25.1** (induced) DNA refuses the settings, such as a moment later than now: the person is told why, beside the setting (E615).
     <!-- ail sdd.from: ask#{UC7.1, UC7.2} -->
@@ -266,7 +266,7 @@ flowchart TD
   <!-- ail sdd.from: UC25, issue -->
 - **R628** (assumed) A page with recorded by set to a past moment is marked as a page of the past, and one action leads back to now (E614).
   <!-- ail sdd.from: UC25 -->
-- **R629** (assumed) The address of the page names the page (K29) whole. Reloading the page, or opening its address with the same open dashboard, shows the same page with the same settings, and going back in the browser shows the page before it (E614).
+- **R629** (assumed) The address names all that decides the page (K29). Reloading the page, or opening its address with the same open dashboard, shows the same page with the same settings, and going back in the browser shows the page before it (E614).
   <!-- ail sdd.from: UC25 -->
 - **R630** (assumed) The command that opens the dashboard takes the address of a page and shows that page, also when the service that gave the address has stopped (E600, E614).
   <!-- ail sdd.from: UC25, UC23 -->

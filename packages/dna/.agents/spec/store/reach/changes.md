@@ -734,6 +734,8 @@ Agent's choice, 2026-12-24 (decisions#D123). `derived` is now `answer`. Updated 
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+Independent spec judge, 2026-12-25, after the rename (decisions#D144). It did not say that the old variable is refused here too.
+
 ## R586
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -1037,3 +1039,5 @@ Cold spec judge, 2026-12-24: the path of R962 had no extension.
 ## R983
 
 The rename of 2026-12-25 (decisions#D144). An old name that was ignored without a word would give an answer to another question than the one asked.
+
+Independent spec judge, 2026-12-25, after the rename (decisions#D144). A handle may have the old name of a word, `view new` and the tools for agents were left out, and so was E507.

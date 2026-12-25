@@ -926,6 +926,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). `withdraw` became `remove`, so the column of TOON and text is `removed_by`. Updated: text.
 
+The owner approved `fact remove` as no longer holds, with nothing in its place, and the first build brought an earlier value back, 2026-12-25 (decisions#D147). Updated: text.
+
 ## R892
 
 Agent's choice, 2026-12-24 (decisions#D123). Only the dashboard showed what waits for a person. The rule is that of its inbox (browse#{R669, R674, R675}).
@@ -1081,6 +1083,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From an independent review of the b
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). `withdraw` became `remove`, and `--fact` went. Updated: text.
+
+The owner approved `fact remove` as no longer holds, with nothing in its place, and the first build brought an earlier value back, 2026-12-25 (decisions#D147). Updated: text.
 
 ## R907
 
@@ -1270,6 +1274,8 @@ The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
 
+The owner approved `fact remove` as no longer holds, with nothing in its place, and the first build brought an earlier value back, 2026-12-25 (decisions#D147). Updated: text.
+
 ## R1014
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
@@ -1282,6 +1288,8 @@ The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
 
+The owner approved `fact remove` as no longer holds, with nothing in its place, and the first build brought an earlier value back, 2026-12-25 (decisions#D147). How it is recorded is the agent's choice. Updated: text.
+
 ## R1017
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
@@ -1289,3 +1297,7 @@ The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
 ## R1018
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
+
+## R1023
+
+The owner approved `fact remove` as no longer holds, with nothing in its place, and the first build brought an earlier value back, 2026-12-25 (decisions#D147). Added.

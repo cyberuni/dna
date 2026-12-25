@@ -59,7 +59,7 @@ dna fact correct server:web 'Ubuntu version'=24.10
 dna fact remove server:web 'Ubuntu version'
 ```
 
-`change` means that the world changed. `correct` means that the old value was never true. `remove` means that it no longer holds and nothing takes its place. Each acts on the one value that holds. When several hold, the command lists them; name one by its identity, with the new value and no field: `dna fact change <fact> <value>`.
+`change` means that the world changed. `correct` means that the old value was never true. `remove` means that it no longer holds and nothing takes its place. An earlier value does not come back after `remove`; say it again with `correct` or `change`. Each acts on the one value that holds. When several hold, the command lists them; name one by its identity, with the new value and no field: `dna fact change <fact> <value>`.
 
 ### Ask about the past
 

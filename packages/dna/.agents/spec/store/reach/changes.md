@@ -798,6 +798,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
+Second code review, 2026-12-25 (decisions#D144). What both options together do was not said.
+
 ## R883
 
 Agent's choice, 2026-12-24 (decisions#D123). A handle and a voice are read in an instance, so each command that reads one must be able to name it.
@@ -902,6 +904,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums, and approved `view change <view> --include` for the command, which takes the view as its argument and several `--include` at once (decisions#D144). Updated: text.
 
+Second code review, 2026-12-25 (decisions#D144). Who is given twice was not said.
+
 ## R896
 
 Agent's choice, 2026-12-24 (decisions#D123). An addition by someone who does not count has no effect (store#R18), and a second person with the name of a voice could not be told from the first.
@@ -911,6 +915,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Upda
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums, and approved `view change <view> --include` for the command, which takes the view as its argument and several `--include` at once (decisions#D144). Updated: text.
+
+Second code review, 2026-12-25 (decisions#D144). One command could include two of one name, whom no name could tell apart later.
 
 ## R897
 

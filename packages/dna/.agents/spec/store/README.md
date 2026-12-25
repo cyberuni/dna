@@ -63,7 +63,7 @@ into DNA owes its actor. Each capability has a spec of its own, listed under Use
   <!-- ail -->
 - **K17** (assumed) Content: a text, a number, or true or false. A datum may also have no content.
   <!-- ail sdd.from: dna-spec -->
-- **K18** (induced) Counted: a datum is counted by a question when it was recorded by the point in author time that the question chose, and its author is among those the question counts. A fact, an event, or a membership must also be in a scope the question chose, except that a correction counts, as a correction, whatever its scope.
+- **K18** (induced) Counted: a datum is counted by a question when it was recorded by the point in author time that the question chose, and its author is among those that the question names, or, when it names none, those that the view in use includes. A fact, an event, or a membership must also be in a scope the question chose, except that a correction counts, as a correction, whatever its scope.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D19, D20} -->
 - **K19** (induced) Source of a fact: what its recording says it is from, or its author when the recording does not say. A replacement has the source of the fact it replaced, unless its own recording says what it is from.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D35, D37} -->

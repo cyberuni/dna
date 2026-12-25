@@ -154,3 +154,51 @@ fn an_old_word_is_a_field_of_its_own_unless_facts_are_under_that_word() {
     assert!(told.out.contains("is now"), "{}", told.out);
     assert!(run(&["fact", "history", "b", "instance"]).status != 0);
 }
+
+#[test]
+fn an_old_way_to_include_leads_to_a_command_that_works() {
+    let place = Place::new();
+    place.chat();
+    let told = place.run(&["view", "add-voice", "Kim", "--view", "chat", "--by", "me"]);
+    assert!(
+        told.out.contains("`view change <view> --include <who>`"),
+        "{}",
+        told.out
+    );
+    let told = place.run(&["view", "change", "Kim", "--view", "chat", "--by", "me"]);
+    assert!(told.out.contains("name the view first"), "{}", told.out);
+    let told = place.run(&["view", "change", "chat", "--voice", "Kim", "--by", "me"]);
+    assert!(told.out.contains("`--voice` is now `--include`"), "{}", told.out);
+    place
+        .run(&["view", "change", "chat", "--include", "Kim", "--by", "me"])
+        .done();
+}
+
+/// R896
+#[test]
+fn a_new_name_beside_a_datum_that_has_it_is_refused() {
+    let place = Place::new();
+    let (me, _) = place.chat();
+    place
+        .run(&[
+            "datum", "add", "--name", "Gus", "--handle", "p/gus", "--by", &me, "--view", "chat",
+        ])
+        .done();
+    let before = place.run(&["view", "list"]).done();
+    for two in [["Gus", "p/gus"], ["p/gus", "Gus"]] {
+        let told = place.run(&[
+            "view",
+            "change",
+            "chat",
+            "--include",
+            two[0],
+            "--include",
+            two[1],
+            "--by",
+            &me,
+        ]);
+        assert_eq!(told.status, 1, "{two:?}: {}", told.out);
+        assert!(told.out.contains("already-there"), "{two:?}: {}", told.out);
+    }
+    assert_eq!(place.run(&["view", "list"]).done(), before, "nothing was kept");
+}

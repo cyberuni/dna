@@ -224,8 +224,13 @@ impl<'a> Names<'a> {
     /// Those that the view in use includes and that have this name: what the field `name` holds, or, for one with no
     /// such fact, its content.
     pub fn included_named(&self, name: &str) -> Result<Vec<String>, Stop> {
+        self.named_among(&self.included()?, name)
+    }
+
+    /// Those of these datums that have this name.
+    pub fn named_among(&self, all: &[String], name: &str) -> Result<Vec<String>, Stop> {
         let mut named = vec![];
-        for one in self.included()? {
+        for one in all {
             let question = json!({ "do": "state", "thing": one, "field": "name", "asked": self.now()? });
             let answer = self.ask(&question)?;
             let states = answer["state"].as_array().into_iter().flatten();
@@ -235,7 +240,7 @@ impl<'a> Names<'a> {
                 None => self.ask(&json!({ "do": "get", "ids": [one] }))?["datums"][0]["content"] == name,
             };
             if is_named {
-                named.push(one);
+                named.push(one.clone());
             }
         }
         Ok(named)

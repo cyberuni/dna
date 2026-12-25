@@ -1,7 +1,7 @@
 //! Views and whose datums count in them. Only here does a name make a new person.
 
 use super::{
-    names::{is_identity, Names},
+    names::{is_identity, listed, Names},
     run::{Cli, Stop, Told},
 };
 use clap::Args;
@@ -127,7 +127,10 @@ impl Change {
         let included = names.included()?;
         let by = names.person(&self.by)?;
         if !included.contains(&by) {
-            let message = format!("the view does not include {:?}, who so includes nobody in it", self.by);
+            let message = format!(
+                "the view does not include {:?}, so {:?} cannot change it",
+                self.by, self.by
+            );
             let refused = json!({ "cause": "not-included", "message": message });
             return Err(Stop::offered(refused, Told::Views));
         }
@@ -153,6 +156,21 @@ impl Change {
                     datums.push(json!({ "content": text, "connects": { "subject": who, "field": "name" } }));
                     ones.push(who.into());
                 }
+            }
+        }
+        // Two of one name could not be told apart by it later.
+        let held: Vec<String> = ones
+            .iter()
+            .filter_map(|one| one.as_str().filter(|one| !one.starts_with('#')).map(Into::into))
+            .collect();
+        for name in new {
+            let same = names.named_among(&held, name)?;
+            if !same.is_empty() {
+                let message = format!("{name:?} is also the name of {}, which is given too", listed(&same));
+                return Err(Stop::offered(
+                    json!({ "cause": "already-there", "message": message }),
+                    Told::Views,
+                ));
             }
         }
         for one in &ones {

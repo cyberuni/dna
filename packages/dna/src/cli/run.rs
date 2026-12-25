@@ -277,14 +277,20 @@ fn old_name(error: &clap::Error, words: &[String]) -> Option<String> {
         .iter()
         .find_map(|kind| match error.get(*kind)? {
             ContextValue::String(old) => {
-                let new = renamed::typed(old, words)?;
+                // This command takes the view as its argument, and no option for it.
+                let changes = words.windows(2).any(|two| two == ["view", "change"]);
+                let new = match old.as_str() {
+                    "--view" if changes => "--view",
+                    old => renamed::typed(old, words)?,
+                };
                 // Only what is typed after `view` was a command of that group.
                 let of_group = matches!(old.as_str(), "set-up" | "add-voice");
                 if of_group && !words.iter().any(|word| word == "view") {
                     return None;
                 }
-                // This command takes the view as its argument, and no option for it.
-                let changes = words.windows(2).any(|two| two == ["view", "change"]);
+                if old == "add-voice" {
+                    return Some("`add-voice` is now `change`: `view change <view> --include <who>`".into());
+                }
                 Some(match changes && new == "--view" {
                     true => format!("`{old}` is not known here: name the view first, as in `view change <view>`"),
                     false => format!("`{old}` is now `{new}`"),

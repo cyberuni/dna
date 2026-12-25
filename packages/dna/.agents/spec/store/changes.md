@@ -358,6 +358,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
+Second code review, 2026-12-25 (decisions#D144). It named itself.
+
 ## K19
 
 The specification, "Time". Its list of what a replacement takes over does not name the source. Without it, a correction by someone else would bring back the older fact that the corrected one had ended. Reported as a gap of the specification.
@@ -1021,7 +1023,3 @@ Cold spec judge, 2026-12-24. A version that holds no client is not published in 
 The owner was away, so the agent chose, 2026-12-24.
 
 Renumbered through the command from Q49 to Q51.
-
-## Q11
-
-The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.

@@ -34,7 +34,13 @@ pub fn typed(old: &str, words: &[String]) -> Option<&'static str> {
         "set-up" => "new",
         "add-voice" => "change",
         "--instance" | "-i" => "--view",
-        "--voice" if words.windows(2).any(|two| two == ["view", "new"]) => "--include",
+        "--voice"
+            if words
+                .windows(2)
+                .any(|two| two == ["view", "new"] || two == ["view", "change"]) =>
+        {
+            "--include"
+        }
         "--voice" if every_voice(words) => "--include-all",
         "--voice" => "--only",
         _ => return None,

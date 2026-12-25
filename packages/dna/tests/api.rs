@@ -1230,8 +1230,7 @@ fn what_went_stale_is_named_with_the_reason() {
         (&stale["state"], &stale["content"]),
         (&json!("stale"), &json!("test of R7"))
     );
-    let because =
-        json!([{ "source": kept("read"), "cause": "changed", "why": null, "was": [key("seven")], "now": [edited] }]);
+    let because = json!([{ "source": kept("read"), "cause": "changed", "why": null, "was": [key("seven")], "now": [edited], "totals": [] }]);
     assert_eq!(stale["because"], because, "R822");
 
     for from in [json!([edited]), json!([key("r7")]), Value::Null] {

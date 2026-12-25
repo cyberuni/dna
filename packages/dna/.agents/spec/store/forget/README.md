@@ -38,6 +38,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail sdd.from: store-fit -->
   - **UC13.6** (assumed) Something attached to the datum can still be read: it stays, and the actor is told what it is (E400, E403).
     <!-- ail sdd.decided-by: decisions#D85 -->
+  - **UC13.7** (assumed) The request names no datum or no author, or an author or a reason that the store does not hold or has dropped: refused (E895).
+    <!-- ail -->
 
 ### **UC14** (induced) — Drop replaced facts (A9.3)
 <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D36; sdd.serves: store#A9.3 -->
@@ -62,6 +64,7 @@ flowchart TD
   Z -->|E401: the actor may not| z2[Refused]
   Z -->|E402: the store never held the datum, or a field the request names| z3[Refused, naming it]
   Z -->|E403: a datum it names is already erased or dropped| z4[Told so, and that datum does not change]
+  Z -->|E895: it names no datum or no author, or an author or a reason the store does not hold or has dropped| z5[Refused, saying what is missing]
   Y([An accepted erasure])
   Y -->|E404: no file that DNA controls holds it| y1[Reported as finished]
   Y -->|E405: a file that DNA controls still holds it| y2[Reported as pending, and finished later]
@@ -96,9 +99,9 @@ flowchart TD
   <!-- ail sdd.from: UC13, dna-spec; sdd.decided-by: decisions#D25 -->
 - **R407** (induced) An erasure is reported as pending for as long as a file that DNA controls still holds the content (E405).
   <!-- ail sdd.from: UC13, store-fit; sdd.decided-by: decisions#D25 -->
-- **R408** (assumed) A pending erasure is finished within 1 minute after what held it up ends, without anyone asking again, also when DNA restarted in between (E405).
+- **R408** (assumed) A pending erasure is finished within 1 minute after what held it up ends while DNA runs, or else within 1 minute after DNA next starts, without anyone asking again (E405).
   <!-- ail sdd.from: UC13, store-fit -->
-- **R409** (induced) An erasure of any datum but a recording, or a record of an erasure, a drop, or a copy (K35), is accepted when the author of the datum, the runner (K20), or someone the schema of a named instance allows asks for it (E400).
+- **R409** (induced) An erasure of any datum but one of the starting vocabulary, a recording, or a record of an erasure, a drop, or a copy (K35), or DNA's withdrawal of the record of a copy, is accepted when the author of the datum, the runner (K20), or someone the schema of a named instance allows asks for it (E400).
   <!-- ail sdd.from: UC13, dna-spec, store#K20 -->
 - **R410** (induced) An erasure that anyone else asks for is refused, and the content stays readable (E401).
   <!-- ail sdd.from: UC13, dna-spec -->
@@ -106,9 +109,11 @@ flowchart TD
   <!-- ail sdd.from: UC13 -->
 - **R412** (assumed) A request to erase a datum the store never held is refused, naming it (E402).
   <!-- ail sdd.from: UC13 -->
+- **R979** (assumed) A request to erase that names no datum, or no author, is refused, saying which is missing. One that names an author or a reason that the store does not hold or has dropped is refused, naming it (E895).
+  <!-- ail sdd.from: UC13 -->
 - **R413** (assumed) A request by an actor who may erase a datum, for one whose erasure was accepted before, is told whether that erasure is pending or finished, and adds no second record for it. Facts that the request names through a field (R431) and that are not erased yet are erased all the same (E400, E403).
   <!-- ail sdd.from: UC13 -->
-- **R414** (assumed) A request to erase a recording, or a record of an erasure, a drop, or a copy (K35), is refused. The reason a recording names is a datum of its own and can be erased (E401).
+- **R414** (assumed) A request to erase a datum of the starting vocabulary, a recording, or a record of an erasure, a drop, or a copy (K35), or DNA's withdrawal of the record of a copy, is refused. The reason a recording names is a datum of its own and can be erased (E401).
   <!-- ail sdd.from: UC13, dna-spec; sdd.decided-by: decisions#D37 -->
 - **R415** (assumed) The state of a field read as a sum gives no total when one of its facts is erased, and names that fact (E410).
   <!-- ail sdd.from: UC13, dna-spec; sdd.decided-by: decisions#D25 -->
@@ -141,7 +146,9 @@ flowchart TD
   <!-- ail sdd.from: UC13, UC14 -->
 - **R425** (assumed) After the replacement of a dropped fact is withdrawn, the state of the field says that history was dropped (E411).
   <!-- ail sdd.from: UC14, dna-spec -->
-- **R426** (assumed) A drop is recorded with who asked, when, and the identity of each fact it removed (E406).
+- **R426** (assumed) A drop is recorded with who asked, when, and the identity of each fact it removed. A drop that finds nothing to remove is answered so, and leaves no record (E406, E408).
+  <!-- ail sdd.from: UC14 -->
+- **R978** (assumed) The answer to a drop names each fact it removed, and the record of the drop when there is one (E406, E408).
   <!-- ail sdd.from: UC14 -->
 - **R427** (assumed) A drop is refused when someone other than the runner (K20) asks for it, or when the schema of the instance in use allows none (E409).
   <!-- ail sdd.from: UC14, store#K20 -->

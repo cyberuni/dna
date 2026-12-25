@@ -82,11 +82,17 @@ Store-fit finding F5: one open reader kept the secret in the log.
 
 No source gives a number. 1 minute is an agent choice. Asked in the parent, Q17.
 
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. Nothing can be finished while DNA does not run. Updated: text.
+
 ## R409
 
 The specification, "Forgetting". Who the runner is, is assumed; asked in the parent, Q20.
 
 First judge round, 2026-12-22. Updated through the command: text.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. Nobody recorded a word of the starting vocabulary. It says what the program did already. Updated: text.
+
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. The withdrawal was not named. It says what the program did already. Updated: text.
 
 ## R410
 
@@ -111,6 +117,10 @@ decisions#D85 Updated through the command: text.
 Without them no question could say whether the datums it covers count.
 
 First judge round, 2026-12-22. Updated through the command: text.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. As R409. Updated: text.
+
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. The withdrawal was not named. It says what the program did already. Updated: text.
 
 ## R415
 
@@ -166,6 +176,8 @@ Withdrawing the replacement would bring the dropped fact back.
 
 Without the identities, later answers could not say what is missing.
 
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. It did not say what a drop of nothing leaves. It says what the program did already. Updated: text.
+
 ## R427
 
 The specification says an instance may drop, and not who asks. Asked in the parent, Q21.
@@ -205,3 +217,19 @@ decisions#D85 Updated through the command: text.
 ## UC13.6
 
 Added for decisions#D85. UC13 now takes fields and says what is left. The graph's E402 and E403 say how fields fit.
+
+## R978
+
+Agent's choice, 2026-12-24, from the independent spec judge's findings. UC14 promises that the actor knows which facts are gone, and no criterion said so. It says what the program did already.
+
+## R979
+
+Agent's choice, 2026-12-24, from the independent spec judge's findings. No criterion covered these requests. It says what the program did already.
+
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. A dropped datum was not named. Updated: text.
+
+## UC13.7
+
+Agent's choice, 2026-12-24, from the independent spec judge's findings. From the decision graph.
+
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. As R979. Updated: text.

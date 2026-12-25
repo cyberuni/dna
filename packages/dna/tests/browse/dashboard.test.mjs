@@ -259,6 +259,14 @@ test('new changes come by themselves, and move nothing for a reader farther down
 	await page.sees('20 of 25 datums')
 })
 
+test('the page of changes gives every change, whatever the address sets (R973)', async () => {
+	const { dna, told, page, visit } = await opened()
+	await visit(`/changes?recorded_by=${encodeURIComponent(told.first)}&voices=${encodeURIComponent(told.bot)}`)
+	await page.until(`location.hash.includes('recorded_by') && ${has('erasure')}`)
+	dna.ask({ do: 'capture', by: told.ann, datums: [{ content: 'it came later' }] })
+	await page.sees('it came later', 2000)
+})
+
 test('one can go back to the first change with none left out (R637)', async () => {
 	const { page } = await opened(undefined, ({ ask }) => {
 		const { by } = ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })

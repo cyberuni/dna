@@ -48,6 +48,8 @@ A dropped datum can be what changed. Updated through the command: text.
 
 The specification: "Otherwise it is fresh."
 
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. R803, R816, and R838 make an answer stale or unknown for other causes. Updated: text.
+
 ## R801
 
 The specification: "something it read was corrected". An agent reads, thinks, and captures. A correction made meanwhile must not be missed, so the capture of the answer does not excuse it.
@@ -69,6 +71,8 @@ The specification, "Forgetting": "Everything derived from it goes stale."
 ## R804
 
 F35: a new datum changes an answer though nothing it read has changed.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. It contradicted R812. Updated: text.
 
 ## R805
 
@@ -99,6 +103,10 @@ Finding of the cold judge, 2026-12-22. Unknown is passed on too, and a loop has 
 ## R811
 
 The specification: "A change reaches what was derived from it, not what mentions it."
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. It could be read against R804, R807, and R837. Updated: text.
+
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. It could be read as if each of them always did. Updated: text.
 
 ## R812
 
@@ -151,6 +159,8 @@ A capture is never refused for what it says, so asking has to say it.
 ## R822
 
 An actor wants to know what to look at again: it said open, and now it says closed.
+
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. UC34 promises what a source gave then and gives now, and a total is no datum. The program does not do this yet, which is dna#80. Updated: text.
 
 ## R823
 

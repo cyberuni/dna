@@ -1032,7 +1032,7 @@ fn only_a_browser_that_was_let_in_sees_the_store() {
         .unwrap();
     let address = told(&opened).unwrap()["address"].as_str().unwrap().to_owned();
     let (path, view) = address.split_once('#').unwrap();
-    assert_eq!(view, "/changes?at=2026", "it leads back to the view (R630)");
+    assert_eq!(view, "/changes?at=2026", "it leads back to the view (R630, R974, R975)");
     let door = place.door();
     let port = u16::try_from(door["port"].as_u64().unwrap()).unwrap();
     let (here, origin) = (format!("127.0.0.1:{port}"), format!("http://127.0.0.1:{port}"));
@@ -1094,6 +1094,19 @@ fn opening_uses_the_browser_and_says_when_there_is_none() {
     place.me();
     let opened = place.command(&["open"]).env("BROWSER", "true").output().unwrap();
     assert!(opened.status.success() && !String::from_utf8_lossy(&opened.stdout).contains("127.0.0.1"));
+    // With this browser, an address is given only when it was not started.
+    let declined = place
+        .command(&["open", "--no-browser"])
+        .env("BROWSER", "true")
+        .output()
+        .unwrap();
+    assert!(told(&declined).unwrap()["address"].is_string(), "R974");
+    let no_view = place
+        .command(&["open", "changes"])
+        .env("BROWSER", "true")
+        .output()
+        .unwrap();
+    assert_eq!(told(&no_view).unwrap_err()["cause"], "not-understood", "R975");
     let opened = place
         .command(&["open"])
         .env("BROWSER", "false")

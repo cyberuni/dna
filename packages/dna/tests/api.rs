@@ -294,7 +294,8 @@ fn the_newest_changes_come_first() {
     assert_eq!((said(&rest)[0].clone(), &rest["more"]), (json!(0), &json!(false)));
     assert_eq!(
         ask(store, json!({ "do": "recent", "before": "memory/1" })),
-        Err("not-held".into())
+        Err("not-held".into()),
+        "R319"
     );
 }
 

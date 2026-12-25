@@ -6,6 +6,8 @@ The record of the statements of `README.md`.
 
 Agent wording of the outcome, from the parent's table of children.
 
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. The outcome now covers finding datums by words, by a handle, and by what connects them. Updated: outcome.
+
 ## UC6
 
 Induced from the specification, "Asking", the five steps of state.
@@ -314,6 +316,8 @@ The specification: scope is closed.
 
 The specification: asked with both stories named, DNA gives both answers, each with its story. That nothing ends across scopes is the reading that keeps them apart.
 
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. A question by handle has one answer. Updated: text.
+
 ## R229
 
 The specification gives both defaults. That a scope with no timeline of its own, such as a project, uses the real one is the agent's reading.
@@ -477,6 +481,8 @@ Such as every fact about Ann that names the battle as its cause.
 On 2026-12-22 it was made to say that everything asked for is given, not only that nothing else is.
 
 On 2026-12-22, after a judge: any role was not covered. Updated through the command: text.
+
+The Council, 2026-12-24 (decisions#D136), after the independent spec judge found that it did not say which roles are given. Asked whether to report every role for each datum named, in any order, it said: "yes". Updated through the command: state assumed to directed; text; added sdd.decided-by Council 2026-12-24; added sdd.decided-by decisions#D136.
 
 ## R261
 
@@ -674,6 +680,10 @@ On 2026-12-22, after a judge: it says what a point takes in. Updated through the
 
 Shorter. Updated through the command: text.
 
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. It did not say what a datum that is no recording stands for. It says what the program did already. Updated: text.
+
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. The beginning is a point too, and no question is recorded by it. Updated: text.
+
 ## R293
 
 Added on 2026-12-22, after a judge. The program did this already.
@@ -699,6 +709,8 @@ Added for decisions#D87, from what cynapse needs.
 ## UC31.2
 
 Added for decisions#D87, from what cynapse needs.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. A membership that does not count in the question gives no place either, as R299 says. Updated: text.
 
 ## R294
 
@@ -825,3 +837,11 @@ Agent's choice, 2026-12-24 (decisions#D127). The study measured 7 to 11 s to pre
 Agent's choice, 2026-12-24 (decisions#D127). Measured on 2026-12-24 with a prototype, on the reference processor under load, held to 4 cores, one run, with the files in memory: p99 0.25 ms for a rare word, 1.3 ms or less for common words, beginnings of words, and going on, and 42 ms when no author of a common word counted. A real disk, the first question after a start, and 10 million datums of text were not measured.
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. The bound was measured with nothing dropped and nothing left to prepare. The slower case after many drops is asked in the parent, Q50. Updated through the command: text.
+
+## R972
+
+Agent's choice, 2026-12-24, from the independent spec judge's findings. R211 and R258 said this of facts only. It says what the program did already.
+
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. R212 spoke of facts only, and a question by handle is asked in no scope (R281). It says what the program did already. Updated: text, sources.
+
+The independent spec judge, third round, 2026-12-24, accepted by the coordinating agent. The sentence on handles could be read two ways. It says what the program did already. Updated: text.

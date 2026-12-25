@@ -2,6 +2,7 @@
 
 import { asked, scopesOf, write } from './address.js'
 import { ask } from './ask.js'
+import { moments } from './moments.js'
 import { el, fill, know, link, nameOf, quiet, time } from './show.js'
 
 export const settings = 'all'
@@ -35,7 +36,7 @@ export async function open(view) {
 		if (!parts.isConnected) view.main.replaceChildren(el('h1', {}, 'Threads'), parts, more)
 	}
 	await refresh()
-	return { refresh, followsTime: !view.settings.recorded_by && !view.settings.at }
+	return { refresh, followsTime: !view.settings.at }
 }
 
 function scope(view, { scope, threads }, isNamed) {
@@ -62,6 +63,7 @@ function scope(view, { scope, threads }, isNamed) {
 					nameOf(one.id),
 				),
 				quiet('newest message ', time(one.recording.at), ' by ', link(one.recording.by)),
+				moments(view, one.recording),
 			),
 		)
 	return el(

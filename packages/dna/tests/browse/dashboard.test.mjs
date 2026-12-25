@@ -222,6 +222,61 @@ test('settings are in the address, mark what they change, and lead back (R623 to
 	await page.until(`location.hash.includes('voices=') && ${has('31')} && !${has('Rome')}`)
 })
 
+test('each recording on a page leads to that moment and to the one before it (R625)', async () => {
+	const { told, page, visit } = await opened(({ eve }) => datum(eve))
+	await page.until(has('Rome'))
+	const recordings = 'document.querySelectorAll("main details.moments").length'
+	assert.ok((await page.run(recordings)) > 5)
+	const open = (within) =>
+		page.run(`(() => {
+			for (const one of document.querySelectorAll('details[open]')) one.open = false
+			const part = [...document.querySelectorAll('main dd > div, main li')].find((one) => one.innerText.includes(${JSON.stringify(within)}))
+			part.querySelector('details.moments').open = true
+		})()`)
+	// The moment before the edit still holds what it replaced.
+	await open('Rome')
+	await page.click('before this recording')
+	await page.until(`${has('Oslo')} && !${has('Rome')} && ${has('This page then')}`)
+	await visit(`/datum/${told.eve}`)
+	await page.until(has('Rome'))
+	await open('Rome')
+	await page.click('as of this recording')
+	await page.until(`location.hash.includes('recorded_by') && ${has('Rome')}`)
+
+	await visit(`/thread/${told.thread}`)
+	await page.until(`${has('Then run the checks.')} && ${has('This page then')}`)
+	await open('Then run the checks.')
+	await page.click('before this recording')
+	await page.until(`${has('Yes, <b>today</b>')} && !${has('Then run the checks.')}`)
+})
+
+test('a thread marks what a changed setting changes (R627)', async () => {
+	const { dna, told, page, visit } = await opened(({ thread }) => `/thread/${thread}`)
+	await page.until(has('Then run the checks.'))
+	const before = dna.ask({ do: 'recent', most: 1 }).changes[0].point
+	const field = (thing, name) =>
+		dna.ask({ do: 'state', thing, field: name, asked: { instance: 'chat' } }).state[0].facts[0].id
+	const edit = (fact, content) =>
+		dna.ask({ do: 'edit', fact, content, meaning: 'recorded wrongly', by: told.ann, instance: 'chat' })
+	edit(field(told.first, 'text'), 'Shall we wait?')
+	edit(field(told.thread, 'name'), 'Another plan')
+	dna.ask({ do: 'post', thread: told.thread, text: 'One more thing.', by: told.ann })
+	await page.until(has('One more thing.'))
+	await page.until(has('Shall we wait?'))
+	assert.ok(!(await page.run(has('view before'))), 'what comes by itself is no change of a setting')
+
+	await visit(`/thread/${told.thread}?recorded_by=${encodeURIComponent(before)}`)
+	await page.until(has('Shall we ship?'))
+	const inside = (part) => page.run(`document.querySelector(${JSON.stringify(part)}).innerText`)
+	assert.match(await inside('main h1'), /Release plan\s+changed from the view before/)
+	assert.match(await inside('main li:first-child'), /changed from the view before/)
+	assert.doesNotMatch(await inside('main li:nth-child(2)'), /view/)
+	assert.ok(await page.run(has('Not in this view any more: 1 message')))
+	await page.click('Go to now')
+	await page.until(has('One more thing.'))
+	assert.match(await inside('main li:last-child'), /new in this view/)
+})
+
 test('a story has a time of its own, and its points are offered in order (R626)', async () => {
 	const { page, told } = await opened(({ eve, tale }) => datum(eve, `?scopes=${encodeURIComponent(tale)}`))
 	await page.until(has('lost'))
@@ -276,6 +331,7 @@ test('the page of changes gives every change, whatever the address sets (R973)',
 	await page.until(`location.hash.includes('recorded_by') && ${has('erasure')}`)
 	dna.ask({ do: 'capture', by: told.ann, datums: [{ content: 'it came later' }] })
 	await page.sees('it came later', 2000)
+	assert.ok(!(await page.run(has('This is a view of the past'))), 'it shows everything, so it is no view of the past')
 })
 
 test('one can go back to the first change with none left out (R637)', async () => {
@@ -321,6 +377,27 @@ test('a view of now follows what is captured, and one of the past does not (R640
 		],
 	})
 	await page.until(`${main}.split('As subject')[0].includes('cook')`, 6000)
+	assert.ok(Date.now() - new Date(soon) < 2500 && Date.now() >= new Date(soon))
+})
+
+test('a view of what was recorded by then still follows the present (R640)', async () => {
+	const { dna, told, page, visit } = await opened()
+	const soon = new Date(Date.now() + 4000).toISOString()
+	dna.ask({
+		do: 'capture',
+		by: told.ann,
+		datums: [
+			{ key: 'job', content: 'job' },
+			{ key: 'soon', content: soon },
+			{ content: 'cook', connects: { subject: told.eve, field: '#job', 'starts at': '#soon' } },
+		],
+	})
+	const { point } = dna.ask({ do: 'recent', most: 1 }).changes[0]
+	await visit(`/datum/${told.eve}?recorded_by=${encodeURIComponent(point)}`)
+	const holds = `${main}.split('As subject')[0]`
+	await page.until(`${holds}.includes('Rome')`)
+	assert.ok(!(await page.run(`${holds}.includes('cook')`)) || Date.now() >= new Date(soon))
+	await page.until(`${holds}.includes('cook')`, 8000)
 	assert.ok(Date.now() - new Date(soon) < 2500 && Date.now() >= new Date(soon))
 })
 

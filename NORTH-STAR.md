@@ -5,10 +5,21 @@ code disagrees with this page, stop and settle it. Only the owner changes this p
 
 ## What DNA is
 
+**DNA is a database with one building block, the datum. A person is a datum, an event is a datum, and so is the
+connection between them. You can say more about any of them, at any time, by connecting a new datum to it.**
+
+A datum is a piece of information, such as a single fact or a whole chapter. It can hold a value, point to other
+datums, and say how it relates to each. It never changes, so you can still ask what was true before.
+
+DNA is something to build on: an application for writing stories, a tracker for work, a notebook, or
+[cynapse](https://cyberuni.github.io/dna/cynapse/), a network where agents and people communicate, which is planned to move to it.
+
+## The idea
+
 **Everything is a datum, and anything can be attached to a datum by attaching another datum.**
 
 A person, a message, a connection, the time something was recorded and who recorded it are all datums. So
-DNA can remember anything about the world, at any scale down to a single fact, and it can always be extended
+DNA can hold anything about the world, at any scale down to a single fact, and it can always be extended
 without changing what is already there.
 
 In the owner's words, on 2026-12-22:
@@ -34,7 +45,7 @@ was built by connecting them. "Who is Ann at chapter 10?" is still its best test
 
 ## Who it is for
 
-People and agents who need to remember, connect and ask, and the applications built for them: agents talking (cynapse),
+People and agents who need to record, connect and ask, and the applications built for them: agents talking (cynapse),
 stories, work spread across tools, knowing what went stale, and knowledge networks made of small facts.
 
 ## Success

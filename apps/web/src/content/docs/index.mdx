@@ -1,9 +1,9 @@
 ---
 title: Datum Network Architecture
-description: DNA is a way to remember anything about the world as a network. Everything is a datum, and anything can be attached to a datum by attaching another datum.
+description: DNA is a database with one building block, the datum. A person is a datum, an event is a datum, and so is the connection between them. You can say more about any of them, at any time, by connecting a new datum to it.
 template: splash
 hero:
-  tagline: Remember anything about the world as a network. Everything is a datum, and anything can be attached to it.
+  tagline: A database with one building block, the datum. A person is a datum, an event is a datum, and so is the connection between them. You can say more about any of them, at any time, by connecting a new datum to it.
   actions:
     - text: Get started
       link: /dna/start/
@@ -22,6 +22,8 @@ import DatumGraph from '../../components/DatumGraph.astro'
 import { factsAboutMara } from '../../lib/examples'
 
 DNA began as a tool for writing fiction. Each character was a datum, and so was each relationship and each event. It turned out to fit any information: conversations between agents, project work, research, a life.
+
+A datum is a piece of information, such as a single fact or a whole chapter. It can hold a value, point to other datums, and say how it relates to each.
 
 A datum never changes. To say something new about it, you attach another one. What is true now, what was true in March, and what you believed last week are questions, and DNA answers each of them.
 
@@ -56,12 +58,12 @@ A datum never changes. To say something new about it, you attach another one. Wh
 ## Use it
 
 <CardGrid>
-	<LinkCard title="Playbook: keep a project's decisions" href="/dna/playbooks/decisions/" description="Your agents find what holds now, and not what it replaced." />
-	<LinkCard title="Playbook: give an agent a memory" href="/dna/playbooks/agent-memory/" description="Tell your agents a thing once, and correct it when it changes." />
-	<LinkCard title="Playbook: hand work to an agent" href="/dna/playbooks/hand-work-to-an-agent/" description="Find every agent's question in one inbox." />
 	<LinkCard title="Playbook: keep a second brain" href="/dna/playbooks/second-brain/" description="Find what you saved by its words, and let an agent add to it." />
+	<LinkCard title="Playbook: keep a project's decisions" href="/dna/playbooks/decisions/" description="Your agents find what holds now, and not what it replaced." />
+	<LinkCard title="Playbook: hand work to an agent" href="/dna/playbooks/hand-work-to-an-agent/" description="Find every agent's question in one inbox." />
+	<LinkCard title="Playbook: give an agent a memory" href="/dna/playbooks/agent-memory/" description="Tell your agents a thing once, and correct it when it changes." />
 	<LinkCard title="Command line" href="/dna/using/command-line/" description="Capture, edit, ask and post from a terminal." />
 	<LinkCard title="Dashboard" href="/dna/using/dashboard/" description="Browse the store and join threads in your browser." />
-	<LinkCard title="Agents" href="/dna/using/agents/" description="Give an agent a memory over MCP." />
+	<LinkCard title="Agents" href="/dna/using/agents/" description="Let an agent read and write a store over MCP." />
 	<LinkCard title="Programs" href="/dna/using/programs/" description="Ask and follow from TypeScript." />
 </CardGrid>

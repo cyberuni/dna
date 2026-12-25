@@ -9,7 +9,7 @@ each rule are in the [decision log](packages/dna/docs/decisions.md), cited as "D
 
 **Everything is a datum, and anything can be attached to a datum by attaching another datum.**
 
-DNA is a way to remember anything about the world as a network. It began as a tool for writing
+DNA is a database with one building block, the datum. It began as a tool for writing
 fiction. Each character was a datum, each relationship between characters was another, and so was
 each event. A story was built by connecting them. DNA generalizes that to any information:
 programming, trading, social life, project work.

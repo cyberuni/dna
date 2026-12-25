@@ -668,6 +668,13 @@ role where it could count the rows before, and has to read `all_roles` for the o
 first name, so a part could hold more than was asked for, and the roles of the other names were cut short. A part goes on also when the names come in another order, because that is no other question.
 Alternatives: a list in `roles` itself, which older programs cannot read; or a row for each combination, which grows fast. What would change it: a version of DNA that may break what programs read.
 
+**D143. DNA is a database with one building block, the datum.** Owner, on 2026-12-25. A reviewer who saw only the program and the site took DNA for a shared memory of a person and their agents. The owner said that this
+"is not what DNA is. That is closer to what cynapse is", and asked to "Create a crystal clear identity of DNA". The agent wrote the first two paragraphs that the North Star now opens with. Asked whether to make them the identity of DNA, the
+owner said: "yes". The agent then changed "you can always ask" to "you can still ask", because what was erased or dropped is gone, and added the paragraph on what is built on DNA. The owner did not want it to say what DNA is not. The owner also had "small" taken out of "a small piece of information", because a datum can be as large as a post with its formatting. The idea in the owner's own words stands below them, unchanged.
+How they were chosen: Claude Sonnet and Haiku each read an opening three times, with nothing else about DNA. With "database" all said what kind of thing it is. With "a way to remember" or "a way to describe" they guessed. With a
+message among the examples they expected something for logging talk, so the examples are a person and an event.
+Alternatives: a data model and a store for it, which the owner found hard to read; or a way to describe anything, which leaves open what one gets. What would change it: readers who take DNA for something else again.
+
 **D135. `main` is tested on macOS each night.** Owner and agent, on 2026-12-24. The owner:
 "Since map check resources are limited, let's see if there is a different solution. Maybe do a schedule run for map check only. Or if we have a way to detect the changes could affect Mac and wait for it."
 The agent proposed to do both, and the owner said: "Yeah, go ahead and do it."

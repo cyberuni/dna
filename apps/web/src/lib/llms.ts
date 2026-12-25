@@ -22,7 +22,7 @@ export function llmsText(order: (Entry | Group)[], site: Site): string {
 	return [
 		'# DNA',
 		'',
-		'> DNA remembers anything as datums, connects them, and answers what holds. Everything is a datum, and anything can be attached to a datum by attaching another datum.',
+		'> DNA is a database with one building block, the datum. A person is a datum, an event is a datum, and so is the connection between them. You can say more about any of them, at any time, by connecting a new datum to it.',
 		'',
 		`These pages describe DNA ${site.version}. An installed \`dna\` can be another version: \`dna --version\` tells which, and for exact commands \`dna <command> --help\` is right.`,
 		'',

@@ -326,6 +326,8 @@ The owner approved that a change acts on one value, 2026-12-25 (decisions#D147).
 
 An independent review found that a value could be recorded that never holds, and that a plain fact ended values that were said beside it, 2026-12-25 (decisions#D147). The lines of values are the agent's choice. An edit that always said `added beside` parted a value from its plain facts, so a plan no longer ended a change made before it. Updated: text.
 
+A second independent review found that a program that names the first fact in each edit was left with two values that hold, 2026-12-25 (decisions#D147). The agent chose that all that came from one first fact is one value. Updated: text.
+
 ## R1022
 
 The owner approved that several changes are done all or none, 2026-12-25 (decisions#D147). The request is the agent's choice. Added.
@@ -333,3 +335,7 @@ The owner approved that several changes are done all or none, 2026-12-25 (decisi
 ## R1034
 
 An independent review found that a change and a removal at once were both kept, 2026-12-25 (decisions#D147). The agent chose to refuse the later one. Added.
+
+## R1036
+
+A second independent review found that a change from before an earlier value left nothing that holds, 2026-12-25 (decisions#D147). The agent chose that the new value holds. Added.

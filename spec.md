@@ -122,8 +122,8 @@ A fact with no start holds from the beginning of its scope's timeline. A fact ho
 with, until the fact that follows it starts, or until it is removed. For a field read as "current", a later fact from
 the same source also ends the earlier one of its **line of values**, with or without `follows`. The plain facts of one
 source in a field are one line. A fact said as one value beside the others, through the role `added beside`, begins a
-line of its own. A change or a correction belongs to the line of the fact it names. Facts of different lines never end
-each other this way. Later means that it starts later, or, when both start together, that it was recorded later. Facts
+line of its own. A change or a correction belongs to the line of the fact it names: all that came from one fact is
+one value at different times. Facts of different lines never end each other this way. Later means that it starts later, or, when both start together, that it was recorded later. Facts
 of one capture that start together do not end each other. The source is what the recording says it is `from`, or its
 author when it says nothing. A later fact from another source that follows nothing does not end it: the two disagree. So
 do two replacements of one same fact, whatever their starts, because both claim its place.

@@ -740,6 +740,8 @@ The owner approved `alias` for the connection and what a person types, in place 
 
 An offered command dropped `--starts` and `--because`, found by a review, 2026-12-25 (decisions#D147). Updated: text.
 
+A second independent review found that an offered command dropped `--scope`, `--only`, and `--include-all`, 2026-12-25 (decisions#D147). Updated: text.
+
 ## R584
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -946,6 +948,8 @@ The owner approved that `fact show` takes the place of `fact history` and of `da
 
 A value that was planned for later could be neither seen nor cancelled, 2026-12-25 (decisions#D147). The brief of the work asked for both. Updated: text.
 
+A second independent review found that the history of a field with 2,000 values took minutes to order, 2026-12-25 (decisions#D147). Updated: text.
+
 ## R892
 
 Agent's choice, 2026-12-24 (decisions#D123). Only the dashboard showed what waits for a person. The rule is that of its inbox (browse#{R669, R674, R675}).
@@ -1105,6 +1109,8 @@ The owner approved the new fact commands, 2026-12-25 (decisions#D147). `withdraw
 The owner approved `fact remove` as no longer holds, with nothing in its place, and the first build brought an earlier value back, 2026-12-25 (decisions#D147). Updated: text.
 
 An independent review found that a change and a removal at once were both kept, 2026-12-25 (decisions#D147). Updated: text.
+
+A second independent review found that a removal was always refused in a field read as "every" when the value had been changed, 2026-12-25 (decisions#D147). Updated: text.
 
 ## R907
 
@@ -1321,6 +1327,8 @@ The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
 The owner approved `fact remove` as no longer holds, with nothing in its place, and the first build brought an earlier value back, 2026-12-25 (decisions#D147). How it is recorded is the agent's choice. Updated: text.
 
 An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Updated: text.
+
+A second independent review found that a removal said nothing of a value that is planned and still stands, 2026-12-25 (decisions#D147). Updated: text.
 
 ## R1017
 

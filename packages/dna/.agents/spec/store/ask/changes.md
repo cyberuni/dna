@@ -964,6 +964,8 @@ The owner approved that `fact add` always adds, 2026-12-25 (decisions#D147). How
 
 An independent review found that a value could be recorded that never holds, and that a plain fact ended values that were said beside it, 2026-12-25 (decisions#D147). The lines of values are the agent's choice. A test on random stores showed that a change from an earlier time than the changed fact left nothing that holds, so a fact that was followed from its start ends none. Updated: text.
 
+A second independent review found that a program that names the first fact in each edit was left with two values that hold, 2026-12-25 (decisions#D147). Random edits showed that two lines of one value come apart, so all that came from one first fact is one line. Updated: text.
+
 ## R1020
 
 The owner approved that several values are not called a disagreement, 2026-12-25 (decisions#D147). The field of the answer is the agent's choice. Added.

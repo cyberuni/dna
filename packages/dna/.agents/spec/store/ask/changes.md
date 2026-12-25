@@ -482,6 +482,8 @@ On 2026-12-22 it was made to say that everything asked for is given, not only th
 
 On 2026-12-22, after a judge: any role was not covered. Updated through the command: text.
 
+The Council, 2026-12-24 (decisions#D136), after the independent spec judge found that it did not say which roles are given. Asked whether to report every role for each datum named, in any order, it said: "yes". Updated through the command: state assumed to directed; text; added sdd.decided-by Council 2026-12-24; added sdd.decided-by decisions#D136.
+
 ## R261
 
 What was corrected stays readable, so it can be found.

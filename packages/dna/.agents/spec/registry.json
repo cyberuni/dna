@@ -1213,6 +1213,16 @@
 							"resolved": [
 								".agents/spec/store/ask/README.md#UC11"
 							]
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "Council 2026-12-24",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "decisions#D136",
+							"resolved": []
 						}
 					]
 				},

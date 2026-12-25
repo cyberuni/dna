@@ -411,8 +411,8 @@ flowchart TD
   <!-- ail sdd.from: UC11, UC9, UC10 -->
 - **R259** (assumed) A question for what connects a datum, with no role named, returns every datum that the same question would return for any one role, each with every role in which it connects that datum (E226).
   <!-- ail sdd.from: UC11, dna-spec; sdd.decided-by: decisions#D26 -->
-- **R260** (assumed) A question that names several datums, each with a role or with any role, returns every datum that connects all of them so, which is each datum that the same question would return for every one of them alone, and no other (E226).
-  <!-- ail sdd.from: UC11 -->
+- **R260** (directed) A question that names several datums, each with a role or with any role, returns every datum that connects all of them so, which is each datum that the same question would return for every one of them alone, and no other. Each comes with every role in which it connects each of the named datums, among the roles the question asks for, and the order in which the datums are named changes neither which datums are returned nor their roles (E226).
+  <!-- ail sdd.from: UC11; sdd.decided-by: Council 2026-12-24, decisions#D136 -->
 - **R261** (assumed) A question for corrected datums too also returns, for each scope, every counted, corrected datum of that scope (K33) that connects so, at whatever world time it held, each reported as corrected (E226).
   <!-- ail sdd.from: UC11, dna-spec; sdd.decided-by: decisions#D19 -->
 - **R262** (assumed) A question for what connects a datum that nothing matches is answered as having no match (E227).

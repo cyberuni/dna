@@ -648,6 +648,13 @@ nothing on the list, so they would not have waited.
 The cost: a fault on macOS outside the list is on `main` until a night finds it. It cannot reach a release, which is tested on both kinds of Mac (D114).
 Alternatives: test on macOS after each merge, which needs more Macs; or a Mac of our own, or a paid one. What would change it: faults that the list keeps missing, or Macs that are free again.
 
+**D136. A match says every role of each datum that was named, in any order.** Owner, on 2026-12-24. An independent judge found that the program gives every role only for the first datum named in a question,
+and that the specification did not say which roles to give. The agent asked: "Want DNA to report every role for each datum you name, in any order, and pull request 82 merged with all eight specs once its checks pass?" The owner said: "yes".
+Why: with one role left out, the answer to the same question depends on the order of its words, and nothing tells the reader that a role is missing. The program does not do this yet
+([dna#84](https://github.com/cyberuni/dna/issues/84)). The rule is store/ask#R260.
+Alternatives: every role for the first and one for each other, which is what the program did; or one role for each, which says less than DNA holds. What would change it: questions that name many datums with many
+roles each, where all of them are too much to read.
+
 **D117. There are two kinds of identity: a word, and a number that a store mints.** Agent, on 2026-12-23. Until then one border, 1,000, told them apart. The owner:
 "That 1000 is a magic number. Is there a way to prevent thay by structure or convention?" The agent proposed structure, in the code and in the file, and the owner said: "no consumer yet. If we want to fix it, this is the right
 time". The rest is the agent's. Only the vocabulary makes words, and either kind can grow without end. DNA refuses the files of forms 1 to 3, because only a DNA from before the first release wrote them, and

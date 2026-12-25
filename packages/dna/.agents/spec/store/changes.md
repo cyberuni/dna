@@ -2,6 +2,16 @@
 
 The record of the statements of `README.md` and `realization.md` (parent R292).
 
+## UC1.7
+
+The independent spec judge, 2026-12-24, found that nothing said what a later DNA does with a store of an earlier release. The Council answered (decisions#D138).
+
+## R28
+
+The independent spec judge, 2026-12-24, found that nothing said what a later DNA does with a store of an earlier release. The Council answered (decisions#D138). That it also holds when DNA stops in the middle is the agent's reading of "nothing lost".
+
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. A damaged store and a full disk were left open.
+
 ## G1
 
 Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Consumers")
@@ -307,6 +317,8 @@ Finding of the cold judge, 2026-12-22. One point serves both directions, for UC1
 ## K15
 
 The specification says a schema gives defaults, and does not say how a question knows which schema. Naming the instance is the smallest reading that decides it.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. Updated through the command: text.
 
 ## K16
 
@@ -654,6 +666,10 @@ Fifth cold judge for D116, 2026-12-23. How an identity is written is for the bui
 
 From D118, 2026-12-23. Updated through the command: text.
 
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. Updated through the command: text.
+
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. The program refuses tabs and line ends too.
+
 ## K33
 
 Added on 2026-12-22, from the text of R258, because R261 and R264 rest on it too.
@@ -850,11 +866,15 @@ From D117, 2026-12-23. Nothing was released with the forms 1 to 3.
 
 Cold judge for D117, 2026-12-23. As R26. Updated through the command: text.
 
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. It says what R26 says.
+
 ## R26
 
 From D117, 2026-12-23. The forms 1 to 3 were never released, so DNA reads none of them and converts none.
 
 Cold judge for D117, 2026-12-23. It could be read as if some of those forms were still read. Updated through the command: text.
+
+The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. It refused a store that ask#R941 says is answered, because the form rose before the first release. DNA reads the older form already, so the statement was corrected, and not the program.
 
 ## R27
 
@@ -867,6 +887,8 @@ Second round of the same judge. How the identity of a word is written is no part
 Review of the change, 2026-12-23. It also said where among other refusals this one comes, which was not so for setting up an instance under a used name, a post without an author, or the voices of a question. Updated through the command: text.
 
 Cold judge, 2026-12-23. The order among causes was left open without saying so. Updated through the command: text.
+
+The independent spec judge, 2026-12-24, accepted by the coordinating agent. Updated through the command: text.
 
 ## K49
 

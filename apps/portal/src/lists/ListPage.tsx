@@ -174,7 +174,7 @@ function Row({
 	if (item.left) {
 		return (
 			<tr className="ended">
-				<Cell label="Place">—</Cell>
+				<Cell label="Place">off</Cell>
 				<Cell label="Item">
 					<Name of={item} />
 				</Cell>

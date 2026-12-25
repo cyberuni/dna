@@ -16,6 +16,75 @@ fn ok(store: &mut Memory, request: Value) -> Value {
 }
 
 #[test]
+fn a_question_that_names_what_is_not_held_is_refused() {
+    let store = &mut Memory::default();
+    let set_up = ok(
+        store,
+        json!({ "do": "set-up", "name": "work", "by": "me", "voices": ["me"] }),
+    );
+    let me = set_up["by"].clone();
+    let made = ok(
+        store,
+        json!({ "do": "capture", "by": me, "datums": [{ "key": "ann", "content": "Ann" }, { "key": "set" }] }),
+    );
+    let (ann, set) = (&made["keys"]["ann"], &made["keys"]["set"]);
+    let mark = me.as_str().unwrap().split('/').next().unwrap().to_owned();
+    let no = json!(format!("{mark}/9999"));
+    let asked = json!({ "instance": "work" });
+    let with = |part: &str, value: Value| {
+        let mut asked = asked.clone();
+        asked[part] = value;
+        asked
+    };
+    let questions = [
+        json!({ "do": "state", "thing": no, "asked": asked }),
+        json!({ "do": "state", "thing": ann, "field": no, "asked": asked }),
+        json!({ "do": "state", "thing": ann, "asked": with("voices", json!([me, no])) }),
+        json!({ "do": "state", "thing": ann, "asked": with("scopes", json!([no])) }),
+        json!({ "do": "state", "thing": ann, "asked": with("at", no.clone()) }),
+        json!({ "do": "state", "thing": ann, "asked": with("recorded_by", no.clone()) }),
+        json!({ "do": "handle", "handle": "x", "asked": with("voices", no.clone()) }),
+        json!({ "do": "members", "set": no, "asked": asked }),
+        json!({ "do": "members", "set": set, "fields": ["text", no], "asked": asked }),
+        json!({ "do": "members", "set": set, "without": [{ "role": no }], "asked": asked }),
+        json!({ "do": "connecting", "connects": [{ "to": no }], "asked": asked }),
+        json!({ "do": "connecting", "connects": [{ "to": ann, "role": no }], "asked": asked }),
+        json!({ "do": "steps", "from": no, "ways": [{ "role": "member" }], "asked": asked }),
+        json!({ "do": "steps", "from": ann, "ways": [{ "role": no }], "asked": asked }),
+        json!({ "do": "steps", "from": ann, "ways": [{ "field": no }], "asked": asked }),
+        json!({ "do": "steps", "from": ann, "ways": [{ "pair": ["member", no] }], "asked": asked }),
+        json!({ "do": "timeline", "scope": no, "asked": asked }),
+        json!({ "do": "derived", "from": [no], "asked": asked }),
+        json!({ "do": "state", "thing": ann, "asked": { "instance": "work", "scopes": [], "at": no } }),
+        json!({ "do": "members", "set": no, "part": {}, "asked": with("scopes", json!([])) }),
+        json!({ "do": "connecting", "connects": [{ "to": no }], "part": {}, "asked": with("scopes", json!([])) }),
+    ];
+    for question in questions {
+        let request: api::Request = serde_json::from_value(question.clone()).expect("a question");
+        let refused = api::run(store, &request, NOW).expect_err(&question.to_string());
+        assert_eq!(refused.cause, "not-held", "R222: {question}");
+        assert!(
+            refused.message.contains(no.as_str().unwrap()),
+            "R222: {}",
+            refused.message
+        );
+    }
+    let unless = json!([{ "do": "connecting", "connects": [{ "to": no }], "asked": with("scopes", json!([])) }]);
+    let capture = json!({ "do": "capture", "by": me, "datums": [{ "content": "x" }], "unless": unless });
+    assert_eq!(ask(store, capture), Err("not-held".into()), "R222");
+    // Somebody who came later was not held at an earlier moment either.
+    let later = ok(
+        store,
+        json!({ "do": "capture", "by": me, "datums": [{ "key": "bob", "content": "Bob" }] }),
+    );
+    let mut past = with("voices", later["keys"]["bob"].clone());
+    let question = |asked: &Value| json!({ "do": "state", "thing": ann, "asked": asked });
+    ok(store, question(&past));
+    past["recorded_by"] = made["point"].clone();
+    assert_eq!(ask(store, question(&past)), Err("not-held".into()), "R222");
+}
+
+#[test]
 fn a_thread_from_start_to_erasure() {
     let store = &mut Memory::default();
     let set_up = ok(

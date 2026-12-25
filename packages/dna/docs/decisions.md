@@ -652,6 +652,12 @@ program. Building on Linux may work and was not tried, but the tests need a Mac 
 Alternatives: keep the list of files that D135 had, which still holds up the changes to installing, updating and the service; no nightly run, which finds every fault on the day of a release; or a Mac of our own, or a
 paid one. What would change it: Macs that are free again, or faults that often reach `main`.
 
+**D140. What holds for a field comes with the rule it was read by.** Agent, on 2026-12-24, on [dna#54](https://github.com/cyberuni/dna/issues/54). The owner said: "actually fix any actual bugs first".
+The commands for facts worked out the rule by themselves, and not always as the store does, so one could end a fact that it should have kept. Only DNA knows which parts of a schema have effect (store#R18). The answer now says `rule`:
+`current`, `every` or `sum`.
+A service that does not say so is too old for this program, which replaces it (D107).
+Alternatives: to repeat the store's reasoning in the command line, which was the fault; or a request of its own for a schema, which is more to learn for the same word. What would change it: a program that needs the whole schema.
+
 **D135. `main` is tested on macOS each night.** Owner and agent, on 2026-12-24. The owner:
 "Since map check resources are limited, let's see if there is a different solution. Maybe do a schedule run for map check only. Or if we have a way to detect the changes could affect Mac and wait for it."
 The agent proposed to do both, and the owner said: "Yeah, go ahead and do it."

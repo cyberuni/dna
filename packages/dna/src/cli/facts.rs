@@ -7,7 +7,7 @@ use super::{
 };
 use clap::{Args, Subcommand};
 use serde_json::{json, Map, Value};
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, HashSet};
 
 #[derive(Subcommand)]
 pub enum FactDo {
@@ -109,26 +109,13 @@ pub struct DropReplaced {
     pub instance: String,
 }
 
-/// The rule by which the instance in use reads a field: what its schema says, or else the rule a field has by itself.
+/// The rule by which DNA reads a field now. It is the same for every thing, so it is asked for the field itself, about
+/// which little is said, and not for a thing that can have thousands of facts in the field. DNA alone knows which rules of the schema have effect, so it is
+/// asked and never worked out here.
 fn rule(names: &Names<'_>, field: &str) -> Result<String, Stop> {
-    let instance = names.instance_entry()?["id"].clone();
-    let question = json!({
-        "do": "connecting",
-        "connects": [{ "role": "reads", "to": field }, { "role": "instance", "to": instance }],
-        "asked": names.now()?,
-    });
-    let answer = names.ask(&question)?;
-    let parts = answer["answers"][0]["datums"].as_array().into_iter().flatten();
-    let said: BTreeSet<&str> = parts
-        .flat_map(|part| part["connects"]["by rule"].as_array().into_iter().flatten())
-        .filter_map(Value::as_str)
-        .collect();
-    let said: Vec<_> = said.into_iter().collect();
-    Ok(match said[..] {
-        [one @ ("current" | "every" | "sum")] => one.into(),
-        _ if field == "mentions" || field == "awaits" => "every".into(),
-        _ => "current".into(),
-    })
+    let answer = names.ask(&json!({ "do": "state", "thing": field, "field": field, "asked": names.now()? }))?;
+    let rule = answer["state"][0]["rule"].as_str().map(Into::into);
+    rule.ok_or_else(|| Stop::refused("trouble", "DNA did not say how it reads the field"))
 }
 
 /// What a fact holds: its content, or the datum that it connects as its value.

@@ -29,6 +29,9 @@ fn as_json(typed: &[&str]) -> &'static [&'static str] {
     }
 }
 
+/// What this program and its service say to each other (D107). A service that says less is replaced.
+const SPEAKS: u32 = 2;
+
 struct Place {
     folder: tempfile::TempDir,
 }
@@ -1314,7 +1317,7 @@ impl StandIn {
 
 #[test]
 fn a_change_whose_answer_is_lost_is_not_known_and_is_not_sent_again() {
-    let service = StandIn::new(1);
+    let service = StandIn::new(SPEAKS);
     for typed in [
         &["datum", "add", "x", "--by", "a/1"][..],
         &["fact", "edit", "--fact", "a/1", "x", "--by", "a/1"],
@@ -1371,7 +1374,7 @@ fn an_actor_is_told_in_time_when_the_service_cannot_be_reached() {
         });
         // It does not take the request.
         scope.spawn(|| {
-            let silent = StandIn::new(1);
+            let silent = StandIn::new(SPEAKS);
             assert_eq!(
                 in_time(silent.command(&["store", "show"]))["cause"],
                 "not-reached",
@@ -2346,7 +2349,7 @@ fn a_service_goes_on_when_it_cannot_work_with_a_program() {
     let refusals = [
         ("speaks) exit 1 ;;", "trouble", "does not run"),
         (
-            "speaks) echo '{\"version\":\"0.5.0\",\"speaks\":1,\"form\":2}' ;;",
+            "speaks) echo '{\"version\":\"0.5.0\",\"speaks\":2,\"form\":2}' ;;",
             "newer-store",
             "0.5.0",
         ),
@@ -2361,7 +2364,7 @@ fn a_service_goes_on_when_it_cannot_work_with_a_program() {
     assert!(told == "trouble" && why.contains(".local/bin/dna"), "R549: {why}");
     agent.end();
 
-    place.tell("speaks", &json!(1));
+    place.tell("speaks", &json!(SPEAKS));
     let held = place.texts();
     assert!(!held.contains(&"refused".into()), "R555, R556: nothing is done");
     assert_eq!(place.door()["process"], first, "R507, R555, R556: the service goes on");
@@ -2369,7 +2372,7 @@ fn a_service_goes_on_when_it_cannot_work_with_a_program() {
 
 #[test]
 fn what_a_service_does_not_have_is_named() {
-    let service = StandIn::new(1);
+    let service = StandIn::new(SPEAKS);
     let answer = |typed: &[&str]| {
         let running = service.command(typed).spawn().unwrap();
         let mut line = service.take();
@@ -2448,7 +2451,7 @@ fn a_service_whose_store_is_gone_is_not_replaced() {
 #[test]
 fn a_restart_makes_no_store_when_the_file_goes_meanwhile() {
     for (status, goes_on) in [("409 Conflict", true), ("200 OK", false)] {
-        let service = StandIn::new(1);
+        let service = StandIn::new(SPEAKS);
         let store = service.folder.path().join("a.dna");
         let lock = fs::File::create(service.folder.path().join("a.dna.lock")).unwrap();
         lock.try_lock().unwrap();
@@ -2493,7 +2496,7 @@ fn a_person_asks_for_the_state_of_a_service() {
     );
     place.tell("speaks", &json!(0));
     assert_eq!(state()["too_old"], "service", "R559, R565");
-    place.tell("speaks", &json!(1));
+    place.tell("speaks", &json!(SPEAKS));
     place.tell("oldest_program", &json!(999));
     assert_eq!(state()["too_old"], "current program", "R559, R565");
     assert_eq!(place.door()["process"], first, "R559: none stops");
@@ -2589,7 +2592,7 @@ fn a_restart_brings_a_new_service_of_the_current_program() {
     for (does, expected) in [
         ("speaks) exit 1 ;;", "trouble"),
         (
-            "speaks) echo '{\"version\":\"0.5.0\",\"speaks\":1,\"form\":2}' ;;",
+            "speaks) echo '{\"version\":\"0.5.0\",\"speaks\":2,\"form\":2}' ;;",
             "newer-store",
         ),
     ] {
@@ -2620,7 +2623,7 @@ fn a_service_that_does_not_do_as_it_is_told_is_reported_in_time() {
     thread::scope(|scope| {
         // It runs, and does not answer.
         scope.spawn(|| {
-            let silent = StandIn::new(1);
+            let silent = StandIn::new(SPEAKS);
             let _held = held(&silent);
             let (refused, _) = in_time(silent.command(&["service", "status"]), "R568");
             assert_eq!(refused["cause"], "not-reached", "R568");
@@ -2631,7 +2634,7 @@ fn a_service_that_does_not_do_as_it_is_told_is_reported_in_time() {
         });
         // It agrees to end, and does not.
         scope.spawn(|| {
-            let stays = StandIn::new(1);
+            let stays = StandIn::new(SPEAKS);
             let _held = held(&stays);
             thread::scope(|scope| {
                 scope.spawn(|| {
@@ -2653,7 +2656,7 @@ fn a_service_that_does_not_do_as_it_is_told_is_reported_in_time() {
         ] {
             scope.spawn(move || {
                 let (home, place) = (Home::new(), Place::new());
-                let tells = "speaks) echo '{\"version\":\"9.0.0\",\"speaks\":1,\"form\":4}' ;;";
+                let tells = "speaks) echo '{\"version\":\"9.0.0\",\"speaks\":2,\"form\":4}' ;;";
                 script(&home.at("2"), &format!("{tells}\n*serve) {serves} ;;"));
                 home.lead_to("2");
                 let (refused, _) = in_time(home.command("1", &place, &["service", "restart"]), "R564");

@@ -78,6 +78,7 @@ impl Question {
         match self {
             Question::Handle(handle) => reader.by_handle(handle)?.into_iter().for_each(|id| found.add(id)),
             Question::Connecting(named, _) => {
+                reader.all_named(named)?;
                 for scope in &settings.scopes {
                     let part = reader.connecting_part(named, false, *scope, None, Toward::End, MOST_FOUND)?;
                     found.unsure |= part.history_dropped;

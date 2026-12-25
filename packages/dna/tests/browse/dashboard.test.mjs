@@ -300,10 +300,10 @@ test('a long thread marks only what the setting changed (R627)', async () => {
 	// Written before all the others, and added after them.
 	dna.ask({ do: 'capture', by, datums: [{ content: 500, connects: { member: told.old, set: thread } }] })
 	await page.until(`${has('written long ago.')} && document.querySelectorAll('main li').length === 100`)
-	const marked = (words) =>
-		page.run(
-			`[...document.querySelectorAll('main li')].filter((one) => one.innerText.includes(${JSON.stringify(words)})).length`,
-		)
+	const marked = async (words) => {
+		const messages = await page.run("[...document.querySelectorAll('main li')].map((one) => one.innerText)")
+		return messages.filter((one) => one.includes(words)).length
+	}
 	const past = `/thread/${thread}?recorded_by=${encodeURIComponent(point)}`
 	const earlier = async (words) => {
 		await page.click('Show earlier messages')

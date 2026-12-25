@@ -614,8 +614,20 @@ fn aliases(answer: &Value, shown: &mut Shown<'_>) {
             json!({ "alias": one["alias"], "datum": id, "name": answer["names"][id.as_str().unwrap_or_default()] })
         })
         .collect();
-    shown.put("count", items.len());
+    shown.put("count", answer["count"].clone());
+    if let Some(many) = answer["for_fields"].as_u64() {
+        let what = if many == 1 {
+            "alias that DNA made for a field"
+        } else {
+            "aliases that DNA made for fields"
+        };
+        shown.put("not_shown", format!("{many} {what}"));
+    }
     shown.list("aliases", items, "0 aliases");
+    if let Some(next) = answer["next"].as_str() {
+        shown.put("more", true);
+        shown.steps.go_on("--part", next);
+    }
 }
 
 fn state(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {

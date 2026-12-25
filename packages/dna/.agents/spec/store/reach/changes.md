@@ -722,7 +722,7 @@ Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. `do
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
-The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text. A command that takes a name away offers the identity (decisions#D145).
 
 ## R584
 
@@ -786,7 +786,7 @@ Code review, 2026-12-25 (decisions#D144). A person could name a field `view` in 
 
 The owner asked for an alias that stands for a person, 2026-12-25 (decisions#D145). That every place which takes a datum takes its id, its alias, or its name is the brief that followed; that a field is never read by a name is the agent's choice. Updated: text.
 
-The owner approved that every place which takes a datum takes its id, its alias, or its name, 2026-12-25 (decisions#D145). The first form read a name of included ones only, which the agent had chosen, so `datum add --name Ann` and then `fact add Ann` failed. Updated: text.
+The owner approved that every place which takes a datum takes its id, its alias, or its name, 2026-12-25 (decisions#D145). The first form read a name of included ones only, which the agent had chosen, so `datum add --name Ann` and then `fact add Ann` failed. Updated: text. A plain alias names a field only when it leads to one, and merged datums are one by name (decisions#D145).
 
 ## R881
 
@@ -816,7 +816,7 @@ Second code review, 2026-12-25 (decisions#D144). What both options together do w
 
 The rule by which these read a name is now that of every datum (R880), and a refusal for several is R988 (decisions#D145). Updated: text.
 
-Who acts is still one that the view includes. What a name is comes from R880 now, and a name of one that is not included has its own refusal, R992 (decisions#D145). Updated: text.
+Who acts is still one that the view includes. What a name is comes from R880 now, and a name of one that is not included has its own refusal, R992 (decisions#D145). Updated: text. An alias obeys what a name obeys, after a review showed that an alias of one who is not included recorded what did not count (decisions#D145).
 
 ## R883
 
@@ -854,7 +854,7 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
-The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text. Refuses what `alias add` refuses, and offers `alias remove` (decisions#D145).
 
 ## R887
 
@@ -876,7 +876,7 @@ Code review, 2026-12-25 (decisions#D144). Facts under the old name of a word are
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
-The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text. A text that leads to no field makes one (decisions#D145).
 
 ## R889
 
@@ -1088,7 +1088,7 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 ## R944
 
-Agent's choice, 2026-12-24 (decisions#D127). In the trial, `datum show` refused a text that was exactly the name of one thing, and agents then read the list of changes. R882 lets only a voice be named, because names are shared and change.
+Agent's choice, 2026-12-24 (decisions#D127). In the trial, `datum show` refused a text that was exactly the name of one thing, and agents then read the list of changes. R882 then let only a voice be named. Since decisions#D145 a name finds any datum, and the search is offered for a text that leads to none.
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. Simpler first: naming the datums that are called so is left out. Updated through the command: text.
 
@@ -1126,11 +1126,11 @@ The owner approved `alias add` as the command, 2026-12-25 (decisions#D145). Adde
 
 ## R985
 
-The owner approved that an alias leads to one datum, and what is refused, 2026-12-25, and `alias remove` is offered (decisions#D145). Added.
+The owner approved that an alias leads to one datum, and what is refused, 2026-12-25, and `alias remove` is offered (decisions#D145). Added. Names the datum (decisions#D145).
 
 ## R986
 
-What cannot be an alias, approved 2026-12-25 (decisions#D145). Added. Holds for `alias change` too (decisions#D145).
+What cannot be an alias, approved 2026-12-25 (decisions#D145). Added. Holds for `alias change` too (decisions#D145). `field:` is for fields (decisions#D145).
 
 ## R987
 
@@ -1142,7 +1142,7 @@ So that two of one name can be told apart without another option (decisions#D145
 
 ## R989
 
-A mistyped name silently made a datum (decisions#D145). Added.
+A mistyped name silently made a datum (decisions#D145). Added. Also tells what was there before (decisions#D145).
 
 ## R990
 
@@ -1154,11 +1154,11 @@ So that a refusal does not say that nobody has a name that a datum has (decision
 
 ## R993
 
-Added (decisions#D145).
+Added (decisions#D145). Says where the old text still leads (decisions#D145).
 
 ## R994
 
-Added (decisions#D145).
+Added (decisions#D145). Says where the text still leads, and that what is connected again is given anew (decisions#D145).
 
 ## R995
 
@@ -1170,7 +1170,7 @@ Added (decisions#D145).
 
 ## R997
 
-Added (decisions#D145).
+Added (decisions#D145). Field aliases are counted and not listed, which the owner agreed, and the list goes in parts (decisions#D145).
 
 ## R998
 
@@ -1182,4 +1182,4 @@ Added (decisions#D145).
 
 ## R1000
 
-Added (decisions#D145).
+Added (decisions#D145). Merged datums, and who gave what was connected again (decisions#D145).

@@ -178,6 +178,7 @@ impl Add {
                 (vec![membership(&names, &set, datum)?], vec![question])
             }
             None => {
+                new.can_be_made(&names)?;
                 let mut datums = new.datums();
                 datums.push(membership(&names, &set, "#it")?);
                 (datums, new.guards(&names)?)
@@ -188,12 +189,12 @@ impl Add {
         let mut answer = names.ask(&capture).map_err(|stop| {
             stop.map_refused(|refused| match &datum {
                 Some(datum) if refused["cause"] == "already-there" => member_already(&names, datum, &set),
-                _ => new.taken(refused),
+                _ => new.taken(cli, &names, &self.by, refused),
             })
         })?;
         let added = datum.clone().or_else(|| answer["keys"]["it"].as_str().map(Into::into));
         let mut steps = cli.out.steps();
-        steps.offer(&["set", "show", &names.typed(&set)], Some(&view));
+        steps.offer(&["set", "show", &names.said(&set)], Some(&view));
         let mut lead = vec![
             ("datum", added.unwrap_or_default().into()),
             ("membership", answer["keys"]["place"].clone()),
@@ -280,7 +281,7 @@ impl Move {
             })
         })?;
         let mut steps = cli.out.steps();
-        steps.offer(&["set", "show", &names.typed(&to)], Some(&view));
+        steps.offer(&["set", "show", &names.said(&to)], Some(&view));
         let lead = [
             ("datum", datum.clone().into()),
             ("withdrawn", old.into()),

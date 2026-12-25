@@ -16,6 +16,8 @@ pub struct Aliased {
     pub alias: String,
     pub of: Id,
     pub connection: Id,
+    /// The datum that holds the alias as text.
+    pub text: Id,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -288,16 +290,30 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             };
             let holds = |one: &Standing| matches!(one.fact.content(), Some(Content::Text(said)) if said == name);
             if facts.iter().any(holds) {
-                found.push(thing);
+                // Those that were merged are one, and it is the one that they were merged into.
+                found.push(self.merged_into(thing)?);
             }
         }
+        found.sort_unstable();
+        found.dedup();
         Ok(found)
     }
 
-    /// The aliases that lead somewhere now: all of them, those with one text, or those of one datum. Ordered by the text.
+    /// The aliases that lead somewhere now: all of them, those with one text, or those of one datum. With no text, the
+    /// aliases of a datum are those of all that are merged with it. Ordered by the text.
     pub fn aliased(&self, alias: Option<&str>, of: Option<Id>) -> Result<Vec<Aliased>, Refusal> {
-        let connections = match (alias, of) {
-            (None, Some(of)) => self.attached(of, v::OF)?,
+        let things = match of {
+            Some(of) if alias.is_none() => Some(self.merged(of)?),
+            of => of.map(|of| vec![of]),
+        };
+        let connections = match (alias, &things) {
+            (None, Some(things)) => {
+                let mut connections = vec![];
+                for thing in things {
+                    connections.extend(self.attached(*thing, v::OF)?);
+                }
+                connections
+            }
             _ => {
                 let texts = match alias {
                     Some(alias) => self.network.aliases(alias)?,
@@ -328,11 +344,12 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                     continue;
                 }
                 for one in held.all(v::OF) {
-                    if of.is_none_or(|of| of == one) {
+                    if things.as_ref().is_none_or(|things| things.contains(&one)) {
                         found.push(Aliased {
                             alias: said.clone(),
                             of: one,
                             connection,
+                            text,
                         });
                     }
                 }

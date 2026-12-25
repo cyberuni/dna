@@ -1,7 +1,7 @@
 //! A new datum, with its name and the aliases that find it again. `datum add` and `set add` make one.
 
 use super::{
-    names::{is_identity, listed, Names},
+    names::{is_identity, Names},
     run::{content, Cli, Stop, Told},
 };
 use serde_json::{json, Map, Value};
@@ -53,8 +53,16 @@ impl New<'_> {
         Ok(guards)
     }
 
+    /// Refuses what `alias add` refuses, for each alias of the new datum.
+    pub fn can_be_made(&self, names: &Names<'_>) -> Result<(), Stop> {
+        for alias in self.distinct() {
+            names.can_be_an_alias(alias, None)?;
+        }
+        Ok(())
+    }
+
     /// Says which alias is taken, and by what, when a guard of this datum refused.
-    pub fn taken(&self, refused: Value) -> Stop {
+    pub fn taken(&self, cli: &Cli<'_>, names: &Names<'_>, by: &str, refused: Value) -> Stop {
         let at = refused["question"].as_u64().and_then(|at| usize::try_from(at).ok());
         let alias = at.and_then(|at| self.distinct().get(at).copied());
         match alias {
@@ -66,9 +74,17 @@ impl New<'_> {
                     .filter_map(Value::as_str)
                     .map(Into::into)
                     .collect();
-                let message = format!("the alias {alias:?} leads to {} already", listed(&found));
+                let told = names
+                    .view()
+                    .map(str::to_owned)
+                    .and_then(|view| Ok((view, cli.labels(names, &found)?)));
+                let (view, labels) = match told {
+                    Ok(told) => told,
+                    Err(stop) => return stop,
+                };
+                let message = format!("the alias {alias:?} leads to {labels} already");
                 let refused = json!({ "cause": "already-there", "message": message, "found": found });
-                Stop::offered(refused, Told::Get(found))
+                Stop::offered(refused, Told::Taken(found, alias.clone(), by.into(), view))
             }
             _ => refused.into(),
         }
@@ -140,11 +156,12 @@ impl Add {
             aliases: &self.aliases,
             connects,
         };
+        new.can_be_made(&names)?;
         let capture = json!({ "do": "capture", "by": by, "datums": new.datums(), "unless": new.guards(&names)? });
         let taken = name_is_alias_of(&names, self.name.as_deref());
         let mut answer = names
             .ask(&capture)
-            .map_err(|stop| stop.map_refused(|refused| new.taken(refused)))?;
+            .map_err(|stop| stop.map_refused(|refused| new.taken(cli, &names, &self.by, refused)))?;
         let id = answer["keys"]["it"].as_str().unwrap_or_default().to_owned();
         let mut steps = cli.out.steps();
         match (self.aliases.first(), names.view_if_any()) {

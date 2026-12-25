@@ -1,7 +1,8 @@
 //! `dna alias`: gives, changes, removes, shows and lists the texts that lead to a datum. Each one is read in the view in use.
 
+use super::Part;
 use super::{
-    names::{is_identity, listed, Names},
+    names::{listed, Names},
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
     steps::{Steps, ALIAS, IDENTITY},
@@ -47,8 +48,11 @@ pub enum AliasDo {
         #[arg(long, env = "DNA_VIEW")]
         view: Option<String>,
     },
-    /// List the aliases of the view, each with the datum it leads to. `alias show` gives those of one datum
+    /// List the aliases of the view, each with the datum it leads to. `alias show` gives those of one datum. Those
+    /// that DNA made for fields are only counted
     List {
+        #[command(flatten)]
+        part: Part,
         /// The view in use, by name or identity
         #[arg(long, env = "DNA_VIEW")]
         view: Option<String>,
@@ -85,20 +89,6 @@ fn author(names: &Names<'_>, by: &str) -> Result<String, Stop> {
     let message = format!("the view does not include {by:?}, so what they say of an alias does not count in it");
     let refused = json!({ "cause": "not-included", "message": message });
     Err(Stop::offered(refused, Told::Views))
-}
-
-/// A text that is read as something else, before any alias is, would never lead where it was given.
-fn can_be_an_alias(names: &Names<'_>, alias: &str) -> Result<(), Stop> {
-    let why = if alias.trim().is_empty() {
-        "an empty text is no alias".to_owned()
-    } else if is_identity(alias) {
-        format!("{alias:?} has the form of an identity, and is read as one. Use another text")
-    } else if names.word(alias)?.is_some() {
-        format!("{alias:?} is a word of DNA, and is read as that word. Use another text")
-    } else {
-        return Ok(());
-    };
-    Err(Stop::refused("not-an-alias", why))
 }
 
 /// The one datum that an alias leads to, and what connects the two. `of` settles it when there are several.
@@ -205,18 +195,44 @@ fn given(alias: &str, of: &str) -> [Value; 2] {
 }
 
 /// Says what the alias leads to already, when the question whether it leads anywhere found something.
-fn taken(alias: &str, datum: &str, by: &str, view: &str, refused: &Value) -> Stop {
+fn taken(cli: &Cli<'_>, names: &Names<'_>, given: (&str, &str), by: &str, refused: &Value) -> Stop {
+    let (alias, datum) = given;
     let found = texts(&refused["found"]);
+    let labels = match names
+        .view()
+        .map(str::to_owned)
+        .and_then(|view| Ok((view, cli.labels(names, &found)?)))
+    {
+        Ok(labels) => labels,
+        Err(stop) => return stop,
+    };
+    let (view, labels) = labels;
     let message = match found.as_slice() {
-        [one] if one == datum => format!("{alias:?} is an alias of {datum} already"),
-        _ => format!("the alias {alias:?} leads to {} already", listed(&found)),
+        [one] if one == datum => format!("{alias:?} is an alias of {labels} already"),
+        _ => format!("the alias {alias:?} leads to {labels} already"),
     };
     let refused = json!({ "cause": "already-there", "message": message, "found": found });
     let next = match found.as_slice() {
         [one] if one == datum => Told::Get(found),
-        _ => Told::Taken(found, alias.into(), by.into(), view.into()),
+        _ => Told::Taken(found, alias.into(), by.into(), view),
     };
     Stop::offered(refused, next)
+}
+
+/// Where a text that was taken from a datum still leads: what it is an alias of, else what it is the name of.
+fn still_leads(cli: &Cli<'_>, names: &Names<'_>, text: &str) -> Result<Option<(Value, Value)>, Stop> {
+    let mut found = names.alias(text)?;
+    if found.is_empty() {
+        found = names.having(text)?;
+    }
+    if found.is_empty() {
+        return Ok(None);
+    }
+    let shown = cli.named(
+        names,
+        &found.iter().map(|id| Value::from(id.as_str())).collect::<Vec<_>>(),
+    )?;
+    Ok(Some((found.into(), shown.into())))
 }
 
 fn gone(alias: &str, view: &str) -> Stop {
@@ -274,22 +290,21 @@ impl AliasDo {
             } => change(cli, alias, new_alias, of.as_deref(), who),
             AliasDo::Remove { alias, of, who } => remove(cli, alias, of.as_deref(), who),
             AliasDo::Show { alias, view } => show(cli, alias, view.as_deref()),
-            AliasDo::List { view } => list(cli, view.as_deref()),
+            AliasDo::List { part, view } => list(cli, part, view.as_deref()),
         }
     }
 }
 
 fn add(cli: &Cli<'_>, datum: &str, alias: &str, who: &Who) -> Result<(), Stop> {
     let names = cli.names(who.view.as_deref());
-    let view = names.view()?.to_owned();
-    can_be_an_alias(&names, alias)?;
     let by = author(&names, &who.by)?;
     let datum = names.datum(datum)?;
+    names.can_be_an_alias(alias, Some(&datum))?;
     let unless = json!([{ "do": "alias", "alias": alias, "asked": names.now()? }]);
     let capture = json!({ "do": "capture", "by": by, "datums": given(alias, &datum), "unless": unless });
     let answer = names.ask(&capture).map_err(|stop| {
         stop.map_refused(|refused| match refused["cause"] == "already-there" {
-            true => taken(alias, &datum, &who.by, &view, &refused),
+            true => taken(cli, &names, (alias, &datum), &who.by, &refused),
             false => refused.into(),
         })
     })?;
@@ -299,10 +314,10 @@ fn add(cli: &Cli<'_>, datum: &str, alias: &str, who: &Who) -> Result<(), Stop> {
 fn change(cli: &Cli<'_>, alias: &str, new: &str, of: Option<&str>, who: &Who) -> Result<(), Stop> {
     let names = cli.names(who.view.as_deref());
     let view = names.view()?.to_owned();
-    can_be_an_alias(&names, new)?;
     let by = author(&names, &who.by)?;
     let offer = |first: String| Told::Change([alias.into(), new.into()], first, who.by.clone(), view.clone());
     let (datum, found) = leading(&names, alias, of, offer)?;
+    names.can_be_an_alias(new, Some(&datum))?;
     let (mut datums, mut unless) = taken_from(&names, alias, &datum, &found)?;
     datums.extend(given(new, &datum));
     unless.insert(0, json!({ "do": "alias", "alias": new, "asked": names.now()? }));
@@ -310,13 +325,19 @@ fn change(cli: &Cli<'_>, alias: &str, new: &str, of: Option<&str>, who: &Who) ->
     let answer = names.ask(&capture).map_err(|stop| {
         stop.map_refused(
             |refused| match (refused["cause"] == "already-there", refused["question"].as_u64()) {
-                (true, Some(0)) => taken(new, &datum, &who.by, &view, &refused),
+                (true, Some(0)) => taken(cli, &names, (new, &datum), &who.by, &refused),
                 (true, _) => gone(alias, &view),
                 _ => refused.into(),
             },
         )
     })?;
-    told(cli, &names, answer, &datum, new, vec![("removed", alias.into())])
+    let mut answer = answer;
+    let mut more = vec![("removed", alias.into())];
+    if let Some((found, shown)) = still_leads(cli, &names, alias)? {
+        more.push(("still_leads_to", shown));
+        answer["still_leads_to"] = found;
+    }
+    told(cli, &names, answer, &datum, new, more)
 }
 
 fn remove(cli: &Cli<'_>, alias: &str, of: Option<&str>, who: &Who) -> Result<(), Stop> {
@@ -335,7 +356,12 @@ fn remove(cli: &Cli<'_>, alias: &str, of: Option<&str>, who: &Who) -> Result<(),
     })?;
     let mut steps = cli.out.steps();
     steps.offer(&["datum", "show", &datum], Some(&view));
-    let lead = [("datum", datum.as_str().into()), ("removed", alias.into())];
+    let mut answer = answer;
+    let mut lead = vec![("datum", datum.as_str().into()), ("removed", alias.into())];
+    if let Some((found, shown)) = still_leads(cli, &names, alias)? {
+        lead.push(("still_leads_to", shown));
+        answer["still_leads_to"] = found;
+    }
     cli.captured(&answer, &lead, steps);
     Ok(())
 }
@@ -403,10 +429,18 @@ fn show(cli: &Cli<'_>, typed: &str, view: Option<&str>) -> Result<(), Stop> {
     Ok(())
 }
 
-fn list(cli: &Cli<'_>, view: Option<&str>) -> Result<(), Stop> {
+fn list(cli: &Cli<'_>, part: &Part, view: Option<&str>) -> Result<(), Stop> {
     let names = cli.names(view);
-    let asked = names.now()?;
-    let answer = names.ask(&json!({ "do": "aliases", "asked": asked }))?;
+    let mut request = json!({ "do": "aliases", "without_fields": true, "asked": names.now()? });
+    let part = part.json();
+    let whole = part.is_null() && (cli.out.full || cli.out.is_json());
+    if !whole {
+        request["part"] = match part.is_null() {
+            true => json!({ "most": SHOWN }),
+            false => part,
+        };
+    }
+    let answer = names.ask(&request)?;
     // Two connections can say the same, which is one alias.
     let mut pairs: Vec<(Value, Value)> = vec![];
     for one in answer["aliases"].as_array().into_iter().flatten() {
@@ -415,29 +449,42 @@ fn list(cli: &Cli<'_>, view: Option<&str>) -> Result<(), Stop> {
             pairs.push(pair);
         }
     }
-    let shows = match cli.out.full || cli.out.is_json() {
-        true => pairs.len(),
-        false => pairs.len().min(SHOWN),
-    };
-    let known = cli.people_of(&names, pairs[..shows].iter().map(|(_, of)| of))?;
-    let items: Vec<Value> = pairs[..shows]
+    let known = cli.people_of(&names, pairs.iter().map(|(_, of)| of))?;
+    let items: Vec<Value> = pairs
         .iter()
         .map(|(alias, of)| {
             let name = &known["names"][of.as_str().unwrap_or_default()];
             json!({ "alias": alias, "datum": of, "name": name })
         })
         .collect();
+    let count = answer["count"].clone();
+    let not_shown = match answer["for_fields"].as_u64() {
+        Some(1) => Some("1 alias that DNA made for a field".to_owned()),
+        Some(many) => Some(format!("{many} aliases that DNA made for fields")),
+        None => None,
+    };
+    let next = answer["next"].as_str();
     if cli.out.is_json() {
-        cli.out.json(&json!({ "count": pairs.len(), "aliases": items }));
+        let mut told = json!({ "count": count, "aliases": items });
+        if let Some(not_shown) = not_shown {
+            told["not_shown"] = not_shown.into();
+        }
+        if let Some(next) = next {
+            told["next"] = next.into();
+        }
+        cli.out.json(&told);
         return Ok(());
     }
     let mut shown = Shown::new(cli.out.steps());
-    shown.put("count", pairs.len());
+    shown.put("count", count);
+    if let Some(not_shown) = not_shown {
+        shown.put("not_shown", not_shown);
+    }
     let first = items.first().and_then(|one| one["datum"].as_str()).map(str::to_owned);
     shown.list("aliases", items, "0 aliases");
-    if pairs.len() > shows {
+    if let Some(next) = next {
         shown.put("more", true);
-        shown.steps.again_full();
+        shown.steps.go_on("--part", next);
     }
     if let Some(first) = first {
         shown.steps.offer(&["datum", "show", &first], view);

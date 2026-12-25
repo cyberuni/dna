@@ -307,7 +307,7 @@ pub fn all() -> Vec<Value> {
             "List aliases",
             "List the aliases that lead somewhere, each with its datum and the datum that connects the two. To remove one, capture a datum that `withdraws` that connection.",
             &[],
-            json!({ "alias": text("Only this alias, exactly"), "of": text("Only those of this datum, by identity"), "asked": asked() }),
+            json!({ "alias": text("Only this alias, exactly"), "of": text("Only those of this datum, by identity, and of all merged with it"), "without_fields": { "type": "boolean", "description": "Leave out the aliases that begin with `field:`, and count them" }, "part": part(), "asked": asked() }),
             reads(),
         ),
         tool(

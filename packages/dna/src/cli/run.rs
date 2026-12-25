@@ -703,6 +703,14 @@ impl<'a> Cli<'a> {
         Ok(ids.iter().map(|id| who(&known, id)).collect())
     }
 
+    /// Datums with their names, on one line.
+    pub fn labels(&self, names: &Names<'_>, ids: &[String]) -> Result<String, Stop> {
+        let ids: Vec<Value> = ids.iter().map(|id| id.as_str().into()).collect();
+        let all = self.named(names, &ids)?;
+        let all: Vec<&str> = all.iter().filter_map(Value::as_str).collect();
+        Ok(all.join(", "))
+    }
+
     /// Shows what a capture made: first what each part of it is, and then every identity and the point.
     pub fn captured(&self, answer: &Value, parts: &[(&str, Value)], steps: Steps<'_>) {
         if self.out.is_json() {
@@ -1045,7 +1053,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
             (json!({ "do": "recent", "most": NEWEST }), None)
         }
         What::Alias { view: Some(view), .. } => (
-            json!({ "do": "aliases", "asked": { "view": view } }),
+            json!({ "do": "aliases", "without_fields": true, "part": { "most": SHOWN }, "asked": { "view": view } }),
             Some(view.as_str()),
         ),
         What::Answer { view: Some(view), .. } => (
@@ -1162,6 +1170,14 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                 ),
             }
         }
+        What::Alias { .. } => match answer["aliases"][0]["alias"].as_str() {
+            // One that begins with a hyphen would be read as an option.
+            Some(first) if !first.starts_with('-') => {
+                steps.offer(&["alias", "show", first], view);
+                steps.offer(&["alias", "list"], view);
+            }
+            _ => steps.offer(&["alias", "add", "--help"], None),
+        },
         What::Answer { .. } => {
             steps.offer(&["answer", "list"], view);
             if let Some(first) = answer["answers"][0]["id"].as_str() {

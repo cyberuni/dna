@@ -86,8 +86,8 @@ fn a_fact_is_added_and_makes_its_field() {
         told.out
     );
     // A field that the view reads as every, or as a total, takes another fact.
-    let pets = ada.add(&["pets", "--alias", "field:pets"]);
-    let cost = ada.add(&["cost", "--alias", "field:cost"]);
+    let pets = ada.captured_alias(&["pets"], "field:pets");
+    let cost = ada.captured_alias(&["cost"], "field:cost");
     let new_view = json!({
         "do": "new-view", "name": "home", "by": ada.me, "include": [ada.me],
         "reads": { (pets): "every", (cost): "sum" },
@@ -110,7 +110,8 @@ fn a_field_is_read_by_the_rule_that_has_effect() {
     let ada = Ada::new();
     let done = |request: Value| ada.json(&["do", &request.to_string()]);
     let view = done(json!({ "do": "views" }))["views"][0]["id"].clone();
-    let [ann, cy, cost] = [&["Ann"][..], &["Cy"], &["cost", "--alias", "field:cost"]].map(|add| ada.add(add));
+    let [ann, cy] = ["Ann", "Cy"].map(|one| ada.add(&[one]));
+    let cost = ada.captured_alias(&["cost"], "field:cost");
     // Cy is not included yet, so this rule never has effect, also when Cy is included later.
     let says = |by: &str, connects: Value| {
         done(json!({ "do": "capture", "by": by, "datums": [{ "connects": connects }] }));

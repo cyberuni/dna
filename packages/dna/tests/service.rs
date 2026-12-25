@@ -2862,6 +2862,10 @@ fn dna_mcp_reads_a_handle_or_a_name_once_when_it_starts() {
     place
         .dna(&["datum", "add", "--alias", "who/it", "--by", &me, "--view", "chat"])
         .unwrap();
+    // Who is named by an alias is one that the view includes.
+    place
+        .dna(&["view", "change", "chat", "--include", "who/it", "--by", &me])
+        .unwrap();
     let found = place.dna(&["datum", "find", "who/it", "--view", "chat"]).unwrap();
     let handled = found["datums"][0].clone();
     let mut agents = vec![];

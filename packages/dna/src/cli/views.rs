@@ -205,6 +205,12 @@ impl Change {
         let mut steps = cli.out.steps();
         steps.offer(&["view", "list"], None);
         let mut lead = vec![("included", Value::from(cli.named(&names, &ones)?))];
+        // What was in the store already, apart from what this command made.
+        let there: Vec<Value> = ones.iter().filter(|one| !made.contains(one)).cloned().collect();
+        if !there.is_empty() {
+            lead.push(("there_before", cli.named(&names, &there)?.into()));
+            answer["there_before"] = there.into();
+        }
         if !made.is_empty() {
             lead.push(("new", cli.named(&names, &made)?.into()));
             answer["new"] = made.into();

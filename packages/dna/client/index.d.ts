@@ -110,7 +110,7 @@ export interface Requests {
 	alias: { alias: string; asked?: Asked }
 	named: { name: string; asked?: Asked }
 	/** The aliases that lead somewhere: all, those with one text, or those of one datum. */
-	aliases: { alias?: string; of?: Id; asked?: Asked }
+	aliases: { alias?: string; of?: Id; without_fields?: boolean; part?: Part; asked?: Asked }
 	/** The datums whose text holds every word in `words`, the one recorded last first, at most 100 without `part`. */
 	words: { words: string; corrected_too?: boolean; part?: Part; asked?: Asked }
 	connecting: {
@@ -304,7 +304,13 @@ export interface Answers {
 	alias: { datums: Id[] } & Named
 	named: { datums: Id[] } & Named
 	/** `connection` is the datum that connects the two. To remove an alias, capture a datum that `withdraws` it. */
-	aliases: { aliases: { alias: string; of: Id; connection: Id }[] } & Named
+	aliases: {
+		aliases: { alias: string; of: Id; connection: Id }[]
+		count: number
+		/** How many `without_fields` left out. */
+		for_fields?: number
+		next?: string
+	} & Named
 	/** For each scope. Go on while there is a `next`, also when a part has no match: DNA looks at 10,000 at once. */
 	words: {
 		answers: {

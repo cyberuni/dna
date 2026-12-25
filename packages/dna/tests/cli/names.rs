@@ -49,6 +49,18 @@ impl Ada {
         self.json(&["store", "show"])["last"]["id"].clone()
     }
 
+    /// A datum with an alias that `--alias` would refuse, such as that of a field, connected as a capture can.
+    pub fn captured_alias(&self, typed: &[&str], alias: &str) -> String {
+        let id = self.add(typed);
+        let datums = serde_json::json!([
+            { "key": "alias", "content": alias },
+            { "connects": { "alias": "#alias", "of": id } },
+        ]);
+        let capture = serde_json::json!({ "by": self.me, "datums": datums });
+        self.done(&["datum", "capture", &capture.to_string()]);
+        id
+    }
+
     /// The command is refused with this cause, and nothing of it is recorded.
     pub fn refused(&self, typed: &[&str], cause: &str) -> Value {
         let before = self.last();
@@ -134,7 +146,7 @@ fn a_datum_is_named_by_identity_word_or_handle() {
         "R880"
     );
     // An alias that looks like a word is read as the word.
-    ada.add(&["x", "--alias", "name"]);
+    ada.captured_alias(&["x"], "name");
     assert_eq!(ada.json(&["datum", "get", "name"])["datums"][0]["id"], "name", "R880");
     // An alias is read for the present, whatever else the command asks about.
     let tea = ada.add(&["Tea"]);
@@ -200,6 +212,8 @@ fn a_person_is_named_by_identity_handle_or_the_name_of_one_that_the_view_include
 
     // A name is read after an alias.
     let other = ada.add(&["someone", "--alias", "Ada"]);
+    ada.refused(&["datum", "add", "y", "--by", "Ada"], "not-included");
+    ada.done(&["view", "change", "chat", "--include", &other, "--by", &ada.me]);
     let added = ada.json(&["datum", "add", "y", "--by", "Ada"]);
     let got = ada.json(&["datum", "get", added["keys"]["it"].as_str().unwrap()]);
     assert_eq!(got["datums"][0]["recording"]["by"], *other, "R882");
@@ -487,7 +501,6 @@ fn an_offered_command_quotes_what_was_typed() {
     ada.follow_all(&out);
     ada.follow_all(&ada.run(&["set", "show", &alias]));
     ada.follow_all(&ada.run(&["datum", "show", &alias]));
-    ada.follow_all(&ada.run(&["datum", "add", "again", "--alias", &alias]));
     ada.follow_all(&ada.run(&["fact", "add", &alias, "a $(field)", "1"]));
     ada.follow_all(&ada.run(&["fact", "add", &alias, "a $(field)", "2"]));
     ada.follow_all(&ada.run(&["fact", "history", &alias, "a $(field)"]));
@@ -496,6 +509,8 @@ fn an_offered_command_quotes_what_was_typed() {
     // The next command names the datum as it was typed.
     let help = ada.run(&["set", "show", &alias]).help();
     assert!(help.iter().any(|one| one.contains("set add 'a b")), "R583: {help:?}");
+    // This one offers to take the alias away, so it is followed last.
+    ada.follow_all(&ada.run(&["datum", "add", "again", "--alias", &alias]));
 }
 
 #[test]

@@ -218,7 +218,7 @@ impl Add {
                 Err(stop) => return Err(stop),
             };
             let mut steps = cli.out.steps();
-            steps.offer(&["fact", "history", &names.typed(&thing), &self.field], Some(&view));
+            steps.offer(&["fact", "history", &names.said(&thing), &self.field], Some(&view));
             let fact = answer["keys"]["fact"].clone();
             let mut lead = vec![("fact", fact)];
             if field.is_none() {
@@ -338,15 +338,27 @@ impl Edit {
     fn field_edited(&self, names: &Names<'_>, fact: &str) -> Result<Option<([String; 2], String)>, Stop> {
         // DNA edits in a view only, so there is one by now.
         let view = names.view()?;
-        if self.fact.is_none() {
-            let typed = [self.words[0].clone(), self.words[1].clone()];
-            return Ok(Some((typed, view.into())));
-        }
         let got = names.ask(&json!({ "do": "get", "ids": [fact], "view": view }))?;
         let connects = &got["datums"][0]["connects"];
-        let named = |role: &str| connects[role][0].as_str().map(|id| names.typed(id));
-        Ok(named("subject")
-            .zip(named("field"))
+        // Of several things, the one that the command named.
+        let things = connects["subject"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str);
+        let thing = things
+            .clone()
+            .find(|id| self.fact.is_none() && names.typed(id) == self.words[0])
+            .or_else(|| things.clone().next());
+        // A field is typed by its text, which a change of a name leaves as it is.
+        let field = match self.fact {
+            None => Some(self.words[1].clone()),
+            Some(_) => connects["field"][0].as_str().map(|id| names.typed(id)),
+        };
+        // The edit can change the name that the thing was typed by.
+        Ok(thing
+            .map(|thing| names.said(thing))
+            .zip(field)
             .map(|(thing, field)| ([thing, field], view.into())))
     }
 }
@@ -384,6 +396,8 @@ impl Withdraw {
         let names = cli.names(self.view.as_deref());
         let by = names.person(&self.by)?;
         let mut steps = cli.out.steps();
+        // The thing and the field whose history is offered, and the view to ask it in.
+        let mut history = None;
         let fact = match &self.fact {
             Some(fact) => {
                 let fact = names.datum(fact)?;
@@ -420,7 +434,7 @@ impl Withdraw {
                             let next = Told::WithdrawFact(vec![fact], self.by.clone(), view);
                             return Err(Stop::offered(refused, next));
                         }
-                        steps.offer(&["fact", "history", thing, field], Some(&view));
+                        history = Some((held.clone(), field.clone(), view));
                         fact
                     }
                     _ => {
@@ -444,6 +458,10 @@ impl Withdraw {
             "do": "capture", "by": by, "datums": [{ "connects": { "withdraws": fact } }],
         });
         let answer = names.ask(&capture)?;
+        if let Some((thing, field, view)) = history {
+            // The fact that was withdrawn can be the name that the thing was typed by.
+            steps.offer(&["fact", "history", &names.said(&thing), &field], Some(&view));
+        }
         if self.fact.is_some() {
             let id = answer["ids"][0].as_str().unwrap_or_default();
             steps.offer(&["datum", "get", id], None);

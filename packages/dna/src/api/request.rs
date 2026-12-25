@@ -66,6 +66,11 @@ pub enum Request {
         alias: Option<String>,
         #[serde(default)]
         of: Option<String>,
+        /// Leaves out the aliases whose text begins with `field:`, which DNA makes for fields, and says how many.
+        #[serde(default)]
+        without_fields: bool,
+        /// With a part, each alias of a datum is given once.
+        part: Option<AskedPart>,
         #[serde(default)]
         asked: Asked,
     },

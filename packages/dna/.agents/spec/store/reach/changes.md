@@ -977,6 +977,9 @@ A name of one that the view of `DNA_VIEW` includes made a second datum of that n
 Independent review, 2026-12-25 (decisions#D146). `view new --by Bob` set the view up by an included `bob` while another datum was named `Bob`. `--by` is read as `--include` is. Updated: text.
 
 The owner approved this fix, 2026-12-25 (decisions#D146). `view new` read `--by` as it read `--include`, so `--by Dee` was refused when the view in use included one Dee and the store held another. In every other command `--by Dee` takes the included one. `--by` of `view new` now takes it too, and only then looks at the others. `--include` is unchanged, except that the same text as `--by` means the same one. The answer now shows who was taken for `--by` by name and identity. Updated: text.
+
+The name was read in the new view, which may not include who gave it, so one that was not included showed no name. Found in review, 2026-12-25 (decisions#D146).
+
 ## R898
 
 Agent's choice, 2026-12-24 (decisions#D123). AXI asks for examples, which show the shape of a command faster than its options.

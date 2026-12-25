@@ -531,6 +531,25 @@ fn who_sets_up_a_view_is_the_included_one_of_the_name() {
     assert_eq!(new["new"].as_array().unwrap().len(), 1, "{new}");
 }
 
+/// R897: the answer names one that the view in use does not include, by the name that this view gives now.
+#[test]
+fn a_new_view_shows_the_name_of_one_who_was_not_included() {
+    let ada = Ada::new();
+    let cy = ada.add(&["--name", "Cy", "--alias", "cyd"]);
+    let id = cy.as_str();
+    for text in ["Cy", "cy", "cyd", id] {
+        let shown = ada.done(&["view", "new", &format!("by {text}"), "--by", text]);
+        assert!(shown.contains(&format!("by: Cy ({id})")), "{text}: {shown}");
+        assert!(shown.contains(&format!("includes[1]: Cy ({id})")), "{text}: {shown}");
+    }
+    ada.json(&["fact", "edit", id, "name", "Hal", "--meaning", "happened"]);
+    let shown = ada.done(&["view", "new", "renamed", "--by", "Hal"]);
+    assert!(shown.contains(&format!("by: Hal ({id})")), "{shown}");
+    let shown = ada.done(&["view", "new", "made", "--by", "Zoe"]);
+    assert!(shown.contains("by: Zoe ("), "{shown}");
+    assert!(shown.contains("new[1]: Zoe ("), "{shown}");
+}
+
 /// R1009: a program asks for the matches that list a datum, in parts, from either end.
 #[test]
 fn a_question_for_listing_matches_goes_on_in_parts_from_either_end() {

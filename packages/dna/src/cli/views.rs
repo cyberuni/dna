@@ -116,7 +116,7 @@ impl New {
         }
         let mut steps = cli.out.steps();
         steps.offer(&["thread", "list"], Some(&self.name));
-        cli.new_view(&answer, steps)?;
+        cli.new_view(&answer, &names, steps)?;
         Ok(())
     }
 }

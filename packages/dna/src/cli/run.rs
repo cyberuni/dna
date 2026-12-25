@@ -687,27 +687,39 @@ impl<'a> Cli<'a> {
         self.out.shown(shown);
     }
 
-    /// Shows a new view, and names all that it includes.
-    pub fn new_view(&self, answer: &Value, steps: Steps<'_>) -> Result<(), Stop> {
+    /// Shows a new view, and names all that it includes. A name is read in the view in use, where the text was read. The new
+    /// view gives the name of a new person, and may not include who named another one.
+    pub fn new_view(&self, answer: &Value, used: &Names<'_>, steps: Steps<'_>) -> Result<(), Stop> {
         if self.out.is_json() {
             self.out.json(answer);
             return Ok(());
         }
         let names = self.names(answer["view"].as_str());
         let included: Vec<Value> = names.included()?.into_iter().map(Value::from).collect();
+        let named = |ids: &[Value]| -> Result<Vec<Value>, Stop> {
+            let new = self.named(&names, ids)?;
+            if used.view_if_any().is_none() {
+                return Ok(new);
+            }
+            let held = self.named(used, ids)?;
+            let each = ids.iter().zip(held).zip(new);
+            Ok(each
+                .map(|((id, held), new)| if held == *id { new } else { held })
+                .collect())
+        };
         let mut shown = Shown::new(steps);
         for (name, value) in answer.as_object().into_iter().flatten() {
             if name == "by" {
-                let by = self.named(&names, std::slice::from_ref(value))?;
+                let by = named(std::slice::from_ref(value))?;
                 shown.put(name, by.into_iter().next().unwrap_or_default());
             } else if name != "new" {
                 shown.put(name, value.clone());
             }
         }
-        let includes = self.named(&names, &included)?;
+        let includes = named(&included)?;
         shown.put("includes", Value::Array(includes));
         if let Some(made) = answer["new"].as_array() {
-            shown.put("new", Value::Array(self.named(&names, made)?));
+            shown.put("new", Value::Array(named(made)?));
         }
         self.out.shown(shown);
         Ok(())

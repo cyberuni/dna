@@ -669,8 +669,8 @@ first name, so a part could hold more than was asked for, and the roles of the o
 Alternatives: a list in `roles` itself, which older programs cannot read; or a row for each combination, which grows fast. What would change it: a version of DNA that may break what programs read.
 
 **D143. DNA is a database with one building block, the datum.** Owner, on 2026-12-25. A reviewer who saw only the program and the site took DNA for a shared memory of a person and their agents. The owner said that this
-"is not what DNA is. That is closer to what cynapse is", and asked to "Create a crystal clear identity of DNA". The agent wrote the words that the North Star now opens with. Asked whether to make them the identity of DNA, the
-owner said: "yes". The idea in the owner's own words stands below them, unchanged.
+"is not what DNA is. That is closer to what cynapse is", and asked to "Create a crystal clear identity of DNA". The agent wrote the first two paragraphs that the North Star now opens with. Asked whether to make them the identity of DNA, the
+owner said: "yes". The agent then changed "you can always ask" to "you can still ask", because what was erased or dropped is gone, and added the paragraph on what DNA is not. The idea in the owner's own words stands below them, unchanged.
 How they were chosen: Claude Sonnet and Haiku each read an opening three times, with nothing else about DNA. With "database" all said what kind of thing it is. With "a way to remember" or "a way to describe" they guessed. With a
 message among the examples they expected something for logging talk, so the examples are a person and an event.
 Alternatives: a data model and a store for it, which the owner found hard to read; or a way to describe anything, which leaves open what one gets. What would change it: readers who take DNA for something else again.

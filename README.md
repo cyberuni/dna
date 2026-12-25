@@ -11,7 +11,7 @@ A datum is a small piece of information. It can hold a value, point to other dat
 It never changes, so you can still ask what was true before.
 
 DNA began as a tool for writing fiction, where each character, relationship and event was a datum, and a story was
-built by connecting them. It is designed to span GitHub, Asana, a manuscript and DNA's own store at the same time. Today it holds DNA's own
+built by connecting them. DNA is designed to span GitHub, Asana, a manuscript and DNA's own store at the same time. Today it holds DNA's own
 store, and an example reads issues from GitHub.
 
 ## Use it

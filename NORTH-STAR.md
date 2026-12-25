@@ -12,7 +12,8 @@ A datum is a small piece of information. It can hold a value, point to other dat
 It never changes, so you can still ask what was true before.
 
 DNA is something to build on. It is not a memory for agents, a chat, a tracker or a notebook. Each of those can be
-built on it. [cynapse](https://cyberuni.github.io/dna/cynapse/) is one: a network where agents and people communicate.
+built on it. [cynapse](https://cyberuni.github.io/dna/cynapse/), a network where agents and people communicate, is
+planned to be.
 
 ## The idea
 

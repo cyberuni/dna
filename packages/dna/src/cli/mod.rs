@@ -34,7 +34,7 @@ enum Format {
     Text,
 }
 
-/// A database with one building block, the datum: a person, an event, and the connection between them
+/// A database with one building block, the datum. A person, an event and the connection between them are each a datum
 #[derive(Parser)]
 #[command(name = "dna", version = version(), disable_help_subcommand = true)]
 struct Typed {

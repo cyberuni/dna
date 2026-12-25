@@ -158,6 +158,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 A correction is part of the record, and hiding what it corrected hides that something was wrong.
 
+Found while checking `fact remove`: the value before a removal was shown as corrected, which says that it was never true, 2026-12-25 (decisions#D147). Updated: text.
+
 ## R613
 
 The state is what a person asks for first.

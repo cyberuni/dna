@@ -1166,10 +1166,8 @@ fn a_command_takes_its_view_from_the_environment() {
     let recent = in_chat(&["change", "recent"]).unwrap();
     assert_eq!(recent["names"][&ann], "Anna");
     // Dropping cannot be undone, so it wants the view named.
-    let dropped = place
-        .command(&["store", "drop-replaced", "--by", &me])
-        .env("DNA_VIEW", "chat")
-        .output();
+    let drop = json!({ "do": "drop", "by": me }).to_string();
+    let dropped = place.command(&["do", &drop]).env("DNA_VIEW", "chat").output();
     assert!(!dropped.unwrap().status.success());
 }
 
@@ -1339,7 +1337,7 @@ fn a_change_whose_answer_is_lost_is_not_known_and_is_not_sent_again() {
         &["do", r#"{"do":"edit","fact":"a/1","content":"x","by":"a/1"}"#],
         &["view", "new", "x", "--by", "me"],
         &["datum", "erase", "a/1", "--by", "a/1"],
-        &["store", "drop-replaced", "--by", "a/1", "--view", "x"],
+        &["do", r#"{"do":"drop","by":"a/1","view":"x"}"#],
     ] {
         let running = service.command(typed).spawn().unwrap();
         drop(service.take());
@@ -2798,7 +2796,7 @@ fn a_word_of_dna_is_refused_as_a_person_on_each_way_in() {
         &["thread", "post", thread, "hi", "--by", &me, "--awaits", "awaits"],
         &["datum", "add", "x", "--by", "awaits"],
         &["datum", "erase", thread, "--by", "awaits"],
-        &["store", "drop-replaced", "--by", "awaits", "--view", "chat"],
+        &["do", r#"{"do":"drop","by":"awaits","view":"chat"}"#],
         &["store", "copy", copy, "--by", "awaits"],
         &["datum", "show", thread, "--only", "awaits", "--view", "chat"],
     ];

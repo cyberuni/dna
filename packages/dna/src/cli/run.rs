@@ -441,7 +441,7 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
         }
         Told::Search(words, view) => steps.search(&words, &view),
         Told::History([thing, field], view) => {
-            steps.offer(&["fact", "history", &thing, &field], Some(&view));
+            steps.offer(&["fact", "show", &thing, &field, "--history"], Some(&view));
         }
         // A next step of `docs` names no store.
         Told::Pages(near) => {
@@ -572,6 +572,12 @@ fn understood(what: &What) -> Result<Input, Stop> {
                 input.request = Some(capture);
             }
             DatumDo::Connections { only, .. } => input.conditions = written(only)?,
+            // What one field holds is asked of the facts.
+            DatumDo::Show {
+                thing,
+                field: Some(field),
+                asked,
+            } => return Err(super::field_is_a_fact_command(thing, field, asked)),
             _ => {}
         },
         What::Fact { what: Some(what) } => what.understood()?,
@@ -754,7 +760,6 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
                     false,
                 )?;
             }
-            StoreDo::DropReplaced(drop) => drop.run(cli)?,
         },
         What::View { what: Some(what) } => match what {
             ViewDo::List => plain(json!({ "do": "views" }))?,
@@ -841,11 +846,10 @@ fn datum_command(cli: &Cli<'_>, what: &DatumDo, input: Input) -> Result<(), Stop
             let ids = names.datums(ids)?;
             cli.answer(json!({ "do": "get", "ids": ids, "view": view }), &names, false)
         }
-        DatumDo::Show { thing, field, asked } => {
+        DatumDo::Show { thing, asked, .. } => {
             let names = cli.names(asked.view.as_deref());
             let thing = names.datum(thing)?;
-            let field = field.as_ref().map(|field| names.field(field)).transpose()?;
-            let request = json!({ "do": "state", "thing": thing, "field": field, "asked": asked.resolved(&names)? });
+            let request = json!({ "do": "state", "thing": thing, "asked": asked.resolved(&names)? });
             cli.answer(request, &names, false)
         }
         DatumDo::Search {
@@ -952,6 +956,7 @@ fn text_of(client: &Client, request: &Value, id: &str) -> Vec<Value> {
             let facts = state["facts"].as_array().into_iter().flatten();
             facts.map(|fact| {
                 let mut fact = fact.clone();
+                fact["who"] = answer["names"][fact["recording"]["by"].as_str().unwrap_or_default()].clone();
                 fact["disagree"] = (state["rule_set"] == true && state["disagree"] == true).into();
                 fact
             })
@@ -1131,7 +1136,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                     (Some(fact), Some(view)) => {
                         let thing = fact["connects"]["subject"][0].as_str().unwrap_or_default();
                         let field = fact["connects"]["field"][0].as_str().unwrap_or_default();
-                        steps.offer(&["fact", "history", thing, field], Some(view));
+                        steps.offer(&["fact", "show", thing, field, "--history"], Some(view));
                         // The newest fact can be one that was changed or removed since.
                         if facts::holds(&Names::new(client, Some(view)), fact)? {
                             let id = fact["id"].as_str().unwrap_or_default();

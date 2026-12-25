@@ -89,6 +89,30 @@ test('a datum is shown whole, and everything on it leads on (R608 to R617, R664)
 	await page.until(has('part of the starting vocabulary'))
 })
 
+test('a fact that was removed is shown as removed, not as corrected (R612)', async () => {
+	const { page } = await opened(
+		({ thing }) => datum(thing),
+		({ ask, run }) => {
+			const { by } = ask({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
+			const made = ask({
+				do: 'capture',
+				by,
+				datums: [
+					{ key: 'thing', content: 'thing' },
+					{ key: 'pet', content: 'pet' },
+					{ content: 'cat', connects: { subject: '#thing', field: '#pet' } },
+				],
+			}).keys
+			run('fact', 'remove', made.thing, made.pet, '--by', by, '--view', 'x')
+			return made
+		},
+	)
+	await page.until(has('removed'))
+	const shown = await page.run(main)
+	assert.ok(shown.includes('cat'), shown)
+	assert.ok(!shown.includes('corrected'), shown)
+})
+
 test('several values with no rule are shown with who said each, and not as a disagreement', async () => {
 	const { page } = await opened(
 		({ shop }) => datum(shop),

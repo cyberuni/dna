@@ -63,13 +63,13 @@ If you only wrote it down wrongly, use `fact correct`. Then DNA knows that the o
 ## 4. Ask what you had decided before
 
 ```sh
-dna fact history zfet1xc4/20 text
+dna fact show zfet1xc4/20 text --history
 ```
 
 ```text
-facts[2]{value,since,by,how,fact}:
-  "Support Linux and macOS, because half of the team moved to Macs.","2026-12-24T11:20:28.683303Z",Ada (zfet1xc4/3),the world changed,zfet1xc4/28
-  "Support Linux only, because nobody has asked for macOS.",null,Ada (zfet1xc4/3),"",zfet1xc4/21
+facts[2]{value,since,until,became,into,by,fact}:
+  "Support Linux and macOS, because half of the team moved to Macs.","2026-12-24T11:20:28.683303Z","",holds,"",Ada (zfet1xc4/3),zfet1xc4/28
+  "Support Linux only, because nobody has asked for macOS.","","2026-12-24T11:20:28.683303Z",changed,zfet1xc4/28,Ada (zfet1xc4/3),zfet1xc4/21
 ```
 
 `dna change recent` shows what was recorded last in the whole store, and by whom.

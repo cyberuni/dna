@@ -280,7 +280,7 @@ fn a_datum_is_added_with_its_name_and_handles() {
         "R885, R579: {out}"
     );
     ada.follow_all(&ada.run(&["datum", "add", "--alias", "n/13"]));
-    let shown = ada.json(&["datum", "show", "n/a dozen", "--field", "name"]);
+    let shown = ada.json(&["fact", "show", "n/a dozen", "name"]);
     assert_eq!(shown["state"][0]["facts"][0]["content"], "Twelve", "R885, R576");
     let got = ada.json(&["datum", "get", "n/twelve"]);
     assert_eq!(got["datums"][0]["content"], 12, "R885, R525");
@@ -334,7 +334,7 @@ fn what_is_included_counts_from_then_on() {
     // What the newly included one records counts in a question.
     let thing = ada.add(&["--name", "Door"]);
     ada.done(&["fact", "add", &thing, "colour=red", "--by", "helper"]);
-    let shown = ada.json(&["datum", "show", &thing, "--field", "colour"]);
+    let shown = ada.json(&["fact", "show", &thing, "colour"]);
     assert_eq!(shown["state"][0]["facts"][0]["content"], "red", "R895");
 
     // An identity or an alias adds that datum.
@@ -506,7 +506,7 @@ fn an_offered_command_quotes_what_was_typed() {
     ada.follow_all(&ada.run(&["datum", "show", &alias]));
     ada.follow_all(&ada.run(&["fact", "add", &alias, "a $(field)=1"]));
     ada.follow_all(&ada.run(&["fact", "add", &alias, "a $(field)=2"]));
-    ada.follow_all(&ada.run(&["fact", "history", &alias, "a $(field)"]));
+    ada.follow_all(&ada.run(&["fact", "show", &alias, "a $(field)", "--history"]));
     assert!(!mark.exists(), "R583");
     assert!(!set.is_empty());
     // The next command names the datum as it was typed.

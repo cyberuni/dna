@@ -634,6 +634,10 @@ The owner approved `alias` for the connection and what a person types, in place 
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). The commands have new names, and drop-replaced moved to `store`. Updated: text.
 
+The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Updated: text.
+
+The owner approved that `drop-replaced` leaves the command line, 2026-12-25 (decisions#D147). Updated: text.
+
 ## R575
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). cyberuni/dna#32 proposes the defaults in a table.
@@ -657,6 +661,8 @@ Agent's choice, 2026-12-24 (decisions#D126). They answer from the program, not f
 Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. The JSON of the lists is now said. Updated through the command: text.
 
 The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text. `datum show` adds `aliases`, and `alias list` and `alias show` compose their answer (decisions#D145).
+
+The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Updated: text.
 
 ## R577
 
@@ -712,6 +718,8 @@ Agent's choice, 2026-12-24 (decisions#D123). The set commands and `fact withdraw
 
 Agent's choice, 2026-12-24 (decisions#D127). Added `datum search`. Updated through the command: text; added sdd.decided-by decisions#D127.
 
+The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Updated: text.
+
 ## R582
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Q3 of cyberuni/dna#32.
@@ -729,6 +737,8 @@ Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. `do
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text. A command that takes a name away offers the identity (decisions#D145). Also a text that begins with a hyphen (decisions#D145).
+
+An offered command dropped `--starts` and `--because`, found by a review, 2026-12-25 (decisions#D147). Updated: text.
 
 ## R584
 
@@ -842,6 +852,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
+The owner approved that `drop-replaced` leaves the command line, 2026-12-25 (decisions#D147). Updated: text.
+
 ## R884
 
 Agent's choice, 2026-12-24 (decisions#D123). An agent sets who it is once, as it already does for `mcp`.
@@ -896,6 +908,8 @@ The owner approved `alias` for the connection and what a person types, in place 
 
 A field that differs only by case is used, and the answer names it (decisions#D146). Updated: text.
 
+A field that was used was named only when it was the only one, found by a review, 2026-12-25 (decisions#D147). Updated: text.
+
 ## R889
 
 Agent's choice, 2026-12-24 (decisions#D123). A change typed as an addition would become a disagreement.
@@ -927,6 +941,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). `withdraw` became `remove`, so the column of TOON and text is `removed_by`. Updated: text.
 
 The owner approved `fact remove` as no longer holds, with nothing in its place, and the first build brought an earlier value back, 2026-12-25 (decisions#D147). Updated: text.
+
+The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Updated: text.
 
 ## R892
 
@@ -1242,6 +1258,8 @@ Independent review, 2026-12-25 (decisions#D146). Points to R897 for `view new --
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). The commands have new names. Updated: text.
 
+A field that was used was named only when it was the only one, found by a review, 2026-12-25 (decisions#D147). Updated: text.
+
 ## R1004
 
 The owner approved that a new alias that differs only by case is refused and that a name may differ so, 2026-12-25 (decisions#D146). Added.
@@ -1276,6 +1294,10 @@ The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
 
 The owner approved `fact remove` as no longer holds, with nothing in its place, and the first build brought an earlier value back, 2026-12-25 (decisions#D147). Updated: text.
 
+The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Updated: text.
+
+A fact that started later and was already corrected was still accepted, found by a review, 2026-12-25 (decisions#D147). Updated: text.
+
 ## R1014
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
@@ -1283,6 +1305,10 @@ The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
 ## R1015
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
+
+The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Updated: text.
+
+The owner approved that `drop-replaced` leaves the command line, 2026-12-25 (decisions#D147). Updated: text.
 
 ## R1016
 
@@ -1294,10 +1320,48 @@ The owner approved `fact remove` as no longer holds, with nothing in its place, 
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
 
+The owner approved that `drop-replaced` leaves the command line, 2026-12-25 (decisions#D147). Updated: text.
+
 ## R1018
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
 
+A list showed what another added under the name of who posted, found by a review, 2026-12-25 (decisions#D147). Updated: text.
+
 ## R1023
 
 The owner approved `fact remove` as no longer holds, with nothing in its place, and the first build brought an earlier value back, 2026-12-25 (decisions#D147). Added.
+
+## R1024
+
+The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
+
+## R1025
+
+The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
+
+## R1026
+
+The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
+
+## R1027
+
+The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
+
+## R1028
+
+The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
+
+## R1029
+
+The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
+
+The field of `fact show` can be left out, as the brief of the work asked, 2026-12-25 (decisions#D147).
+
+## R1030
+
+The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
+
+## R1031
+
+Found by a review: `job = nurse` made a field with a space at its end, 2026-12-25 (decisions#D147). Added.

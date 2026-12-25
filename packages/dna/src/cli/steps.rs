@@ -38,13 +38,22 @@ fn is_placeholder(word: &str) -> bool {
 }
 
 /// The flags of offered commands that take no value, and those that take one.
-const SWITCHES: [&str; 5] = ["--help", "--full", "--follow", "--corrected-too", "--include-all"];
-const VALUED: [&str; 19] = [
+const SWITCHES: [&str; 6] = [
+    "--help",
+    "--full",
+    "--follow",
+    "--corrected-too",
+    "--include-all",
+    "--history",
+];
+const VALUED: [&str; 24] = [
     "--after",
+    "--at",
     "--answers",
     "--because",
     "--before",
     "--by",
+    "--connect",
     "--fact",
     "--field",
     "--find",
@@ -55,8 +64,11 @@ const VALUED: [&str; 19] = [
     "--most",
     "--name",
     "--of",
+    "--only",
     "--part",
+    "--recorded-by",
     "--replaces",
+    "--scope",
     "--starts",
     "--view",
 ];
@@ -125,6 +137,12 @@ impl<'a> Steps<'a> {
         }
         let line = Self::line(self.typed.store, words, view);
         self.add(line);
+    }
+
+    /// A command whose words are owned.
+    pub fn command(&mut self, words: &[Word], view: Option<&str>) {
+        let words: Vec<&str> = words.iter().map(Word::as_ref).collect();
+        self.offer(&words, view);
     }
 
     /// A search for a text that names nothing.

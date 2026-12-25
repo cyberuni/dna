@@ -28,7 +28,7 @@ export DNA_BY=Ada              # who is speaking
 | --- | --- |
 | Capture one datum | `dna datum add <text>`, with `--name <name>`, `--alias <alias>`, and `--connect <role>=<datum>` as wanted |
 | Capture several datums together | `dna datum capture`, with JSON as [below](#a-capture) |
-| Ask what holds for a thing, named by identity, alias, or name | `dna datum show <thing>`, and `--field <field>` for one field |
+| Ask what holds for a thing, named by identity, alias, or name | `dna datum show <thing>`, and `dna fact show <thing> <field>` for one field |
 | See datums as they were captured | `dna datum get <datum>...` |
 | Find datums by the words they say, as [below](#search-by-words) | `dna datum search <words>` |
 | Find what connects a datum | `dna datum connections <datum>` |
@@ -65,15 +65,16 @@ A `list` gives many and takes no thing. A `show` gives one and takes that thing.
 | Say that a value is different from now on | `dna fact change <thing> <field>=<value>...` |
 | Say that a value was recorded wrongly | `dna fact correct <thing> <field>=<value>...` |
 | Say that a value no longer holds, and nothing takes its place | `dna fact remove <thing> <field>` |
-| See what a field held | `dna fact history <thing> <field>` |
-| Drop replaced facts for good, in the fields that the schema names | `dna store drop-replaced --view <view>` |
+| See what holds about a thing, or in one field of it | `dna fact show <thing> [<field>]` |
+| See also what no longer holds, and what became of it | `dna fact show <thing> [<field>] --history` |
+| See one fact | `dna fact show <fact>` |
 
 ```sh
 dna fact add ann job=nurse city=Rome
 dna fact add ann note="likes strong tea"
 ```
 
-The first `=` parts the field from the value, so the value can hold more. `=` needs no quotes, and a space does. A field whose name holds `=` or a space cannot be written this way.
+The first `=` parts the field from the value, so the value can hold more. `=` needs no quotes, and a space does, as in `'favorite color=blue'`. A field does not start or end with a space. A field whose name holds `=` cannot be written this way.
 
 `fact add` always adds. When the field then holds several values, the answer lists them under `holds`, with who said each. Adding the same value twice makes two facts.
 
@@ -86,6 +87,20 @@ dna fact remove <fact>
 ```
 
 The new value comes after the fact, without a field. Write `=` before a value that holds `=`, and keep the quotes: a shell such as zsh reads a word that starts with `=` otherwise. Several `<field>=<value>` are changed or corrected together, or none is.
+
+`fact show` says what holds now, with who said it and since when. `--history` adds what no longer holds, newest first in each field. Each row has the word `became`:
+
+| `became` | What it says |
+| --- | --- |
+| `holds` | It holds now |
+| `changed` | It held until the fact that `into` names took its place |
+| `never-held` | The fact that `into` names took its place from no later than it started |
+| `corrected` | It was recorded wrongly, so it never held. `into` names what was recorded in its place |
+| `removed` | It was removed. `removed_by` says by whom |
+| `ended` | It reached the end that it was recorded with |
+| `gone` | It no longer holds, and DNA cannot say why |
+
+A time that is not known is left empty. One fact that is shown by itself can also be `not-yet`, `not-counted` by the view, or `unplaced` on its timeline.
 
 `fact remove` keeps the old fact in the history. `dna datum erase` deletes for good. What gave way to the removed value does not come back. To take a mistaken change back, say the earlier value again: `fact correct` when the change never happened, or `fact change` when the world has changed back.
 
@@ -331,7 +346,7 @@ A check cannot find content that was changed into other content that can be read
 | Variable | What it sets |
 | --- | --- |
 | `DNA_STORE` | The file of the store. Without it, your own store in `$XDG_DATA_HOME/dna/store.dna`, which is `~/.local/share/dna/store.dna` unless you changed it. See [How many stores](/dna/using/stores/) |
-| `DNA_VIEW` | The view, for each command that uses one. `dna store drop-replaced` still asks for it by name |
+| `DNA_VIEW` | The view, for each command that uses one. |
 | `DNA_BY` | Who is speaking, for every command that takes `--by`, and for `dna mcp`. `--by` wins over it |
 
 ## The service

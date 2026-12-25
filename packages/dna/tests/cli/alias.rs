@@ -124,7 +124,7 @@ fn two_of_one_name_are_told_apart_by_an_alias() {
     ada.done(&["alias", "add", &two, "ann-work"]);
     assert_eq!(ada.json(&["datum", "get", "ann-work"])["datums"][0]["id"], *two);
     ada.done(&["fact", "add", "ann-work", "city=Oslo", "--by", "other-alias"]);
-    let shown = ada.json(&["datum", "show", &two, "--field", "city", "--only", "other-alias"]);
+    let shown = ada.json(&["fact", "show", &two, "city", "--only", "other-alias"]);
     assert_eq!(shown["state"][0]["facts"][0]["content"], "Oslo");
     assert_eq!(shown["state"][0]["facts"][0]["recording"]["by"], *one);
 }
@@ -149,7 +149,7 @@ fn each_place_that_takes_a_datum_takes_a_name() {
     let ann = ada.json(&["datum", "get", "Ann"])["datums"][0]["id"].clone();
     for typed in [
         &["fact", "add", "Ann", "city=Oslo"][..],
-        &["fact", "history", "Ann", "city"],
+        &["fact", "show", "Ann", "city", "--history"],
         &["fact", "change", "Ann", "city=Rome"],
         &["fact", "remove", "Ann", "city"],
         &["datum", "show", "Ann"],
@@ -556,19 +556,16 @@ fn an_alias_of_a_datum_that_is_no_field_names_no_field() {
     assert_ne!(added["keys"]["field"], *bob);
     assert!(added["keys"]["field"].is_string(), "{added}");
     let field = added["keys"]["field"].as_str().unwrap();
-    let shown = ada.json(&["datum", "show", &thing, "--field", "job"]);
+    let shown = ada.json(&["fact", "show", &thing, "job"]);
     assert_eq!(shown["state"][0]["field"], field);
 
     // An alias that somebody gave to a field goes on working.
     ada.done(&["alias", "add", field, "work"]);
-    assert_eq!(
-        ada.json(&["datum", "show", &thing, "--field", "work"])["state"][0]["field"],
-        field
-    );
+    assert_eq!(ada.json(&["fact", "show", &thing, "work"])["state"][0]["field"], field);
     ada.done(&["alias", "add", field, "field:work2"]);
-    ada.refused(&["datum", "show", &thing, "--field", "Bob"], "not-named");
+    ada.refused(&["fact", "show", &thing, "Bob"], "not-named");
     ada.done(&["alias", "add", &bob, "robert"]);
-    let refused = ada.refused(&["datum", "show", &thing, "--field", "robert"], "not-named");
+    let refused = ada.refused(&["fact", "show", &thing, "robert"], "not-named");
     assert!(refused["message"].as_str().unwrap().contains("no field"), "{refused}");
 
     for typed in [
@@ -629,10 +626,10 @@ fn a_command_that_takes_a_name_away_offers_what_still_leads_there() {
     let ann = ada.add(&["--name", "Ann"]);
     let edited = ada.run(&["fact", "change", "Ann", "name=Bo"]);
     ada.follow_all(&edited);
-    offers(&edited.done(), &format!("fact history {ann} name"));
+    offers(&edited.done(), &format!("fact show {ann} name --history"));
     let withdrawn = ada.run(&["fact", "remove", "Bo", "name"]);
     ada.follow_all(&withdrawn);
-    offers(&withdrawn.done(), &format!("fact history {ann} name"));
+    offers(&withdrawn.done(), &format!("fact show {ann} name --history"));
 
     let todo = ada.add(&["--name", "Todo"]);
     let other = ada.add(&["--name", "Later"]);
@@ -801,7 +798,7 @@ fn a_field_of_a_scope_is_a_field_and_a_new_one_beside_an_alias_is_said() {
         "capture",
         &json!({ "by": ada.me, "datums": datums }).to_string(),
     ]);
-    let shown = ada.json(&["datum", "show", &cat, "--field", "humour", "--scope", &story]);
+    let shown = ada.json(&["fact", "show", &cat, "humour", "--scope", &story]);
     assert_eq!(shown["state"][0]["facts"][0]["content"], "dry", "{shown}");
     let added = ada.json(&["fact", "add", &cat, "humour=great"]);
     assert!(added["keys"]["field"].is_null() && added["note"].is_null(), "{added}");

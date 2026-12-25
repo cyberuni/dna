@@ -46,13 +46,13 @@ The server got a new version. The world changed, so say `change`:
 
 ```sh
 dna fact change web-server os="Ubuntu 24.04"
-dna fact history web-server os
+dna fact show web-server os --history
 ```
 
 ```text
-facts[2]{value,since,by,how,fact}:
-  Ubuntu 24.04,"2026-12-24T11:20:28.665353Z",Ada (nnpm2w62/3),the world changed,nnpm2w62/26
-  Ubuntu 22.04,null,Ada (nnpm2w62/3),"",nnpm2w62/19
+facts[2]{value,since,until,became,into,by,fact}:
+  Ubuntu 24.04,"2026-12-24T11:20:28.665353Z","",holds,"",Ada (nnpm2w62/3),nnpm2w62/26
+  Ubuntu 22.04,"","2026-12-24T11:20:28.665353Z",changed,nnpm2w62/26,Ada (nnpm2w62/3),nnpm2w62/19
 ```
 
 If you only typed it wrongly, use `fact correct`. Then DNA knows that the old value was never true.

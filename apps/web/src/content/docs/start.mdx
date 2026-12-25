@@ -72,14 +72,14 @@ FACT=bcymfsap/11
 Now ask what holds for Mara's job:
 
 ```sh
-dna datum show $MARA --field $JOB
+dna fact show $MARA $JOB
 ```
 
 ```text
-state[1]{field,value,by,fact}:
-  job (bcymfsap/10),nurse,Ada (bcymfsap/3),bcymfsap/11
+facts[1]{value,by,fact}:
+  nurse,Ada (bcymfsap/3),bcymfsap/11
 help[1]:
-  dna datum connections bcymfsap/8 --view notebook
+  dna fact show bcymfsap/8 bcymfsap/10 --history --view notebook
 ```
 
 The answer has one fact, with the value `nurse`. It says who recorded it, and the identity of the fact.
@@ -112,9 +112,9 @@ Ask three questions, and look at the `value` in each answer.
 
 | Command | Value | The question |
 | --- | --- | --- |
-| `dna datum show $MARA --field $JOB` | `surgeon` | What holds now? |
-| `dna datum show $MARA --field $JOB --at 2026-03-01` | `doctor` | What held in March, as far as is known now? |
-| `dna datum show $MARA --field $JOB --recorded-by $FACT` | `nurse` | What did the store say after your first capture? |
+| `dna fact show $MARA $JOB` | `surgeon` | What holds now? |
+| `dna fact show $MARA $JOB --at 2026-03-01` | `doctor` | What held in March, as far as is known now? |
+| `dna fact show $MARA $JOB --recorded-by $FACT` | `nurse` | What did the store say after your first capture? |
 
 The second answer is not `nurse`, because that was a mistake and never true. The third is `nurse`, because that is what you had written down. The [Time](/dna/concepts/time/) page explains the two.
 

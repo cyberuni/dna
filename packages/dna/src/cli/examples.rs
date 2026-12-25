@@ -8,10 +8,6 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
     ("store show", &["dna store show"]),
     ("store check", &["dna store check"]),
     ("store copy", &["dna store copy <file> --by <your-identity>"]),
-    (
-        "store drop-replaced",
-        &["dna store drop-replaced --by <you> --view <view>"],
-    ),
     ("view", &["dna view list", "dna view new notebook --by <you>"]),
     ("view list", &["dna view list"]),
     (
@@ -39,7 +35,7 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
         "datum show",
         &[
             "dna datum show <datum> --view <view>",
-            "dna datum show <datum> --field name --view <view>",
+            "dna datum show <datum> --at 2026-01-01 --view <view>",
         ],
     ),
     (
@@ -118,7 +114,13 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
             "dna fact remove <fact> --by <you> --view <view>",
         ],
     ),
-    ("fact history", &["dna fact history <thing> age --view <view>"]),
+    (
+        "fact show",
+        &[
+            "dna fact show <thing> --view <view>",
+            "dna fact show <thing> age --history --view <view>",
+        ],
+    ),
     ("answer", &["dna answer --view <view>"]),
     (
         "answer keep",

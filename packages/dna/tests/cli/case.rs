@@ -73,7 +73,7 @@ fn a_new_fact_goes_into_the_field_that_differs_only_by_case() {
     assert!(out.contains(&format!("field: job ({job})")), "{out}");
     let edited = ada.done(&["fact", "change", "ann", "Job=doctor"]);
     assert!(edited.contains("fact: "), "{edited}");
-    assert!(ada.done(&["datum", "show", "ANN", "--field", "JOB"]).contains("doctor"));
+    assert!(ada.done(&["fact", "show", "ANN", "JOB"]).contains("doctor"));
 }
 
 /// R1004

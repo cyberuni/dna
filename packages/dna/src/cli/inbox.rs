@@ -58,15 +58,16 @@ impl Inbox {
             let got = names.ask(&json!({ "do": "get", "ids": [message], "view": view }))?;
             let datum = &got["datums"][0];
             let state = names.ask(&json!({ "do": "state", "thing": message, "field": "text", "asked": asked }))?;
-            let facts = state["state"][0]["facts"].as_array().cloned().unwrap_or_default();
-            let mut texts: Vec<String> = facts
-                .iter()
-                .filter_map(|fact| fact["content"].as_str().map(Into::into))
-                .collect();
-            texts.dedup();
-            let text = match texts.is_empty() {
-                true => datum["content"].clone(),
-                false => texts.join(" / ").into(),
+            let mut facts = state["state"][0]["facts"].as_array().cloned().unwrap_or_default();
+            facts.retain(|fact| fact["content"].is_string());
+            for fact in &mut facts {
+                fact["who"] = state["names"][fact["recording"]["by"].as_str().unwrap_or_default()].clone();
+            }
+            let full = cli.out.full || cli.out.is_json();
+            let text = match facts.is_empty() {
+                true if full => datum["content"].clone(),
+                true => shown::cut(datum["content"].clone()),
+                false => shown::said_together(&facts, &datum["recording"]["by"], full),
             };
             let mut marks = shown::marks(datum);
             if state["state"][0]["disagree"] == true && state["state"][0]["rule_set"] == true {
@@ -103,7 +104,6 @@ impl Inbox {
                 };
                 item.insert("threads".into(), joined("threads").join(" ").into());
                 item.insert("by".into(), shown::who(&people, &row["by"]));
-                item.insert("text".into(), shown::cut(row["text"].clone()));
                 item.insert("marks".into(), joined("marks").join("; ").into());
                 item
             })

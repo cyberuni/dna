@@ -64,12 +64,13 @@ dna fact remove server:web 'Ubuntu version'
 ### Ask about the past
 
 ```sh
-dna fact history server:web 'Ubuntu version'
+dna fact show server:web
+dna fact show server:web 'Ubuntu version' --history
 dna datum show server:web --at 2026-01-01
 dna datum show server:web --recorded-by <point>
 ```
 
-`fact history` lists every value, and how each gave way. `--at` asks what held in the world then. `--recorded-by` asks what had been recorded by a date, or by the `point` of an earlier answer.
+`fact show` says the facts that hold now about a datum, or in one field of it, or one fact by its identity. `--history` adds what no longer holds, and `became` says what became of each: `changed`, `corrected`, which means that it was never true, `removed`, `ended`, or `never-held`. `--at` asks what held in the world then. `--recorded-by` asks what had been recorded by a date, or by the `point` of an earlier answer.
 
 ### Keep a list
 

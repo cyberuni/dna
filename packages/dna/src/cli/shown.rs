@@ -171,6 +171,35 @@ pub(super) fn together(mut all: Vec<Value>) -> Value {
     }
 }
 
+/// What facts say, as one cell. Where they are not all of the one who is shown with it, `author`, each value says who
+/// said it, so that nobody is shown as saying what another said (reach#R1018). Unless `full`, a long value is cut, and
+/// before the names are put to it, so that a name stays.
+pub(super) fn said_together(facts: &[Value], author: &Value, full: bool) -> Value {
+    let cut = |value: Value| if full { value } else { cut(value) };
+    let by = |fact: &Value| fact["recording"]["by"].clone();
+    let others = match author.is_null() {
+        true => facts.windows(2).any(|two| by(&two[0]) != by(&two[1])),
+        false => facts.iter().any(|fact| !by(fact).is_null() && by(fact) != *author),
+    };
+    if !others {
+        return cut(together(facts.iter().map(|fact| fact["content"].clone()).collect()));
+    }
+    // One value that several said is shown once, with all of them.
+    let mut all: Vec<(Value, Vec<String>)> = vec![];
+    for fact in facts {
+        let who = fact["who"].as_str().map_or_else(|| text(&by(fact)), Into::into);
+        match all.iter_mut().find(|(value, _)| *value == fact["content"]) {
+            Some((_, said)) if !said.contains(&who) => said.push(who),
+            Some(_) => {}
+            None => all.push((fact["content"].clone(), vec![who])),
+        }
+    }
+    let each = all
+        .into_iter()
+        .map(|(value, said)| format!("{} ({})", text(&cut(value)), said.join(", ")));
+    each.collect::<Vec<_>>().join(" / ").into()
+}
+
 /// What a datum says: its content, or, when it has none, what its field `text` holds. With it come the marks of the
 /// datum, and of the facts that say it.
 fn says(datum: &Value, how: &How<'_>) -> (Value, Vec<String>) {
@@ -183,8 +212,7 @@ fn says(datum: &Value, how: &How<'_>) -> (Value, Vec<String>) {
     all.extend(facts.iter().flat_map(marks));
     all.sort();
     all.dedup();
-    let held = facts.into_iter().map(|fact| fact["content"].clone()).collect();
-    (cut(together(held)), all)
+    (said_together(&facts, &datum["recording"]["by"], false), all)
 }
 
 /// A datum by its name and its identity, because only the identity can be typed back.
@@ -341,16 +369,23 @@ fn threads(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
 }
 
 /// What the facts of a field of a member hold.
-fn field_of(member: &Value, field: &str) -> Value {
+fn field_of(answer: &Value, member: &Value, field: &str) -> Value {
     let states = each(member, "state").filter(|state| state["field"] == field);
-    let mut held = vec![];
+    let (mut totals, mut facts) = (vec![], vec![]);
     for state in states {
         match state.get("total") {
-            Some(total) => held.push(total.clone()),
-            None => held.extend(each(state, "facts").map(|fact| fact["content"].clone())),
+            Some(total) => totals.push(total.clone()),
+            None => facts.extend(each(state, "facts").map(|fact| {
+                let mut fact = fact.clone();
+                fact["who"] = answer["names"][fact["recording"]["by"].as_str().unwrap_or_default()].clone();
+                fact
+            })),
         }
     }
-    together(held)
+    match totals.is_empty() {
+        true => said_together(&facts, &member["recording"]["by"], false),
+        false => cut(together(totals)),
+    }
 }
 
 /// The columns that a row has of itself.
@@ -376,7 +411,7 @@ pub(super) fn member_row(
         item.insert("content".into(), cut(member["content"].clone()));
     }
     for field in fields {
-        item.insert(column(typed(field)), cut(field_of(member, field)));
+        item.insert(column(typed(field)), field_of(answer, member, field));
     }
     let mut all = marks(member);
     all.extend(each(member, "state").flat_map(marks));

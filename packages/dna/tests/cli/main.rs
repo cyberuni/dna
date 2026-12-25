@@ -12,6 +12,7 @@ mod names;
 mod renamed;
 mod reviewed;
 mod sets;
+mod show;
 mod words;
 
 const DNA: &str = env!("CARGO_BIN_EXE_dna");
@@ -124,14 +125,14 @@ impl Drop for Place {
 }
 
 const GROUPS: [(&str, &[&str]); 10] = [
-    ("store", &["show", "check", "copy", "drop-replaced"]),
+    ("store", &["show", "check", "copy"]),
     ("view", &["list", "new", "change"]),
     (
         "datum",
         &["add", "capture", "get", "show", "search", "connections", "erase"],
     ),
     ("alias", &["add", "change", "remove", "show", "list"]),
-    ("fact", &["add", "change", "correct", "remove", "history"]),
+    ("fact", &["add", "change", "correct", "remove", "show"]),
     ("set", &["show", "add", "move"]),
     ("answer", &["keep", "list", "check"]),
     ("thread", &["list", "read", "post"]),
@@ -177,7 +178,8 @@ fn commands_are_a_group_and_what_to_do_and_help_shows_one_node() {
         "erase",
         "edit",
         "copy",
-        "drop=help",
+        "drop",
+        "help",
         "derived",
     ] {
         let told = place.run(&[old]);
@@ -582,7 +584,7 @@ fn what_a_datum_says_is_marked_and_counted_whole() {
     rule_of(&place, &me, "both", "text");
     let got = place.run(&["datum", "get", &message, "--view", "both"]).done();
     assert!(
-        got.contains("marks: disagree") && got.contains("(608 characters"),
+        got.contains("marks: disagree") && got.contains("(600 characters") && got.contains("/ other (Ben)"),
         "R578: {got}"
     );
 }

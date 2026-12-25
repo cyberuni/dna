@@ -230,7 +230,7 @@ fn skill_prints_the_instructions() {
         "dna datum show",
         "dna fact change",
         "dna fact correct",
-        "dna fact history",
+        "dna fact show",
         "dna set add",
         "dna thread post",
         "dna inbox",

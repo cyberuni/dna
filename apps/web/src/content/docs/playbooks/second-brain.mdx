@@ -138,13 +138,13 @@ dna fact change eslint note="Finds problems in JavaScript. Set up in eslint.conf
 Both notes are kept:
 
 ```sh
-dna fact history eslint note
+dna fact show eslint note --history
 ```
 
 ```text
-facts[2]{value,since,by,how,fact}:
-  Finds problems in JavaScript. Set up in eslint.config.js.,2024-04-05,Ada (6d5s89e1/3),the world changed,6d5s89e1/203
-  Finds problems in JavaScript. Set up in a .eslintrc file.,null,Ada (6d5s89e1/3),"",6d5s89e1/132
+facts[2]{value,since,until,became,into,by,fact}:
+  Finds problems in JavaScript. Set up in eslint.config.js.,2024-04-05,"",holds,"",Ada (6d5s89e1/3),6d5s89e1/203
+  Finds problems in JavaScript. Set up in a .eslintrc file.,"",2024-04-05,changed,6d5s89e1/203,Ada (6d5s89e1/3),6d5s89e1/132
 ```
 
 A search looks at what holds now, so the old file name finds nothing:

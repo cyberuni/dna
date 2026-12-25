@@ -118,9 +118,9 @@ fn a_name_that_became_a_word_is_never_taken_for_the_word_without_saying_so() {
     run(&["fact", "add", "srv", &format!("{}=north", field), "--by", &me]).done();
     for typed in [
         &["fact", "add", "srv", "view=south", "--by", &me][..],
-        &["fact", "history", "srv", "view"],
+        &["fact", "show", "srv", "view", "--history"],
         &["fact", "change", "srv", "view=south", "--by", &me],
-        &["datum", "show", "srv", "--field", "view"],
+        &["fact", "show", "srv", "view"],
         &["datum", "show", "includes"],
     ] {
         let told = run(typed);
@@ -131,7 +131,7 @@ fn a_name_that_became_a_word_is_never_taken_for_the_word_without_saying_so() {
             told.out
         );
     }
-    let shown = run(&["fact", "history", "srv", field]).done();
+    let shown = run(&["fact", "show", "srv", field, "--history"]).done();
     assert!(shown.contains("north") && !shown.contains("south"), "{shown}");
 }
 
@@ -145,13 +145,15 @@ fn an_old_word_is_a_field_of_its_own_unless_facts_are_under_that_word() {
         run(&["datum", "add", "--name", thing, "--alias", thing, "--by", &me]).done();
     }
     run(&["fact", "add", "a", "voice=deep", "--by", &me]).done();
-    assert!(run(&["fact", "history", "a", "voice"]).done().contains("deep"));
+    assert!(run(&["fact", "show", "a", "voice", "--history"])
+        .done()
+        .contains("deep"));
     // As 0.1.0 recorded `fact add a instance i-123`, in the field that is the word.
     run(&["fact", "add", "a", "view=i-123", "--by", &me]).done();
     let told = run(&["fact", "add", "b", "instance=i-999", "--by", &me]);
     assert_eq!(told.status, 1, "{}", told.out);
     assert!(told.out.contains("is now"), "{}", told.out);
-    assert!(run(&["fact", "history", "b", "instance"]).status != 0);
+    assert!(run(&["fact", "show", "b", "instance", "--history"]).status != 0);
 }
 
 #[test]

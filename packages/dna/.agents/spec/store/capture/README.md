@@ -1,11 +1,9 @@
 ---
-imports:
-  dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
-  store: ../README.md
-sources:
-  decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 metadata:
   ail: "1.0"
+  ail.imports.dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
+  ail.imports.store: ../README.md
+  ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 ---
 
 # Capture

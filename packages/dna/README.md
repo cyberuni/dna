@@ -4,12 +4,14 @@ DNA as one program: a store for datums, and every way into it. What DNA is, on o
 
 ## Install
 
-DNA is not published yet. With [Rust](https://rust-lang.org/tools/install/) and a C compiler, from the root of the repository:
+On Linux, or on macOS 15 or later:
 
 ```sh
-cargo install --path packages/dna
+curl -fsSL https://cyberuni.github.io/dna/install.sh | sh
 dna --help
 ```
+
+`dna update` gets the newest version.
 
 [Get started](../../apps/web/src/content/docs/start.mdx) walks through a first store.
 
@@ -24,8 +26,4 @@ dna --help
 | [`.agents/spec/`](.agents/spec/) | What the program must do |
 | `tests/`, `benches/` | The tests, and what measures speed |
 
-## Work on it
-
-`cargo test` runs the tests of the program, and `pnpm test` here adds the client, the
-examples and the dashboard. In the root of the repository, `pnpm check` is the quick look at format, lint and types, and `pnpm verify` runs
-everything.
+To build it or change it, see [CONTRIBUTING.md](../../CONTRIBUTING.md).

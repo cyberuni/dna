@@ -6,7 +6,7 @@ use show::{first, is_planned, Gathered, Show};
 
 use super::{
     names::{is_identity, listed, Names},
-    run::{content, Cli, Stop, Told},
+    run::{content, Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
     steps::{Word, DATUM, FIELD, IDENTITY, VALUE},
 };
@@ -1200,12 +1200,17 @@ impl Remove {
         // What is planned stands on its own, so it starts all the same.
         let planned = planned(&names, &state(&names, &thing_id, &field_id, &scope, true)?)?;
         if !planned.is_empty() {
-            for one in &planned {
+            let count = planned.len();
+            let most = if cli.out.full { count } else { count.min(SHOWN) };
+            for one in &planned[..most] {
                 let id = one["fact"].as_str().unwrap_or_default();
                 steps.command(&self.typed(&[id]), Some(&view));
             }
             let planned = said_by(cli, &names, planned)?;
-            lead.push(("planned", planned.clone().into()));
+            if most < count {
+                lead.push(("planned_count", count.into()));
+            }
+            lead.push(("planned", planned[..most].to_vec().into()));
             answer["planned"] = planned.into();
         }
         cli.captured(&answer, &lead, steps);

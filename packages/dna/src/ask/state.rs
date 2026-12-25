@@ -1,9 +1,6 @@
 //! What holds for a thing: the five steps of state.
 
-use super::{
-    reader::{Line, Span},
-    Network, Reader, Refusal,
-};
+use super::{reader::Span, Network, Reader, Refusal};
 use crate::datum::{vocabulary as v, Content, Datum, Id, Recording};
 use std::{
     collections::{BTreeSet, HashMap, HashSet},
@@ -80,6 +77,80 @@ struct Left {
 impl FieldState {
     pub fn says_something(&self) -> bool {
         self.reading != Reading::Facts(vec![]) || !self.unplaced.is_empty() || self.history_dropped
+    }
+}
+
+/// Where a fact stands among those of its line, which says what ends what by R213.
+#[derive(Clone, Debug)]
+struct Place {
+    id: Id,
+    chain: HashSet<Id>,
+    /// What it, or what it replaced, was added beside.
+    beside: HashSet<Id>,
+    captures: [Id; 2],
+    order: (i64, Id),
+    /// The first one recorded that took its place from no later than its own start, though it would have ended that one.
+    overtaken_by: Option<Id>,
+}
+
+impl Place {
+    fn ends(&self, earlier: &Place) -> bool {
+        // It never held, as what was recorded after that knows.
+        self.comes_after(earlier) && self.overtaken_by.is_none_or(|by| earlier.order.1 < by)
+    }
+
+    /// Whether it ends that one, unless something overtook it.
+    fn comes_after(&self, earlier: &Place) -> bool {
+        // One capture gives no order in time to facts that start together.
+        let starts_later = self.order.0 > earlier.order.0;
+        let is_apart = self.captures[0] != earlier.captures[0] && self.captures[1] != earlier.captures[1];
+        self.order > earlier.order
+            && (starts_later || is_apart)
+            && self.chain.is_disjoint(&earlier.chain)
+            && self.beside.is_disjoint(&earlier.chain)
+            && earlier.beside.is_disjoint(&self.chain)
+    }
+}
+
+/// An edit, as far as it matters for what the new fact takes the place of.
+pub(crate) struct Taking {
+    pub named: Id,
+    pub thing: Id,
+    pub field: Id,
+    /// Whose value the new fact is.
+    pub source: Option<Id>,
+    /// It was recorded wrongly.
+    pub replaces: bool,
+    pub starts: Starts,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Starts {
+    Now,
+    At(Id),
+    On(i64),
+    /// Where the fact that it replaces does.
+    AsBefore,
+}
+
+/// What a new fact connects beside what every edit does.
+#[derive(Debug, Default)]
+pub(crate) struct Stated {
+    pub beside: Vec<Id>,
+    pub follows: Vec<Id>,
+}
+
+impl Stated {
+    fn beside(&mut self, id: Id) {
+        if !self.beside.contains(&id) {
+            self.beside.push(id);
+        }
+    }
+
+    fn follow(&mut self, id: Id) {
+        if !self.follows.contains(&id) {
+            self.follows.push(id);
+        }
     }
 }
 
@@ -311,79 +382,29 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         at: i64,
         nearest: bool,
     ) -> Result<HashMap<Id, (Id, i64)>, Refusal> {
-        #[derive(Clone)]
-        struct Place {
-            id: Id,
-            chain: HashSet<Id>,
-            captures: [Id; 2],
-            order: (i64, Id),
-        }
-        let mut lines: HashMap<(Option<Id>, Option<Line>), Vec<Place>> = HashMap::new();
+        let mut lines: HashMap<(Option<Id>, Option<Id>), Vec<Place>> = HashMap::new();
         for (id, span) in placed.iter().filter(|(_, span)| span.started(at)) {
             // What was cancelled before it started ends nothing, and is not there to be ended.
-            if self.never_started(*id, scope, *span)? {
-                continue;
-            }
-            let taken = self.taken(*id)?;
-            let first = self.first(*id)?;
-            let capture = |id| Ok::<_, Refusal>(self.recording(id)?.map_or(id, |recording| recording.id));
-            let line = self.line_of_values(*id)?;
-            // One that was followed from no later than its own start never held either. In a line of plain facts it ends
-            // others all the same when a plain fact followed it, as in 0.1.0 (R1019).
-            let mut never_held = false;
-            for (by, _) in self.followers(*id, scope, span.starts, usize::MAX)? {
-                never_held |= line.is_some() || self.line_of_values(by)?.is_some();
-            }
-            if never_held {
-                continue;
-            }
-            lines.entry((taken.source, line)).or_default().push(Place {
-                id: *id,
-                chain: taken.chain.iter().copied().collect(),
-                captures: [capture(*id)?, capture(first)?],
-                order: (span.starts, first),
-            });
-        }
-        // Plain facts are also of the line that began when one of their origin was said beside others.
-        if lines.keys().any(|(_, line)| matches!(line, Some(Line::After(_)))) {
-            let plain: Vec<(Option<Id>, Vec<Place>)> = lines
-                .iter()
-                .filter(|((_, line), _)| line.is_none())
-                .map(|((source, _), places)| (*source, places.clone()))
-                .collect();
-            for (source, places) in plain {
-                for place in places {
-                    let line = Some(Line::After(self.origin(place.id)?));
-                    if let Some(places) = lines.get_mut(&(source, line)) {
-                        if self.followers(place.id, scope, place.order.0, 1)?.is_empty() {
-                            places.push(place);
-                        }
-                    }
-                }
+            if !self.never_started(*id, scope, *span)? {
+                let line = (self.taken(*id)?.source, self.line_of_values(*id)?);
+                lines
+                    .entry(line)
+                    .or_default()
+                    .push(self.place_in_line(*id, scope, *span)?);
             }
         }
-        let mut ended: HashMap<Id, (Id, i64)> = HashMap::new();
+        let mut ended = HashMap::new();
         for places in lines.values_mut() {
             places.sort_by_key(|place| std::cmp::Reverse(place.order));
             for earlier in places.iter() {
                 let end = places.partition_point(|later| later.order > earlier.order);
-                let ends = |later: &&Place| {
-                    // One capture gives no order in time to facts that start together.
-                    let starts_later = later.order.0 > earlier.order.0;
-                    let is_apart = later.captures[0] != earlier.captures[0] && later.captures[1] != earlier.captures[1];
-                    (starts_later || is_apart) && later.chain.is_disjoint(&earlier.chain)
-                };
+                let ends = |later: &&Place| later.ends(earlier);
                 let later = match nearest {
                     true => places[..end].iter().rfind(ends),
                     false => places[..end].iter().find(ends),
                 };
-                let Some(later) = later else { continue };
-                // One that is in two lines can be ended in both.
-                let by = (later.id, later.order.0);
-                let known = ended.entry(earlier.id).or_insert(by);
-                let (new, old) = ((by.1, by.0), (known.1, known.0));
-                if if nearest { new < old } else { new > old } {
-                    *known = by;
+                if let Some(later) = later {
+                    ended.insert(earlier.id, (later.id, later.order.0));
                 }
             }
         }
@@ -409,26 +430,178 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(ids)
     }
 
-    /// Whether another fact of the same source and the same line as this one holds now, and came about without the value
-    /// that this one is of. A new one that only follows this one would end it too.
-    pub(crate) fn has_company(&self, id: Id, thing: Id, field: Id, source: Id) -> Result<bool, Refusal> {
-        let (line, origin) = (self.line_of_values(id)?, self.origin(id)?);
-        let scopes: Vec<Option<Id>> = match self.scopes_of(id)? {
-            none if none.is_empty() => vec![None],
-            all => all.into_iter().map(Some).collect(),
-        };
-        for scope in scopes {
-            for one in self.currently(thing, field, scope)?.iter() {
-                if *one != id
-                    && self.taken(*one)?.source == Some(source)
-                    && self.line_of_values(*one)? == line
-                    && self.origin(*one)? != origin
+    fn place_in_line(&self, id: Id, scope: Option<Id>, span: Span) -> Result<Place, Refusal> {
+        let capture = |id| Ok::<_, Refusal>(self.recording(id)?.map_or(id, |recording| recording.id));
+        let chain = self.taken(id)?.chain.clone();
+        let first = self.first(id)?;
+        let mut beside = HashSet::new();
+        for one in &chain {
+            beside.extend(self.held(*one)?.all(v::ADDED_BESIDE));
+        }
+        let mut overtaken_by = None;
+        for (by, _) in self.followers(id, scope, span.starts, usize::MAX)? {
+            for one in &self.taken(by)?.chain {
+                if self
+                    .held(*one)?
+                    .all(v::ADDED_BESIDE)
+                    .any(|beside| chain.contains(&beside))
                 {
-                    return Ok(true);
+                    overtaken_by = Some(overtaken_by.map_or(*one, |known: Id| known.min(*one)));
                 }
             }
         }
-        Ok(false)
+        Ok(Place {
+            id,
+            overtaken_by,
+            chain: chain.into_iter().collect(),
+            beside,
+            captures: [capture(id)?, capture(first)?],
+            order: (span.starts, first),
+        })
+    }
+
+    /// Everything that followed or replaced a fact, or one that it replaced, through any number of steps.
+    fn came_from(&self, id: Id) -> Result<HashSet<Id>, Refusal> {
+        let mut next = self.taken(id)?.chain.clone();
+        let mut found = HashSet::new();
+        while let Some(at) = next.pop() {
+            for role in [v::FOLLOWS, v::REPLACES] {
+                next.extend(self.attached(at, role)?.into_iter().filter(|one| found.insert(*one)));
+            }
+        }
+        Ok(found)
+    }
+
+    /// What an edit of a fact has to say so that the new one takes the place of that value, and of no other, from its
+    /// start on (R1021, R1036, R1037).
+    pub(crate) fn taking_the_place(&self, edit: &Taking) -> Result<Stated, Refusal> {
+        let mut stated = Stated::default();
+        // A program can name a fact that was corrected. What stands is what is changed.
+        let mut named = edit.named;
+        if !edit.replaces && self.is_corrected(named)? {
+            for one in self.corrected_by(named)? {
+                if self.held(one)?.is_fact() {
+                    named = one;
+                }
+            }
+        }
+        let taken = self.taken(named)?;
+        let line = self.line_of_values(named)?;
+        let later = self.came_from(named)?;
+        let scopes: Vec<Option<Id>> = match taken.scopes.as_slice() {
+            [] => vec![None],
+            all => all.iter().copied().map(Some).collect(),
+        };
+        for scope in scopes {
+            let now = self.at(scope)?;
+            let starts = match edit.starts {
+                Starts::Now => Some(now + 1),
+                Starts::At(point) => self.place(point, scope)?,
+                Starts::On(date) => Some(date),
+                Starts::AsBefore => self.span(named, scope)?.map(|span| span.starts),
+            };
+            let (Some(starts), Some(span)) = (starts, self.span(named, scope)?) else {
+                continue;
+            };
+            let old = self.place_in_line(named, scope, span)?;
+            // It comes after all that is recorded, or in the place of what it replaces.
+            let new = match edit.replaces {
+                true => Place {
+                    id: Id::AFTER_ALL,
+                    captures: [Id::AFTER_ALL, old.captures[1]],
+                    order: (starts, old.order.1),
+                    overtaken_by: None,
+                    ..old.clone()
+                },
+                false => Place {
+                    id: Id::AFTER_ALL,
+                    chain: HashSet::new(),
+                    beside: HashSet::new(),
+                    captures: [Id::AFTER_ALL; 2],
+                    order: (starts, Id::AFTER_ALL),
+                    overtaken_by: None,
+                },
+            };
+            let current = self.currently(edit.thing, edit.field, scope)?;
+            // It takes over all that was there up to now, or to the start of what is planned. One that had ended already
+            // takes nothing from what ended it.
+            let until = match current.contains(&named) {
+                true => now,
+                false if !span.started(now) && self.ended_by_follower(named, scope, now)?.is_some() => i64::MIN,
+                false => span.starts,
+            };
+            if taken.source == edit.source && !edit.replaces && old.comes_after(&new) {
+                stated.beside(named);
+            }
+            let mut never_holds = false;
+            for (_, from) in self.followers(edit.named, scope, starts, usize::MAX)? {
+                never_holds |= edit.replaces && from <= starts;
+            }
+            for (id, other) in self.left(edit.thing, edit.field, scope)?.placed {
+                let its = self.taken(id)?;
+                if its.source != edit.source
+                    || self.line_of_values(id)? != line
+                    || self.never_started(id, scope, other)?
+                    || !its.chain.iter().all(|one| !old.chain.contains(one))
+                {
+                    continue;
+                }
+                let place = self.place_in_line(id, scope, other)?;
+                let was_ended = taken.source == edit.source && old.ends(&place);
+                let came_later = later.contains(&id);
+                let is_related = was_ended
+                    || taken.source == edit.source && place.ends(&old)
+                    || taken.follows.iter().any(|one| its.chain.contains(one));
+                let is_there = current.contains(&id) || !other.started(now);
+                if came_later {
+                    // What the named value gave way to does not end with a new start of that one.
+                    if never_holds && new.comes_after(&place) {
+                        stated.beside(id);
+                    }
+                } else if is_there && !is_related {
+                    // The named value stood beside this one, so the new one does too.
+                    if new.comes_after(&place) || place.comes_after(&new) {
+                        stated.beside(id);
+                    }
+                } else if other.starts <= until {
+                    if place.comes_after(&new) {
+                        stated.beside(id);
+                        stated.follow(id);
+                    } else if was_ended && !new.comes_after(&place) {
+                        stated.follow(id);
+                    }
+                }
+            }
+            // What the named value came from, whoever said it, would hold beside the new one where that starts earlier.
+            let mut next = vec![named];
+            let mut seen = HashSet::new();
+            while let Some(later) = next.pop() {
+                if !seen.insert(later) || self.span(later, scope)?.is_none_or(|span| span.starts <= starts) {
+                    continue;
+                }
+                for before in &self.taken(later)?.follows {
+                    if self.held(*before)?.one(v::FIELD) == Some(edit.field) {
+                        stated.follow(*before);
+                        let its = (self.taken(*before)?.source, self.line_of_values(*before)?);
+                        if let Some(span) = self.span(*before, scope)?.filter(|_| its == (edit.source, line)) {
+                            if self.place_in_line(*before, scope, span)?.comes_after(&new) {
+                                stated.beside(*before);
+                            }
+                        }
+                        next.push(*before);
+                    }
+                }
+            }
+        }
+        // A replacement takes over what the replaced one follows, unless it says itself what it follows.
+        if edit.replaces {
+            stated.follows.retain(|one| !taken.follows.contains(one));
+            if !stated.follows.is_empty() {
+                stated.follows.splice(0..0, taken.follows.iter().copied());
+            }
+        }
+        stated.follows.retain(|one| *one != edit.named);
+        Ok(stated)
     }
 
     pub(crate) fn in_doubt(&self, id: Id, recording: &Recording) -> Result<bool, Refusal> {

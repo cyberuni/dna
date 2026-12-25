@@ -33,9 +33,7 @@ pub struct Reader<'n, N: Network + ?Sized> {
     taken: Seen<Id, Rc<Taken>>,
     lines: Seen<Id, Option<Rc<HashMap<Id, i64>>>>,
     /// The line of values that each fact belongs to. What was captured decides it, so it never changes.
-    values: Rc<Seen<Id, Option<Line>>>,
-    /// The fact that each one came from, which never changes either.
-    origins: Rc<Seen<Id, Id>>,
+    values: Rc<Seen<Id, Option<Id>>>,
     pub(super) current: Seen<(Id, Id, Option<Id>), Rc<HashSet<Id>>>,
 }
 
@@ -58,15 +56,6 @@ pub(crate) struct Taken {
     pub source: Option<Id>,
     /// This datum, what it replaced, what that replaced, and so on.
     pub chain: Vec<Id>,
-}
-
-/// A line of values that did not start as a plain fact: a later start ends an earlier one only in one line (R1019).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) enum Line {
-    /// It begins with this fact, which was said beside others.
-    From(Id),
-    /// Those that came from this fact, once one that did was said beside others.
-    After(Id),
 }
 
 /// Where a datum stands on the timeline of a scope.
@@ -124,7 +113,6 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             facts: Rc::default(),
             lines: Seen::default(),
             values: Rc::default(),
-            origins: Rc::default(),
             current: Seen::default(),
         };
         let only = match &settings.whose {
@@ -177,7 +165,6 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             facts: self.facts.clone(),
             lines: Seen::default(),
             values: self.values.clone(),
-            origins: self.origins.clone(),
             current: Seen::default(),
         })
     }
@@ -360,37 +347,9 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(*self.taken(id)?.chain.last().unwrap_or(&id))
     }
 
-    /// The fact that this one came from, through all that each followed or replaced in its field. It can be itself. Those of
-    /// one origin are the values that one value had, one after another (R1019).
-    pub(crate) fn origin(&self, id: Id) -> Result<Id, Refusal> {
-        let mut passed = vec![id];
-        let mut seen = HashSet::from([id]);
-        let origin = loop {
-            let at = passed[passed.len() - 1];
-            if let Some(origin) = self.origins.borrow().get(&at) {
-                break *origin;
-            }
-            let field = self.held(at)?.one(v::FIELD);
-            let followed = match self.taken(at)?.follows.first() {
-                Some(followed) if self.held(*followed)?.one(v::FIELD) == field => *followed,
-                _ => break self.first(at)?,
-            };
-            // Facts of one capture can follow each other in a circle.
-            if !seen.insert(followed) {
-                let circle = passed.iter().skip_while(|one| **one != followed);
-                break circle.copied().min().unwrap_or(at);
-            }
-            passed.push(followed);
-        };
-        self.origins
-            .borrow_mut()
-            .extend(passed.into_iter().map(|one| (one, origin)));
-        Ok(origin)
-    }
-
-    /// The line of values that a fact belongs to, or `None` for the one that the plain facts of its source make. A change
-    /// and a correction belong to the line of the fact that they name (R1019).
-    pub(crate) fn line_of_values(&self, id: Id) -> Result<Option<Line>, Refusal> {
+    /// The line of values that a fact belongs to, by the fact that began it, or `None` for the one that the plain facts
+    /// of its source make. A change and a correction belong to the line of the fact that they name (R1019).
+    pub(crate) fn line_of_values(&self, id: Id) -> Result<Option<Id>, Refusal> {
         let (mut at, mut passed) = (id, vec![]);
         let mut seen = HashSet::new();
         let line = 'line: loop {
@@ -405,11 +364,11 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             let taken = self.taken(at)?;
             for one in &taken.chain {
                 let datum = self.held(*one)?;
-                if datum.one(v::ADDED_BESIDE).is_some() {
-                    break 'line Some(match datum.one(v::FOLLOWS) {
-                        Some(_) => Line::After(self.origin(*one)?),
-                        None => Line::From(*one),
-                    });
+                if datum
+                    .one(v::FIELD)
+                    .is_some_and(|field| datum.connects(Some(v::ADDED_BESIDE), field))
+                {
+                    break 'line Some(*one);
                 }
             }
             let field = self.held(at)?.one(v::FIELD);

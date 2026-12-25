@@ -599,3 +599,22 @@ fn an_offered_command_asks_about_the_same_scope_and_people() {
     let scope = format!("--scope {}", connects["claimed in"].as_str().unwrap());
     assert!(refused["help"][0].as_str().unwrap().contains(&scope), "R583: {refused}");
 }
+
+#[test]
+fn a_removal_cuts_a_long_list_of_what_is_planned() {
+    let ada = Ada::new();
+    let ann = ada.add(&["--name", "Ann"]);
+    ada.done(&["fact", "add", &ann, "job=nurse"]);
+    let plans: Vec<String> = (0..31).map(|at| format!("job=plan{at}")).collect();
+    let mut typed = vec!["fact", "add", &ann];
+    typed.extend(plans.iter().map(String::as_str));
+    typed.extend(["--starts", "2999-01-01"]);
+    ada.done(&typed);
+    let told = ada.run(&["fact", "remove", &ann, "job"]).done();
+    assert!(told.contains("planned_count: 31"), "R1016: {told}");
+    assert!(told.contains("planned[30]{fact,value,since,by}:"), "R1016: {told}");
+    assert_eq!(told.matches("fact remove ").count(), 30, "R1016: {told}");
+    ada.done(&["fact", "add", &ann, "job=vet"]);
+    let answer = ada.json(&["fact", "remove", &ann, "job"]);
+    assert_eq!(answer["planned"].as_array().unwrap().len(), 31, "R1016: {answer}");
+}

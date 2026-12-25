@@ -1435,7 +1435,7 @@ fn a_change_ends_only_the_fact_that_it_names() {
     let large = w.edit(happened(small, w.me).to("l")).unwrap();
     assert!(!is_beside(&w, large), "R1021");
     // From before the start of what it follows, it would be ended by that.
-    let medium = happened(large, bob).to("m").starting(Start::Point(y2010));
+    let medium = happened(large, w.me).to("m").starting(Start::Point(y2010));
     let medium = w.edit(medium).unwrap();
     assert!(is_beside(&w, medium), "R1021");
     assert_eq!(one(&w.ask(), ann, size), [medium], "R1021");

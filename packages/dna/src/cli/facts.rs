@@ -2,7 +2,7 @@
 
 mod show;
 
-use show::{first, Show};
+use show::{first, is_planned, Gathered, Show};
 
 use super::{
     names::{is_identity, listed, Names},
@@ -148,10 +148,7 @@ fn holding(names: &Names<'_>, thing: &str, field: &str) -> Result<Vec<Value>, St
 /// The same in one scope, or in none for `null`, with whether the field is read as a total there, and the facts that
 /// have no place on the timeline of the scope.
 fn held_in(names: &Names<'_>, thing: &str, field: &str, scope: &Value) -> Result<(Vec<Value>, bool, Value), Stop> {
-    let mut asked = names.now()?;
-    if !scope.is_null() {
-        asked["scopes"] = json!([scope]);
-    }
+    let asked = asked_in(names, scope)?;
     let answer = names.ask(&json!({ "do": "state", "thing": thing, "field": field, "asked": asked }))?;
     let state = &answer["state"][0];
     let facts = match state["facts"].as_array() {
@@ -231,6 +228,15 @@ fn meant(words: &[String]) -> Vec<Word> {
 /// A command as words, to offer it.
 fn command(words: &[&str]) -> Vec<Word> {
     words.iter().map(|word| word.to_string().into()).collect()
+}
+
+/// The command that shows the past of a field, in the scope of the fact that it is offered after.
+fn history_of(thing: &str, field: &str, scope: &Value) -> Vec<Word> {
+    let mut words = command(&["fact", "show", thing, field, "--history"]);
+    if let Some(scope) = scope.as_str() {
+        words.extend(command(&["--scope", scope]));
+    }
+    words
 }
 
 fn with_by(mut words: Vec<Word>, by: &str) -> Vec<Word> {
@@ -572,24 +578,18 @@ fn still_holds(
     let thing = first(datum, "subject").unwrap_or_default();
     let field = first(datum, "field").unwrap_or_default();
     let scope = scope_of(&replaced_by(names, datum)?);
-    let mut asked = names.now()?;
-    if !scope.is_null() {
-        asked["scopes"] = json!([scope]);
-    }
-    let answer = names.ask(&json!({
-        "do": "state", "thing": thing, "field": field, "others_too": true, "asked": asked,
-    }))?;
+    let state = state(names, thing, field, &scope, true)?;
     let (mut held, ..) = held_in(names, thing, field, &scope)?;
     if held.iter().any(|one| one["fact"] == id) {
         return Ok(());
     }
-    let others = answer["state"][0]["others"].as_array().cloned().unwrap_or_default();
+    let others = state["others"].as_array().cloned().unwrap_or_default();
     let other = |id: &str| others.iter().find(|one| one["id"] == id);
     let by = datum["recording"]["by"].as_str().unwrap_or_default();
     let counted = names.included()?.iter().any(|one| one == by);
     if let Some(one) = other(id) {
         let is_none = |name: &str| one[name].as_array().is_none_or(Vec::is_empty);
-        let is_unplaced = answer["state"][0]["unplaced"]
+        let is_unplaced = state["unplaced"]
             .as_array()
             .is_some_and(|all| all.iter().any(|one| one == id));
         // One that starts later, or has no place on a timeline, holds nothing now and still stands.
@@ -620,7 +620,7 @@ fn still_holds(
         .map(typed)
         .collect::<Vec<_>>();
     let lines = match lines.is_empty() {
-        true => vec![command(&["fact", "show", thing, field, "--history"])],
+        true => vec![history_of(thing, field, &scope)],
         false => lines,
     };
     let facts = said_by(cli, names, held)?;
@@ -881,7 +881,8 @@ impl Change {
             ("about", cli.labels(names, std::slice::from_ref(&thing))?.into()),
             ("field", cli.labels(names, std::slice::from_ref(&field))?.into()),
         ];
-        let history = vec![(thing, names.typed(&field))];
+        let scope = scope_of(&replaced_by(names, &datum)?);
+        let history = vec![(thing, names.typed(&field), scope)];
         self.edit(cli, verb, names, by, &edits, vec![was], &about, history, vec![])
     }
 
@@ -968,7 +969,7 @@ impl Change {
             }
             edits.push((id, value.to_owned(), field));
             was.push(one.clone());
-            history.push((held.clone(), text.to_owned()));
+            history.push((held.clone(), text.to_owned(), Value::Null));
         }
         self.edit(cli, verb, names, by, &edits, was, &[], history, folded)
     }
@@ -984,7 +985,7 @@ impl Change {
         edits: &[(String, String, String)],
         was: Vec<Value>,
         about: &[(&str, Value)],
-        history: Vec<(String, String)>,
+        history: Vec<(String, String, Value)>,
         folded: Vec<String>,
     ) -> Result<(), Stop> {
         let view = names.view()?.to_owned();
@@ -1012,9 +1013,9 @@ impl Change {
             })
         })?;
         let mut steps = cli.out.steps();
-        for (thing, field) in history {
+        for (thing, field, scope) in history {
             // The edit can change the name that the thing was typed by.
-            steps.offer(&["fact", "show", &names.said(&thing), &field, "--history"], Some(&view));
+            steps.command(&history_of(&names.said(&thing), &field, &scope), Some(&view));
         }
         match folded.as_slice() {
             [] => {}
@@ -1145,12 +1146,15 @@ impl Remove {
         let scope = scope_of(&chain);
         can_end(&names, &id, &thing_id, &field_id, &scope)?;
         let removal = json!([{ "connects": { "removes": id, "starts at": "#recording" } }]);
-        // Nobody else has changed, corrected, or removed it meanwhile.
-        let mut asked = names.now()?;
-        if !scope.is_null() {
-            asked["scopes"] = json!([scope]);
-        }
-        let unless: Vec<Value> = ["replaces", "follows", "removes"]
+        // Nobody else has corrected or removed it meanwhile, or changed it where a change ends it: a field read as
+        // "current" is the only one that a fact leaves when another one follows it (ask#R217, ask#R218).
+        let before = state(&names, &thing_id, &field_id, &scope, false)?;
+        let roles = match before["rule"] == "current" {
+            true => &["replaces", "removes", "follows"][..],
+            false => &["replaces", "removes"],
+        };
+        let asked = asked_in(&names, &scope)?;
+        let unless: Vec<Value> = roles
             .iter()
             .map(|role| json!({ "do": "connecting", "connects": [{ "role": role, "to": id }], "asked": asked }))
             .collect();
@@ -1166,8 +1170,8 @@ impl Remove {
         };
         let mut steps = cli.out.steps();
         // The fact that was removed can be the name that the thing was typed by.
-        steps.offer(
-            &["fact", "show", &names.said(&thing), &names.typed(&field), "--history"],
+        steps.command(
+            &history_of(&names.said(&thing), &names.typed(&field), &scope),
             Some(&view),
         );
         let mut lead = vec![("removed", said_by(cli, &names, vec![was])?.into())];
@@ -1193,9 +1197,58 @@ impl Remove {
             answer["holds"] = left.into();
             answer["note"] = note.into();
         }
+        // What is planned stands on its own, so it starts all the same.
+        let planned = planned(&names, &state(&names, &thing_id, &field_id, &scope, true)?)?;
+        if !planned.is_empty() {
+            for one in &planned {
+                let id = one["fact"].as_str().unwrap_or_default();
+                steps.command(&self.typed(&[id]), Some(&view));
+            }
+            let planned = said_by(cli, &names, planned)?;
+            lead.push(("planned", planned.clone().into()));
+            answer["planned"] = planned.into();
+        }
         cli.captured(&answer, &lead, steps);
         Ok(())
     }
+}
+
+/// The moment and the view of a question, in one scope, or in none for `null`.
+fn asked_in(names: &Names<'_>, scope: &Value) -> Result<Value, Stop> {
+    let mut asked = names.now()?;
+    if !scope.is_null() {
+        asked["scopes"] = json!([scope]);
+    }
+    Ok(asked)
+}
+
+/// The state of one field of a thing, and with it the facts that do not hold when `others_too`.
+fn state(names: &Names<'_>, thing: &str, field: &str, scope: &Value, others_too: bool) -> Result<Value, Stop> {
+    let asked = asked_in(names, scope)?;
+    let answer = names.ask(&json!({
+        "do": "state", "thing": thing, "field": field, "others_too": others_too, "asked": asked,
+    }))?;
+    Ok(answer["state"][0].clone())
+}
+
+/// The facts of a state that start later and still stand: each with its identity, value, start, and author.
+fn planned(names: &Names<'_>, state: &Value) -> Result<Vec<Value>, Stop> {
+    let others = state["others"].as_array().into_iter().flatten();
+    let others: Vec<&Value> = others.filter(|one| is_planned(one)).collect();
+    let mut gathered = Gathered::of(names);
+    gathered.ahead(others.iter().copied())?;
+    let mut planned = vec![];
+    for one in others {
+        let chain = replaced_by(names, one)?;
+        let since = match chain.iter().find_map(|one| first(one, "starts at")) {
+            Some(point) => gathered.date(point)?,
+            None => None,
+        };
+        planned.push(json!({
+            "fact": one["id"], "value": value_of(one), "since": since, "by": one["recording"]["by"],
+        }));
+    }
+    Ok(planned)
 }
 
 /// A fact, what it replaced, what that replaced, and so on.

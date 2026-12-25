@@ -11,7 +11,7 @@ use crate::cli::{
 };
 use clap::Args;
 use serde_json::{json, Map, Value};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 #[derive(Args)]
 pub struct Show {
@@ -129,12 +129,17 @@ impl Show {
 
     /// This command on these words, with the options that say whose datums are read, and in which scopes.
     fn typed(&self, words: &[String], history: bool) -> Vec<Word> {
-        let mut all = command(&["fact", "show"]);
-        all.extend(command(&words.iter().map(String::as_str).collect::<Vec<_>>()));
+        let words: Vec<&str> = words.iter().map(String::as_str).collect();
+        let mut all = command(&[&["fact", "show"], &words[..]].concat());
         if history {
             all.extend(command(&["--history"]));
         }
-        for scope in &self.asked.scopes {
+        self.asked_alike(all, &self.asked.scopes)
+    }
+
+    /// Another command that asks in these scopes, about what the same people said.
+    fn asked_alike(&self, mut all: Vec<Word>, scopes: &[String]) -> Vec<Word> {
+        for scope in scopes {
             all.extend(command(&["--scope", scope]));
         }
         for one in &self.asked.only {
@@ -185,11 +190,16 @@ impl Show {
             "do": "state", "thing": thing, "field": field, "others_too": !self.at_a_moment(), "asked": asked,
         });
         let mut answer = names.ask(&request)?;
-        let mut gathered = Gathered {
-            names,
-            facts: BTreeMap::new(),
-            dates: BTreeMap::new(),
-        };
+        let mut gathered = Gathered::of(names);
+        let shown = answer["state"].as_array().into_iter().flatten();
+        gathered.ahead(shown.flat_map(|state| {
+            let planned = state["others"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|one| is_planned(one));
+            state["facts"].as_array().into_iter().flatten().chain(planned)
+        }))?;
         let mut rows: Vec<Map<String, Value>> = vec![];
         let mut dropped = false;
         let mut people: Vec<Value> = vec![];
@@ -369,9 +379,6 @@ impl Show {
             Some(field) => format!("0 facts of {field:?} about {:?}", self.words[0]),
             None => format!("0 facts about {:?}", self.words[0]),
         };
-        let words: Vec<&str> = self.words.iter().map(String::as_str).collect();
-        let mut next = command(&["fact", "show"]);
-        next.extend(command(&words));
         let account = Account {
             of: (thing, field),
             rows,
@@ -380,7 +387,7 @@ impl Show {
             empty,
             about_it: 0,
             none,
-            next: vec![next],
+            next: vec![self.typed(&self.words, false)],
         };
         tell(cli, names, view, account)
     }
@@ -401,6 +408,11 @@ impl Show {
         let thing = first(&datum, "subject").unwrap_or_default().to_owned();
         let field = first(&datum, "field").unwrap_or_default().to_owned();
         let mut question = self.question(names, asked)?;
+        // A fact is shown in its own scope, whichever was typed.
+        let scopes = match scope.as_str() {
+            Some(scope) => vec![scope.to_owned()],
+            None => self.asked.scopes.clone(),
+        };
         if !scope.is_null() {
             question.scopes = vec![scope];
         }
@@ -428,8 +440,11 @@ impl Show {
         };
         let into: Vec<String> = rows.iter().flat_map(|row| row.became.replacements().to_vec()).collect();
         let mut next = vec![match self.history {
-            true => command(&["fact", "show", &names.said(&thing), &names.typed(&field)]),
-            false => command(&["fact", "show", word, "--history"]),
+            true => self.asked_alike(
+                command(&["fact", "show", &names.said(&thing), &names.typed(&field)]),
+                &scopes,
+            ),
+            false => self.typed(&self.words, true),
         }];
         // What is said about the fact itself is not about the thing, so it is told apart.
         let about = names.ask(&json!({ "do": "state", "thing": id, "asked": asked }))?;
@@ -441,10 +456,10 @@ impl Show {
             .map(|state| state["facts"].as_array().map_or(1, Vec::len))
             .sum();
         if said_about {
-            next.push(command(&["datum", "show", &id]));
+            next.push(self.asked_alike(command(&["datum", "show", &id]), &self.asked.scopes));
         }
         if !self.history {
-            next.extend(into.iter().map(|one| command(&["fact", "show", one])));
+            next.extend(into.iter().map(|one| self.typed(std::slice::from_ref(one), false)));
         }
         let account = Account {
             of: (&thing, Some(&field)),
@@ -467,7 +482,7 @@ fn said(fact: &Value) -> (Value, bool) {
 }
 
 /// Whether a fact that DNA gives beside those that hold is one that starts later and still stands.
-fn is_planned(other: &Value) -> bool {
+pub(super) fn is_planned(other: &Value) -> bool {
     let is_none = |name: &str| other[name].as_array().is_none_or(Vec::is_empty);
     other["starts_later"] == true && is_none("corrected_by") && is_none("removed_by") && is_none("ended_by")
 }
@@ -482,11 +497,7 @@ impl<'n, 'a> History<'n, 'a> {
     /// Reads the facts of one field of a thing, or of every field.
     fn read(names: &'n Names<'a>, thing: &str, field: Option<&str>, question: &Question<'_>) -> Result<Self, Stop> {
         let mut history = History {
-            gathered: Gathered {
-                names,
-                facts: BTreeMap::new(),
-                dates: BTreeMap::new(),
-            },
+            gathered: Gathered::of(names),
             dropped: false,
         };
         let answer = names.ask(&json!({
@@ -535,6 +546,7 @@ impl<'n, 'a> History<'n, 'a> {
                 history.gathered.facts.entry(number(&id)).or_insert((id, past));
             }
         }
+        history.gathered.what_became()?;
         Ok(history)
     }
 
@@ -861,17 +873,71 @@ fn number(id: &str) -> u64 {
         .unwrap_or(0)
 }
 
-struct Gathered<'n, 'a> {
+pub(super) struct Gathered<'n, 'a> {
     names: &'n Names<'a>,
     facts: BTreeMap<u64, (String, Past)>,
+    /// What corrected or removed them.
+    others: BTreeMap<String, Value>,
     dates: BTreeMap<String, Option<String>>,
 }
 
-impl Gathered<'_, '_> {
+/// How many datums one request gets, so that no answer grows without end.
+const AT_ONCE: usize = 1000;
+
+impl<'n, 'a> Gathered<'n, 'a> {
+    pub(super) fn of(names: &'n Names<'a>) -> Self {
+        Gathered {
+            names,
+            facts: BTreeMap::new(),
+            others: BTreeMap::new(),
+            dates: BTreeMap::new(),
+        }
+    }
+
+    /// Gets the dates of many datums together, since asking for one at a time is slow for a long history.
+    pub(super) fn ahead<'v>(&mut self, datums: impl Iterator<Item = &'v Value>) -> Result<(), Stop> {
+        let points: BTreeSet<&str> = datums
+            .flat_map(|one| ["starts at", "ends at"].map(|role| first(one, role)))
+            .flatten()
+            .filter(|point| !self.dates.contains_key(*point))
+            .collect();
+        let points: Vec<&str> = points.into_iter().collect();
+        for part in points.chunks(AT_ONCE) {
+            let got = self.names.ask(&json!({ "do": "get", "ids": part }))?;
+            for (point, datum) in part.iter().zip(got["datums"].as_array().into_iter().flatten()) {
+                let date = datum["content"].as_str().map(str::to_owned);
+                self.dates.insert((*point).to_owned(), date);
+            }
+        }
+        Ok(())
+    }
+
+    /// The same for what corrected or removed the facts, and for all of their dates.
+    fn what_became(&mut self) -> Result<(), Stop> {
+        let by = self
+            .facts
+            .values()
+            .flat_map(|(_, past)| past.corrected_by.iter().chain(&past.removed_by));
+        let by: BTreeSet<&String> = by.filter(|id| !self.facts.contains_key(&number(id))).collect();
+        let by: Vec<&String> = by.into_iter().collect();
+        for part in by.chunks(AT_ONCE) {
+            let got = self.names.ask(&json!({ "do": "get", "ids": part }))?;
+            let datums = got["datums"].as_array().into_iter().flatten();
+            self.others
+                .extend(part.iter().map(|id| (*id).clone()).zip(datums.cloned()));
+        }
+        let all: Vec<Value> = self.facts.values().map(|(_, past)| past.fact.clone()).collect();
+        let others: Vec<Value> = self.others.values().cloned().collect();
+        self.ahead(all.iter().chain(&others))
+    }
+
     /// A datum as it was captured, which can be one that the view does not count.
     fn datum(&self, id: &str) -> Result<Value, Stop> {
         if let Some((_, past)) = self.facts.get(&number(id)) {
             return Ok(past.fact.clone());
+        }
+        if let Some(datum) = self.others.get(id) {
+            return Ok(datum.clone());
         }
         let got = self.names.ask(&json!({ "do": "get", "ids": [id] }))?;
         Ok(got["datums"][0].clone())
@@ -891,7 +957,7 @@ impl Gathered<'_, '_> {
         }
     }
 
-    fn date(&mut self, point: &str) -> Result<Option<String>, Stop> {
+    pub(super) fn date(&mut self, point: &str) -> Result<Option<String>, Stop> {
         if let Some(date) = self.dates.get(point) {
             return Ok(date.clone());
         }
@@ -912,26 +978,85 @@ impl Gathered<'_, '_> {
 /// The next one listed is the one recorded last among those that no fact still to be listed followed, replaced, or
 /// ended. When there is none such, it is the one recorded last.
 fn order(gathered: &Gathered<'_, '_>, listed: &[String]) -> Vec<String> {
-    // Whether the first one followed, replaced, or ended the second.
-    let is_over = |later: &str, earlier: &str| {
-        let (_, one) = &gathered.facts[&number(later)];
-        let names = |role: &str| first(&one.fact, role) == Some(earlier);
-        let (_, other) = &gathered.facts[&number(earlier)];
-        names("follows") || names("replaces") || other.ended_by.iter().any(|by| by == later)
-    };
-    let mut left: Vec<String> = listed.to_vec();
+    let ids: BTreeMap<u64, &String> = listed.iter().map(|id| (number(id), id)).collect();
+    let mut over: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
+    for at in ids.keys() {
+        let (_, past) = &gathered.facts[at];
+        for before in ["follows", "replaces"]
+            .map(|role| first(&past.fact, role))
+            .into_iter()
+            .flatten()
+        {
+            over.entry(*at).or_default().push(number(before));
+        }
+        for later in &past.ended_by {
+            over.entry(number(later)).or_default().push(*at);
+        }
+    }
+    let numbers: Vec<u64> = ids.keys().copied().collect();
+    let ordered = latest_first(&numbers, |one| over.remove(&one).unwrap_or_default());
+    ordered.iter().map(|number| ids[number].clone()).collect()
+}
+
+/// Puts each one after all that are over it, and otherwise the highest first. In a circle, the highest comes first.
+/// `under` gives those that one is over. It is asked once for each, so the work grows with how many there are.
+fn latest_first(all: &[u64], mut under: impl FnMut(u64) -> Vec<u64>) -> Vec<u64> {
+    let mut left: BTreeSet<u64> = all.iter().copied().collect();
+    let mut below: BTreeMap<u64, BTreeSet<u64>> = BTreeMap::new();
+    let mut above: BTreeMap<u64, usize> = BTreeMap::new();
+    for one in all {
+        let under: BTreeSet<u64> = under(*one)
+            .into_iter()
+            .filter(|other| other != one && left.contains(other))
+            .collect();
+        for other in &under {
+            *above.entry(*other).or_default() += 1;
+        }
+        below.insert(*one, under);
+    }
+    let mut free: BTreeSet<u64> = left.iter().filter(|one| !above.contains_key(one)).copied().collect();
     let mut ordered = vec![];
-    while !left.is_empty() {
-        let free = |id: &&String| !left.iter().any(|other| other != *id && is_over(other, id));
-        let next = left
-            .iter()
-            .filter(free)
-            .max_by_key(|id| number(id))
-            .or_else(|| left.iter().max_by_key(|id| number(id)))
-            .cloned()
-            .unwrap_or_default();
-        left.retain(|id| *id != next);
+    while let Some(next) = free.pop_last().or_else(|| left.last().copied()) {
+        left.remove(&next);
         ordered.push(next);
+        for other in below.remove(&next).unwrap_or_default() {
+            let above = above.entry(other).or_default();
+            *above = above.saturating_sub(1);
+            if *above == 0 && left.contains(&other) {
+                free.insert(other);
+            }
+        }
     }
     ordered
+}
+
+#[cfg(test)]
+mod tests {
+    use super::latest_first;
+
+    #[test]
+    fn a_long_history_is_ordered_in_one_pass() {
+        const MANY: u64 = 100_000;
+        let all: Vec<u64> = (0..MANY).collect();
+        let mut asked = 0;
+        // Each one is over the next, so the numbers alone would give the reverse.
+        let ordered = latest_first(&all, |one| {
+            asked += 1;
+            vec![one + 1]
+        });
+        assert_eq!(ordered, all, "R891");
+        assert_eq!(asked, MANY, "R891: each fact is looked at once");
+    }
+
+    #[test]
+    fn what_is_over_another_comes_first_and_a_circle_ends() {
+        let under = |one| match one {
+            1 => vec![4],
+            2 => vec![3],
+            3 => vec![2],
+            _ => vec![],
+        };
+        // 4 waits for 1. 2 and 3 are over each other, so of those the last one goes first.
+        assert_eq!(latest_first(&[1, 2, 3, 4, 5], under), [5, 1, 4, 3, 2], "R891");
+    }
 }

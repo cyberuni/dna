@@ -141,35 +141,12 @@ impl Edit {
             edited = edited.link(v::STARTS_AT, start);
         }
         edited = match meaning {
-            Meaning::Happened => {
-                let followed = edited.link(v::FOLLOWS, self.fact);
-                // It takes the place of the fact that it follows. It is said beside the others where a line of plain facts
-                // would do more than that: where its source has another value in the line, which nobody named, or where
-                // the plain fact starts no earlier than this one, and so would end it (R1021).
-                let source = match self.from.unwrap_or(by) {
-                    Ref::Held(source) => Some(source),
-                    _ => None,
-                };
-                let scope = scopes.first().copied();
-                let starts = match &self.start {
-                    Some(Start::Point(point)) => reader.place(*point, scope)?,
-                    Some(Start::Date(date)) => moment::parse(date),
-                    // Its recording comes after all that is there.
-                    None => Some(reader.at(scope)? + 1),
-                };
-                let is_first = match (starts, reader.span(self.fact, scope)?) {
-                    (Some(starts), Some(span)) => starts <= span.starts && reader.line_of_values(self.fact)?.is_none(),
-                    _ => false,
-                };
-                let has_company = match source {
-                    Some(source) => reader.has_company(self.fact, thing, field, source)?,
-                    None => false,
-                };
-                match is_first || has_company {
-                    true => followed.link(v::ADDED_BESIDE, field),
-                    false => followed,
-                }
-            }
+            Meaning::Happened => self.following(
+                &reader,
+                edited.link(v::FOLLOWS, self.fact),
+                (thing, field),
+                scopes.first().copied(),
+            )?,
             Meaning::RecordedWrongly => edited.link(v::REPLACES, self.fact),
         };
         datums.insert(0, edited);
@@ -180,5 +157,59 @@ impl Edit {
             why: self.why,
             unless: vec![],
         })
+    }
+
+    /// Has a new fact, which follows the one that the edit names, take the place of the value that
+    /// this one is of, and of no other (R1021).
+    fn following<N: Network + ?Sized>(
+        &self,
+        reader: &Reader<'_, N>,
+        mut new: NewDatum,
+        (thing, field): (Id, Id),
+        scope: Option<Id>,
+    ) -> Result<NewDatum, CaptureRefusal> {
+        let starts = match &self.start {
+            Some(Start::Point(point)) => reader.place(*point, scope)?,
+            Some(Start::Date(date)) => moment::parse(date),
+            // Its recording comes after all that is there.
+            None => Some(reader.at(scope)? + 1),
+        };
+        // The latest start of a fact and of what stands in its place, since a program can name one that was corrected.
+        let start_of = |id| -> Result<Option<i64>, Refusal> {
+            let mut starts = reader.span(id, scope)?.map(|span| span.starts);
+            for one in reader.corrected_by(id)? {
+                if reader.held(one)?.is_fact() {
+                    starts = starts.max(reader.span(one, scope)?.map(|span| span.starts));
+                }
+            }
+            Ok(starts)
+        };
+        let has_company = match self.from.or(self.by) {
+            Some(Ref::Held(source)) => reader.has_company(self.fact, thing, field, source)?,
+            _ => false,
+        };
+        // It is said beside the others where a line of plain facts would do more than take that place: where its source
+        // has another value in the line, which nobody named, or where the plain fact starts no earlier than this one, and
+        // so would end it.
+        let is_plain = reader.line_of_values(self.fact)?.is_none();
+        let is_first = is_plain && starts.is_some() && start_of(self.fact)? >= starts;
+        if has_company || is_first {
+            new = new.link(v::ADDED_BESIDE, field);
+        }
+        let mut also = vec![];
+        // Where it starts before the fact that it follows, it takes the place of what that one followed as well: those
+        // would hold beside it, or end it.
+        let mut later = self.fact;
+        while starts.is_some() && start_of(later)? > starts {
+            let Some(before) = reader.taken(later)?.follows.first().copied() else {
+                break;
+            };
+            if before == self.fact || also.contains(&before) || reader.held(before)?.one(v::FIELD) != Some(field) {
+                break;
+            }
+            also.push(before);
+            later = before;
+        }
+        Ok(also.into_iter().fold(new, |new, one| new.link(v::FOLLOWS, one)))
     }
 }

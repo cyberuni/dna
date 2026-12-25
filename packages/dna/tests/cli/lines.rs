@@ -410,3 +410,192 @@ fn a_search_for_what_was_corrected_too_marks_what_was_removed() {
     let out = ada.done(&["datum", "search", "quokka", "--corrected-too"]);
     assert!(out.contains("removed") && !out.contains("corrected"), "R578: {out}");
 }
+
+/// The request that a program sends for a change of one fact.
+fn edited(ada: &Ada, fact: &str, value: &str) -> Value {
+    let edit = json!({
+        "do": "edit", "fact": fact, "content": value, "meaning": "happened", "by": ada.me, "view": "chat",
+    });
+    ask(ada, &edit)["fact"].clone()
+}
+
+#[test]
+fn a_program_that_keeps_the_first_identity_has_the_latest_value() {
+    let ada = Ada::new();
+    let ann = ada.add(&["--name", "Ann"]);
+    let first = [
+        plain(&ada, &ann, "status", "todo", None),
+        added(&ada, &[&ann, "mood=todo"]),
+    ];
+    for (fact, field) in first.iter().zip(["status", "mood"]) {
+        for value in ["doing", "review", "done"] {
+            edited(&ada, fact, value);
+            assert_eq!(holds(&ada, &ann, field), [value], "R1021");
+        }
+        let all = [
+            ("done", "holds"),
+            ("review", "changed"),
+            ("doing", "changed"),
+            ("todo", "changed"),
+        ];
+        assert_eq!(past(&ada, &ann, field), pairs(&all), "R1026");
+    }
+}
+
+#[test]
+fn of_two_changes_at_once_the_later_one_holds() {
+    let ada = Ada::new();
+    let ann = ada.add(&["--name", "Ann"]);
+    for round in 0..6 {
+        let field = format!("status{round}");
+        match round % 2 {
+            0 => plain(&ada, &ann, &field, "todo", None),
+            _ => added(&ada, &[&ann, &format!("{field}=todo")]),
+        };
+        let both = ["review", "done"].map(|value| words(&["fact", "change", &ann, &format!("{field}={value}")]));
+        assert_eq!(ada.at_once(&both), 2, "R1021");
+        assert_eq!(holds(&ada, &ann, &field).len(), 1, "R1021");
+    }
+}
+
+#[test]
+fn a_change_from_before_an_earlier_value_is_what_holds() {
+    let ada = Ada::new();
+    let ann = ada.add(&["--name", "Ann"]);
+    ada.done(&["fact", "add", &ann, "job=nurse", "--starts", "2020-01-01"]);
+    plain(&ada, &ann, "role", "nurse", Some("2020-01-01"));
+    for field in ["job", "role"] {
+        ada.done(&["fact", "change", &ann, &format!("{field}=boss")]);
+        ada.done(&[
+            "fact",
+            "change",
+            &ann,
+            &format!("{field}=cook"),
+            "--starts",
+            "2018-01-01",
+        ]);
+        for more in [&[][..], &["--at", "2021-01-01"]] {
+            assert_eq!(holds_with(&ada, &ann, field, more), ["cook"], "R1036: {field}");
+        }
+        let all = [("cook", "holds"), ("boss", "never-held"), ("nurse", "never-held")];
+        assert_eq!(past(&ada, &ann, field), pairs(&all), "R1036: {field}");
+    }
+}
+
+#[test]
+fn a_changed_value_is_removed_where_the_change_did_not_end_it() {
+    let ada = Ada::new();
+    let ann = ada.add(&["--name", "Ann"]);
+    let (tag, price) = (field(&ada, "tag"), field(&ada, "price"));
+    let reads = json!({ tag.as_str(): "every", price.as_str(): "sum" });
+    ask(
+        &ada,
+        &json!({ "do": "new-view", "name": "rules", "by": ada.me, "include": [ada.me], "reads": reads }),
+    );
+    // `mentions` is read as "every" in each view.
+    for (field, view) in [("mentions", "chat"), ("tag", "rules")] {
+        let bob = added(&ada, &[&ann, &format!("{field}=bob")]);
+        ada.done(&["fact", "change", &bob, "cid"]);
+        let refused = ada.refused(&["fact", "remove", &ann, field, "--view", view], "several-facts");
+        assert!(
+            refused["help"].to_string().contains(&format!("fact remove {bob}")),
+            "R906: {refused}"
+        );
+        ada.done(&["fact", "remove", &bob, "--view", view]);
+        assert_eq!(holds_with(&ada, &ann, field, &["--view", view]), ["cid"], "R906");
+        ada.done(&["fact", "remove", &ann, field, "--view", view]);
+        assert!(holds_with(&ada, &ann, field, &["--view", view]).is_empty(), "R906");
+    }
+    let two = added(&ada, &[&ann, "price=2"]);
+    ada.done(&["fact", "change", &two, "3", "--view", "rules"]);
+    let total = || {
+        let asked = json!({ "do": "state", "thing": ann, "field": price, "asked": { "view": "rules" } });
+        ask(&ada, &asked)["state"][0]["total"].clone()
+    };
+    assert_eq!(total(), 5);
+    ada.done(&["fact", "remove", &two, "--view", "rules"]);
+    assert_eq!(total(), 3, "R906");
+}
+
+#[test]
+fn a_removal_tells_what_is_planned() {
+    let ada = Ada::new();
+    let ann = ada.add(&["--name", "Ann"]);
+    ada.done(&["fact", "add", &ann, "job=nurse"]);
+    ada.done(&["fact", "change", &ann, "job=doctor", "--starts", "2999-01-01"]);
+    let doctor = ada.json(&["fact", "show", &ann, "job"])["facts"][1]["fact"].clone();
+    let typed = ["fact", "remove", &ann, "job"];
+    let told = ada.run(&typed);
+    assert_eq!(holds_with(&ada, &ann, "job", &["--at", "2999-06-01"]), ["doctor"]);
+    ada.follow_all(&told);
+    let told = told.done();
+    assert!(told.contains("planned[1]{fact,value,since,by}:"), "R1016: {told}");
+    assert!(told.contains("doctor,2999-01-01,"), "R1016: {told}");
+    let cancel = format!("fact remove {}", doctor.as_str().unwrap());
+    // The step that was offered cancelled it. JSON tells the same, and nothing where nothing is planned.
+    assert!(told.contains(&cancel), "R1016: {told}");
+    assert!(
+        holds_with(&ada, &ann, "job", &["--at", "2999-06-01"]).is_empty(),
+        "R1016"
+    );
+    ada.done(&["fact", "add", &ann, "job=vet"]);
+    ada.done(&["fact", "change", &ann, "job=judge", "--starts", "2999-01-01"]);
+    let judge = ada.json(&["fact", "show", &ann, "job"])["facts"][1]["fact"].clone();
+    let answer = ada.json(&typed);
+    let plan = json!([{ "fact": judge, "value": "judge", "since": "2999-01-01", "by": ada.me }]);
+    assert_eq!(answer["planned"], plan, "R1016: {answer}");
+    ada.done(&["fact", "add", &ann, "hat=red"]);
+    assert!(ada.json(&["fact", "remove", &ann, "hat"])["planned"].is_null(), "R1016");
+}
+
+#[test]
+fn an_offered_command_asks_about_the_same_scope_and_people() {
+    let ada = Ada::new();
+    let ann = ada.add(&["--name", "Ann"]);
+    let home = field(&ada, "home");
+    let plan = ada.add(&["plan b"]);
+    let mut said = vec![];
+    for value in ["Rome", "Oslo", "Kyiv"] {
+        let connects = json!({ "subject": ann, "field": home, "claimed in": plan, "added beside": home });
+        let datums = json!([{ "key": "fact", "content": value, "connects": connects }]);
+        let made = ask(&ada, &json!({ "do": "capture", "by": ada.me, "datums": datums }));
+        said.push(made["keys"]["fact"].as_str().unwrap().to_owned());
+    }
+    let scope = format!("--scope {plan}");
+    let offers = |typed: &[&str], wanted: &[&str]| {
+        let told = ada.run(typed);
+        ada.follow_all(&told);
+        let told = told.done();
+        let lines: Vec<&str> = told.lines().filter(|line| line.contains("dna fact show")).collect();
+        assert!(!lines.is_empty(), "R583: {told}");
+        for line in lines {
+            assert!(wanted.iter().all(|one| line.contains(one)), "R583: {line}");
+        }
+    };
+    offers(&["fact", "change", &said[0], "Bern"], &[&scope]);
+    offers(&["fact", "correct", &said[1], "Bonn"], &[&scope]);
+    offers(&["fact", "remove", &said[2]], &[&scope]);
+    offers(&["fact", "show", &said[2], "--history"], &[&scope]);
+    let more = ["--scope", &plan, "--only", &ada.me, "--include-all"];
+    for asked in [&more[..4], &[&more[..2], &more[4..]].concat()] {
+        let wanted: Vec<String> = match asked.len() {
+            4 => vec![scope.clone(), format!("--only {}", ada.me)],
+            _ => vec![scope.clone(), "--include-all".to_owned()],
+        };
+        let wanted: Vec<&str> = wanted.iter().map(String::as_str).collect();
+        offers(&[&["fact", "show", &ann, "home"], asked].concat(), &wanted);
+        offers(&[&["fact", "show", &ann, "home", "--history"], asked].concat(), &wanted);
+        offers(&[&["fact", "show", &ann, "--history"], asked].concat(), &wanted);
+        offers(&[&["fact", "show", &said[0]], asked].concat(), &wanted);
+        offers(&[&["fact", "show", &said[0], "--history"], asked].concat(), &wanted);
+    }
+    // Where nothing holds in the scope any more, a refusal offers its past.
+    let connects = json!({ "subject": ann, "field": home, "claimed in": ada.add(&["plan c"]) });
+    let datums = json!([{ "key": "fact", "content": "Rome", "connects": connects }]);
+    let made = ask(&ada, &json!({ "do": "capture", "by": ada.me, "datums": datums }));
+    let alone = made["keys"]["fact"].as_str().unwrap();
+    ada.done(&["fact", "remove", alone]);
+    let refused = ada.refused(&["fact", "remove", alone], "not-holding");
+    let scope = format!("--scope {}", connects["claimed in"].as_str().unwrap());
+    assert!(refused["help"][0].as_str().unwrap().contains(&scope), "R583: {refused}");
+}

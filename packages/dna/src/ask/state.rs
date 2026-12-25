@@ -311,6 +311,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         at: i64,
         nearest: bool,
     ) -> Result<HashMap<Id, (Id, i64)>, Refusal> {
+        #[derive(Clone)]
         struct Place {
             id: Id,
             chain: HashSet<Id>,
@@ -328,8 +329,12 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             let capture = |id| Ok::<_, Refusal>(self.recording(id)?.map_or(id, |recording| recording.id));
             let line = self.line_of_values(*id)?;
             // One that was followed from no later than its own start never held either. In a line of plain facts it ends
-            // others all the same, as in 0.1.0 (R1019).
-            if line.is_some() && !self.followers(*id, scope, span.starts, 1)?.is_empty() {
+            // others all the same when a plain fact followed it, as in 0.1.0 (R1019).
+            let mut never_held = false;
+            for (by, _) in self.followers(*id, scope, span.starts, usize::MAX)? {
+                never_held |= line.is_some() || self.line_of_values(by)?.is_some();
+            }
+            if never_held {
                 continue;
             }
             lines.entry((taken.source, line)).or_default().push(Place {
@@ -339,7 +344,25 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 order: (span.starts, first),
             });
         }
-        let mut ended = HashMap::new();
+        // Plain facts are also of the line that began when one of their origin was said beside others.
+        if lines.keys().any(|(_, line)| matches!(line, Some(Line::After(_)))) {
+            let plain: Vec<(Option<Id>, Vec<Place>)> = lines
+                .iter()
+                .filter(|((_, line), _)| line.is_none())
+                .map(|((source, _), places)| (*source, places.clone()))
+                .collect();
+            for (source, places) in plain {
+                for place in places {
+                    let line = Some(Line::After(self.origin(place.id)?));
+                    if let Some(places) = lines.get_mut(&(source, line)) {
+                        if self.followers(place.id, scope, place.order.0, 1)?.is_empty() {
+                            places.push(place);
+                        }
+                    }
+                }
+            }
+        }
+        let mut ended: HashMap<Id, (Id, i64)> = HashMap::new();
         for places in lines.values_mut() {
             places.sort_by_key(|place| std::cmp::Reverse(place.order));
             for earlier in places.iter() {
@@ -354,8 +377,13 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                     true => places[..end].iter().rfind(ends),
                     false => places[..end].iter().find(ends),
                 };
-                if let Some(later) = later {
-                    ended.insert(earlier.id, (later.id, later.order.0));
+                let Some(later) = later else { continue };
+                // One that is in two lines can be ended in both.
+                let by = (later.id, later.order.0);
+                let known = ended.entry(earlier.id).or_insert(by);
+                let (new, old) = ((by.1, by.0), (known.1, known.0));
+                if if nearest { new < old } else { new > old } {
+                    *known = by;
                 }
             }
         }
@@ -381,17 +409,21 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(ids)
     }
 
-    /// Whether another fact of the same source and the same line as this one holds now, which a new one that only follows
-    /// this one would end too.
+    /// Whether another fact of the same source and the same line as this one holds now, and came about without the value
+    /// that this one is of. A new one that only follows this one would end it too.
     pub(crate) fn has_company(&self, id: Id, thing: Id, field: Id, source: Id) -> Result<bool, Refusal> {
-        let line = self.line_of_values(id)?;
+        let (line, origin) = (self.line_of_values(id)?, self.origin(id)?);
         let scopes: Vec<Option<Id>> = match self.scopes_of(id)? {
             none if none.is_empty() => vec![None],
             all => all.into_iter().map(Some).collect(),
         };
         for scope in scopes {
             for one in self.currently(thing, field, scope)?.iter() {
-                if *one != id && self.taken(*one)?.source == Some(source) && self.line_of_values(*one)? == line {
+                if *one != id
+                    && self.taken(*one)?.source == Some(source)
+                    && self.line_of_values(*one)? == line
+                    && self.origin(*one)? != origin
+                {
                     return Ok(true);
                 }
             }

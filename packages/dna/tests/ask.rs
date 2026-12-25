@@ -1319,6 +1319,104 @@ fn in_one_line_a_later_start_of_the_same_source_ends_an_earlier_one() {
 }
 
 #[test]
+fn a_program_that_names_the_first_fact_each_time_has_one_value() {
+    let mut w = World::new();
+    let [ann, _, y2010, y2020, _] = people(&mut w);
+    for (field, is_beside) in [("status", false), ("mood", true)] {
+        let status = w.named(field);
+        let mut todo = NewDatum::fact(ann, status).with("todo").link(v::STARTS_AT, y2020);
+        if is_beside {
+            todo = todo.link(v::ADDED_BESIDE, status);
+        }
+        let todo = w.put(todo);
+        for says in ["doing", "review", "done"] {
+            let edit = Edit::of(todo, w.me).meaning(Meaning::Happened).to(says);
+            let new = w.edit(edit).unwrap();
+            assert_eq!(one(&w.ask(), ann, status), [new], "R1021: {says}");
+        }
+        // One from an earlier time holds until the one after it starts.
+        let early = Edit::of(todo, w.me).meaning(Meaning::Happened).to("early");
+        let early = w.edit(early.starting(Start::Point(y2010))).unwrap();
+        assert_eq!(at(&w, "2021-01-01", ann, status), [early], "R1021");
+        let held = one(&w.ask(), ann, status);
+        assert!(held.len() == 1 && held != [early], "R1021: {held:?}");
+    }
+}
+
+#[test]
+fn a_change_from_before_an_earlier_value_holds() {
+    let mut w = World::new();
+    let [ann, _, y2010, y2020, _] = people(&mut w);
+    for (field, is_beside) in [("job", false), ("role", true)] {
+        let job = w.named(field);
+        let mut nurse = NewDatum::fact(ann, job).with("nurse").link(v::STARTS_AT, y2020);
+        if is_beside {
+            nurse = nurse.link(v::ADDED_BESIDE, job);
+        }
+        let nurse = w.put(nurse);
+        let boss = w
+            .edit(Edit::of(nurse, w.me).meaning(Meaning::Happened).to("boss"))
+            .unwrap();
+        let cook = Edit::of(boss, w.me).meaning(Meaning::Happened).to("cook");
+        let cook = w.edit(cook.starting(Start::Point(y2010))).unwrap();
+        assert_eq!(one(&w.ask(), ann, job), [cook], "R1036");
+        assert_eq!(at(&w, "2021-01-01", ann, job), [cook], "R1036");
+        let follows: Vec<Id> = w.store.find(cook).unwrap().unwrap().all(v::FOLLOWS).collect();
+        assert_eq!(follows, [boss, nurse], "R1036");
+    }
+}
+
+#[test]
+fn whatever_is_changed_in_whatever_order_one_value_holds() {
+    // A simple series of numbers, the same in every run.
+    let mut seed = 1u64;
+    let mut pick = |below: usize| {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (seed >> 33) as usize % below
+    };
+    let days = ["2012-01-01", "2016-01-01", "2020-01-01", "2032-01-01", "2036-01-01"];
+    for round in 0..300 {
+        let mut w = World::new();
+        let [ann, job, ..] = people(&mut w);
+        let points = days.map(|day| w.named(day));
+        let mut first = NewDatum::fact(ann, job).with("0");
+        if round % 2 == 0 {
+            first = first.link(v::ADDED_BESIDE, job);
+        }
+        let mut story = vec![];
+        let mut earliest = i64::MIN;
+        if pick(3) > 0 {
+            let day = pick(3);
+            first = first.link(v::STARTS_AT, points[day]);
+            earliest = date(days[day]);
+            story.push((0, Some(day)));
+        }
+        let mut facts = vec![w.put(first)];
+        for says in 1..=1 + pick(5) {
+            // Any of them can be named, also one that was changed long ago.
+            let named = pick(facts.len());
+            let mut edit = Edit::of(facts[named], w.me).meaning(Meaning::Happened);
+            let day = Some(pick(8)).filter(|day| *day < days.len());
+            if let Some(day) = day {
+                edit = edit.starting(Start::Point(points[day]));
+                earliest = earliest.min(date(days[day]));
+            }
+            facts.push(w.edit(edit.to(says as i64)).unwrap());
+            story.push((named, day));
+        }
+        for asked in ["2013-01-01", "2017-01-01", "2021-01-01", "2033-01-01", "2037-01-01"] {
+            let held = at(&w, asked, ann, job);
+            let least = usize::from(date(asked) >= earliest);
+            assert!(
+                (least..=1).contains(&held.len()),
+                "R1021, R1036: {held:?} hold at {asked}: {story:?}, {facts:?}"
+            );
+        }
+        assert_eq!(one(&w.ask(), ann, job).len(), 1, "R1021, R1036: {story:?}");
+    }
+}
+
+#[test]
 fn a_change_ends_only_the_fact_that_it_names() {
     let mut w = World::new();
     let [ann, pet, y2010, y2020, _] = people(&mut w);

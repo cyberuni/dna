@@ -7,8 +7,8 @@ What DNA is, on one page: [the North Star](NORTH-STAR.md).
 **DNA is a database with one building block, the datum. A person is a datum, an event is a datum, and so is the
 connection between them. You can say more about any of them, at any time, by connecting a new datum to it.**
 
-A datum is a small piece of information. It can hold a value, point to other datums, and say how it relates to each.
-It never changes, so you can still ask what was true before.
+A datum is a piece of information, such as a single fact or a whole chapter. It can hold a value, point to other
+datums, and say how it relates to each. It never changes, so you can still ask what was true before.
 
 DNA began as a tool for writing fiction, where each character, relationship and event was a datum, and a story was
 built by connecting them. DNA is designed to span GitHub, Asana, a manuscript and DNA's own store at the same time. Today it holds DNA's own

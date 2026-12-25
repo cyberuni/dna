@@ -8,8 +8,8 @@ code disagrees with this page, stop and settle it. Only the owner changes this p
 **DNA is a database with one building block, the datum. A person is a datum, an event is a datum, and so is the
 connection between them. You can say more about any of them, at any time, by connecting a new datum to it.**
 
-A datum is a small piece of information. It can hold a value, point to other datums, and say how it relates to each.
-It never changes, so you can still ask what was true before.
+A datum is a piece of information, such as a single fact or a whole chapter. It can hold a value, point to other
+datums, and say how it relates to each. It never changes, so you can still ask what was true before.
 
 DNA is something to build on: an application for writing stories, a tracker for work, a notebook, or
 [cynapse](https://cyberuni.github.io/dna/cynapse/), a network where agents and people communicate, which is planned to move to it.

@@ -102,7 +102,8 @@ export function draw(view, kind) {
 			fields,
 		),
 	)
-	if (given.recorded_by) {
+	// The page of changes shows every change, whatever is set (R973).
+	if (given.recorded_by && kind.settings === 'all') {
 		bar.append(
 			el(
 				'p',

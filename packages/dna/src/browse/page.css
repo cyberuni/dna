@@ -292,6 +292,9 @@ dl > .changed a,
 dl > .changed .quiet {
 	color: inherit;
 }
+.moments {
+	display: inline-block;
+}
 .new {
 	position: sticky;
 	top: 0.5rem;

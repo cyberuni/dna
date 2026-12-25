@@ -3,6 +3,7 @@
 import { asked, scopesOf, write } from './address.js'
 import { ask } from './ask.js'
 import { noInstance } from './instance.js'
+import { beforeButton, moments, thenLink } from './moments.js'
 import { connects, content, el, fill, know, link, nameOf, note, quiet, recording, tag, text, time } from './show.js'
 
 export const settings = 'all'
@@ -40,7 +41,7 @@ export async function open(view) {
 						`role ${role}`,
 						answers,
 						() =>
-							group(role, answers, () => {
+							group(view, role, answers, () => {
 								shown[role] += MOST
 								return refresh()
 							}),
@@ -80,7 +81,7 @@ export async function open(view) {
 	if (hasInstance) await ask({ do: 'state', thing: id, field: 'name', asked: asked(view.settings) }).then(know)
 	if (!view.isCurrent()) return
 	const first = refresh()
-	return { first, refresh, state: () => states, followsTime: !view.settings.recorded_by && !view.settings.at }
+	return { first, refresh, state: () => states, followsTime: !view.settings.at }
 }
 
 function head(view, datum) {
@@ -88,20 +89,6 @@ function head(view, datum) {
 	const to = (page, settings, label) =>
 		el('a', { href: write({ page, id: datum.id, settings: { ...given, ...settings } }) }, label)
 	const by = datum.recording
-	const before =
-		by &&
-		el(
-			'button',
-			{
-				type: 'button',
-				onclick: async () => {
-					const { changes } = await ask({ do: 'recent', before: by.id, most: 1, within: 1 })
-					if (!changes.length) return before.replaceWith(quiet('nothing was recorded before it'))
-					location.hash = write({ ...view, settings: { ...given, recorded_by: changes[0].point } })
-				},
-			},
-			'just before it was recorded',
-		)
 	return el(
 		'section',
 		{},
@@ -119,9 +106,9 @@ function head(view, datum) {
 				'p',
 				{ class: 'line' },
 				'See this page as of ',
-				to('datum', { recorded_by: by.id }, 'when it was recorded'),
+				thenLink(view, by, 'when it was recorded'),
 				' or ',
-				before,
+				beforeButton(view, by, 'just before it was recorded'),
 			),
 		el(
 			'p',
@@ -155,7 +142,7 @@ function holds(view, states) {
 		const marked = isGone ? tag('not in this view any more', 'warn') : mark(state)
 		return [
 			el('dt', {}, link(state.field), isMany && [' ', quiet('in ', state.scope ? link(state.scope) : 'no scope')]),
-			el('dd', { class: marked && 'changed' }, !isGone && field(state), marked && el('div', {}, marked)),
+			el('dd', { class: marked && 'changed' }, !isGone && field(view, state), marked && el('div', {}, marked)),
 		]
 	}
 	return el(
@@ -173,7 +160,7 @@ function holds(view, states) {
 	)
 }
 
-function field(state) {
+function field(view, state) {
 	const facts = state.facts ?? []
 	const value = (fact) =>
 		el(
@@ -185,6 +172,7 @@ function field(state) {
 			' ',
 			fact.in_doubt && [tag('in doubt', 'warn'), ' '],
 			quiet(link(fact.recording.by), ', ', link(fact.id, time(fact.recording.at))),
+			moments(view, fact.recording),
 		)
 	return [
 		state.disagree && tag('disagreement', 'warn'),
@@ -225,7 +213,7 @@ function field(state) {
 	]
 }
 
-function group(role, answers, further) {
+function group(view, role, answers, further) {
 	const more =
 		answers.some((one) => one.more) &&
 		el(
@@ -258,7 +246,7 @@ function group(role, answers, further) {
 					),
 			),
 			connects(one, [role]),
-			el('div', { class: 'links' }, recording(one.recording)),
+			el('div', { class: 'links' }, recording(one.recording), moments(view, one.recording)),
 		)
 	return el(
 		'section',

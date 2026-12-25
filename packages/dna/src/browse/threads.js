@@ -2,13 +2,17 @@
 
 import { asked, scopesOf, write } from './address.js'
 import { ask } from './ask.js'
-import { el, fill, know, link, nameOf, quiet, time } from './show.js'
+import { CHANGED } from './marks.js'
+import { moments } from './moments.js'
+import { el, fill, know, link, nameOf, quiet, tag, time } from './show.js'
 
 export const settings = 'all'
 export const needsInstance = true
 
 export async function open(view) {
 	let most = 50
+	/** The name of each thread when it was first shown here, to tell what another setting changes (R627). */
+	const names = {}
 	const parts = el('div')
 	const more = el(
 		'button',
@@ -27,18 +31,24 @@ export async function open(view) {
 		const answer = await ask({ do: 'threads', most, asked: asked(view.settings) })
 		if (!view.isCurrent()) return
 		know(answer)
+		for (const { threads } of answer.answers) for (const { id } of threads) names[id] ??= nameOf(id)
+		const isRenamed = (id) => view.before?.[id] !== undefined && view.before[id] !== names[id]
 		more.hidden = !answer.answers.some((one) => one.more)
 		fill(
 			parts,
-			answer.answers.map((one) => [one.scope ?? 'none', one, () => scope(view, one, answer.answers.length > 1)]),
+			answer.answers.map((one) => [
+				one.scope ?? 'none',
+				one,
+				() => scope(view, one, answer.answers.length > 1, isRenamed),
+			]),
 		)
 		if (!parts.isConnected) view.main.replaceChildren(el('h1', {}, 'Threads'), parts, more)
 	}
 	await refresh()
-	return { refresh, followsTime: !view.settings.recorded_by && !view.settings.at }
+	return { refresh, state: () => names, followsTime: !view.settings.at }
 }
 
-function scope(view, { scope, threads }, isNamed) {
+function scope(view, { scope, threads }, isNamed, isRenamed) {
 	const item = (one) =>
 		el(
 			'li',
@@ -61,7 +71,9 @@ function scope(view, { scope, threads }, isNamed) {
 					},
 					nameOf(one.id),
 				),
+				isRenamed(one.id) && tag(CHANGED, 'warn'),
 				quiet('newest message ', time(one.recording.at), ' by ', link(one.recording.by)),
+				moments(view, one.recording),
 			),
 		)
 	return el(

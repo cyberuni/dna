@@ -2,6 +2,8 @@
 
 import { asked, scopesOf, write } from './address.js'
 import { ask, unkept } from './ask.js'
+import { CHANGED, comparer } from './marks.js'
+import { moments } from './moments.js'
 import { chooser, whoIs } from './person.js'
 import { content, el, fill, know, link, nameOf, note, quiet, say, tag, time } from './show.js'
 import { markRead, waitingFor } from './waits.js'
@@ -15,6 +17,10 @@ const MOST = 100
 export async function open(view) {
 	let most = MOST
 	let last
+	let name
+	let seen
+	const marks = comparer(view.before)
+	const missing = el('div')
 	const scopes = scopesOf(view.settings)
 	const title = el('h1', { dir: 'auto' })
 	const parts = el('div')
@@ -57,10 +63,20 @@ export async function open(view) {
 		}
 		if (!view.isCurrent()) return
 		know(answer)
-		if (last === undefined) know(await ask({ do: 'state', thing: view.id, field: 'name', asked: asked(view.settings) }))
+		const named = await ask({ do: 'state', thing: view.id, field: 'name', asked: asked(view.settings) })
+		if (!view.isCurrent()) return
+		know(named)
+		// A name in a scope that has none changes nothing, so only the names themselves count.
+		name = named.state.flatMap((state) => state.facts?.map((fact) => fact.id) ?? []).join()
+		seen = { name, sets: answer.sets, most }
+		marks.compare(seen)
+		fill(missing, marks.gone.length ? [['gone', marks.gone, () => gone(marks.gone)]] : [])
 		const isFirst = !parts.isConnected
 		const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 80
-		title.replaceChildren(link(view.id))
+		fill(title, [
+			['name', view.id, () => link(view.id)],
+			...(marks.isRenamed ? [['mark', 0, () => el('span', {}, ' ', tag(CHANGED, 'warn'))]] : []),
+		])
 		earlier.hidden = !answer.sets.some((one) => one.more)
 		fill(
 			parts,
@@ -79,18 +95,18 @@ export async function open(view) {
 		)
 		answer.sets.forEach((one, at) => {
 			const [items, none] = [...parts.children[at].children].slice(-2)
-			const messages = one.members.toReversed()
+			const members = one.members.toReversed()
 			fill(
 				items,
-				messages.map((message) => [
+				members.map((message) => [
 					message.membership + message.id,
 					[message, whoIs(view)?.by, post.canAnswer],
-					() => item(message, whoIs(view), post.canAnswer && post.reply),
+					() => item(view, message, whoIs(view), post.canAnswer && post.reply, marks.of(one.scope, message.id)),
 				]),
 			)
-			none.hidden = messages.length > 0
+			none.hidden = members.length > 0
 		})
-		if (isFirst) view.main.replaceChildren(title, earlier, parts, post.node)
+		if (isFirst) view.main.replaceChildren(title, missing, earlier, parts, post.node)
 		// The inbox counts the voices of the instance and the person, so the mark names a message that it knows.
 		const me = whoIs(view)?.by
 		const isCounted = ({ recording }) => recording.by === me || view.voices.includes(recording.by)
@@ -101,10 +117,22 @@ export async function open(view) {
 		last = newest
 	}
 	await refresh()
-	return { refresh, followsTime: !view.settings.recorded_by && !view.settings.at }
+	return { refresh, state: () => seen, followsTime: !view.settings.at }
 }
 
-function item(message, who, reply) {
+const gone = (messages) =>
+	el(
+		'details',
+		{ class: 'note' },
+		el(
+			'summary',
+			{},
+			`Not in this view any more: ${messages.length === 1 ? '1 message' : `${messages.length} messages`}`,
+		),
+		messages.map(({ id, at }) => [link(id, time(at)), ' ']),
+	)
+
+function item(view, message, who, reply, mark) {
 	const state = message.state[0]
 	const facts = state?.facts ?? []
 	const isForMe = who && message.waits?.includes(who.by)
@@ -115,6 +143,7 @@ function item(message, who, reply) {
 			{},
 			content(fact),
 			earlier.length > 0 && [' ', quiet('edited, before: ', link(earlier[0], 'the earlier text'))],
+			fact.recording.id !== message.recording.id && moments(view, fact.recording),
 		)
 	}
 	const isDirection = message.types.includes('direction')
@@ -127,7 +156,9 @@ function item(message, who, reply) {
 			el('strong', {}, link(message.recording.by)),
 			quiet(link(message.id, time(message.recording.at))),
 			isDirection && tag('direction', 'act'),
+			mark && tag(mark, 'warn'),
 			message.connects.answers && quiet('answers ', link(message.connects.answers[0], 'this message')),
+			moments(view, message.recording),
 		),
 		facts.length > 1 && [
 			tag('disagreement', 'warn'),

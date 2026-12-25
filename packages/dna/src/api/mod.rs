@@ -433,6 +433,19 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             used = Some(reader);
             told
         }
+        Request::Aliases { alias, of, asked } => {
+            let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
+            let of = of.as_ref().map(|of| names.id(of)).transpose()?;
+            let all: Vec<_> = reader
+                .aliased(alias.as_deref(), of)?
+                .into_iter()
+                .map(|one| {
+                    json!({ "alias": one.alias, "of": names.text(one.of), "connection": names.text(one.connection) })
+                })
+                .collect();
+            used = Some(reader);
+            json!({ "aliases": all })
+        }
         Request::Named { name, asked } => {
             let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
             let told = json!({ "datums": names.texts(&reader.by_name(name)?) });

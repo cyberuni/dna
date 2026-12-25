@@ -30,11 +30,22 @@ export DNA_BY=Ada              # who is speaking
 | Capture several datums together | `dna datum capture`, with JSON as [below](#a-capture) |
 | Ask what holds for a thing | `dna datum show <thing>`, and `--field <field>` for one field |
 | See datums as they were captured | `dna datum get <datum>...` |
-| Give a datum an alias | `dna datum alias <datum> <alias>` |
 | Find a datum by its alias | `dna datum find <alias>` |
 | Find datums by the words they say, as [below](#search-by-words) | `dna datum search <words>` |
 | Find what connects a datum | `dna datum connections <datum>` |
 | Erase content for good ([a message has two parts](#erase-a-message)) | `dna datum erase <datum>...` |
+
+### Aliases
+
+| To | Command |
+| --- | --- |
+| Give a datum an alias | `dna alias add <datum> <alias>` |
+| Give its datum another alias in its place | `dna alias change <alias> <new alias>` |
+| Make an alias lead nowhere. Nothing is deleted, and it can be given again | `dna alias remove <alias>` |
+| See what an alias leads to, and each alias of that datum, with who gave it and since when | `dna alias show <alias>`, which takes an identity or a name too |
+| List all aliases in the view, each with its datum | `dna alias list` |
+
+A `list` gives many and takes no thing. A `show` gives one and takes that thing. `dna datum show` shows the aliases of the datum in one line.
 
 ### Sets
 
@@ -114,11 +125,13 @@ A text that leads to nothing, or to several datums, is refused. Nothing is writt
 Two people can have one name. `--by Ada` is then refused, and the refusal lists both and offers a command. Give one of them an alias, and use it wherever a command takes a datum:
 
 ```sh
-dna datum alias <identity> ada-work --by <identity>
+dna alias add <identity> ada-work --by <identity>
 dna fact add ada-work city Taipei --by ada-work
 ```
 
-An alias leads to one datum in the view. `datum alias` is refused when the alias leads to a datum already, and names it. An empty text, a text in the form of an identity, and a word of DNA cannot be an alias. The view must include the one who gives the alias.
+An alias leads to one datum in the view. `alias add` is refused when the alias leads to a datum already, names it, and offers `alias remove`. An empty text, a text in the form of an identity, and a word of DNA cannot be an alias. The view must include the one who gives, changes, or removes the alias. When an alias leads to several datums, as a capture can make it, name the one to take it from with `--of <datum>`.
+
+An alias can be the name of another datum, which is how one of two called Ada becomes `Ada`. The alias is read first, and the answer says that the text is also a name. `datum add --name` with a name that is an alias of another datum says so too.
 
 ## Numbers and texts
 

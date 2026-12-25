@@ -60,6 +60,15 @@ pub enum Request {
         #[serde(default)]
         asked: Asked,
     },
+    /// The aliases that lead somewhere: all, those with one text, or those of one datum.
+    Aliases {
+        #[serde(default)]
+        alias: Option<String>,
+        #[serde(default)]
+        of: Option<String>,
+        #[serde(default)]
+        asked: Asked,
+    },
     /// The datums whose field `name` holds exactly this text.
     Named {
         name: String,

@@ -71,6 +71,7 @@ async function everything({ ask }) {
 	await keep({ do: 'threads', asked })
 	await keep({ do: 'alias', alias: 'people/ann', asked })
 	await keep({ do: 'named', name: 'Ann', asked })
+	await keep({ do: 'aliases', of: keys.ann, asked })
 	await keep({ do: 'words', words: 'call ann', corrected_too: true, part: { most: 1 }, asked })
 	await keep({ do: 'connecting', connects: [{ to: keys.ann }], corrected_too: true, part: { most: 1 }, asked })
 	await keep({ do: 'steps', from: keys.thread, ways: [{ pair: ['set', 'member'] }], asked })

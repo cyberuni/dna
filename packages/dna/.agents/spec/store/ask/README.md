@@ -409,6 +409,8 @@ flowchart TD
   <!-- ail sdd.from: UC10 -->
 - **R991** (assumed) A question by name returns every datum whose field `name` holds exactly that text, letter case included, as what holds for the datum in that field and in no scope says it in the view in use, for the moment the question asks about, and no other. So a name that was changed or withdrawn, or that only authors who are not counted gave, finds nothing. A datum with that text as its content and no such fact is not returned. Every datum that has the name is returned, however many there are and whatever the text is made of (E240, E241).
   <!-- ail sdd.from: UC10; sdd.decided-by: decisions#D145 -->
+- **R1001** (assumed) A question of aliases returns each alias that leads to a datum in the view in use, for the moment the question asks about, with the alias as text, the datum, and the datum that connects the two. It can name one text, one datum, or both, and then returns only those. A connection that was withdrawn, or that only authors who are not counted gave, returns nothing (E221, E222, E223).
+  <!-- ail sdd.from: UC10; sdd.decided-by: decisions#D145 -->
 
 ### UC11
 

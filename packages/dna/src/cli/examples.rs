@@ -30,10 +30,6 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
         "datum capture",
         &[r#"dna datum capture '{"by":"<your-identity>","datums":[{"content":"Ann"}]}'"#],
     ),
-    (
-        "datum alias",
-        &["dna datum alias <datum> ada-work --by <you> --view <view>"],
-    ),
     ("datum get", &["dna datum get <datum> --view <view>"]),
     (
         "datum show",
@@ -58,6 +54,18 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
         "datum erase",
         &["dna datum erase <datum> --field text --by <you> --view <view>"],
     ),
+    ("alias", &["dna alias list --view <view>"]),
+    (
+        "alias add",
+        &["dna alias add <datum> ada-work --by <you> --view <view>"],
+    ),
+    (
+        "alias change",
+        &["dna alias change ada-work ada-home --by <you> --view <view>"],
+    ),
+    ("alias remove", &["dna alias remove ada-work --by <you> --view <view>"]),
+    ("alias show", &["dna alias show ada-work --view <view>"]),
+    ("alias list", &["dna alias list --view <view>"]),
     ("set", &["dna set show list:groceries --view <view>"]),
     (
         "set show",

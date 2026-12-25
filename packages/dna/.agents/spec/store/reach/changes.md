@@ -626,7 +626,7 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
-The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text. `alias` is a group, and `datum alias` is gone (decisions#D145).
 
 ## R575
 
@@ -650,7 +650,7 @@ Agent's choice, 2026-12-24 (decisions#D126). They answer from the program, not f
 
 Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. The JSON of the lists is now said. Updated through the command: text.
 
-The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text. `datum show` adds `aliases`, and `alias list` and `alias show` compose their answer (decisions#D145).
 
 ## R577
 
@@ -1122,23 +1122,23 @@ Independent spec judge, 2026-12-25, after the rename (decisions#D144). A handle 
 
 ## R984
 
-The owner approved `datum alias`, 2026-12-25 (decisions#D145). Added.
+The owner approved `alias add` as the command, 2026-12-25 (decisions#D145). Added.
 
 ## R985
 
-The owner approved that an alias leads to one datum, and what is refused, 2026-12-25 (decisions#D145). Added.
+The owner approved that an alias leads to one datum, and what is refused, 2026-12-25, and `alias remove` is offered (decisions#D145). Added.
 
 ## R986
 
-What cannot be an alias, approved 2026-12-25 (decisions#D145). Added.
+What cannot be an alias, approved 2026-12-25 (decisions#D145). Added. Holds for `alias change` too (decisions#D145).
 
 ## R987
 
-The agent's choice (decisions#D145): the alias would not count, and no command would find the datum by it. Added.
+The agent's choice (decisions#D145): the alias would not count, and no command would find the datum by it. Added. Holds for `change` and `remove` too (decisions#D145).
 
 ## R988
 
-So that two of one name can be told apart without another option (decisions#D145). Added.
+So that two of one name can be told apart without another option (decisions#D145). Added. Offers `alias add` (decisions#D145).
 
 ## R989
 
@@ -1151,3 +1151,35 @@ The names that `handle` had are refused as those of the rename before are (decis
 ## R992
 
 So that a refusal does not say that nobody has a name that a datum has (decisions#D145). Added.
+
+## R993
+
+Added (decisions#D145).
+
+## R994
+
+Added (decisions#D145).
+
+## R995
+
+Added (decisions#D145).
+
+## R996
+
+Added (decisions#D145).
+
+## R997
+
+Added (decisions#D145).
+
+## R998
+
+Added (decisions#D145).
+
+## R999
+
+Added (decisions#D145).
+
+## R1000
+
+Added (decisions#D145).

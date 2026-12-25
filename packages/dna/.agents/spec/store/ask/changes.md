@@ -919,3 +919,7 @@ The command line needs to find a datum by its name (decisions#D145), and no ques
 ## UC10.5
 
 The extension for a name that nothing has (decisions#D145). Added.
+
+## R1001
+
+So that the aliases of a datum, and all of a view, can be listed, shown, and withdrawn (decisions#D145). Added.

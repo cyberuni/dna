@@ -237,6 +237,16 @@ impl Network for Memory {
             .cloned())
     }
 
+    fn all_aliases(&self) -> Result<Vec<Id>, Refusal> {
+        let mut found = vec![];
+        for id in self.datums.keys() {
+            if !self.attached(*id, Some(v::ALIAS))?.is_empty() {
+                found.push(*id);
+            }
+        }
+        Ok(found)
+    }
+
     fn aliases(&self, text: &str) -> Result<Vec<Id>, Refusal> {
         let says = |datum: &&Datum| matches!(datum.content(), Some(Content::Text(said)) if said == text);
         let mut found = vec![];

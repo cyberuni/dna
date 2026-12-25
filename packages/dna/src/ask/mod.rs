@@ -15,6 +15,7 @@ pub use holding::{Proposed, Said, SaidPart};
 pub use left::{Condition, Only};
 pub use reader::{Moment, Reader};
 pub use schema::Schema;
+pub use sets::Aliased;
 pub use sets::{Member, Members, MembersPart, Thread};
 pub use state::{FieldState, Reading, Standing};
 pub use words::Words;
@@ -163,6 +164,8 @@ pub trait Network {
         }
         Ok(found)
     }
+    /// The datums that some datum connects as an alias, whatever their text.
+    fn all_aliases(&self) -> Result<Vec<Id>, Refusal>;
     /// The datums with exactly this text that some datum connects as an alias.
     fn aliases(&self, text: &str) -> Result<Vec<Id>, Refusal>;
     /// Datums whose text may hold all the words, in recorded order in the direction of `way`, beginning after a datum.

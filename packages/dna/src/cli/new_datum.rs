@@ -75,6 +75,15 @@ impl New<'_> {
     }
 }
 
+/// What the name of a new datum leads to as an alias, which is read before a name. Asked before the datum is made. It
+/// is only said, so what cannot be asked, such as with no view, is left out.
+pub fn name_is_alias_of(names: &Names<'_>, name: Option<&str>) -> Vec<Value> {
+    let found = name
+        .filter(|_| names.view_if_any().is_some())
+        .and_then(|name| names.alias(name).ok());
+    found.unwrap_or_default().into_iter().map(Value::from).collect()
+}
+
 #[derive(clap::Args)]
 pub struct Add {
     /// The content of the datum. A number, `true`, or `false` is kept as one when written as DNA writes it back.
@@ -132,7 +141,8 @@ impl Add {
             connects,
         };
         let capture = json!({ "do": "capture", "by": by, "datums": new.datums(), "unless": new.guards(&names)? });
-        let answer = names
+        let taken = name_is_alias_of(&names, self.name.as_deref());
+        let mut answer = names
             .ask(&capture)
             .map_err(|stop| stop.map_refused(|refused| new.taken(refused)))?;
         let id = answer["keys"]["it"].as_str().unwrap_or_default().to_owned();
@@ -143,7 +153,12 @@ impl Add {
             }
             _ => steps.offer(&["datum", "get", &id], None),
         }
-        cli.captured(&answer, &[("datum", id.as_str().into())], steps);
+        let mut lead = vec![("datum", id.as_str().into())];
+        if !taken.is_empty() {
+            lead.push(("name_is_alias_of", cli.named(&names, &taken)?.into()));
+            answer["name_is_alias_of"] = taken.into();
+        }
+        cli.captured(&answer, &lead, steps);
         Ok(())
     }
 }

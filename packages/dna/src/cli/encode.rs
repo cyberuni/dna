@@ -22,6 +22,11 @@ fn toon_named(name: &str, value: &Value) -> Vec<String> {
             }
             lines
         }
+        // The aliases of one datum, which is one line in both forms.
+        Value::Array(all) if name == "aliases" && !all.is_empty() && all.iter().all(Value::is_string) => {
+            let row: Vec<_> = all.iter().map(scalar).collect();
+            vec![format!("{name}: {}", row.join(", "))]
+        }
         Value::Array(all) if all.iter().all(is_plain) => {
             let row: Vec<_> = all.iter().map(scalar).collect();
             let row = row.join(",");
@@ -142,6 +147,10 @@ fn text_named(name: &str, value: &Value) -> Vec<String> {
             lines
         }
         Value::Array(all) if all.is_empty() => vec![format!("{name}: none")],
+        Value::Array(all) if name == "aliases" && all.iter().all(Value::is_string) => {
+            let row: Vec<_> = all.iter().map(word).collect();
+            vec![format!("{name}: {}", row.join(", "))]
+        }
         Value::Array(all) if all.iter().all(is_plain) => {
             let row: Vec<_> = all.iter().map(word).collect();
             vec![format!("{name} ({}): {}", all.len(), row.join(", "))]

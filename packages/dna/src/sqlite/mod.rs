@@ -962,6 +962,15 @@ impl Network for Sqlite {
         Ok(found)
     }
 
+    fn all_aliases(&self) -> Result<Vec<Id>, Refusal> {
+        // What says its time is in the table too, and is left out when nothing connects it as an alias.
+        let mut find = self
+            .file
+            .prepare_cached("select distinct datum from handle order by datum")?;
+        let found = find.query_map([], |row| number(row, 0))?.collect::<Result<_, _>>()?;
+        Ok(found)
+    }
+
     fn aliases(&self, text: &str) -> Result<Vec<Id>, Refusal> {
         let mut find = self
             .file

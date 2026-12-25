@@ -62,6 +62,7 @@ pub fn show(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) 
         "connecting" => connecting(answer, how, shown),
         "alias" => alias(answer, how, shown),
         "named" => named(answer, how, shown),
+        "aliases" => aliases(answer, shown),
         "words" => words(answer, how, shown),
         "state" => state(answer, how, shown),
         "get" => get(answer, how, shown),
@@ -604,6 +605,17 @@ fn named(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
             .offer(&["datum", "show", first], how.request["asked"]["view"].as_str());
     }
     shown.list("datums", items, "0 datums have this name");
+}
+
+fn aliases(answer: &Value, shown: &mut Shown<'_>) {
+    let items: Vec<Value> = each(answer, "aliases")
+        .map(|one| {
+            let id = one["of"].clone();
+            json!({ "alias": one["alias"], "datum": id, "name": answer["names"][id.as_str().unwrap_or_default()] })
+        })
+        .collect();
+    shown.put("count", items.len());
+    shown.list("aliases", items, "0 aliases");
 }
 
 fn state(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {

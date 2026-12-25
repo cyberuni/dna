@@ -114,6 +114,15 @@ enum What {
         #[command(subcommand)]
         what: Option<DatumDo>,
     },
+    /// Aliases: texts that stand for a datum wherever a command takes one
+    #[command(args_conflicts_with_subcommands = true)]
+    Alias {
+        /// The view in use, by name or identity
+        #[arg(long, env = "DNA_VIEW")]
+        view: Option<String>,
+        #[command(subcommand)]
+        what: Option<alias::AliasDo>,
+    },
     /// Facts: say, change and withdraw what a thing holds in a field, and see how it changed
     Fact {
         #[command(subcommand)]
@@ -264,8 +273,6 @@ enum ViewDo {
 enum DatumDo {
     /// Capture one datum, with its name and aliases
     Add(new_datum::Add),
-    /// Give a datum an alias, a text that stands for it wherever a command takes a datum
-    Alias(alias::Give),
     /// Capture datums, written as JSON, all or none
     Capture {
         /// The capture, or `-` to read it from standard input

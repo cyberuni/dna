@@ -87,6 +87,25 @@ impl<'a> Names<'a> {
         Ok(found.filter_map(Value::as_str).map(Into::into).collect())
     }
 
+    /// The aliases of the thing that a question about its state names, read with the settings of that question.
+    pub fn aliases_of(&self, request: &Value) -> Result<Vec<String>, Stop> {
+        let mut asked = request["asked"].clone();
+        // An alias is in no scope.
+        if let Some(asked) = asked.as_object_mut() {
+            asked.shift_remove("scopes");
+        }
+        let answer = self.ask(&json!({ "do": "aliases", "of": request["thing"], "asked": asked }))?;
+        let mut found: Vec<String> = vec![];
+        for one in answer["aliases"].as_array().into_iter().flatten() {
+            if let Some(alias) = one["alias"].as_str() {
+                if !found.iter().any(|known| known == alias) {
+                    found.push(alias.into());
+                }
+            }
+        }
+        Ok(found)
+    }
+
     /// The one datum that an alias leads to, when it leads to any.
     fn one_of(&self, text: &str, alias: &str) -> Result<Option<String>, Stop> {
         let mut found = self.alias(alias)?;
@@ -99,7 +118,7 @@ impl<'a> Names<'a> {
     /// Refuses a text that leads to several, and offers an alias for the one at `other`, which tells it apart.
     fn several(&self, text: &str, found: &[String], other: usize) -> Stop {
         let message = format!(
-            "{text:?} leads to {} datums: {}. Use an identity, or give one of them an alias with `dna datum alias`",
+            "{text:?} leads to {} datums: {}. Use an identity, or give one of them an alias with `dna alias add`",
             found.len(),
             listed(found)
         );

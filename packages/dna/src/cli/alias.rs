@@ -1,95 +1,447 @@
-//! `datum alias` gives a datum that is there a text that leads to it.
+//! `dna alias`: gives, changes, removes, shows and lists the texts that lead to a datum. Each one is read in the view in use.
 
 use super::{
     names::{is_identity, listed, Names},
-    run::{Cli, Stop, Told},
+    run::{Cli, Stop, Told, SHOWN},
+    shown::{self, Shown},
+    steps::{Steps, ALIAS, IDENTITY},
 };
-use serde_json::{json, Value};
+use clap::Subcommand;
+use serde_json::{json, Map, Value};
+
+#[derive(Subcommand)]
+pub enum AliasDo {
+    /// Give a datum an alias
+    Add {
+        /// The datum, by identity, alias, or name
+        datum: String,
+        /// The text that is to lead to it, such as `ada-work`
+        alias: String,
+        #[command(flatten)]
+        who: Who,
+    },
+    /// Give the datum of an alias another one in its place
+    Change {
+        alias: String,
+        new_alias: String,
+        /// The datum, when the alias leads to several
+        #[arg(long, value_name = "DATUM")]
+        of: Option<String>,
+        #[command(flatten)]
+        who: Who,
+    },
+    /// Make an alias lead nowhere. Nothing is deleted, and it can then be given again
+    Remove {
+        alias: String,
+        /// The datum, when the alias leads to several
+        #[arg(long, value_name = "DATUM")]
+        of: Option<String>,
+        #[command(flatten)]
+        who: Who,
+    },
+    /// Show what an alias leads to, and each alias of that datum, with who gave it and since when
+    Show {
+        /// An alias, or the identity or name of a datum
+        alias: String,
+        /// The view in use, by name or identity
+        #[arg(long, env = "DNA_VIEW")]
+        view: Option<String>,
+    },
+    /// List the aliases of the view, each with the datum it leads to. `alias show` gives those of one datum
+    List {
+        /// The view in use, by name or identity
+        #[arg(long, env = "DNA_VIEW")]
+        view: Option<String>,
+    },
+}
 
 #[derive(clap::Args)]
-pub struct Give {
-    /// The datum, by identity, alias, or name
-    datum: String,
-    /// The text that is to lead to it, such as `ada-work`
-    alias: String,
+pub struct Who {
     /// Who says it
     #[arg(long, env = "DNA_BY")]
     by: String,
     /// The view in use, by name or identity
     #[arg(long, env = "DNA_VIEW")]
-    pub view: Option<String>,
+    view: Option<String>,
 }
 
-impl Give {
-    pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let names = cli.names(self.view.as_deref());
-        let view = names.view()?.to_owned();
-        self.can_be_an_alias(&names)?;
-        let by = names.person(&self.by)?;
-        // Nobody would read an alias that does not count in the view.
-        if !names.included()?.contains(&by) {
+/// One connection that makes an alias lead to one datum.
+struct Found {
+    of: String,
+    connection: String,
+}
+
+fn texts(all: &Value) -> Vec<String> {
+    let all = all.as_array().into_iter().flatten();
+    all.filter_map(Value::as_str).map(Into::into).collect()
+}
+
+/// The person who makes the change. Nobody would read what one whom the view does not include says about an alias.
+fn author(names: &Names<'_>, by: &str) -> Result<String, Stop> {
+    let person = names.person(by)?;
+    if names.included()?.contains(&person) {
+        return Ok(person);
+    }
+    let message = format!("the view does not include {by:?}, so what they say of an alias does not count in it");
+    let refused = json!({ "cause": "not-included", "message": message });
+    Err(Stop::offered(refused, Told::Views))
+}
+
+/// A text that is read as something else, before any alias is, would never lead where it was given.
+fn can_be_an_alias(names: &Names<'_>, alias: &str) -> Result<(), Stop> {
+    let why = if alias.trim().is_empty() {
+        "an empty text is no alias".to_owned()
+    } else if is_identity(alias) {
+        format!("{alias:?} has the form of an identity, and is read as one. Use another text")
+    } else if names.word(alias)?.is_some() {
+        format!("{alias:?} is a word of DNA, and is read as that word. Use another text")
+    } else {
+        return Ok(());
+    };
+    Err(Stop::refused("not-an-alias", why))
+}
+
+/// The one datum that an alias leads to, and what connects the two. `of` settles it when there are several.
+fn leading(
+    names: &Names<'_>,
+    alias: &str,
+    of: Option<&str>,
+    offer: impl Fn(String) -> Told,
+) -> Result<(String, Vec<Found>), Stop> {
+    let of = of.map(|of| names.datum(of)).transpose()?;
+    let answer = names.ask(&json!({ "do": "aliases", "alias": alias, "of": of, "asked": names.now()? }))?;
+    let found: Vec<Found> = answer["aliases"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|one| Found {
+            of: one["of"].as_str().unwrap_or_default().into(),
+            connection: one["connection"].as_str().unwrap_or_default().into(),
+        })
+        .collect();
+    let mut all: Vec<String> = found.iter().map(|one| one.of.clone()).collect();
+    // Ordered by the datum already, as the answer is.
+    all.dedup();
+    match all.len() {
+        1 => Ok((all.remove(0), found)),
+        0 => {
+            let message = match &of {
+                Some(of) => format!("{alias:?} is no alias of {of}"),
+                None => format!("{alias:?} is no alias of a datum"),
+            };
+            let refused = json!({ "cause": "not-named", "message": message });
+            let view = names.view()?.to_owned();
+            let next = match of {
+                Some(of) => Told::Aliased(of, view),
+                None => Told::Aliases(view),
+            };
+            Err(Stop::offered(refused, next))
+        }
+        _ => {
             let message = format!(
-                "the view does not include {:?}, so an alias that they give does not count in it",
-                self.by
+                "the alias {alias:?} leads to {} datums: {}. Name one with --of",
+                all.len(),
+                listed(&all)
             );
-            let refused = json!({ "cause": "not-included", "message": message });
-            return Err(Stop::offered(refused, Told::Views));
+            let refused = json!({ "cause": "several-named", "message": message, "found": all });
+            Err(Stop::offered(refused, offer(all[0].clone())))
         }
-        let datum = names.datum(&self.datum)?;
-        let alias = &self.alias;
-        let datums = json!([
-            { "key": "alias", "content": alias },
-            { "connects": { "alias": "#alias", "of": datum } },
-        ]);
-        let unless = json!([{ "do": "alias", "alias": alias, "asked": names.now()? }]);
-        let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
-        let answer = names
-            .ask(&capture)
-            .map_err(|stop| stop.map_refused(|refused| self.taken(&datum, refused)))?;
-        let mut steps = cli.out.steps();
-        match alias.starts_with('-') {
-            // It would be read as an option.
-            true => steps.offer(&["datum", "get", &datum], None),
-            false => steps.offer(&["datum", "find", alias], Some(&view)),
-        }
-        let lead = [("datum", datum.as_str().into()), ("alias", alias.as_str().into())];
-        cli.captured(&answer, &lead, steps);
-        Ok(())
     }
+}
 
-    /// A text that is read as something else, before any alias is, would never lead where it was given.
-    fn can_be_an_alias(&self, names: &Names<'_>) -> Result<(), Stop> {
-        let alias = &self.alias;
-        let why = if alias.trim().is_empty() {
-            "an empty text is no alias".to_owned()
-        } else if is_identity(alias) {
-            format!("{alias:?} has the form of an identity, and is read as one. Use another text")
-        } else if names.word(alias)?.is_some() {
-            format!("{alias:?} is a word of DNA, and is read as that word. Use another text")
-        } else {
-            return Ok(());
-        };
-        Err(Stop::refused("not-an-alias", why))
-    }
-
-    /// Says what the alias leads to already, when the guard refused.
-    fn taken(&self, datum: &str, refused: Value) -> Stop {
-        if refused["cause"] != "already-there" {
-            return refused.into();
+/// What takes the alias from the datum: the withdrawal of each connection, and, in the same capture, what else such a
+/// connection held, said again. Beside them, the questions that find something when another command changed one.
+fn taken_from(names: &Names<'_>, alias: &str, of: &str, found: &[Found]) -> Result<(Vec<Value>, Vec<Value>), Stop> {
+    let (mut datums, mut unless) = (vec![], vec![]);
+    let mut done: Vec<&str> = vec![];
+    for one in found {
+        let id = one.connection.as_str();
+        if done.contains(&id) {
+            continue;
         }
-        let found: Vec<String> = refused["found"]
+        done.push(id);
+        datums.push(json!({ "connects": { "withdraws": id } }));
+        for role in ["withdraws", "replaces"] {
+            unless.push(json!({
+                "do": "connecting", "connects": [{ "role": role, "to": id }], "asked": names.now()?,
+            }));
+        }
+        let got = names.ask(&json!({ "do": "get", "ids": [id] }))?;
+        let held = &got["datums"][0];
+        let (all, things) = (texts(&held["connects"]["alias"]), texts(&held["connects"]["of"]));
+        let said = names.ask(&json!({ "do": "get", "ids": all }))?;
+        let (this, others): (Vec<&Value>, Vec<&Value>) = said["datums"]
             .as_array()
             .into_iter()
             .flatten()
-            .filter_map(Value::as_str)
-            .map(Into::into)
-            .collect();
-        let alias = &self.alias;
-        let message = match found.as_slice() {
-            [one] if one == datum => format!("{alias:?} is an alias of {datum} already"),
-            _ => format!("the alias {alias:?} leads to {} already", listed(&found)),
-        };
-        let refused = json!({ "cause": "already-there", "message": message, "found": found });
-        Stop::offered(refused, Told::Get(found))
+            .partition(|text| text["content"] == alias);
+        let ids = |of: &[&Value]| of.iter().map(|one| one["id"].clone()).collect::<Vec<_>>();
+        let other_things: Vec<&String> = things.iter().filter(|thing| *thing != of).collect();
+        let kept = [(ids(&others), json!(things)), (ids(&this), json!(other_things))];
+        for (aliases, things) in kept {
+            if aliases.is_empty() || things.as_array().is_none_or(Vec::is_empty) {
+                continue;
+            }
+            let mut connects: Map<String, Value> = held["connects"].as_object().cloned().unwrap_or_default();
+            connects.retain(|role, _| !matches!(role.as_str(), "replaces" | "follows"));
+            connects.insert("alias".into(), aliases.into());
+            connects.insert("of".into(), things);
+            let mut again = json!({ "connects": connects });
+            if !held["content"].is_null() {
+                again["content"] = held["content"].clone();
+            }
+            datums.push(again);
+        }
     }
+    Ok((datums, unless))
+}
+
+/// The datums of an alias that is given: the text, and what connects it.
+fn given(alias: &str, of: &str) -> [Value; 2] {
+    [
+        json!({ "key": "alias", "content": alias }),
+        json!({ "connects": { "alias": "#alias", "of": of } }),
+    ]
+}
+
+/// Says what the alias leads to already, when the question whether it leads anywhere found something.
+fn taken(alias: &str, datum: &str, by: &str, view: &str, refused: &Value) -> Stop {
+    let found = texts(&refused["found"]);
+    let message = match found.as_slice() {
+        [one] if one == datum => format!("{alias:?} is an alias of {datum} already"),
+        _ => format!("the alias {alias:?} leads to {} already", listed(&found)),
+    };
+    let refused = json!({ "cause": "already-there", "message": message, "found": found });
+    let next = match found.as_slice() {
+        [one] if one == datum => Told::Get(found),
+        _ => Told::Taken(found, alias.into(), by.into(), view.into()),
+    };
+    Stop::offered(refused, next)
+}
+
+fn gone(alias: &str, view: &str) -> Stop {
+    let message = format!("another command changed the alias {alias:?} meanwhile");
+    let refused = json!({ "cause": "already-there", "message": message });
+    Stop::offered(refused, Told::Aliases(view.into()))
+}
+
+/// What else the text is the name of. An alias is read before a name, so the text no longer finds those.
+fn also_name_of(names: &Names<'_>, alias: &str, datum: &str) -> Result<Vec<Value>, Stop> {
+    let having = names.having(alias)?;
+    Ok(having.into_iter().filter(|one| one != datum).map(Value::from).collect())
+}
+
+/// The next step after an alias was given.
+fn find_it(steps: &mut Steps<'_>, alias: &str, datum: &str, view: &str) {
+    match alias.starts_with('-') {
+        // It would be read as an option.
+        true => steps.offer(&["datum", "get", datum], None),
+        false => steps.offer(&["datum", "find", alias], Some(view)),
+    }
+}
+
+fn told(
+    cli: &Cli<'_>,
+    names: &Names<'_>,
+    mut answer: Value,
+    datum: &str,
+    alias: &str,
+    more: Vec<(&str, Value)>,
+) -> Result<(), Stop> {
+    let view = names.view()?.to_owned();
+    let mut steps = cli.out.steps();
+    find_it(&mut steps, alias, datum, &view);
+    let mut lead = vec![("datum", datum.into()), ("alias", alias.into())];
+    lead.extend(more);
+    let also = also_name_of(names, alias, datum)?;
+    if !also.is_empty() {
+        lead.push(("also_name_of", cli.named(names, &also)?.into()));
+        answer["also_name_of"] = also.into();
+    }
+    cli.captured(&answer, &lead, steps);
+    Ok(())
+}
+
+impl AliasDo {
+    pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
+        match self {
+            AliasDo::Add { datum, alias, who } => add(cli, datum, alias, who),
+            AliasDo::Change {
+                alias,
+                new_alias,
+                of,
+                who,
+            } => change(cli, alias, new_alias, of.as_deref(), who),
+            AliasDo::Remove { alias, of, who } => remove(cli, alias, of.as_deref(), who),
+            AliasDo::Show { alias, view } => show(cli, alias, view.as_deref()),
+            AliasDo::List { view } => list(cli, view.as_deref()),
+        }
+    }
+}
+
+fn add(cli: &Cli<'_>, datum: &str, alias: &str, who: &Who) -> Result<(), Stop> {
+    let names = cli.names(who.view.as_deref());
+    let view = names.view()?.to_owned();
+    can_be_an_alias(&names, alias)?;
+    let by = author(&names, &who.by)?;
+    let datum = names.datum(datum)?;
+    let unless = json!([{ "do": "alias", "alias": alias, "asked": names.now()? }]);
+    let capture = json!({ "do": "capture", "by": by, "datums": given(alias, &datum), "unless": unless });
+    let answer = names.ask(&capture).map_err(|stop| {
+        stop.map_refused(|refused| match refused["cause"] == "already-there" {
+            true => taken(alias, &datum, &who.by, &view, &refused),
+            false => refused.into(),
+        })
+    })?;
+    told(cli, &names, answer, &datum, alias, vec![])
+}
+
+fn change(cli: &Cli<'_>, alias: &str, new: &str, of: Option<&str>, who: &Who) -> Result<(), Stop> {
+    let names = cli.names(who.view.as_deref());
+    let view = names.view()?.to_owned();
+    can_be_an_alias(&names, new)?;
+    let by = author(&names, &who.by)?;
+    let offer = |first: String| Told::Change([alias.into(), new.into()], first, who.by.clone(), view.clone());
+    let (datum, found) = leading(&names, alias, of, offer)?;
+    let (mut datums, mut unless) = taken_from(&names, alias, &datum, &found)?;
+    datums.extend(given(new, &datum));
+    unless.insert(0, json!({ "do": "alias", "alias": new, "asked": names.now()? }));
+    let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
+    let answer = names.ask(&capture).map_err(|stop| {
+        stop.map_refused(
+            |refused| match (refused["cause"] == "already-there", refused["question"].as_u64()) {
+                (true, Some(0)) => taken(new, &datum, &who.by, &view, &refused),
+                (true, _) => gone(alias, &view),
+                _ => refused.into(),
+            },
+        )
+    })?;
+    told(cli, &names, answer, &datum, new, vec![("removed", alias.into())])
+}
+
+fn remove(cli: &Cli<'_>, alias: &str, of: Option<&str>, who: &Who) -> Result<(), Stop> {
+    let names = cli.names(who.view.as_deref());
+    let view = names.view()?.to_owned();
+    let by = author(&names, &who.by)?;
+    let offer = |first: String| Told::Remove(alias.into(), first, who.by.clone(), view.clone());
+    let (datum, found) = leading(&names, alias, of, offer)?;
+    let (datums, unless) = taken_from(&names, alias, &datum, &found)?;
+    let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
+    let answer = names.ask(&capture).map_err(|stop| {
+        stop.map_refused(|refused| match refused["cause"] == "already-there" {
+            true => gone(alias, &view),
+            false => refused.into(),
+        })
+    })?;
+    let mut steps = cli.out.steps();
+    steps.offer(&["datum", "show", &datum], Some(&view));
+    let lead = [("datum", datum.as_str().into()), ("removed", alias.into())];
+    cli.captured(&answer, &lead, steps);
+    Ok(())
+}
+
+fn show(cli: &Cli<'_>, typed: &str, view: Option<&str>) -> Result<(), Stop> {
+    let names = cli.names(view);
+    let asked = names.now()?;
+    let view = names.view()?.to_owned();
+    let datum = names.datum(typed)?;
+    let answer = names.ask(&json!({ "do": "aliases", "of": datum, "asked": asked }))?;
+    let all = answer["aliases"].as_array().cloned().unwrap_or_default();
+    let connections: Vec<&Value> = all.iter().map(|one| &one["connection"]).collect();
+    let got = match connections.is_empty() {
+        true => Value::Null,
+        false => names.ask(&json!({ "do": "get", "ids": connections }))?,
+    };
+    // Each alias once, with what was recorded of the first connection that gives it.
+    let mut aliases: Vec<(Value, Value)> = vec![];
+    for one in &all {
+        if aliases.last().is_some_and(|(alias, _)| *alias == one["alias"]) {
+            continue;
+        }
+        let connection = got["datums"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|datum| datum["id"] == one["connection"]);
+        let recording = connection.map_or(Value::Null, |datum| datum["recording"].clone());
+        aliases.push((one["alias"].clone(), recording));
+    }
+    let id = Value::from(datum.as_str());
+    let givers = aliases.iter().map(|(_, recording)| &recording["by"]);
+    let people = cli.people_of(&names, givers.chain([&id]))?;
+    let name = people["names"][&datum].clone();
+    let items: Vec<Value> = aliases
+        .iter()
+        .map(|(alias, recording)| {
+            let by = match cli.out.full || cli.out.is_json() {
+                true => recording["by"].clone(),
+                false => shown::who(&people, &recording["by"]),
+            };
+            json!({ "alias": alias, "by": by, "since": recording["at"] })
+        })
+        .collect();
+    if cli.out.is_json() {
+        let whole = json!({ "datum": datum, "name": name, "count": items.len(), "aliases": items });
+        cli.out.json(&whole);
+        return Ok(());
+    }
+    let mut shown = Shown::new(cli.out.steps());
+    shown.put("datum", datum.as_str());
+    if !name.is_null() {
+        shown.put("name", name);
+    }
+    shown.put("count", items.len());
+    let none = items.is_empty();
+    shown.list("aliases", items, "0 aliases");
+    match none {
+        true => shown
+            .steps
+            .offer(&["alias", "add", &datum, ALIAS, "--by", IDENTITY], Some(&view)),
+        false => shown.steps.offer(&["datum", "show", &datum], Some(&view)),
+    }
+    cli.out.shown(shown);
+    Ok(())
+}
+
+fn list(cli: &Cli<'_>, view: Option<&str>) -> Result<(), Stop> {
+    let names = cli.names(view);
+    let asked = names.now()?;
+    let answer = names.ask(&json!({ "do": "aliases", "asked": asked }))?;
+    // Two connections can say the same, which is one alias.
+    let mut pairs: Vec<(Value, Value)> = vec![];
+    for one in answer["aliases"].as_array().into_iter().flatten() {
+        let pair = (one["alias"].clone(), one["of"].clone());
+        if pairs.last() != Some(&pair) {
+            pairs.push(pair);
+        }
+    }
+    let shows = match cli.out.full || cli.out.is_json() {
+        true => pairs.len(),
+        false => pairs.len().min(SHOWN),
+    };
+    let known = cli.people_of(&names, pairs[..shows].iter().map(|(_, of)| of))?;
+    let items: Vec<Value> = pairs[..shows]
+        .iter()
+        .map(|(alias, of)| {
+            let name = &known["names"][of.as_str().unwrap_or_default()];
+            json!({ "alias": alias, "datum": of, "name": name })
+        })
+        .collect();
+    if cli.out.is_json() {
+        cli.out.json(&json!({ "count": pairs.len(), "aliases": items }));
+        return Ok(());
+    }
+    let mut shown = Shown::new(cli.out.steps());
+    shown.put("count", pairs.len());
+    let first = items.first().and_then(|one| one["datum"].as_str()).map(str::to_owned);
+    shown.list("aliases", items, "0 aliases");
+    if pairs.len() > shows {
+        shown.put("more", true);
+        shown.steps.again_full();
+    }
+    if let Some(first) = first {
+        shown.steps.offer(&["datum", "show", &first], view);
+    }
+    cli.out.shown(shown);
+    Ok(())
 }

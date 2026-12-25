@@ -10,6 +10,14 @@ use std::{
 /// More than any set has, and still a number that a store can count to.
 const ALL: usize = 1 << 40;
 
+/// One alias of one datum, and the datum that connects the two.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Aliased {
+    pub alias: String,
+    pub of: Id,
+    pub connection: Id,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Member {
     pub datum: Id,
@@ -283,6 +291,54 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 found.push(thing);
             }
         }
+        Ok(found)
+    }
+
+    /// The aliases that lead somewhere now: all of them, those with one text, or those of one datum. Ordered by the text.
+    pub fn aliased(&self, alias: Option<&str>, of: Option<Id>) -> Result<Vec<Aliased>, Refusal> {
+        let connections = match (alias, of) {
+            (None, Some(of)) => self.attached(of, v::OF)?,
+            _ => {
+                let texts = match alias {
+                    Some(alias) => self.network.aliases(alias)?,
+                    None => self.network.all_aliases()?,
+                };
+                let mut connections = vec![];
+                for text in texts {
+                    connections.extend(self.attached(text, v::ALIAS)?);
+                }
+                connections
+            }
+        };
+        let mut found = vec![];
+        let mut seen = HashSet::new();
+        for connection in connections {
+            if !seen.insert(connection) || !self.stands(connection)? || !self.holds_in_time(connection, None)? {
+                continue;
+            }
+            let held = self.held(connection)?;
+            for text in held.all(v::ALIAS) {
+                let Some(datum) = self.datum(text)? else {
+                    continue;
+                };
+                let Some(Content::Text(said)) = datum.content() else {
+                    continue;
+                };
+                if alias.is_some_and(|alias| alias != said) {
+                    continue;
+                }
+                for one in held.all(v::OF) {
+                    if of.is_none_or(|of| of == one) {
+                        found.push(Aliased {
+                            alias: said.clone(),
+                            of: one,
+                            connection,
+                        });
+                    }
+                }
+            }
+        }
+        found.sort_by(|a, b| (&a.alias, a.of, a.connection).cmp(&(&b.alias, b.of, b.connection)));
         Ok(found)
     }
 

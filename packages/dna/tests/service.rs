@@ -8,6 +8,7 @@ use std::{
     net::TcpStream,
     path::PathBuf,
     process::{Child, Command, Output, Stdio},
+    sync::mpsc::{channel, Receiver},
     thread,
     time::{Duration, Instant},
 };
@@ -233,26 +234,52 @@ fn a_killed_service_loses_nothing_it_confirmed() {
     }
 }
 
+/// A command that follows changes, until this is dropped.
+struct Follower {
+    running: Child,
+    lines: Receiver<String>,
+}
+
+impl Follower {
+    fn new(place: &Place, after: &str) -> Self {
+        let mut running = place
+            .command(&["change", "list", "--after", after, "--follow"])
+            .spawn()
+            .unwrap();
+        let lines = BufReader::new(running.stdout.take().unwrap()).lines();
+        let (say, heard) = channel();
+        thread::spawn(move || lines.map_while(Result::ok).try_for_each(|line| say.send(line)));
+        Follower { running, lines: heard }
+    }
+
+    /// The next line. One that never comes fails the test, and does not hold it up for ever.
+    fn next(&self) -> Value {
+        let line = self.lines.recv_timeout(Duration::from_secs(20));
+        serde_json::from_str(&line.expect("the follower writes a line")).unwrap()
+    }
+}
+
+impl Drop for Follower {
+    fn drop(&mut self) {
+        let _ = self.running.kill();
+        let _ = self.running.wait();
+    }
+}
+
 #[test]
 fn a_follower_hears_a_change_at_once() {
     let place = Place::new();
     let me = place.me();
-    let mut follower = place
-        .command(&["change", "list", "--after", "now", "--follow"])
-        .spawn()
-        .unwrap();
-    let mut lines = BufReader::new(follower.stdout.take().unwrap()).lines();
-    let first: Value = serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+    let follower = Follower::new(&place, "now");
+    let first = follower.next();
     assert_eq!(first, json!({ "point": first["point"] }), "R303, R573");
     for text in ["one", "two"] {
         let said = Instant::now();
         place.dna(&["datum", "add", text, "--by", &me]).unwrap();
-        let heard: Value = serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+        let heard = follower.next();
         assert_eq!(heard["datums"][0]["content"], text);
         assert!(said.elapsed() < Duration::from_secs(2), "{:?}", said.elapsed());
     }
-    follower.kill().unwrap();
-    follower.wait().unwrap();
 }
 
 #[test]
@@ -651,18 +678,7 @@ fn a_request_that_is_too_large_is_refused_as_such() {
 fn a_follower_that_stops_before_the_first_change_goes_on_from_its_point() {
     let place = Place::new();
     let me = place.me();
-    let follow = |after: &str| {
-        let mut follower = place
-            .command(&["change", "list", "--after", after, "--follow"])
-            .spawn()
-            .unwrap();
-        let mut line = String::new();
-        let mut out = BufReader::new(follower.stdout.take().unwrap());
-        out.read_line(&mut line).unwrap();
-        follower.kill().unwrap();
-        follower.wait().unwrap();
-        serde_json::from_str::<Value>(&line).unwrap()
-    };
+    let follow = |after| Follower::new(&place, after).next();
     let told = follow("now");
     place.dna(&["datum", "add", "missed", "--by", &me]).unwrap();
     // From a point there is no such line: the first one is the change after it.
@@ -674,12 +690,8 @@ fn a_follower_that_stops_before_the_first_change_goes_on_from_its_point() {
 fn a_follower_from_now_misses_nothing_when_dna_stops() {
     let place = Place::new();
     let me = place.me();
-    let mut follower = place
-        .command(&["change", "list", "--after", "now", "--follow"])
-        .spawn()
-        .unwrap();
-    let mut lines = BufReader::new(follower.stdout.take().unwrap()).lines();
-    let first: Value = serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+    let follower = Follower::new(&place, "now");
+    let first = follower.next();
     assert_eq!(first, json!({ "point": first["point"] }), "R303, R573");
     // It was given no change yet.
     for text in ["one", "two", "three"] {
@@ -687,14 +699,9 @@ fn a_follower_from_now_misses_nothing_when_dna_stops() {
         place.dna(&["datum", "add", text, "--by", &me]).unwrap();
     }
     for text in ["one", "two", "three"] {
-        let Some(line) = lines.next() else {
-            panic!("{:?}", follower.wait_with_output());
-        };
-        let heard: Value = serde_json::from_str(&line.unwrap()).unwrap();
+        let heard = follower.next();
         assert_eq!(heard["datums"][0]["content"], text, "R547");
     }
-    follower.kill().unwrap();
-    follower.wait().unwrap();
 }
 
 #[cfg(unix)]

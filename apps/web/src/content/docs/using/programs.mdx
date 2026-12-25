@@ -49,6 +49,15 @@ for await (const change of follow()) {
 
 This gives each change once and in order, from now on, also when DNA is restarted meanwhile. To go on where you stopped last time, keep the `point` of the last change, and give it as `after`.
 
+Your program can also stop before the first change comes. To miss nothing then, ask for the point first, and keep it:
+
+```ts
+const { point } = await ask({ do: 'changes', after: 'now' })
+for await (const change of follow({ after: point })) {
+	console.log(change.point)
+}
+```
+
 ## When it fails
 
 A refusal is thrown as a `DnaError`, with a `cause` to act on and a `message` to read.

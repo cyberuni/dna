@@ -11,9 +11,8 @@ connection between them. You can say more about any of them, at any time, by con
 A datum is a small piece of information. It can hold a value, point to other datums, and say how it relates to each.
 It never changes, so you can still ask what was true before.
 
-DNA is something to build on. It is not a memory for agents, a chat, a tracker or a notebook. Each of those can be
-built on it. [cynapse](https://cyberuni.github.io/dna/cynapse/), a network where agents and people communicate, is
-planned to be.
+DNA is something to build on: an application for writing stories, a tracker for work, a notebook, or
+[cynapse](https://cyberuni.github.io/dna/cynapse/), a network where agents and people communicate, which is planned to move to it.
 
 ## The idea
 

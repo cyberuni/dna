@@ -4,7 +4,7 @@ use super::{
     names::Names,
     new_datum::New,
     run::{Cli, Stop, Told, SHOWN},
-    view::{self, View},
+    shown::{self, Shown},
     Asked, Only, Part,
 };
 use clap::{Args, Subcommand};
@@ -68,9 +68,9 @@ pub struct Add {
     /// Who says it
     #[arg(long, env = "DNA_BY")]
     by: String,
-    /// The instance in use, by name or identity
-    #[arg(long, short, env = "DNA_INSTANCE")]
-    pub instance: Option<String>,
+    /// The view in use, by name or identity
+    #[arg(long, env = "DNA_VIEW")]
+    pub view: Option<String>,
 }
 
 #[derive(Args)]
@@ -85,9 +85,9 @@ pub struct Move {
     /// Who says it
     #[arg(long, env = "DNA_BY")]
     by: String,
-    /// The instance in use, by name or identity
-    #[arg(long, short, env = "DNA_INSTANCE")]
-    pub instance: Option<String>,
+    /// The view in use, by name or identity
+    #[arg(long, env = "DNA_VIEW")]
+    pub view: Option<String>,
 }
 
 /// The place after the members that the set has now. `None` when the last one has no number, so that the new one comes
@@ -138,7 +138,7 @@ fn member_already(names: &Names<'_>, datum: &str, set: &str) -> Stop {
     let refused = json!({ "cause": "already-there", "message": message });
     Stop::offered(
         refused,
-        Told::Show(names.typed(set), names.instance_if_any().map(Into::into)),
+        Told::Show(names.typed(set), names.view_if_any().map(Into::into)),
     )
 }
 
@@ -158,8 +158,8 @@ impl Add {
     }
 
     fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let names = cli.names(self.instance.as_deref());
-        let instance = names.instance()?.to_owned();
+        let names = cli.names(self.view.as_deref());
+        let view = names.view()?.to_owned();
         let by = names.person(&self.by)?;
         let set = names.datum(&self.set)?;
         let datum = names.optional(self.datum.as_ref())?;
@@ -192,7 +192,7 @@ impl Add {
         })?;
         let added = datum.clone().or_else(|| answer["keys"]["it"].as_str().map(Into::into));
         let mut steps = cli.out.steps();
-        steps.offer(&["set", "show", &names.typed(&set)], Some(&instance));
+        steps.offer(&["set", "show", &names.typed(&set)], Some(&view));
         let lead = [
             ("datum", added.unwrap_or_default().into()),
             ("membership", answer["keys"]["place"].clone()),
@@ -240,8 +240,8 @@ fn others_kept(names: &Names<'_>, old: &[String], datum: &str, from: &str) -> Re
 
 impl Move {
     fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let names = cli.names(self.instance.as_deref());
-        let instance = names.instance()?.to_owned();
+        let names = cli.names(self.view.as_deref());
+        let view = names.view()?.to_owned();
         let by = names.person(&self.by)?;
         let datum = names.datum(&self.datum)?;
         let (from, to) = (names.datum(&self.from)?, names.datum(&self.to)?);
@@ -275,7 +275,7 @@ impl Move {
             })
         })?;
         let mut steps = cli.out.steps();
-        steps.offer(&["set", "show", &names.typed(&to)], Some(&instance));
+        steps.offer(&["set", "show", &names.typed(&to)], Some(&view));
         let lead = [
             ("datum", datum.clone().into()),
             ("withdrawn", old.into()),
@@ -288,7 +288,7 @@ impl Move {
 
 impl Show {
     fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let names = cli.names(self.asked.instance.as_deref());
+        let names = cli.names(self.asked.view.as_deref());
         let set = names.datum(&self.set)?;
         let fields = names.fields(&self.fields)?;
         let asked = self.asked.resolved(&names)?;
@@ -311,7 +311,7 @@ impl Show {
 
 impl Read {
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let names = cli.names(self.asked.instance.as_deref());
+        let names = cli.names(self.asked.view.as_deref());
         let thread = names.datum(&self.thread)?;
         let after = names.optional(self.after.as_ref())?;
         let request = json!({
@@ -439,7 +439,7 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
             item.insert("id".into(), row.member["id"].clone());
             item.insert("depth".into(), row.depth.into());
             item.insert("set".into(), row.set.clone().into());
-            item.extend(view::member_row(&row.member, &answer, &fields, &|field| {
+            item.extend(shown::member_row(&row.member, &answer, &fields, &|field| {
                 names.typed(field)
             }));
             if !row.scope.is_null() {
@@ -448,24 +448,24 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
             item
         })
         .collect();
-    let labels: Vec<String> = fields.iter().map(|field| view::column(names.typed(field))).collect();
+    let labels: Vec<String> = fields.iter().map(|field| shown::column(names.typed(field))).collect();
     let mut may_go: Vec<&str> = vec!["marks", "content"];
     may_go.extend(labels.iter().map(String::as_str));
-    let mut view = View::new(cli.out.steps());
-    view.list(
+    let mut listing = Shown::new(cli.out.steps());
+    listing.list(
         "members",
-        view::filled(view::alike(items), &may_go),
+        shown::filled(shown::alike(items), &may_go),
         &format!("0 members of {root}"),
     );
     if order.len() > shown {
-        view.put("more", true);
-        view.steps.again_full();
+        listing.put("more", true);
+        listing.steps.again_full();
     }
-    let instance = asked["instance"].as_str();
+    let view = asked["view"].as_str();
     if let Some(first) = order.first().and_then(|at| rows[*at].member["id"].as_str()) {
-        view.steps.offer(&["datum", "get", first], instance);
+        listing.steps.offer(&["datum", "get", first], view);
     }
-    cli.out.view(view);
+    cli.out.shown(listing);
     Ok(())
 }
 

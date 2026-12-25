@@ -11,11 +11,11 @@ It takes about ten minutes. You need the `dna` program, from [step 1 of the tuto
 
 ## 1. Set up the project
 
-Use your project's name for the instance. It has two voices here: you, and an agent called `helper`.
+Use your project's name for the view. It includes two here: you, and an agent called `helper`.
 
 ```sh
-export DNA_INSTANCE=my-project
-dna instance set-up my-project --by Ada --voice Ada --voice helper
+export DNA_VIEW=my-project
+dna view new my-project --by Ada --include Ada --include helper
 export DNA_BY=Ada
 ```
 
@@ -79,7 +79,7 @@ facts[2]{value,since,by,how,fact}:
 Run this in the folder of your project. It gives Claude Code the store, as `helper`. For another agent, see [Agents](/dna/using/agents/#connect-an-agent).
 
 ```sh
-claude mcp add dna -- dna mcp --by helper --instance my-project
+claude mcp add dna -- dna mcp --by helper --view my-project
 ```
 
 Then tell your agents where to look, in `AGENTS.md` or `CLAUDE.md`:
@@ -100,7 +100,7 @@ We tried both on 2026-12-24 with a small model, Claude Haiku, that had only this
 
 - **One machine.** A store cannot be shared between machines yet. This suits you and the agents on your machine, and not yet a team.
 - **Not in your repository.** The decisions are in your store, so a pull request does not show them. Make a [copy](/dna/using/copies/) now and then, as it is your backup.
-- **Whoever is a voice counts.** Here, what `helper` changes counts as much as what you change. To read only your own, add `--voice Ada` to the question.
+- **Whoever is included counts.** Here, what `helper` changes counts as much as what you change. To read only your own, add `--only Ada` to the question.
 
 ## Next
 

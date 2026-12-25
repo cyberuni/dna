@@ -21,17 +21,17 @@ import { dna } from '@cyberuni/dna'
 
 const { ask } = dna()
 
-const { by } = await ask({ do: 'set-up', name: 'notebook', by: 'Ada', voices: ['Ada'] })
+const { by } = await ask({ do: 'new-view', name: 'notebook', by: 'Ada', include: ['Ada'] })
 const { keys } = await ask({
 	do: 'capture',
 	by,
 	datums: [{ key: 'mara' }, { content: 'Mara', connects: { subject: '#mara', field: 'name' } }],
 })
-const { state } = await ask({ do: 'state', thing: keys.mara, asked: { instance: 'notebook' } })
+const { state } = await ask({ do: 'state', thing: keys.mara, asked: { view: 'notebook' } })
 console.log(state[0]?.facts?.[0]?.content) // Mara
 ```
 
-`set-up` is asked once for a store. `dna()` uses your own store. Name another with `dna({ store: '/path/to/a.dna' })`,
+`new-view` is asked once for a store. `dna()` uses your own store. Name another with `dna({ store: '/path/to/a.dna' })`,
 and a program that is not on the `PATH` with `dna({ program })` or the environment variable `DNA_PROGRAM`.
 
 Follow what changes:

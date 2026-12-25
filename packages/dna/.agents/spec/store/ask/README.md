@@ -22,7 +22,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Trigger:** an actor wants to know what holds for a thing, or for one field of it.
 - **Entry node:** `F` for each fact, `B` for a fact with a cause, `L` for a field, and `Q` for the question.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** the thing; a field, or all fields; the instance in use; and any of the four settings the actor chooses.
+- **Inputs:** the thing; a field, or all fields; the view in use; and any of the four settings the actor chooses.
 - **Success:** for each field, the facts its reading rule leaves, each with its recording, or their total for a sum, or that nothing holds.
 - **Extensions:**
   - **UC6.1** (assumed) The question names a datum the store does not hold: refused (E214).
@@ -55,16 +55,16 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail -->
   - **UC7.3** (assumed) The question is recorded by a point this store never gave: refused (E214).
     <!-- ail -->
-  - **UC7.4** (assumed) The instance in use was set up after that point or moment: refused (E236).
+  - **UC7.4** (assumed) The view in use was set up after that point or moment: refused (E236).
     <!-- ail -->
 
 ### **UC8** (induced) — See who disagrees (A11.2, A8.1)
 <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D19, D37}; sdd.serves: store#{A11.2, A8.1} -->
 
-- **Trigger:** an actor wants to know which sources say different things, or what the voices it counts leave out.
+- **Trigger:** an actor wants to know which sources say different things, or what is left out by counting those it counts.
 - **Entry node:** `L` for a field, and `Q` for the question.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** the inputs of UC6, with the voices to count, or every voice.
+- **Inputs:** the inputs of UC6, with whose datums to count, or everyone's.
 - **Success:** every fact that is left, with its author and its source, and none chosen over another. A sum gives its total instead.
 - **Extensions:** none, the refusals of UC6 cover this question too.
 
@@ -74,7 +74,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Trigger:** an actor wants the members of a set by list, such as the messages of a thread.
 - **Entry node:** `M` for each membership, and `Q` for the question.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** the set; the fields whose state is wanted for each member, if any; the instance in use; any of the four settings the actor chooses; and, for a part, how many members, and from which end or continuation (K32).
+- **Inputs:** the set; the fields whose state is wanted for each member, if any; the view in use; any of the four settings the actor chooses; and, for a part, how many members, and from which end or continuation (K32).
 - **Success:** the members, in order, each with the state of the fields asked for.
 - **Extensions:**
   - **UC9.1** (assumed) The set has no member: the answer says so (E220).
@@ -92,7 +92,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Trigger:** an actor has a handle, or a duplicate, of a datum it wants.
 - **Entry node:** `H` for a handle, `G` for a merge, and `Q` for the question.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** the handle, or the datum; the instance in use; any of the four settings the actor chooses.
+- **Inputs:** the handle, or the datum; the view in use; any of the four settings the actor chooses.
 - **Success:** the datum the handle leads to, or the state of everything merged with the datum.
 - **Extensions:**
   - **UC10.1** (assumed) The handle is attached (K34) to no datum: the answer says so (E222).
@@ -110,7 +110,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Trigger:** an actor wants the datums attached to a datum, such as all facts that name a battle as their cause.
 - **Entry node:** `N` for a match, and `Q` for the question.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** one or more datums, each with a role or with any role; whether corrected datums are wanted too; the instance in use; any of the four settings the actor chooses; and, for a part, how many matches, and from which end or continuation (K32).
+- **Inputs:** one or more datums, each with a role or with any role; whether corrected datums are wanted too; the view in use; any of the four settings the actor chooses; and, for a part, how many matches, and from which end or continuation (K32).
 - **Success:** every datum that connects them so.
 - **Extensions:**
   - **UC11.1** (assumed) Nothing matches: the answer says so (E227).
@@ -126,7 +126,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Trigger:** an actor wants to know what lies several steps away from a datum in a network of small facts.
 - **Entry node:** `W` for the connections, and `Q` for the question.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** the datum to start from; the ways of being joined that a step (K22) may use; how many steps, or as far as they go; the most datums to return; the instance in use; and any of the four settings the actor chooses.
+- **Inputs:** the datum to start from; the ways of being joined that a step (K22) may use; how many steps, or as far as they go; the most datums to return; the view in use; and any of the four settings the actor chooses.
 - **Success:** every datum within that many steps, each with one shortest way to it.
 - **Extensions:**
   - **UC15.1** (assumed) The network loops: the question still ends (E229).
@@ -156,7 +156,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Trigger:** an actor remembers words that were said, and does not have a handle or an identity of what it looks for.
 - **Entry node:** `S` for the question.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** one or more words; whether corrected datums are wanted too; the instance in use; any of the four settings the actor chooses; and, for a part, how many matches, and from which end or continuation (K32).
+- **Inputs:** one or more words; whether corrected datums are wanted too; the view in use; any of the four settings the actor chooses; and, for a part, how many matches, and from which end or continuation (K32).
 - **Success:** the datums that say all the words, each with what it connects and its recording.
 - **Extensions:**
   - **UC45.1** (assumed) The question holds no word: refused (E877).
@@ -197,7 +197,7 @@ flowchart TD
   Q -->|E216: a world time that is not on the timeline of one of the scopes asked about, those in no scope counting when asked for| q3[Refused whole, naming the scope]
   Q -->|E234: it goes on from a continuation of another question, or one this store never gave| q5[Refused]
   Q -->|E235: it asks by handle, and its world time is no date| q6[Refused, naming the world time]
-  Q -->|E236: recorded by a point or a moment before the instance in use was set up| q7[Refused, naming the instance]
+  Q -->|E236: recorded by a point or a moment before the view in use was set up| q7[Refused, naming the view]
   Q -->|E238: it begins after a datum that has no place in the set in any scope asked about, or also goes back from the last| q8[Refused, naming that datum]
   Q -->|E217: its settings can be met| q4[Answered by them, or by the defaults]
   M([A membership of the set])
@@ -276,7 +276,7 @@ flowchart TD
   <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D23 -->
 - **R219** (assumed) A field read as a sum gives no total when a fact that it would add up (R218) is no number, and names each such fact (E212).
   <!-- ail sdd.from: UC6 -->
-- **R220** (assumed) A field to which the schema of the instance in use gives more than one reading rule, or one other than "current", "every", and a sum, is read by its default rule (R216), and the answer says that the rule could not be used (E213).
+- **R220** (assumed) A field to which the schema of the view in use gives more than one reading rule, or one other than "current", "every", and a sum, is read by its default rule (R216), and the answer says that the rule could not be used (E213).
   <!-- ail sdd.from: UC6; sdd.decided-by: decisions#D23 -->
 - **R221** (induced) A field with no fact left is answered as one in which nothing holds, which can be told apart from a thing the store does not hold (E209).
   <!-- ail sdd.from: UC6, dna-spec -->
@@ -305,7 +305,7 @@ flowchart TD
 
 ### UC7
 
-- **R231** (induced) A question recorded by a past point or moment, with its world time, scopes, and voices named, gives the answer the same question gave then, unless something it used was erased or dropped since (E217).
+- **R231** (induced) A question recorded by a past point or moment, with its world time, scopes, and whose datums count named, gives the answer the same question gave then, unless something it used was erased or dropped since (E217).
   <!-- ail sdd.from: UC7, dna-spec; sdd.decided-by: decisions#D2 -->
 - **R232** (induced) A datum with a start or an end, such as a fact or a membership, holds at its start, and no longer holds at its end (E202, E204).
   <!-- ail sdd.from: UC7, dna-spec -->
@@ -323,7 +323,7 @@ flowchart TD
   <!-- ail sdd.from: UC7 -->
 - **R292** (assumed) What a question is recorded by is the point of a change, which the store gave (K14), or a moment, as a date and time. A point takes in the change at that point and everything before it, and a moment everything recorded up to it, what was recorded at that very moment included. The identity of any other datum that the store recorded stands for the point of the change that recorded it (E217).
   <!-- ail sdd.from: UC7 -->
-- **R293** (assumed) A question recorded by a point or a moment before the instance in use was set up is refused, naming the instance, and told apart from one that names no instance the store holds (E236).
+- **R293** (assumed) A question recorded by a point or a moment before the view in use was set up is refused, naming the view, and told apart from one that names no view the store holds (E236).
   <!-- ail sdd.from: UC7 -->
 
 ### UC8
@@ -332,15 +332,15 @@ flowchart TD
   <!-- ail sdd.from: UC8, UC6, dna-spec; sdd.decided-by: decisions#D37 -->
 - **R238** (induced) For a field read as "current", two counted, uncorrected facts from different sources (K19) that hold at the chosen world time, neither of which follows the other, are both returned, whichever was recorded later (E202, E208).
   <!-- ail sdd.from: UC8, dna-spec; sdd.decided-by: decisions#D35 -->
-- **R239** (induced) A question that names its voices counts those and no others, whatever the schema says (E200, E217).
+- **R239** (induced) A question that names whose datums count counts those and no others, whatever the schema says (E200, E217).
   <!-- ail sdd.from: UC8, dna-spec; sdd.decided-by: decisions#D19 -->
-- **R240** (induced) A question that asks for every voice returns facts by authors the schema does not count, each with its author (E202, E217).
+- **R240** (induced) A question that asks for everyone returns facts by authors the schema does not count, each with its author (E202, E217).
   <!-- ail sdd.from: UC8, dna-spec; sdd.decided-by: decisions#D19 -->
-- **R241** (assumed) After a voice that counts adds an author as a voice, a question by default counts the datums of that author, the earlier ones included. After a voice that counts removes it, the question counts none of them (E200, E217).
+- **R241** (assumed) After an author that counts includes another author, a question by default counts the datums of that author, the earlier ones included. After an author that counts withdraws that inclusion, the question counts none of them (E200, E217).
   <!-- ail sdd.from: UC8, dna-spec; sdd.decided-by: decisions#D35 -->
 - **R282** (assumed) Each fact that the state returns is given, under every reading rule, with its recording, which names its author, and with its source (K19), also when a replacement has the source of the fact it replaced (E202, E208).
   <!-- ail sdd.from: UC8 -->
-- **R286** (assumed) A question that names no voices and is recorded by an earlier point or moment counts the voices that the schema of the instance in use had then, so a voice added later does not count in it (E217).
+- **R286** (assumed) A question that does not name whose datums count and is recorded by an earlier point or moment counts what the schema of the view in use included then, so what was included later does not count in it (E217).
   <!-- ail sdd.from: UC8 -->
 
 ### UC9
@@ -371,7 +371,7 @@ flowchart TD
   <!-- ail sdd.from: UC9, UC11, UC7; sdd.decided-by: decisions#D57 -->
 - **R273** (assumed) Read part by part with recorded by or world time left at now, each member or match that nothing changed meanwhile is given exactly once. One that is new is given when its place in the order is still ahead, and no part already given is affected (E232, E233).
   <!-- ail sdd.from: UC9, UC11; sdd.decided-by: decisions#D57 -->
-- **R274** (assumed) A question that goes on from a continuation is refused, naming the cause, when this store never gave that continuation, or gave it for another question: another set, other connected datums or roles, corrected datums wanted or not, other conditions or another datum to begin after (UC31), another instance in use, or other settings. Asking for other fields of the members, or for another number of them, does not make it another question (E234).
+- **R274** (assumed) A question that goes on from a continuation is refused, naming the cause, when this store never gave that continuation, or gave it for another question: another set, other connected datums or roles, corrected datums wanted or not, other conditions or another datum to begin after (UC31), another view in use, or other settings. Asking for other fields of the members, or for another number of them, does not make it another question (E234).
   <!-- ail sdd.from: UC9, UC11; sdd.decided-by: decisions#D57 -->
 - **R275** (assumed) On the reference machine (K13) at the expected scale (K12), 99 of every 100 single questions, asked one at a time, for a part of 100 members, with no field asked for and no condition (R294), or of 100 datums that connect a datum, with no condition, are answered within 50 ms, wherever the part begins, also for a set of 1 million members and a datum that 1 million others connect (E232, E233).
   <!-- ail sdd.from: UC9, UC11, store#{K12, K13, K21}; sdd.decided-by: decisions#D57 -->
@@ -449,11 +449,11 @@ flowchart TD
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
 - **R295** (assumed) A condition can name a step, which is a role. It then looks at the datums that the member or the match itself connects in that role, in place of the member or the match, and leaves it out when it finds something for one of them. A member or a match that connects none in that role is not left out by it (E237, E239).
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
-- **R296** (assumed) A condition can name the recording: with the role recorded, and an author in the role by, it leaves out what that author captured, whether or not that author is a voice that counts, and in every scope the question asks about (E237, E239).
+- **R296** (assumed) A condition can name the recording: with the role recorded, and an author in the role by, it leaves out what that author captured, whether or not that author counts, and in every scope the question asks about (E237, E239).
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
 - **R297** (assumed) A member or a match that is left out is not given, and counts neither in the number a part gives (R269, R270) nor in whether there is more (R271). When none is left, the answer is that of a set with no member (R250), or of no match (R262) (E220, E227, E232, E233, E237, E239).
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
-- **R298** (assumed) A question for the members of a set that begins after a datum gives only the members listed after the place at which that datum is listed itself (R248). When it is no member, its place is the one that its membership recorded last (K25) gave it, among those that have started. Only memberships that count in the question, by their voice and by the point or moment it is recorded by, give a place, those in the scope of the answer, corrected and ended ones included. A question for what connects a datum that begins after a datum gives only the matches recorded after it (K25) (E218, E226).
+- **R298** (assumed) A question for the members of a set that begins after a datum gives only the members listed after the place at which that datum is listed itself (R248). When it is no member, its place is the one that its membership recorded last (K25) gave it, among those that have started. Only memberships that count in the question, by their author and by the point or moment it is recorded by, give a place, those in the scope of the answer, corrected and ended ones included. A question for what connects a datum that begins after a datum gives only the matches recorded after it (K25) (E218, E226).
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
 - **R299** (assumed) A question for the members of a set that begins after a datum which has no such place (R298) in any scope it asks about is refused, naming that datum. In a scope where it has none, while it has one in another, no member is left out for it. A question that begins after a datum and also asks for a part from the last is refused, and told apart from it (E238).
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->

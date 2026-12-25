@@ -27,13 +27,13 @@ const NOW: i64 = 1_800_000_000_000_000;
 fn new(place: &Path) -> (Sqlite, Id) {
     let mut store = Sqlite::open(place).unwrap();
     let me = Who::Named("me".into());
-    let instance = NewInstance {
+    let view = NewView {
         name: "copying".into(),
         by: Some(me.clone()),
-        voices: vec![me],
+        include: vec![me],
         ..Default::default()
     };
-    let capture = instance.capture(&store).unwrap();
+    let capture = view.capture(&store).unwrap();
     let me = store.capture(&capture, NOW).unwrap().recording.by;
     (store, me)
 }
@@ -115,7 +115,7 @@ fn a_copy_holds_everything_up_to_its_record_and_nothing_later() {
     let upto: Vec<_> = upto.into_iter().filter(|change| change.recording.id <= last).collect();
     assert_eq!(copied.changes(BEGINNING, usize::MAX).unwrap(), upto, "R700, R702, R719");
     assert!(copied.find(later).unwrap().is_none(), "R700");
-    assert_eq!(instances(&copied).unwrap(), instances(&store).unwrap(), "R715");
+    assert_eq!(views(&copied).unwrap(), views(&store).unwrap(), "R715");
     assert_eq!(runner(&copied).unwrap(), runner(&store).unwrap(), "R715");
 }
 
@@ -165,7 +165,7 @@ fn what_was_erased_is_not_in_a_copy() {
                 fields: vec![],
                 by: me,
                 why: None,
-                instance: None,
+                view: None,
             };
             assert!(store.erase(&request, NOW).unwrap().pending);
             copy(&mut store, &place, me);
@@ -408,7 +408,7 @@ fn an_erasure_names_the_copies_that_may_hold_the_content() {
         fields: vec![],
         by: me,
         why: None,
-        instance: None,
+        view: None,
     };
     assert_eq!(
         store.erase(&request(held), NOW),
@@ -496,7 +496,7 @@ fn a_check_names_what_is_wrong_and_changes_nothing() {
         fields: vec![],
         by: me,
         why: None,
-        instance: None,
+        view: None,
     };
     store.erase(&erase, NOW).unwrap();
     assert_eq!(store.check().unwrap().problems, vec![]);
@@ -676,10 +676,7 @@ impl Place {
 
     fn start(&self, store: &str, typed: &[&str]) -> Child {
         let mut command = program();
-        command
-            .current_dir(self.0.path())
-            .env_remove("DNA_INSTANCE")
-            .arg("--store");
+        command.current_dir(self.0.path()).env_remove("DNA_VIEW").arg("--store");
         command.arg(self.at(store)).args(as_json(typed)).args(typed);
         command
             .stdin(Stdio::null())
@@ -693,10 +690,8 @@ impl Place {
     }
 
     fn me(&self) -> String {
-        let set_up = self
-            .dna("a.dna", &["instance", "set-up", "copying", "--by", "me"])
-            .unwrap();
-        set_up["by"].as_str().unwrap().into()
+        let new_view = self.dna("a.dna", &["view", "new", "copying", "--by", "me"]).unwrap();
+        new_view["by"].as_str().unwrap().into()
     }
 
     /// Enough that a copy takes a moment.
@@ -797,7 +792,7 @@ fn a_person_copies_a_store_and_goes_on_from_either() {
         (&json!(me), &why),
         "R709: {last}"
     );
-    let state = ["datum", "show", &me, "--instance", "copying", "--recorded-by", point];
+    let state = ["datum", "show", &me, "--view", "copying", "--recorded-by", point];
     let both = ["a.dna", "b.dna"].map(|store| place.dna(store, &state).unwrap());
     assert_eq!(both[0], both[1], "R714");
 
@@ -1173,7 +1168,7 @@ fn the_log_of_a_store_itself_is_no_leftover() {
 fn killed(names: [&str; 2]) -> (Place, [Value; 2]) {
     let place = Place::new();
     let held = names.map(|name| {
-        let me = place.dna(name, &["instance", "set-up", name, "--by", "me"]).unwrap()["by"].clone();
+        let me = place.dna(name, &["view", "new", name, "--by", "me"]).unwrap()["by"].clone();
         place.dna(name, &["service", "stop"]).unwrap();
         for at in 0..30 {
             let text = format!("{name} {at} {}", "x".repeat(3000));

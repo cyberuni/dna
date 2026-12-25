@@ -1,11 +1,11 @@
 ---
 title: Asking
-description: State is the answer to a question. Every question has four settings, recorded by, world time, scope and voices, and each has a default.
+description: State is the answer to a question. Every question has four settings, recorded by, world time, scope and who counts, and each has a default.
 ---
 
 import { TabItem, Tabs } from '@astrojs/starlight/components'
 import DatumGraph from '../../../components/DatumGraph.astro'
-import ViewTree from '../../../components/ViewTree.astro'
+import RootedTree from '../../../components/RootedTree.astro'
 import { library } from '../../../lib/examples'
 
 DNA keeps what was captured. What it means is a **question**, and the same question over the same record always gets the same answer.
@@ -17,13 +17,13 @@ DNA keeps what was captured. What it means is a **question**, and the same quest
 | Recorded by | Only what was recorded up to a point | Now | `--recorded-by` |
 | World time | What holds at a point on a timeline | The present, or the last point of a story | `--at` |
 | Scope | Which story or project it is about | Facts that belong to no scope | `--scope` |
-| Voices | Whose datums count | Those the [instance](/dna/concepts/instances/) names | `--voice` |
+| Who counts | Whose datums count | Those the [view](/dna/concepts/views/) includes | `--only`, `--include-all` |
 
-## Voices
+## Who counts
 
-Anyone may attach anything, also a correction of what you said. It counts only for a reader who counts its author. It is still recorded, and a reader who asks for every voice sees it.
+Anyone may attach anything, also a correction of what you said. It counts only for a reader who counts its author. It is still recorded, and a reader who asks for everyone, with `--include-all`, sees it. `--only` counts just the ones you give, in place of what the view includes.
 
-So a new person's messages do not count until a voice that already counts adds them.
+So a new person's messages do not count until someone the view already includes includes them.
 
 ## State
 
@@ -32,7 +32,7 @@ The **state** of a thing is what holds for it, field by field. DNA gathers the f
 | Rule | It gives |
 | --- | --- |
 | `current` | What still holds. This is the rule for any other field that has none. |
-| `every` | All that started, ended or not, such as notes. This is the rule for `mentions` and `awaits`, unless the instance names another. |
+| `every` | All that started, ended or not, such as notes. This is the rule for `mentions` and `awaits`, unless the view names another. |
 | `sum` | A total, such as of payments |
 
 **A disagreement is an answer, not an error.** Two sources give two dates for one bridge. DNA gives both, says that they disagree, and says who recorded each.
@@ -54,19 +54,19 @@ A hierarchy is such a question. Take a network of two libraries, two books and o
 		Start at Harbor Library. Its two books sit under it, and their author sits under them.
 
 		<DatumGraph graph={library} highlight={['harbor']} />
-		<ViewTree graph={library} root="harbor" />
+		<RootedTree graph={library} root="harbor" />
 	</TabItem>
 	<TabItem label="From the author">
 		Start at the author. The two books sit under the author, and under each book the libraries that have it.
 
 		<DatumGraph graph={library} highlight={['ada']} />
-		<ViewTree graph={library} root="ada" />
+		<RootedTree graph={library} root="ada" />
 	</TabItem>
 	<TabItem label="From a book">
 		Start at Salt Roads. Both libraries that have it, and its author, sit under it.
 
 		<DatumGraph graph={library} highlight={['salt']} />
-		<ViewTree graph={library} root="salt" />
+		<RootedTree graph={library} root="salt" />
 	</TabItem>
 </Tabs>
 

@@ -19,8 +19,8 @@ pub struct Request {
     pub fields: Vec<Id>,
     pub by: Id,
     pub why: Option<Id>,
-    /// The instance that allows it, when that is what does.
-    pub instance: Option<Id>,
+    /// The view that allows it, when that is what does.
+    pub view: Option<Id>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -98,11 +98,9 @@ pub fn plan_erasure<N: Network + ?Sized>(
         }
     }
     let last = network.last()?;
-    let allowed = match (request.instance, &last) {
-        (Some(instance), Some(last)) => Schema::read(network, instance, last.id)?
-            .may_erase
-            .contains(&request.by),
-        (Some(instance), None) => return Err(Refusal::NotAnInstance(instance).into()),
+    let allowed = match (request.view, &last) {
+        (Some(view), Some(last)) => Schema::read(network, view, last.id)?.may_erase.contains(&request.by),
+        (Some(view), None) => return Err(Refusal::NotAView(view).into()),
         (None, _) => false,
     };
     let allowed = allowed || runner(network)? == Some(request.by);

@@ -37,9 +37,9 @@ after(() => {
 async function everything({ ask }) {
 	const answers = {}
 	const keep = async (request) => (answers[request.do] = await ask(request))
-	const asked = { instance: 'x' }
-	await keep({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
-	const { by } = answers['set-up']
+	const asked = { view: 'x' }
+	await keep({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
+	const { by } = answers['new-view']
 	await ask({ do: 'about' })
 	const { keys } = await keep({
 		do: 'capture',
@@ -59,12 +59,12 @@ async function everything({ ask }) {
 	})
 	await keep({ do: 'about' })
 	await keep({ do: 'check' })
-	await keep({ do: 'instances' })
+	await keep({ do: 'views' })
 	await keep({ do: 'post', thread: keys.thread, text: 'hello', by, direction: true })
-	await keep({ do: 'edit', fact: keys.fact, content: 'Anna', meaning: 'recorded wrongly', by, instance: 'x' })
+	await keep({ do: 'edit', fact: keys.fact, content: 'Anna', meaning: 'recorded wrongly', by, view: 'x' })
 	await keep({ do: 'fresh', answers: [keys.kept], asked })
 	await keep({ do: 'derived', from: [keys.fact], states: ['stale'], asked })
-	await keep({ do: 'get', ids: [keys.ann, 'subject'], instance: 'x' })
+	await keep({ do: 'get', ids: [keys.ann, 'subject'], view: 'x' })
 	await keep({ do: 'state', thing: keys.ann, asked })
 	await keep({ do: 'members', set: keys.thread, fields: ['text'], part: { from: 'last', most: 5 }, asked })
 	await keep({ do: 'timeline', scope: keys.thread, asked })
@@ -75,12 +75,12 @@ async function everything({ ask }) {
 	await keep({ do: 'steps', from: keys.thread, ways: [{ pair: ['set', 'member'] }], asked })
 	await keep({ do: 'copy', place: join(folder, `copy-${count++}.dna`), by })
 	await keep({ do: 'erase', datums: [keys.gone], by })
-	await keep({ do: 'drop', by, instance: 'x' }).catch((error) => {
+	await keep({ do: 'drop', by, view: 'x' }).catch((error) => {
 		assert.equal(error.cause, 'nothing-may-drop')
 		answers.drop = { dropped: [], record: null }
 	})
-	await keep({ do: 'recent', instance: 'x' })
-	await keep({ do: 'changes', after: 'beginning', instance: 'x' })
+	await keep({ do: 'recent', view: 'x' })
+	await keep({ do: 'changes', after: 'beginning', view: 'x' })
 	return answers
 }
 
@@ -143,7 +143,7 @@ test('a refusal has its cause, and a missing program is told apart (R542)', asyn
 
 test('it goes on when the service stopped, and nothing is done twice (R540)', async () => {
 	const { ask, stop } = opened()
-	const { by } = await ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
+	const { by } = await ask({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
 	for (let at = 0; at < 5; at++) {
 		stop()
 		await Promise.all([0, 1, 2].map((one) => ask({ do: 'capture', by, datums: [{ content: at * 3 + one }] })))
@@ -158,7 +158,7 @@ test('it goes on when the service stopped, and nothing is done twice (R540)', as
 
 test('it follows changes from now, each once, also when the service is killed (R547)', async () => {
 	const { ask, follow, stop } = opened()
-	const { by } = await ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
+	const { by } = await ask({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
 	const ending = new AbortController()
 	const heard = []
 	const following = (async () => {
@@ -212,16 +212,16 @@ test('a change whose answer is lost is not known, and is not sent again (R508, R
 	// No process can have this number, and it can work with every program, so nothing takes its place.
 	writeFileSync(
 		`${store}.door`,
-		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 1 }),
+		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 3 }),
 	)
 	const { ask } = dna({ store, program })
 	try {
 		for (const request of [
 			{ do: 'edit', fact: 'a/1', content: 1, by: 'a/1' },
-			{ do: 'set-up', name: 'x', by: 'me', voices: ['me'] },
+			{ do: 'new-view', name: 'x', by: 'me', include: ['me'] },
 			{ do: 'erase', datums: ['a/1'], by: 'a/1' },
 			{ do: 'copy', place: '/a.dna', by: 'a/1' },
-			{ do: 'drop', by: 'a/1', instance: 'x' },
+			{ do: 'drop', by: 'a/1', view: 'x' },
 			{ do: 'capture', by: 'a/1', datums: [] },
 		]) {
 			taken = 0
@@ -247,7 +247,7 @@ test('an application is told in time when the service stops taking requests (R54
 	const store = join(folder, 'silent.dna')
 	writeFileSync(
 		`${store}.door`,
-		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 1 }),
+		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 3 }),
 	)
 	const since = Date.now()
 	try {
@@ -261,7 +261,7 @@ test('an application is told in time when the service stops taking requests (R54
 
 test('a wait that is cut off is not known, and gives every change when sent again (R550)', async () => {
 	const { ask, stop } = opened()
-	const { by, point } = await ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
+	const { by, point } = await ask({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
 	const cut = assert.rejects(ask({ do: 'changes', after: point }, { wait: 30_000 }), { cause: 'result-not-known' })
 	await new Promise((soon) => setTimeout(soon, 500))
 	stop()
@@ -316,8 +316,8 @@ test('with no store named, every way in uses the own store of the person (R522)'
 
 test('what must not be there yet is named, and what is left can be asked for', async () => {
 	const { ask } = opened()
-	const { by } = await ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
-	const asked = { instance: 'x' }
+	const { by } = await ask({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
+	const asked = { view: 'x' }
 	const { keys } = await ask({ do: 'capture', by, datums: [{ key: 'thread' }] })
 	const first = await ask({ do: 'post', thread: keys.thread, text: 'one', by })
 	const second = await ask({ do: 'post', thread: keys.thread, text: 'two', by })
@@ -349,7 +349,7 @@ function told() {
 
 test('numbers decide whether the client and the service work together (R506, R507, R554, R556, R567)', async () => {
 	const { ask, door, tell } = told()
-	const { by } = await ask({ do: 'set-up', name: 'x', by: 'me', voices: ['me'] })
+	const { by } = await ask({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
 	const first = door().process
 	for (const version of ['0.0.1', '999.0.0']) {
 		tell({ version })
@@ -415,7 +415,7 @@ test('what a service does not have is named, and what may bring it (R557, R567)'
 	await new Promise((listening) => service.listen(0, '127.0.0.1', listening))
 	const store = join(folder, 'lacking.dna')
 	const refusal = async (version) => {
-		const door = { port: service.address().port, key: 'k', process: 999_999_999, version, speaks: 1 }
+		const door = { port: service.address().port, key: 'k', process: 999_999_999, version, speaks: 3 }
 		writeFileSync(`${store}.door`, JSON.stringify(door))
 		const error = await dna({ store, program })
 			.ask({ do: 'threads' })

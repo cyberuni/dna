@@ -1,0 +1,1007 @@
+[
+	{
+		"asked": {
+			"do": "instances"
+		},
+		"answer": {
+			"instances": [
+				{
+					"id": "nvw0csyp/1",
+					"name": "chat",
+					"voices": ["nvw0csyp/3", "nvw0csyp/5", "nvw0csyp/11"]
+				},
+				{
+					"id": "nvw0csyp/18",
+					"name": "story",
+					"voices": ["nvw0csyp/3"]
+				}
+			],
+			"names": {
+				"nvw0csyp/1": "chat",
+				"nvw0csyp/3": "me",
+				"nvw0csyp/5": "Ann",
+				"nvw0csyp/11": "bot",
+				"nvw0csyp/18": "story"
+			}
+		}
+	},
+	{
+		"asked": {
+			"do": "recent",
+			"instance": "chat"
+		},
+		"answer": {
+			"changes": [
+				{
+					"kind": "captured",
+					"point": "nvw0csyp/31",
+					"recording": {
+						"id": "nvw0csyp/31",
+						"at": "2026-12-25T09:29:32.777262Z",
+						"by": "nvw0csyp/15",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 1,
+					"datums": [
+						{
+							"id": "nvw0csyp/30",
+							"content": "baker",
+							"connects": {
+								"subject": ["nvw0csyp/15"],
+								"field": ["nvw0csyp/16"]
+							}
+						}
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "nvw0csyp/29",
+					"recording": {
+						"id": "nvw0csyp/29",
+						"at": "2026-12-25T09:29:32.771712Z",
+						"by": "nvw0csyp/5",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 1,
+					"datums": [
+						{
+							"id": "nvw0csyp/28",
+							"content": "pilot",
+							"connects": {
+								"subject": ["nvw0csyp/15"],
+								"field": ["nvw0csyp/16"]
+							}
+						}
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "nvw0csyp/27",
+					"recording": {
+						"id": "nvw0csyp/27",
+						"at": "2026-12-25T09:29:32.766045Z",
+						"by": "nvw0csyp/3",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 1,
+					"datums": [
+						{
+							"id": "nvw0csyp/26",
+							"content": "teacher",
+							"connects": {
+								"subject": ["nvw0csyp/15"],
+								"field": ["nvw0csyp/16"]
+							}
+						}
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "nvw0csyp/25",
+					"recording": {
+						"id": "nvw0csyp/25",
+						"at": "2026-12-25T09:29:32.760242Z",
+						"by": "nvw0csyp/3",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 7,
+					"datums": [
+						{
+							"id": "nvw0csyp/18",
+							"content": "story",
+							"connects": {}
+						},
+						{
+							"id": "nvw0csyp/19",
+							"content": null,
+							"connects": {
+								"typed": ["nvw0csyp/18"],
+								"type": ["instance"]
+							}
+						},
+						{
+							"id": "nvw0csyp/20",
+							"content": null,
+							"connects": {
+								"instance": ["nvw0csyp/18"],
+								"voice": ["nvw0csyp/3"]
+							}
+						},
+						{
+							"id": "nvw0csyp/21",
+							"content": null,
+							"connects": {
+								"instance": ["nvw0csyp/18"],
+								"may erase": ["nvw0csyp/3"]
+							}
+						},
+						{
+							"id": "nvw0csyp/22",
+							"content": null,
+							"connects": {
+								"instance": ["nvw0csyp/18"],
+								"reads": ["nvw0csyp/16"],
+								"by rule": ["every"]
+							}
+						},
+						{
+							"id": "nvw0csyp/23",
+							"content": null,
+							"connects": {
+								"instance": ["nvw0csyp/18"],
+								"field": ["nvw0csyp/16"],
+								"edits as": ["happened"]
+							}
+						},
+						{
+							"id": "nvw0csyp/24",
+							"content": null,
+							"connects": {
+								"instance": ["nvw0csyp/18"],
+								"may drop": ["nvw0csyp/16"]
+							}
+						}
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "nvw0csyp/17",
+					"recording": {
+						"id": "nvw0csyp/17",
+						"at": "2026-12-25T09:29:32.753263Z",
+						"by": "nvw0csyp/3",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 2,
+					"datums": [
+						{
+							"id": "nvw0csyp/15",
+							"content": "Bob",
+							"connects": {}
+						},
+						{
+							"id": "nvw0csyp/16",
+							"content": "job",
+							"connects": {}
+						}
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "nvw0csyp/14",
+					"recording": {
+						"id": "nvw0csyp/14",
+						"at": "2026-12-25T09:29:32.747237Z",
+						"by": "nvw0csyp/3",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 3,
+					"datums": [
+						{
+							"id": "nvw0csyp/11",
+							"content": "bot",
+							"connects": {}
+						},
+						{
+							"id": "nvw0csyp/12",
+							"content": "bot",
+							"connects": {
+								"subject": ["nvw0csyp/11"],
+								"field": ["name"]
+							}
+						},
+						{
+							"id": "nvw0csyp/13",
+							"content": null,
+							"connects": {
+								"instance": ["nvw0csyp/1"],
+								"voice": ["nvw0csyp/11"]
+							}
+						}
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "nvw0csyp/10",
+					"recording": {
+						"id": "nvw0csyp/10",
+						"at": "2026-12-25T09:29:32.723254Z",
+						"by": "nvw0csyp/3",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 2,
+					"datums": [
+						{
+							"id": "nvw0csyp/8",
+							"content": "me",
+							"connects": {
+								"subject": ["nvw0csyp/3"],
+								"field": ["name"]
+							}
+						},
+						{
+							"id": "nvw0csyp/9",
+							"content": "Ann",
+							"connects": {
+								"subject": ["nvw0csyp/5"],
+								"field": ["name"]
+							}
+						}
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "nvw0csyp/7",
+					"recording": {
+						"id": "nvw0csyp/7",
+						"at": "2026-12-25T09:29:32.717871Z",
+						"by": "nvw0csyp/3",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 6,
+					"datums": [
+						{
+							"id": "nvw0csyp/1",
+							"content": "chat",
+							"connects": {}
+						},
+						{
+							"id": "nvw0csyp/2",
+							"content": null,
+							"connects": {
+								"typed": ["nvw0csyp/1"],
+								"type": ["instance"]
+							}
+						},
+						{
+							"id": "nvw0csyp/3",
+							"content": "me",
+							"connects": {}
+						},
+						{
+							"id": "nvw0csyp/4",
+							"content": null,
+							"connects": {
+								"instance": ["nvw0csyp/1"],
+								"voice": ["nvw0csyp/3"]
+							}
+						},
+						{
+							"id": "nvw0csyp/5",
+							"content": "Ann",
+							"connects": {}
+						},
+						{
+							"id": "nvw0csyp/6",
+							"content": null,
+							"connects": {
+								"instance": ["nvw0csyp/1"],
+								"voice": ["nvw0csyp/5"]
+							}
+						}
+					]
+				}
+			],
+			"point": "nvw0csyp/7",
+			"more": false,
+			"names": {
+				"nvw0csyp/1": "chat",
+				"nvw0csyp/3": "me",
+				"nvw0csyp/5": "Ann",
+				"nvw0csyp/7": "2026-12-25T09:29:32.717871Z",
+				"nvw0csyp/8": "me",
+				"nvw0csyp/9": "Ann",
+				"nvw0csyp/10": "2026-12-25T09:29:32.723254Z",
+				"nvw0csyp/11": "bot",
+				"nvw0csyp/12": "bot",
+				"nvw0csyp/14": "2026-12-25T09:29:32.747237Z",
+				"nvw0csyp/15": "Bob",
+				"nvw0csyp/16": "job",
+				"nvw0csyp/17": "2026-12-25T09:29:32.753263Z",
+				"nvw0csyp/18": "story",
+				"nvw0csyp/25": "2026-12-25T09:29:32.760242Z",
+				"nvw0csyp/26": "teacher",
+				"nvw0csyp/27": "2026-12-25T09:29:32.766045Z",
+				"nvw0csyp/28": "pilot",
+				"nvw0csyp/29": "2026-12-25T09:29:32.771712Z",
+				"nvw0csyp/30": "baker",
+				"nvw0csyp/31": "2026-12-25T09:29:32.777262Z"
+			}
+		}
+	},
+	{
+		"asked": {
+			"do": "state",
+			"thing": "nvw0csyp/15",
+			"field": "nvw0csyp/16",
+			"asked": {
+				"instance": "chat"
+			}
+		},
+		"answer": {
+			"state": [
+				{
+					"field": "nvw0csyp/16",
+					"scope": null,
+					"disagree": true,
+					"facts": [
+						{
+							"id": "nvw0csyp/26",
+							"content": "teacher",
+							"connects": {
+								"subject": ["nvw0csyp/15"],
+								"field": ["nvw0csyp/16"]
+							},
+							"recording": {
+								"id": "nvw0csyp/27",
+								"at": "2026-12-25T09:29:32.766045Z",
+								"by": "nvw0csyp/3",
+								"from": null,
+								"why": null
+							},
+							"source": "nvw0csyp/3",
+							"in_doubt": false
+						},
+						{
+							"id": "nvw0csyp/28",
+							"content": "pilot",
+							"connects": {
+								"subject": ["nvw0csyp/15"],
+								"field": ["nvw0csyp/16"]
+							},
+							"recording": {
+								"id": "nvw0csyp/29",
+								"at": "2026-12-25T09:29:32.771712Z",
+								"by": "nvw0csyp/5",
+								"from": null,
+								"why": null
+							},
+							"source": "nvw0csyp/5",
+							"in_doubt": false
+						}
+					],
+					"rule_unusable": false,
+					"unplaced": [],
+					"history_dropped": false
+				}
+			],
+			"names": {
+				"nvw0csyp/3": "me",
+				"nvw0csyp/5": "Ann",
+				"nvw0csyp/15": "Bob",
+				"nvw0csyp/16": "job",
+				"nvw0csyp/26": "teacher",
+				"nvw0csyp/27": "2026-12-25T09:29:32.766045Z",
+				"nvw0csyp/28": "pilot",
+				"nvw0csyp/29": "2026-12-25T09:29:32.771712Z"
+			}
+		}
+	},
+	{
+		"asked": {
+			"do": "state",
+			"thing": "nvw0csyp/15",
+			"field": "nvw0csyp/16",
+			"asked": {
+				"instance": "chat",
+				"voices": "every"
+			}
+		},
+		"answer": {
+			"state": [
+				{
+					"field": "nvw0csyp/16",
+					"scope": null,
+					"disagree": true,
+					"facts": [
+						{
+							"id": "nvw0csyp/26",
+							"content": "teacher",
+							"connects": {
+								"subject": ["nvw0csyp/15"],
+								"field": ["nvw0csyp/16"]
+							},
+							"recording": {
+								"id": "nvw0csyp/27",
+								"at": "2026-12-25T09:29:32.766045Z",
+								"by": "nvw0csyp/3",
+								"from": null,
+								"why": null
+							},
+							"source": "nvw0csyp/3",
+							"in_doubt": false
+						},
+						{
+							"id": "nvw0csyp/28",
+							"content": "pilot",
+							"connects": {
+								"subject": ["nvw0csyp/15"],
+								"field": ["nvw0csyp/16"]
+							},
+							"recording": {
+								"id": "nvw0csyp/29",
+								"at": "2026-12-25T09:29:32.771712Z",
+								"by": "nvw0csyp/5",
+								"from": null,
+								"why": null
+							},
+							"source": "nvw0csyp/5",
+							"in_doubt": false
+						},
+						{
+							"id": "nvw0csyp/30",
+							"content": "baker",
+							"connects": {
+								"subject": ["nvw0csyp/15"],
+								"field": ["nvw0csyp/16"]
+							},
+							"recording": {
+								"id": "nvw0csyp/31",
+								"at": "2026-12-25T09:29:32.777262Z",
+								"by": "nvw0csyp/15",
+								"from": null,
+								"why": null
+							},
+							"source": "nvw0csyp/15",
+							"in_doubt": false
+						}
+					],
+					"rule_unusable": false,
+					"unplaced": [],
+					"history_dropped": false
+				}
+			],
+			"names": {
+				"nvw0csyp/3": "me",
+				"nvw0csyp/5": "Ann",
+				"nvw0csyp/15": "Bob",
+				"nvw0csyp/16": "job",
+				"nvw0csyp/26": "teacher",
+				"nvw0csyp/27": "2026-12-25T09:29:32.766045Z",
+				"nvw0csyp/28": "pilot",
+				"nvw0csyp/29": "2026-12-25T09:29:32.771712Z",
+				"nvw0csyp/30": "baker",
+				"nvw0csyp/31": "2026-12-25T09:29:32.777262Z"
+			}
+		}
+	},
+	{
+		"asked": {
+			"do": "state",
+			"thing": "nvw0csyp/15",
+			"field": "nvw0csyp/16",
+			"asked": {
+				"instance": "chat",
+				"voices": ["nvw0csyp/15"]
+			}
+		},
+		"answer": {
+			"state": [
+				{
+					"field": "nvw0csyp/16",
+					"scope": null,
+					"disagree": false,
+					"facts": [
+						{
+							"id": "nvw0csyp/30",
+							"content": "baker",
+							"connects": {
+								"subject": ["nvw0csyp/15"],
+								"field": ["nvw0csyp/16"]
+							},
+							"recording": {
+								"id": "nvw0csyp/31",
+								"at": "2026-12-25T09:29:32.777262Z",
+								"by": "nvw0csyp/15",
+								"from": null,
+								"why": null
+							},
+							"source": "nvw0csyp/15",
+							"in_doubt": false
+						}
+					],
+					"rule_unusable": false,
+					"unplaced": [],
+					"history_dropped": false
+				}
+			],
+			"names": {
+				"nvw0csyp/15": "Bob",
+				"nvw0csyp/16": "job",
+				"nvw0csyp/30": "baker",
+				"nvw0csyp/31": "2026-12-25T09:29:32.777262Z"
+			}
+		}
+	},
+	{
+		"asked": {
+			"do": "connecting",
+			"connects": [
+				{
+					"role": "subject",
+					"to": "nvw0csyp/15"
+				}
+			],
+			"asked": {
+				"instance": "chat"
+			}
+		},
+		"answer": {
+			"answers": [
+				{
+					"scope": null,
+					"datums": [
+						{
+							"id": "nvw0csyp/26",
+							"content": "teacher",
+							"connects": {
+								"subject": ["nvw0csyp/15"],
+								"field": ["nvw0csyp/16"]
+							},
+							"roles": ["subject"],
+							"corrected": false,
+							"corrected_by": [],
+							"recording": {
+								"id": "nvw0csyp/27",
+								"at": "2026-12-25T09:29:32.766045Z",
+								"by": "nvw0csyp/3",
+								"from": null,
+								"why": null
+							}
+						},
+						{
+							"id": "nvw0csyp/28",
+							"content": "pilot",
+							"connects": {
+								"subject": ["nvw0csyp/15"],
+								"field": ["nvw0csyp/16"]
+							},
+							"roles": ["subject"],
+							"corrected": false,
+							"corrected_by": [],
+							"recording": {
+								"id": "nvw0csyp/29",
+								"at": "2026-12-25T09:29:32.771712Z",
+								"by": "nvw0csyp/5",
+								"from": null,
+								"why": null
+							}
+						}
+					],
+					"history_dropped": false
+				}
+			],
+			"names": {
+				"nvw0csyp/3": "me",
+				"nvw0csyp/5": "Ann",
+				"nvw0csyp/15": "Bob",
+				"nvw0csyp/16": "job",
+				"nvw0csyp/26": "teacher",
+				"nvw0csyp/27": "2026-12-25T09:29:32.766045Z",
+				"nvw0csyp/28": "pilot",
+				"nvw0csyp/29": "2026-12-25T09:29:32.771712Z"
+			}
+		}
+	},
+	{
+		"asked": {
+			"do": "state",
+			"thing": "nvw0csyp/15",
+			"field": "nvw0csyp/16",
+			"asked": {
+				"instance": "story"
+			}
+		},
+		"answer": {
+			"state": [
+				{
+					"field": "nvw0csyp/16",
+					"scope": null,
+					"disagree": false,
+					"facts": [
+						{
+							"id": "nvw0csyp/26",
+							"content": "teacher",
+							"connects": {
+								"subject": ["nvw0csyp/15"],
+								"field": ["nvw0csyp/16"]
+							},
+							"recording": {
+								"id": "nvw0csyp/27",
+								"at": "2026-12-25T09:29:32.766045Z",
+								"by": "nvw0csyp/3",
+								"from": null,
+								"why": null
+							},
+							"source": "nvw0csyp/3",
+							"in_doubt": false
+						}
+					],
+					"rule_unusable": false,
+					"unplaced": [],
+					"history_dropped": false
+				}
+			],
+			"names": {
+				"nvw0csyp/3": "me",
+				"nvw0csyp/15": "Bob",
+				"nvw0csyp/16": "job",
+				"nvw0csyp/26": "teacher",
+				"nvw0csyp/27": "2026-12-25T09:29:32.766045Z"
+			}
+		}
+	},
+	{
+		"asked": {
+			"do": "state",
+			"thing": "nvw0csyp/15",
+			"field": "nvw0csyp/16",
+			"asked": {
+				"instance": "story",
+				"voices": "every"
+			}
+		},
+		"answer": {
+			"state": [
+				{
+					"field": "nvw0csyp/16",
+					"scope": null,
+					"disagree": false,
+					"facts": [
+						{
+							"id": "nvw0csyp/26",
+							"content": "teacher",
+							"connects": {
+								"subject": ["nvw0csyp/15"],
+								"field": ["nvw0csyp/16"]
+							},
+							"recording": {
+								"id": "nvw0csyp/27",
+								"at": "2026-12-25T09:29:32.766045Z",
+								"by": "nvw0csyp/3",
+								"from": null,
+								"why": null
+							},
+							"source": "nvw0csyp/3",
+							"in_doubt": false
+						},
+						{
+							"id": "nvw0csyp/28",
+							"content": "pilot",
+							"connects": {
+								"subject": ["nvw0csyp/15"],
+								"field": ["nvw0csyp/16"]
+							},
+							"recording": {
+								"id": "nvw0csyp/29",
+								"at": "2026-12-25T09:29:32.771712Z",
+								"by": "nvw0csyp/5",
+								"from": null,
+								"why": null
+							},
+							"source": "nvw0csyp/5",
+							"in_doubt": false
+						},
+						{
+							"id": "nvw0csyp/30",
+							"content": "baker",
+							"connects": {
+								"subject": ["nvw0csyp/15"],
+								"field": ["nvw0csyp/16"]
+							},
+							"recording": {
+								"id": "nvw0csyp/31",
+								"at": "2026-12-25T09:29:32.777262Z",
+								"by": "nvw0csyp/15",
+								"from": null,
+								"why": null
+							},
+							"source": "nvw0csyp/15",
+							"in_doubt": false
+						}
+					],
+					"rule_unusable": false,
+					"unplaced": [],
+					"history_dropped": false
+				}
+			],
+			"names": {
+				"nvw0csyp/3": "me",
+				"nvw0csyp/5": "Ann",
+				"nvw0csyp/15": "Bob",
+				"nvw0csyp/16": "job",
+				"nvw0csyp/26": "teacher",
+				"nvw0csyp/27": "2026-12-25T09:29:32.766045Z",
+				"nvw0csyp/28": "pilot",
+				"nvw0csyp/29": "2026-12-25T09:29:32.771712Z",
+				"nvw0csyp/30": "baker",
+				"nvw0csyp/31": "2026-12-25T09:29:32.777262Z"
+			}
+		}
+	},
+	{
+		"asked": {
+			"do": "state",
+			"thing": "nvw0csyp/15",
+			"field": "nvw0csyp/16",
+			"asked": {
+				"instance": "story",
+				"voices": ["nvw0csyp/15"]
+			}
+		},
+		"answer": {
+			"state": [
+				{
+					"field": "nvw0csyp/16",
+					"scope": null,
+					"disagree": false,
+					"facts": [
+						{
+							"id": "nvw0csyp/30",
+							"content": "baker",
+							"connects": {
+								"subject": ["nvw0csyp/15"],
+								"field": ["nvw0csyp/16"]
+							},
+							"recording": {
+								"id": "nvw0csyp/31",
+								"at": "2026-12-25T09:29:32.777262Z",
+								"by": "nvw0csyp/15",
+								"from": null,
+								"why": null
+							},
+							"source": "nvw0csyp/15",
+							"in_doubt": false
+						}
+					],
+					"rule_unusable": false,
+					"unplaced": [],
+					"history_dropped": false
+				}
+			],
+			"names": {
+				"nvw0csyp/15": "Bob",
+				"nvw0csyp/16": "job",
+				"nvw0csyp/30": "baker",
+				"nvw0csyp/31": "2026-12-25T09:29:32.777262Z"
+			}
+		}
+	},
+	{
+		"asked": {
+			"do": "connecting",
+			"connects": [
+				{
+					"role": "subject",
+					"to": "nvw0csyp/15"
+				}
+			],
+			"asked": {
+				"instance": "story"
+			}
+		},
+		"answer": {
+			"answers": [
+				{
+					"scope": null,
+					"datums": [
+						{
+							"id": "nvw0csyp/26",
+							"content": "teacher",
+							"connects": {
+								"subject": ["nvw0csyp/15"],
+								"field": ["nvw0csyp/16"]
+							},
+							"roles": ["subject"],
+							"corrected": false,
+							"corrected_by": [],
+							"recording": {
+								"id": "nvw0csyp/27",
+								"at": "2026-12-25T09:29:32.766045Z",
+								"by": "nvw0csyp/3",
+								"from": null,
+								"why": null
+							}
+						}
+					],
+					"history_dropped": false
+				}
+			],
+			"names": {
+				"nvw0csyp/3": "me",
+				"nvw0csyp/15": "Bob",
+				"nvw0csyp/16": "job",
+				"nvw0csyp/26": "teacher",
+				"nvw0csyp/27": "2026-12-25T09:29:32.766045Z"
+			}
+		}
+	},
+	{
+		"asked": {
+			"do": "get",
+			"ids": ["instance"]
+		},
+		"answer": {
+			"datums": [
+				{
+					"id": "instance",
+					"content": "instance",
+					"connects": {},
+					"recording": null,
+					"connected_as": ["type"],
+					"erasure": null
+				}
+			],
+			"names": {}
+		}
+	},
+	{
+		"asked": {
+			"do": "get",
+			"ids": ["voice"]
+		},
+		"answer": {
+			"datums": [
+				{
+					"id": "voice",
+					"content": "voice",
+					"connects": {},
+					"recording": null,
+					"connected_as": [],
+					"erasure": null
+				}
+			],
+			"names": {}
+		}
+	},
+	{
+		"asked": {
+			"do": "connecting",
+			"connects": [
+				{
+					"to": "instance"
+				}
+			],
+			"asked": {
+				"instance": "chat"
+			}
+		},
+		"answer": {
+			"answers": [
+				{
+					"scope": null,
+					"datums": [
+						{
+							"id": "nvw0csyp/2",
+							"content": null,
+							"connects": {
+								"typed": ["nvw0csyp/1"],
+								"type": ["instance"]
+							},
+							"roles": ["type"],
+							"corrected": false,
+							"corrected_by": [],
+							"recording": {
+								"id": "nvw0csyp/7",
+								"at": "2026-12-25T09:29:32.717871Z",
+								"by": "nvw0csyp/3",
+								"from": null,
+								"why": null
+							}
+						},
+						{
+							"id": "nvw0csyp/19",
+							"content": null,
+							"connects": {
+								"typed": ["nvw0csyp/18"],
+								"type": ["instance"]
+							},
+							"roles": ["type"],
+							"corrected": false,
+							"corrected_by": [],
+							"recording": {
+								"id": "nvw0csyp/25",
+								"at": "2026-12-25T09:29:32.760242Z",
+								"by": "nvw0csyp/3",
+								"from": null,
+								"why": null
+							}
+						}
+					],
+					"history_dropped": false
+				}
+			],
+			"names": {
+				"nvw0csyp/1": "chat",
+				"nvw0csyp/3": "me",
+				"nvw0csyp/7": "2026-12-25T09:29:32.717871Z",
+				"nvw0csyp/18": "story",
+				"nvw0csyp/25": "2026-12-25T09:29:32.760242Z"
+			}
+		}
+	},
+	{
+		"asked": {
+			"do": "connecting",
+			"connects": [
+				{
+					"role": "voice",
+					"to": "nvw0csyp/5"
+				}
+			],
+			"asked": {
+				"instance": "chat"
+			}
+		},
+		"answer": {
+			"answers": [
+				{
+					"scope": null,
+					"datums": [
+						{
+							"id": "nvw0csyp/6",
+							"content": null,
+							"connects": {
+								"instance": ["nvw0csyp/1"],
+								"voice": ["nvw0csyp/5"]
+							},
+							"roles": ["voice"],
+							"corrected": false,
+							"corrected_by": [],
+							"recording": {
+								"id": "nvw0csyp/7",
+								"at": "2026-12-25T09:29:32.717871Z",
+								"by": "nvw0csyp/3",
+								"from": null,
+								"why": null
+							}
+						}
+					],
+					"history_dropped": false
+				}
+			],
+			"names": {
+				"nvw0csyp/1": "chat",
+				"nvw0csyp/3": "me",
+				"nvw0csyp/5": "Ann",
+				"nvw0csyp/7": "2026-12-25T09:29:32.717871Z"
+			}
+		}
+	}
+]

@@ -1,4 +1,4 @@
-// The instance in use and the four settings, always in sight, also the ones left at their default.
+// The view in use and the four settings, always in sight, also the ones left at their default.
 
 import { asked, read, scopesOf, write } from './address.js'
 import { ask } from './ask.js'
@@ -9,13 +9,13 @@ let shown = {}
 
 const IDENTITY = /^[^/\s]+\/\d+$/
 
-export function draw(view, kind) {
-	const { given, settings, instances } = view
+export function draw(screen, kind) {
+	const { given, settings, views } = screen
 	shown = given
-	bar.hidden = !kind.settings || !instances.length
+	bar.hidden = !kind.settings || !views.length
 	if (bar.hidden) return bar.replaceChildren()
 	const go = (change) => {
-		const next = write({ ...view, settings: { ...given, ...change } })
+		const next = write({ ...screen, settings: { ...given, ...change } })
 		if (next !== location.hash) location.hash = next
 	}
 	const field = (name, label, control, ...hint) => {
@@ -32,28 +32,28 @@ export function draw(view, kind) {
 	}
 	const input = (name, stands) =>
 		el('input', { value: given[name], placeholder: stands, autocomplete: 'off', spellcheck: 'false' })
-	const chosen = instances.find((one) => one.id === settings.instance || one.name === settings.instance)
-	const instance = el(
+	const chosen = views.find((one) => one.id === settings.view || one.name === settings.view)
+	const view = el(
 		'select',
-		{ onchange: () => go({ instance: instance.value }) },
-		!chosen && el('option', { value: settings.instance ?? '' }, settings.instance ?? 'Choose one'),
-		instances.map((one) => el('option', { value: one.id, selected: one === chosen }, one.name ?? one.id)),
+		{ onchange: () => go({ view: view.value }) },
+		!chosen && el('option', { value: settings.view ?? '' }, settings.view ?? 'Choose one'),
+		views.map((one) => el('option', { value: one.id, selected: one === chosen }, one.name ?? one.id)),
 	)
-	const fields = [field('instance', 'Instance in use', instance, instances.length === 1 ? 'The only one here' : '')]
+	const fields = [field('view', 'View in use', view, views.length === 1 ? 'The only one here' : '')]
 	const controls = {}
 	if (kind.settings === 'all') {
 		const says = (name, stands) => (given[name] ? 'Leave it empty for the default' : `Default: ${stands}`)
 		controls.recorded_by = input('recorded_by', 'now')
 		controls.at = input('at', 'the present')
 		controls.scopes = input('scopes', 'none')
-		controls.voices = input('voices', 'the instance’s')
-		const voices = el(
+		controls.only = input('only', 'the view’s')
+		const included = el(
 			'span',
 			{},
 			'Default: ',
-			view.voices.length
-				? view.voices.flatMap((id, at) => (at ? [', ', link(id)] : [link(id)]))
-				: 'those the instance names',
+			screen.includes.length
+				? screen.includes.flatMap((id, at) => (at ? [', ', link(id)] : [link(id)]))
+				: 'those the view includes',
 		)
 		fields.push(
 			field(
@@ -77,14 +77,14 @@ export function draw(view, kind) {
 					: 'Default: facts that belong to no scope',
 			),
 			field(
-				'voices',
-				'Voices',
-				controls.voices,
-				given.voices && given.voices !== 'every' ? says('voices') : given.voices ? 'Everyone counts' : voices,
+				'only',
+				'Who counts',
+				controls.only,
+				given.only && given.only !== 'every' ? says('only') : given.only ? 'Everyone counts' : included,
 			),
 			el('div', { class: 'do' }, el('button', {}, 'Apply')),
 		)
-		points(view, controls, go)
+		points(screen, controls, go)
 	}
 	bar.replaceChildren(
 		el(
@@ -108,24 +108,24 @@ export function draw(view, kind) {
 			el(
 				'p',
 				{ class: 'note' },
-				'This is a view of the past: only what was recorded by then. ',
-				el('a', { href: write({ ...view, settings: { ...given, recorded_by: undefined } }) }, 'Back to now'),
+				'This is a page of the past: only what was recorded by then. ',
+				el('a', { href: write({ ...screen, settings: { ...given, recorded_by: undefined } }) }, 'Back to now'),
 			),
 		)
 	}
 }
 
 /** In a story with a timeline of its own, its points are offered in their order. */
-async function points(view, controls, go) {
-	const [scope, second] = scopesOf(view.given)
-	if (second || scope === 'none' || !view.settings.instance) return
+async function points(screen, controls, go) {
+	const [scope, second] = scopesOf(screen.given)
+	if (second || scope === 'none' || !screen.settings.view) return
 	// The moment is what is being chosen, so it does not decide what is offered.
-	const answer = await ask({ do: 'timeline', scope, asked: asked({ ...view.settings, at: undefined }) }).catch(
+	const answer = await ask({ do: 'timeline', scope, asked: asked({ ...screen.settings, at: undefined }) }).catch(
 		() => ({}),
 	)
-	if (!answer.points?.length || !view.isCurrent()) return
+	if (!answer.points?.length || !screen.isCurrent()) return
 	know(answer)
-	const now = view.given.at
+	const now = screen.given.at
 	const choose = el(
 		'select',
 		{ id: 'set-at', 'aria-describedby': 'hint-at wrong-at', onchange: () => go({ at: choose.value || undefined }) },
@@ -140,14 +140,14 @@ async function points(view, controls, go) {
 const SETTING = {
 	'not-on-timeline': 'at',
 	'later-than-now': 'recorded_by',
-	'not-an-instance-yet': 'recorded_by',
-	'not-an-instance': 'instance',
-	'no-instance': 'instance',
+	'not-a-view-yet': 'recorded_by',
+	'not-a-view': 'view',
+	'no-view': 'view',
 }
 
 /** Says the cause beside the setting that was refused, and gives the words for the page. */
 export function refuse(error) {
-	const named = ['at', 'recorded_by', 'scopes', 'voices', 'instance'].find((name) =>
+	const named = ['at', 'recorded_by', 'scopes', 'only', 'view'].find((name) =>
 		(shown[name] ?? '').split(',').some((one) => one.trim() && error.message.includes(one.trim())),
 	)
 	const setting = SETTING[error.cause] ?? (read().id && error.message.includes(read().id) ? undefined : named)

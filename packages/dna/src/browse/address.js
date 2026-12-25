@@ -1,6 +1,8 @@
-// The address of a view names all that decides what it shows.
+// The address of a page names all that decides what it shows.
 
-const KNOWN = ['instance', 'recorded_by', 'at', 'scopes', 'voices']
+const KNOWN = ['view', 'recorded_by', 'at', 'scopes', 'only']
+/** Settings that have a new name. An address with an old one is refused. */
+const RENAMED = { instance: 'view', voices: 'only' }
 
 const list = (text) =>
 	text
@@ -20,9 +22,10 @@ export function read(hash = location.hash) {
 	}
 	const settings = {}
 	for (const [name, value] of new URLSearchParams(query)) {
-		if (!KNOWN.includes(name)) wrong[name] = `The dashboard knows no setting “${name}”.`
+		if (Object.hasOwn(RENAMED, name)) wrong[name] = `The setting “${name}” is now “${RENAMED[name]}”.`
+		else if (!KNOWN.includes(name)) wrong[name] = `The dashboard knows no setting “${name}”.`
 		else if (name in settings) wrong[name] = `The address names “${name}” twice.`
-		else if (!value.trim() || (['scopes', 'voices'].includes(name) && !list(value).length))
+		else if (!value.trim() || (['scopes', 'only'].includes(name) && !list(value).length))
 			wrong[name] = `“${name}” has no value.`
 		else settings[name] = value.trim()
 	}
@@ -38,13 +41,13 @@ export function write({ page, id, settings = {} }) {
 
 /** The settings as a request carries them. */
 export function asked(settings) {
-	const { instance, recorded_by, at, scopes, voices } = settings
+	const { view, recorded_by, at, scopes, only } = settings
 	return {
-		instance,
+		view,
 		recorded_by,
 		at,
 		scopes: scopes && list(scopes).map((scope) => (scope === 'none' ? null : scope)),
-		voices: voices === 'every' ? 'every' : voices && list(voices),
+		only: only === 'every' ? 'every' : only && list(only),
 	}
 }
 

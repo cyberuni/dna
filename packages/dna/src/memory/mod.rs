@@ -150,8 +150,8 @@ impl Store for Memory {
         Ok(checked)
     }
 
-    fn drop_replaced(&mut self, instance: Option<Id>, by: Id, now: i64) -> Result<Dropped, DropRefusal> {
-        let (dropped, written) = plan_drop(self, self.next(), now, instance, by)?;
+    fn drop_replaced(&mut self, view: Option<Id>, by: Id, now: i64) -> Result<Dropped, DropRefusal> {
+        let (dropped, written) = plan_drop(self, self.next(), now, view, by)?;
         self.empty(&dropped.dropped, Body::Dropped);
         written.iter().for_each(|written| self.write(written));
         Ok(dropped)

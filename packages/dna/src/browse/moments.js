@@ -4,11 +4,11 @@ import { write } from './address.js'
 import { ask } from './ask.js'
 import { el, quiet } from './show.js'
 
-const as = (view, recorded_by) => write({ ...view, settings: { ...view.given, recorded_by } })
+const as = (screen, recorded_by) => write({ ...screen, settings: { ...screen.given, recorded_by } })
 
-export const thenLink = (view, by, words) => el('a', { href: as(view, by.id) }, words)
+export const thenLink = (screen, by, words) => el('a', { href: as(screen, by.id) }, words)
 
-export function beforeButton(view, by, words) {
+export function beforeButton(screen, by, words) {
 	const button = el(
 		'button',
 		{
@@ -16,7 +16,7 @@ export function beforeButton(view, by, words) {
 			onclick: async () => {
 				const { changes } = await ask({ do: 'recent', before: by.id, most: 1, within: 1 })
 				if (!changes.length) return button.replaceWith(quiet('nothing was recorded before it'))
-				location.hash = as(view, changes[0].point)
+				location.hash = as(screen, changes[0].point)
 			},
 		},
 		words,
@@ -25,13 +25,13 @@ export function beforeButton(view, by, words) {
 }
 
 /** Both, closed until the person asks, because a page can have hundreds of recordings. */
-export const moments = (view, by) =>
+export const moments = (screen, by) =>
 	by &&
 	el(
 		'details',
 		{ class: 'moments small', 'data-of': by.id },
 		el('summary', {}, 'This page then'),
-		thenLink(view, by, 'as of this recording'),
+		thenLink(screen, by, 'as of this recording'),
 		' or ',
-		beforeButton(view, by, 'before this recording'),
+		beforeButton(screen, by, 'before this recording'),
 	)

@@ -18,8 +18,8 @@ export function store() {
 	return {
 		ask,
 		run,
-		open: (...view) =>
-			run('open', '--no-browser', '--format', 'text', ...view)
+		open: (...page) =>
+			run('open', '--no-browser', '--format', 'text', ...page)
 				.trim()
 				.replace(/^address: /, ''),
 		refusal: (request) =>
@@ -38,8 +38,8 @@ export function store() {
 }
 
 export function story({ ask }) {
-	const { by: ann } = ask({ do: 'set-up', name: 'chat', by: 'ann', voices: ['ann', 'bot'] })
-	const [, bot] = ask({ do: 'instances' }).instances[0].voices
+	const { by: ann } = ask({ do: 'new-view', name: 'chat', by: 'ann', include: ['ann', 'bot'] })
+	const [, bot] = ask({ do: 'views' }).views[0].includes
 	const made = ask({
 		do: 'capture',
 		by: ann,
@@ -57,7 +57,7 @@ export function story({ ask }) {
 		],
 	}).keys
 	ask({ do: 'capture', by: bot, datums: [{ content: 31, connects: { subject: made.eve, field: made.age } }] })
-	ask({ do: 'edit', fact: made.moved, content: 'Rome', meaning: 'recorded wrongly', by: ann, instance: 'chat' })
+	ask({ do: 'edit', fact: made.moved, content: 'Rome', meaning: 'recorded wrongly', by: ann, view: 'chat' })
 	const first = ask({ do: 'post', thread: made.thread, text: 'Shall we ship?', by: ann })
 	const second = ask({
 		do: 'post',

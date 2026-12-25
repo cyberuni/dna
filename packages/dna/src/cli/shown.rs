@@ -22,14 +22,14 @@ pub struct How<'a> {
 }
 
 /// What is shown, and what may be typed next.
-pub struct View<'s> {
+pub struct Shown<'s> {
     shown: Map<String, Value>,
     pub steps: Steps<'s>,
 }
 
-impl<'s> View<'s> {
+impl<'s> Shown<'s> {
     pub fn new(steps: Steps<'s>) -> Self {
-        View {
+        Shown {
             shown: Map::new(),
             steps,
         }
@@ -52,43 +52,43 @@ impl<'s> View<'s> {
     }
 }
 
-/// Fills the view of the answer of an action.
-pub fn show(action: &str, answer: &Value, how: &How<'_>, view: &mut View<'_>) {
+/// Fills the shown of the answer of an action.
+pub fn show(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     match action {
-        "about" => about(answer, view),
-        "instances" => instances(answer, how, view),
-        "threads" => threads(answer, how, view),
-        "members" => members(answer, how, view),
-        "connecting" => connecting(answer, how, view),
-        "handle" => handle(answer, how, view),
-        "words" => words(answer, how, view),
-        "state" => state(answer, how, view),
-        "get" => get(answer, how, view),
-        "derived" | "fresh" => derived(action, answer, how, view),
-        "changes" | "recent" => changes(action, answer, how, view),
-        "check" => whole(answer, &[("problems", "0 problems")], view),
-        "set-up" => {
-            whole(answer, &[], view);
+        "about" => about(answer, shown),
+        "views" => views(answer, how, shown),
+        "threads" => threads(answer, how, shown),
+        "members" => members(answer, how, shown),
+        "connecting" => connecting(answer, how, shown),
+        "handle" => handle(answer, how, shown),
+        "words" => words(answer, how, shown),
+        "state" => state(answer, how, shown),
+        "get" => get(answer, how, shown),
+        "derived" | "fresh" => derived(action, answer, how, shown),
+        "changes" | "recent" => changes(action, answer, how, shown),
+        "check" => whole(answer, &[("problems", "0 problems")], shown),
+        "new-view" => {
+            whole(answer, &[], shown);
             let name = text(&how.request["name"]);
-            view.steps.offer(&["thread", "list"], Some(&name));
+            shown.steps.offer(&["thread", "list"], Some(&name));
         }
         "capture" => {
-            whole(answer, &[("ids", "0 datums captured")], view);
+            whole(answer, &[("ids", "0 datums captured")], shown);
             if answer["keys"].as_object().is_some_and(Map::is_empty) {
-                view.put("keys", "0 keys");
+                shown.put("keys", "0 keys");
             }
             if let Some(first) = answer["ids"][0].as_str() {
-                view.steps.offer(&["datum", "get", first], None);
+                shown.steps.offer(&["datum", "get", first], None);
             }
         }
         "post" => {
-            whole(answer, &[], view);
-            // The members of a thread are asked in an instance, which a post does not name.
-            view.steps.offer(&["datum", "get", &text(&answer["message"])], None);
+            whole(answer, &[], shown);
+            // The members of a thread are asked in a view, which a post does not name.
+            shown.steps.offer(&["datum", "get", &text(&answer["message"])], None);
         }
         "edit" => {
-            whole(answer, &[], view);
-            view.steps.offer(&["datum", "get", &text(&answer["fact"])], None);
+            whole(answer, &[], shown);
+            shown.steps.offer(&["datum", "get", &text(&answer["fact"])], None);
         }
         "erase" => {
             whole(
@@ -100,41 +100,41 @@ pub fn show(action: &str, answer: &Value, how: &How<'_>, view: &mut View<'_>) {
                     ("left", "0 datums still hold content"),
                     ("copies", "0 copies may still hold the content"),
                 ],
-                view,
+                shown,
             );
             if let Some(first) = answer["erased"][0].as_str() {
-                view.steps.offer(&["datum", "get", first], None);
+                shown.steps.offer(&["datum", "get", first], None);
             }
         }
-        "drop" => whole(answer, &[("dropped", "0 datums dropped")], view),
+        "drop" => whole(answer, &[("dropped", "0 datums dropped")], shown),
         "copy" => {
-            whole(answer, &[], view);
+            whole(answer, &[], shown);
             let copy = text(&answer["copy"]);
-            view.steps.offer_in(&copy, &["change", "recent"]);
+            shown.steps.offer_in(&copy, &["change", "recent"]);
         }
-        _ => whole(answer, &[], view),
+        _ => whole(answer, &[], shown),
     }
     if how.full {
         if let Some(names) = answer
             .get("names")
             .filter(|names| names.as_object().is_some_and(|names| !names.is_empty()))
         {
-            view.put("names", names.clone());
+            shown.put("names", names.clone());
         }
     }
 }
 
 /// Everything that was answered, with words for each list that has nothing.
-fn whole(answer: &Value, lists: &[(&str, &str)], view: &mut View<'_>) {
+fn whole(answer: &Value, lists: &[(&str, &str)], shown: &mut Shown<'_>) {
     let Some(all) = answer.as_object() else {
-        view.put("answer", answer.clone());
+        shown.put("answer", answer.clone());
         return;
     };
     for (name, value) in all.iter().filter(|(name, _)| *name != "names") {
         let none = lists.iter().find(|(list, _)| list == name);
         match (value.as_array(), none) {
-            (Some(items), Some((_, none))) if items.is_empty() => view.put(name, *none),
-            _ => view.put(name, value.clone()),
+            (Some(items), Some((_, none))) if items.is_empty() => shown.put(name, *none),
+            _ => shown.put(name, value.clone()),
         }
     }
 }
@@ -259,42 +259,42 @@ fn row<const N: usize>(parts: [(&str, Value); N]) -> Map<String, Value> {
         .collect()
 }
 
-fn about(answer: &Value, view: &mut View<'_>) {
-    view.put("store", answer["store"].clone());
+fn about(answer: &Value, shown: &mut Shown<'_>) {
+    shown.put("store", answer["store"].clone());
     let last = &answer["last"];
     match last.is_null() {
-        true => view.put("last", "nothing is recorded yet"),
-        false => view.put(
+        true => shown.put("last", "nothing is recorded yet"),
+        false => shown.put(
             "last",
             json!({ "point": last["id"], "at": last["at"], "by": who(answer, &last["by"]) }),
         ),
     }
-    view.put("runner", who(answer, &answer["runner"]));
-    view.steps.offer(&["instance", "list"], None);
-    view.steps.offer(&["change", "recent"], None);
+    shown.put("runner", who(answer, &answer["runner"]));
+    shown.steps.offer(&["view", "list"], None);
+    shown.steps.offer(&["change", "recent"], None);
 }
 
-fn instances(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
-    let items: Vec<Value> = each(answer, "instances")
+fn views(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
+    let items: Vec<Value> = each(answer, "views")
         .map(|one| {
             if how.full {
                 return one.clone();
             }
-            let voices: Vec<_> = each(one, "voices").map(|id| text(&who(answer, id))).collect();
-            json!({ "id": one["id"], "name": one["name"], "voices": voices.join("; ") })
+            let includes: Vec<_> = each(one, "includes").map(|id| text(&who(answer, id))).collect();
+            json!({ "id": one["id"], "name": one["name"], "includes": includes.join("; ") })
         })
         .collect();
-    match each(answer, "instances").next() {
+    match each(answer, "views").next() {
         Some(first) => {
             let name = called(first).unwrap_or_default();
-            view.steps.offer(&["thread", "list"], Some(name));
+            shown.steps.offer(&["thread", "list"], Some(name));
         }
-        None => view.steps.offer(&["instance", "set-up", NAME, "--by", YOU], None),
+        None => shown.steps.offer(&["view", "new", NAME, "--by", YOU], None),
     }
-    view.list("instances", items, "0 instances in this store");
+    shown.list("views", items, "0 views in this store");
 }
 
-fn threads(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
+fn threads(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let mut items = vec![];
     let mut more = false;
     for scope in each(answer, "answers") {
@@ -315,25 +315,26 @@ fn threads(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
             items.push(item);
         }
     }
-    let instance = how.request["asked"]["instance"].as_str();
-    let none = match instance {
-        Some(instance) => format!("0 threads in the instance {instance}"),
+    let view = how.request["asked"]["view"].as_str();
+    let none = match view {
+        Some(view) => format!("0 threads in the view {view}"),
         None => "0 threads in this store".into(),
     };
     let first = items.first().map(|item| text(&item["id"]));
     let count = items.len();
-    view.list("threads", filled(items, &["name"]), &none);
+    shown.list("threads", filled(items, &["name"]), &none);
     if more {
-        view.put("more", true);
-        view.steps.larger(count);
+        shown.put("more", true);
+        shown.steps.larger(count);
     }
     match first {
         Some(first) => {
-            view.steps.offer(&["thread", "read", &first], instance);
-            view.steps
-                .offer(&["thread", "post", &first, TEXT, "--by", IDENTITY], instance);
+            shown.steps.offer(&["thread", "read", &first], view);
+            shown
+                .steps
+                .offer(&["thread", "post", &first, TEXT, "--by", IDENTITY], view);
         }
-        None => view.steps.offer(&["datum", "add", TEXT, "--by", IDENTITY], None),
+        None => shown.steps.offer(&["datum", "add", TEXT, "--by", IDENTITY], None),
     }
 }
 
@@ -404,9 +405,9 @@ pub(super) fn alike(mut items: Vec<Map<String, Value>>) -> Vec<Map<String, Value
     items
 }
 
-fn members(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
+fn members(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let set = text(&how.request["set"]);
-    let instance = how.request["asked"]["instance"].as_str();
+    let view = how.request["asked"]["view"].as_str();
     let fields: Vec<String> = each(how.request, "fields").map(text).collect();
     let mut items = vec![];
     let mut nexts = vec![];
@@ -440,30 +441,30 @@ fn members(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
     let mut may_go: Vec<&str> = vec!["marks", "content"];
     let labels: Vec<String> = fields.iter().map(|field| column((how.typed)(field))).collect();
     may_go.extend(labels.iter().map(String::as_str));
-    view.list("members", filled(items, &may_go), &format!("0 members of {set}"));
+    shown.list("members", filled(items, &may_go), &format!("0 members of {set}"));
     if more {
-        view.put("more", true);
+        shown.put("more", true);
         for next in nexts {
-            view.steps.go_on("--part", next);
+            shown.steps.go_on("--part", next);
         }
     }
     if let Some(first) = first {
-        view.steps.offer(&["datum", "get", &first], instance);
+        shown.steps.offer(&["datum", "get", &first], view);
     }
     let set = (how.typed)(&set);
     match how.thread {
-        true => view
+        true => shown
             .steps
-            .offer(&["thread", "post", &set, TEXT, "--by", IDENTITY], instance),
-        false => view
+            .offer(&["thread", "post", &set, TEXT, "--by", IDENTITY], view),
+        false => shown
             .steps
-            .offer(&["set", "add", &set, "--name", NAME, "--by", IDENTITY], instance),
+            .offer(&["set", "add", &set, "--name", NAME, "--by", IDENTITY], view),
     }
 }
 
-fn connecting(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
+fn connecting(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let to = text(&how.request["connects"][0]["to"]);
-    let instance = how.request["asked"]["instance"].as_str();
+    let view = how.request["asked"]["view"].as_str();
     let mut items = vec![];
     let mut nexts = vec![];
     let (mut more, mut dropped) = (false, false);
@@ -494,25 +495,25 @@ fn connecting(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
         }
     }
     let first = items.first().map(|item| text(&item["id"]));
-    view.list("datums", filled(items, &["marks"]), &format!("0 datums connect {to}"));
+    shown.list("datums", filled(items, &["marks"]), &format!("0 datums connect {to}"));
     if dropped {
-        view.put("history_dropped", true);
+        shown.put("history_dropped", true);
     }
     if more {
-        view.put("more", true);
+        shown.put("more", true);
         for next in nexts {
-            view.steps.go_on("--part", next);
+            shown.steps.go_on("--part", next);
         }
     }
     if let Some(first) = first {
-        view.steps.offer(&["datum", "get", &first], instance);
+        shown.steps.offer(&["datum", "get", &first], view);
     }
 }
 
 /// The datums that say some words. A fact is shown with the thing it is about.
-fn words(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
+fn words(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let asked = text(&how.request["words"]);
-    let instance = how.request["asked"]["instance"].as_str();
+    let view = how.request["asked"]["view"].as_str();
     let mut items = vec![];
     let mut nexts = vec![];
     let (mut more, mut dropped, mut first) = (false, false, None);
@@ -559,39 +560,40 @@ fn words(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
         true => format!("0 datums say {asked} among those looked at so far"),
         false => format!("0 datums say {asked}"),
     };
-    view.list("datums", filled(items, &["thing", "field", "marks"]), &none);
+    shown.list("datums", filled(items, &["thing", "field", "marks"]), &none);
     if dropped {
-        view.put("history_dropped", true);
+        shown.put("history_dropped", true);
     }
     if let Some(first) = first {
-        view.steps.offer(&["datum", "show", &(how.typed)(&first)], instance);
+        shown.steps.offer(&["datum", "show", &(how.typed)(&first)], view);
     }
     if more {
-        view.put("more", true);
+        shown.put("more", true);
         for next in nexts {
-            view.steps.go_on("--part", next);
+            shown.steps.go_on("--part", next);
         }
     }
 }
 
-fn handle(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
+fn handle(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let items: Vec<Value> = each(answer, "datums")
         .map(|id| json!({ "id": id, "name": answer["names"][id.as_str().unwrap_or_default()] }))
         .collect();
     if let Some(first) = each(answer, "datums").next().and_then(Value::as_str) {
-        view.steps
-            .offer(&["datum", "show", first], how.request["asked"]["instance"].as_str());
+        shown
+            .steps
+            .offer(&["datum", "show", first], how.request["asked"]["view"].as_str());
     } else {
         let text = text(&how.request["handle"]);
-        match how.request["asked"]["instance"].as_str() {
-            Some(instance) if has_word(&text) => view.steps.search(&text, instance),
-            _ => view.steps.offer(&["change", "recent"], None),
+        match how.request["asked"]["view"].as_str() {
+            Some(view) if has_word(&text) => shown.steps.search(&text, view),
+            _ => shown.steps.offer(&["change", "recent"], None),
         }
     }
-    view.list("datums", items, "0 datums have this handle");
+    shown.list("datums", items, "0 datums have this handle");
 }
 
-fn state(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
+fn state(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let thing = text(&how.request["thing"]);
     let mut items = vec![];
     for state in each(answer, "state") {
@@ -653,46 +655,47 @@ fn state(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
             item.entry("scope").or_insert(Value::Null);
         }
     }
-    view.list(
+    shown.list(
         "state",
         filled(items, &["by", "fact", "marks"]),
         &format!("0 facts about {thing}"),
     );
-    view.steps.offer(
+    shown.steps.offer(
         &["datum", "connections", &(how.typed)(&thing)],
-        how.request["asked"]["instance"].as_str(),
+        how.request["asked"]["view"].as_str(),
     );
 }
 
-fn get(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
+fn get(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let all: Vec<&Value> = each(answer, "datums").collect();
-    let instance = how.request["instance"].as_str();
+    let view = how.request["view"].as_str();
     if let [one] = all[..] {
         let (said, marks) = says(one, how);
         if how.full {
             for (name, value) in one.as_object().into_iter().flatten() {
-                view.put(name, value.clone());
+                shown.put(name, value.clone());
             }
         } else {
-            view.put("id", one["id"].clone());
-            view.put("content", cut(one["content"].clone()));
+            shown.put("id", one["id"].clone());
+            shown.put("content", cut(one["content"].clone()));
         }
         if one["content"].is_null() && !said.is_null() {
-            view.put("text", said);
+            shown.put("text", said);
         }
         if !how.full {
             match one["connects"].as_object().filter(|all| !all.is_empty()) {
-                Some(connects) => view.put("connects", connects.clone()),
-                None => view.put("connects", "0 connections"),
+                Some(connects) => shown.put("connects", connects.clone()),
+                None => shown.put("connects", "0 connections"),
             }
         }
         if !marks.is_empty() {
-            view.put("marks", marks.join("; "));
+            shown.put("marks", marks.join("; "));
         }
-        // What connects a datum is asked in an instance.
-        if instance.is_some() {
-            view.steps
-                .offer(&["datum", "connections", &(how.typed)(&text(&one["id"]))], instance);
+        // What connects a datum is asked in a view.
+        if view.is_some() {
+            shown
+                .steps
+                .offer(&["datum", "connections", &(how.typed)(&text(&one["id"]))], view);
         }
         return;
     }
@@ -709,10 +712,10 @@ fn get(answer: &Value, how: &How<'_>, view: &mut View<'_>) {
         }
     });
     let items: Vec<_> = items.collect();
-    view.list("datums", filled(items, &["marks"]), "0 datums were asked for");
+    shown.list("datums", filled(items, &["marks"]), "0 datums were asked for");
 }
 
-fn derived(action: &str, answer: &Value, how: &How<'_>, view: &mut View<'_>) {
+fn derived(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let items: Vec<_> = each(answer, "answers")
         .map(|one| {
             if how.full {
@@ -741,26 +744,26 @@ fn derived(action: &str, answer: &Value, how: &How<'_>, view: &mut View<'_>) {
         false => format!("{} ", states.join(" or ")),
     };
     let none = format!("0 {kind}derived answers in this part of the store");
-    view.list("answers", filled(items, &["because", "marks"]), &none);
+    shown.list("answers", filled(items, &["because", "marks"]), &none);
     if answer["history_dropped"] == true {
-        view.put("history_dropped", true);
+        shown.put("history_dropped", true);
     }
-    let instance = how.request["asked"]["instance"].as_str();
+    let view = how.request["asked"]["view"].as_str();
     if answer["more"] == true {
-        view.put("more", true);
+        shown.put("more", true);
         if let Some(next) = answer["next"].as_str() {
-            view.steps.go_on("--after", next);
+            shown.steps.go_on("--after", next);
         }
     }
     if let Some(first) = first {
         if action == "derived" {
-            view.steps.offer(&["answer", "check", &first], instance);
+            shown.steps.offer(&["answer", "check", &first], view);
         }
-        view.steps.offer(&["datum", "get", &first], instance);
+        shown.steps.offer(&["datum", "get", &first], view);
     }
 }
 
-fn changes(action: &str, answer: &Value, how: &How<'_>, view: &mut View<'_>) {
+fn changes(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let items: Vec<_> = each(answer, "changes")
         .map(|one| {
             if how.full {
@@ -797,23 +800,23 @@ fn changes(action: &str, answer: &Value, how: &How<'_>, view: &mut View<'_>) {
             None => "0 changes in this store".into(),
         },
     };
-    view.list("changes", filled(items, &["gone", "marks"]), &none);
+    shown.list("changes", filled(items, &["gone", "marks"]), &none);
     if !answer["point"].is_null() {
-        view.put("point", answer["point"].clone());
+        shown.put("point", answer["point"].clone());
     }
-    let instance = how.request["instance"].as_str();
+    let view = how.request["view"].as_str();
     let point = answer["point"].as_str();
     if answer["more"] == true {
-        view.put("more", true);
+        shown.put("more", true);
         if let Some(point) = point {
             let flag = if action == "changes" { "--after" } else { "--before" };
-            view.steps.go_on(flag, point);
+            shown.steps.go_on(flag, point);
         }
     }
     let first = each(answer, "changes")
         .filter(|one| one["kind"] == "captured")
         .find_map(|one| one["datums"][0]["id"].as_str());
     if let Some(first) = first {
-        view.steps.offer(&["datum", "get", first], instance);
+        shown.steps.offer(&["datum", "get", first], view);
     }
 }

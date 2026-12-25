@@ -10,10 +10,10 @@ mod names;
 mod new_datum;
 mod run;
 mod sets;
+mod shown;
 mod steps;
 mod teach;
-mod view;
-mod voices;
+mod views;
 
 pub use run::run;
 
@@ -126,9 +126,9 @@ enum What {
     /// Threads of messages
     #[command(args_conflicts_with_subcommands = true)]
     Thread {
-        /// The instance in use, by name or identity
-        #[arg(long, short, env = "DNA_INSTANCE")]
-        instance: Option<String>,
+        /// The view in use, by name or identity
+        #[arg(long, env = "DNA_VIEW")]
+        view: Option<String>,
         #[command(subcommand)]
         what: Option<ThreadDo>,
     },
@@ -137,9 +137,9 @@ enum What {
     /// What was worked out from datums, and whether it still stands
     #[command(args_conflicts_with_subcommands = true)]
     Answer {
-        /// The instance in use, by name or identity
-        #[arg(long, short, env = "DNA_INSTANCE")]
-        instance: Option<String>,
+        /// The view in use, by name or identity
+        #[arg(long, env = "DNA_VIEW")]
+        view: Option<String>,
         #[command(subcommand)]
         what: Option<AnswerDo>,
     },
@@ -150,16 +150,16 @@ enum What {
     },
     /// Open the dashboard in the browser
     Open {
-        /// The address of a view, to come back to it
-        view: Option<String>,
+        /// The address of a page of the dashboard, to come back to it
+        page: Option<String>,
         /// Only print the address, which opens the dashboard once
         #[arg(long)]
         no_browser: bool,
     },
-    /// The ways of using DNA that are set up
-    Instance {
+    /// Views: what each includes of what was recorded, and how to read it
+    View {
         #[command(subcommand)]
-        what: Option<InstanceDo>,
+        what: Option<ViewDo>,
     },
     /// The store: what it is, whether it is whole, and copies of it
     Store {
@@ -168,12 +168,12 @@ enum What {
     },
     /// Give an agent this store, over MCP on standard input and output
     Mcp {
-        /// Who the agent is: the name of a voice, a handle, or an identity. All it captures is recorded as said by this one
+        /// Who the agent is: the name of one that the view includes, a handle, or an identity. All it captures is recorded as said by this one
         #[arg(long, env = "DNA_BY")]
         by: Option<String>,
-        /// The instance it uses when it names none
-        #[arg(long, short, env = "DNA_INSTANCE")]
-        instance: Option<String>,
+        /// The view it uses when it names none
+        #[arg(long, env = "DNA_VIEW")]
+        view: Option<String>,
     },
     /// Send any request, written as JSON
     Do {
@@ -243,20 +243,20 @@ enum StoreDo {
         /// The datum that says why
         #[arg(long)]
         why: Option<String>,
-        /// The instance in use, by name or identity
-        #[arg(long, short, env = "DNA_INSTANCE")]
-        instance: Option<String>,
+        /// The view in use, by name or identity
+        #[arg(long, env = "DNA_VIEW")]
+        view: Option<String>,
     },
 }
 
 #[derive(Subcommand)]
-enum InstanceDo {
-    /// List the instances of the store
+enum ViewDo {
+    /// List the views of the store
     List,
-    /// Set up an instance: a way of using DNA
-    SetUp(voices::SetUp),
-    /// Count the datums of one more person or program
-    AddVoice(voices::AddVoice),
+    /// Make a view: whose records it includes, and how to read them
+    New(views::New),
+    /// Change what a view includes, such as to include a person or a program
+    Change(views::Change),
 }
 
 #[derive(Subcommand)]
@@ -272,9 +272,9 @@ enum DatumDo {
     /// Show datums as they were captured
     Get {
         ids: Vec<String>,
-        /// Read the names of datums as this instance does
-        #[arg(long, short, env = "DNA_INSTANCE")]
-        instance: Option<String>,
+        /// Read the names of datums as this view does
+        #[arg(long, env = "DNA_VIEW")]
+        view: Option<String>,
     },
     /// Ask what holds for a thing
     Show {
@@ -331,9 +331,9 @@ enum DatumDo {
         /// Who erases
         #[arg(long, env = "DNA_BY")]
         by: String,
-        /// The instance in use, by name or identity
-        #[arg(long, short, env = "DNA_INSTANCE")]
-        instance: Option<String>,
+        /// The view in use, by name or identity
+        #[arg(long, env = "DNA_VIEW")]
+        view: Option<String>,
     },
 }
 
@@ -355,9 +355,9 @@ enum ThreadDo {
         /// Who says it
         #[arg(long, env = "DNA_BY")]
         by: String,
-        /// The instance in use, by name or identity
-        #[arg(long, short, env = "DNA_INSTANCE")]
-        instance: Option<String>,
+        /// The view in use, by name or identity
+        #[arg(long, env = "DNA_VIEW")]
+        view: Option<String>,
         /// Agents are to act on it
         #[arg(long)]
         direction: bool,
@@ -389,9 +389,9 @@ enum ChangeDo {
         /// At most this many
         #[arg(long)]
         most: Option<usize>,
-        /// Read the names of datums as this instance does
-        #[arg(long, short, env = "DNA_INSTANCE")]
-        instance: Option<String>,
+        /// Read the names of datums as this view does
+        #[arg(long, env = "DNA_VIEW")]
+        view: Option<String>,
     },
     /// Show the newest changes first
     Recent {
@@ -401,9 +401,9 @@ enum ChangeDo {
         /// At most this many
         #[arg(long)]
         most: Option<usize>,
-        /// Read the names of datums as this instance does
-        #[arg(long, short, env = "DNA_INSTANCE")]
-        instance: Option<String>,
+        /// Read the names of datums as this view does
+        #[arg(long, env = "DNA_VIEW")]
+        view: Option<String>,
     },
 }
 
@@ -429,9 +429,9 @@ enum Control {
 
 #[derive(Args)]
 struct Asked {
-    /// The instance in use, by name or identity
-    #[arg(long, short, env = "DNA_INSTANCE")]
-    instance: Option<String>,
+    /// The view in use, by name or identity
+    #[arg(long, env = "DNA_VIEW")]
+    view: Option<String>,
     /// As recorded by a time, or by a point
     #[arg(long)]
     recorded_by: Option<String>,
@@ -441,16 +441,19 @@ struct Asked {
     /// Ask in this scope, such as a story. `none` stands for facts in no scope
     #[arg(long = "scope")]
     scopes: Vec<String>,
-    /// Count only these voices, or `every` one
-    #[arg(long = "voice")]
-    voices: Vec<String>,
+    /// Count only what these recorded, in place of what the view includes
+    #[arg(long)]
+    only: Vec<String>,
+    /// Count what everyone recorded, whatever the view includes
+    #[arg(long, conflicts_with = "only")]
+    include_all: bool,
 }
 
 impl Asked {
     fn json(&self) -> Value {
         let mut asked = Map::new();
         let mut put = |name: &str, value: Value| drop(asked.insert(name.into(), value));
-        put("instance", json!(self.instance));
+        put("view", json!(self.view));
         put("recorded_by", json!(self.recorded_by));
         put("at", json!(self.at));
         if !self.scopes.is_empty() {
@@ -461,15 +464,15 @@ impl Asked {
                 .collect();
             put("scopes", json!(scopes));
         }
-        match self.voices.as_slice() {
-            [] => {}
-            [every] if every == "every" => put("voices", json!("every")),
-            voices => put("voices", json!(voices)),
+        if self.include_all {
+            put("only", json!("every"));
+        } else if !self.only.is_empty() {
+            put("only", json!(self.only));
         }
         asked.into()
     }
 
-    /// The settings with each scope and voice named by identity. The point and the date are no datums.
+    /// The settings with each scope and person named by identity. The point and the date are no datums.
     fn resolved(&self, names: &Names<'_>) -> Result<Value, Stop> {
         let mut asked = self.json();
         if !self.scopes.is_empty() {
@@ -479,10 +482,8 @@ impl Asked {
             };
             asked["scopes"] = self.scopes.iter().map(scope).collect::<Result<Vec<_>, Stop>>()?.into();
         }
-        match self.voices.as_slice() {
-            [] => {}
-            [every] if every == "every" => {}
-            voices => asked["voices"] = names.people(voices)?.into(),
+        if !self.only.is_empty() {
+            asked["only"] = names.people(&self.only)?.into();
         }
         Ok(asked)
     }

@@ -3,7 +3,7 @@
 use super::{
     names::{is_identity, listed, Names},
     run::{content, Cli, Stop, Told, SHOWN},
-    view::{self, View},
+    shown::{self, Shown},
 };
 use clap::{Args, Subcommand};
 use serde_json::{json, Map, Value};
@@ -40,9 +40,9 @@ pub struct Add {
     /// Who says it
     #[arg(long, env = "DNA_BY")]
     by: String,
-    /// The instance in use, by name or identity
-    #[arg(long, short, env = "DNA_INSTANCE")]
-    pub instance: Option<String>,
+    /// The view in use, by name or identity
+    #[arg(long, env = "DNA_VIEW")]
+    pub view: Option<String>,
 }
 
 #[derive(Args)]
@@ -66,9 +66,9 @@ pub struct Edit {
     /// When it happened: a date, or a point on a timeline
     #[arg(long)]
     starts: Option<String>,
-    /// The instance in use, by name or identity
-    #[arg(long, short, env = "DNA_INSTANCE")]
-    pub instance: Option<String>,
+    /// The view in use, by name or identity
+    #[arg(long, env = "DNA_VIEW")]
+    pub view: Option<String>,
 }
 
 #[derive(Args)]
@@ -85,18 +85,18 @@ pub struct Withdraw {
     /// Who says it
     #[arg(long, env = "DNA_BY")]
     by: String,
-    /// The instance in use, by name or identity
-    #[arg(long, short, env = "DNA_INSTANCE")]
-    pub instance: Option<String>,
+    /// The view in use, by name or identity
+    #[arg(long, env = "DNA_VIEW")]
+    pub view: Option<String>,
 }
 
 #[derive(Args)]
 pub struct History {
     thing: String,
     field: String,
-    /// The instance in use, by name or identity
-    #[arg(long, short, env = "DNA_INSTANCE")]
-    pub instance: Option<String>,
+    /// The view in use, by name or identity
+    #[arg(long, env = "DNA_VIEW")]
+    pub view: Option<String>,
 }
 
 #[derive(Args)]
@@ -106,7 +106,7 @@ pub struct DropReplaced {
     by: String,
     /// It has no default, because dropping cannot be undone
     #[arg(long, short)]
-    pub instance: String,
+    pub view: String,
 }
 
 /// The rule by which DNA reads a field now. It is the same for every thing, so it is asked for the field itself, about
@@ -150,7 +150,7 @@ fn holding(names: &Names<'_>, thing: &str, field: &str) -> Result<Vec<Value>, St
 fn listed_facts(cli: &Cli<'_>, mut facts: Vec<Value>) -> Vec<Value> {
     if !cli.out.full && !cli.out.is_json() {
         for fact in &mut facts {
-            fact["value"] = view::cut(fact["value"].clone());
+            fact["value"] = shown::cut(fact["value"].clone());
         }
     }
     facts
@@ -162,8 +162,8 @@ fn shown(value: &Value) -> String {
 
 impl Add {
     fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let names = cli.names(self.instance.as_deref());
-        let instance = names.instance()?.to_owned();
+        let names = cli.names(self.view.as_deref());
+        let view = names.view()?.to_owned();
         let by = names.person(&self.by)?;
         let thing = names.datum(&self.thing)?;
         let because = names.datums(&self.because)?;
@@ -175,6 +175,9 @@ impl Add {
             let field = names.field_if_any(&self.field)?;
             if field.is_none() && self.field.trim().is_empty() {
                 return Err(Stop::refused("not-named", "a field needs a text"));
+            }
+            if field.is_none() {
+                names.not_an_old_field(&self.field)?;
             }
             let mut datums = vec![];
             let mut unless = vec![];
@@ -215,7 +218,7 @@ impl Add {
                 Err(stop) => return Err(stop),
             };
             let mut steps = cli.out.steps();
-            steps.offer(&["fact", "history", &names.typed(&thing), &self.field], Some(&instance));
+            steps.offer(&["fact", "history", &names.typed(&thing), &self.field], Some(&view));
             let fact = answer["keys"]["fact"].clone();
             let mut lead = vec![("fact", fact)];
             if field.is_none() {
@@ -239,7 +242,7 @@ impl Add {
         let refused = json!({ "cause": "already-there", "message": message, "found": found, "facts": facts });
         let typed = [&self.thing, &self.field, &self.value].map(Clone::clone);
         let next = match facts.as_slice() {
-            [_] => Told::Edit(typed, self.by.clone(), names.instance()?.into()),
+            [_] => Told::Edit(typed, self.by.clone(), names.view()?.into()),
             several => Told::EditFact(
                 several
                     .iter()
@@ -247,7 +250,7 @@ impl Add {
                     .collect(),
                 self.value.clone(),
                 self.by.clone(),
-                names.instance()?.into(),
+                names.view()?.into(),
             ),
         };
         Ok(Stop::offered(refused, next))
@@ -277,7 +280,7 @@ impl Edit {
     }
 
     fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let names = cli.names(self.instance.as_deref());
+        let names = cli.names(self.view.as_deref());
         let by = names.person(&self.by)?;
         let (fact, value) = match &self.fact {
             Some(fact) => (names.datum(fact)?, &self.words[0]),
@@ -287,7 +290,7 @@ impl Edit {
                 let next = Told::Add(
                     [thing.clone(), field.clone(), value.clone()],
                     self.by.clone(),
-                    names.instance()?.into(),
+                    names.view()?.into(),
                 );
                 let none = |next| {
                     let message = format!("no fact holds now in {field:?} for {thing:?}");
@@ -311,7 +314,7 @@ impl Edit {
                         );
                         let refused =
                             json!({ "cause": "several-facts", "message": message, "facts": listed_facts(cli, facts) });
-                        let next = Told::EditFact(found, value.clone(), self.by.clone(), names.instance()?.into());
+                        let next = Told::EditFact(found, value.clone(), self.by.clone(), names.view()?.into());
                         return Err(Stop::offered(refused, next));
                     }
                 }
@@ -319,32 +322,32 @@ impl Edit {
         };
         let request = json!({
             "do": "edit", "fact": fact, "content": content(value), "by": by,
-            "meaning": self.meaning, "starts": self.starts, "instance": names.instance_if_any(),
+            "meaning": self.meaning, "starts": self.starts, "view": names.view_if_any(),
         });
         let answer = names.ask(&request)?;
         let mut steps = cli.out.steps();
         match self.field_edited(&names, &fact)? {
-            Some(([thing, field], instance)) => steps.offer(&["fact", "history", &thing, &field], Some(&instance)),
+            Some(([thing, field], view)) => steps.offer(&["fact", "history", &thing, &field], Some(&view)),
             None => steps.offer(&["datum", "get", answer["fact"].as_str().unwrap_or_default()], None),
         }
         cli.told(&answer, steps);
         Ok(())
     }
 
-    /// The thing and field that were edited, as they are named to ask their history, and the instance to ask it in.
+    /// The thing and field that were edited, as they are named to ask their history, and the view to ask it in.
     fn field_edited(&self, names: &Names<'_>, fact: &str) -> Result<Option<([String; 2], String)>, Stop> {
-        // DNA edits in an instance only, so there is one by now.
-        let instance = names.instance()?;
+        // DNA edits in a view only, so there is one by now.
+        let view = names.view()?;
         if self.fact.is_none() {
             let typed = [self.words[0].clone(), self.words[1].clone()];
-            return Ok(Some((typed, instance.into())));
+            return Ok(Some((typed, view.into())));
         }
-        let got = names.ask(&json!({ "do": "get", "ids": [fact], "instance": instance }))?;
+        let got = names.ask(&json!({ "do": "get", "ids": [fact], "view": view }))?;
         let connects = &got["datums"][0]["connects"];
         let named = |role: &str| connects[role][0].as_str().map(|id| names.typed(id));
         Ok(named("subject")
             .zip(named("field"))
-            .map(|(thing, field)| ([thing, field], instance.into())))
+            .map(|(thing, field)| ([thing, field], view.into())))
     }
 }
 
@@ -378,7 +381,7 @@ impl Withdraw {
     }
 
     fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let names = cli.names(self.instance.as_deref());
+        let names = cli.names(self.view.as_deref());
         let by = names.person(&self.by)?;
         let mut steps = cli.out.steps();
         let fact = match &self.fact {
@@ -393,14 +396,14 @@ impl Withdraw {
             }
             None => {
                 let [thing, field] = [&self.words[0], &self.words[1]];
-                let instance = names.instance()?.to_owned();
+                let view = names.view()?.to_owned();
                 let held = names.datum(thing)?;
                 let facts = holding(&names, &held, &names.field(field)?)?;
                 match facts.as_slice() {
                     [] => {
                         let message = format!("no fact holds now in {field:?} for {thing:?}");
                         let refused = json!({ "cause": "no-fact", "message": message });
-                        let next = Told::History([thing.clone(), field.clone()], instance);
+                        let next = Told::History([thing.clone(), field.clone()], view);
                         return Err(Stop::offered(refused, next));
                     }
                     [one] => {
@@ -414,10 +417,10 @@ impl Withdraw {
                                 listed(&others)
                             );
                             let refused = json!({ "cause": "shared-fact", "message": message });
-                            let next = Told::WithdrawFact(vec![fact], self.by.clone(), instance);
+                            let next = Told::WithdrawFact(vec![fact], self.by.clone(), view);
                             return Err(Stop::offered(refused, next));
                         }
-                        steps.offer(&["fact", "history", thing, field], Some(&instance));
+                        steps.offer(&["fact", "history", thing, field], Some(&view));
                         fact
                     }
                     _ => {
@@ -431,7 +434,7 @@ impl Withdraw {
                         );
                         let refused =
                             json!({ "cause": "several-facts", "message": message, "facts": listed_facts(cli, facts) });
-                        let next = Told::WithdrawFact(found, self.by.clone(), instance);
+                        let next = Told::WithdrawFact(found, self.by.clone(), view);
                         return Err(Stop::offered(refused, next));
                     }
                 }
@@ -452,13 +455,9 @@ impl Withdraw {
 
 impl DropReplaced {
     fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let names = cli.names(Some(&self.instance));
+        let names = cli.names(Some(&self.view));
         let by = names.person(&self.by)?;
-        cli.answer(
-            json!({ "do": "drop", "by": by, "instance": self.instance }),
-            &names,
-            false,
-        )
+        cli.answer(json!({ "do": "drop", "by": by, "view": self.view }), &names, false)
     }
 }
 
@@ -550,13 +549,14 @@ impl Gathered<'_, '_> {
             return Ok(false);
         };
         // DNA refuses to say what was recorded by a time that has not come.
-        let question = json!({ "do": "handle", "handle": "", "asked": { "instance": self.names.instance()?, "recorded_by": date } });
+        let question =
+            json!({ "do": "handle", "handle": "", "asked": { "view": self.names.view()?, "recorded_by": date } });
         match self.names.ask(&question) {
             Ok(_) => Ok(true),
             Err(Stop::Refused(refused)) if refused["cause"] == "later-than-now" => Ok(false),
             Err(Stop::Refused(refused)) if refused["cause"] == "not-an-identity" => Ok(false),
-            // A time before the instance was set up has passed all the same.
-            Err(Stop::Refused(refused)) if refused["cause"] == "not-an-instance-yet" => Ok(true),
+            // A time before the view was set up has passed all the same.
+            Err(Stop::Refused(refused)) if refused["cause"] == "not-a-view-yet" => Ok(true),
             Err(stop) => Err(stop),
         }
     }
@@ -611,11 +611,11 @@ fn point_before(names: &Names<'_>, things: &[String]) -> Result<Value, Stop> {
 
 impl History {
     fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let names = cli.names(self.instance.as_deref());
-        let instance = names.instance()?.to_owned();
+        let names = cli.names(self.view.as_deref());
+        let view = names.view()?.to_owned();
         let thing = names.datum(&self.thing)?;
         let field = names.field(&self.field)?;
-        let voices: HashSet<String> = names.voices()?.into_iter().collect();
+        let included: HashSet<String> = names.included()?.into_iter().collect();
         let things = merged(&names, &thing)?;
         let mut gathered = Gathered {
             names: &names,
@@ -668,7 +668,7 @@ impl History {
             }
             for change in changes.iter().filter(|change| change["kind"] == "captured") {
                 let by = &change["recording"]["by"];
-                if !by.as_str().is_some_and(|by| voices.contains(by)) {
+                if !by.as_str().is_some_and(|by| included.contains(by)) {
                     continue;
                 }
                 for datum in change["datums"].as_array().into_iter().flatten() {
@@ -726,7 +726,7 @@ impl History {
                     .next_back()
                     .unwrap_or_default();
             }
-            let mut marks = view::marks(&past.fact);
+            let mut marks = shown::marks(&past.fact);
             marks.retain(|mark| mark != "corrected");
             if past.in_doubt {
                 marks.push("in-doubt".into());
@@ -755,13 +755,13 @@ impl History {
                     return item;
                 }
                 item = Map::new();
-                item.insert("value".into(), view::cut(row["value"].clone()));
+                item.insert("value".into(), shown::cut(row["value"].clone()));
                 item.insert("since".into(), row["since"].clone());
-                item.insert("by".into(), view::who(&people, &row["by"]));
+                item.insert("by".into(), shown::who(&people, &row["by"]));
                 item.insert("how".into(), row["how"].clone());
                 let withdrawn = match row["withdrawn_by"].is_null() {
                     true => Value::Null,
-                    false => view::who(&people, &row["withdrawn_by"]),
+                    false => shown::who(&people, &row["withdrawn_by"]),
                 };
                 item.insert("withdrawn_by".into(), withdrawn);
                 item.insert("fact".into(), row["fact"].clone());
@@ -770,22 +770,23 @@ impl History {
                 item
             })
             .collect();
-        let mut view = View::new(cli.out.steps());
-        view.list(
+        let mut listing = Shown::new(cli.out.steps());
+        listing.list(
             "facts",
-            view::filled(items, &["since", "how", "withdrawn_by", "marks"]),
+            shown::filled(items, &["since", "how", "withdrawn_by", "marks"]),
             &format!("0 facts of {:?} about {:?}", self.field, self.thing),
         );
         if dropped {
-            view.put("history_dropped", true);
+            listing.put("history_dropped", true);
         }
         if rows.len() > shown {
-            view.put("more", true);
-            view.steps.again_full();
+            listing.put("more", true);
+            listing.steps.again_full();
         }
-        view.steps
-            .offer(&["datum", "show", &self.thing, "--field", &self.field], Some(&instance));
-        cli.out.view(view);
+        listing
+            .steps
+            .offer(&["datum", "show", &self.thing, "--field", &self.field], Some(&view));
+        cli.out.shown(listing);
         Ok(())
     }
 }

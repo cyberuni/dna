@@ -133,7 +133,7 @@ flowchart TD
 
 - **R714** (assumed) A question asked as recorded by a point that a copy and the store it was made from both hold, with every setting given, gets the same answer from both, apart from what an erasure or a drop done in only one of them changes in the answer (E707).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D70 -->
-- **R715** (assumed) A copy has the instances of the store it was made from, with their schemas, and the same runner (K20) (E707).
+- **R715** (assumed) A copy has the views of the store it was made from, with their schemas, and the same runner (K20) (E707).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D70 -->
 - **R716** (assumed) No two datums ever recorded in a store, in copies of it, and in copies of those have the same identity, also when one copy was duplicated by hand before the first request to it and each duplicate was then captured to (E708).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D70 -->

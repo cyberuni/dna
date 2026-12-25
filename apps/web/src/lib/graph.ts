@@ -30,7 +30,7 @@ export interface GraphNode {
 	y: number
 	w?: number
 	h?: number
-	/** A pill marks a relation that is itself a datum, or a view. */
+	/** A pill marks a relation that is itself a datum, or a reading. */
 	shape?: 'box' | 'pill'
 	/** Drawn faded: a superseded datum, or a copy that should not exist. */
 	faded?: boolean
@@ -57,8 +57,8 @@ export interface GraphEdge {
 export interface GraphRegion {
 	label: string
 	store?: Store
-	/** A store or a context is a solid outline. A view is a dashed one. A set is a heavier one. */
-	kind?: 'store' | 'context' | 'view' | 'set'
+	/** A store or a context is a solid outline. A lane is a dashed one. A set is a heavier one. */
+	kind?: 'store' | 'context' | 'lane' | 'set'
 	/** Top-left corner. */
 	x: number
 	y: number

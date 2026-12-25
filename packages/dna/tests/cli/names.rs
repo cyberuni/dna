@@ -1,10 +1,10 @@
-//! What a text names: a datum, a field, a person. And the datums and voices that are made by name.
+//! What a text names: a datum, a field, a person. And the datums, and what a view includes, that are made by name.
 
 use super::{Place, Told, DNA};
 use serde_json::{json, Value};
 use std::process::{Command, Stdio};
 
-/// A store with an instance `chat` that Ada set up, and commands that read in it as Ada.
+/// A store with a view `chat` that Ada set up, and commands that read in it as Ada.
 pub struct Ada {
     pub place: Place,
     pub me: String,
@@ -13,15 +13,15 @@ pub struct Ada {
 impl Ada {
     pub fn new() -> Self {
         let place = Place::new();
-        let set_up = place.json(&["instance", "set-up", "chat", "--by", "Ada"]);
-        let me = set_up["by"].as_str().unwrap().to_owned();
+        let new_view = place.json(&["view", "new", "chat", "--by", "Ada"]);
+        let me = new_view["by"].as_str().unwrap().to_owned();
         Ada { place, me }
     }
 
     pub fn command(&self, typed: &[&str]) -> Command {
         let mut command = Command::new(DNA);
         Place::set(&mut command, self.place.folder.path());
-        command.env("DNA_INSTANCE", "chat").env("DNA_BY", "Ada");
+        command.env("DNA_VIEW", "chat").env("DNA_BY", "Ada");
         command.arg("--store").arg(self.place.store()).args(typed);
         command
     }
@@ -75,7 +75,7 @@ impl Ada {
             .replace("<your-identity>", &self.me);
         let mut command = Command::new("sh");
         Place::set(&mut command, self.place.folder.path());
-        command.env("DNA_INSTANCE", "chat").env("DNA_BY", "Ada");
+        command.env("DNA_VIEW", "chat").env("DNA_BY", "Ada");
         command.args(["-c", &format!("\"{DNA}\" {typed}")]);
         Place::told(command)
     }
@@ -167,32 +167,35 @@ fn a_datum_is_named_by_identity_word_or_handle() {
     assert!(refused["message"].as_str().unwrap().contains(&other), "R881: {refused}");
     ada.follow_all(&ada.run(&["datum", "get", "both"]));
 
-    // Without an instance, a handle cannot be read.
+    // Without a view, a handle cannot be read.
     let told = ada.place.run(&["datum", "get", "shop/milk"]);
     assert!(
-        told.status == 1 && told.out.contains("cause: no-instance"),
+        told.status == 1 && told.out.contains("cause: no-view"),
         "R881: {}",
         told.out
     );
     ada.follow_all(&told);
     ada.place.run(&["datum", "get", &id]).done();
-    ada.place.run(&["datum", "get", "shop/milk", "-i", "chat"]).done();
+    ada.place.run(&["datum", "get", "shop/milk", "--view", "chat"]).done();
 }
 
 #[test]
-fn a_person_is_named_by_identity_handle_or_the_name_of_a_voice() {
+fn a_person_is_named_by_identity_handle_or_the_name_of_one_that_the_view_includes() {
     let ada = Ada::new();
     let thread = ada.add(&["--name", "Launch"]);
     let posted = ada.json(&["thread", "post", &thread, "hi"]);
     assert_eq!(posted["by"], *ada.me, "R882, R884");
-    ada.refused(&["thread", "post", &thread, "hi", "--by", "Bob"], "no-such-voice");
+    ada.refused(&["thread", "post", &thread, "hi", "--by", "Bob"], "no-such-included");
     ada.follow_all(&ada.run(&["thread", "post", &thread, "hi", "--by", "Bob"]));
-    ada.refused(&["thread", "post", &thread, "hi", "--awaits", "Bob"], "no-such-voice");
-    ada.refused(&["datum", "show", &thread, "--voice", "Bob"], "no-such-voice");
-    ada.refused(&["inbox", "--by", "Bob"], "no-such-voice");
+    ada.refused(
+        &["thread", "post", &thread, "hi", "--awaits", "Bob"],
+        "no-such-included",
+    );
+    ada.refused(&["datum", "show", &thread, "--only", "Bob"], "no-such-included");
+    ada.refused(&["inbox", "--by", "Bob"], "no-such-included");
     ada.refused(&["datum", "add", "x", "--by", "subject"], "not-a-person");
-    ada.done(&["datum", "show", &thread, "--voice", "every"]);
-    ada.done(&["datum", "show", &thread, "--voice", "Ada"]);
+    ada.done(&["datum", "show", &thread, "--include-all"]);
+    ada.done(&["datum", "show", &thread, "--only", "Ada"]);
 
     // A name is read after a handle.
     let other = ada.add(&["someone", "--handle", "Ada"]);
@@ -200,13 +203,13 @@ fn a_person_is_named_by_identity_handle_or_the_name_of_a_voice() {
     let got = ada.json(&["datum", "get", added["keys"]["it"].as_str().unwrap()]);
     assert_eq!(got["datums"][0]["recording"]["by"], *other, "R882");
 
-    // Two voices of one name.
+    // Two included people of one name.
     let ada = Ada::new();
-    ada.done(&["instance", "add-voice", "Cy"]);
+    ada.done(&["view", "change", "chat", "--include", "Cy"]);
     let second = format!(
-        r##"{{"by":"{}","datums":[{{"key":"p","content":"Cy"}},{{"content":"Cy","connects":{{"subject":"#p","field":"name"}}}},{{"connects":{{"instance":"{}","voice":"#p"}}}}]}}"##,
+        r##"{{"by":"{}","datums":[{{"key":"p","content":"Cy"}},{{"content":"Cy","connects":{{"subject":"#p","field":"name"}}}},{{"connects":{{"view":"{}","includes":"#p"}}}}]}}"##,
         ada.me,
-        ada.json(&["instance", "list"])["instances"][0]["id"].as_str().unwrap()
+        ada.json(&["view", "list"])["views"][0]["id"].as_str().unwrap()
     );
     ada.done(&["datum", "capture", &second]);
     let refused = ada.refused(&["datum", "add", "x", "--by", "Cy"], "several-named");
@@ -214,7 +217,7 @@ fn a_person_is_named_by_identity_handle_or_the_name_of_a_voice() {
 
     let told = ada.place.run(&["datum", "add", "x", "--by", "Ada"]);
     assert!(
-        told.status == 1 && told.out.contains("cause: no-instance"),
+        told.status == 1 && told.out.contains("cause: no-view"),
         "R883: {}",
         told.out
     );
@@ -223,13 +226,13 @@ fn a_person_is_named_by_identity_handle_or_the_name_of_a_voice() {
 #[test]
 fn the_environment_names_the_author_and_by_wins() {
     let ada = Ada::new();
-    ada.done(&["instance", "add-voice", "Ben"]);
+    ada.done(&["view", "change", "chat", "--include", "Ben"]);
     let thing = ada.add(&["x", "--by", "Ben"]);
     let by = ada.json(&["datum", "get", &thing])["datums"][0]["recording"]["by"].clone();
     assert_ne!(by, *ada.me, "R884");
     let told = ada.place.run(&["datum", "add", "x"]);
     assert_eq!(told.status, 2, "R884: {}", told.out);
-    let told = ada.place.run(&["inbox", "-i", "chat"]);
+    let told = ada.place.run(&["inbox", "--view", "chat"]);
     assert_eq!(told.status, 2, "R884: {}", told.out);
     // What `do` sends is sent as it was written.
     let told = ada.run(&["do", r#"{"do":"capture","datums":[{"content":1}]}"#]);
@@ -283,7 +286,7 @@ fn a_datum_is_added_with_its_name_and_handles() {
         .place
         .run(&["datum", "add", "x", "--handle", "n/z", "--by", &ada.me]);
     assert!(
-        told.status == 1 && told.out.contains("cause: no-instance"),
+        told.status == 1 && told.out.contains("cause: no-view"),
         "R886: {}",
         told.out
     );
@@ -303,16 +306,16 @@ fn got_id(ada: &Ada, named: &str) -> String {
 }
 
 #[test]
-fn a_voice_is_added_and_then_counts() {
+fn what_is_included_counts_from_then_on() {
     let ada = Ada::new();
-    let out = ada.done(&["instance", "add-voice", "helper"]);
+    let out = ada.done(&["view", "change", "chat", "--include", "helper"]);
     assert!(
-        out.starts_with("voice: ") && out.contains("point: "),
+        out.starts_with("included[1]: helper (") && out.contains("point: "),
         "R895, R579: {out}"
     );
-    let listed = ada.done(&["instance", "list"]);
+    let listed = ada.done(&["view", "list"]);
     assert!(listed.contains("Ada") && listed.contains("helper"), "R895: {listed}");
-    // What the new voice records counts in a question.
+    // What the newly included one records counts in a question.
     let thing = ada.add(&["--name", "Door"]);
     ada.done(&["fact", "add", &thing, "colour", "red", "--by", "helper"]);
     let shown = ada.json(&["datum", "show", &thing, "--field", "colour"]);
@@ -320,31 +323,118 @@ fn a_voice_is_added_and_then_counts() {
 
     // An identity or a handle adds that datum.
     let person = ada.add(&["--handle", "who/ben", "--name", "Ben"]);
-    let added = ada.json(&["instance", "add-voice", "who/ben"]);
+    let added = ada.json(&["view", "change", "chat", "--include", "who/ben"]);
     assert_eq!(added["keys"], json!({}), "R895");
     let other = ada.add(&["--name", "Cy"]);
-    ada.done(&["instance", "add-voice", &other]);
-    let voices = ada.json(&["instance", "list"])["instances"][0]["voices"].clone();
+    ada.done(&["view", "change", "chat", "--include", &other]);
+    let includes = ada.json(&["view", "list"])["views"][0]["includes"].clone();
     for one in [&person, &other] {
         assert!(
-            voices.as_array().unwrap().iter().any(|voice| voice == one.as_str()),
+            includes
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|included| included == one.as_str()),
             "R895"
         );
     }
 
     for there in ["helper", "Ada", "who/ben", ada.me.as_str(), "Ben"] {
-        ada.refused(&["instance", "add-voice", there], "already-there");
-        ada.follow_all(&ada.run(&["instance", "add-voice", there]));
+        ada.refused(&["view", "change", "chat", "--include", there], "already-there");
+        ada.follow_all(&ada.run(&["view", "change", "chat", "--include", there]));
     }
     let stranger = ada.add(&["--name", "Eve", "--handle", "who/eve"]);
-    ada.refused(&["instance", "add-voice", "Dan", "--by", &stranger], "not-a-voice");
-    ada.refused(&["instance", "add-voice", ""], "not-a-name");
-    ada.refused(&["instance", "add-voice", "awaits"], "not-a-person");
-    ada.refused(&["instance", "add-voice", "nothing/999"], "another-store");
+    ada.refused(
+        &["view", "change", "chat", "--include", "Dan", "--by", &stranger],
+        "not-included",
+    );
+    ada.refused(&["view", "change", "chat", "--include", ""], "not-a-name");
+    ada.refused(&["view", "change", "chat", "--include", "awaits"], "not-a-person");
+    ada.refused(&["view", "change", "chat", "--include", "nothing/999"], "another-store");
+}
+
+/// The names that a view lists for what it includes.
+fn includes(ada: &Ada) -> Vec<Value> {
+    ada.json(&["view", "list"])["views"][0]["includes"]
+        .as_array()
+        .unwrap()
+        .clone()
 }
 
 #[test]
-fn a_set_up_takes_a_name_for_a_new_person() {
+fn several_are_included_in_one_capture() {
+    let ada = Ada::new();
+    let held = ada.add(&["--handle", "who/ben", "--name", "Ben"]);
+    let typed = [
+        "view",
+        "change",
+        "chat",
+        "--include",
+        "Cy",
+        "--include",
+        "who/ben",
+        "--include",
+        "Dee",
+    ];
+    let added = ada.json(&[&typed[..], &["--include", "Cy", "--include", &held]].concat());
+    let (cy, dee) = (&added["keys"]["who1"], &added["keys"]["who2"]);
+    let now = includes(&ada);
+    assert_eq!(now.len(), 4, "R895: {now:?}");
+    for one in [cy, dee, &Value::from(held.clone())] {
+        assert!(now.contains(one), "R895: {one} in {now:?}");
+    }
+    let got = ada.json(&["datum", "get", cy.as_str().unwrap(), dee.as_str().unwrap()]);
+    assert_eq!(got["datums"][0]["recording"]["id"], added["point"], "R895, one capture");
+    assert_eq!(got["datums"][1]["recording"]["id"], added["point"], "R895, one capture");
+    let out = ada.done(&["view", "change", "chat", "--include", "Eve", "--include", "Flo"]);
+    assert!(out.starts_with("included[2]: Eve (") && out.contains("Flo ("), "{out}");
+}
+
+#[test]
+fn nothing_is_included_when_one_is_refused() {
+    let ada = Ada::new();
+    ada.done(&["view", "change", "chat", "--include", "Cy"]);
+    let before = includes(&ada);
+    // Each refusal is checked to have changed nothing.
+    for (refused, cause) in [
+        ("Cy", "already-there"),
+        ("awaits", "not-a-person"),
+        ("", "not-a-name"),
+        ("nothing/999", "another-store"),
+    ] {
+        ada.refused(
+            &["view", "change", "chat", "--include", "Dee", "--include", refused],
+            cause,
+        );
+    }
+    assert_eq!(includes(&ada), before, "R896");
+}
+
+#[test]
+fn the_view_to_change_is_the_argument_and_no_variable_stands_in() {
+    let ada = Ada::new();
+    // `DNA_VIEW` is set, and names no view to change.
+    for typed in [
+        &["view", "change", "--include", "Cy"][..],
+        &["view", "change", "chat"],
+        &["view", "change", "chat", "--view", "chat", "--include", "Cy"],
+    ] {
+        let told = ada.run(typed);
+        assert_eq!(told.status, 2, "R895 {typed:?}: {}", told.out);
+    }
+    ada.refused(&["view", "change", "nothing", "--include", "Cy"], "not-a-view");
+    let id = ada.json(&["view", "list"])["views"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let mut command = ada.command(&["view", "change", &id, "--include", "Cy"]);
+    command.env_remove("DNA_VIEW").env("DNA_INSTANCE", "chat");
+    Place::told(command).done();
+    assert_eq!(includes(&ada).len(), 2, "R895");
+}
+
+#[test]
+fn a_new_view_takes_a_name_for_a_new_person() {
     let ada = Ada::new();
     // The person who was made by a name is found by it.
     let thing = ada.add(&["x"]);
@@ -354,33 +444,33 @@ fn a_set_up_takes_a_name_for_a_new_person() {
         "R897, R882"
     );
     let person = ada.add(&["--handle", "ben-handle"]);
-    let set_up = ada.json(&[
-        "instance",
-        "set-up",
+    let new_view = ada.json(&[
+        "view",
+        "new",
         "team",
         "--by",
         "ben-handle",
-        "--voice",
+        "--include",
         "ben-handle",
-        "--voice",
+        "--include",
         "Cy",
     ]);
-    assert_eq!(set_up["by"], *person, "R897");
-    ada.done(&["datum", "add", "y", "--by", "Cy", "-i", "team"]);
-    // Without DNA_INSTANCE, a handle is not read, and the text names a new person.
-    let set_up = ada.place.json(&["instance", "set-up", "solo", "--by", "ben-handle"]);
-    assert_ne!(set_up["by"], *person, "R897");
+    assert_eq!(new_view["by"], *person, "R897");
+    ada.done(&["datum", "add", "y", "--by", "Cy", "--view", "team"]);
+    // Without DNA_VIEW, a handle is not read, and the text names a new person.
+    let new_view = ada.place.json(&["view", "new", "solo", "--by", "ben-handle"]);
+    assert_ne!(new_view["by"], *person, "R897");
 
-    // The names that a store already holds are not looked for: a second set-up makes a second person.
-    let set_up = ada.json(&["instance", "set-up", "again", "--by", "Ada"]);
-    assert_ne!(set_up["by"], *ada.me, "R897");
+    // The names that a store already holds are not looked for: a second new view makes a second person.
+    let new_view = ada.json(&["view", "new", "again", "--by", "Ada"]);
+    assert_ne!(new_view["by"], *ada.me, "R897");
 
     let two = format!(
         r##"{{"by":"{}","datums":[{{"key":"h","content":"both"}},{{"connects":{{"alias":"#h","of":"{}"}}}},{{"connects":{{"alias":"#h","of":"{person}"}}}}]}}"##,
         ada.me, ada.me
     );
     ada.done(&["datum", "capture", &two]);
-    ada.refused(&["instance", "set-up", "more", "--by", "both"], "several-named");
+    ada.refused(&["view", "new", "more", "--by", "both"], "several-named");
 }
 
 #[test]
@@ -432,7 +522,7 @@ fn every_command_takes_a_name_where_it_takes_a_person_or_a_datum() {
             .any(|one| one == note.as_str()),
         "R880: {erased}"
     );
-    ada.refused(&["datum", "erase", "n/why", "--by", "Zed"], "no-such-voice");
+    ada.refused(&["datum", "erase", "n/why", "--by", "Zed"], "no-such-included");
     ada.done(&["datum", "show", "t/one", "--scope", "n/why", "--scope", "none"]);
     // A long value is cut in a refusal too.
     let long = "x".repeat(600);

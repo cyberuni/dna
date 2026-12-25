@@ -51,7 +51,7 @@ Every figure is drawn from data, by one of these components.
 | Component | Draws |
 | --- | --- |
 | `DatumGraph.astro` | A graph of datums and relations, as static SVG |
-| `ViewTree.astro` | The tree a reader gets by starting from one datum of a graph |
+| `RootedTree.astro` | The tree a reader gets by starting from one datum of a graph |
 | `DatumCard.astro` | The parts of one datum |
 | `Deck.astro`, `Slide.astro` | A slide deck inside a page |
 | `SequenceDiagram.astro` | Who sends what to whom, from top to bottom |

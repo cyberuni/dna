@@ -9,19 +9,19 @@ import { content, el, fill, know, link, nameOf, note, quiet, say, tag, time } fr
 import { markRead, waitingFor } from './waits.js'
 
 export const settings = 'all'
-export const needsInstance = true
+export const needsView = true
 export const needsId = true
 
 const MOST = 100
 
-export async function open(view) {
+export async function open(screen) {
 	let most = MOST
 	let last
 	let name
 	let seen
-	const marks = comparer(view.before)
+	const marks = comparer(screen.before)
 	const missing = el('div')
-	const scopes = scopesOf(view.settings)
+	const scopes = scopesOf(screen.settings)
 	const title = el('h1', { dir: 'auto' })
 	const parts = el('div')
 	const earlier = el(
@@ -44,27 +44,27 @@ export async function open(view) {
 		},
 		'Show earlier messages',
 	)
-	const post = compose(view, scopes, () => refresh())
+	const post = compose(screen, scopes, () => refresh())
 
 	async function refresh() {
 		const answer = await ask({
 			do: 'members',
-			set: view.id,
+			set: screen.id,
 			fields: ['text', 'awaits'],
 			part: { from: 'last', most },
-			asked: asked(view.settings),
+			asked: asked(screen.settings),
 		})
 		// Few messages wait for anyone, and only of those is it asked whether they still do.
 		for (const { members } of answer.sets) {
 			for (const message of members) {
 				if (!message.state.some((state) => state.field === 'awaits' && state.facts?.length)) continue
-				message.waits = await waitingFor(message.id, asked(view.settings))
+				message.waits = await waitingFor(message.id, asked(screen.settings))
 			}
 		}
-		if (!view.isCurrent()) return
+		if (!screen.isCurrent()) return
 		know(answer)
-		const named = await ask({ do: 'state', thing: view.id, field: 'name', asked: asked(view.settings) })
-		if (!view.isCurrent()) return
+		const named = await ask({ do: 'state', thing: screen.id, field: 'name', asked: asked(screen.settings) })
+		if (!screen.isCurrent()) return
 		know(named)
 		// A name in a scope that has none changes nothing, so only the names themselves count.
 		name = named.state.flatMap((state) => state.facts?.map((fact) => fact.id) ?? []).join()
@@ -74,7 +74,7 @@ export async function open(view) {
 		const isFirst = !parts.isConnected
 		const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 80
 		fill(title, [
-			['name', view.id, () => link(view.id)],
+			['name', screen.id, () => link(screen.id)],
 			...(marks.isRenamed ? [['mark', 0, () => el('span', {}, ' ', tag(CHANGED, 'warn'))]] : []),
 		])
 		earlier.hidden = !answer.sets.some((one) => one.more)
@@ -89,7 +89,7 @@ export async function open(view) {
 						{},
 						scopes.length > 1 && el('h2', {}, one.scope ? link(one.scope) : 'In no scope'),
 						el('ol', { class: 'plain', 'aria-label': 'Messages, the newest last' }),
-						el('p', {}, 'This thread has no message in this view.'),
+						el('p', {}, 'This thread has no message on this page.'),
 					),
 			]),
 		)
@@ -100,16 +100,16 @@ export async function open(view) {
 				items,
 				members.map((message) => [
 					message.membership + message.id,
-					[message, whoIs(view)?.by, post.canAnswer],
-					() => item(view, message, whoIs(view), post.canAnswer && post.reply, marks.of(one.scope, message.id)),
+					[message, whoIs(screen)?.by, post.canAnswer],
+					() => item(screen, message, whoIs(screen), post.canAnswer && post.reply, marks.of(one.scope, message.id)),
 				]),
 			)
 			none.hidden = members.length > 0
 		})
-		if (isFirst) view.main.replaceChildren(title, missing, earlier, parts, post.node)
-		// The inbox counts the voices of the instance and the person, so the mark names a message that it knows.
-		const me = whoIs(view)?.by
-		const isCounted = ({ recording }) => recording.by === me || view.voices.includes(recording.by)
+		if (isFirst) screen.main.replaceChildren(title, missing, earlier, parts, post.node)
+		// The inbox counts those that the view includes and the person, so the mark names a message that it knows.
+		const me = whoIs(screen)?.by
+		const isCounted = ({ recording }) => recording.by === me || screen.includes.includes(recording.by)
 		post.shown(answer.sets[0]?.members.find(isCounted)?.id)
 		const newest = answer.sets.map((one) => one.members[0]?.id).join()
 		if (last !== undefined && newest !== last) say('A new message')
@@ -117,7 +117,7 @@ export async function open(view) {
 		last = newest
 	}
 	await refresh()
-	return { refresh, state: () => seen, followsTime: !view.settings.at }
+	return { refresh, state: () => seen, followsTime: !screen.settings.at }
 }
 
 const gone = (messages) =>
@@ -127,12 +127,12 @@ const gone = (messages) =>
 		el(
 			'summary',
 			{},
-			`Not in this view any more: ${messages.length === 1 ? '1 message' : `${messages.length} messages`}`,
+			`Not on this page any more: ${messages.length === 1 ? '1 message' : `${messages.length} messages`}`,
 		),
 		messages.map(({ id, at }) => [link(id, time(at)), ' ']),
 	)
 
-function item(view, message, who, reply, mark) {
+function item(screen, message, who, reply, mark) {
 	const state = message.state[0]
 	const facts = state?.facts ?? []
 	const isForMe = who && message.waits?.includes(who.by)
@@ -143,7 +143,7 @@ function item(view, message, who, reply, mark) {
 			{},
 			content(fact),
 			earlier.length > 0 && [' ', quiet('edited, before: ', link(earlier[0], 'the earlier text'))],
-			fact.recording.id !== message.recording.id && moments(view, fact.recording),
+			fact.recording.id !== message.recording.id && moments(screen, fact.recording),
 		)
 	}
 	const isDirection = message.types.includes('direction')
@@ -158,7 +158,7 @@ function item(view, message, who, reply, mark) {
 			isDirection && tag('direction', 'act'),
 			mark && tag(mark, 'warn'),
 			message.connects.answers && quiet('answers ', link(message.connects.answers[0], 'this message')),
-			moments(view, message.recording),
+			moments(screen, message.recording),
 		),
 		facts.length > 1 && [
 			tag('disagreement', 'warn'),
@@ -178,23 +178,23 @@ function item(view, message, who, reply, mark) {
 	)
 }
 
-/** The place to post, to answer and to mark the thread as read. In some views it can do none of it, and says why. */
-function compose(view, scopes, posted) {
-	const { given } = view
+/** The place to post, to answer and to mark the thread as read. On some pages it can do none of it, and says why. */
+function compose(screen, scopes, posted) {
+	const { given } = screen
 	const cannot = (why, settings, label) => ({
 		canAnswer: false,
 		shown() {},
-		node: el('p', { class: 'note' }, why, el('a', { href: write({ ...view, settings }) }, label)),
+		node: el('p', { class: 'note' }, why, el('a', { href: write({ ...screen, settings }) }, label)),
 	})
 	if (given.recorded_by)
 		return cannot(
-			'Nothing can be posted or marked in a view of the past. ',
+			'Nothing can be posted or marked on a page of the past. ',
 			{ ...given, recorded_by: undefined },
 			'Go to now',
 		)
 	if (scopes.length > 1) {
 		return cannot(
-			'This view asks about more than one scope, so a message would not know where it belongs, and nothing can be marked. ',
+			'This page asks about more than one scope, so a message would not know where it belongs, and nothing can be marked. ',
 			{ ...given, scopes: scopes.find((one) => one !== 'none') },
 			'Read one scope',
 		)
@@ -209,11 +209,11 @@ function compose(view, scopes, posted) {
 	const what = el('div', { role: 'alert' })
 	const to = el('p', { hidden: true })
 
-	const everyone = () => view.settings.voices === 'every'
+	const everyone = () => screen.settings.only === 'every'
 	const counted = (id) =>
 		everyone() ||
-		(view.settings.voices ? view.settings.voices.split(',').map((one) => one.trim()) : view.voices).includes(id)
-	const who = chooser(view, {
+		(screen.settings.only ? screen.settings.only.split(',').map((one) => one.trim()) : screen.includes).includes(id)
+	const who = chooser(screen, {
 		as: 'You are',
 		changed(isChosen) {
 			if (isChosen) area.focus()
@@ -225,13 +225,13 @@ function compose(view, scopes, posted) {
 				: [
 						note(
 							'',
-							'This view does not count what this person says, so it will not show the message. ',
-							el('a', { href: write({ ...view, settings: { ...given, voices: 'every' } }) }, 'Count everyone'),
+							'This page does not count what this person says, so it will not show the message. ',
+							el('a', { href: write({ ...screen, settings: { ...given, only: 'every' } }) }, 'Count everyone'),
 						),
 					],
 	})
 
-	const people = view.voices.map((id, at) => {
+	const people = screen.includes.map((id, at) => {
 		const box = el('input', { type: 'checkbox', id: `for-${at}`, value: id })
 		return [box, ' ', el('label', { for: box.id }, nameOf(id)), ' ']
 	})
@@ -240,7 +240,7 @@ function compose(view, scopes, posted) {
 		? el(
 				'p',
 				{ class: 'quiet small' },
-				'In a view of one scope a message can wait for nobody, and the thread cannot be marked as read, because the inbox shows only what is in no scope.',
+				'On a page of one scope a message can wait for nobody, and the thread cannot be marked as read, because the inbox shows only what is in no scope.',
 			)
 		: el(
 				'details',
@@ -270,13 +270,13 @@ function compose(view, scopes, posted) {
 	}
 
 	mark.addEventListener('click', async () => {
-		const me = whoIs(view)
+		const me = whoIs(screen)
 		if (!me) return who.ask()
 		if (!last || mark.disabled) return
 		mark.disabled = true
 		what.replaceChildren()
 		try {
-			const { by } = await markRead(view.id, last, me, { instance: view.settings.instance })
+			const { by } = await markRead(screen.id, last, me, { view: screen.settings.view })
 			known(me, by)
 			what.replaceChildren(note('', 'Marked as read. What comes from now on is new for you.'))
 			say('Marked as read')
@@ -294,7 +294,7 @@ function compose(view, scopes, posted) {
 			onsubmit: async (event) => {
 				event.preventDefault()
 				if (send.disabled) return
-				const me = whoIs(view)
+				const me = whoIs(screen)
 				if (!me) return who.ask()
 				if (!area.value.trim()) return what.replaceChildren(note('bad', 'Write something first.'))
 				send.disabled = true
@@ -302,7 +302,7 @@ function compose(view, scopes, posted) {
 				try {
 					const told = await ask({
 						do: 'post',
-						thread: view.id,
+						thread: screen.id,
 						text: area.value,
 						direction: direct.checked,
 						by: me.by,

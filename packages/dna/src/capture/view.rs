@@ -1,4 +1,4 @@
-//! Setting up an instance: a way of using DNA, with a schema made of datums.
+//! Setting up a view: a way of using DNA, with a schema made of datums.
 
 use super::{Capture, CaptureRefusal, Meaning, NewDatum, Ref};
 use crate::{
@@ -14,36 +14,36 @@ pub enum Who {
 }
 
 #[derive(Clone, Debug, PartialEq, Default)]
-pub struct NewInstance {
+pub struct NewView {
     pub name: String,
     pub by: Option<Who>,
-    pub voices: Vec<Who>,
+    pub include: Vec<Who>,
     pub reads: Vec<(Id, Id)>,
     pub edits: Vec<(Id, Meaning)>,
     pub may_drop: Vec<Id>,
     pub may_erase: Vec<Who>,
 }
 
-impl NewInstance {
-    /// The capture that sets the instance up. The instance is its first datum.
+impl NewView {
+    /// The capture that sets the view up. The view is its first datum.
     pub fn capture<N: Network + ?Sized>(&self, network: &N) -> Result<Capture, CaptureRefusal> {
         let by = self.by.as_ref().ok_or(CaptureRefusal::NoAuthor)?;
-        if self.voices.is_empty() {
-            return Err(CaptureRefusal::NoVoice);
+        if self.include.is_empty() {
+            return Err(CaptureRefusal::NothingIncluded);
         }
-        for who in [by].into_iter().chain(&self.voices).chain(&self.may_erase) {
+        for who in [by].into_iter().chain(&self.include).chain(&self.may_erase) {
             if let Who::Held(id) = who {
                 person(*id)?;
             }
         }
-        for instance in instances(network)? {
-            let datum = network.find(instance)?;
+        for view in views(network)? {
+            let datum = network.find(view)?;
             if datum.is_some_and(|datum| datum.content() == Some(&Content::Text(self.name.clone()))) {
-                return Err(CaptureRefusal::NameInUse(instance));
+                return Err(CaptureRefusal::NameInUse(view));
             }
         }
         let mut datums = vec![NewDatum::saying(self.name.as_str())];
-        datums.push(NewDatum::new().link(v::TYPED, Ref::New(0)).link(v::TYPE, v::INSTANCE));
+        datums.push(NewDatum::new().link(v::TYPED, Ref::New(0)).link(v::TYPE, v::VIEW));
         let mut named: Vec<(String, Ref)> = vec![];
         let mut who = |who: &Who, datums: &mut Vec<NewDatum>| match who {
             Who::Held(id) => Ref::Held(*id),
@@ -58,10 +58,10 @@ impl NewInstance {
             },
         };
         let by = who(by, &mut datums);
-        let part = || NewDatum::new().link(v::INSTANCE, Ref::New(0));
-        for voice in &self.voices {
-            let voice = who(voice, &mut datums);
-            datums.push(part().link(v::VOICE, voice));
+        let part = || NewDatum::new().link(v::VIEW, Ref::New(0));
+        for one in &self.include {
+            let one = who(one, &mut datums);
+            datums.push(part().link(v::INCLUDES, one));
         }
         for eraser in &self.may_erase {
             let eraser = who(eraser, &mut datums);
@@ -90,18 +90,18 @@ impl NewInstance {
     }
 }
 
-/// Every instance of the store, the first one set up first.
-pub fn instances<N: Network + ?Sized>(network: &N) -> Result<Vec<Id>, Refusal> {
+/// Every view of the store, the first one set up first.
+pub fn views<N: Network + ?Sized>(network: &N) -> Result<Vec<Id>, Refusal> {
     let mut found = vec![];
-    for (_, id) in network.attached(v::INSTANCE, Some(v::TYPE))? {
+    for (_, id) in network.attached(v::VIEW, Some(v::TYPE))? {
         found.extend(network.find(id)?.and_then(|datum| datum.one(v::TYPED)));
     }
     Ok(found)
 }
 
-/// The person who runs the store: the author of the first instance (R20).
+/// The person who runs the store: the author of the first view (R20).
 pub fn runner<N: Network + ?Sized>(network: &N) -> Result<Option<Id>, Refusal> {
-    match instances(network)?.first() {
+    match views(network)?.first() {
         Some(first) => Ok(network.recording(*first)?.map(|recording| recording.by)),
         None => Ok(None),
     }

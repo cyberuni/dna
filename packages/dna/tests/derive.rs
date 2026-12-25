@@ -15,7 +15,7 @@ const DAY: i64 = 86_400_000_000;
 
 struct World {
     store: Memory,
-    instance: Id,
+    view: Id,
     me: Id,
     now: i64,
 }
@@ -29,19 +29,19 @@ impl World {
         Self::with(|_| {})
     }
 
-    fn with(change: impl FnOnce(&mut NewInstance)) -> Self {
+    fn with(change: impl FnOnce(&mut NewView)) -> Self {
         let mut store = Memory::default();
-        let mut set_up = NewInstance {
+        let mut new_view = NewView {
             name: "work".into(),
             by: Some(Who::Named("me".into())),
-            voices: vec![Who::Named("me".into())],
+            include: vec![Who::Named("me".into())],
             ..Default::default()
         };
-        change(&mut set_up);
-        let set_up = set_up.capture(&store).unwrap();
-        let written = store.capture(&set_up, NOW).unwrap();
+        change(&mut new_view);
+        let new_view = new_view.capture(&store).unwrap();
+        let written = store.capture(&new_view, NOW).unwrap();
         World {
-            instance: written.ids()[0],
+            view: written.ids()[0],
             me: written.recording.by,
             store,
             now: NOW + 1_000_000,
@@ -84,7 +84,7 @@ impl World {
     }
 
     fn settings(&self) -> Settings {
-        Settings::of(self.instance, self.now)
+        Settings::of(self.view, self.now)
     }
 
     fn report_with(&self, answer: Id, change: impl FnOnce(&mut Settings)) -> Result<Report, FreshRefusal> {
@@ -126,7 +126,7 @@ impl World {
             fields: vec![],
             by: self.me,
             why: None,
-            instance: None,
+            view: None,
         };
         self.now += 1_000_000;
         self.store.erase(&request, self.now).unwrap();
@@ -248,7 +248,7 @@ fn every_and_a_sum_have_their_own_ends() {
     for (field, rule) in [(trips, v::EVERY), (hours, v::SUM)] {
         w.put(
             NewDatum::new()
-                .link(v::INSTANCE, w.instance)
+                .link(v::VIEW, w.view)
                 .link(v::READS, field)
                 .link(v::BY_RULE, rule),
         );
@@ -273,7 +273,7 @@ fn every_and_a_sum_have_their_own_ends() {
 fn a_stale_answer_about_a_sum_says_what_changed() {
     let mut w = World::new();
     let (ann, hours) = (w.named("ann"), w.named("hours"));
-    let rule = NewDatum::new().link(v::INSTANCE, w.instance).link(v::READS, hours);
+    let rule = NewDatum::new().link(v::VIEW, w.view).link(v::READS, hours);
     w.put(rule.link(v::BY_RULE, v::SUM));
     let (three, four) = (w.fact(ann, hours, 3), w.fact(ann, hours, 4));
     let total = w.put(read(ann).link(v::PART, hours));
@@ -305,7 +305,7 @@ fn an_answer_about_a_sum_is_judged_by_each_of_its_facts() {
     let mut w = World::new();
     let [ann, bob, hours] = ["ann", "bob", "hours"].map(|name| w.named(name));
     let reads = |w: &World, rule| {
-        let part = NewDatum::new().link(v::INSTANCE, w.instance).link(v::READS, hours);
+        let part = NewDatum::new().link(v::VIEW, w.view).link(v::READS, hours);
         part.link(v::BY_RULE, rule)
     };
     let sum = w.put(reads(&w, v::SUM));
@@ -419,7 +419,7 @@ fn a_merge_and_another_reading_rule_change_what_a_thing_gives() {
     assert_eq!(w.state(answer), Fresh, "R837");
     w.put(
         NewDatum::new()
-            .link(v::INSTANCE, w.instance)
+            .link(v::VIEW, w.view)
             .link(v::READS, age)
             .link(v::BY_RULE, v::SUM),
     );
@@ -554,22 +554,26 @@ fn what_an_answer_rests_on_passes_on_its_state() {
 }
 
 #[test]
-fn only_voices_that_count_change_a_report() {
+fn only_authors_that_count_change_a_report() {
     let mut w = World::new();
     let (ann, age, stranger) = (w.named("ann"), w.named("age"), w.named("stranger"));
     let fact = w.fact(ann, age, 30);
     let answers = [w.answer(&[fact]), w.answer(&[ann])];
     w.by(stranger, vec![NewDatum::new().link(v::WITHDRAWS, fact)]);
     assert_eq!(answers.map(|answer| w.state(answer)), [Fresh, Fresh], "R813");
-    let every = w.report_with(answers[0], |s| s.voices = Voices::Every).unwrap();
+    let every = w.report_with(answers[0], |s| s.whose = Whose::Every).unwrap();
     assert_eq!(every.state, Stale, "R813");
 
     let claim = w.by(stranger, vec![NewDatum::fact(ann, age).with(99)])[0];
     let on_claim = w.answer(&[claim]);
     assert_eq!(w.why(on_claim), Cause::CannotTell(Why::NotCounted), "R816");
     let later = w.answer(&[ann]);
-    w.put(NewDatum::new().link(v::INSTANCE, w.instance).link(v::VOICE, stranger));
-    assert_eq!(w.state(later), Stale, "R813: what the new voice said before counts now");
+    w.put(NewDatum::new().link(v::VIEW, w.view).link(v::INCLUDES, stranger));
+    assert_eq!(
+        w.state(later),
+        Stale,
+        "R813: what the newly included one said before counts now"
+    );
 }
 
 #[test]
@@ -580,7 +584,7 @@ fn a_reading_is_looked_at_and_not_only_what_it_reads() {
     let theirs = w.by(bot, vec![read(ann).link(v::PART, home)])[0];
     let on_theirs = w.answer(&[theirs]);
     assert_eq!(w.why(on_theirs), Cause::CannotTell(Why::NotCounted), "R816");
-    let heard = w.report_with(on_theirs, |asked| asked.voices = Voices::Every).unwrap();
+    let heard = w.report_with(on_theirs, |asked| asked.whose = Whose::Every).unwrap();
     assert_eq!(heard.state, Fresh, "R816: its author counts for this question");
 
     let mine = w.put(read(ann).link(v::PART, home).with("what I read"));
@@ -716,11 +720,11 @@ fn dna_says_unknown_where_fresh_would_be_a_guess() {
 fn dropped_history_makes_an_answer_stale() {
     let mut w = World::new();
     let (ann, age) = (w.named("ann"), w.named("age"));
-    w.put(NewDatum::new().link(v::INSTANCE, w.instance).link(v::MAY_DROP, age));
+    w.put(NewDatum::new().link(v::VIEW, w.view).link(v::MAY_DROP, age));
     let fact = w.fact(ann, age, 30);
     let answer = w.answer(&[ann]);
     w.put(NewDatum::fact(ann, age).with(31).link(v::REPLACES, fact));
-    let dropped = w.store.drop_replaced(Some(w.instance), w.me, w.now).unwrap();
+    let dropped = w.store.drop_replaced(Some(w.view), w.me, w.now).unwrap();
     assert_eq!(dropped.dropped, [fact]);
     assert_eq!(w.state(answer), Stale, "R838");
     let found = w.found(Some(&[dropped.record.unwrap(), fact]));
@@ -839,12 +843,12 @@ fn a_change_reaches_every_thing_that_the_ended_fact_was_about() {
 fn a_dropped_answer_leaves_its_sources_to_its_replacement() {
     let mut w = World::new();
     let (ann, age, note) = (w.named("ann"), w.named("age"), w.named("note"));
-    w.put(NewDatum::new().link(v::INSTANCE, w.instance).link(v::MAY_DROP, note));
+    w.put(NewDatum::new().link(v::VIEW, w.view).link(v::MAY_DROP, note));
     let fact = w.fact(ann, age, 30);
     let old = w.put(NewDatum::fact(ann, note).with("yung").link(v::DERIVED_FROM, fact));
     let point = w.point();
     let new = w.put(NewDatum::fact(ann, note).with("young").link(v::REPLACES, old));
-    let dropped = w.store.drop_replaced(Some(w.instance), w.me, w.now).unwrap();
+    let dropped = w.store.drop_replaced(Some(w.view), w.me, w.now).unwrap();
     assert_eq!(dropped.dropped, [old]);
     assert_eq!((w.state(new), w.found(None)), (Fresh, vec![new]), "R815");
     assert_eq!(

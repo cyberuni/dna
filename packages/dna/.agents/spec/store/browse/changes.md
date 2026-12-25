@@ -46,6 +46,10 @@ The specification, "Asking": an erased value is returned as erased, and dropped 
 
 Issue 18: move through time and see the state change. The settings are those of the specification, "Asking".
 
+Independent spec judge, 2026-12-25, after the rename (decisions#D144). A page (K29) holds its settings, so with new settings it is another page.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## UC25.1
 
 Induced from the source it names.
@@ -55,6 +59,8 @@ Induced from the source it names.
 Induced from the source it names: a question that names no instance is refused.
 
 Finding of the second cold judge, 2026-12-22. It adds the store with one instance. Updated through the command: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## UC26
 
@@ -87,6 +93,8 @@ Induced from the source it names.
 ## UC27.4
 
 Induced from "Asking": a question counts only its voices, and only what was recorded by its point in author time.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
 
 ## UC28
 
@@ -138,6 +146,8 @@ The specification: there is one kind of thing.
 
 Issue 18: everything attached to it.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
+
 ## R612
 
 A correction is part of the record, and hiding what it corrected hides that something was wrong.
@@ -184,6 +194,8 @@ Rests on the speed of a part of the members, the matches, and the changes. Updat
 
 Finding of the cold judge, 2026-12-22, on D89: the inbox is a view too. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
+
 ## R622
 
 See UC24.1.
@@ -192,9 +204,15 @@ See UC24.1.
 
 An answer is only right for its settings, so a person must see them.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## R624
 
 Issue 18: move through time. The other settings are the rest of the question.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
 
 ## R625
 
@@ -208,17 +226,27 @@ A person who sees a correction wants to know what was believed just before.
 
 Issue 18: see the state change.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
+
 ## R628
 
 A person must not take an old answer for the latest.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
 
 ## R629
 
 Agent decision given with the request for this spec: a view can be shared or reloaded.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
+
+Independent spec judge, 2026-12-25, after the rename (decisions#D144). The sentence said the same thing twice.
+
 ## R630
 
 A service picks a new port and a new key each time it starts, so an old address alone leads nowhere.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
 
 ## R631
 
@@ -235,6 +263,8 @@ The independent spec judge, second round, 2026-12-24, accepted by the coordinati
 A question needs an instance (R16), and reading a datum or a change does not.
 
 Finding of the second cold judge, 2026-12-22. The store with none is R665. Updated through the command: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R634
 
@@ -270,6 +300,8 @@ The specification: latest moves as datums arrive, and an answer for a past momen
 
 Finding of the second cold judge, 2026-12-22. The present moves too, also in a view of what was recorded by a past moment. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
+
 ## R641
 
 See UC26.2.
@@ -287,6 +319,8 @@ Finding of the cold judge, second round, 2026-12-22, on D89. Updated through the
 Finding of the cold judge, second round, 2026-12-22, on D89. Updated through the command: text.
 
 The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. The size of a part was not given. It says what the program did already. Updated: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
 
 ## R643
 
@@ -354,13 +388,19 @@ Such a view would not show the post, or would not say where it belongs.
 
 Finding of the second cold judge, 2026-12-22. It settles a view of one scope together with the facts in none. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
+
 ## R656
 
 Otherwise the thread that the person posted in would not show it.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
+
 ## R657
 
 A new person is no voice of the instance, and would think that the post was lost.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
 
 ## R658
 
@@ -392,11 +432,15 @@ The specification, "The starting vocabulary": a datum with neither is shown by i
 
 Finding of the cold judge, second round, 2026-12-22. What holds for a field cannot be asked without an instance. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R665
 
 Finding of the second cold judge, 2026-12-22. R16 of the parent refuses a question that names no instance. Reading a datum or the changes asks nothing about what holds, so R16 does not refuse it.
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. It did not say what a handle leads to without an instance. It says what the program did already. Updated: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## UC27.5
 
@@ -414,9 +458,13 @@ Finding of the cold judge, second round, 2026-12-22. A path that does not reach 
 
 Finding of the cold judge, third round, 2026-12-22. A store with one instance uses it (R633). Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R667
 
 Finding of the cold judge, second round, 2026-12-22. Without an instance nobody has looked for threads, so "there are none" would be a guess.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## UC33
 
@@ -438,11 +486,15 @@ Agent choice, D89. The same as for a post (UC27.2, UC27.3).
 
 Agent choice, D89. The same as for threads (UC27.6).
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R668
 
 decisions#D89
 
 Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
 
 ## R669
 
@@ -484,6 +536,8 @@ Finding of the cold judge, second round, 2026-12-22, on D89. Updated through the
 
 Finding of the cold judge, third round, 2026-12-22, on D89. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
+
 ## R674
 
 decisions#D89
@@ -497,6 +551,10 @@ Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. The inbox does not show all four settings, so R623 is left out too. Updated: text.
 
 The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. The inbox asks about now, so it is never a view of the past. Updated: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 ## R676
 
@@ -516,6 +574,8 @@ decisions#D89
 
 decisions#D89
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R973
 
 Agent's choice, 2026-12-24, from the independent spec judge's findings. A change is given as it was recorded, so no setting but the instance, which names what is shown, has a meaning there. The program still marks this page as a view of the past, which is filed as a bug.
@@ -524,15 +584,21 @@ The independent spec judge, second round, 2026-12-24, accepted by the coordinati
 
 The independent spec judge, third round, 2026-12-24, accepted by the coordinating agent. Without R640, nothing asked that erased content leaves the page. It says what the program did already. Updated: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R974
 
 Agent's choice, 2026-12-24, from the independent spec judge's findings. `dna open --no-browser` was in the documentation and not here. It says what the program did already.
 
 The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. The view was left out. Updated: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
+
 ## R975
 
 Agent's choice, 2026-12-24, from the independent spec judge's findings. `dna open <view>` was not specified. It says what the program did already.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
 
 ## UC23.4
 
@@ -543,3 +609,5 @@ Agent's choice, 2026-12-24, from the independent spec judge's findings. From the
 Agent's choice, 2026-12-24, from the independent spec judge's findings. From the decision graph.
 
 The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. It was wider than R975. Updated: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.

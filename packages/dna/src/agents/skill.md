@@ -5,24 +5,24 @@ Use DNA for what should outlast this session: people, projects, machines, plans,
 ### Say who you are
 
 ```sh
-dna instance list
+dna view list
 ```
 
-An instance says whose datums count. With none, set one up, and name the user and yourself:
+A view says whose datums count. With none, set one up, and name the user and yourself:
 
 ```sh
-dna instance set-up work --by <user> --voice <user> --voice <you>
+dna view new work --by <user> --include <user> --include <you>
 ```
 
-With one that does not list you as a voice, add yourself, or nobody sees what you say:
+With one that does not include you, include yourself, or nobody sees what you say:
 
 ```sh
-dna instance add-voice <you> --by <user> --instance <instance>
+dna view change <view> --include <you> --by <user>
 ```
 
-Then set `DNA_INSTANCE` to the instance and `DNA_BY` to your name, or add `--instance <instance>` and `--by <you>` to the commands. Only commands that record something take `--by`. A new shell may forget a variable. The commands below leave both out.
+Then set `DNA_VIEW` to the view and `DNA_BY` to your name, or add `--view <view>` and `--by <you>` to the commands. Only commands that record something take `--by`. A new shell may forget a variable. The commands below leave both out.
 
-`dna instance list` names the voices, and each is a datum already. Where a command takes a person, such as `--awaits`, name a voice by its name or identity. Elsewhere use its identity. Never add a voice with `datum add` or `set add`.
+`dna view list` names who each view includes, and each is a datum already. Where a command takes a person, such as `--awaits`, name one that the view includes by name or identity. Elsewhere use the identity. Never add one of them again with `datum add` or `set add`.
 
 ### Look before you add
 
@@ -39,7 +39,7 @@ dna change recent --most 50
 
 ### Record a thing and facts about it
 
-Give each thing, and each person who is no voice, a handle of the form kind:name.
+Give each thing, and each person whom the view does not include, a handle of the form kind:name.
 
 ```sh
 dna datum add --name 'web server' --handle server:web

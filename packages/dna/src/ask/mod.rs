@@ -176,10 +176,10 @@ pub enum Refusal {
         point: Option<Id>,
         scope: Option<Id>,
     },
-    NoInstance,
-    NotAnInstance(Id),
+    NoView,
+    NotAView(Id),
     /// It was set up later than the moment that is asked about.
-    NotYetAnInstance(Id),
+    NotYetAView(Id),
     /// The question begins after a datum that has no place in the set.
     NotAMember(Id),
     /// The disk is full.
@@ -215,35 +215,35 @@ pub enum WorldTime {
 }
 
 #[derive(Clone, Debug, PartialEq, Default)]
-pub enum Voices {
-    /// The voices the instance's schema names.
+pub enum Whose {
+    /// What the view includes.
     #[default]
-    Schema,
+    Included,
     Only(Vec<Id>),
     Every,
 }
 
-/// The instance in use and the four settings, each with its default.
+/// The view in use and the four settings, each with its default.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
-    pub instance: Option<Id>,
+    pub view: Option<Id>,
     pub recorded_by: Option<RecordedBy>,
     pub world_time: Option<WorldTime>,
     /// Each scope is answered apart. `None` stands for the facts that belong to no scope.
     pub scopes: Vec<Option<Id>>,
-    pub voices: Voices,
+    pub whose: Whose,
     /// The clock of the machine. It is part of the question, so the answer depends on nothing hidden.
     pub now: i64,
 }
 
 impl Settings {
-    pub fn of(instance: Id, now: i64) -> Self {
+    pub fn of(view: Id, now: i64) -> Self {
         Settings {
-            instance: Some(instance),
+            view: Some(view),
             recorded_by: None,
             world_time: None,
             scopes: vec![None],
-            voices: Voices::Schema,
+            whose: Whose::Included,
             now,
         }
     }

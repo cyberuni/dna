@@ -3,6 +3,7 @@
 mod failure;
 mod names;
 mod part;
+pub mod renamed;
 mod request;
 mod shape;
 
@@ -11,10 +12,10 @@ pub use request::Request;
 
 use crate::{
     ask::{
-        moment, person, Condition, Match, Member, Only, Place, Reader, Schema, Settings, Toward, Voices, Way, Words,
+        moment, person, Condition, Match, Member, Only, Place, Reader, Schema, Settings, Toward, Way, Whose, Words,
         WorldTime,
     },
-    capture::{instances, Capture, Edit, Meaning, NewDatum, NewInstance, Question, Ref, Start, Unless, Who, Written},
+    capture::{views, Capture, Edit, Meaning, NewDatum, NewView, Question, Ref, Start, Unless, Who, Written},
     copy::{self, elsewhere},
     datum::{vocabulary as v, Id, Link, Recording},
     derive::{Judge, State, Wanted},
@@ -97,11 +98,11 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                         None => names.id(starts).map(Start::Point),
                     })
                     .transpose()?;
-                let instance = names.instance(asked.instance.as_deref())?;
+                let view = names.view(asked.view.as_deref())?;
                 (
                     edit,
                     Settings {
-                        instance,
+                        view,
                         ..Settings::of(Id::BEFORE_MINTED, now)
                     },
                 )
@@ -111,7 +112,7 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             let names = Names::of(store)?;
             Ok(json!({ "fact": names.text(written.ids()[0]), "point": names.text(written.recording.id) }))
         }
-        Request::SetUp(asked) => {
+        Request::NewView(asked) => {
             let capture = {
                 let names = Names::of(store)?;
                 // A person is named by identity, or by a name that makes a new datum.
@@ -119,12 +120,12 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                     let held = held_or_named(&names, text)?;
                     Ok::<_, Failure>(held.map_or_else(|| Who::Named(text.clone()), Who::Held))
                 };
-                let mut new = NewInstance {
+                let mut new = NewView {
                     name: asked.name.clone(),
                     by: asked.by.as_ref().map(who).transpose()?,
                     ..Default::default()
                 };
-                new.voices = asked.voices.iter().map(who).collect::<Result<_, _>>()?;
+                new.include = asked.include.iter().map(who).collect::<Result<_, _>>()?;
                 new.may_erase = asked.may_erase.iter().map(who).collect::<Result<_, _>>()?;
                 for (field, rule) in &asked.reads {
                     new.reads.push((names.id(field)?, names.id(rule)?));
@@ -141,8 +142,8 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             };
             let written = store.capture(&capture, now)?;
             let names = Names::of(store)?;
-            let (instance, by) = (names.text(written.ids()[0]), names.text(written.recording.by));
-            Ok(json!({ "instance": instance, "by": by, "point": names.text(written.recording.id) }))
+            let (view, by) = (names.text(written.ids()[0]), names.text(written.recording.by));
+            Ok(json!({ "view": view, "by": by, "point": names.text(written.recording.id) }))
         }
         Request::Erase(asked) => {
             let request = {
@@ -152,8 +153,8 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                     fields: asked.fields.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?,
                     by: names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?,
                     why: asked.why.as_deref().map(|why| names.id(why)).transpose()?,
-                    instance: match &asked.instance {
-                        Some(instance) => names.instance(Some(instance))?,
+                    view: match &asked.view {
+                        Some(view) => names.view(Some(view))?,
                         None => None,
                     },
                 }
@@ -189,12 +190,12 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             }))
         }
         Request::Drop(asked) => {
-            let (instance, by) = {
+            let (view, by) = {
                 let names = Names::of(store)?;
                 let by = names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?;
-                (names.instance(asked.instance.as_deref())?, by)
+                (names.view(asked.view.as_deref())?, by)
             };
-            let dropped = store.drop_replaced(instance, by, now)?;
+            let dropped = store.drop_replaced(view, by, now)?;
             let names = Names::of(store)?;
             Ok(json!({ "dropped": names.texts(&dropped.dropped), "record": dropped.record.map(|id| names.text(id)) }))
         }
@@ -230,7 +231,7 @@ pub fn copied(store: &dyn Store, record: Id, recording: &Recording) -> Answer {
 
 fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
     let names = Names::of(store)?;
-    // With an instance, the names are read as facts too.
+    // With a view, the names are read as facts too.
     let mut used = None;
     let told = match request {
         Request::About {} => json!({
@@ -253,18 +254,19 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 "cannot_find": "content that was changed into other content that can be read",
             })
         }
-        Request::Instances {} => {
+        Request::Views {} => {
             let mut found = vec![];
-            for id in instances(store)? {
+            for id in views(store)? {
                 let now = store.last()?.map_or(id, |last| last.id);
-                let mut voices: Vec<Id> = Schema::read(store, id, now)?.voices.into_iter().collect();
-                voices.sort_unstable();
-                found.push(json!({ "id": names.text(id), "name": names.said(id)?, "voices": names.texts(&voices) }));
+                let mut includes: Vec<Id> = Schema::read(store, id, now)?.includes.into_iter().collect();
+                includes.sort_unstable();
+                found
+                    .push(json!({ "id": names.text(id), "name": names.said(id)?, "includes": names.texts(&includes) }));
             }
-            json!({ "instances": found })
+            json!({ "views": found })
         }
-        Request::Get { ids, instance } => {
-            used = names_in(store, &names, instance.as_deref(), now)?;
+        Request::Get { ids, view } => {
+            used = names_in(store, &names, view.as_deref(), now)?;
             let mut found = vec![];
             for id in ids {
                 let id = names.id(id)?;
@@ -285,9 +287,9 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             before,
             most,
             within,
-            instance,
+            view,
         } => {
-            used = names_in(store, &names, instance.as_deref(), now)?;
+            used = names_in(store, &names, view.as_deref(), now)?;
             let before = match before.as_deref() {
                 None => None,
                 Some("beginning") => Some(BEGINNING),
@@ -309,9 +311,9 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             after,
             most,
             within,
-            instance,
+            view,
         } => {
-            used = names_in(store, &names, instance.as_deref(), now)?;
+            used = names_in(store, &names, view.as_deref(), now)?;
             let after = match after.as_deref() {
                 None | Some("beginning") => BEGINNING,
                 Some("now") => store.last()?.map_or(BEGINNING, |last| last.id),
@@ -822,12 +824,12 @@ fn to_settings(names: &Names<'_>, asked: &Asked, now: i64) -> Result<Settings, F
             scopes.iter().map(scope).collect::<Result<_, _>>()?
         }
     };
-    let voice = |voice: &String| Ok::<_, Failure>(person(names.id(voice)?)?);
-    let voices = match &asked.voices {
-        None => Voices::Schema,
-        Some(OneOrMany::One(every)) if every == "every" => Voices::Every,
-        Some(OneOrMany::One(one)) => Voices::Only(vec![voice(one)?]),
-        Some(OneOrMany::Many(voices)) => Voices::Only(voices.iter().map(voice).collect::<Result<_, _>>()?),
+    let one_of_them = |text: &String| Ok::<_, Failure>(person(names.id(text)?)?);
+    let whose = match &asked.only {
+        None => Whose::Included,
+        Some(OneOrMany::One(every)) if every == "every" => Whose::Every,
+        Some(OneOrMany::One(one)) => Whose::Only(vec![one_of_them(one)?]),
+        Some(OneOrMany::Many(only)) => Whose::Only(only.iter().map(one_of_them).collect::<Result<_, _>>()?),
     };
     let recorded_by = match asked.recorded_by.as_deref() {
         None => None,
@@ -844,11 +846,11 @@ fn to_settings(names: &Names<'_>, asked: &Asked, now: i64) -> Result<Settings, F
         }),
     };
     Ok(Settings {
-        instance: names.instance(asked.instance.as_deref())?,
+        view: names.view(asked.view.as_deref())?,
         recorded_by,
         world_time,
         scopes,
-        voices,
+        whose,
         now,
     })
 }
@@ -862,17 +864,17 @@ fn to_untimed(names: &Names<'_>, asked: &Asked, now: i64) -> Result<Settings, Fa
     to_settings(names, asked, now)
 }
 
-/// Reads the names of datums as an instance does, for answers that give datums as they were captured.
+/// Reads the names of datums as a view does, for answers that give datums as they were captured.
 fn names_in<'s>(
     store: &'s dyn Store,
     names: &Names<'_>,
-    instance: Option<&str>,
+    view: Option<&str>,
     now: i64,
 ) -> Result<Option<Reader<'s, dyn Store + 's>>, Failure> {
-    let Some(instance) = names.instance(instance)? else {
+    let Some(view) = names.view(view)? else {
         return Ok(None);
     };
-    Ok(Some(Reader::new(store, &Settings::of(instance, now))?))
+    Ok(Some(Reader::new(store, &Settings::of(view, now))?))
 }
 
 fn to_way(names: &Names<'_>, way: &request::AskedWay) -> Result<Way, Failure> {

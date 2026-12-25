@@ -12,8 +12,8 @@ You need the `dna` program, from [step 1 of the tutorial](/dna/start/#1-install-
 ## 1. Set up
 
 ```sh
-export DNA_INSTANCE=work
-dna instance set-up work --by Ada --voice Ada --voice builder
+export DNA_VIEW=work
+dna view new work --by Ada --include Ada --include builder
 export DNA_BY=Ada
 ```
 
@@ -59,16 +59,16 @@ messages: 0 messages wait for Ada
 
 ## 5. Add another agent
 
-Only a voice counts, so add each new agent as one:
+Only what the view includes counts, so include each new agent:
 
 ```sh
-dna instance add-voice reviewer
+dna view change work --include reviewer
 ```
 
 ## 6. Connect a real agent
 
 ```sh
-claude mcp add dna -- dna mcp --by builder --instance work
+claude mcp add dna -- dna mcp --by builder --view work
 ```
 
 Then start it with one sentence, and find its question in `dna inbox`, or in the [dashboard](/dna/using/dashboard/) with `dna open`:

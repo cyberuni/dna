@@ -62,6 +62,8 @@ Finding of the cold judge, 2026-12-22. See R236. Updated through the command: te
 
 Induced from the specification, "Asking": a disagreement is an answer, not an error.
 
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## UC9
 
 Induced from the specification, "Sets and scope".
@@ -264,6 +266,8 @@ On 2026-12-22 the rules were named. "Newest from its owner" is in the vocabulary
 
 From D119, 2026-12-23. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R221
 
 A plain absence is an answer.
@@ -338,6 +342,10 @@ On 2026-12-22, after a judge: a moment and a point are told apart. Updated throu
 
 It fits both. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## R232
 
 The specification: a fact holds until its end.
@@ -376,13 +384,25 @@ On 2026-12-22, after a judge: it says that both count. Updated through the comma
 
 The specification, settings of a question.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## R240
 
 The specification: a reader who asks can see it.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## R241
 
 The specification says who may change voices, and not what becomes of earlier datums. The voices setting chooses authors, so it covers all their datums.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 ## R243
 
@@ -590,6 +610,8 @@ Reworded on 2026-12-22 to name every part of the question that the continuation 
 
 decisions#D87 Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R275
 
 D57, and the time of R251. The size of the set is an agent choice. Asked in the parent, Q27.
@@ -652,6 +674,10 @@ Added on 2026-12-22. The program reads the whole schema as of the point, and no 
 
 On 2026-12-22, after a judge: a moment and a point are told apart. Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## R287
 
 Added on 2026-12-22, after a judge. The program gave such a total and said nothing of the doubt, which is fixed.
@@ -688,6 +714,8 @@ The independent spec judge, second round, 2026-12-24, accepted by the coordinati
 
 Added on 2026-12-22, after a judge. The program did this already.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## UC7.3
 
 Added on 2026-12-22 with R289.
@@ -697,6 +725,8 @@ Same words as R289. Updated through the command: text.
 ## UC7.4
 
 Added on 2026-12-22 with R293.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## UC31
 
@@ -726,6 +756,10 @@ decisions#D87
 
 decisions#D87 Updated through the command: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## R297
 
 decisions#D87
@@ -739,6 +773,10 @@ decisions#D87
 decisions#D87 Updated through the command: text.
 
 decisions#D87 Updated through the command: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 ## R299
 

@@ -10,8 +10,8 @@ You need the `dna` program, from [step 1 of the tutorial](/dna/start/#1-install-
 ## 1. Start in the middle
 
 ```sh
-export DNA_INSTANCE=maps
-dna instance set-up maps --by Ada --voice Ada --voice helper
+export DNA_VIEW=maps
+dna view new maps --by Ada --include Ada --include helper
 export DNA_BY=Ada
 dna datum add --name "Trip to Japan" --handle japan
 dna set add japan --name "Food" --handle food

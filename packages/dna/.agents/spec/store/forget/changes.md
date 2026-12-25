@@ -94,6 +94,8 @@ The independent spec judge, 2026-12-24, accepted by the coordinating agent. Nobo
 
 The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. The withdrawal was not named. It says what the program did already. Updated: text.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R410
 
 The specification, "Forgetting".
@@ -138,6 +140,10 @@ The specification, "Forgetting", dropping.
 
 For that instance the fact is not replaced but current. The specification lets one instance drop it. Reported as a flaw of the specification.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## R419
 
 The specification lets an instance drop facts that were replaced, and no others.
@@ -181,6 +187,8 @@ The independent spec judge, 2026-12-24, accepted by the coordinating agent. It d
 ## R427
 
 The specification says an instance may drop, and not who asks. Asked in the parent, Q21.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R428
 

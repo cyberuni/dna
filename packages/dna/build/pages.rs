@@ -695,7 +695,7 @@ impl Converter<'_> {
         let name = element.name;
         let written = |wanted: &str| element.attributes.iter().find(|(name, _)| *name == wanted);
         match name {
-            "DatumGraph" | "ViewTree" | "DatumCard" | "BarChart" | "LineChart" | "RangeChart" | "Image"
+            "DatumGraph" | "RootedTree" | "DatumCard" | "BarChart" | "LineChart" | "RangeChart" | "Image"
                 if element.is_empty =>
             {
                 self.refuse_in_table(text, at, element.end);

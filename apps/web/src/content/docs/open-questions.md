@@ -11,13 +11,13 @@ How are two datums about one thing noticed, before they are merged? The [prior-a
 
 ## Shared names
 
-How far should instances agree on fields and roles beyond the starting vocabulary? Systems that span independent parties ended up with a small shared core, and extensions of their own.
+How far should views agree on fields and roles beyond the starting vocabulary? Systems that span independent parties ended up with a small shared core, and extensions of their own.
 
 ## Erasing connections
 
 Erasure removes what a datum says, and keeps what it connects. Sometimes the connection is the secret.
 
-## Proof of voice
+## Proof of author
 
 What shows that the author of a recording is who it says? Today, a store trusts the programs of the person who runs it.
 

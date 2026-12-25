@@ -8,19 +8,19 @@ A command is a group and then what to do, such as `dna datum add`. `inbox`, `ope
 The commands below assume two variables, so that no command repeats them:
 
 ```sh
-export DNA_INSTANCE=notebook   # whose datums count
+export DNA_VIEW=notebook   # whose datums count
 export DNA_BY=Ada              # who is speaking
 ```
 
 ## Commands
 
-### Instances and voices
+### Views
 
 | To | Command |
 | --- | --- |
-| Set up an instance | `dna instance set-up <name> --by <you>`. Only your datums count then. To count others, give `--voice <name>` for each one, yourself included |
-| List the instances and their voices | `dna instance list` |
-| Count one more person or agent | `dna instance add-voice <name or person>` |
+| Set up a view | `dna view new <name> --by <you>`. The view then includes what you recorded. To include what others recorded, give `--include <name>` for each one, yourself included |
+| List the views and who each includes | `dna view list` |
+| Include what more people or agents recorded | `dna view change <view> --include <name or person>`, with `--include` again for each one. All are included, or none. `DNA_VIEW` does not name the view here |
 
 ### Datums
 
@@ -54,7 +54,7 @@ export DNA_BY=Ada              # who is speaking
 | Change what holds | `dna fact edit <thing> <field> <value> --meaning recorded-wrongly`, or `--meaning happened --starts <date>` |
 | Take back what holds | `dna fact withdraw <thing> <field>` |
 | See what a field held | `dna fact history <thing> <field>` |
-| Drop replaced facts for good, in the fields that the schema names | `dna fact drop-replaced --instance <instance>` |
+| Drop replaced facts for good, in the fields that the schema names | `dna fact drop-replaced --view <view>` |
 
 `fact add` is refused when the field holds a value already and is read as one current value. Use `fact edit` then. When several facts hold, `fact edit` and `fact withdraw` list them, and you name one with `--fact <fact>`.
 
@@ -104,9 +104,9 @@ They fit the version that is installed, while the website describes the newest. 
 
 Where a command takes a datum, give its identity, a word that DNA starts with, such as `member`, or a [handle](/dna/concepts/identity/) attached to it. A text is read as the first of these that it is. Where a command takes a field, a name such as `done` finds the field that `fact add` made.
 
-Where a command takes a person (`--by`, `--awaits`, `--voice`), you can also give the name of a voice of the instance. A handle and a name are read in the instance, so give `--instance` or set `DNA_INSTANCE`.
+Where a command takes a person (`--by`, `--awaits`, `--only`), you can also give the name of one that the view includes. A handle and a name are read in the view, so give `--view` or set `DNA_VIEW`.
 
-A name or a handle that leads to nothing, or to several datums, is refused. Nothing is written then, and no person is made. To find a thing by what is said about it, [search](#search-by-words). Only `instance set-up` and `instance add-voice` make a person from a name.
+A name or a handle that leads to nothing, or to several datums, is refused. Nothing is written then, and no person is made. To find a thing by what is said about it, [search](#search-by-words). Only `view new` and `view change` make a person from a name.
 
 ## Numbers and texts
 
@@ -165,7 +165,7 @@ dna thread read <thread> --format text
 dna datum get <message> --full
 ```
 
-`dna` alone shows what the store holds: the last thing recorded, the instances, and the five newest changes. A group alone, such as `dna datum` or `dna change`, shows some of the store and then the commands of that group. `dna answer` and `dna thread` need `--instance` for that. Without it, they list the instances. `dna service` alone shows the status.
+`dna` alone shows what the store holds: the last thing recorded, the views, and the five newest changes. A group alone, such as `dna datum` or `dna change`, shows some of the store and then the commands of that group. `dna answer` and `dna thread` need `--view` for that. Without it, they list the views. `dna service` alone shows the status.
 
 ## A capture
 
@@ -225,12 +225,12 @@ Two agents that look first and capture then can both find nothing, and both capt
 ```json
 {
   "by": "7f3k9m2q/3",
-  "unless": [{ "do": "state", "thing": "7f3k9m2q/1040", "field": "7f3k9m2q/1041", "asked": { "instance": "work" } }],
+  "unless": [{ "do": "state", "thing": "7f3k9m2q/1040", "field": "7f3k9m2q/1041", "asked": { "view": "work" } }],
   "datums": [{ "content": "unit 3", "connects": { "subject": "7f3k9m2q/1040", "field": "7f3k9m2q/1041" } }]
 }
 ```
 
-When the question finds something, nothing is captured. The cause is `already-there`, and `found` names what is there. A question can ask for a handle (`"do": "handle"`), for what connects some datums (`"do": "connecting"`), or for what holds for a thing (`"do": "state"`). With several questions, all of them must find nothing. `dna thread post` takes one as `--unless <json>`. Each question names its instance under `asked`, also when `DNA_INSTANCE` is set.
+When the question finds something, nothing is captured. The cause is `already-there`, and `found` names what is there. A question can ask for a handle (`"do": "handle"`), for what connects some datums (`"do": "connecting"`), or for what holds for a thing (`"do": "state"`). With several questions, all of them must find nothing. `dna thread post` takes one as `--unless <json>`. Each question names its view under `asked`, also when `DNA_VIEW` is set.
 
 A claim that has an end is out of the way once it ends, because the question asks what holds now.
 
@@ -259,18 +259,19 @@ A check cannot find content that was changed into other content that can be read
 
 | Option | Example |
 | --- | --- |
-| `--instance` | `--instance notebook` |
+| `--view` | `--view notebook` |
 | `--at` | `--at 2026-03-01`, or a point on a story's timeline. Not for `answer check` and `answer list` |
 | `--recorded-by` | `--recorded-by 2026-12-01`, or a point from an earlier answer |
 | `--scope` | `--scope <story>`, with the identity of the story. Give it again for another story, or `--scope none` for the facts that belong to none |
-| `--voice` | `--voice every` |
+| `--only` | `--only Ada`, to count just these in place of what the view includes. Give it again for another |
+| `--include-all` | `--include-all`, to count everyone. Not with `--only` |
 
 ## Environment
 
 | Variable | What it sets |
 | --- | --- |
 | `DNA_STORE` | The file of the store. Without it, your own store in `$XDG_DATA_HOME/dna/store.dna`, which is `~/.local/share/dna/store.dna` unless you changed it |
-| `DNA_INSTANCE` | The instance, for each command that uses one. `dna fact drop-replaced` still asks for it by name |
+| `DNA_VIEW` | The view, for each command that uses one. `dna fact drop-replaced` still asks for it by name |
 | `DNA_BY` | Who is speaking, for every command that takes `--by`, and for `dna mcp`. `--by` wins over it |
 
 ## The service

@@ -8,12 +8,12 @@ if (!store) {
 	process.exit(1)
 }
 const { ask } = dna({ store })
-if ((await ask({ do: 'instances' })).instances.length) {
+if ((await ask({ do: 'views' })).views.length) {
 	console.error('This story is written into a new store. Name another place.')
 	process.exit(1)
 }
 
-const { by: author } = await ask({ do: 'set-up', name: 'novel', by: 'the author', voices: ['the author'] })
+const { by: author } = await ask({ do: 'new-view', name: 'novel', by: 'the author', include: ['the author'] })
 const chapters = Array.from({ length: 12 }, (_, at) => at + 1)
 
 /** A fact about Ann that belongs to the story, from a chapter on. */
@@ -50,7 +50,7 @@ async function ann(chapter, settings = {}) {
 	const { state, names } = await ask({
 		do: 'state',
 		thing: keys.ann,
-		asked: { instance: 'novel', scopes: [keys.story], at: keys[`c${chapter}`], ...settings },
+		asked: { view: 'novel', scopes: [keys.story], at: keys[`c${chapter}`], ...settings },
 	})
 	return state
 		.map(({ field, facts }) => `${names[field] ?? field} ${facts.map((fact) => fact.content).join(' or ')}`)
@@ -68,7 +68,7 @@ await ask({
 	content: 'spy',
 	meaning: 'recorded wrongly',
 	by: author,
-	instance: 'novel',
+	view: 'novel',
 })
 
 console.log('After the author corrected her trade:')
@@ -76,5 +76,5 @@ for (const chapter of [1, 7, 10]) console.log(`  at chapter ${chapter}: ${await 
 console.log(`  at chapter 10, as the story was told before: ${await ann(10, { recorded_by: before })}`)
 
 // The story stays inside the story.
-const { state } = await ask({ do: 'state', thing: keys.ann, asked: { instance: 'novel' } })
+const { state } = await ask({ do: 'state', thing: keys.ann, asked: { view: 'novel' } })
 console.log(`Outside the story, ${state.length ? 'something' : 'nothing'} is known of Ann.`)

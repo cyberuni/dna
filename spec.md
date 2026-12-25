@@ -89,7 +89,7 @@ a limit replaces the fact (D20).
 - **Something was recorded wrongly.** A new fact **replaces** the earlier one, and says so in its role `replaces`. A fact
   can also be **withdrawn** by a datum that names it, with nothing in its place. Both are **corrections**.
 
-An instance says, for each field, which of the two an ordinary edit means.
+A view says, for each field, which of the two an ordinary edit means.
 
 **A correction is a datum, so it can be corrected.** Withdrawing a withdrawal brings the fact back. Withdrawing a
 replacement brings back what it replaced. A correction may name only datums from an earlier capture, so a chain of
@@ -140,22 +140,22 @@ has four settings, and each has a default.
 | Recorded by | only datums recorded up to a point in author time | now |
 | World time | what holds at a point on a timeline | the present on the real timeline, the last point in a story |
 | Scope | which story or project the answer is about | facts that belong to no scope |
-| Voices | whose datums count | the voices the instance's schema names |
+| Only | whose datums count, in place of what the view includes, or everyone's | what the view includes |
 
 - **Scope is closed.** A plain question leaves out facts that belong to a scope, so a story's facts are never
   read as real. A question that names a scope gets only that scope's facts, unless it also asks for facts
   with none.
-- **Voices protect an open network.** Anyone may attach a correction. It counts only for a reader who counts its
-  author. It is still recorded, and a reader who asks can see it (D19). The schema names the first
-  voices. Only a voice that already counts can add or remove another, taken in the order recorded, so nobody can admit
-  themselves. The same holds for every other change to the schema.
+- **Choosing who counts protects an open network.** Anyone may attach a correction. It counts only for a reader who counts
+  its author. It is still recorded, and a reader who asks can see it (D19). The schema says what the view includes at
+  first. Only an author the view already includes can include another, or withdraw one, taken in the order recorded, so
+  nobody can include themselves. The same holds for every other change to the schema.
 
 **State** is the answer to "what holds for this thing?" To find a field's state:
 
 1. Gather the facts about that thing and field, and about every datum merged with it by a merge that passes recorded by
-   and voices, and is not corrected.
-2. Keep those that pass recorded by, scope and voices.
-3. Leave out each one with a correction that passes recorded by and voices, and is not itself corrected.
+   and whose datums count, and is not corrected.
+2. Keep those that pass recorded by, scope and whose datums count.
+3. Leave out each one with a correction that passes recorded by and whose datums count, and is not itself corrected.
 4. Keep the facts that hold at the chosen world time. Only a fact that reached this step can end another.
 5. Read what is left by the field's **reading rule**: **current** (all that still hold), **every** (all that started, ended
    or not), **newest from its owner**, a sum, and so on.
@@ -230,18 +230,20 @@ dropped, or its world time was "the present".
 
 ## Forgetting
 
-- **Dropping.** An instance may drop facts that were replaced, if every instance of the store counts them as corrected, nothing is attached to them but their recording and their
+- **Dropping.** A view may drop facts that were replaced, if every view of the store counts them as corrected, nothing is attached to them but their recording and their
   correction, and nothing was derived from them. Earlier questions that would have used them then say that history was dropped.
 - **Erasing.** Erasing removes a datum's content for good, such as a pasted secret. The identity, its connections and
   a record of the erasure stay. Nothing attached is removed. Everything derived from it goes stale. Erasure is
   finished only when no copy that DNA controls still holds the content, fingerprints and kept answers included. A copy of the store that a person asked for is a store of its own, and the erasure names it. The datum's
-  author and the person who runs the store may erase. An instance may allow others.
+  author and the person who runs the store may erase. A view may allow others.
 
-## Instances
+## Views
 
-An **instance** is a way of using DNA, such as fiction writing or agent communication. One instance serves every
+A **view** includes what was recorded by the datums you choose, and says how to read it. Any datum can be included: a
+person, an agent, a program. What comes in is what it recorded, not the datum itself. There is one view for each way of
+using DNA, such as fiction writing or agent communication. One view serves every
 story a writer writes. It is not a store. Its schema says which types, fields and roles it
-uses, what an ordinary edit means for each field, how each field is read, whose voices count, and what is dropped.
+uses, what an ordinary edit means for each field, how each field is read, what the view includes, and what is dropped.
 
 A schema describes and guides. It does not close the network: a datum the schema never mentioned can
 still be attached.
@@ -278,7 +280,7 @@ Give a part its own datum when it changes on its own, or when something depends 
 
 ## The starting vocabulary
 
-DNA begins with a small set of datums, so that every instance can read every other. They are ordinary datums with fixed
+DNA begins with a small set of datums, so that every view can read every other. They are ordinary datums with fixed
 identities. An alias datum connects an `alias` handle `of` a datum, and a merge connects a `duplicate` `of` the
 datum that stands for both.
 
@@ -290,8 +292,8 @@ datum that stands for both.
 | Correction | replaces, withdraws, confirms |
 | Sets and scope | member, set, claimed in |
 | Identity | alias, duplicate, of |
-| Reading | reads, by rule, voice |
-| Schema | instance, edits as, may drop, may erase |
+| Reading | reads, by rule, includes |
+| Schema | view, edits as, may drop, may erase |
 | Other stores | observed, version, seen at |
 | Forgetting | erased, dropped |
 | Copies | copied |
@@ -323,7 +325,7 @@ wrongly).
 ## Open questions
 
 - **Finding duplicates.** How are two datums about one thing noticed before they are merged?
-- **Shared names.** How far should instances agree on fields and roles beyond the starting vocabulary?
+- **Shared names.** How far should views agree on fields and roles beyond the starting vocabulary?
 - **Erasing connections.** Erasure keeps what a datum connects. Sometimes the connection is the secret.
-- **Proof of voice.** What shows that a recording's author is who it says?
+- **Proof of author.** What shows that a recording's author is who it says?
 - **Conflicting orders of world time.** What if two sources order the same events differently?

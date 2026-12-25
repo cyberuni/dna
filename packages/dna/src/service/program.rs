@@ -14,7 +14,7 @@ use std::{
 
 /// What a program and a service of this DNA say to each other. It rises only when that changes, and not with the
 /// version. The client for TypeScript has a number of its own, in `client/index.js`.
-const SPEAKS: u32 = 2;
+const SPEAKS: u32 = 3;
 const SAID: &str = concat!("this is DNA ", env!("CARGO_PKG_VERSION"));
 
 /// The version of this DNA. The file of the program holds it only as text, in this sentence, so a test can make another
@@ -24,10 +24,11 @@ pub fn version() -> &'static str {
 }
 
 /// The lowest number of a service that a program of this DNA can work with.
-/// A service from before 2 does not say by which rule it read a field.
-const OLDEST_SERVICE: u32 = 2;
+/// A service from before 3 knows a view by its old name, `instance` (D144).
+const OLDEST_SERVICE: u32 = 3;
 /// The lowest number of a program that a service of this DNA can work with.
-const OLDEST_PROGRAM: u32 = 1;
+/// One from before 2 knows a view only by its old name, so it could ask for little and not follow a refusal (D144).
+const OLDEST_PROGRAM: u32 = 2;
 
 /// What a DNA tells of itself. One from before it had numbers tells none, and they are 0 here.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

@@ -1,15 +1,15 @@
-//! Who or what a text names: an identity, a word of DNA, a handle, or, for a person, the name of a voice.
+//! Who or what a text names: an identity, a word of DNA, a handle, or, for a person, the name of one that the view includes.
 
 use super::run::{Stop, Told};
-use crate::service::{has_word, Client};
+use crate::service::{has_word, renamed, Client};
 use serde_json::{json, Value};
 use std::{cell::RefCell, collections::HashMap, time::Duration};
 
 /// Looks a text up in the store. It records nothing.
 pub struct Names<'a> {
     client: &'a Client,
-    /// The instance in use, as the command or the environment named it.
-    instance: Option<String>,
+    /// The view in use, as the command or the environment named it.
+    view: Option<String>,
     /// How each datum that was looked up was typed, so that the next command says it the same way.
     typed: RefCell<HashMap<String, String>>,
 }
@@ -20,11 +20,8 @@ pub fn is_identity(text: &str) -> bool {
     number.is_some_and(|number| number > 0 && i64::try_from(number).is_ok())
 }
 
-pub fn no_instance() -> Stop {
-    Stop::refused(
-        "no-instance",
-        "no instance is named: give --instance, or set DNA_INSTANCE",
-    )
+pub fn no_view() -> Stop {
+    Stop::refused("no-view", "no view is named: give --view, or set DNA_VIEW")
 }
 
 /// Texts of a list of identities, on one line.
@@ -33,10 +30,10 @@ pub fn listed(ids: &[String]) -> String {
 }
 
 impl<'a> Names<'a> {
-    pub fn new(client: &'a Client, instance: Option<&str>) -> Self {
+    pub fn new(client: &'a Client, view: Option<&str>) -> Self {
         Names {
             client,
-            instance: instance.map(Into::into),
+            view: view.map(Into::into),
             typed: RefCell::default(),
         }
     }
@@ -45,18 +42,18 @@ impl<'a> Names<'a> {
         Ok(self.client.ask(request, Duration::ZERO)?)
     }
 
-    pub fn instance(&self) -> Result<&str, Stop> {
-        self.instance.as_deref().ok_or_else(no_instance)
+    pub fn view(&self) -> Result<&str, Stop> {
+        self.view.as_deref().ok_or_else(no_view)
     }
 
-    /// The instance in use when one is named. A request that needs one refuses without it.
-    pub fn instance_if_any(&self) -> Option<&str> {
-        self.instance.as_deref()
+    /// The view in use when one is named. A request that needs one refuses without it.
+    pub fn view_if_any(&self) -> Option<&str> {
+        self.view.as_deref()
     }
 
-    /// The settings of a question about the present, in the instance in use.
+    /// The settings of a question about the present, in the view in use.
     pub fn now(&self) -> Result<Value, Stop> {
-        Ok(json!({ "instance": self.instance()? }))
+        Ok(json!({ "view": self.view()? }))
     }
 
     /// How a datum was named by the command, or its identity.
@@ -82,7 +79,7 @@ impl<'a> Names<'a> {
         }
     }
 
-    /// What a handle leads to now, in the instance in use.
+    /// What a handle leads to now, in the view in use.
     pub fn handle(&self, handle: &str) -> Result<Vec<String>, Stop> {
         let answer = self.ask(&json!({ "do": "handle", "handle": handle, "asked": self.now()? }))?;
         let found = answer["datums"].as_array().into_iter().flatten();
@@ -106,9 +103,12 @@ impl<'a> Names<'a> {
 
     /// A text that is a handle of no datum. What it says can still be searched for.
     fn none(&self, text: &str) -> Stop {
-        let message = format!("{text:?} is no identity, no word of DNA, and no handle of a datum");
-        let next = match &self.instance {
-            Some(instance) if has_word(text) => Told::Search(text.into(), instance.clone()),
+        let mut message = format!("{text:?} is no identity, no word of DNA, and no handle of a datum");
+        if let Some(new) = renamed::word(text) {
+            message += &format!(". The word {text:?} is now {new:?}");
+        }
+        let next = match &self.view {
+            Some(view) if has_word(text) => Told::Search(text.into(), view.clone()),
             _ => Told::Recent,
         };
         Stop::offered(json!({ "cause": "not-named", "message": message }), next)
@@ -120,13 +120,55 @@ impl<'a> Names<'a> {
             return Ok(Some(text.into()));
         }
         let found = match self.word(text)? {
-            Some(word) => Some(word),
+            Some(word) => {
+                self.only_the_word(text, &word, text)?;
+                Some(word)
+            }
             None => self.one_of(text, text)?,
         };
         if let Some(id) = &found {
             self.keep(id, text);
         }
         Ok(found)
+    }
+
+    /// Refuses a text that became a word of DNA in a rename, when a person had given it as this handle before. Taking the
+    /// word would read or change something else than it did (D144).
+    fn only_the_word(&self, text: &str, word: &str, handle: &str) -> Result<(), Stop> {
+        if !renamed::is_new_word(text) || self.view.is_none() {
+            return Ok(());
+        }
+        let mut found = self.handle(handle)?;
+        found.retain(|one| one != word);
+        if found.is_empty() {
+            return Ok(());
+        }
+        found.insert(0, word.into());
+        Err(self.several(text, &found))
+    }
+
+    /// Refuses the old name of a word for a new field, when facts of this store are in the field of that word. They are
+    /// shown under its new name, so a field with the old one would part them from what is said next (D144).
+    pub fn not_an_old_field(&self, text: &str) -> Result<(), Stop> {
+        let Some(new) = renamed::word(text) else {
+            return Ok(());
+        };
+        let Some(word) = self.word(new)? else {
+            return Ok(());
+        };
+        let mut asked = self.now()?;
+        asked["only"] = "every".into();
+        let connects = json!([{ "role": "field", "to": word }]);
+        let answer = self.ask(&json!({
+            "do": "connecting", "connects": connects, "corrected_too": true, "asked": asked, "part": { "most": 1 },
+        }))?;
+        match answer["answers"][0]["datums"]
+            .as_array()
+            .is_some_and(|all| !all.is_empty())
+        {
+            true => Err(self.none(text)),
+            false => Ok(()),
+        }
     }
 
     pub fn datum(&self, text: &str) -> Result<String, Stop> {
@@ -143,10 +185,12 @@ impl<'a> Names<'a> {
 
     /// The field that a text stands for, or `None` when there is none yet.
     pub fn field_if_any(&self, text: &str) -> Result<Option<String>, Stop> {
+        let handle = format!("field:{text}");
         if let Some(id) = self.found(text)? {
+            self.only_the_word(text, &id, &handle)?;
             return Ok(Some(id));
         }
-        let found = self.one_of(text, &format!("field:{text}"))?;
+        let found = self.one_of(text, &handle)?;
         if let Some(id) = &found {
             self.keep(id, text);
         }
@@ -161,37 +205,42 @@ impl<'a> Names<'a> {
         texts.iter().map(|text| self.field(text)).collect()
     }
 
-    /// The instance in use, as the list of instances shows it.
-    pub fn instance_entry(&self) -> Result<Value, Stop> {
-        let named = self.instance()?;
-        let answer = self.ask(&json!({ "do": "instances" }))?;
-        let mut all = answer["instances"].as_array().into_iter().flatten();
+    /// The view in use, as the list of views shows it.
+    pub fn view_entry(&self) -> Result<Value, Stop> {
+        let named = self.view()?;
+        let answer = self.ask(&json!({ "do": "views" }))?;
+        let mut all = answer["views"].as_array().into_iter().flatten();
         all.find(|one| one["id"] == named || one["name"] == named)
             .cloned()
-            .ok_or_else(|| Stop::refused("not-an-instance", format!("the store has no instance {named:?}")))
+            .ok_or_else(|| Stop::refused("not-a-view", format!("the store has no view {named:?}")))
     }
 
-    pub fn voices(&self) -> Result<Vec<String>, Stop> {
-        let entry = self.instance_entry()?;
-        let voices = entry["voices"].as_array().into_iter().flatten();
-        Ok(voices.filter_map(Value::as_str).map(Into::into).collect())
+    pub fn included(&self) -> Result<Vec<String>, Stop> {
+        let entry = self.view_entry()?;
+        let includes = entry["includes"].as_array().into_iter().flatten();
+        Ok(includes.filter_map(Value::as_str).map(Into::into).collect())
     }
 
-    /// The voices of the instance in use that have this name: what the field `name` holds, or, for a voice with no
+    /// Those that the view in use includes and that have this name: what the field `name` holds, or, for one with no
     /// such fact, its content.
-    pub fn voices_named(&self, name: &str) -> Result<Vec<String>, Stop> {
+    pub fn included_named(&self, name: &str) -> Result<Vec<String>, Stop> {
+        self.named_among(&self.included()?, name)
+    }
+
+    /// Those of these datums that have this name.
+    pub fn named_among(&self, all: &[String], name: &str) -> Result<Vec<String>, Stop> {
         let mut named = vec![];
-        for voice in self.voices()? {
-            let question = json!({ "do": "state", "thing": voice, "field": "name", "asked": self.now()? });
+        for one in all {
+            let question = json!({ "do": "state", "thing": one, "field": "name", "asked": self.now()? });
             let answer = self.ask(&question)?;
             let states = answer["state"].as_array().into_iter().flatten();
             let mut facts = states.flat_map(|state| state["facts"].as_array().into_iter().flatten());
             let is_named = match facts.next() {
                 Some(first) => first["content"] == name || facts.any(|fact| fact["content"] == name),
-                None => self.ask(&json!({ "do": "get", "ids": [voice] }))?["datums"][0]["content"] == name,
+                None => self.ask(&json!({ "do": "get", "ids": [one] }))?["datums"][0]["content"] == name,
             };
             if is_named {
-                named.push(voice);
+                named.push(one.clone());
             }
         }
         Ok(named)
@@ -214,13 +263,13 @@ impl<'a> Names<'a> {
         let found = match self.one_of(text, text)? {
             Some(id) => id,
             None => {
-                let mut named = self.voices_named(text)?;
+                let mut named = self.included_named(text)?;
                 match named.len() {
                     1 => named.remove(0),
                     0 => {
-                        let message = format!("no voice of the instance {} has the name {text:?}", self.instance()?);
-                        let refused = json!({ "cause": "no-such-voice", "message": message });
-                        return Err(Stop::offered(refused, Told::Instances));
+                        let message = format!("the view {} includes nobody with the name {text:?}", self.view()?);
+                        let refused = json!({ "cause": "no-such-included", "message": message });
+                        return Err(Stop::offered(refused, Told::Views));
                     }
                     _ => return Err(self.several(text, &named)),
                 }

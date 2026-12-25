@@ -1,18 +1,18 @@
-// Shows the view that the address names, and keeps it current.
+// Shows the page that the address names, and keeps it current.
 
 import { read, write } from './address.js'
 import { ask, Lost, Refused } from './ask.js'
 import * as changes from './changes.js'
 import * as datum from './datum.js'
 import * as inbox from './inbox.js'
-import { noInstance } from './instance.js'
 import { recall, remember } from './person.js'
 import * as settings from './settings.js'
 import { el, forget, know, link, note, say } from './show.js'
 import * as thread from './thread.js'
 import * as threads from './threads.js'
+import { noView } from './view.js'
 
-const VIEWS = { changes, threads, thread, datum, inbox }
+const PAGES = { changes, threads, thread, datum, inbox }
 const main = document.getElementById('main')
 const at = (id) => document.getElementById(id)
 
@@ -28,11 +28,11 @@ async function show() {
 	current?.close?.()
 	current = undefined
 	const wrong = Object.values(address.wrong)
-	const kind = VIEWS[address.page]
+	const kind = PAGES[address.page]
 	for (const page of ['changes', 'threads', 'inbox']) {
-		const { instance } = address.settings
+		const { view } = address.settings
 		// The inbox takes no other setting.
-		at(`to-${page}`).href = write({ page, settings: page === 'inbox' ? { instance } : address.settings })
+		at(`to-${page}`).href = write({ page, settings: page === 'inbox' ? { view } : address.settings })
 		at(`to-${page}`).toggleAttribute(
 			'aria-current',
 			address.page === page || (page === 'threads' && address.page === 'thread'),
@@ -45,30 +45,30 @@ async function show() {
 	}
 	main.replaceChildren(el('p', { class: 'quiet' }, 'Loading…'))
 	try {
-		const { instances } = await ask({ do: 'instances' })
+		const { views } = await ask({ do: 'views' })
 		if (!isCurrent()) return
 		forget()
-		// The only instance is the one in use. With several, the person chooses.
-		const instance = address.settings.instance ?? (instances.length === 1 ? instances[0].id : undefined)
-		const used = { ...address.settings, instance }
-		const view = { ...address, settings: used, given: address.settings, instances, before, store, isCurrent, main }
-		view.voices = instances.find((one) => one.id === instance || one.name === instance)?.voices ?? []
-		// The settings are shown by name too. One that cannot be read is refused by the view itself.
+		// The only view is the one in use. With several, the person chooses.
+		const view = address.settings.view ?? (views.length === 1 ? views[0].id : undefined)
+		const used = { ...address.settings, view }
+		const screen = { ...address, settings: used, given: address.settings, views, before, store, isCurrent, main }
+		screen.includes = views.find((one) => one.id === view || one.name === view)?.includes ?? []
+		// The settings are shown by name too. One that cannot be read is refused by the page itself.
 		const mentioned = [
-			...view.voices,
+			...screen.includes,
 			...Object.values(address.settings)
 				.flatMap((one) => one.split(','))
 				.map((one) => one.trim())
 				.filter((one) => one.includes('/')),
 		]
 		if (mentioned.length)
-			await ask({ do: 'get', ids: mentioned, instance }).then(know, (error) => {
+			await ask({ do: 'get', ids: mentioned, view }).then(know, (error) => {
 				if (!(error instanceof Refused)) throw error
 			})
 		if (!isCurrent()) return
-		settings.draw(view, kind)
-		if (!instance && kind.needsInstance) return main.replaceChildren(...noInstance(view))
-		const opened = await kind.open(view)
+		settings.draw(screen, kind)
+		if (!view && kind.needsView) return main.replaceChildren(...noView(screen))
+		const opened = await kind.open(screen)
 		if (!isCurrent()) return opened?.close?.()
 		current = { ...opened, is: `${address.page} ${address.id}`, busy: Boolean(opened?.first), next: 0 }
 		if (opened?.first) await settle(current, opened.first)
@@ -82,37 +82,37 @@ function failed(error) {
 		main.replaceChildren(el('h1', {}, 'DNA cannot answer this'), note('bad', settings.refuse(error)))
 	} else {
 		if (!(error instanceof Lost)) console.error(error)
-		main.replaceChildren(el('h1', {}, 'This view could not be loaded'), note('bad', error.message))
+		main.replaceChildren(el('h1', {}, 'This page could not be loaded'), note('bad', error.message))
 	}
 }
 
 async function refresh(news) {
-	const view = current
-	if (!view?.refresh) return
-	if (view.busy) {
-		if (news) view.again = news
+	const screen = current
+	if (!screen?.refresh) return
+	if (screen.busy) {
+		if (news) screen.again = news
 		return
 	}
-	view.busy = true
-	await settle(view, view.refresh(news))
+	screen.busy = true
+	await settle(screen, screen.refresh(news))
 }
 
-/** Waits for a view that reads. One that takes long is read less often, so it does not keep DNA busy. */
-async function settle(view, reading) {
+/** Waits for a page that reads. One that takes long is read less often, so it does not keep DNA busy. */
+async function settle(screen, reading) {
 	const since = performance.now()
 	try {
 		await reading
 	} catch (error) {
-		if (view === current && error instanceof Refused) failed(error)
+		if (screen === current && error instanceof Refused) failed(error)
 		else if (!(error instanceof Lost)) console.error(error)
 	}
 	const took = performance.now() - since
-	view.next = performance.now() + 4 * took
+	screen.next = performance.now() + 4 * took
 	if (took > 300) await new Promise((done) => setTimeout(done, took))
-	view.busy = false
-	if (view.again && view === current) {
-		const again = view.again
-		view.again = undefined
+	screen.busy = false
+	if (screen.again && screen === current) {
+		const again = screen.again
+		screen.again = undefined
 		refresh(again)
 	}
 }
@@ -168,11 +168,11 @@ at('find').addEventListener('submit', async (event) => {
 	turn++
 	current = undefined
 	try {
-		const { instances } = await ask({ do: 'instances' })
-		const instance = given.instance ?? (instances.length === 1 ? instances[0].id : undefined)
-		if (!instance) return main.replaceChildren(...noInstance({ page: 'changes', instances, given }))
-		const { recorded_by, voices } = given
-		const asked = { instance, recorded_by, voices: voices === 'every' ? voices : voices?.split(',') }
+		const { views } = await ask({ do: 'views' })
+		const view = given.view ?? (views.length === 1 ? views[0].id : undefined)
+		if (!view) return main.replaceChildren(...noView({ page: 'changes', views, given }))
+		const { recorded_by, only } = given
+		const asked = { view, recorded_by, only: only === 'every' ? only : only?.split(',') }
 		const answer = await ask({ do: 'handle', handle: wanted, asked })
 		know(answer)
 		if (answer.datums.length === 1) return go(answer.datums[0])

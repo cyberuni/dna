@@ -5,7 +5,7 @@ description: The six rules of Datum Network Architecture, each with what it mean
 
 import DatumGraph from '../../components/DatumGraph.astro'
 import SideBySide from '../../components/SideBySide.astro'
-import ViewTree from '../../components/ViewTree.astro'
+import RootedTree from '../../components/RootedTree.astro'
 import { driftingCopy, factsAboutMara, library, relationDatum } from '../../lib/examples'
 
 DNA has six rules. The rest of the [specification](https://github.com/cyberuni/dna/blob/main/spec.md#rules) builds on them.
@@ -32,7 +32,7 @@ What is learned later is attached by a new datum. [Erasing](/dna/concepts/facts-
 
 ## 3. Attaching changes only the network
 
-A datum stays as it is when something is attached to it. So nobody needs permission to add, and nobody's datum is altered by what others say. Whether an addition counts is up to the [reader](/dna/concepts/asking/#voices).
+A datum stays as it is when something is attached to it. So nobody needs permission to add, and nobody's datum is altered by what others say. Whether an addition counts is up to the [reader](/dna/concepts/asking/#who-counts).
 
 ## 4. State is a question, not a record
 
@@ -41,8 +41,8 @@ What was captured and how it is read are separate. The same question over the sa
 A hierarchy is one way to read, so it is a question too. Take one small network of libraries, books and an author, read from two starting points.
 
 <SideBySide>
-	<ViewTree graph={library} root="harbor" compact />
-	<ViewTree graph={library} root="ada" compact />
+	<RootedTree graph={library} root="harbor" compact />
+	<RootedTree graph={library} root="ada" compact />
 </SideBySide>
 
 Read from a library, a book sits under the library. Read from the author, a library sits under a book. Both are right. More on the [Asking](/dna/concepts/asking/) page.

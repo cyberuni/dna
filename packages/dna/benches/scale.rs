@@ -190,10 +190,10 @@ fn load(folder: &Path, count: usize) {
     assert!(!file(folder).exists(), "there is a store already");
     let mut store = Sqlite::open(&file(folder)).unwrap();
     let me = Who::Named("me".into());
-    let first = NewInstance {
+    let first = NewView {
         name: "first".into(),
         by: Some(me.clone()),
-        voices: vec![me],
+        include: vec![me],
         ..Default::default()
     };
     let me = store
@@ -216,15 +216,15 @@ fn load(folder: &Path, count: usize) {
     let hub_fields = loader.named("hub field", HUB_FIELDS);
     let (text, links) = (fields[0], fields[1]);
     loader.flush();
-    let working = NewInstance {
+    let working = NewView {
         name: "work".into(),
         by: Some(Who::Held(me)),
-        voices: vec![Who::Held(me)],
+        include: vec![Who::Held(me)],
         reads: vec![(links, v::EVERY)],
         ..Default::default()
     };
     let working = working.capture(&loader.store).unwrap();
-    let instance = loader.put(working.datums);
+    let view = loader.put(working.datums);
 
     let things = loader.named("thing", PROBES);
     let threads = loader.named("thread", PROBES);
@@ -324,7 +324,7 @@ fn load(folder: &Path, count: usize) {
     loader.flush();
     println!("loaded in {:.0} s", begun.elapsed().as_secs_f64());
     let names = [
-        ("fixed", vec![instance, me, text, links, hub, large]),
+        ("fixed", vec![view, me, text, links, hub, large]),
         ("things", things),
         ("threads", threads),
         ("starts", starts),
@@ -442,10 +442,10 @@ type Question<'a> = Box<dyn Fn(&Sqlite, usize) -> usize + 'a>;
 
 fn ask(folder: &Path) {
     let names = kept(folder);
-    let [instance, me, text, links, hub, large] = names["fixed"][..] else {
+    let [view, me, text, links, hub, large] = names["fixed"][..] else {
         panic!("the names are not whole")
     };
-    let settings = Settings::of(instance, START);
+    let settings = Settings::of(view, START);
     let crowd = &names["crowd"];
     let spread = |at: usize| crowd[(at * 7919) % crowd.len()];
     let questions: Vec<(&str, Question<'_>)> = vec![
@@ -667,7 +667,7 @@ fn ask(folder: &Path) {
             let mut took: Vec<Duration> = vec![];
             while took.len() < most && begun.elapsed() < Duration::from_secs(15) {
                 let started = Instant::now();
-                // As the service asks: from one view of the store.
+                // As the service asks: from one state of the store.
                 let answer = store.at_one_moment(|store| question(store, took.len()));
                 std::hint::black_box(answer.unwrap());
                 took.push(started.elapsed());

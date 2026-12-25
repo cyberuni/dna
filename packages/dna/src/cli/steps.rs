@@ -2,11 +2,11 @@
 
 use serde_json::Value;
 
-/// How an instance is named in a command: by its name, unless that cannot stand on one line.
-pub fn called(instance: &Value) -> Option<&str> {
-    let name = instance["name"].as_str();
+/// How a view is named in a command: by its name, unless that cannot stand on one line.
+pub fn called(view: &Value) -> Option<&str> {
+    let name = view["name"].as_str();
     name.filter(|name| !name.chars().any(char::is_control))
-        .or_else(|| instance["id"].as_str())
+        .or_else(|| view["id"].as_str())
 }
 
 /// What was typed, from which the next commands are made.
@@ -49,39 +49,39 @@ impl<'a> Steps<'a> {
         Steps { typed, all: vec![] }
     }
 
-    fn line(store: Option<&str>, words: &[&str], instance: Option<&str>) -> String {
+    fn line(store: Option<&str>, words: &[&str], view: Option<&str>) -> String {
         let mut line = vec!["dna".to_owned()];
         if let Some(store) = store {
             line.extend(["--store".into(), quoted(store)]);
         }
         line.extend(words.iter().map(|word| quoted(word)));
-        if let Some(instance) = instance {
-            line.extend(["--instance".into(), quoted(instance)]);
+        if let Some(view) = view {
+            line.extend(["--view".into(), quoted(view)]);
         }
         line.join(" ")
     }
 
-    /// A command, with the instance it is to read in, when it takes one.
-    pub fn offer(&mut self, words: &[&str], instance: Option<&str>) {
+    /// A command, with the view it is to read in, when it takes one.
+    pub fn offer(&mut self, words: &[&str], view: Option<&str>) {
         if !words.iter().all(|word| can_be_written(word)) {
             return;
         }
-        let line = Self::line(self.typed.store, words, instance);
+        let line = Self::line(self.typed.store, words, view);
         self.add(line);
     }
 
     /// A search for a text that names nothing. One that begins like a flag is put after `--`.
-    pub fn search(&mut self, words: &str, instance: &str) {
+    pub fn search(&mut self, words: &str, view: &str) {
         // A line break ends a word as a space does, and would split the line that offers this.
         let words = &words.replace(char::is_control, " ");
         match words.starts_with('-') {
             true => {
-                let mut line = Self::line(self.typed.store, &["datum", "search"], Some(instance));
+                let mut line = Self::line(self.typed.store, &["datum", "search"], Some(view));
                 line += " -- ";
                 line += &quoted(words);
                 self.add(line);
             }
-            false => self.offer(&["datum", "search", words], Some(instance)),
+            false => self.offer(&["datum", "search", words], Some(view)),
         }
     }
 

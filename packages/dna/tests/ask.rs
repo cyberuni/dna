@@ -12,7 +12,7 @@ const NOW: i64 = 1_800_000_000_000_000;
 
 struct World {
     store: Memory,
-    instance: Id,
+    view: Id,
     me: Id,
     now: i64,
 }
@@ -20,16 +20,16 @@ struct World {
 impl World {
     fn new() -> Self {
         let mut store = Memory::default();
-        let set_up = NewInstance {
+        let new_view = NewView {
             name: "writing".into(),
             by: Some(Who::Named("me".into())),
-            voices: vec![Who::Named("me".into())],
+            include: vec![Who::Named("me".into())],
             ..Default::default()
         };
-        let set_up = set_up.capture(&store).unwrap();
-        let written = store.capture(&set_up, NOW).unwrap();
+        let new_view = new_view.capture(&store).unwrap();
+        let written = store.capture(&new_view, NOW).unwrap();
         World {
-            instance: written.ids()[0],
+            view: written.ids()[0],
             me: written.recording.by,
             store,
             now: NOW + 1_000_000,
@@ -54,11 +54,11 @@ impl World {
     }
 
     fn part(&mut self, part: NewDatum) -> Id {
-        self.put(part.link(v::INSTANCE, self.instance))
+        self.put(part.link(v::VIEW, self.view))
     }
 
     fn settings(&self) -> Settings {
-        Settings::of(self.instance, self.now)
+        Settings::of(self.view, self.now)
     }
 
     fn ask(&self) -> Reader<'_, Memory> {
@@ -218,7 +218,7 @@ fn a_later_fact_ends_an_earlier_one_from_the_same_source() {
 
     // Someone else's fix of the later fact does not revive the earlier one (K19).
     let bob = w.named("bob");
-    w.part(NewDatum::new().link(v::VOICE, bob));
+    w.part(NewDatum::new().link(v::INCLUDES, bob));
     let fixed = w
         .edit(Edit::of(new, bob).to(32).meaning(Meaning::RecordedWrongly))
         .unwrap();
@@ -235,7 +235,7 @@ fn a_later_fact_ends_an_earlier_one_from_the_same_source() {
 }
 
 #[test]
-fn only_voices_count_and_nobody_admits_themselves() {
+fn only_the_included_count_and_nobody_includes_themselves() {
     let mut w = World::new();
     let (ann, age, eve) = (w.named("ann"), w.named("age"), w.named("eve"));
     let fact = w.put(NewDatum::fact(ann, age).with(31));
@@ -246,19 +246,19 @@ fn only_voices_count_and_nobody_admits_themselves() {
             NewDatum::new().link(v::WITHDRAWS, fact),
         ],
     )[0];
-    let instance = w.instance;
-    let admit = NewDatum::new().link(v::INSTANCE, instance).link(v::VOICE, eve);
+    let view = w.view;
+    let admit = NewDatum::new().link(v::VIEW, view).link(v::INCLUDES, eve);
     w.by(eve, vec![admit.clone()]);
     assert_eq!(one(&w.ask(), ann, age), [fact], "R208, R18");
-    let every = w.with(|s| s.voices = Voices::Every).unwrap();
+    let every = w.with(|s| s.whose = Whose::Every).unwrap();
     assert_eq!(one(&every, ann, age), [lie], "R240");
-    let only = w.with(|s| s.voices = Voices::Only(vec![eve])).unwrap();
+    let only = w.with(|s| s.whose = Whose::Only(vec![eve])).unwrap();
     assert_eq!(one(&only, ann, age), [lie], "R239");
-    let voice = w.put(admit);
+    let added = w.put(admit);
     assert_eq!(one(&w.ask(), ann, age), [lie], "R241: her earlier datums count too");
     let before = w.with(|s| s.recorded_by = Some(RecordedBy::Datum(lie))).unwrap();
-    assert_eq!(one(&before, ann, age), [fact], "R231, R286: she was no voice then");
-    w.put(NewDatum::new().link(v::WITHDRAWS, voice));
+    assert_eq!(one(&before, ann, age), [fact], "R231, R286: she was not included then");
+    w.put(NewDatum::new().link(v::WITHDRAWS, added));
     assert_eq!(one(&w.ask(), ann, age), [fact], "R241");
 }
 
@@ -362,7 +362,7 @@ fn handles_and_merges() {
     assert_eq!(w.ask().by_handle("cyberuni/dna#12").unwrap(), [issue], "R252");
     assert_eq!(w.ask().by_handle("nothing").unwrap(), [], "R253");
     let bob = w.named("bob");
-    w.part(NewDatum::new().link(v::VOICE, bob));
+    w.part(NewDatum::new().link(v::INCLUDES, bob));
     let open = w.put(NewDatum::fact(issue, status).with("open"));
     let done = w.by(bob, vec![NewDatum::fact(copy, status).with("done")])[0];
     let merge = w.put(NewDatum::new().link(v::DUPLICATE, copy).link(v::OF, issue));
@@ -459,7 +459,7 @@ fn what_is_refused() {
     let mut w = World::new();
     let never = Id::minted(999_999).unwrap();
     assert_eq!(w.ask().state(never), Err(Refusal::NotHeld(never)), "R222");
-    assert_eq!(w.with(|s| s.instance = None).err(), Some(Refusal::NoInstance), "R16");
+    assert_eq!(w.with(|s| s.view = None).err(), Some(Refusal::NoView), "R16");
     assert_eq!(
         w.with(|s| s.recorded_by = Some(RecordedBy::Time(i64::MAX))).err(),
         Some(Refusal::LaterThanNow),
@@ -497,17 +497,13 @@ fn what_is_refused() {
     assert_eq!(own, CaptureRefusal::CorrectsItsOwnCapture(1), "R120");
     let forged = refused(vec![NewDatum::new().link(v::RECORDED, v::BY)], me);
     assert_eq!(forged, CaptureRefusal::OnlyDnaWrites(0), "R117");
-    let again = NewInstance {
+    let again = NewView {
         name: "writing".into(),
         by: Some(Who::Held(w.me)),
-        voices: vec![Who::Held(w.me)],
+        include: vec![Who::Held(w.me)],
         ..Default::default()
     };
-    assert_eq!(
-        again.capture(&w.store),
-        Err(CaptureRefusal::NameInUse(w.instance)),
-        "R15"
-    );
+    assert_eq!(again.capture(&w.store), Err(CaptureRefusal::NameInUse(w.view)), "R15");
     assert_eq!(runner(&w.store).unwrap(), Some(w.me), "R20");
 }
 
@@ -572,7 +568,7 @@ fn a_replacement_stands_in_the_place_of_what_it_replaced() {
     let fix = |fact: Id, said: &str| NewDatum::fact(ann, job).with(said).link(v::REPLACES, fact);
     // Someone else fixes it, and says nothing but the new value.
     let bob = w.named("bob");
-    w.part(NewDatum::new().link(v::VOICE, bob));
+    w.part(NewDatum::new().link(v::INCLUDES, bob));
     let major = w.by(bob, vec![fix(captain, "major")])[0];
     let at = |w: &World, scope: Id, chapter: Option<usize>| {
         let time = chapter.map(|chapter| WorldTime::Point(chapters[chapter - 1]));
@@ -620,7 +616,7 @@ fn what_follows_a_fact_ends_it() {
     let mut w = World::new();
     let (ann, home, bob) = (w.named("ann"), w.named("home"), w.named("bob"));
     let (y1, y2) = (w.named("2020-01-01"), w.named("2022-01-01"));
-    w.part(NewDatum::new().link(v::VOICE, bob));
+    w.part(NewDatum::new().link(v::INCLUDES, bob));
     let oslo = w.put(NewDatum::fact(ann, home).with("Oslo"));
     let rome = NewDatum::fact(ann, home).with("Rome").link(v::STARTS_AT, y1);
     let rome = w.by(bob, vec![rome.link(v::FOLLOWS, oslo).link(v::ENDS_AT, y2)])[0];
@@ -799,7 +795,7 @@ fn one_handle_of_several_and_merges_in_a_chain() {
         NewDatum::new()
             .link(v::READS, field)
             .link(v::BY_RULE, v::EVERY)
-            .link(v::INSTANCE, w.instance),
+            .link(v::VIEW, w.view),
     );
     assert!(w.store.find(every).unwrap().is_some());
     let said: Vec<Id> = [a, b, c]
@@ -995,7 +991,7 @@ fn a_replacement_may_name_its_own_source() {
     // A correction that names no source has that of what it corrected, whoever made it.
     let (home, bob) = (w.named("home"), w.named("bob"));
     let said = from(&mut w, paper, NewDatum::fact(ann, home).with("Olso"));
-    w.part(NewDatum::new().link(v::VOICE, bob));
+    w.part(NewDatum::new().link(v::INCLUDES, bob));
     w.by(
         bob,
         vec![NewDatum::fact(ann, home).with("Oslo").link(v::REPLACES, said)],
@@ -1009,13 +1005,13 @@ fn a_replacement_may_name_its_own_source() {
 }
 
 #[test]
-fn each_instance_reads_with_its_own_schema() {
+fn each_view_reads_with_its_own_schema() {
     let mut w = World::new();
     let (ann, job, bob) = (w.named("ann"), w.named("job"), w.named("bob"));
-    let other = NewInstance {
+    let other = NewView {
         name: "log".into(),
         by: Some(Who::Held(w.me)),
-        voices: vec![Who::Held(w.me), Who::Named("eve".into()), Who::Named("eve".into())],
+        include: vec![Who::Held(w.me), Who::Named("eve".into()), Who::Named("eve".into())],
         reads: vec![(job, v::EVERY)],
         ..Default::default()
     };
@@ -1030,28 +1026,28 @@ fn each_instance_reads_with_its_own_schema() {
     // No schema mentions "job" here, and it can be captured and asked about.
     let jobs = ["smith", "captain"].map(|job_is| w.put(NewDatum::fact(ann, job).with(job_is)));
     assert_eq!(one(&w.ask(), ann, job), [jobs[1]], "R13, R17");
-    let in_log = w.with(|s| s.instance = Some(log)).unwrap();
+    let in_log = w.with(|s| s.view = Some(log)).unwrap();
     assert_eq!(one(&in_log, ann, job), jobs, "R13");
-    // Bob is no voice, so his change of the schema is kept and has no effect.
+    // Bob is not included, so his change of the schema is kept and has no effect.
     let change = NewDatum::new().link(v::READS, job).link(v::BY_RULE, v::EVERY);
-    let change = change.link(v::INSTANCE, w.instance);
+    let change = change.link(v::VIEW, w.view);
     let kept = w.by(bob, vec![change.clone()])[0];
     assert!(w.store.find(kept).unwrap().is_some(), "R18");
     assert_eq!(one(&w.ask(), ann, job), [jobs[1]], "R18");
     w.put(change);
     assert_eq!(one(&w.ask(), ann, job), jobs, "R18");
     // Every part of a schema is a datum with its recording.
-    let parts = w.store.attached(log, Some(v::INSTANCE)).unwrap();
-    assert_eq!(parts.len(), 4, "R19: three voices and a rule");
+    let parts = w.store.attached(log, Some(v::VIEW)).unwrap();
+    assert_eq!(parts.len(), 4, "R19: three included and a rule");
     for (_, part) in parts {
         assert_eq!(w.store.recording(part).unwrap().unwrap().by, w.me, "R19");
     }
-    w.part(NewDatum::new().link(v::VOICE, bob));
+    w.part(NewDatum::new().link(v::INCLUDES, bob));
     let his = w.by(bob, vec![NewDatum::fact(ann, job).with("king")])[0];
     assert_eq!(
         one(&w.ask(), ann, job),
         [jobs[0], jobs[1], his],
-        "R12: a voice added since"
+        "R12: one included since"
     );
 }
 
@@ -1210,18 +1206,18 @@ fn what_a_question_leaves_out() {
     assert!(w.ask().connecting(&[], false).unwrap()[0].matches.is_empty(), "R290");
     assert!(w.ask().follow(ann, &[], None, 9).unwrap()[0].reached.is_empty(), "R291");
     let early = w.named("early");
-    let new = NewInstance {
+    let new = NewView {
         name: "new".into(),
         by: Some(Who::Held(w.me)),
-        voices: vec![Who::Held(w.me)],
+        include: vec![Who::Held(w.me)],
         ..Default::default()
     };
     let new = new.capture(&w.store).unwrap();
     let new = w.store.capture(&new, w.now).unwrap().ids()[0];
-    let refused = w.with(|s| (s.instance, s.recorded_by) = (Some(new), Some(RecordedBy::Datum(early))));
-    assert_eq!(refused.err(), Some(Refusal::NotYetAnInstance(new)), "R293");
-    let refused = w.with(|s| s.instance = Some(early));
-    assert_eq!(refused.err(), Some(Refusal::NotAnInstance(early)), "R293");
+    let refused = w.with(|s| (s.view, s.recorded_by) = (Some(new), Some(RecordedBy::Datum(early))));
+    assert_eq!(refused.err(), Some(Refusal::NotYetAView(new)), "R293");
+    let refused = w.with(|s| s.view = Some(early));
+    assert_eq!(refused.err(), Some(Refusal::NotAView(early)), "R293");
 }
 
 #[test]

@@ -5,7 +5,7 @@
 
 mod tools;
 
-use crate::service::{version, Client};
+use crate::service::{renamed, version, Client};
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
@@ -27,7 +27,7 @@ const KEEP: u32 = 3_600_000;
 pub struct Agent {
     /// When it is given, everything captured here is recorded as said by this one, whatever a call claims.
     pub by: Option<String>,
-    pub instance: Option<String>,
+    pub view: Option<String>,
 }
 
 type Fault = (i32, String, Value);
@@ -186,15 +186,18 @@ fn guide(agent: &Agent) -> String {
     if let Some(by) = &agent.by {
         guide += &format!("\nYou are {by} here. What you capture is recorded as said by you.\n");
     }
-    if let Some(instance) = &agent.instance {
-        guide += &format!("\nThe instance in use is {instance:?}, unless you name another.\n");
+    if let Some(view) = &agent.view {
+        guide += &format!("\nThe view in use is {view:?}, unless you name another.\n");
     }
     guide
 }
 
 fn call(client: &Client, agent: &Agent, params: &Value) -> Result<Value, Fault> {
     let name = params["name"].as_str().unwrap_or_default();
-    let unknown = || (-32602, format!("Unknown tool: {name}"), Value::Null);
+    let unknown = || {
+        let now = renamed::tool(name).map_or_else(String::new, |new| format!(". It is now {new}"));
+        (-32602, format!("Unknown tool: {name}{now}"), Value::Null)
+    };
     let action = tools::action(name).ok_or_else(unknown)?;
     let mut request = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
     if let Err(message) = tools::check(name, &request) {
@@ -208,23 +211,21 @@ fn call(client: &Client, agent: &Agent, params: &Value) -> Result<Value, Fault> 
     if let Some(by) = agent.by.as_ref().filter(|_| tools::has_author(action)) {
         request["by"] = by.as_str().into();
     }
-    if let Some(instance) = &agent.instance {
-        let place = match tools::place_of_instance(action) {
-            tools::Place::Settings => &mut request["asked"]["instance"],
-            tools::Place::Request => &mut request["instance"],
+    if let Some(view) = &agent.view {
+        let place = match tools::place_of_view(action) {
+            tools::Place::Settings => &mut request["asked"]["view"],
+            tools::Place::Request => &mut request["view"],
             tools::Place::None => &mut Value::Null,
         };
         if place.is_null() {
-            *place = instance.as_str().into();
+            *place = view.as_str().into();
         }
     }
-    if let (Some(instance), Some(questions)) =
-        (&agent.instance, request.get_mut("unless").and_then(Value::as_array_mut))
-    {
+    if let (Some(view), Some(questions)) = (&agent.view, request.get_mut("unless").and_then(Value::as_array_mut)) {
         for question in questions.iter_mut().filter(|question| question.is_object()) {
             let asked = &mut question["asked"];
-            if (asked.is_null() || asked.is_object()) && asked["instance"].is_null() {
-                asked["instance"] = instance.as_str().into();
+            if (asked.is_null() || asked.is_object()) && asked["view"].is_null() {
+                asked["view"] = view.as_str().into();
             }
         }
     }

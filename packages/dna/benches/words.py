@@ -66,7 +66,7 @@ def timed(agent, tool, arguments):
     return time.perf_counter() - begun, answer
 
 
-ASKED = {'instance': 'nb'}
+ASKED = {'view': 'nb'}
 
 
 def search(agent, words, part=None):

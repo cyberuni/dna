@@ -6,7 +6,7 @@ import { dna } from '@cyberuni/dna'
 
 const [store, action, about, ...words] = process.argv.slice(2)
 const { ask } = dna({ store })
-const asked = { instance: 'work' }
+const asked = { view: 'work' }
 
 /** The datum with a handle, or a new one for the capture that is being made. */
 async function find(handle) {
@@ -20,8 +20,8 @@ const make = (key, handle, ...about) => [
 ]
 
 async function start() {
-	if ((await ask({ do: 'instances' })).instances.length === 0) {
-		const { by } = await ask({ do: 'set-up', name: 'work', by: 'me', voices: ['me'] })
+	if ((await ask({ do: 'views' })).views.length === 0) {
+		const { by } = await ask({ do: 'new-view', name: 'work', by: 'me', include: ['me'] })
 		const datums = [
 			...make('github', 'github.com', { content: 'GitHub', connects: { subject: '#github', field: 'name' } }),
 			...['state', 'mentions', 'note'].flatMap((field) =>
@@ -30,15 +30,15 @@ async function start() {
 		]
 		await ask({ do: 'capture', by, datums })
 		// An issue mentions several others, and has several notes. They do not contradict each other.
-		const [{ id }] = (await ask({ do: 'instances' })).instances
+		const [{ id }] = (await ask({ do: 'views' })).views
 		const several = await Promise.all(['mentions', 'note'].map((field) => find(`field:${field}`)))
-		const rules = several.map((field) => ({ connects: { instance: id, reads: field, 'by rule': 'every' } }))
+		const rules = several.map((field) => ({ connects: { view: id, reads: field, 'by rule': 'every' } }))
 		await ask({ do: 'capture', by, datums: rules })
 	}
-	const [{ voices }] = (await ask({ do: 'instances' })).instances
+	const [{ includes }] = (await ask({ do: 'views' })).views
 	const fields = { name: 'name' }
 	for (const field of ['state', 'mentions', 'note']) fields[field] = await find(`field:${field}`)
-	return { me: voices[0], github: await find('github.com'), fields }
+	return { me: includes[0], github: await find('github.com'), fields }
 }
 
 const { me, github, fields } = await start()

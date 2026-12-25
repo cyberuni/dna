@@ -277,7 +277,7 @@ impl Sqlite {
         Ok(store)
     }
 
-    /// Runs a question against one unchanging view of the store, whatever is captured meanwhile.
+    /// Runs a question against one unchanging state of the store, whatever is captured meanwhile.
     pub fn at_one_moment<T>(&self, ask: impl FnOnce(&Self) -> T) -> Result<T, Refusal> {
         self.file.execute_batch("begin")?;
         let answer = ask(self);
@@ -710,7 +710,12 @@ impl Network for Sqlite {
                 Ok((body, row.get::<_, Vec<u8>>(2)?))
             })
             .optional()?;
-        if let Some((body, links)) = found {
+        if let Some((mut body, links)) = found {
+            // A word of the starting vocabulary says what this DNA calls it. A store keeps the name it was made with,
+            // which a later DNA may have changed (D144).
+            if let (true, Body::Held(Some(Content::Text(name)))) = (id.is_vocabulary(), &mut body) {
+                *name = v::named_as(id).into();
+            }
             let links = packed::unpack(&links).ok_or_else(|| Refusal::Damaged(format!("datum {id} cannot be read")))?;
             return Ok(Some(Datum { id, body, links }));
         }
@@ -1040,9 +1045,9 @@ impl Store for Sqlite {
         self.check_all()
     }
 
-    fn drop_replaced(&mut self, instance: Option<Id>, by: Id, now: i64) -> Result<Dropped, DropRefusal> {
+    fn drop_replaced(&mut self, view: Option<Id>, by: Id, now: i64) -> Result<Dropped, DropRefusal> {
         let dropped = self.change(|| {
-            let (dropped, written) = plan_drop(self, self.next()?, now, instance, by)?;
+            let (dropped, written) = plan_drop(self, self.next()?, now, view, by)?;
             self.empty(&dropped.dropped, DROPPED)?;
             written.iter().try_for_each(|written| self.write(written))?;
             Ok::<_, DropRefusal>(dropped)
@@ -1057,7 +1062,7 @@ mod tests {
     use super::*;
     use crate::{
         ask::{Reader, Settings, Toward, Words},
-        capture::{NewDatum, NewInstance, Ref, Who},
+        capture::{NewDatum, NewView, Ref, Who},
     };
     use rusqlite::StatementStatus;
     use std::sync::{
@@ -1088,17 +1093,17 @@ mod tests {
         assert_eq!(find.get_status(StatementStatus::RePrepare), 0);
     }
 
-    /// A set of ten members, each with a text, and so many plain datums, all in one capture. Gives the instance, the set and
+    /// A set of ten members, each with a text, and so many plain datums, all in one capture. Gives the view, the set and
     /// the point.
     fn one_capture_of(store: &mut Sqlite, plain: usize) -> (Id, Id, Id) {
         let me = || Who::Named("me".into());
-        let new = NewInstance {
+        let new = NewView {
             name: "work".into(),
             by: Some(me()),
-            voices: vec![me()],
+            include: vec![me()],
             ..Default::default()
         };
-        let set_up = store.capture(&new.capture(&*store).unwrap(), 1).unwrap();
+        let new_view = store.capture(&new.capture(&*store).unwrap(), 1).unwrap();
         let mut datums = vec![NewDatum::saying("the set")];
         for at in 0..10 {
             let member = Ref::New(datums.len());
@@ -1115,18 +1120,18 @@ mod tests {
         datums.resize(datums.len() + plain, NewDatum::saying("plain"));
         let capture = Capture {
             datums,
-            by: Some(set_up.recording.by.into()),
+            by: Some(new_view.recording.by.into()),
             ..Default::default()
         };
         let written = store.capture(&capture, 2).unwrap();
-        (set_up.ids()[0], written.ids()[0], written.recording.id)
+        (new_view.ids()[0], written.ids()[0], written.recording.id)
     }
 
     /// A question for words of a script without spaces looks at every datum that has all the pairs of its characters.
     #[test]
     fn what_does_not_hold_the_words_is_not_kept() {
         let mut store = Sqlite::open(Path::new("")).unwrap();
-        let (instance, ..) = one_capture_of(&mut store, 0);
+        let (view, ..) = one_capture_of(&mut store, 0);
         let by = store.last().unwrap().unwrap().by;
         let capture = Capture {
             datums: vec![NewDatum::saying("京都と東京"); 500],
@@ -1134,7 +1139,7 @@ mod tests {
             ..Default::default()
         };
         store.capture(&capture, 3).unwrap();
-        let reader = Reader::new(&store, &Settings::of(instance, 4)).unwrap();
+        let reader = Reader::new(&store, &Settings::of(view, 4)).unwrap();
         let words = Words::of("東京都").unwrap();
         let before = reader.kept();
         let part = reader
@@ -1149,12 +1154,12 @@ mod tests {
     fn a_question_does_not_go_through_all_that_was_captured_together() {
         let steps_of = |plain: usize| -> Vec<(&str, u64)> {
             let mut store = Sqlite::open(Path::new("")).unwrap();
-            let (instance, set, point) = one_capture_of(&mut store, plain);
+            let (view, set, point) = one_capture_of(&mut store, plain);
             let steps = Arc::new(AtomicU64::new(0));
             let counted = steps.clone();
             let count = move || counted.fetch_add(1, Ordering::Relaxed) == u64::MAX;
             store.file.progress_handler(1, Some(count)).unwrap();
-            let settings = Settings::of(instance, 3);
+            let settings = Settings::of(view, 3);
             let mut taken = vec![];
             let mut ask = |name, question: &dyn Fn()| {
                 steps.store(0, Ordering::Relaxed);

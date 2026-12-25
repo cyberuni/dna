@@ -1,9 +1,9 @@
 //! Identities as text: the mark of the store and a number, or the word of a vocabulary datum.
 
-use super::Failure;
+use super::{renamed, Failure};
 use crate::{
     ask::{Network, Reader, Reading},
-    capture::instances,
+    capture::views,
     datum::{vocabulary as v, Content, Id, Kind},
     store::Store,
 };
@@ -102,21 +102,21 @@ impl<'s> Names<'s> {
                 format!("{text} belongs to another store"),
             ));
         }
-        word(text).ok_or_else(|| Failure::new("not-an-identity", format!("{text:?} is not an identity")))
+        word(text).ok_or_else(|| {
+            let now = renamed::word(text).map_or_else(String::new, |new| format!(": the word is now {new:?}"));
+            Failure::new("not-an-identity", format!("{text:?} is not an identity{now}"))
+        })
     }
 
-    /// An instance by its identity or its name.
-    pub fn instance(&self, text: Option<&str>) -> Result<Option<Id>, Failure> {
+    /// A view by its identity or its name.
+    pub fn view(&self, text: Option<&str>) -> Result<Option<Id>, Failure> {
         let Some(text) = text else { return Ok(None) };
-        for id in instances(self.store)? {
+        for id in views(self.store)? {
             if self.said(id)?.as_deref() == Some(text) || self.text(id) == text {
                 return Ok(Some(id));
             }
         }
-        Err(Failure::new(
-            "not-an-instance",
-            format!("the store has no instance {text:?}"),
-        ))
+        Err(Failure::new("not-a-view", format!("the store has no view {text:?}")))
     }
 
     pub fn said(&self, id: Id) -> Result<Option<String>, Failure> {

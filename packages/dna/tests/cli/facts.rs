@@ -81,27 +81,27 @@ fn a_fact_is_added_and_makes_its_field() {
     ada.refused(&["datum", "get", "field:since"], "not-named");
     let told = ada.place.run(&["fact", "add", &ann, "age", "1", "--by", &ada.me]);
     assert!(
-        told.status == 1 && told.out.contains("cause: no-instance"),
+        told.status == 1 && told.out.contains("cause: no-view"),
         "R887: {}",
         told.out
     );
-    // A field that the instance reads as every, or as a total, takes another fact.
+    // A field that the view reads as every, or as a total, takes another fact.
     let pets = ada.add(&["pets", "--handle", "field:pets"]);
     let cost = ada.add(&["cost", "--handle", "field:cost"]);
-    let set_up = json!({
-        "do": "set-up", "name": "home", "by": ada.me, "voices": [ada.me],
+    let new_view = json!({
+        "do": "new-view", "name": "home", "by": ada.me, "include": [ada.me],
         "reads": { (pets): "every", (cost): "sum" },
     });
-    ada.done(&["do", &set_up.to_string()]);
+    ada.done(&["do", &new_view.to_string()]);
     for (field, values) in [("pets", ["cat", "dog"]), ("cost", ["1", "2"])] {
         for value in values {
-            ada.done(&["fact", "add", &ann, field, value, "-i", "home"]);
+            ada.done(&["fact", "add", &ann, field, value, "--view", "home"]);
         }
     }
-    let total = ada.json(&["datum", "show", &ann, "--field", "cost", "-i", "home"]);
+    let total = ada.json(&["datum", "show", &ann, "--field", "cost", "--view", "home"]);
     assert_eq!(total["state"][0]["total"], 3, "R889");
     // A total still names its facts when one is wanted.
-    let refused = ada.refused(&["fact", "withdraw", &ann, "cost", "-i", "home"], "several-facts");
+    let refused = ada.refused(&["fact", "withdraw", &ann, "cost", "--view", "home"], "several-facts");
     assert_eq!(refused["facts"].as_array().unwrap().len(), 2, "R906: {refused}");
 }
 
@@ -109,14 +109,14 @@ fn a_fact_is_added_and_makes_its_field() {
 fn a_field_is_read_by_the_rule_that_has_effect() {
     let ada = Ada::new();
     let done = |request: Value| ada.json(&["do", &request.to_string()]);
-    let instance = done(json!({ "do": "instances" }))["instances"][0]["id"].clone();
+    let view = done(json!({ "do": "views" }))["views"][0]["id"].clone();
     let [ann, cy, cost] = [&["Ann"][..], &["Cy"], &["cost", "--handle", "field:cost"]].map(|add| ada.add(add));
-    // Cy is no voice yet, so this rule never has effect, also when Cy becomes one.
+    // Cy is not included yet, so this rule never has effect, also when Cy is included later.
     let says = |by: &str, connects: Value| {
         done(json!({ "do": "capture", "by": by, "datums": [{ "connects": connects }] }));
     };
-    says(&cy, json!({ "instance": instance, "reads": cost, "by rule": "every" }));
-    says(&ada.me, json!({ "instance": instance, "voice": cy }));
+    says(&cy, json!({ "view": view, "reads": cost, "by rule": "every" }));
+    says(&ada.me, json!({ "view": view, "includes": cy }));
     ada.done(&["fact", "add", &ann, "cost", "1"]);
     ada.refused(&["fact", "add", &ann, "cost", "2"], "already-there");
     assert_eq!(held(&ada, &ann, "cost").len(), 1, "R889");
@@ -139,15 +139,15 @@ fn a_field_is_read_by_the_rule_that_has_effect() {
         .collect();
     assert_eq!(listed, facts, "{history}");
 
-    // The set-up has effect whoever wrote it.
-    let set_up = json!({
-        "do": "set-up", "name": "other", "by": "Dee", "voices": [ada.me], "reads": { (cost): "every" },
+    // The new view has effect whoever wrote it.
+    let new_view = json!({
+        "do": "new-view", "name": "other", "by": "Dee", "include": [ada.me], "reads": { (cost): "every" },
     });
-    done(set_up);
+    done(new_view);
     for value in ["3", "4"] {
-        ada.done(&["fact", "add", &ann, "cost", value, "-i", "other"]);
+        ada.done(&["fact", "add", &ann, "cost", value, "--view", "other"]);
     }
-    let told = ada.json(&["datum", "show", &ann, "--field", "cost", "-i", "other"]);
+    let told = ada.json(&["datum", "show", &ann, "--field", "cost", "--view", "other"]);
     let state = &told["state"][0];
     assert_eq!(
         (&state["rule"], state["facts"].as_array().unwrap().len()),
@@ -262,7 +262,7 @@ fn a_fact_is_withdrawn() {
     ada.refused(&["fact", "withdraw", "--fact", &todo], "not-a-fact");
     let added = ada.json(&["fact", "add", &todo, "done", "true"]);
     let fact = added["keys"]["fact"].as_str().unwrap();
-    // The fact form needs no instance.
+    // The fact form needs no view.
     ada.place
         .run(&["fact", "withdraw", "--fact", fact, "--by", &ada.me])
         .done();
@@ -316,7 +316,7 @@ fn the_history_of_a_field_is_listed_newest_first() {
         ada.me
     );
     ada.done(&["datum", "capture", &earlier]);
-    // A fact that starts in the future never held yet, and one of somebody who is no voice does not count.
+    // A fact that starts in the future never held yet, and one of somebody who is not included does not count.
     let later = earlier
         .replace("2020-01-01", "2999-01-01")
         .replace("student", "retired");
@@ -388,9 +388,9 @@ fn a_long_history_stops_at_30_and_says_what_was_dropped() {
         .as_str()
         .unwrap()
         .to_owned();
-    let set_up = json!({ "do": "set-up", "name": "tidy", "by": ada.me, "voices": [ada.me], "may_drop": [field] });
-    ada.done(&["do", &set_up.to_string()]);
-    let dropped = ada.json(&["fact", "drop-replaced", "-i", "tidy"]);
+    let new_view = json!({ "do": "new-view", "name": "tidy", "by": ada.me, "include": [ada.me], "may_drop": [field] });
+    ada.done(&["do", &new_view.to_string()]);
+    let dropped = ada.json(&["fact", "drop-replaced", "--view", "tidy"]);
     assert!(!dropped["dropped"].as_array().unwrap().is_empty(), "{dropped}");
     let answer = ada.json(&["fact", "history", &thing, "count"]);
     assert_eq!(answer["history_dropped"], true, "R891: {answer}");

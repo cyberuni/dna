@@ -59,7 +59,7 @@ enum Step {
         one: usize,
         other: usize,
     },
-    Voice {
+    Include {
         by: usize,
         who: usize,
     },
@@ -109,7 +109,7 @@ fn step() -> impl Strategy<Value = Step> {
         1 => (0..3usize, n.clone()).prop_map(|(by, fact)| Step::Confirm { by, fact }),
         2 => (0..3usize, 0..4usize, 0..4usize, prop::option::of(0..5i64)).prop_map(|(by, thing, set, at)| Step::Join { by, thing, set, at }),
         1 => (0..3usize, 0..4usize, 0..4usize).prop_map(|(by, one, other)| Step::Merge { by, one, other }),
-        1 => (0..3usize, 0..3usize).prop_map(|(by, who)| Step::Voice { by, who }),
+        1 => (0..3usize, 0..3usize).prop_map(|(by, who)| Step::Include { by, who }),
         1 => (0..3usize, (0..4usize, 0..4usize), (0..4usize, 0..4usize))
             .prop_map(|(by, things, fields)| Step::Several { by, things, fields }),
         1 => (0..3usize, n).prop_map(|(by, what)| Step::Erase { by, what }),
@@ -122,7 +122,7 @@ fn step() -> impl Strategy<Value = Step> {
 }
 
 struct Cast {
-    instance: Id,
+    view: Id,
     people: Vec<Id>,
     things: Vec<Id>,
     fields: Vec<Id>,
@@ -130,12 +130,12 @@ struct Cast {
     story: Id,
 }
 
-fn set_up(store: &mut dyn Store) -> Cast {
+fn new_view(store: &mut dyn Store) -> Cast {
     let me = || Who::Named("me".into());
-    let first = NewInstance {
+    let first = NewView {
         name: "one".into(),
         by: Some(me()),
-        voices: vec![me()],
+        include: vec![me()],
         ..Default::default()
     };
     let written = store.capture(&first.capture(&*store).unwrap(), NOW).unwrap();
@@ -161,17 +161,17 @@ fn set_up(store: &mut dyn Store) -> Cast {
     fields[3] = v::TEXT;
     let days = named(&["2020-01-01", "2021-01-01", "2022-01-01", "not a day"]);
     let story = named(&["story"])[0];
-    let second = NewInstance {
+    let second = NewView {
         name: "two".into(),
         by: Some(Who::Held(me)),
-        voices: vec![Who::Held(me), Who::Held(others[0])],
+        include: vec![Who::Held(me), Who::Held(others[0])],
         reads: vec![(fields[1], v::EVERY), (fields[2], v::SUM)],
         may_drop: vec![fields[0], fields[3]],
         ..Default::default()
     };
-    let instance = store.capture(&second.capture(&*store).unwrap(), NOW).unwrap().ids()[0];
+    let view = store.capture(&second.capture(&*store).unwrap(), NOW).unwrap().ids()[0];
     Cast {
-        instance,
+        view,
         people: vec![me, others[0], others[1]],
         things,
         fields,
@@ -230,7 +230,7 @@ fn act(step: &Step, cast: &Cast, store: &Memory, facts: &[Id], all: &[Id]) -> Ac
                 Meaning::RecordedWrongly
             };
             let edit = Edit::of(fact, cast.people[*by]).to(7).meaning(meaning);
-            edit.capture(store, &Settings::of(cast.instance, NOW))
+            edit.capture(store, &Settings::of(cast.view, NOW))
                 .map_or(Act::Nothing, Act::Capture)
         }
         Step::Follow { by, fact } => pick(facts, *fact).map_or(Act::Nothing, |id| {
@@ -281,11 +281,11 @@ fn act(step: &Step, cast: &Cast, store: &Memory, facts: &[Id], all: &[Id]) -> Ac
                 .link(v::SUBJECT, cast.things[things.1])
                 .link(v::VALUE, cast.things[things.0]),
         ),
-        Step::Voice { by, who } => capture(
+        Step::Include { by, who } => capture(
             *by,
             NewDatum::new()
-                .link(v::INSTANCE, cast.instance)
-                .link(v::VOICE, cast.people[*who]),
+                .link(v::VIEW, cast.view)
+                .link(v::INCLUDES, cast.people[*who]),
         ),
         Step::Erase { by, what } => pick(all, *what).map_or(Act::Nothing, |id| {
             Act::Erase(Request {
@@ -293,7 +293,7 @@ fn act(step: &Step, cast: &Cast, store: &Memory, facts: &[Id], all: &[Id]) -> Ac
                 fields: vec![],
                 by: cast.people[*by],
                 why: None,
-                instance: None,
+                view: None,
             })
         }),
         Step::Read {
@@ -348,10 +348,10 @@ fn placed(mut datum: NewDatum, scope: bool, seen: Option<usize>, cast: &Cast, st
 }
 
 /// Every kept answer, or those that some datums reach, with whether it stands.
-fn kept(store: &dyn Store, cast: &Cast, from: Option<&[Id]>, voices: Voices, by: Option<Id>) -> Vec<Report> {
-    let mut settings = Settings::of(cast.instance, NOW);
+fn kept(store: &dyn Store, cast: &Cast, from: Option<&[Id]>, whose: Whose, by: Option<Id>) -> Vec<Report> {
+    let mut settings = Settings::of(cast.view, NOW);
     settings.scopes = vec![None, Some(cast.story)];
-    (settings.voices, settings.recorded_by) = (voices, by.map(RecordedBy::Datum));
+    (settings.whose, settings.recorded_by) = (whose, by.map(RecordedBy::Datum));
     let reader = Reader::new(store, &settings).unwrap();
     let wanted = Wanted {
         from: from.map(<[Id]>::to_vec),
@@ -366,7 +366,7 @@ fn kept(store: &dyn Store, cast: &Cast, from: Option<&[Id]>, voices: Voices, by:
 
 /// Whatever a change made stale is found by asking what its datums reach (derive#R830).
 fn reaches(store: &dyn Store, cast: &Cast, before: &[Report], after: &[Report], change: &[Id]) {
-    let found = kept(store, cast, Some(change), Voices::Schema, None);
+    let found = kept(store, cast, Some(change), Whose::Included, None);
     for report in after.iter().filter(|report| report.state == State::Stale) {
         let was = before.iter().find(|before| before.answer == report.answer);
         if was.is_some_and(|was| was.state != State::Stale) {
@@ -384,10 +384,10 @@ fn reaches(store: &dyn Store, cast: &Cast, before: &[Report], after: &[Report], 
 /// Every question worth asking of a small network, with its answer written out.
 fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
     let mut answers = vec![];
-    let voices = [
-        Voices::Schema,
-        Voices::Every,
-        Voices::Only(vec![cast.people[1], cast.people[2]]),
+    let every_whose = [
+        Whose::Included,
+        Whose::Every,
+        Whose::Only(vec![cast.people[1], cast.people[2]]),
     ];
     let days = [None, Some(WorldTime::Point(cast.days[1]))];
     // Each point is asked for by its recording, and the first also by its time.
@@ -395,12 +395,11 @@ fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
     let by_time = by_time.map(|recording| Some(RecordedBy::Time(recording.at)));
     let by_datum = points.iter().map(|point| Some(RecordedBy::Datum(*point)));
     for recorded_by in by_time.into_iter().chain(by_datum).chain([None]) {
-        for voices in &voices {
+        for whose in &every_whose {
             for world_time in days {
-                let mut settings = Settings::of(cast.instance, NOW);
+                let mut settings = Settings::of(cast.view, NOW);
                 settings.scopes = vec![None, Some(cast.story)];
-                (settings.recorded_by, settings.world_time, settings.voices) =
-                    (recorded_by, world_time, voices.clone());
+                (settings.recorded_by, settings.world_time, settings.whose) = (recorded_by, world_time, whose.clone());
                 let reader = match Reader::new(store, &settings) {
                     Ok(reader) => reader,
                     Err(refusal) => {
@@ -412,7 +411,7 @@ fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
                 for thing in &cast.things {
                     answers.push(format!("{:?}", reader.state(*thing)));
                     answers.push(format!("{:?}", reader.members(*thing)));
-                    if *voices == Voices::Schema {
+                    if *whose == Whose::Included {
                         in_parts(&reader, *thing, cast.story);
                         what_is_left(store, &settings, &reader, *thing, cast);
                     }
@@ -589,16 +588,16 @@ fn found(store: &dyn Store, cast: &Cast, all: &[Id]) -> Vec<String> {
 
 fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
     let (mut memory, mut file) = (Memory::default(), Sqlite::open(path).unwrap());
-    let cast = set_up(&mut memory);
-    set_up(&mut file);
+    let cast = new_view(&mut memory);
+    new_view(&mut file);
     let (mut facts, mut all, mut points) = (vec![], vec![], vec![]);
     let mut stood: Vec<(Id, Vec<Report>)> = vec![];
     let schema = |store: &Memory| {
-        let reader = Reader::new(store, &Settings::of(cast.instance, NOW)).unwrap();
+        let reader = Reader::new(store, &Settings::of(cast.view, NOW)).unwrap();
         reader.schema().clone()
     };
     for (at, step) in steps.iter().enumerate() {
-        let before = kept(&memory, &cast, None, Voices::Schema, None);
+        let before = kept(&memory, &cast, None, Whose::Included, None);
         let schema_before = schema(&memory);
         let point = memory.last().unwrap().unwrap().id;
         match act(step, &cast, &memory, &facts, &all) {
@@ -618,8 +617,8 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
             }
             Act::Drop => {
                 let before = answers(&memory, &cast, &points);
-                let dropped = memory.drop_replaced(Some(cast.instance), cast.people[0], NOW);
-                prop_assert_eq!(&file.drop_replaced(Some(cast.instance), cast.people[0], NOW), &dropped);
+                let dropped = memory.drop_replaced(Some(cast.view), cast.people[0], NOW);
+                prop_assert_eq!(&file.drop_replaced(Some(cast.view), cast.people[0], NOW), &dropped);
                 // R420, R421: an answer stays the same, or says that history was dropped.
                 for (before, after) in before.iter().zip(answers(&memory, &cast, &points)) {
                     prop_assert!(
@@ -632,7 +631,7 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
             }
             Act::Nothing => {}
         }
-        let after = kept(&memory, &cast, None, Voices::Schema, None);
+        let after = kept(&memory, &cast, None, Whose::Included, None);
         let change: Vec<Id> = match memory.changes(point, 9999).unwrap().as_slice() {
             [] => vec![],
             changes => point
@@ -653,24 +652,24 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
         }
     }
     for (point, stood) in &stood {
-        let again = kept(&memory, &cast, None, Voices::Schema, Some(*point));
+        let again = kept(&memory, &cast, None, Whose::Included, Some(*point));
         prop_assert_eq!(&again, stood, "derive#R823");
     }
     // Asked one by one, each is the same (derive#R833).
-    let mut settings = Settings::of(cast.instance, NOW);
+    let mut settings = Settings::of(cast.view, NOW);
     settings.scopes = vec![None, Some(cast.story)];
     let reader = Reader::new(&memory, &settings).unwrap();
-    for report in kept(&memory, &cast, None, Voices::Schema, None) {
+    for report in kept(&memory, &cast, None, Whose::Included, None) {
         let alone = Judge::new(&reader).unwrap().report(report.answer).unwrap();
         prop_assert_eq!(alone, report);
     }
-    for voices in [Voices::Schema, Voices::Every, Voices::Only(vec![cast.people[1]])] {
+    for whose in [Whose::Included, Whose::Every, Whose::Only(vec![cast.people[1]])] {
         for point in points.iter().copied().map(Some).chain([None]) {
-            let told = kept(&memory, &cast, None, voices.clone(), point);
-            prop_assert_eq!(kept(&file, &cast, None, voices.clone(), point), told);
+            let told = kept(&memory, &cast, None, whose.clone(), point);
+            prop_assert_eq!(kept(&file, &cast, None, whose.clone(), point), told);
         }
-        let told = kept(&memory, &cast, Some(&all), voices.clone(), None);
-        prop_assert_eq!(kept(&file, &cast, Some(&all), voices, None), told);
+        let told = kept(&memory, &cast, Some(&all), whose.clone(), None);
+        prop_assert_eq!(kept(&file, &cast, Some(&all), whose, None), told);
     }
     let told = answers(&memory, &cast, &points);
     if std::env::var("SHOW").is_ok() {
@@ -683,7 +682,7 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
                 .filter(|change| change.kind == kind)
                 .count()
         };
-        let reports = kept(&memory, &cast, None, Voices::Schema, None);
+        let reports = kept(&memory, &cast, None, Whose::Included, None);
         for state in [State::Fresh, State::Unknown, State::Stale] {
             eprint!("{state:?}={} ", reports.iter().filter(|one| one.state == state).count());
         }
@@ -769,8 +768,8 @@ fn a_thing_with_many_facts_is_found_alike() {
     let folder = tempfile::tempdir().unwrap();
     let mut memory = Memory::default();
     let mut file = Sqlite::open(&folder.path().join("dna.db")).unwrap();
-    let cast = set_up(&mut memory);
-    set_up(&mut file);
+    let cast = new_view(&mut memory);
+    new_view(&mut file);
     let facts = (0..700).map(|at: usize| {
         let fact = NewDatum::fact(cast.things[at % 8 / 5], cast.fields[at % 3]).with(at as i64);
         fact.link(v::VALUE, cast.things[2 + at % 2])
@@ -802,7 +801,7 @@ fn an_erased_secret_is_in_no_file() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("dna.db");
     let mut store = Sqlite::open(&path).unwrap();
-    let cast = set_up(&mut store);
+    let cast = new_view(&mut store);
     let secret = "correct-horse-battery-staple-".repeat(400);
     let by = Some(Ref::Held(cast.people[1]));
     let note = NewDatum::fact(cast.things[0], cast.fields[0]).with(secret.as_str());
@@ -844,7 +843,7 @@ fn an_erased_secret_is_in_no_file() {
         fields: vec![],
         by,
         why: None,
-        instance: None,
+        view: None,
     };
     let stranger = store.erase(&request(cast.people[2], &[ids[0]]), NOW);
     assert_eq!(stranger, Err(EraseRefusal::NotAllowed(ids[0])), "R410");
@@ -887,7 +886,7 @@ fn a_store_that_cannot_be_used_is_refused() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("dna.db");
     let mut store = Sqlite::open(&path).unwrap();
-    set_up(&mut store);
+    new_view(&mut store);
     for other in [Id::FIRST_MINTED, v::SUBJECT] {
         assert_eq!(store.changes(other, 1), Err(Refusal::NotHeld(other)), "R312");
     }
@@ -909,7 +908,7 @@ fn a_store_that_cannot_be_used_is_refused() {
 fn a_store_from_before_the_first_release_is_refused_and_left_alone() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("dna.db");
-    set_up(&mut Sqlite::open(&path).unwrap());
+    new_view(&mut Sqlite::open(&path).unwrap());
     for form in 1..=3 {
         let file = rusqlite::Connection::open(&path).unwrap();
         file.pragma_update(None, "user_version", form).unwrap();
@@ -926,7 +925,7 @@ fn a_store_from_before_the_first_release_is_refused_and_left_alone() {
 
 /// Words and what a store mints are two kinds of identity. In the file one lies below 0, and nobody may see that.
 fn words_among_others(store: &mut dyn Store) -> Vec<String> {
-    let cast = set_up(store);
+    let cast = new_view(store);
     let me = cast.people[0];
     let put = |store: &mut dyn Store, datums: Vec<NewDatum>| {
         let capture = Capture {
@@ -1010,7 +1009,7 @@ fn a_number_from_outside_is_never_a_word() {
     let folder = tempfile::tempdir().unwrap();
     let mut file = Sqlite::open(&folder.path().join("dna.db")).unwrap();
     for store in [&mut file as &mut dyn Store, &mut Memory::default()] {
-        let first = set_up(store);
+        let first = new_view(store);
         let mark = store.marks().unwrap()[0].1.clone();
         let ask = |number: &str| {
             let get = json!({ "do": "get", "ids": [format!("{mark}/{number}")] });
@@ -1048,7 +1047,7 @@ fn a_number_from_outside_is_never_a_word() {
 }
 
 fn dropping(store: &mut dyn Store) {
-    let cast = set_up(store);
+    let cast = new_view(store);
     let [me, ann, bob] = cast.people[..] else {
         unreachable!()
     };
@@ -1068,7 +1067,7 @@ fn dropping(store: &mut dyn Store) {
     };
     let fact = |said: &str| NewDatum::fact(thing, field).with(said);
     let state = |store: &dyn Store, at: Option<Id>| {
-        let mut settings = Settings::of(cast.instance, NOW);
+        let mut settings = Settings::of(cast.view, NOW);
         settings.recorded_by = at.map(RecordedBy::Datum);
         Reader::new(store, &settings).unwrap().field(thing, field).unwrap()[0].clone()
     };
@@ -1085,7 +1084,7 @@ fn dropping(store: &mut dyn Store) {
     let second = put(store, me, fact("second").link(v::REPLACES, first));
     let noted = put(store, me, fact("noted").link(v::REPLACES, second));
     let note = put(store, me, NewDatum::saying("why?").link(v::ANSWERS, second));
-    // Ann is a voice of this instance and not of the other, which still reads the fact she replaced (R418).
+    // This view includes Ann and the other does not, which still reads the fact she replaced (R418).
     let hers = put(store, ann, NewDatum::fact(cast.things[1], field).with("hers"));
     let mine = put(store, me, NewDatum::fact(cast.things[2], field).with("mine"));
     let over_mine = put(
@@ -1099,18 +1098,18 @@ fn dropping(store: &mut dyn Store) {
     put(store, me, NewDatum::new().link(v::WITHDRAWS, withdrawn));
 
     assert_eq!(
-        store.drop_replaced(Some(cast.instance), bob, NOW),
+        store.drop_replaced(Some(cast.view), bob, NOW),
         Err(DropRefusal::NotTheRunner),
         "R427"
     );
-    let one = instances(&*store).unwrap()[0];
+    let one = views(&*store).unwrap()[0];
     assert_eq!(
         store.drop_replaced(Some(one), me, NOW),
         Err(DropRefusal::NotAllowed(one)),
         "R427"
     );
     let now = state(store, None);
-    let dropped = store.drop_replaced(Some(cast.instance), me, NOW).unwrap();
+    let dropped = store.drop_replaced(Some(cast.view), me, NOW).unwrap();
     assert_eq!(
         dropped.dropped,
         [first],
@@ -1119,7 +1118,7 @@ fn dropping(store: &mut dyn Store) {
     assert_eq!((state(store, None), says(&now)), (now.clone(), vec![noted]), "R421");
     let then = state(store, Some(first));
     assert_eq!((says(&then), then.history_dropped), (vec![], true), "R420");
-    let reader = Reader::new(store, &Settings::of(cast.instance, NOW)).unwrap();
+    let reader = Reader::new(store, &Settings::of(cast.view, NOW)).unwrap();
     assert_eq!(reader.named(first).err(), Some(Refusal::Dropped(first)), "R424");
     let last = store.changes(BEGINNING, 999).unwrap().pop().unwrap();
     assert_eq!(
@@ -1129,7 +1128,7 @@ fn dropping(store: &mut dyn Store) {
     );
 
     // R422: the replacement still starts where the dropped fact did.
-    let mut early = Settings::of(cast.instance, NOW);
+    let mut early = Settings::of(cast.view, NOW);
     early.world_time = Some(WorldTime::Time(0));
     let early = Reader::new(store, &early).unwrap().field(thing, field).unwrap();
     assert_eq!(says(&early[0]), []);
@@ -1162,7 +1161,7 @@ fn only_what_nothing_depends_on_is_dropped() {
 fn a_question_by_time_takes_in_the_moment_itself() {
     let folder = tempfile::tempdir().unwrap();
     let mut store = Sqlite::open(&folder.path().join("dna.db")).unwrap();
-    let cast = set_up(&mut store);
+    let cast = new_view(&mut store);
     let capture = Capture {
         datums: vec![NewDatum::saying("x")],
         by: Some(cast.people[0].into()),
@@ -1178,7 +1177,7 @@ fn a_store_whose_log_was_half_folded_in_is_not_damaged() {
     let (folder, copy) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let path = folder.path().join("dna.db");
     let mut store = Sqlite::open(&path).unwrap();
-    let cast = set_up(&mut store);
+    let cast = new_view(&mut store);
     let texts = (0..500)
         .map(|at| NewDatum::saying(format!("{at} {}", "x".repeat(200)).as_str()))
         .collect();
@@ -1221,7 +1220,7 @@ fn a_store_that_was_only_half_made_is_made_again() {
     }
     assert_eq!(fs::read_dir(copy.path()).unwrap().count(), 2);
     let mut store = Sqlite::open(&copy.path().join("dna.db")).unwrap();
-    set_up(&mut store);
+    new_view(&mut store);
 }
 
 /// R27: the core refuses it, whoever calls it.
@@ -1233,7 +1232,7 @@ fn neither_store_records_a_word_as_a_person() {
         Sqlite::open(&folder.path().join("people.dna")).unwrap(),
     );
     for store in [&mut memory as &mut dyn Store, &mut file] {
-        let cast = set_up(store);
+        let cast = new_view(store);
         let before = store.last().unwrap();
         let word = v::AWAITS;
         let capture = Capture {
@@ -1246,12 +1245,12 @@ fn neither_store_records_a_word_as_a_person() {
             Refusal::NotAPerson(word).into()
         );
         let me = Who::Held(cast.people[0]);
-        for (by, voice, eraser) in [(1, 0, 0), (0, 1, 0), (0, 0, 1)] {
+        for (by, included, eraser) in [(1, 0, 0), (0, 1, 0), (0, 0, 1)] {
             let who = |which| if which == 1 { Who::Held(word) } else { me.clone() };
-            let new = NewInstance {
+            let new = NewView {
                 name: "three".into(),
                 by: Some(who(by)),
-                voices: vec![who(voice)],
+                include: vec![who(included)],
                 may_erase: vec![who(eraser)],
                 ..Default::default()
             };
@@ -1262,10 +1261,10 @@ fn neither_store_records_a_word_as_a_person() {
             fields: vec![],
             by: word,
             why: None,
-            instance: None,
+            view: None,
         };
         assert_eq!(store.erase(&erase, NOW).unwrap_err(), Refusal::NotAPerson(word).into());
-        let dropped = store.drop_replaced(Some(cast.instance), word, NOW);
+        let dropped = store.drop_replaced(Some(cast.view), word, NOW);
         assert_eq!(dropped.unwrap_err(), Refusal::NotAPerson(word).into());
         assert_eq!(store.last().unwrap(), before, "nothing was recorded");
     }
@@ -1278,7 +1277,7 @@ fn the_time_of_a_recording_can_be_a_handle() {
     let place = folder.path().join("dna.db");
     let (mut memory, mut file) = (Memory::default(), Sqlite::open(&place).unwrap());
     for store in [&mut memory as &mut dyn Store, &mut file] {
-        let cast = set_up(store);
+        let cast = new_view(store);
         let point = store.last().unwrap().unwrap().id;
         let alias = NewDatum::default().link(v::ALIAS, point).link(v::OF, cast.people[1]);
         let capture = Capture {
@@ -1313,8 +1312,8 @@ fn a_message_waits_for_each_person_on_its_own() {
             let read = serde_json::from_value(request.clone()).unwrap();
             dna::api::run(store, &read, NOW).unwrap_or_else(|failure| panic!("{failure:?}: {request}"))
         };
-        let ana = ask(json!({ "do": "set-up", "name": "chat", "by": "Ana", "voices": ["Ana"] }))["by"].clone();
-        ask(json!({ "do": "set-up", "name": "one", "by": ana, "voices": [ana], "reads": { "awaits": "current" } }));
+        let ana = ask(json!({ "do": "new-view", "name": "chat", "by": "Ana", "include": ["Ana"] }))["by"].clone();
+        ask(json!({ "do": "new-view", "name": "one", "by": ana, "include": [ana], "reads": { "awaits": "current" } }));
         let made = ask(json!({ "do": "capture", "by": ana, "datums": [
             { "key": "ben" }, { "key": "cy" }, { "key": "dee" }, { "key": "thread" },
         ] }));
@@ -1322,8 +1321,8 @@ fn a_message_waits_for_each_person_on_its_own() {
         let (ben, cy, dee) = (key("ben"), key("cy"), key("dee"));
 
         // Whether the waits in the state of a message disagree, and whom they name.
-        let state = |ask: &mut Ask, message: &Value, instance| {
-            let asked = json!({ "instance": instance });
+        let state = |ask: &mut Ask, message: &Value, view| {
+            let asked = json!({ "view": view });
             let told = ask(json!({ "do": "state", "thing": message, "field": "awaits", "asked": asked }));
             let field = &told["state"][0];
             let facts = field["facts"].as_array().cloned().unwrap_or_default();
@@ -1331,7 +1330,7 @@ fn a_message_waits_for_each_person_on_its_own() {
             (field["disagree"] == json!(true), named)
         };
         // What still waits, asked from the side of a person or of a message.
-        let waits = |ask: &mut Ask, role: &str, to: &Value, instance: &str| {
+        let waits = |ask: &mut Ask, role: &str, to: &Value, view: &str| {
             let told = ask(json!({
                 "do": "connecting",
                 "connects": [{ "role": role, "to": to }, { "role": "field", "to": "awaits" }],
@@ -1339,7 +1338,7 @@ fn a_message_waits_for_each_person_on_its_own() {
                     { "role": "answers", "step": "subject" },
                     { "role": "subject", "connects": [{ "role": "field", "to": "dealt with" }] },
                 ],
-                "asked": { "instance": instance },
+                "asked": { "view": view },
             }));
             told["answers"][0]["datums"].as_array().unwrap().clone()
         };
@@ -1350,8 +1349,8 @@ fn a_message_waits_for_each_person_on_its_own() {
                 .map(|one| one["connects"]["subject"][0].clone())
                 .collect::<Value>()
         };
-        let still = |ask: &mut Ask, message: &Value, instance: &str| {
-            let found = waits(ask, "subject", message, instance);
+        let still = |ask: &mut Ask, message: &Value, view: &str| {
+            let found = waits(ask, "subject", message, view);
             found
                 .iter()
                 .map(|one| one["connects"]["value"][0].clone())
@@ -1386,7 +1385,7 @@ fn a_message_waits_for_each_person_on_its_own() {
         assert_eq!(state(&mut ask, &message, "chat"), (false, json!([ben, cy])));
         assert_eq!(inbox(&mut ask, &ben), json!([both, message]));
         assert_eq!(inbox(&mut ask, &cy), json!([both, message]));
-        // An instance can read them by a rule of its own.
+        // A view can read them by a rule of its own.
         assert!(state(&mut ask, &both, "one").0);
         assert_eq!(state(&mut ask, &message, "one"), (false, json!([cy])));
         assert_eq!(still(&mut ask, &message, "one"), json!([cy]));
@@ -1407,7 +1406,7 @@ fn a_message_waits_for_each_person_on_its_own() {
 
         // One that is moved to somebody else has ended for the first, and does not come back when another is added.
         let moved =
-            json!({ "do": "edit", "fact": for_cy, "value": dee, "meaning": "happened", "by": ana, "instance": "chat" });
+            json!({ "do": "edit", "fact": for_cy, "value": dee, "meaning": "happened", "by": ana, "view": "chat" });
         ask(moved);
         assert_eq!(still(&mut ask, &message, "chat"), json!([ben, dee]));
         assert_eq!(state(&mut ask, &message, "chat"), (false, json!([ben, cy, dee])));
@@ -1433,8 +1432,8 @@ fn a_message_mentions_whom_the_app_names() {
             let read = serde_json::from_value(request.clone()).unwrap();
             dna::api::run(store, &read, NOW).unwrap_or_else(|failure| panic!("{failure:?}: {request}"))
         };
-        let me = ask(json!({ "do": "set-up", "name": "chat", "by": "me", "voices": ["me"] }))["by"].clone();
-        ask(json!({ "do": "set-up", "name": "one", "by": me, "voices": [me], "reads": { "mentions": "current" } }));
+        let me = ask(json!({ "do": "new-view", "name": "chat", "by": "me", "include": ["me"] }))["by"].clone();
+        ask(json!({ "do": "new-view", "name": "one", "by": me, "include": [me], "reads": { "mentions": "current" } }));
         let made = ask(json!({ "do": "capture", "by": me, "datums": [
             { "key": "ben" }, { "content": "Ben", "connects": { "subject": "#ben", "field": "name" } },
             { "key": "other" }, { "content": "Ben", "connects": { "subject": "#other", "field": "name" } },
@@ -1447,8 +1446,8 @@ fn a_message_mentions_whom_the_app_names() {
         let (ben, other, both) = (key("ben"), key("other"), key("both"));
 
         // For each field of the state, whether it disagrees, and whom its facts name.
-        let state = |ask: &mut Ask, message: &Value, instance| {
-            let asked = json!({ "instance": instance });
+        let state = |ask: &mut Ask, message: &Value, view| {
+            let asked = json!({ "view": view });
             let told = ask(json!({ "do": "state", "thing": message, "field": "mentions", "asked": asked }));
             let field = &told["state"][0];
             let facts = field["facts"].as_array().cloned().unwrap_or_default();
@@ -1463,7 +1462,7 @@ fn a_message_mentions_whom_the_app_names() {
         // The messages that mention somebody.
         let naming = |ask: &mut Ask, person: &Value| {
             let connects = json!([{ "role": "value", "to": person }, { "role": "field", "to": "mentions" }]);
-            let told = ask(json!({ "do": "connecting", "connects": connects, "asked": { "instance": "chat" } }));
+            let told = ask(json!({ "do": "connecting", "connects": connects, "asked": { "view": "chat" } }));
             let found = told["answers"][0]["datums"].as_array().unwrap().clone();
             found
                 .iter()
@@ -1478,7 +1477,7 @@ fn a_message_mentions_whom_the_app_names() {
         // Two together, who have one name.
         assert_eq!(whole(&mut ask, &both), json!([ben, other]));
         assert_eq!(naming(&mut ask, &ben), json!([both]));
-        // An instance can read them by a rule of its own.
+        // A view can read them by a rule of its own.
         assert!(state(&mut ask, &both, "one").0);
 
         // DNA reads no text, and a mention waits for nothing.
@@ -1490,7 +1489,7 @@ fn a_message_mentions_whom_the_app_names() {
         // One is added later, and another after it.
         let first = mention(&mut ask, &message, &ben);
         let waits = json!([{ "role": "subject", "to": message }, { "role": "field", "to": "awaits" }]);
-        let waits = ask(json!({ "do": "connecting", "connects": waits, "asked": { "instance": "chat" } }));
+        let waits = ask(json!({ "do": "connecting", "connects": waits, "asked": { "view": "chat" } }));
         assert_eq!(waits["answers"][0]["datums"], json!([]));
         mention(&mut ask, &message, &other);
         assert_eq!(whole(&mut ask, &message), json!([ben, other]));
@@ -1505,7 +1504,7 @@ fn a_message_mentions_whom_the_app_names() {
         let kept = json!([{ "content": "it is for Ben", "connects": { "derived from": message } }]);
         let kept = ask(json!({ "do": "capture", "by": me, "datums": kept }))["ids"][0].clone();
         let stands = |ask: &mut Ask| {
-            let told = ask(json!({ "do": "fresh", "answers": [kept], "asked": { "instance": "chat" } }));
+            let told = ask(json!({ "do": "fresh", "answers": [kept], "asked": { "view": "chat" } }));
             told["answers"][0]["state"].clone()
         };
         assert_eq!(stands(&mut ask), "fresh");
@@ -1521,8 +1520,7 @@ fn a_message_mentions_whom_the_app_names() {
 
         // An edit that says that the world changed leaves the earlier one in the state, and the later one names it.
         let first = key("first");
-        let edit =
-            json!({ "do": "edit", "fact": first, "value": me, "meaning": "happened", "by": me, "instance": "chat" });
+        let edit = json!({ "do": "edit", "fact": first, "value": me, "meaning": "happened", "by": me, "view": "chat" });
         ask(edit);
         let (disagree, named, facts) = state(&mut ask, &both, "chat");
         assert_eq!((disagree, named), (false, json!([ben, other, me])));
@@ -1532,14 +1530,14 @@ fn a_message_mentions_whom_the_app_names() {
         assert_eq!(naming(&mut ask, &me), json!([both]));
         // One that says that it was a mistake takes its place.
         let edit = json!({ "do": "edit", "fact": facts[1]["id"], "value": ben, "meaning": "recorded wrongly", "by": me,
-            "instance": "chat" });
+            "view": "chat" });
         ask(edit);
         assert_eq!(whole(&mut ask, &both), json!([ben, me, ben]));
         assert_eq!(naming(&mut ask, &ben), json!([both]));
 
         // R220: a rule that cannot be used leaves the default one.
-        let chat = ask(json!({ "do": "instances" }))["instances"][0]["id"].clone();
-        let rule = json!([{ "connects": { "instance": chat, "reads": "mentions", "by rule": "happened" } }]);
+        let chat = ask(json!({ "do": "views" }))["views"][0]["id"].clone();
+        let rule = json!([{ "connects": { "view": chat, "reads": "mentions", "by rule": "happened" } }]);
         ask(json!({ "do": "capture", "by": me, "datums": rule }));
         assert_eq!(whole(&mut ask, &both).as_array().unwrap().len(), 3);
     }
@@ -1575,7 +1573,7 @@ fn a_store_with_a_lost_replacement_opens() {
     };
     let [me, ann, job, teacher, pilot] = ["me", "ann", "job", "teacher", "pilot"].map(id);
     let job_of_ann = |store: &mut Sqlite| {
-        let state = json!({ "do": "state", "thing": ann, "field": job, "asked": { "instance": "old" } });
+        let state = json!({ "do": "state", "thing": ann, "field": job, "asked": { "view": "old" } });
         let facts = ask(store, state)["state"][0]["facts"].clone();
         let facts = facts.as_array().cloned().unwrap_or_default();
         facts
@@ -1583,7 +1581,8 @@ fn a_store_with_a_lost_replacement_opens() {
             .map(|fact| fact["content"].clone())
             .collect::<Vec<_>>()
     };
-    let replacing = json!({ "do": "connecting", "connects": [{ "role": "replaces", "to": teacher }], "asked": { "instance": "old" } });
+    let replacing =
+        json!({ "do": "connecting", "connects": [{ "role": "replaces", "to": teacher }], "asked": { "view": "old" } });
     assert_eq!(job_of_ann(&mut store), Vec::<Value>::new(), "as before");
     assert_eq!(ask(&mut store, replacing)["answers"][0]["datums"][0]["id"], pilot);
     let capture = |datums: Value| json!({ "do": "capture", "by": me, "datums": datums });

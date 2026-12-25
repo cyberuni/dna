@@ -10,6 +10,8 @@ Agent wording of the outcome, from the parent's table of children.
 
 The specification, "Kept answers and staleness", use U4 of the plan, and the last comment on issue 16.
 
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
 ## UC34.1
 
 Induced from the source it names.
@@ -29,6 +31,8 @@ From the decision graph: a path that does not reach the goal, which the sources 
 ## UC35
 
 Use U4 of the plan: "A source changes, and DNA names what was derived from it."
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 ## UC35.1
 
@@ -119,6 +123,10 @@ Voices protect an open network. The answer was worked out without what the new v
 Finding of the cold judge, 2026-12-22. It says whose datums count then and now.
 
 Finding of the cold judge, second round, 2026-12-22. It agrees with R816 and with a voice that was removed.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 ## R814
 
@@ -215,6 +223,8 @@ Bounds what is promised, and says that the rest is free (D98). Updated through t
 An application that follows the feed passes on what it was given, and need not work out what a new fact touches.
 
 Finding of the cold judge, 2026-12-22. It agrees with R832.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 ## R831
 

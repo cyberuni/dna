@@ -1,4 +1,4 @@
-//! What an instance says of itself. Each part is a datum attached to the instance.
+//! What a view says of itself. Each part is a datum attached to the view.
 
 use super::{
     reader::{attached, correctors},
@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Schema {
-    pub voices: HashSet<Id>,
+    pub includes: HashSet<Id>,
     rules: HashMap<Id, HashSet<Id>>,
     edits: HashMap<Id, HashSet<Id>>,
     pub may_drop: HashSet<Id>,
@@ -26,24 +26,24 @@ fn default_rule(field: Id) -> Id {
 }
 
 impl Schema {
-    /// The schema as recorded up to `cut`. A change has effect only when its author was a voice when it was
+    /// The schema as recorded up to `cut`. A change has effect only when the view included its author when it was
     /// recorded, so nobody can admit themselves (R18).
-    pub fn read<N: Network + ?Sized>(network: &N, instance: Id, cut: Id) -> Result<Schema, Refusal> {
-        let set_up = match network.recording(instance)? {
+    pub fn read<N: Network + ?Sized>(network: &N, view: Id, cut: Id) -> Result<Schema, Refusal> {
+        let new_view = match network.recording(view)? {
             Some(recording) if recording.id <= cut => recording.id,
             Some(_) => {
-                let is_one = Schema::read(network, instance, Id::AFTER_ALL).is_ok();
+                let is_one = Schema::read(network, view, Id::AFTER_ALL).is_ok();
                 let refusal = if is_one {
-                    Refusal::NotYetAnInstance
+                    Refusal::NotYetAView
                 } else {
-                    Refusal::NotAnInstance
+                    Refusal::NotAView
                 };
-                return Err(refusal(instance));
+                return Err(refusal(view));
             }
-            None => return Err(Refusal::NotAnInstance(instance)),
+            None => return Err(Refusal::NotAView(view)),
         };
         let mut parts: BTreeMap<Id, Datum> = BTreeMap::new();
-        for (_, id) in network.attached(instance, Some(v::INSTANCE))? {
+        for (_, id) in network.attached(view, Some(v::VIEW))? {
             parts.extend(network.find(id)?.map(|datum| (id, datum)));
         }
         // A correction may itself be corrected, so gather until nothing new is found.
@@ -72,23 +72,18 @@ impl Schema {
         let mut in_effect: HashSet<Id> = HashSet::new();
         let mut schema = Schema::default();
         for (recording, (by, ids)) in captures {
-            if recording == set_up || schema.voices.contains(&by) {
+            if recording == new_view || schema.includes.contains(&by) {
                 in_effect.extend(ids);
-                schema = Schema::of(instance, &parts, &corrections, &in_effect);
+                schema = Schema::of(view, &parts, &corrections, &in_effect);
             }
         }
         if in_effect.is_empty() {
-            return Err(Refusal::NotAnInstance(instance));
+            return Err(Refusal::NotAView(view));
         }
         Ok(schema)
     }
 
-    fn of(
-        instance: Id,
-        parts: &BTreeMap<Id, Datum>,
-        corrections: &HashMap<Id, Vec<Id>>,
-        in_effect: &HashSet<Id>,
-    ) -> Self {
+    fn of(view: Id, parts: &BTreeMap<Id, Datum>, corrections: &HashMap<Id, Vec<Id>>, in_effect: &HashSet<Id>) -> Self {
         let mut corrected: HashMap<Id, bool> = HashMap::new();
         // Corrections are always newer than what they correct, so newest first settles each one once.
         for id in parts.keys().rev() {
@@ -99,10 +94,10 @@ impl Schema {
         }
         let mut schema = Schema::default();
         for (id, part) in parts {
-            if !in_effect.contains(id) || corrected[id] || part.one(v::INSTANCE) != Some(instance) {
+            if !in_effect.contains(id) || corrected[id] || part.one(v::VIEW) != Some(view) {
                 continue;
             }
-            schema.voices.extend(part.all(v::VOICE));
+            schema.includes.extend(part.all(v::INCLUDES));
             schema.may_drop.extend(part.all(v::MAY_DROP));
             schema.may_erase.extend(part.all(v::MAY_ERASE));
             for field in part.all(v::READS) {

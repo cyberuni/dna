@@ -8,133 +8,124 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
     ("store show", &["dna store show"]),
     ("store check", &["dna store check"]),
     ("store copy", &["dna store copy <file> --by <your-identity>"]),
+    ("view", &["dna view list", "dna view new notebook --by <you>"]),
+    ("view list", &["dna view list"]),
     (
-        "instance",
-        &["dna instance list", "dna instance set-up notebook --by <you>"],
-    ),
-    ("instance list", &["dna instance list"]),
-    (
-        "instance set-up",
+        "view new",
         &[
-            "dna instance set-up notebook --by <you>",
-            "dna instance set-up team --by <you> --voice <you> --voice helper",
+            "dna view new notebook --by <you>",
+            "dna view new team --by <you> --include <you> --include helper",
         ],
     ),
-    (
-        "instance add-voice",
-        &["dna instance add-voice helper --by <you> --instance <instance>"],
-    ),
-    ("datum", &["dna datum add 'Buy milk' --by <you> --instance <instance>"]),
+    ("view change", &["dna view change <view> --include helper --by <you>"]),
+    ("datum", &["dna datum add 'Buy milk' --by <you> --view <view>"]),
     (
         "datum add",
         &[
-            "dna datum add 'Buy milk' --by <you> --instance <instance>",
-            "dna datum add --name Groceries --handle list:groceries --by <you> --instance <instance>",
+            "dna datum add 'Buy milk' --by <you> --view <view>",
+            "dna datum add --name Groceries --handle list:groceries --by <you> --view <view>",
         ],
     ),
     (
         "datum capture",
         &[r#"dna datum capture '{"by":"<your-identity>","datums":[{"content":"Ann"}]}'"#],
     ),
-    ("datum get", &["dna datum get <datum> --instance <instance>"]),
+    ("datum get", &["dna datum get <datum> --view <view>"]),
     (
         "datum show",
         &[
-            "dna datum show <datum> --instance <instance>",
-            "dna datum show <datum> --field name --instance <instance>",
+            "dna datum show <datum> --view <view>",
+            "dna datum show <datum> --field name --view <view>",
         ],
     ),
-    ("datum find", &["dna datum find acme/shop#12 --instance <instance>"]),
+    ("datum find", &["dna datum find acme/shop#12 --view <view>"]),
     (
         "datum search",
         &[
-            "dna datum search sourdough starter --instance <instance>",
-            "dna datum search 'buy milk' --corrected-too --most 10 --instance <instance>",
+            "dna datum search sourdough starter --view <view>",
+            "dna datum search 'buy milk' --corrected-too --most 10 --view <view>",
         ],
     ),
     (
         "datum connections",
-        &["dna datum connections <datum> --role value --instance <instance>"],
+        &["dna datum connections <datum> --role value --view <view>"],
     ),
     (
         "datum erase",
-        &["dna datum erase <datum> --field text --by <you> --instance <instance>"],
+        &["dna datum erase <datum> --field text --by <you> --view <view>"],
     ),
-    ("set", &["dna set show list:groceries --instance <instance>"]),
+    ("set", &["dna set show list:groceries --view <view>"]),
     (
         "set show",
         &[
-            "dna set show list:groceries --instance <instance>",
-            "dna set show list:groceries --without-field done --instance <instance>",
-            "dna set show <set> --depth 3 --instance <instance>",
+            "dna set show list:groceries --view <view>",
+            "dna set show list:groceries --without-field done --view <view>",
+            "dna set show <set> --depth 3 --view <view>",
         ],
     ),
     (
         "set add",
         &[
-            "dna set add list:groceries --name Milk --by <you> --instance <instance>",
-            "dna set add <set> <datum> --by <you> --instance <instance>",
+            "dna set add list:groceries --name Milk --by <you> --view <view>",
+            "dna set add <set> <datum> --by <you> --view <view>",
         ],
     ),
     (
         "set move",
-        &["dna set move <datum> --from todo --to done --by <you> --instance <instance>"],
+        &["dna set move <datum> --from todo --to done --by <you> --view <view>"],
     ),
-    (
-        "fact",
-        &["dna fact add <thing> age 30 --by <you> --instance <instance>"],
-    ),
+    ("fact", &["dna fact add <thing> age 30 --by <you> --view <view>"]),
     (
         "fact add",
         &[
-            "dna fact add <thing> age 30 --by <you> --instance <instance>",
-            "dna fact add <thing> job nurse --starts 2025-03-01 --by <you> --instance <instance>",
+            "dna fact add <thing> age 30 --by <you> --view <view>",
+            "dna fact add <thing> job nurse --starts 2025-03-01 --by <you> --view <view>",
         ],
     ),
     (
         "fact edit",
         &[
-            "dna fact edit <thing> age 31 --meaning happened --by <you> --instance <instance>",
-            "dna fact edit --fact <fact> 31 --meaning recorded-wrongly --by <you> --instance <instance>",
+            "dna fact edit <thing> age 31 --meaning happened --by <you> --view <view>",
+            "dna fact edit --fact <fact> 31 --meaning recorded-wrongly --by <you> --view <view>",
         ],
     ),
     (
         "fact withdraw",
         &[
-            "dna fact withdraw <thing> done --by <you> --instance <instance>",
+            "dna fact withdraw <thing> done --by <you> --view <view>",
             "dna fact withdraw --fact <fact> --by <you>",
         ],
     ),
-    ("fact history", &["dna fact history <thing> age --instance <instance>"]),
+    ("fact history", &["dna fact history <thing> age --view <view>"]),
     (
         "fact drop-replaced",
-        &["dna fact drop-replaced --by <you> --instance <instance>"],
+        &["dna fact drop-replaced --by <you> --view <view>"],
     ),
-    ("answer", &["dna answer --instance <instance>"]),
+    ("answer", &["dna answer --view <view>"]),
     (
         "answer keep",
-        &["dna answer keep 'Ann is a nurse' --from <datum> --by <you> --instance <instance>"],
+        &["dna answer keep 'Ann is a nurse' --from <datum> --by <you> --view <view>"],
     ),
     (
         "answer list",
         &[
-            "dna answer list --state stale --instance <instance>",
-            "dna answer list <datum> --instance <instance>",
+            "dna answer list --state stale --view <view>",
+            "dna answer list <datum> --view <view>",
         ],
     ),
-    ("answer check", &["dna answer check <datum> --instance <instance>"]),
-    ("inbox", &["dna inbox --by <you> --instance <instance>"]),
-    ("thread", &["dna thread --instance <instance>"]),
-    ("thread list", &["dna thread list --instance <instance>"]),
+    ("answer check", &["dna answer check <datum> --view <view>"]),
+    ("inbox", &["dna inbox --by <you> --view <view>"]),
+    ("thread", &["dna thread --view <view>"]),
+    ("thread list", &["dna thread list --view <view>"]),
     (
         "thread read",
-        &["dna thread read <thread> --part last --most 20 --instance <instance>"],
+        &["dna thread read <thread> --part last --most 20 --view <view>"],
     ),
     (
         "thread post",
         &[
-            "dna thread post <thread> 'Shall we ship?' --awaits <person> --by <you> --instance <instance>",
-            "dna thread post <thread> 'Yes' --answers <message> --by <you> --instance <instance>",
+            "dna thread post <thread> 'Shall we ship?' --awaits <person> --by <you> --view <view>",
+            "dna thread post <thread> 'Yes' --answers <message> --by <you> --view <view>",
         ],
     ),
     ("change", &["dna change recent"]),
@@ -145,7 +136,7 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
     ("change recent", &["dna change recent --most 20"]),
     ("open", &["dna open", "dna open --no-browser"]),
     ("do", &[r#"dna do '{"do":"about"}'"#]),
-    ("mcp", &["dna mcp --by <your-identity> --instance <instance>"]),
+    ("mcp", &["dna mcp --by <your-identity> --view <view>"]),
     ("service", &["dna service status"]),
     ("service status", &["dna service status"]),
     ("service start", &["dna service start"]),
@@ -217,7 +208,7 @@ mod tests {
                 let typed = example
                     .replace("<your-identity>", "abc/1")
                     .replace("<you>", "Ann")
-                    .replace("<instance>", "notebook")
+                    .replace("<view>", "notebook")
                     .replace("<file>", "copy.dna")
                     .replace("<fact>", "abc/2")
                     .replace("<datum>", "abc/3")

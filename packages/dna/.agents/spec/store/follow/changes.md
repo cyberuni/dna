@@ -76,6 +76,8 @@ Without the names an application could not remove what it shows.
 
 The vocabulary is the same in every store, so it is no change.
 
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
 ## R309
 
 Voices are a setting of a question. The feed is not a question.

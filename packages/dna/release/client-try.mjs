@@ -16,14 +16,14 @@ const manifest = JSON.parse(readFileSync(join(here, '../package.json'), 'utf8'))
 const application = (types) => `import { dna${types ? ', type Id' : ''} } from '@cyberuni/dna'
 
 const { ask } = dna({ store: 'try.dna' })
-const { by } = await ask({ do: 'set-up', name: 'try', by: 'Ada', voices: ['Ada'] })
+const { by } = await ask({ do: 'new-view', name: 'try', by: 'Ada', include: ['Ada'] })
 const { keys } = await ask({
 	do: 'capture',
 	by,
 	datums: [{ key: 'mara' }, { content: 'Mara', connects: { subject: '#mara', field: 'name' } }],
 })
 const thing${types ? ': Id' : ''} = keys.mara
-const { state } = await ask({ do: 'state', thing, asked: { instance: 'try' } })
+const { state } = await ask({ do: 'state', thing, asked: { view: 'try' } })
 if (state[0]?.facts?.[0]?.content !== 'Mara') throw new Error('the datum was not read back')
 `
 

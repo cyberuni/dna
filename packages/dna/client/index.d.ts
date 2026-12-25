@@ -11,18 +11,18 @@ export interface Part {
 	most?: number
 }
 
-/** The instance in use, and the settings of a question. */
+/** The view in use, and the settings of a question. */
 export interface Asked {
-	/** The name or the identity of an instance. */
-	instance?: string
+	/** The name or the identity of a view. */
+	view?: string
 	/** Only what was recorded by then: a time, or a point from an earlier answer. */
 	recorded_by?: string
 	/** What held in the world then: a date, or a point on a timeline, such as a chapter. */
 	at?: string
 	/** The scopes to read. `null` stands for the facts that belong to none, which is the default. */
 	scopes?: (Id | null)[]
-	/** Whose datums count. The instance decides by default. */
-	voices?: 'every' | Id[]
+	/** Whose datums count. The view decides by default. */
+	only?: 'every' | Id[]
 }
 
 export interface NewDatum {
@@ -58,7 +58,7 @@ export interface Without {
 	author?: Id
 }
 
-/** A question that must find nothing, or nothing is captured. Only the voices that count are seen: `every` sees all. */
+/** A question that must find nothing, or nothing is captured. Only those that count are seen: `only: "every"` sees all. */
 export type Unless =
 	| { do: 'handle'; handle: string; asked?: Asked }
 	| { do: 'connecting'; connects: { to: Id; role?: Id }[]; without?: Without[]; after?: Id; asked?: Asked }
@@ -71,11 +71,11 @@ export interface Requests {
 	about: {}
 	/** Whether the store is whole. It reads everything, which takes a while in a large store. */
 	check: {}
-	instances: {}
-	'set-up': {
+	views: {}
+	'new-view': {
 		name: string
 		by?: string
-		voices: string[]
+		include: string[]
 		reads?: Record<Id, 'current' | 'every' | 'sum'>
 		edits?: Record<Id, 'happened' | 'recorded wrongly'>
 		may_drop?: Id[]
@@ -99,10 +99,10 @@ export interface Requests {
 		value?: Id
 		meaning?: 'happened' | 'recorded wrongly'
 		starts?: string
-		instance?: string
+		view?: string
 		by: Id
 	} & Why
-	get: { ids: Id[]; instance?: string }
+	get: { ids: Id[]; view?: string }
 	state: { thing: Id; field?: Id; asked?: Asked }
 	members: { set: Id; fields?: Id[]; without?: Without[]; after?: Id; part?: Part; asked?: Asked }
 	timeline: { scope: Id; asked?: Asked }
@@ -132,17 +132,17 @@ export interface Requests {
 		most?: number
 		asked?: Omit<Asked, 'at'>
 	}
-	recent: { before?: Id | 'beginning'; most?: number; within?: number; instance?: string }
-	changes: { after?: Id | 'beginning' | 'now'; most?: number; within?: number; instance?: string }
+	recent: { before?: Id | 'beginning'; most?: number; within?: number; view?: string }
+	changes: { after?: Id | 'beginning' | 'now'; most?: number; within?: number; view?: string }
 	erase: {
 		datums: Id[]
 		/** The facts about the datums in these fields go too, in every version. `text` for the words of a message. */
 		fields?: Id[]
 		by: Id
 		why?: Id
-		instance?: string
+		view?: string
 	}
-	drop: { by: Id; instance?: string }
+	drop: { by: Id; view?: string }
 	/** `place` is the full path of the file to make. */
 	copy: { place: string; by: Id; why?: Id }
 }
@@ -175,7 +175,7 @@ export interface Fact extends Datum {
 export interface FieldState {
 	field: Id
 	scope: Id | null
-	/** How the instance reads the field: the one that holds, every one there was, or the total. */
+	/** How the view reads the field: the one that holds, every one there was, or the total. */
 	rule: 'current' | 'every' | 'sum'
 	/** What holds. Absent when the field is read as a sum. */
 	facts?: Fact[]
@@ -283,8 +283,8 @@ export interface Answers {
 		/** What a check cannot find. */
 		cannot_find: string
 	} & Named
-	instances: { instances: { id: Id; name: string | null; voices: Id[] }[] } & Named
-	'set-up': { instance: Id; by: Id; point: Id }
+	views: { views: { id: Id; name: string | null; includes: Id[] }[] } & Named
+	'new-view': { view: Id; by: Id; point: Id }
 	capture: { ids: Id[]; keys: Record<string, Id>; point: Id; at: string }
 	post: { message: Id; by: Id; point: Id; at: string }
 	edit: { fact: Id; point: Id }
@@ -380,12 +380,12 @@ export type Cause =
 	| 'no-author'
 	| 'no-datum'
 	| 'no-dna'
-	| 'no-instance'
+	| 'no-view'
 	| 'no-key'
 	| 'no-location'
 	| 'no-such-key'
 	| 'no-text'
-	| 'no-voice'
+	| 'nothing-included'
 	| 'no-world-time'
 	| 'not-a-fact'
 	| 'not-a-store'
@@ -393,8 +393,8 @@ export type Cause =
 	| 'not-an-identity'
 	| 'not-a-member'
 	| 'not-a-person'
-	| 'not-an-instance'
-	| 'not-an-instance-yet'
+	| 'not-a-view'
+	| 'not-a-view-yet'
 	| 'not-content'
 	| 'not-derived'
 	| 'not-held'

@@ -436,6 +436,14 @@ test('what a service does not have is named, and what may bring it (R557, R567)'
 	}
 })
 
+test('an unknown part inside a connection is named, and what may bring it (R557, R962)', async () => {
+	const { ask } = opened()
+	const datums = [{ connects: { subject: { idd: 'a/1' } } }]
+	const { cause, message } = await ask({ do: 'capture', by: 'a/1', datums }).catch((error) => error)
+	assert.equal(cause, 'not-understood')
+	assert.match(message, /^unknown field `idd`, .* for the role `subject`\. If that part is spelled right, a newer DNA/)
+})
+
 test('a service whose store is gone is not replaced', async () => {
 	const { store, ask } = opened()
 	await ask({ do: 'about' })

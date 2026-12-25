@@ -1,6 +1,6 @@
 //! The requests, as they are written in JSON.
 
-use serde::Deserialize;
+use serde::{de::Error, Deserialize};
 use serde_json::Value;
 use std::{collections::BTreeMap, num::NonZeroUsize};
 
@@ -148,11 +148,27 @@ pub enum AskedState {
     Unknown,
 }
 
-#[derive(Clone, Debug, Deserialize)]
-#[serde(untagged)]
+#[derive(Clone, Debug)]
 pub enum OneOrMany {
     One(String),
     Many(Vec<String>),
+}
+
+/// Written out, because what serde derives here does not say what is wrong.
+impl<'de> Deserialize<'de> for OneOrMany {
+    fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let one = |value: Value| match value.as_object().and_then(|parts| parts.keys().next()) {
+            // The client reads the first words, and says that a newer DNA may have the part.
+            Some(part) => Err(D::Error::custom(format!(
+                "unknown field `{part}`, expected a string or a list of strings"
+            ))),
+            None => String::deserialize(value).map_err(D::Error::custom),
+        };
+        Ok(match Value::deserialize(from)? {
+            Value::Array(all) => OneOrMany::Many(all.into_iter().map(one).collect::<Result<_, _>>()?),
+            value => OneOrMany::One(one(value)?),
+        })
+    }
 }
 
 /// Which part of a long list to give. Without it, the whole list is given.
@@ -273,7 +289,10 @@ pub struct AskedDatum {
 
 fn in_order<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<(String, OneOrMany)>, D::Error> {
     let connects = serde_json::Map::<String, Value>::deserialize(from)?;
-    let one = |(role, to)| Ok((role, OneOrMany::deserialize(to).map_err(serde::de::Error::custom)?));
+    let one = |(role, to)| match OneOrMany::deserialize(to) {
+        Ok(to) => Ok((role, to)),
+        Err(why) => Err(D::Error::custom(format!("{why}, in `connects`, for the role `{role}`"))),
+    };
     connects.into_iter().map(one).collect()
 }
 

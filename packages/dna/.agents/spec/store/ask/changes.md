@@ -642,6 +642,8 @@ decisions#D87 Updated through the command: text.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+Revised on 2026-12-25 after a cold judge of the mended spec (decisions#D148). Updated: text.
+
 ## R275
 
 D57, and the time of R251. The size of the set is an agent choice. Asked in the parent, Q27.
@@ -653,6 +655,8 @@ decisions#D87 Updated through the command: text.
 ## R276
 
 D58: a merge gathers facts, and nothing else. Gathering lists too would make one part of a long list depend on several datums.
+
+A question can take in what was merged, 2026-12-25 (decisions#D148). Updated: text.
 
 ## R277
 
@@ -1002,6 +1006,12 @@ From the decision graph: a store with no thing and no note, 2026-12-25 (decision
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
 
+A thing was no thing any more when somebody used it as a field or a start, those that were merged were listed twice, and a note that connected in one role of DNA was left out, found by an independent review, 2026-12-25 (decisions#D148). Updated: text.
+
+Revised on 2026-12-25 after a cold judge of the mended spec (decisions#D148). Updated: text.
+
+Revised on 2026-12-25 after a last cold judge and the test over random stores (decisions#D148). Updated: text.
+
 ## R1052
 
 `dna datum` alone listed every datum that was stored, such as the text of an alias, and the owner approved that it shows the newest things and notes, 2026-12-25 (decisions#D148). What counts as one is the agent's choice. Added.
@@ -1023,3 +1033,33 @@ Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: 
 A thing with many facts can have a few notes about it, and they were found only by reading every fact, 2026-12-25 (decisions#D148). The form is the agent's choice. Added.
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+A note that names only a field was taken for a fact, and facts, memberships and notes have to be counted apart, 2026-12-25 (decisions#D148). Updated: text.
+
+Revised on 2026-12-25 after a cold judge of the mended spec (decisions#D148). Updated: text.
+
+## R1054
+
+After a merge, what linked to one of the two was not told of the other, although their facts were, found by an independent review, 2026-12-25 (decisions#D148). Added.
+
+Revised on 2026-12-25 after a cold judge of the mended spec (decisions#D148). Updated: text.
+
+## R1055
+
+An independent review found things and notes that were in no answer, and the brief of the mend asked for this rule, 2026-12-25 (decisions#D148). Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+## R1059
+
+A fact of a story was in no answer about the thing that did not name the story, found by an independent review, 2026-12-25 (decisions#D148). The form is the agent's choice. Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+## R1060
+
+`datum show` has to tell what became of a note, and that it was merged, by the rules of DNA and not by its own, 2026-12-25 (decisions#D148). The form is the agent's choice. Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+Revised again on 2026-12-25 after a third cold judge (decisions#D148). Updated: text.

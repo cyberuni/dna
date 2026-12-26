@@ -716,6 +716,10 @@ Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
 
 Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
 
+The identities of every stored part said little and took a line, found when it was tried by hand, 2026-12-25 (decisions#D148). Updated: text.
+
+Revised on 2026-12-25 after a cold judge of the mended spec (decisions#D148). Updated: text.
+
 ## R580
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -1462,6 +1466,8 @@ The owner approved that `fact show` takes the place of `fact history` and of `da
 
 A link and a word are not one kind of data, 2026-12-25 (decisions#D148). Updated: text.
 
+A fact of a story says where it holds, 2026-12-25 (decisions#D148). Updated: text.
+
 ## R1028
 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
@@ -1492,6 +1498,8 @@ The owner approved `@` for a link, 2026-12-25 (decisions#D148). What each form m
 
 The owner approved `@` for a link, 2026-12-25 (decisions#D148). What is refused and offered is the agent's choice. Added.
 
+A person who links to somebody new mostly wants to add them, and only the text was offered, found when it was tried by hand, 2026-12-25 (decisions#D148). Updated: text.
+
 ## R1043
 
 The owner approved that the answer says when a word is also an alias or a name, 2026-12-25 (decisions#D148). Where it stays silent is the agent's choice. Added.
@@ -1510,11 +1518,21 @@ The owner approved that a name can be given twice, and that the answer says so, 
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
 
+`datum add --alias` took over the name of another without a word, found by an independent review, 2026-12-25 (decisions#D148). Updated: text.
+
 ## R1046
 
 The owner approved one command that shows all about a datum, 2026-12-25 (decisions#D148). The tables are the agent's choice. Added.
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+What linked to one that was merged was missing, and notes in some roles were in no table, found by an independent review, 2026-12-25 (decisions#D148). Updated: text.
+
+Revised on 2026-12-25 after a cold judge of the mended spec (decisions#D148). Updated: text.
+
+Revised again on 2026-12-25 after a third cold judge (decisions#D148). Updated: text.
+
+Revised on 2026-12-25 after a last cold judge and the test over random stores (decisions#D148). Updated: text.
 
 ## R1047
 
@@ -1522,17 +1540,29 @@ The brief of the work asked that a long list stops at 30 with the total, 2026-12
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
 
+The table `connects` had no limit, found by an independent review, 2026-12-25 (decisions#D148). Updated: text.
+
+Revised on 2026-12-25 after a cold judge of the mended spec (decisions#D148). Updated: text.
+
+Revised again on 2026-12-25 after a third cold judge (decisions#D148). Updated: text.
+
+Revised on 2026-12-25 after a last cold judge and the test over random stores (decisions#D148). Updated: text.
+
 ## R1048
 
 The owner settled that the only view of a store is used without naming it, 2026-12-25 (decisions#D148). What is shown without a view is the agent's choice. Added.
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
 
+The table `connects` had no limit, found by an independent review, 2026-12-25 (decisions#D148). Updated: text.
+
 ## R1049
 
 The owner approved that `dna datum` shows the newest things and notes, 2026-12-25 (decisions#D148). Added.
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+`--full` printed the raw answer, found by an independent review, 2026-12-25 (decisions#D148). Updated: text.
 
 ## R1050
 
@@ -1545,3 +1575,27 @@ Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: 
 The brief of the work set this limit, 2026-12-25 (decisions#D148). Added.
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+## R1056
+
+An independent review found notes that no answer showed, and the brief of the mend asked for this rule, 2026-12-25 (decisions#D148). Added.
+
+Revised on 2026-12-25 after a cold judge of the mended spec (decisions#D148). Updated: text.
+
+Revised on 2026-12-25 after a last cold judge and the test over random stores (decisions#D148). Updated: text.
+
+## R1057
+
+A fact of a story was shown as `gone`, and nothing said that it holds in the story, found by an independent review, 2026-12-25 (decisions#D148). The form is the agent's choice. Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+Revised on 2026-12-25 after a cold judge of the mended spec (decisions#D148). Updated: text.
+
+Revised again on 2026-12-25 after a fourth cold judge (decisions#D148). Updated: text.
+
+Revised on 2026-12-25 after a last cold judge and the test over random stores (decisions#D148). Updated: text.
+
+## R1058
+
+Each look-up by name read every name of the store, found by an independent review, 2026-12-25 (decisions#D149). The numbers are the agent's choice. Added.

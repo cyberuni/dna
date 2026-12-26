@@ -106,6 +106,8 @@ export type Place = { first: true } | { last: true } | { before: Id } | { after:
 export interface ViewSummary {
 	name: string
 	madeBy: Ref
+	/** Set when the view was removed. Removing the removal, by its id, brings it back. */
+	removed?: { id: Id; by: Ref; at: string }
 	includes: Ref[]
 	excluded: { who: Ref; by: Ref; at: string }[]
 }

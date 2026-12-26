@@ -21,21 +21,23 @@ A criterion that ends with "Waits for DNA" holds only when DNA can give what it 
 | --- | --- |
 | DN1 | The id of a removal, when a removed thing is shown |
 | DN2 | A backup with no file named, and a restore of one by the name `store show` lists |
-| DN3 | The number in all, for each page of the newest, a search, a list and the log |
-| DN4 | The page before, and a jump far down a list |
+| DN3 | The exact number in all, also above 100,000, for each page of the newest, a search, a list and the log, and for what links to a thing |
+| DN4 | A page of the size asked, from either end, the page before, and a jump far down |
 | DN5 | One step up or down without knowing the neighbor |
 | DN6 | The fields of a list's items, to order by |
 | DN7 | The log through the service, so that a page hears of changes made elsewhere |
 | DN8 | Telling whether a thing is a list, also one with no items |
-| DN9 | Removing a list or a view, and bringing back a removed list |
+| DN9 | Removing a list or a view, and bringing it back |
 | DN10 | `dna open --code`, and the service checking the code |
 | DN11 | The views, with who made each and whom it includes, for one person |
 | DN12 | The maker of a view may include themself when it does not include them |
 | DN13 | Which steps were one command, so that they can show as one row |
 | DN14 | All that links to a thing, past the first or last rows of one answer |
 | DN15 | Recording and showing what a thing or a fact was worked out from, and whether it needs another look |
+| DN16 | Values that are numbers, or true or false, kept and given as such |
+| DN17 | All that a refused name fits, each with its id and name, to choose from |
 
-DN1 to DN12 come from the needs N1 to N12 of the design of the draft, which mail and the issue cite. DN8, DN9 and DN12 differ from N8, N9 and N12. DN13 to DN15 are added here. N alone labels a non-goal.
+DN1 to DN12 come from the needs N1 to N12 of the design of the draft, which mail and the issue cite. DN3, DN4, DN8 and DN12 differ from N3, N4, N8 and N12. DN13 to DN17 are added here. N alone labels a non-goal.
 
 What each command does is settled at the commands (see References). This spec says what each request takes and gives, and what the portal needs beyond them.
 
@@ -326,13 +328,13 @@ What each command does is settled at the commands (see References). This spec sa
   <!-- ail sdd.from: UC1, ae3e2f2 -->
 - **R4** (derived) The person can search history too, find what needs another look, and find what was worked out from a thing. Waits for DNA: DN15.
   <!-- ail sdd.from: UC1, ae3e2f2 -->
-- **R5** (derived) Where DNA tells the number in all, a page says which rows it shows and of how many, and the person can go on and back. Waits for DNA: DN3, DN4.
+- **R5** (derived) A page says which rows it shows and of exactly how many, and the person can go on and back. Waits for DNA: DN3, DN4.
   <!-- ail sdd.from: UC1, ae3e2f2 -->
 - **R6** (derived) When nothing fits, the page says so and offers to add it.
   <!-- ail sdd.from: UC1, ae3e2f2 -->
 - **R7** (assumed) When one command added more than 100 things, they show as one row among the newest, such as 100,000 seeds added by one agent (Q5, assumed). Waits for DNA: DN13.
   <!-- ail sdd.from: UC1 -->
-- **R84** (derived) A term field=@name whose name fits no thing or several says so, and lists those that fit.
+- **R84** (derived) A term field=@name whose name fits no thing or several says so, and lists those that fit. Waits for DNA: DN17.
   <!-- ail sdd.from: UC1, ae3e2f2 -->
 
 ### UC2
@@ -343,7 +345,7 @@ What each command does is settled at the commands (see References). This spec sa
   <!-- ail sdd.from: UC2, ae3e2f2 -->
 - **R10** (derived) When another thing already has the name, the new one is still made, and the person is told which others have it.
   <!-- ail sdd.from: UC2, ae3e2f2 -->
-- **R11** (derived) A value that starts with `@` links to the thing with that id, alias or name. When none or several fit, nothing is recorded, and the person is shown up to 5 to choose from and how to write `@` as text.
+- **R11** (derived) A value that starts with `@` links to the thing with that id, alias or name. When none or several fit, nothing is recorded, and the person is shown all that fit, to choose from, and how to write `@` as text. Waits for DNA: DN17.
   <!-- ail sdd.from: UC2, ae3e2f2 -->
 - **R12** (derived) The fields name and text never take a link.
   <!-- ail sdd.from: UC2, ae3e2f2 -->
@@ -360,7 +362,7 @@ What each command does is settled at the commands (see References). This spec sa
   <!-- ail sdd.from: UC3, ae3e2f2 -->
 - **R16** (derived) The page shows what links to the thing: by which field and who said it, and which lists hold it and who put it there. Showing history does not add links that no longer hold.
   <!-- ail sdd.from: UC3, ae3e2f2 -->
-- **R17** (derived) When more links to a thing than one page holds, the page says how many there are and lets the person see more. Waits for DNA: DN14.
+- **R17** (derived) When more links to a thing than one page holds, the page says how many there are and lets the person see more. Waits for DNA: DN3, DN4, DN14.
   <!-- ail sdd.from: UC3, ae3e2f2 -->
 - **R18** (derived) A removed thing says who removed it and when. An erased thing says who erased it and when, keeps its id, and shows nothing that it said.
   <!-- ail sdd.from: UC3, ae3e2f2 -->
@@ -380,6 +382,8 @@ What each command does is settled at the commands (see References). This spec sa
 - **R24** (derived) After a change, every part of the portal that shows the thing shows the new state, with no reload.
   <!-- ail sdd.from: UC4, ae3e2f2 -->
 - **R25** (derived) When DNA refuses a change, the page says why in words, and nothing is recorded.
+  <!-- ail sdd.from: UC4, ae3e2f2 -->
+- **R90** (derived) A value written as a number, or as true or false, is kept and given back as such and shown as written, and a list ordered by that field is in number order. Waits for DNA: DN16.
   <!-- ail sdd.from: UC4, ae3e2f2 -->
 
 ### UC5
@@ -415,7 +419,7 @@ What each command does is settled at the commands (see References). This spec sa
   <!-- ail sdd.from: UC6, ae3e2f2 -->
 - **R38** (accepted) Every row of facts, of list items and of backups shows all its buttons at all times (Q59).
   <!-- ail sdd.from: UC6, dna#107, UC4, UC10 -->
-- **R83** (derived) An item name that fits several things is refused, the page lists them, and the list stays as it was.
+- **R83** (derived) An item name that fits several things is refused, the page lists them, and the list stays as it was. Waits for DNA: DN17.
   <!-- ail sdd.from: UC6, ae3e2f2 -->
 - **R87** (derived) From the page of a thing, the person puts it on a list.
   <!-- ail sdd.from: UC6, ae3e2f2 -->
@@ -436,7 +440,7 @@ What each command does is settled at the commands (see References). This spec sa
   <!-- ail sdd.from: UC7, ae3e2f2 -->
 - **R45** (derived) The person can read what the view includes, what anyone recorded, or what one recorded. The page says while it is not the view's own reading, and offers the way back.
   <!-- ail sdd.from: UC7, ae3e2f2 -->
-- **R78** (assumed) Only somebody a view includes can change or remove it. When the one acting made a view that does not include them, the page can offer one change, to include themself (Q8, assumed). Waits for DNA: DN11, DN12.
+- **R78** (assumed) Only somebody a view includes can change it, remove it or bring it back. When the one acting made a view that does not include them, the page can offer one change, to include themself (Q8, assumed). Waits for DNA: DN11, DN12.
   <!-- ail sdd.from: UC7, ae3e2f2 -->
 - **R80** (derived) Those offered to act as are everyone who made a view or is included in one. Waits for DNA: DN11.
   <!-- ail sdd.from: UC7, ae3e2f2 -->
@@ -447,10 +451,10 @@ What each command does is settled at the commands (see References). This spec sa
   <!-- ail sdd.from: UC8, ae3e2f2 -->
 - **R47** (derived) The person includes somebody in a view, also a new one, or excludes somebody. What is read changes with it, and nothing recorded is deleted.
   <!-- ail sdd.from: UC8, ae3e2f2 -->
-- **R48** (derived) The person adds a view, which starts from the view in use, and removes a view. The last view cannot be removed or emptied. Waits for DNA: DN9.
+- **R48** (derived) The person adds a view, which starts from the view in use, and removes a view, which deletes nothing. The last view cannot be removed or emptied. Waits for DNA: DN9.
   <!-- ail sdd.from: UC8, ae3e2f2 -->
-- **R81** (assumed) Before a view is removed, the page says that the portal cannot bring it back, and asks the person to confirm (Q9, assumed).
-  <!-- ail sdd.from: UC8, ae3e2f2 -->
+- **R81** (derived) Removing a view deletes nothing. The page says that the view can be brought back. With history shown, the removed views that the one acting made or that include them say who removed each and when, and offer to bring it back. It is refused when another view has taken the name. Waits for DNA: DN9.
+  <!-- ail sdd.from: UC8, ae3e2f2, https://github.com/cyberuni/dna/issues/100#issuecomment-8065565045 -->
 - **R82** (derived) A view name that is empty or already taken is refused. A refused change of a view changes nothing, and the page says why.
   <!-- ail sdd.from: UC8, ae3e2f2 -->
 
@@ -498,15 +502,15 @@ What each command does is settled at the commands (see References). This spec sa
   <!-- ail sdd.from: UC13, ae3e2f2 -->
 - **R62** (derived) `datum` and `datum search` take the words, the terms, what to narrow by, a page size, where to go on, and whether to reverse. They give rows of id, name, up to 3 facts, when added, whether removed, erased or a list, one row with a count and a doer for the many things one command added, the number in all, and where the next and the previous page start. Waits for DNA: DN3, DN4, DN8, DN13, DN15.
   <!-- ail sdd.from: UC13, ae3e2f2 -->
-- **R63** (derived) `datum show` takes a thing by id, alias or name, and where to go on in what links to it. It gives its id, name, aliases, facts, each as `fact show` gives it, whether it is a list, who added it and when, the removal or erasure, what it was worked out from and how much was worked out from it, whether it needs another look, and what links to it, with the field and who said each link, who put it on each list, the number of links in all, and where the next and the previous page of them start. Waits for DNA: DN1, DN4, DN8, DN14, DN15.
+- **R63** (derived) `datum show` takes a thing by id, alias or name, and where to go on in what links to it. It gives its id, name, aliases, facts, each as `fact show` gives it, whether it is a list, who added it and when, the removal or erasure, what it was worked out from and how much was worked out from it, whether it needs another look, and what links to it, with the field and who said each link, who put it on each list, the number of links in all, and where the next and the previous page of them start. Waits for DNA: DN1, DN3, DN4, DN8, DN14, DN15.
   <!-- ail sdd.from: UC13, ae3e2f2 -->
-- **R64** (derived) `fact show` takes a thing and a field, and gives for each fact its id, field, value, the thing it links to, who said it and when, since when, whether it is planned or erased, how it ended, by whom, when and what took its place, what it was worked out from, and whether it needs another look. Waits for DNA: DN15.
+- **R64** (derived) `fact show` takes a thing and a field, and gives for each fact its id, field, value, whether the value is a number, true or false, or text, the thing it links to, who said it and when, since when, whether it is planned or erased, how it ended, by whom, when and what took its place, what it was worked out from, and whether it needs another look. Waits for DNA: DN15, DN16.
   <!-- ail sdd.from: UC13, ae3e2f2 -->
-- **R65** (derived) `datum add` takes a name, facts, an alias and what it was worked out from, and gives the new thing's id and name, and who else has the name. `datum remove` takes a thing, a list included, or a removal to undo it. Waits for DNA: DN1, DN9, DN15.
+- **R65** (derived) `datum add` takes a name, facts, an alias and what it was worked out from, and gives the new thing's id and name, and who else has the name. `datum remove` takes a thing, a list included, or a removal to undo it. Waits for DNA: DN1, DN9, DN15, DN16.
   <!-- ail sdd.from: UC13, ae3e2f2 -->
 - **R66** (derived) `datum erase` takes a thing, and a field or a fact to erase only that, a confirmation, and the code for a whole thing. Without the confirmation it deletes nothing and gives what it would delete and what would stay. Waits for DNA: DN10.
   <!-- ail sdd.from: UC13, ae3e2f2 -->
-- **R67** (derived) `fact add` takes a thing, a field, a value, a date and a source. `fact change` takes a fact, a value and a date, or a thing and its new name. `fact correct` takes a fact, a value and a date. `fact remove` takes a fact, and gives what the field still holds and what is planned. Waits for DNA: DN15.
+- **R67** (derived) `fact add` takes a thing, a field, a value, a date and a source. `fact change` takes a fact, a value and a date, or a thing and its new name. `fact correct` takes a fact, a value and a date. `fact remove` takes a fact, and gives what the field still holds and what is planned. Waits for DNA: DN15, DN16.
   <!-- ail sdd.from: UC13, ae3e2f2 -->
 - **R68** (derived) `alias add` takes a thing and an alias, `alias change` the old and the new one, and `alias remove` the alias.
   <!-- ail sdd.from: UC13, ae3e2f2 -->
@@ -516,9 +520,9 @@ What each command does is settled at the commands (see References). This spec sa
   <!-- ail sdd.from: UC13, ae3e2f2 -->
 - **R71** (derived) `list change` takes a list, items to add by id, alias or name, items to take off and a place, and gives the things it made. `list move` takes an item with the list to leave and the list to join, or with a list and a place in it. Waits for DNA: DN5.
   <!-- ail sdd.from: UC13, ae3e2f2 -->
-- **R72** (derived) `view list` takes a person or agent, and gives the views that they made or that include them, or all views with none given. `view show` takes one view. Each gives the view's name, who made it, whom it includes and whom it used to, with who excluded each and when. Waits for DNA: DN11.
+- **R72** (derived) `view list` takes a person or agent, and whether to show history, and gives the views that they made or that include them, or all views with none given. `view show` takes one view. Each gives the view's name, who made it, whom it includes and whom it used to, with who excluded each and when. With history it also gives the removed views, each with the id of its removal, who removed it and when. Waits for DNA: DN9, DN11.
   <!-- ail sdd.from: UC13, ae3e2f2 -->
-- **R73** (derived) `view add` takes a name and whom to include, `view change` a view with whom to include and exclude, and `view remove` a view. Waits for DNA: DN9, DN12.
+- **R73** (derived) `view add` takes a name and whom to include, `view change` a view with whom to include and exclude, and `view remove` a view, or a removal to bring the view back. Waits for DNA: DN9, DN12.
   <!-- ail sdd.from: UC13, ae3e2f2 -->
 - **R74** (derived) `log` takes a thing, a doer, a date, a page size, where to go on and whether to reverse. It gives steps with their order, when, who, what was done, about what, field, value and old value, the number in all, and where the next and the previous page start. The page also hears when something new was recorded. Waits for DNA: DN3, DN4, DN7.
   <!-- ail sdd.from: UC13, ae3e2f2 -->
@@ -530,7 +534,7 @@ What each command does is settled at the commands (see References). This spec sa
   <!-- ail sdd.from: UC13, ae3e2f2 -->
 - **R88** (derived) Each request the portal makes of DNA is named after the command that it stands for, such as `datum show` and `list change`, and these names are part of the contract.
   <!-- ail sdd.from: UC13, https://github.com/cyberuni/dna/issues/107#issuecomment-8079597087, https://github.com/cyberuni/dna/issues/107#issuecomment-8079274182; sdd.why: V7 is set aside on purpose: the builder connects the portal by these names. -->
-- **R89** (derived) Wherever a request gives a thing, a person or an agent, it gives its id with its name, also in a list of those that a refused name fits, so that two with one name can be told apart and chosen.
+- **R89** (derived) Wherever a request gives a thing, a person or an agent, it gives its id with its name, also in a list of those that a refused name fits, so that two with one name can be told apart and chosen. Waits for DNA: DN17.
   <!-- ail sdd.from: UC13, ae3e2f2 -->
 
 ## Open questions
@@ -538,7 +542,6 @@ What each command does is settled at the commands (see References). This spec sa
 - Q4: What stays on the command line? (a) Updating DNA, starting and stopping the service, serving agents and raw requests, while the portal only shows the service's state. (b) The portal also does some of these. Recommended: (a). It is assumed.
 - Q5: What shows among the newest after one command adds many things? (a) One row for the command, which DNA must tell (DN13). (b) One row for each thing. Recommended: (a). It is assumed.
 - Q8: May the maker of a view that does not include them include themself from the portal? (a) Yes, once DNA allows it (DN12). (b) No, only somebody the view includes changes it, as today. Recommended: (a), so that a maker is not locked out. It is assumed.
-- Q9: Shall the portal bring back a removed view? (a) Not for now: it asks to confirm and says that it cannot (R81). (b) Yes, once DNA can bring a view back. Recommended: (a). It is assumed.
 
 ## References
 

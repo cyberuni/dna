@@ -12,7 +12,7 @@ describe('views', () => {
 		await user.selectOptions(screen.getByLabelText('View'), 'family')
 		await user.click(screen.getByRole('button', { name: 'Exclude John from family' }))
 		await waitFor(() => expect(family().queryByRole('link', { name: 'John' })).toBeNull())
-		await user.click(screen.getByLabelText('Show who used to be included'))
+		await user.click(screen.getByLabelText('Show history'))
 		expect(family().getByText(/excluded by Ada/)).toBeVisible()
 
 		await user.type(search(), 'plumber')
@@ -27,6 +27,11 @@ describe('views', () => {
 		await user.click(work.getByText('More'))
 		await user.click(work.getByRole('button', { name: 'Remove the view work' }))
 		await waitFor(() => expect(screen.queryByRole('region', { name: 'View work' })).toBeNull())
+		expect(within(screen.getByLabelText('View')).queryByRole('option', { name: 'work' })).toBeNull()
+
+		await user.click(screen.getByLabelText('Show history'))
+		await user.click(await screen.findByRole('button', { name: 'Bring back work' }))
+		expect(await screen.findByRole('region', { name: 'View work' })).toBeVisible()
 	})
 
 	it('records as the one who is chosen as acting', async () => {

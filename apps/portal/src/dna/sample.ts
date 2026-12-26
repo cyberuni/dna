@@ -41,6 +41,7 @@ export interface RawStep {
 
 export interface RawView {
 	name: string
+	removed?: { id: string; by: string; at: string }
 	by: string
 	includes: string[]
 	excluded: { who: string; by: string; at: string }[]

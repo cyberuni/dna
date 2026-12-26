@@ -252,6 +252,8 @@ Test: `test/lists.test.tsx`, "shows one page and the total, and goes on to the n
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R6
 
 No test yet.
@@ -280,6 +282,10 @@ No test yet. The draft does not meet this: it says nothing.
 
 No test yet. The draft does not meet this: it refuses and names them all, and offers neither a choice nor `@@`.
 
+Updated through the command: text.
+
+Updated through the command: text.
+
 ## R12
 
 No test yet. The draft does not meet this: a text field takes a link.
@@ -303,6 +309,8 @@ Test: `test/datum.test.tsx`, "shows facts, aliases and what links to it, and the
 ## R17
 
 No test yet.
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -480,6 +488,8 @@ Test: `test/views-log-store.test.tsx`, "adds and removes a view".
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R49
 
 Test: `test/datum.test.tsx`, "adds, changes, corrects and removes a fact, and each shows at once, also in search and the log".
@@ -588,6 +598,8 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R64
 
 Test: `test/datum.test.tsx`, "shows facts, aliases and what links to it, and the history on demand".
@@ -596,9 +608,15 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
+Updated through the command: text.
+
 ## R65
 
 Test: `test/datum.test.tsx`, "adds a thing with facts, removes it and brings it back".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -615,6 +633,8 @@ Updated through the command: text.
 ## R67
 
 Test: `test/datum.test.tsx`, "adds, changes, corrects and removes a fact, and each shows at once, also in search and the log".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -660,9 +680,17 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
+Updated through the command: text.
+
+Updated through the command: text.
+
 ## R73
 
 Test: `test/views-log-store.test.tsx`, "adds and removes a view".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -698,6 +726,8 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R79
 
 Test: `test/datum.test.tsx`, "ends the code after three wrong tries, so nothing is erased".
@@ -718,6 +748,8 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Approval of the owner, as the comment on issue 100 reports it: "agree q29". The comment: "`dna list remove` and `dna view remove` do the same for a list and a view". Test: `test/views-log-store.test.tsx`, "adds and removes a view".
+
 ## R82
 
 No test yet.
@@ -726,9 +758,13 @@ No test yet.
 
 No test yet.
 
+Updated through the command: text.
+
 ## R84
 
 No test yet.
+
+Updated through the command: text.
 
 ## R85
 
@@ -755,3 +791,9 @@ No Council word sets this, so it is derived and not decided. The agent's comment
 ## R89
 
 No test yet.
+
+Updated through the command: text.
+
+## R90
+
+No test yet. The draft does not meet this: it keeps every value as text, though it orders numbers in number order.

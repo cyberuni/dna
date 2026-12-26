@@ -5,8 +5,8 @@ import { Name, Picker, Refusal } from '../parts.tsx'
 
 export function ViewsPage() {
 	const { acting, run } = useApp()
-	const { data, error } = useDna(() => viewList(acting.by), [acting.by])
 	const [history, setHistory] = useState(false)
+	const { data, error } = useDna(() => viewList(acting.by, history), [acting.by, history])
 	const [name, setName] = useState('')
 	return (
 		<>
@@ -14,7 +14,7 @@ export function ViewsPage() {
 				<h1>Views</h1>
 				<label className="check">
 					<input type="checkbox" checked={history} onChange={(e) => setHistory(e.target.checked)} />
-					Show who used to be included
+					Show history
 				</label>
 			</div>
 			<p>
@@ -22,9 +22,27 @@ export function ViewsPage() {
 				made or that include you.
 			</p>
 			<Refusal error={error} />
-			{data?.map((view) => (
-				<View key={view.name} view={view} history={history} />
-			))}
+			{data?.map((view) =>
+				view.removed ? (
+					<section key={view.removed.id} aria-label={`Removed view ${view.name}`} className="panel ended">
+						<h2>{view.name}</h2>
+						<p>
+							{view.removed.by.name} removed it on {day(view.removed.at)}.{' '}
+							<button
+								type="button"
+								onClick={() => {
+									const id = view.removed?.id ?? ''
+									run(() => viewRemove(id, acting), `Brought back ${view.name}.`)
+								}}
+							>
+								Bring back {view.name}
+							</button>
+						</p>
+					</section>
+				) : (
+					<View key={view.name} view={view} history={history} />
+				),
+			)}
 			<form
 				className="row"
 				onSubmit={async (e) => {
@@ -89,10 +107,15 @@ function View({ view, history }: { view: ViewSummary; history: boolean }) {
 			<details className="more">
 				<summary>More</summary>
 				<div>
-					<button type="button" onClick={() => run(() => viewRemove(view.name, acting), `Removed ${view.name}.`)}>
+					<button
+						type="button"
+						onClick={() =>
+							run(() => viewRemove(view.name, acting), `Removed ${view.name}. Show history to bring it back.`)
+						}
+					>
 						Remove the view {view.name}
 					</button>
-					<p className="hint">All that was recorded stays.</p>
+					<p className="hint">All that was recorded stays, and you can bring the view back.</p>
 				</div>
 			</details>
 		</section>

@@ -1467,6 +1467,11 @@
 							"list": "sdd.from",
 							"item": "ae3e2f2",
 							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "https://github.com/cyberuni/dna/issues/100#issuecomment-8065565045",
+							"resolved": []
 						}
 					]
 				},
@@ -1594,6 +1599,22 @@
 							"item": "UC13",
 							"resolved": [
 								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R90": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC4",
+							"resolved": [
+								".agents/spec/spec.md#UC4"
 							]
 						},
 						{

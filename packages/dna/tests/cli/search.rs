@@ -565,6 +565,11 @@ fn a_number_is_found_as_a_word_and_an_alias_as_a_field() {
         "datums": [{ "content": 77, "connects": { "member": ben, "set": bill } }] });
     ada.done(&["do", &place.to_string()]);
     assert!(found(&ada.done(&["datum", "search", "77"])).is_empty(), "ask#R1062");
+    // A fact that names a set as well is a fact, whatever comes first in it.
+    let both = json!({ "do": "capture", "by": ada.me, "datums": [{ "content": 78,
+        "connects": { "member": ben, "set": bill, "subject": ben, "field": "name" } }] });
+    ada.done(&["do", &both.to_string()]);
+    assert_eq!(found(&ada.done(&["datum", "search", "78"])).len(), 1, "ask#R1062");
 }
 
 #[test]

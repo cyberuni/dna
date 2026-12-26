@@ -52,12 +52,15 @@ fn is_stating() -> String {
     )
 }
 
-/// Whether its content is a number, and it does not begin as what puts something into a set does.
+/// Whether its content is a number, and not only a place in a set. A fact can name a set too, so what begins as a place
+/// does is still taken when the role of a subject may be in it.
 fn is_number() -> String {
     format!(
-        "kind in ({WHOLE}, {FRACTION}) and substr(links, 1, 1) not in (x'{:02x}', x'{:02x}')",
+        "kind in ({WHOLE}, {FRACTION}) and \
+         (substr(links, 1, 1) not in (x'{:02x}', x'{:02x}') or instr(links, x'{:02x}') > 0)",
         byte(v::MEMBER),
-        byte(v::SET)
+        byte(v::SET),
+        byte(v::SUBJECT)
     )
 }
 

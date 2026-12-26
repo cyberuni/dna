@@ -108,6 +108,8 @@ pub fn meant(names: &Names<'_>, field: Option<&str>, text: &str) -> Result<Resul
 #[derive(Clone, Copy)]
 pub enum Reads<'t> {
     Pairs,
+    /// The same in a search, which keeps nothing.
+    Asked,
     /// The value of one fact, in this field.
     Value(&'t str),
 }
@@ -116,7 +118,7 @@ pub enum Reads<'t> {
 fn parts<'w>(names: &Names<'_>, word: &'w str, reads: Reads<'_>) -> Result<(&'w str, &'w str, Option<String>), Stop> {
     Ok(match reads {
         Reads::Value(field) => ("", word, Some(field.to_owned())),
-        Reads::Pairs => {
+        Reads::Pairs | Reads::Asked => {
             let at = word.find('=').map_or(0, |at| at + 1);
             let (before, value) = word.split_at(at);
             let field = match linked(value) {
@@ -162,15 +164,17 @@ pub fn all_lead(
     let Some((_, _, first)) = failed.first() else {
         return Ok(());
     };
+    let is_asked = matches!(reads, Reads::Asked);
     let why: Vec<String> = failed
         .iter()
         .map(|(at, text, no)| {
             let first = match no.cause.as_str() {
-                "not-named" => "To link, add that datum first. ",
+                "not-named" if !is_asked => "To link, add that datum first. ",
                 _ => "",
             };
+            let does = if is_asked { "find" } else { "keep" };
             format!(
-                "`{}` does not link: {}. {first}To keep it as a text, write `{text}`",
+                "`{}` does not link: {}. {first}To {does} it as a text, write `{text}`",
                 words[*at], no.why
             )
         })
@@ -200,7 +204,7 @@ pub fn all_lead(
     // A datum that is not there can be made first. Then the same command links to it.
     let can_be_text = can(&as_texts);
     offer(as_texts);
-    let makes = can_be_text && names.person(by).is_ok();
+    let makes = !is_asked && can_be_text && names.person(by).is_ok();
     let mut added: Vec<&str> = vec![];
     for (at, ..) in failed.iter().filter(|(.., no)| makes && no.cause == "not-named") {
         let (_, value, _) = parts(names, &words[*at], reads)?;

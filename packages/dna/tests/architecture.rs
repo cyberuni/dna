@@ -16,7 +16,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
     ("cli", &["agents", "install", "service", "teach"]),
     ("teach", &[]),
     ("ask", &["datum"]),
-    ("capture", &["datum", "ask"]),
+    ("capture", &["datum", "ask", "derive"]),
     ("check", &["datum"]),
     ("copy", &["datum", "ask", "capture"]),
     ("derive", &["datum", "ask"]),

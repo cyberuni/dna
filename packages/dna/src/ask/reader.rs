@@ -10,6 +10,9 @@ use std::{
 
 type Seen<K, V> = RefCell<HashMap<K, V>>;
 
+/// A field of a thing in a scope, at a place on its timeline.
+type Placed = (Id, Id, Option<Id>, i64);
+
 /// What one question sees of the network. It remembers what it worked out, and is thrown away with the question.
 pub struct Reader<'n, N: Network + ?Sized> {
     pub(super) network: &'n N,
@@ -37,6 +40,8 @@ pub struct Reader<'n, N: Network + ?Sized> {
     /// The line of values that each fact belongs to. What was captured decides it, so it never changes.
     values: Rc<Seen<Id, Option<Id>>>,
     pub(super) current: Seen<(Id, Id, Option<Id>), Rc<HashSet<Id>>>,
+    /// The facts of a field that a later one of their line has ended at a place of the timeline, each with that one.
+    pub(super) ended: Seen<Placed, Rc<HashMap<Id, Id>>>,
 }
 
 /// A place in what was recorded, with the time that is the present there.
@@ -117,6 +122,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             lines: Seen::default(),
             values: Rc::default(),
             current: Seen::default(),
+            ended: Seen::default(),
         };
         let only = match &settings.whose {
             Whose::Only(only) => only.as_slice(),
@@ -170,6 +176,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             lines: Seen::default(),
             values: self.values.clone(),
             current: Seen::default(),
+            ended: Seen::default(),
         })
     }
 
@@ -193,7 +200,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     }
 
     /// Recorded by the chosen point.
-    fn is_recorded(&self, id: Id) -> Result<bool, Refusal> {
+    pub(super) fn is_recorded(&self, id: Id) -> Result<bool, Refusal> {
         Ok(id <= self.cut
             || (!self.also.is_empty()
                 && self
@@ -249,7 +256,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     }
 
     /// Recorded by the chosen point, by an author that counts. The starting vocabulary always counts.
-    pub(crate) fn counted(&self, id: Id) -> Result<bool, Refusal> {
+    pub fn counted(&self, id: Id) -> Result<bool, Refusal> {
         if id.is_vocabulary() {
             return Ok(true);
         }
@@ -729,7 +736,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(self.in_scope(id, scope)? || ((datum.is_correction() || datum.is_removal()) && !datum.is_fact()))
     }
 
-    pub(crate) fn holds_in_time(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+    pub fn holds_in_time(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
         let datum = self.held(id)?;
         let at = self.at(scope)?;
         let Some(span) = self.span(id, scope)? else {

@@ -210,7 +210,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
     }
 
     /// Whether a datum that counts and holds connects this one in another role than `alias`.
-    fn is_used_otherwise(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+    pub(super) fn is_used_otherwise(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
         for role in self.network.roles(id)? {
             if role == v::ALIAS {
                 continue;
@@ -274,7 +274,13 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
     }
 
     /// Whether a datum is a match, as far as its words go, and then whether it is corrected or removed.
-    fn says(&self, id: Id, by: Option<Id>, corrected_too: bool, scope: Option<Id>) -> Result<Option<Said>, Refusal> {
+    pub(super) fn says(
+        &self,
+        id: Id,
+        by: Option<Id>,
+        corrected_too: bool,
+        scope: Option<Id>,
+    ) -> Result<Option<Said>, Refusal> {
         if !self.counted_by(id, by)? {
             return Ok(None);
         }
@@ -293,11 +299,16 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
 
     /// Whether some dropped fact would be a match if it held the words. DNA no longer has its words.
     fn would_have_held(&self, corrected_too: bool, scope: Option<Id>) -> Result<bool, Refusal> {
+        self.dropped_that(|id| Ok(self.says(id, None, corrected_too, scope)?.is_some()))
+    }
+
+    /// Whether some dropped fact that was recorded by the chosen point is as asked.
+    pub(super) fn dropped_that(&self, is_so: impl Fn(Id) -> Result<bool, Refusal>) -> Result<bool, Refusal> {
         let mut after = None;
         loop {
             let ids = self.network.dropped(after, AT_ONCE)?;
             for id in &ids {
-                if *id <= self.cut && self.says(*id, None, corrected_too, scope)?.is_some() {
+                if *id <= self.cut && is_so(*id)? {
                     return Ok(true);
                 }
             }

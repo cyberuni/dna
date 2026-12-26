@@ -44,6 +44,8 @@ Induced from the source it names.
 
 Induced from the specification, "Capturing", "Two edits that look alike can differ", and D21.
 
+Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: text.
+
 ## UC5.1
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
@@ -57,6 +59,8 @@ From the decision graph: a path that does not reach the goal, which the sources 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
 
 The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. As R130. Updated: text.
+
+Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: text.
 
 ## UC5.4
 
@@ -357,3 +361,19 @@ A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The m
 Three reviews each found a new corner, 2026-12-25 (decisions#D147). The coordinator of the work asked for what must be true after every edit, and a test over all short histories. The exceptions came from that test. Added.
 
 A fourth independent review found that the test did not look at a later date, 2026-12-25 (decisions#D147). Updated: text.
+
+## R1074
+
+The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
+
+Revised on 2026-12-26: a text that was said again could keep a source that had ended, and then nobody was told any more (decisions#D150). Updated: text.
+
+Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: text.
+
+Revised on 2026-12-26 after an independent review found texts that were fresh for good, or lost a source (decisions#D150). Updated: text.
+
+## R1087
+
+Found on 2026-12-26, when a text that was said again kept a source that had ended (decisions#D150). The coordinating agent asked for it, and the form is the agent's choice. Added.

@@ -202,85 +202,70 @@ fn a_request_of_a_program_is_exact_unless_it_asks() {
     }
 }
 
-/// R1005
+/// How many times a search lists each thing.
+fn times(out: &str, id: &str) -> usize {
+    out.lines()
+        .take_while(|line| !line.starts_with("also_fits") && !line.starts_with("help"))
+        .filter(|line| line.starts_with(&format!("  {id},")))
+        .count()
+}
+
+/// R1005, R1061
 #[test]
 fn a_search_lists_the_datum_that_an_alias_leads_to_once() {
     let ada = Ada::new();
     let ann = ada.add(&["Ann", "--alias", "annie"]);
     let out = ada.done(&["datum", "search", "annie"]);
     assert!(
-        out.starts_with("datums[1]") && out.contains(&format!("{ann},Ann,")),
+        out.starts_with("found[1]") && out.contains(&format!("{ann},Ann,alias,annie")),
         "{out}"
     );
-    assert!(out.contains(",alias}") && out.contains(",annie\n"), "{out}");
     assert!(out.contains(&format!("datum show {ann}")), "{out}");
 
     // Two aliases and the name hold the word: the datum is listed once.
     ada.done(&["alias", "add", &ann, "ann-work"]);
     let out = ada.done(&["datum", "search", "ann"]);
-    assert!(out.starts_with("datums[1]"), "{out}");
-    assert!(out.contains("ann-work annie"), "{out}");
-    // Also across parts, of which there are two, as there is a second datum.
+    assert!(out.starts_with("found[1]") && times(&out, &ann) == 1, "{out}");
     let annika = ada.add(&["Annika", "--alias", "annika-work"]);
-    let out = ada.done(&["datum", "search", "ann", "--most", "1"]);
-    let line = |out: &str| {
-        out.lines()
-            .find(|line| line.contains("--part"))
-            .map(|line| line.trim().to_owned())
-    };
-    let next = line(&out).expect("a second part is offered");
-    let rest = ada.follow(&next).done();
-    assert!(line(&rest).is_none(), "{rest}");
-    for id in [&ann, &annika] {
-        assert_eq!(
-            out.matches(&format!("{id},")).count() + rest.matches(&format!("{id},")).count(),
-            1,
-            "{out}{rest}"
-        );
-    }
+    let out = ada.done(&["datum", "search", "ann"]);
+    assert!([&ann, &annika].iter().all(|id| times(&out, id) == 1), "{out}");
 
-    // A datum that holds the words itself has its own row, with the alias.
+    // A request of a program gets the match as it was, with where it leads.
     let milk = ada.add(&["Buy milk", "--alias", "shop/milk"]);
-    let out = ada.done(&["datum", "search", "milk"]);
-    assert!(
-        out.starts_with("datums[1]") && out.contains("Buy milk") && out.contains("shop/milk"),
-        "{out}"
-    );
-
-    // A fact shows the datum that it is about, as before.
-    ada.done(&["fact", "add", &ann, "note=likes annie songs"]);
-    let out = ada.done(&["datum", "search", "songs"]);
-    assert!(out.contains("likes annie songs") && !out.contains("alias"), "{out}");
-
-    // A program gets the match as it was, with where it leads.
-    let json = ada.json(&["datum", "search", "shop"]);
+    let words = json!({ "do": "words", "words": "shop", "asked": { "view": "chat" } });
+    let json = ada.json(&["do", &words.to_string()]);
     let found = &json["answers"][0]["datums"][0];
     assert_eq!(found["content"], "shop/milk");
     assert_eq!(
         found["leads_to"],
         json!([{ "datum": milk, "aliases": ["shop/milk"], "listed": true }])
     );
-
-    // An alias that was removed is not listed by itself.
+    // An alias that was removed finds nothing.
     ada.done(&["alias", "remove", "shop/milk"]);
-    assert_eq!(
-        ada.done(&["datum", "search", "shop"]).lines().next(),
-        Some("datums: 0 datums say shop")
-    );
+    assert!(ada.done(&["datum", "search", "shop"]).starts_with("found: \"0 "));
 }
 
 /// R1006
 #[test]
 fn datum_find_is_gone_and_says_what_to_use() {
     let ada = Ada::new();
-    for typed in [&["datum", "find", "x"][..], &["datum", "find"]] {
+    for (typed, new) in [
+        (&["datum", "find", "x"][..], "datum search x"),
+        (
+            &["datum", "find", "a=b", "--view", "chat"],
+            "datum search --view chat -- a=b",
+        ),
+        (&["datum", "find"], "datum search --help"),
+    ] {
+        ada.not_understood(typed);
         let told = ada.run(typed);
-        assert_eq!(told.status, 2, "{}", told.out);
         assert!(
             told.out.contains("datum search <text>") && told.out.contains("datum show <alias>"),
             "{}",
             told.out
         );
+        assert!(told.help()[0].ends_with(new), "{}", told.out);
+        ada.follow_all(&told);
     }
 }
 
@@ -289,7 +274,7 @@ fn datum_find_is_gone_and_says_what_to_use() {
 fn what_does_not_count_leaves_a_search_for_an_alias_as_it_was() {
     let ada = Ada::new();
     let kim = ada.add(&["Kim", "--alias", "zeta"]);
-    let text = ada.json(&["datum", "search", "zeta"])["answers"][0]["datums"][0]["id"]
+    let text = ada.json(&["datum", "search", "zeta"])["answers"][0]["datums"][0]["fits"][0]["id"]
         .as_str()
         .unwrap()
         .to_owned();
@@ -300,7 +285,7 @@ fn what_does_not_count_leaves_a_search_for_an_alias_as_it_was() {
     let fact =
         json!({ "by": mallory, "datums": [{ "content": "x", "connects": { "subject": text, "field": "name" } }] });
     ada.done(&["do", &captured(&fact.to_string())]);
-    let lists_kim = |out: &str| out.starts_with("datums[1]") && out.contains(&format!("{kim},Kim,"));
+    let lists_kim = |out: &str| out.starts_with("found[1]") && out.contains(&format!("{kim},Kim,"));
     assert!(lists_kim(&found(&[])), "{}", found(&[]));
     // One who is included does: the text is then listed too, and Kim stays.
     let fact =
@@ -308,7 +293,7 @@ fn what_does_not_count_leaves_a_search_for_an_alias_as_it_was() {
     ada.done(&["do", &captured(&fact.to_string())]);
     let out = found(&[]);
     assert!(
-        out.starts_with("datums[2]") && out.contains(&format!("{kim},Kim,")),
+        out.starts_with("found[2]") && out.contains(&format!("{kim},Kim,")),
         "{out}"
     );
     let then = ["--recorded-by", before.as_str().unwrap()];
@@ -318,7 +303,7 @@ fn what_does_not_count_leaves_a_search_for_an_alias_as_it_was() {
     let gone = Ada::new();
     gone.add(&["Kim", "--alias", "zeta"]);
     gone.done(&["alias", "remove", "zeta"]);
-    assert_eq!(gone.done(&["datum", "search", "zeta"]), "datums: 0 datums say zeta\n");
+    assert!(gone.done(&["datum", "search", "zeta"]).starts_with("found: \"0 "));
 }
 
 /// R1002, R882: somebody who is not included and has exactly the text is not passed over for one who differs by case.
@@ -374,25 +359,12 @@ fn merged_datums_are_listed_once_as_the_one_they_were_merged_into() {
     let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": bobby, "of": robert } }] });
     ada.done(&["do", &captured(&merge.to_string())]);
     let out = ada.done(&["datum", "search", "bob"]);
-    assert!(out.starts_with("datums[1]"), "{out}");
+    assert!(out.starts_with("found[1]"), "{out}");
     assert!(
         out.contains(&format!("{robert},")) && !out.contains(&format!("{bobby},")),
         "{out}"
     );
-    assert!(out.contains("bob-home bob-work"), "{out}");
     assert!(out.contains(&format!("datum show {robert}")), "{out}");
-}
-
-/// R1007: a part lists as many datums as it is asked for.
-#[test]
-fn a_part_of_a_search_is_filled_with_datums_that_it_lists() {
-    let ada = Ada::new();
-    let plum = ada.add(&["plum", "--alias", "plum-one"]);
-    let out = ada.done(&["datum", "search", "plum", "--most", "1"]);
-    assert!(out.starts_with("datums[1]") && out.contains(&plum), "{out}");
-    assert!(!out.contains("more: true"), "{out}");
-    let full = ada.done(&["datum", "search", "plum", "--most", "1", "--full"]);
-    assert!(full.contains(&plum), "{full}");
 }
 
 /// R1004: the alias that is changed is not the one that stands in the way.
@@ -422,27 +394,26 @@ fn a_datum_with_very_many_aliases_is_searched_soon() {
         ada.done(&["do", &captured(&json!({ "by": ada.me, "datums": datums }).to_string())]);
     }
     let begun = std::time::Instant::now();
-    let out = ada.done(&["datum", "search", "tag", "--most", "1000"]);
-    assert!(out.starts_with("datums[1]"), "{}", &out[..200]);
+    let out = ada.done(&["datum", "search", "tag"]);
+    assert!(out.starts_with("found[1]"), "{}", &out[..200]);
     assert!(begun.elapsed().as_secs() < 5, "{:?}", begun.elapsed());
 }
 
-/// R1007: with `--full`, each item says which datum it is of, and the next command shows that datum.
+/// R1063: a text that is an alias of two finds both.
 #[test]
-fn a_full_search_names_the_datum_of_each_item() {
+fn an_alias_of_two_finds_both() {
     let ada = Ada::new();
     let one = ada.captured_alias(&["One"], "pair");
-    let text = ada.json(&["datum", "search", "pair"])["answers"][0]["datums"][0]["id"]
+    let text = ada.json(&["datum", "search", "pair"])["answers"][0]["datums"][0]["fits"][0]["id"]
         .as_str()
         .unwrap()
         .to_owned();
     let two = ada.add(&["Two"]);
     let connects = json!({ "by": ada.me, "datums": [{ "connects": { "alias": text, "of": two } }] });
     ada.done(&["do", &captured(&connects.to_string())]);
-    let out = ada.done(&["datum", "search", "pair", "--full", "--format", "text"]);
-    assert!(out.contains(&one) && out.contains(&two), "{out}");
-    let shown = [&one, &two].iter().any(|id| out.contains(&format!("datum show {id}")));
-    assert!(shown && !out.contains(&format!("datum show {text}")), "{out}");
+    let out = ada.done(&["datum", "search", "pair", "--full"]);
+    assert!(times(&out, &one) == 1 && times(&out, &two) == 1, "{out}");
+    assert!(!out.contains(&format!("datum show {text}")), "{out}");
 }
 
 /// R1002: two new names of one command that differ only by case are one person.

@@ -6,8 +6,8 @@
 		"build": "pnpm --recursive build",
 		"web": "pnpm --filter @cyberuni/web",
 		"gui": "pnpm --filter @cyberuni/gui",
-		"lint": "biome check && pnpm --filter @cyberuni/dna lint",
-		"lint:fix": "biome check --write && pnpm --filter @cyberuni/dna lint:fix",
+		"lint": "biome check --error-on-warnings && pnpm --filter @cyberuni/dna lint",
+		"lint:fix": "biome check --write --error-on-warnings && pnpm --filter @cyberuni/dna lint:fix",
 		"check": "pnpm lint && pnpm web typecheck && pnpm gui typecheck",
 		"test": "pnpm --filter @cyberuni/dna test && pnpm web test && pnpm gui test",
 		"verify": "pnpm check && pnpm test && pnpm web build && pnpm gui build"

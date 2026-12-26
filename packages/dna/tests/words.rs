@@ -534,6 +534,21 @@ fn answers(w: &mut World<Sqlite>) -> Vec<Value> {
             }
         }
     }
+    let name = "name".to_owned();
+    for asked in [
+        json!({ "words": "s" }),
+        json!({ "words": "dna" }),
+        json!({ "words": "newword" }),
+        json!({ "words": "oldword", "history_too": true }),
+        json!({ "words": "οδος" }),
+        json!({ "facts": [{ "field": name, "content": "ADA" }] }),
+        json!({ "words": "nothing" }),
+    ] {
+        let mut request = asked;
+        request["do"] = "search".into();
+        request["asked"] = json!({ "view": "nb", "only": "every" });
+        all.push(w.run(request)["answers"].clone());
+    }
     all
 }
 
@@ -547,6 +562,15 @@ fn a_store_from_before_words_were_kept_answers_the_same_while_it_is_prepared() {
     let expected = answers(&mut done);
     assert_eq!(contents(&done.words("DNA", json!({}))), ["東京DNA会議"]);
     assert!(expected.iter().any(|answer| answer[0]["history_dropped"] == true));
+    let searches: Vec<_> = expected[expected.len() - 7..]
+        .iter()
+        .map(|all| all[0]["count"].as_u64())
+        .collect();
+    assert!(
+        searches[..5].iter().all(|count| *count > Some(0)),
+        "R1071: {searches:?}"
+    );
+    assert_eq!(searches[6], Some(0), "R1070");
 
     let mut slow = old_world(folder.path(), "slow.dna");
     let mut steps = 0;

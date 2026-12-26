@@ -3,7 +3,7 @@ title: Give an agent a memory
 description: Let an agent remember facts about your machines, accounts and habits between sessions, and correct them when they change.
 ---
 
-**The need.** Each session, you tell your agent the same things again: which port the server uses, which version runs there. Notes in a file help until one of them is out of date, and nothing says which.
+**The need.** Each session, you tell your agent the same things again: which port the server uses, which version runs there. Notes in a file help until one of them is stale, and nothing says which.
 
 **What you get.** Facts that every session can look up. When one changes, the new value takes its place, and the old one is still there when you ask for it.
 
@@ -61,15 +61,15 @@ facts[2]{value,since,until,became,into,by,fact}:
 
 If you only typed it wrongly, use `fact correct`. Then DNA knows that the old value was never true.
 
-When you do not remember what you called something, [search for its words](/dna/using/command-line/#search-by-words):
+When you do not remember what you called something, [search for its words](/dna/using/command-line/#search):
 
 ```sh
 dna datum search ubuntu
 ```
 
 ```text
-datums[1]{id,thing,field,text,by,at}:
-  014ecm26/26,web server (014ecm26/11),os (014ecm26/16),Ubuntu 24.04,Ada (014ecm26/3),"2026-12-24T11:20:28.665353Z"
+found[1]{datum,name,field,value}:
+  014ecm26/11,web server,os (014ecm26/16),Ubuntu 24.04
 help[1]:
   dna datum show 014ecm26/11 --view home
 ```
@@ -104,4 +104,4 @@ We tried it on 2026-12-24 with a small model, Claude Haiku, twice. Both times it
 
 ## Next
 
-- [Know when a summary is out of date](/dna/playbooks/stale-summaries/), built on the same facts.
+- [Know when a summary is stale](/dna/playbooks/stale-summaries/), built on the same facts.

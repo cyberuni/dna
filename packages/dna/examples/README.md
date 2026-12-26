@@ -39,7 +39,7 @@ node examples/github.mjs /tmp/issues.dna stale
 ```
 
 `read` copies the issues of a repository into DNA, with the [GitHub CLI](https://cli.github.com) that you are signed in with. It only reads. Run it
-again later, and only what changed is captured. `note` keeps a note together with the facts it rests on, and `stale` lists the notes whose facts
+again later, and only what changed is captured. `note` keeps a note together with the facts it was derived from, and `stale` lists the notes whose facts
 have changed since.
 
 It shows aliases, sources, and `derived from`.

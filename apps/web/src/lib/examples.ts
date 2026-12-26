@@ -35,7 +35,7 @@ export const acrossStores: Graph = {
 
 /** A copy of a datum kept in a second store. What DNA is designed to avoid. */
 export const driftingCopy: Graph = {
-	title: 'A copy of an issue kept in a second store goes out of date',
+	title: 'A copy of an issue kept in a second store goes stale',
 	width: 720,
 	height: 170,
 	regions: [

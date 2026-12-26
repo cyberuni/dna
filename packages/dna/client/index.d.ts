@@ -77,10 +77,10 @@ export type Way = { role: Id } | { field: Id } | { pair: [Id, Id] }
 
 /** Each request, by what it does. */
 export interface Requests {
-	about: {}
+	about: Record<never, never>
 	/** Whether the store is whole. It reads everything, which takes a while in a large store. */
-	check: {}
-	views: {}
+	check: Record<never, never>
+	views: Record<never, never>
 	'new-view': {
 		name: string
 		by?: string
@@ -108,6 +108,8 @@ export interface Requests {
 		value?: Id
 		meaning?: 'happened' | 'recorded wrongly'
 		starts?: string
+		/** What the new value was derived from. Without it, what happened is derived from what holds now in the place of the old ones. */
+		derived_from?: Id[]
 		view?: string
 		by: Id
 		/** More facts to edit in the same capture, with the same meaning and start: all are kept, or none. */
@@ -132,6 +134,24 @@ export interface Requests {
 	 * `corrected_too`, also those that were corrected or removed.
 	 */
 	words: { words: string; corrected_too?: boolean; listed_only?: boolean; part?: Part; asked?: Asked }
+	/**
+	 * The things and notes that fit all that is given, each once. Something has to be given. `asked.at` does not go with
+	 * `derived_from` or `stale`.
+	 */
+	search: {
+		words?: string
+		/** Facts that hold: a content, or a datum as `value`. The field `alias` with a text finds by an alias. */
+		facts?: { field: Id; content?: Content; value?: Id }[]
+		/** Only what was derived from each of these, directly or through others. */
+		derived_from?: Id[]
+		/** Only what is stale. The answer has what is `unknown` beside it, as `unsure`. */
+		stale?: boolean
+		/** Also by what was corrected or removed, what ended, and what starts later. */
+		history_too?: boolean
+		/** For each scope. 30 without it, and 1000 at most. */
+		most?: number
+		asked?: Asked
+	}
 	connecting: {
 		connects: { to: Id; role?: Id }[]
 		/** Also give what was corrected or removed. */
@@ -156,6 +176,8 @@ export interface Requests {
 	newest: { before?: Id; most?: number; fields?: Id[]; asked?: Omit<Asked, 'at' | 'scopes'> }
 	steps: { from: Id; ways: Way[]; steps?: number; most?: number; asked?: Asked }
 	/** Whether kept answers still stand. Each must name what it was `derived from`. */
+	/** What holds now in the place of each datum: itself, or what took its place. */
+	holding: { datums: Id[]; asked?: Omit<Asked, 'at'> }
 	fresh: { answers: Id[]; asked?: Omit<Asked, 'at'> }
 	derived: {
 		/** What changed, such as every datum of a change. Without it, every kept answer is looked at. */
@@ -287,6 +309,37 @@ export interface Match extends Datum {
 	recording: Recording | null
 }
 
+/** What became of a datum. Each is given only when there is something to say. */
+export interface BecameOf {
+	corrected_by?: Id[]
+	removed_by?: Id[]
+	ended_by?: Id[]
+	starts_later?: true
+}
+
+/** A datum that fitted a search. */
+export interface Fit extends Datum, BecameOf {
+	recording: Recording | null
+	/** False only with `history_too`. */
+	holds: boolean
+	/** What connects this text as an alias. */
+	alias?: Id
+	/** Of a kept answer, unless the search asked about a moment in the world. */
+	state?: Freshness
+	because?: Reason[]
+}
+
+/** A thing or a note that a search found, with one datum or more that fitted each part of what was asked for. */
+export interface Found extends Datum, BecameOf {
+	recording: Recording | null
+	/** Whether it is called so. These come first. */
+	by_name: boolean
+	/** At most 10. With `derived_from` or `stale`, all kept answers that fit are among them, as far as there is room. */
+	fits: Fit[]
+	/** Kept answers that fit too, and had no room in `fits`. */
+	more_fits: number
+}
+
 /** A datum that says the words that were asked for. */
 export interface Said extends Datum {
 	/**
@@ -302,8 +355,10 @@ export interface Said extends Datum {
 	recording: Recording | null
 }
 
-/** `unknown` means that DNA cannot tell. */
+/** `unknown` means that DNA cannot tell. People read `unsure`. */
 export type Freshness = 'fresh' | 'stale' | 'unknown'
+/** Why nothing holds in the place of a datum. */
+export type Gone = 'erased' | 'removed' | 'ended' | 'not-counted'
 
 /** One source that makes a kept answer stale or unknown. */
 export interface Reason {
@@ -367,7 +422,15 @@ export interface Answers {
 	'new-view': { view: Id; by: Id; point: Id }
 	capture: { ids: Id[]; keys: Record<string, Id>; point: Id; at: string }
 	post: { message: Id; by: Id; point: Id; at: string }
-	edit: { fact: Id; also?: Id[]; point: Id }
+	edit: {
+		fact: Id
+		also?: Id[]
+		/** The sources of the old value that no longer hold, with what the new one names in their place. */
+		sources_moved?: { datum: Id; now: Id[] }[]
+		/** Those in whose place nothing holds. */
+		sources_left_out?: { datum: Id; why: Exclude<Gone, 'not-counted'> }[]
+		point: Id
+	}
 	get: {
 		datums: (Datum & {
 			recording: Recording | null
@@ -406,6 +469,22 @@ export interface Answers {
 			history_dropped: boolean
 		}[]
 	} & Named
+	/** For each scope. */
+	search: {
+		answers: {
+			scope: Id | null
+			/** How many there are, or at least that many when not all was looked at. */
+			count: number
+			counted_all: boolean
+			datums: Found[]
+			/** With `stale`: those of which DNA cannot tell whether they are stale. `most` holds for them by themselves. */
+			unsure?: { count: number; counted_all: boolean; datums: Found[] }
+			/** Other scopes in which something fits. */
+			also_in: Id[]
+			/** A fact that would have been a match, had it held what was asked for, is dropped. */
+			history_dropped: boolean
+		}[]
+	} & Named
 	connecting: {
 		answers: ({
 			scope: Id | null
@@ -430,6 +509,8 @@ export interface Answers {
 			history_dropped: boolean
 		}[]
 	} & Named
+	/** `why` is there when `now` is empty. */
+	holding: { holding: { datum: Id; now: Id[]; why?: Gone }[] } & Named
 	fresh: { answers: KeptAnswer[] } & Named
 	/** Go on while there is a `next`, also when a part has no answer: DNA looks at 1,000 at once. */
 	derived: {

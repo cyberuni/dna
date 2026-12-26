@@ -4,7 +4,7 @@ use super::{
     facts::{command, written},
     names::is_identity,
     run::{Stop, Told},
-    steps::Word,
+    steps::{Word, REST},
     Asked, Only, Part,
 };
 use crate::service::is_a_word;
@@ -16,6 +16,12 @@ pub struct Get {
     ids: Vec<String>,
     #[arg(long, short = 'i', alias = "instance", env = "DNA_VIEW")]
     pub view: Option<String>,
+}
+
+#[derive(Args)]
+pub struct Find {
+    #[arg(allow_hyphen_values = true)]
+    words: Vec<String>,
 }
 
 #[derive(Args)]
@@ -63,6 +69,33 @@ impl Get {
             offered,
             self.view.as_ref(),
         )
+    }
+}
+
+impl Find {
+    pub fn told(&self) -> Stop {
+        let message =
+            "`datum find` is gone: use `datum search <text>` to find by words, or `datum show <alias>` for what \
+                       an alias leads to";
+        let mut words = self.words.iter();
+        let (mut text, mut view) = (vec![], None);
+        while let Some(word) = words.next() {
+            match word.as_str() {
+                "--view" | "--instance" | "-i" => view = words.next(),
+                word if word.starts_with('-') => {}
+                word => text.push(word),
+            }
+        }
+        if text.is_empty() {
+            return gone(message, vec![command(&["datum", "search", "--help"])], None);
+        }
+        let mut search = command(&["datum", "search"]);
+        // What was one text is searched for as words, also when it has a `=`.
+        if text.iter().any(|word| word.contains('=')) {
+            search.push(REST.into());
+        }
+        search.extend(written(&text));
+        gone(message, vec![search], view)
     }
 }
 

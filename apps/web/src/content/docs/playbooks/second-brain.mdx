@@ -121,20 +121,20 @@ dna datum search benchmark
 ```
 
 ```text
-datums[1]{id,thing,field,text,by,at}:
-  hbzb7q9x/35,hyperfine (hbzb7q9x/32),note (hbzb7q9x/17),"Benchmarks commands: runs each many times and compares.",Ada (hbzb7q9x/3),"2026-12-26T02:26:40.108060Z"
+found[1]{datum,name,field,value}:
+  hbzb7q9x/32,hyperfine,note (hbzb7q9x/17),"Benchmarks commands: runs each many times and compares."
 ```
 
-The column `thing` says what the words are about. A word also finds longer words that begin with it, so `lint` finds "lints":
+The columns `field` and `value` say what fitted. A word also finds longer words that begin with it, so `lint` finds "lints":
 
 ```sh
 dna datum search lint
 ```
 
 ```text
-datums[2]{id,thing,field,text,by,at}:
-  hbzb7q9x/90,biome (hbzb7q9x/87),note (hbzb7q9x/17),"Formats and lints JavaScript, TypeScript and JSON in one program.",Ada (hbzb7q9x/3),"2026-12-26T02:26:40.787315Z"
-  hbzb7q9x/70,ruff (hbzb7q9x/67),note (hbzb7q9x/17),Lints and formats Python.,Ada (hbzb7q9x/3),"2026-12-26T02:26:40.580558Z"
+found[2]{datum,name,field,value}:
+  hbzb7q9x/87,biome,note (hbzb7q9x/17),"Formats and lints JavaScript, TypeScript and JSON in one program."
+  hbzb7q9x/67,ruff,note (hbzb7q9x/17),Lints and formats Python.
 ```
 
 ## 6. Correct a note
@@ -164,10 +164,21 @@ dna datum search eslintrc
 ```
 
 ```text
-datums: 0 datums say eslintrc
+found: "0 things or notes fit: eslintrc"
 ```
 
-Ask for the history, as above, to read the old note. If you had only typed it wrongly, use `fact correct`. Then `dna datum search eslintrc --corrected-too` also finds the old words.
+Add `--history` to look at what no longer holds too:
+
+```sh
+dna datum search eslintrc --history
+```
+
+```text
+found[1]{datum,name,field,value,became}:
+  hbzb7q9x/77,eslint,note (hbzb7q9x/17),Finds problems in JavaScript. Set up in a .eslintrc file.,changed
+```
+
+If you had only typed it wrongly, use `fact correct`.
 
 ## 7. Let an agent use it
 
@@ -201,8 +212,7 @@ When the agent did not have the lines from `CLAUDE.md`, it looked at the compute
 
 - **Words, not meanings.** `speed` does not find "Benchmarks". Write a note in the words you will look for.
 - **Words are found from their beginning.** `grep` does not find "ripgrep".
-- **A search does not find an old note.** When the world changed, the old words are in the history of the thing, and no
-  search finds them.
+- **A search does not find an old note.** Add `--history`, and it does.
 - **Without the `@` it is only a word.** `replaces=eslint` links to nothing. The answer then says that `eslint` could link,
   and gives the command that does it.
 - **It keeps what you write.** DNA does not open an address or read the page behind it.
@@ -212,4 +222,4 @@ When the agent did not have the lines from `CLAUDE.md`, it looked at the compute
 ## Next
 
 - [Give an agent a memory](/dna/playbooks/agent-memory/), for facts about your machines and habits.
-- [Search by words](/dna/using/command-line/#search-by-words), with all its rules.
+- [Search](/dna/using/command-line/#search), with all its rules.

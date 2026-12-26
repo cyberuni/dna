@@ -39,7 +39,8 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
         "datum search",
         &[
             "dna datum search sourdough starter --view <view>",
-            "dna datum search 'buy milk' --corrected-too --most 10 --view <view>",
+            "dna datum search nurse city=Rome friend=@<datum> --view <view>",
+            "dna datum search --stale --view <view>",
         ],
     ),
     (
@@ -83,8 +84,8 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
         "fact add",
         &[
             "dna fact add <thing> job=nurse city=Rome --by <you> --view <view>",
-            "dna fact add <thing> friend=@<datum> --by <you> --view <view>",
-            "dna fact add <thing> note='likes green tea' --since 2025-03-01 --by <you> --view <view>",
+            "dna fact add <thing> friend=@<datum> --since 2025-03-01 --by <you> --view <view>",
+            "dna fact add <thing> summary='Fly at 10' --derived-from <fact> --by <you> --view <view>",
         ],
     ),
     (
@@ -115,19 +116,6 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
             "dna fact show <thing> age --history --view <view>",
         ],
     ),
-    ("answer", &["dna answer --view <view>"]),
-    (
-        "answer keep",
-        &["dna answer keep 'Ann is a nurse' --from <datum> --by <you> --view <view>"],
-    ),
-    (
-        "answer list",
-        &[
-            "dna answer list --state stale --view <view>",
-            "dna answer list <datum> --view <view>",
-        ],
-    ),
-    ("answer check", &["dna answer check <datum> --view <view>"]),
     ("inbox", &["dna inbox --by <you> --view <view>"]),
     ("thread", &["dna thread --view <view>"]),
     ("thread list", &["dna thread list --view <view>"]),

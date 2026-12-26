@@ -30,6 +30,10 @@ export async function wrong(error: DnaError) {
 	await ask({ do: 'state', thing: 'a/1', set: 'a/2' })
 	// @ts-expect-error: kept answers are judged each for its own time
 	await ask({ do: 'fresh', answers: ['a/1'], asked: { at: '2026-01-01' } })
+	// @ts-expect-error: a fact that is searched for names its field
+	await ask({ do: 'search', facts: [{ content: 'nurse' }] })
+	// @ts-expect-error: a search says why something fitted as `fits`
+	;(await ask({ do: 'search', words: 'ann' })).answers[0]?.datums[0]?.why
 	// @ts-expect-error: a condition needs a role
 	await ask({ do: 'members', set: 'a/1', without: [{ step: 'a/2' }] })
 	// @ts-expect-error: no such question for a capture

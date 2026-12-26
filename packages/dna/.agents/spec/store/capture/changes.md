@@ -393,3 +393,7 @@ Cold judge, 2026-12-26. The direction was not clear. Updated: text. Updated thro
 ## R1087
 
 Found on 2026-12-26, when a text that was said again kept a source that had ended (decisions#D150). The coordinating agent asked for it, and the form is the agent's choice. Added.
+An independent review of dna#125, 2026-12-26 (decisions#D154). When somebody had planned the next value of the source, the text still named the old source. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26. It was not clear who counts, and what the last one is. Updated: text. Updated through the command: text.
+

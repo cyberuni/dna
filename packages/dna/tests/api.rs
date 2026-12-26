@@ -1829,7 +1829,7 @@ fn a_replaced_text_is_in_no_name_of_what_holds() {
 
 #[test]
 fn a_source_that_the_view_leaves_out_gives_way_to_an_edit_beside_it() {
-    for before_its_correction in [false, true] {
+    for ben in ["corrects", "corrects, and the edit names the first", "plans"] {
         let store = &mut Memory::default();
         let new_view = |store: &mut Memory, name: &str, by: Value, include: Value| {
             ok(
@@ -1853,12 +1853,13 @@ fn a_source_that_the_view_leaves_out_gives_way_to_an_edit_beside_it() {
         ] }),
         );
         let job = &posted["keys"]["job"];
-        // Ben corrects it, so another edit can name the fact from before that.
-        let corrected = ok(
-            store,
-            json!({ "do": "edit", "fact": job, "content": "Nurse", "by": bens, "view": "bens", "meaning": "recorded-wrongly" }),
-        );
-        let named = if before_its_correction { job } else { &corrected["fact"] };
+        let mut edit = json!({ "do": "edit", "fact": job, "content": "Nurse", "by": bens, "view": "bens", "meaning": "recorded-wrongly" });
+        if ben == "plans" {
+            edit["meaning"] = "happened".into();
+            edit["starts"] = "2031-01-01".into();
+        }
+        let corrected = ok(store, edit);
+        let named = if ben == "corrects" { &corrected["fact"] } else { job };
         let made = ok(
             store,
             json!({ "do": "capture", "by": me, "datums": [
@@ -1884,7 +1885,7 @@ fn a_source_that_the_view_leaves_out_gives_way_to_an_edit_beside_it() {
                 store,
                 json!({ "do": "fresh", "answers": [done["fact"]], "asked": { "view": view } }),
             );
-            assert_eq!(told["answers"][0]["state"], "fresh", "R1074: {view}: {told}");
+            assert_eq!(told["answers"][0]["state"], "fresh", "R1074: {ben}: {view}: {told}");
         }
     }
 }

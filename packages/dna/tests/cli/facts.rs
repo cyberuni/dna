@@ -780,3 +780,27 @@ fn the_start_of_a_fact_is_told_with_since() {
         );
     }
 }
+
+#[test]
+fn a_plan_that_is_moved_up_names_all_that_ended() {
+    for by_another in [false, true] {
+        let ada = Ada::new();
+        ada.done(&["view", "change", "chat", "--include", "Bob"]);
+        let ann = ada.add(&["Ann"]);
+        ada.done(&["fact", "add", &ann, "job=nurse"]);
+        ada.done(&["fact", "add", &ann, "job=singer"]);
+        let nurse = ada.json(&["fact", "show", &ann, "job"])["state"][0]["facts"][0]["id"].clone();
+        let nurse = nurse.as_str().unwrap();
+        let plan = ada.json(&["fact", "change", nurse, "vet", "--since", "2090-01-01"])["fact"].clone();
+        let mut change = vec!["fact", "change", plan.as_str().unwrap(), "surgeon"];
+        if by_another {
+            change.extend(["--by", "Bob"]);
+        }
+        let out = ada.done(&change);
+        assert!(out.contains("was[2]"), "R890: {out}");
+        assert!(out.contains("vet,") && out.contains("nurse,"), "R890: {out}");
+        // What stands beside them goes on, and is not told.
+        assert!(!out.contains("singer"), "R890: {out}");
+        assert_eq!(held(&ada, &ann, "job"), ["singer", "surgeon"], "capture#R1037");
+    }
+}

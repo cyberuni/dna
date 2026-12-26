@@ -916,9 +916,9 @@ Measured on 2026-12-26 on one machine that also did other work, with a release b
 Alternatives: give `words` the new conditions, which would change what each match of it is; one text has to hold all the words, as in `words`, which finds nothing for a name and a job; an order by how well a result fits, which nobody can predict, and which D127 rejected; mark what is stale when a source changes, which D93 rejected; and count everything in every search, which takes seconds for a word that a hundred thousand texts hold.
 What would change it: people who need the exact number of a very common word, or who search a store with thousands of kept answers for what is stale, since that needs a note of what each kept answer rests on; or a need to read a long list of results to its end.
 
-**D152. Of removals that remove each other in a circle, the one recorded last counts.** Agent, on 2026-12-25, on [dna#116](https://github.com/cyberuni/dna/issues/116). The test over random stores overflowed its stack.
+**D152. Of removals that remove each other in a circle, a later one counts before an earlier one.** Agent, on 2026-12-25, on [dna#116](https://github.com/cyberuni/dna/issues/116). The test over random stores overflowed its stack.
 A removal names only what was recorded before it, so it was thought that no removal can lead back to itself. But what replaced a removed datum is removed with it (ask#R1032). So a datum that replaces another and removes that same one removes itself. So do two: one removes a fact, and a later one replaces the fact and removes that removal, to take it back. A question about either never ended, and it ended the service for everybody each time it was asked.
-In such a circle, a removal is not removed by itself, or by one of the circle that was recorded before it. So whoever takes a removal back gets what they meant. This stays so when something else removes one of the circle. The answer does not depend on which datum is asked about first. Every store without a circle answers as before.
+In such a circle, a removal is not removed by itself, or by one of the circle whose place is before its own. The place says who counts (ask#R1032, D154). So whoever takes a removal back gets what they meant. This stays so when something else removes one of the circle. The answer does not depend on which datum is asked about first. Every store without a circle answers as before.
 Alternatives: refuse such a capture, which leaves the stores that hold one already, and refuses the second case, which says something sensible; never let a removal remove what was recorded after it, which is a simpler rule but changes the answers of stores without a circle; and let none of a circle count, by which nobody could take a removal back in this way.
 What would change it: a circle that somebody made on purpose, where the earlier removal should count.
 
@@ -932,6 +932,20 @@ An edit reads the store at one moment, as a question does, so that it does not l
 Programs and services of before this do not fit together, as after D150, so the number of what they say to each other rises to 9.
 Alternatives: a limit on how often a fact can be corrected, which refuses what somebody has reason to do; a table that keeps the end of each chain, which each older DNA would leave wrong, and which differs from view to view; a time limit for a question, which leaves the asker without an answer; and an exact count for `datum show`, which takes a second for 20,000 fields.
 What would change it: people who need the exact number of facts of a very large thing; or many kept answers that each read a thing with a long history at a moment of its own, since each is still judged by reading that history at its moment.
+
+**D154. Rare wrong answers are mended by saying what a word meant.** Agent, on 2026-12-26, on [dna#109](https://github.com/cyberuni/dna/issues/109), [dna#122](https://github.com/cyberuni/dna/issues/122), [dna#118](https://github.com/cyberuni/dna/issues/118) and [dna#99](https://github.com/cyberuni/dna/issues/99). Reviews had found them, and each came from a word of the specs that two people could read in two ways.
+A fact came from the one that its own edit names. A fact that it only overtakes is not where it came from, though it follows both (capture#R1021, capture#R1036). Without this, an edit ended a value that nobody named, in 352 of 95.6 million histories of five steps.
+A source that the view does not count, and that the same capture ends, gives way to the new fact (capture#R1074). The new fact follows it in every view, so nobody is told of something they cannot see.
+The place of a removal in a circle is where it was recorded that says what it removes (ask#R1032). A correction of only its text says nothing about what it removes, so it keeps the place. Before, it brought back a removal that somebody had taken back (D152).
+A datum that replaces several is removed with each of them, also through others. A scope that gets a timeline makes stale what was derived from the facts in it (derive#R830).
+The answers `state` and `members` give no text for a fact that another one took the place of (reach#R1102). An agent read the old text as if it held.
+Alternatives: for the circle, let whoever corrects a removal say again what it removes, which nobody would know to do. For `names`, mark the old text as old, which changes the form of `names` for every program, and an agent can still miss it.
+What would change it: a program that needs the old text in the same answer.
+
+**D156. A service whose file is gone stops after five minutes without use.** Agent, on 2026-12-26, on [dna#50](https://github.com/cyberuni/dna/issues/50). Such a service refuses every request, and went on for an hour all the same. A program that made and removed many stores left a process for each.
+It goes on for a while, because it can be the last that holds the data, and because a new service would make an empty store in its place (reach#R571, reach#R572). A person who removed the file by mistake sees the refusal, and each request gives them five minutes more. A restart is still refused.
+Alternatives: stop at once, which takes the data from somebody who could still get it back; and a method of the client that stops the service, which helps only a program that knows to call it, and can still be added.
+What would change it: somebody who needed the data after the five minutes.
 
 ## Known tensions
 

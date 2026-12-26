@@ -838,7 +838,7 @@ fn still_holds(
     let thing = first(datum, "subject").unwrap_or_default();
     let field = first(datum, "field").unwrap_or_default();
     let scope = scope_of(&replaced_by(names, datum)?);
-    let state = state_of(names, thing, field, &scope, id)?;
+    let state = state_of(names, thing, field, &scope, &[id])?;
     let (mut held, ..) = held_in(names, thing, field, &scope)?;
     if held.iter().any(|one| one["fact"] == id) {
         return Ok(());
@@ -860,7 +860,7 @@ fn still_holds(
     }
     // What was said in its place, which can start later too.
     while let Some(next) = at["corrected_by"][0].as_str() {
-        at = state_of(names, thing, field, &scope, next)?["others"][0].clone();
+        at = state_of(names, thing, field, &scope, &[next])?["others"][0].clone();
     }
     if !at.is_null() && at["id"] != id && at["removed_by"][0].is_null() {
         held.push(row_of(&at));
@@ -1161,13 +1161,34 @@ impl Change {
         stands(value)?;
         let edits = [Edit::read(names, &id, value, &field, None)?];
         let was = row_of(&datum);
+        let scope = scope_of(&replaced_by(names, &datum)?);
+        // One that is planned can end what holds now, when it is moved up.
+        let held = held_in(names, &thing, &field, &scope)?.0;
+        let beside = match held.iter().any(|one| one["fact"] == was["fact"]) {
+            true => None,
+            false => Some(Beside {
+                thing: thing.clone(),
+                field: field.clone(),
+                scope: scope.clone(),
+                held,
+            }),
+        };
         let about = [
             ("about", cli.labels(names, std::slice::from_ref(&thing))?.into()),
             ("field", cli.labels(names, std::slice::from_ref(&field))?.into()),
         ];
-        let scope = scope_of(&replaced_by(names, &datum)?);
         let history = vec![(thing, names.typed(&field), scope)];
-        self.edit(cli, verb, names, by, &edits, vec![was], &about, history, vec![])
+        self.edit(
+            cli,
+            verb,
+            names,
+            by,
+            &edits,
+            (vec![was], beside),
+            &about,
+            history,
+            vec![],
+        )
     }
 
     /// Whether the start that was typed is one.
@@ -1217,7 +1238,7 @@ impl Change {
             names,
             by,
             &chosen.edits,
-            chosen.was,
+            (chosen.was, None),
             &[],
             history,
             chosen.folded,
@@ -1341,7 +1362,7 @@ impl Change {
         names: &Names<'_>,
         by: &str,
         edits: &[Edit],
-        was: Vec<Value>,
+        (mut was, beside): (Vec<Value>, Option<Beside>),
         about: &[(&str, Value)],
         history: Vec<(String, String, Value)>,
         folded: Vec<String>,
@@ -1444,6 +1465,9 @@ impl Change {
             [_] => told.put("field", cli.labels(names, &folded)?),
             _ => told.put("used_fields", cli.labels(names, &folded)?),
         }
+        if let Some(beside) = beside {
+            was.extend(beside.ended_by(names, &answer["fact"])?);
+        }
         told.put("was", said_by(cli, names, was)?);
         if let Some(moved) = answer["sources_moved"].as_array() {
             let rows = moved.iter().flat_map(|one| {
@@ -1461,6 +1485,31 @@ impl Change {
         told.put("point", answer["point"].clone());
         cli.out.shown(told);
         Ok(())
+    }
+}
+
+/// What held in a field beside a planned fact, before that one was given a new value.
+struct Beside {
+    thing: String,
+    field: String,
+    scope: Value,
+    held: Vec<Value>,
+}
+
+impl Beside {
+    /// Those of them that a new fact ended.
+    fn ended_by(self, names: &Names<'_>, fact: &Value) -> Result<Vec<Value>, Stop> {
+        if self.held.is_empty() {
+            return Ok(vec![]);
+        }
+        let held: Vec<&str> = self.held.iter().filter_map(|one| one["fact"].as_str()).collect();
+        let state = state_of(names, &self.thing, &self.field, &self.scope, &held)?;
+        let is_by = |one: &&Value| one["ended_by"].as_array().is_some_and(|by| by.contains(fact));
+        let others = state["others"].as_array().into_iter().flatten().filter(is_by);
+        let ended: Vec<&Value> = others.map(|one| &one["id"]).collect();
+        let mut held = self.held;
+        held.retain(|one| ended.contains(&&one["fact"]));
+        Ok(held)
     }
 }
 
@@ -1672,10 +1721,10 @@ fn asked_in(names: &Names<'_>, scope: &Value) -> Result<Value, Stop> {
     Ok(asked)
 }
 
-/// What is said of one fact in the state of its field.
-fn state_of(names: &Names<'_>, thing: &str, field: &str, scope: &Value, fact: &str) -> Result<Value, Stop> {
+/// What is said of some facts in the state of their field.
+fn state_of(names: &Names<'_>, thing: &str, field: &str, scope: &Value, facts: &[&str]) -> Result<Value, Stop> {
     let answer = names.ask(&json!({
-        "do": "state", "thing": thing, "field": field, "others_too": true, "only": [fact],
+        "do": "state", "thing": thing, "field": field, "others_too": true, "only": facts,
         "asked": asked_in(names, scope)?,
     }))?;
     Ok(answer["state"][0].clone())

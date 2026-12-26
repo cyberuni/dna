@@ -204,7 +204,7 @@ fn versions<N: Network + ?Sized>(reader: &Reader<'_, N>, named_by: Id) -> Result
 /// The answers that name sources which these datums touch, and those derived from them in turn. It may give one that
 /// the change did not touch, and leaves none out. Each is judged afterwards.
 fn reached<N: Network + ?Sized>(reader: &Reader<'_, N>, from: &[Id]) -> Result<BTreeSet<Id>, Refusal> {
-    let mut touched = BTreeSet::new();
+    let (mut touched, mut scopes) = (BTreeSet::new(), HashSet::new());
     for id in concerned(reader, from)? {
         let datum = reader.held(id)?;
         touched.extend(givers(reader, &datum, &joined)?);
@@ -212,6 +212,19 @@ fn reached<N: Network + ?Sized>(reader: &Reader<'_, N>, from: &[Id]) -> Result<B
             touched.insert(thing);
             touched.extend(readings(reader, thing, |_| true)?);
             touched.extend(reader.attached(thing, v::SUBJECT)?);
+        }
+        // Everything in a scope gets another place when the scope gets a timeline, or gives one up.
+        if datum.one(v::TIMELINE).is_some() {
+            for scope in datum.all(v::SUBJECT).filter(|scope| scopes.insert(*scope)) {
+                let mut claimed = reader.attached(scope, v::CLAIMED_IN)?;
+                // A replacement takes over the scope.
+                claimed.extend(reader.correctors_of(&claimed)?);
+                claimed.sort_unstable();
+                claimed.dedup();
+                for one in claimed {
+                    touched.extend(givers(reader, &*reader.held(one)?, &joined)?);
+                }
+            }
         }
         // A fact can end another one of its field, or let it hold again.
         for subject in datum.all(v::SUBJECT) {

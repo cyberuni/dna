@@ -52,6 +52,8 @@ pub struct Reader<'n, N: Network + ?Sized> {
     pub(super) beside: Rc<Seen<Id, Rc<Beside>>>,
     /// Where each datum leads that only one other replaced, and after how many steps (`replaced`).
     pub(super) passes: Seen<(Id, bool), (Id, usize)>,
+    /// Whether a fact came from one that it follows (R1021).
+    pub(super) came_from: Rc<Seen<(Id, Id), bool>>,
     pub(super) last_corrected: Seen<Id, Option<Id>>,
     /// The removals of what somebody removed.
     removed: Seen<Placed, Rc<Vec<Id>>>,
@@ -133,6 +135,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             upheld: Seen::default(),
             taken: Rc::default(),
             beside: Rc::default(),
+            came_from: Rc::default(),
             passes: Seen::default(),
             last_corrected: Seen::default(),
             removed: Seen::default(),
@@ -197,6 +200,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             upheld: Seen::default(),
             taken: self.taken.clone(),
             beside: self.beside.clone(),
+            came_from: self.came_from.clone(),
             passes: Seen::default(),
             last_corrected: Seen::default(),
             removed: Seen::default(),
@@ -317,7 +321,12 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
 
     /// Everything that corrects a datum, whoever wrote it. A replacement also corrects what the replaced one corrected.
     pub(crate) fn correctors(&self, id: Id) -> Result<Vec<Id>, Refusal> {
-        correctors(|to, role| self.attached(to, role), id)
+        self.correctors_of(&[id])
+    }
+
+    /// The same for several, each once.
+    pub(crate) fn correctors_of(&self, ids: &[Id]) -> Result<Vec<Id>, Refusal> {
+        correctors(|to, role| self.attached(to, role), ids)
     }
 
     /// K24: some counted correction of it is not itself corrected.
@@ -425,7 +434,16 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             }
             if first == place {
                 let mut circle = open.split_off(place);
-                circle.sort_unstable_by_key(|(one, _)| std::cmp::Reverse(*one));
+                if circle.len() > 1 {
+                    let mut placed = vec![];
+                    for (one, by) in circle {
+                        // A replacement that names nothing to remove takes over what the one before it removes, and its
+                        // place too (D154).
+                        placed.push((self.taken(one)?.removes.unwrap_or(one), one, by));
+                    }
+                    placed.sort_unstable_by_key(|(place, one, _)| std::cmp::Reverse((*place, *one)));
+                    circle = placed.into_iter().map(|(_, one, by)| (one, by)).collect();
+                }
                 // In a circle the newest is settled first, so what is not settled yet is the datum itself or an earlier
                 // one of its circle, and does not remove it.
                 for (one, mut by) in circle {
@@ -442,7 +460,9 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     /// The same, also those that are removed themselves.
     fn removals_of(&self, id: Id, scope: Option<Id>, at: i64) -> Result<Vec<Id>, Refusal> {
         let (mut by, mut seen) = (vec![], HashSet::new());
-        for earlier in self.chain_where(id, |taken| taken.removed)? {
+        let mut replaced = self.chain_where(id, |taken| taken.removed)?;
+        replaced.extend(self.taken(id)?.also_removed.iter());
+        for earlier in replaced {
             let removals = self.attached(earlier, v::REMOVES)?;
             for removal in self.standing_for(removals, Some(earlier))? {
                 if self
@@ -788,12 +808,16 @@ pub(super) fn attached<N: Network + ?Sized>(network: &N, to: Id, role: Id) -> Re
 }
 
 /// Reads through `attached`, so that one question can remember what it already asked.
-pub(super) fn correctors(attached: impl Fn(Id, Id) -> Result<Vec<Id>, Refusal>, id: Id) -> Result<Vec<Id>, Refusal> {
-    let mut found = vec![];
-    for role in [v::WITHDRAWS, v::REPLACES] {
-        found.extend(attached(id, role)?);
+pub(super) fn correctors(
+    attached: impl Fn(Id, Id) -> Result<Vec<Id>, Refusal>,
+    ids: &[Id],
+) -> Result<Vec<Id>, Refusal> {
+    let (mut found, mut seen) = (vec![], HashSet::new());
+    for id in ids {
+        for role in [v::WITHDRAWS, v::REPLACES] {
+            found.extend(attached(*id, role)?.into_iter().filter(|one| seen.insert(*one)));
+        }
     }
-    let mut seen: HashSet<Id> = found.iter().copied().collect();
     let mut next = 0;
     while next < found.len() {
         for replacement in attached(found[next], v::REPLACES)? {

@@ -591,14 +591,48 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(ids)
     }
 
-    /// Everything that followed or replaced a fact, or one that it replaced, through any number of steps.
+    /// Whether a fact came from one that it follows, because the edit that made it, or what it replaced, named that one.
+    /// It can follow others too, only to overtake them (R1036).
+    fn came_from_it(&self, id: Id, followed: Id) -> Result<bool, Refusal> {
+        let (mut next, mut passed) = (self.taken(id)?.following, vec![]);
+        let mut came = false;
+        while let Some(at) = next {
+            if let Some(known) = self.came_from.borrow().get(&(at, followed)) {
+                came = *known;
+                break;
+            }
+            passed.push((at, followed));
+            let datum = self.held(at)?;
+            let is_named = datum.one(v::REPLACES).is_none() && datum.one(v::FOLLOWS) == Some(followed);
+            let overtakes = datum.connects(Some(v::ADDED_BESIDE), followed);
+            if is_named || datum.connects(Some(v::FOLLOWS), followed) && !overtakes {
+                came = true;
+                break;
+            }
+            next = match self.taken(at)?.before {
+                Some(before) => self.taken(before)?.following,
+                None => None,
+            };
+        }
+        let passed = passed.into_iter().map(|both| (both, came));
+        self.came_from.borrow_mut().extend(passed);
+        Ok(came)
+    }
+
+    /// Everything that came from a fact, or from one that it replaced, through any number of steps, and what overtook the
+    /// fact itself, since that ended it.
     fn came_from(&self, id: Id) -> Result<HashSet<Id>, Refusal> {
         let mut next = self.chain(id)?;
+        let own: HashSet<Id> = next.iter().copied().collect();
         let mut found = HashSet::new();
         while let Some(at) = next.pop() {
-            for role in [v::FOLLOWS, v::REPLACES] {
-                next.extend(self.attached(at, role)?.into_iter().filter(|one| found.insert(*one)));
+            let mut later = self.attached(at, v::REPLACES)?;
+            for one in self.attached(at, v::FOLLOWS)? {
+                if own.contains(&at) || self.came_from_it(one, at)? {
+                    later.push(one);
+                }
             }
+            next.extend(later.into_iter().filter(|one| found.insert(*one)));
         }
         Ok(found)
     }
@@ -743,7 +777,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                                 }
                             }
                         }
-                        next.push(*before);
+                        if self.came_from_it(later, *before)? {
+                            next.push(*before);
+                        }
                     }
                 }
             }

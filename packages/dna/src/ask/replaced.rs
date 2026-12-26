@@ -2,9 +2,9 @@
 //! goes through all of that for each datum of it.
 
 use super::{Network, Reader, Refusal};
-use crate::datum::{vocabulary as v, Id};
+use crate::datum::{vocabulary as v, Datum, Id};
 use std::{
-    cmp::Ordering,
+    cmp::{Ordering, Reverse},
     collections::{BTreeMap, HashMap, HashSet},
     rc::Rc,
 };
@@ -31,6 +31,13 @@ pub(crate) struct Taken {
     pub beside: Option<Id>,
     pub removed: Option<Id>,
     pub followed: Option<Id>,
+    /// The nearest of its chain that follows something itself.
+    pub following: Option<Id>,
+    /// What something removes of all that it replaced beside its chain, which goes on from the first one only where a
+    /// datum replaces several.
+    pub also_removed: Rc<Vec<Id>>,
+    /// The last recorded of all it replaced, or itself, that says what it removes (D154).
+    pub removes: Option<Id>,
     /// The nearest of its chain that was derived from something.
     pub derived: Option<Id>,
 }
@@ -53,28 +60,54 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         if let Some(taken) = self.taken.borrow().get(&id) {
             return Ok(taken.clone());
         }
-        // Walk to the first of the chain, or to one that is known, then take over forward, so a long chain needs no deep
+        // Walk to all that it replaced and that is not known, then take over forward, so a long chain needs no deep
         // recursion.
-        let mut chain = vec![id];
-        let mut before: Option<Rc<Taken>> = None;
-        while let Some(replaced) = self.held(chain[chain.len() - 1])?.one(v::REPLACES) {
-            if let Some(known) = self.taken.borrow().get(&replaced) {
-                before = Some(known.clone());
-                break;
+        let mut open = vec![id];
+        while let Some(&at) = open.last() {
+            let datum = self.held(at)?;
+            let far = open.len();
+            open.extend(
+                datum
+                    .all(v::REPLACES)
+                    .filter(|one| !self.taken.borrow().contains_key(one)),
+            );
+            if open.len() > far {
+                continue;
             }
-            chain.push(replaced);
-        }
-        loop {
-            let Some(at) = chain.pop() else {
-                return self.taken(id);
-            };
-            let taken = Rc::new(self.taking_over(at, before.as_deref())?);
-            self.taken.borrow_mut().insert(at, taken.clone());
-            if chain.is_empty() {
-                return Ok(taken);
+            open.pop();
+            if !self.taken.borrow().contains_key(&at) {
+                let before = datum.one(v::REPLACES).map(|before| self.taken(before)).transpose()?;
+                let taken = Rc::new(self.taking_over(at, before.as_deref())?);
+                self.taken.borrow_mut().insert(at, taken);
             }
-            before = Some(taken);
         }
+        self.taken(id)
+    }
+
+    /// What something removes of all that a datum replaced beside its chain.
+    fn removed_beside(&self, datum: &Datum) -> Result<Rc<Vec<Id>>, Refusal> {
+        let mut all = datum.all(v::REPLACES);
+        let Some(before) = all.next() else {
+            return Ok(Rc::default());
+        };
+        let known = self.taken(before)?.also_removed.clone();
+        let mut more = vec![];
+        for other in all.filter(|other| *other != before) {
+            more.extend(self.chain_where(other, |taken| taken.removed)?);
+            more.extend(self.taken(other)?.also_removed.iter());
+        }
+        if more.is_empty() {
+            return Ok(known);
+        }
+        let mut found = known.to_vec();
+        for one in more {
+            if !self.has_replaced(before, one)? {
+                found.push(one);
+            }
+        }
+        found.sort_unstable_by_key(|one| Reverse(*one));
+        found.dedup();
+        Ok(Rc::new(found))
     }
 
     fn taking_over(&self, id: Id, old: Option<&Taken>) -> Result<Taken, Refusal> {
@@ -106,6 +139,12 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 false => datum.one(v::REPLACES).unwrap_or(id),
             };
         }
+        let mut removes = datum.one(v::REMOVES).map(|_| id);
+        if removes.is_none() {
+            for replaced in datum.all(v::REPLACES) {
+                removes = removes.max(self.taken(replaced)?.removes);
+            }
+        }
         Ok(Taken {
             scopes: or(v::CLAIMED_IN, old.map(|old| &old.scopes)),
             starts: datum.one(v::STARTS_AT).or(old.and_then(|old| old.starts)),
@@ -121,6 +160,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             beside: nearest(datum.one(v::ADDED_BESIDE).is_some(), old.and_then(|old| old.beside)),
             removed: nearest(self.has_role(id, v::REMOVES)?, old.and_then(|old| old.removed)),
             followed: nearest(self.has_role(id, v::FOLLOWS)?, old.and_then(|old| old.followed)),
+            following: nearest(datum.one(v::FOLLOWS).is_some(), old.and_then(|old| old.following)),
+            also_removed: self.removed_beside(&datum)?,
+            removes,
             derived: nearest(datum.one(v::DERIVED_FROM).is_some(), old.and_then(|old| old.derived)),
         })
     }
@@ -171,7 +213,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     }
 
     /// Whether the other one is in the chain of this one.
-    pub(super) fn has_replaced(&self, id: Id, other: Id) -> Result<bool, Refusal> {
+    pub(crate) fn has_replaced(&self, id: Id, other: Id) -> Result<bool, Refusal> {
         let (mut at, looked_for) = (self.taken(id)?, self.taken(other)?);
         let mut found = id;
         if at.first != looked_for.first {

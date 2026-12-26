@@ -279,9 +279,38 @@ impl Edited {
         links.iter().any(|link| link.role == Ref::Held(v::REPLACES))
     }
 
-    fn follows(&self, at: usize, fact: Id) -> bool {
-        let link = NewDatum::new().link(v::FOLLOWS, fact).links.remove(0);
-        self.capture.datums[at].links.contains(&link)
+    /// Whether a new datum follows a fact, or one that this one replaced, since what follows a fact also ends what
+    /// replaced it.
+    fn follows<N: Network + ?Sized>(&self, at: usize, reader: &Reader<'_, N>, fact: Id) -> Result<bool, Refusal> {
+        for link in &self.capture.datums[at].links {
+            if let (Ref::Held(v::FOLLOWS), Ref::Held(followed)) = (link.role, link.to) {
+                if reader.has_replaced(fact, followed)? {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    /// The last of the edits that ends a fact, which then holds no more when this capture is read.
+    fn ended_by<N: Network + ?Sized>(
+        &self,
+        reader: &Reader<'_, N>,
+        settings: &Settings,
+        edits: &[Edit],
+        fact: Id,
+    ) -> Result<Option<usize>, CaptureRefusal> {
+        let mut by = None;
+        for (nth, edit) in edits.iter().enumerate() {
+            let at = self.at[nth];
+            let is_correction = self.is_correction(at);
+            let ends = edit.fact == fact
+                || (!is_correction && (self.follows(at, reader, fact)? || edit.ends_later(reader, fact)?));
+            if ends && (is_correction || !edit.is_planned(reader, settings.now)?) {
+                by = Some(nth);
+            }
+        }
+        Ok(by)
     }
 
     fn name_sources<N: Network + ?Sized>(
@@ -302,19 +331,9 @@ impl Edited {
         let (mut named, mut moved, mut left_out) = (vec![], vec![], vec![]);
         for source in sources {
             let place = in_its_place(reader, source)?;
-            let mut now = vec![];
+            let (mut now, mut gone) = (vec![], place.gone);
             for one in place.now {
-                // A fact that the same capture takes the place of holds no more when this one is read.
-                let mut by = None;
-                for (other, edit) in edits.iter().enumerate() {
-                    let is_correction = self.is_correction(self.at[other]);
-                    let ends = edit.fact == one
-                        || (!is_correction && (self.follows(self.at[other], one) || edit.ends_later(reader, one)?));
-                    if ends && (is_correction || !edit.is_planned(reader, settings.now)?) {
-                        by = Some(other);
-                    }
-                }
-                match by {
+                match self.ended_by(reader, settings, edits, one)? {
                     None => now.push(Ref::Held(one)),
                     Some(other) if other != nth => now.push(Ref::New(self.at[other])),
                     Some(_) => {}
@@ -322,7 +341,18 @@ impl Edited {
             }
             // What the view does not count is named, and DNA says that it cannot tell. Other views still can.
             if now.is_empty() && place.gone == Some(Gone::NotCounted) {
-                now.push(Ref::Held(source));
+                let mut is_left = place.last.is_empty();
+                for one in place.last {
+                    // An edit can name it all the same, and then the new fact is what holds in every view.
+                    match self.ended_by(reader, settings, edits, one)? {
+                        Some(other) if other != nth => now.push(Ref::New(self.at[other])),
+                        Some(_) => gone = Some(Gone::Ended),
+                        None => is_left = true,
+                    }
+                }
+                if is_left {
+                    now.push(Ref::Held(source));
+                }
             }
             if edit.derived_from.is_some() {
                 let holds = now.contains(&Ref::Held(source)) || now.iter().any(|one| matches!(one, Ref::New(_)));
@@ -333,7 +363,7 @@ impl Edited {
                     });
                 }
             } else if now.is_empty() {
-                left_out.push((source, place.gone.unwrap_or(Gone::Ended)));
+                left_out.push((source, gone.unwrap_or(Gone::Ended)));
             } else if now != [Ref::Held(source)] {
                 moved.push((source, now.clone()));
             }

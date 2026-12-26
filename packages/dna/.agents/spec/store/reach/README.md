@@ -272,8 +272,10 @@ flowchart TD
   <!-- ail sdd.from: UC17, store#K12; sdd.decided-by: decisions#D32 -->
 - **R502** (assumed) A service goes on answering after the process that started it has ended (E501).
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D32 -->
-- **R503** (assumed) A service stops once 60 minutes have passed in which it got no request and nobody waited for a change, except as R504 and R570 say (E508).
-  <!-- ail sdd.from: UC17 -->
+- **R503** (assumed) A service stops once 60 minutes have passed in which it got no request and nobody waited for a change, except as R504, R570, and R1101 say (E508).
+  <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D156 -->
+- **R1101** (assumed) A service whose file is not at its place any more, because it was deleted or moved, or because another file is there (copy#R724 says what a request then gets), stops once 5 minutes have passed in which it got no request and nobody waited for a change. One that was unused for as long already stops within 5 minutes after the file went. What counts as a request is the same as for R503, and one that is refused because the file is gone (R572) counts. R504 and R570 hold for it too. It makes no file at the old place (E508).
+  <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D156 -->
 - **R504** (assumed) A service does not stop for lack of use while an erasure is pending (E509).
   <!-- ail sdd.from: UC17 -->
 - **R505** (assumed) A request sent while the service is stopping, whether for lack of use, because the current program takes its place, or because a person or an update stops or restarts it, is answered as any other request is, and is not reported as not known (E503).
@@ -316,8 +318,8 @@ flowchart TD
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D106 -->
 - **R570** (assumed) A service does not stop for lack of use while it is making a copy (E549).
   <!-- ail sdd.from: UC17, R553 -->
-- **R572** (assumed) When the service of a store runs and the file of that store is gone, a request to that store, other than one that controls the service (UC36), is refused. The refusal tells that the file is gone, unless the request is refused for another cause that these specs name. No store is made in its place, and the service goes on, also when it is too old for the program (E551).
-  <!-- ail sdd.from: UC17 -->
+- **R572** (assumed) When the service of a store runs and the file of that store is gone, a request to that store, other than one that controls the service (UC36), is refused. The refusal tells that the file is gone, unless the request is refused for another cause that these specs name. No store is made in its place, and the service goes on until it is unused (R1101), also when it is too old for the program (E551).
+  <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D156 -->
 
 ### UC18
 
@@ -390,8 +392,8 @@ flowchart TD
   <!-- ail sdd.from: UC19; sdd.decided-by: decisions#{D123, D146} -->
 - **R889** (assumed) `fact add` is not refused for what a field holds: it always adds. Two facts with one value, also by one author, are two datums, because each was said on its own and has its own time. When a field that the command named then holds more than one value, and the view in use does not read it as a total, the answer lists under `holds` each value that holds in it, with its field, its value or what it links to, who said it, and its identity. TOON and text list the first 30 of them, and `holds_count` says how many there are when there are more (E514).
   <!-- ail sdd.from: UC19; sdd.decided-by: decisions#{D123, D147, D148} -->
-- **R890** (assumed) `fact change <thing> <field>=<value>...` edits, for each `field=value`, the one fact that holds now, in no scope, for the thing in that field, as something that happened. `fact correct` does the same as something that was recorded wrongly (capture#{R122, R123, R124}). Both take `--since`, as `fact add` does, and `--derived-from` (R1080). A `--since` that is neither a date nor a point is refused by all three commands, and the refusal shows the form of a date. All are edited together or none is (capture#R1022). The command is refused when a field holds no fact, and offers `fact add` with each `field=value` that has none. It is refused when a field holds several, shows each with its identity, value, and author, and offers the command with each identity (R1012). It is refused when the one fact is about another thing or field too, when two pairs name one fact, and as R1010 and R1011 say. The answer shows what each edited fact was, with its author (E514, E856).
-  <!-- ail sdd.from: UC19; sdd.decided-by: decisions#{D123, D147, D148, D150} -->
+- **R890** (assumed) `fact change <thing> <field>=<value>...` edits, for each `field=value`, the one fact that holds now, in no scope, for the thing in that field, as something that happened. `fact correct` does the same as something that was recorded wrongly (capture#{R122, R123, R124}). Both take `--since`, as `fact add` does, and `--derived-from` (R1080). A `--since` that is neither a date nor a point is refused by all three commands, and the refusal shows the form of a date. All are edited together or none is (capture#R1022). The command is refused when a field holds no fact, and offers `fact add` with each `field=value` that has none. It is refused when a field holds several, shows each with its identity, value, and author, and offers the command with each identity (R1012). It is refused when the one fact is about another thing or field too, when two pairs name one fact, and as R1010 and R1011 say. The answer shows under `was` what each edited fact was, with its author, and, where a fact that starts later is named (R1012) and moved up, also each value that held and that the new fact has ended (capture#R1036). A value that the new fact ends only later, since it has not started, still holds and is not there (E514, E856).
+  <!-- ail sdd.from: UC19; sdd.decided-by: decisions#{D123, D147, D148, D150, D154} -->
 - **R891** (assumed) `fact show <thing> [<field>] --history` lists each fact of that field about the thing, or of every field, in no scope or in the scopes that `--scope` names, that holds now, or that held or was recorded and no longer does. A fact that starts later is listed too. In a field, the next one listed is always the one recorded last among those that no fact still to be listed followed, replaced, or ended; when there is none such, it is the one recorded last. The work to put them in this order grows no faster than their number, but for a logarithm. A removal (R1016) is no fact, and is not listed. When DNA says that history was dropped, the answer says so. It needs a view in use, and records nothing (E514, E554).
   <!-- ail sdd.from: UC19; sdd.decided-by: decisions#{D123, D147} -->
 - **R892** (assumed) `inbox` lists the messages that wait (K36), in no scope, for the person that `--by` or `DNA_BY` names, counting that person beside those the view in use includes. The one whose wait was recorded first comes first, and a message is shown once. Each shows its identity, the threads it is in, who wrote it, its text, and when. When none waits, it says in words that 0 messages wait, and names the person. It records nothing. It needs a view in use (E514, E554).
@@ -574,6 +576,8 @@ flowchart TD
   <!-- ail sdd.from: UC20, dna-spec; sdd.decided-by: decisions#D56 -->
 - **R532** (induced) Every request that a use case lists the endpoint for agents for can be sent through that endpoint (E520).
   <!-- ail sdd.from: UC20, store#A11 -->
+- **R1102** (assumed) The answer to a question has `names`, with a short text for each datum that it mentions and that has one. In an answer to `state` or `members`, also through `dna_state` and `dna_members`, a fact that is mentioned only as one that another datum follows or replaces has none there. So the text of a fact is not in the answer only because the new fact names that one, and its identity is still there to ask for it. A fact that the answer gives itself has its text. A question about the past gives in `names` the text of what held then (E520).
+  <!-- ail sdd.from: UC20; sdd.decided-by: decisions#D154 -->
 - **R533** (assumed) Each tool says whether it only reads, adds, or removes for good, so that the program of the agent can ask a person first (E518).
   <!-- ail sdd.from: UC20 -->
 - **R534** (assumed) A call that DNA refuses gives the agent the cause as the result of the call, and later calls are answered (E521).
@@ -649,8 +653,8 @@ flowchart TD
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D107 -->
 - **R569** (assumed) When a person stops or restarts a service that is making a copy, did not ask to go on without waiting, and is not refused (R571), the person is told for which store DNA waits. The service goes on answering, and ends once it makes no copy, also none that was begun meanwhile. When the person ends the command meanwhile, the service is neither stopped nor restarted (E547).
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D110 -->
-- **R571** (assumed) When the service of a store runs and the file of that store is gone, a restart is refused, telling that the file is gone, and the service goes on. This also holds when the service is making a copy, and when the person asks to go on without waiting (E550).
-  <!-- ail sdd.from: UC36 -->
+- **R571** (assumed) When the service of a store runs and the file of that store is gone, a restart is refused, telling that the file is gone, and the service goes on until it is unused (R1101). This also holds when the service is making a copy, and when the person asks to go on without waiting (E550).
+  <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D156 -->
 
 ## Open questions
 

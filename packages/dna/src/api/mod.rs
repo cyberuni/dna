@@ -310,7 +310,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     let id = names.id(id)?;
                     store.find(id)?.ok_or_else(|| Failure::not_held(id))?;
                 }
-                return names.with_names(json!({ "ids": ids }), used.as_ref());
+                return names.with_names(json!({ "ids": ids }), used.as_ref(), false);
             }
             let mut found = vec![];
             for id in ids {
@@ -1071,7 +1071,8 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
         }
         _ => return Err(Failure::new("needs-writing", "this request changes the store")),
     };
-    names.with_names(told, used.as_ref())
+    let holds_only = matches!(request, Request::State { .. } | Request::Members { .. });
+    names.with_names(told, used.as_ref(), holds_only)
 }
 
 /// A field, and what it is asked to hold.

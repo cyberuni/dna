@@ -105,6 +105,7 @@ export type Place = { first: true } | { last: true } | { before: Id } | { after:
 
 export interface ViewSummary {
 	name: string
+	madeBy: Ref
 	includes: Ref[]
 	excluded: { who: Ref; by: Ref; at: string }[]
 }

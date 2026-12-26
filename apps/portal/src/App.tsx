@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppContext, type AppState, remember, remembered, useDna } from './app.ts'
 import { DatumPage } from './datum/DatumPage.tsx'
-import { viewList } from './dna/index.ts'
+import { type Ref, viewChange, viewList } from './dna/index.ts'
 import { ListPage } from './lists/ListPage.tsx'
 import { ListsPage } from './lists/ListsPage.tsx'
 import { LogPage } from './log/LogPage.tsx'
 import { go, useRoute } from './route.ts'
 import { SearchPage } from './search/SearchPage.tsx'
 import { StorePage } from './store/StorePage.tsx'
-import { ViewsPage } from './views/ViewsPage.tsx'
+import { NoView, ViewsPage } from './views/ViewsPage.tsx'
 import { Welcome } from './Welcome.tsx'
 
 const PAGES = [
@@ -19,11 +19,14 @@ const PAGES = [
 	['store', 'Store'],
 ] as const
 
+const unique = (refs: Ref[]) => [...new Map(refs.map((r) => [r.id, r])).values()]
+
 export function App() {
 	const route = useRoute()
-	const { data: views } = useDna(viewList, [])
-	const [viewChoice, setView] = useState(remembered('view') ?? 'main')
+	const { data: views } = useDna(() => viewList(), [])
 	const [byChoice, setBy] = useState(remembered('by'))
+	// The view last chosen by each one.
+	const [chosenViews, setChosenViews] = useState<Record<string, string>>({})
 	const [only, setOnly] = useState<string>()
 	const [all, setAll] = useState(false)
 	const [theme, setTheme] = useState(remembered('theme') ?? 'auto')
@@ -31,8 +34,40 @@ export function App() {
 	const [news, setNews] = useState<{ text: string; refused: boolean }>({ text: '', refused: false })
 	const main = useRef<HTMLElement>(null)
 
-	const view = views?.find((v) => v.name === viewChoice) ?? views?.[0]
-	const by = view?.includes.find((p) => p.id === byChoice) ?? view?.includes[0]
+	// Who can be chosen: everyone who made a view or whom some view includes.
+	const people = unique(views?.flatMap((v) => [v.madeBy, ...v.includes]) ?? [])
+	const by =
+		people.find((p) => p.id === byChoice) ??
+		views?.flatMap((v) => v.excluded).find((e) => e.who.id === byChoice)?.who ??
+		people[0]
+	const actors = by ? unique([...people, by]) : people
+	const viewsOf = (who: string) =>
+		views?.filter((v) => v.madeBy.id === who || v.includes.some((p) => p.id === who)) ?? []
+	const lastOf = (who: string) => chosenViews[who] ?? remembered(`view-${who}`)
+	const theirs = by ? viewsOf(by.id) : []
+	const view = theirs.find((v) => v.name === (by && lastOf(by.id))) ?? theirs[0]
+	const inView = !!view?.includes.some((p) => p.id === by?.id)
+
+	const chooseView = (who: string, name: string) => {
+		setChosenViews((all) => ({ ...all, [who]: name }))
+		remember(`view-${who}`, name)
+		setOnly(undefined)
+	}
+	/** Keeps the view in use when the next one sees it too, and says so when not. */
+	const chooseBy = (who: string) => {
+		setBy(who)
+		remember('by', who)
+		setOnly(undefined)
+		setNews({ text: '', refused: false })
+		const next = viewsOf(who)
+		const kept = next.find((v) => v.name === view?.name)
+		const to = kept ?? next.find((v) => v.name === lastOf(who)) ?? next[0]
+		if (!to) return
+		chooseView(who, to.name)
+		const name = actors.find((p) => p.id === who)?.name
+		if (!kept && view)
+			setNews({ text: `${name} does not see ${view.name}. The view is now ${to.name}.`, refused: false })
+	}
 
 	useEffect(() => {
 		document.documentElement.dataset.theme = theme
@@ -70,23 +105,26 @@ export function App() {
 		}
 	}, [])
 
+	const viewName = view?.name ?? ''
+	const byId = by?.id
 	const app = useMemo<AppState | undefined>(
 		() =>
-			view && by
+			byId
 				? {
-						acting: { by: by.id, view: view.name },
-						reading: { view: view.name, only: all ? undefined : only, all },
+						acting: { by: byId, view: viewName },
+						reading: { view: viewName, only: all ? undefined : only, all },
 						buttons,
 						run,
 					}
 				: undefined,
-		[view, by, only, all, buttons, run],
+		[viewName, byId, only, all, buttons, run],
 	)
 
 	if (!views) return null
-	if (!app || !view || !by) return <Welcome />
+	if (!app || !by) return <Welcome />
 
 	const page = () => {
+		if (!view) return <NoView />
 		if (route.page === 'd' && route.id) return <DatumPage key={route.id} id={route.id} />
 		if (route.page === 'lists') return route.id ? <ListPage key={route.id} id={route.id} /> : <ListsPage />
 		if (route.page === 'views') return <ViewsPage />
@@ -115,14 +153,8 @@ export function App() {
 				<div className="who">
 					<label>
 						Acting as
-						<select
-							value={by.id}
-							onChange={(e) => {
-								setBy(e.target.value)
-								remember('by', e.target.value)
-							}}
-						>
-							{view.includes.map((p) => (
+						<select value={by.id} onChange={(e) => chooseBy(e.target.value)}>
+							{actors.map((p) => (
 								<option key={p.id} value={p.id}>
 									{p.name}
 								</option>
@@ -131,14 +163,9 @@ export function App() {
 					</label>
 					<label>
 						View
-						<select
-							value={view.name}
-							onChange={(e) => {
-								setView(e.target.value)
-								remember('view', e.target.value)
-							}}
-						>
-							{views.map((v) => (
+						<select value={viewName} disabled={!view} onChange={(e) => chooseView(by.id, e.target.value)}>
+							{!view && <option value="">None yet</option>}
+							{theirs.map((v) => (
 								<option key={v.name}>{v.name}</option>
 							))}
 						</select>
@@ -157,7 +184,7 @@ export function App() {
 								>
 									<option value="">Those the view includes</option>
 									<option value="*">Anyone</option>
-									{view.includes.map((p) => (
+									{view?.includes.map((p) => (
 										<option key={p.id} value={p.id}>
 											Only {p.name}
 										</option>
@@ -199,7 +226,7 @@ export function App() {
 			{(only || all) && (
 				<p className="notice">
 					Reading{' '}
-					{all ? 'what anyone recorded' : `only what ${view.includes.find((p) => p.id === only)?.name} recorded`}.{' '}
+					{all ? 'what anyone recorded' : `only what ${view?.includes.find((p) => p.id === only)?.name} recorded`}.{' '}
 					<button
 						type="button"
 						onClick={() => {
@@ -208,6 +235,19 @@ export function App() {
 						}}
 					>
 						Read the view again
+					</button>
+				</p>
+			)}
+			{view && !inView && (
+				<p className="notice">
+					You made {view.name}, and it does not include you. You can read it, and record nothing in it.{' '}
+					<button
+						type="button"
+						onClick={() =>
+							run(() => viewChange(view.name, { include: [by.id] }, app.acting), `You are now in ${view.name}.`)
+						}
+					>
+						Include me
 					</button>
 				</p>
 			)}

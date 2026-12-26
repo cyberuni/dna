@@ -5,7 +5,7 @@ import { Name, Picker, Refusal } from '../parts.tsx'
 
 export function ViewsPage() {
 	const { acting, run } = useApp()
-	const { data, error } = useDna(viewList, [])
+	const { data, error } = useDna(() => viewList(acting.by), [acting.by])
 	const [history, setHistory] = useState(false)
 	const [name, setName] = useState('')
 	return (
@@ -17,7 +17,10 @@ export function ViewsPage() {
 					Show who used to be included
 				</label>
 			</div>
-			<p>A view includes what chosen people and agents recorded. Changing it deletes nothing.</p>
+			<p>
+				A view includes what chosen people and agents recorded. Changing it deletes nothing. Here are the views that you
+				made or that include you.
+			</p>
 			<Refusal error={error} />
 			{data?.map((view) => (
 				<View key={view.name} view={view} history={history} />
@@ -46,6 +49,10 @@ function View({ view, history }: { view: ViewSummary; history: boolean }) {
 			<h2>
 				{view.name} {view.name === acting.view && <span className="tag">in use</span>}
 			</h2>
+			<p className="hint">
+				{view.madeBy.id === acting.by ? 'You made it' : `Made by ${view.madeBy.name}`}.{' '}
+				{view.includes.some((p) => p.id === acting.by) ? 'It includes you.' : 'It does not include you.'}
+			</p>
 			<ul>
 				{view.includes.map((who) => (
 					<li key={who.id}>
@@ -89,5 +96,30 @@ function View({ view, history }: { view: ViewSummary; history: boolean }) {
 				</div>
 			</details>
 		</section>
+	)
+}
+
+/** Somebody whom no view includes, and who made none, can make one. */
+export function NoView() {
+	const { acting, run } = useApp()
+	const [name, setName] = useState('')
+	return (
+		<>
+			<h1>No view yet</h1>
+			<p>No view includes you, and you made none. Make one to record and to read. It includes you.</p>
+			<form
+				className="row"
+				onSubmit={(e) => {
+					e.preventDefault()
+					run(() => viewAdd(name, [], acting), `Added the view ${name}.`)
+				}}
+			>
+				<label>
+					Name of your view
+					<input value={name} onChange={(e) => setName(e.target.value)} />
+				</label>
+				<button type="submit">Make the view</button>
+			</form>
+		</>
 	)
 }

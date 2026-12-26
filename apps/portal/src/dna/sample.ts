@@ -41,6 +41,7 @@ export interface RawStep {
 
 export interface RawView {
 	name: string
+	by: string
 	includes: string[]
 	excluded: { who: string; by: string; at: string }[]
 }
@@ -173,9 +174,14 @@ export function sampleState(bulk: number): State {
 
 	add('Idea: a shelf for tools', ada.id, [['text', 'Hooks on the wall beat a box.']])
 
+	add('Look after the beehive', bob.id, [['status', 'open']])
+
 	state.views = [
-		{ name: 'main', includes: [ada.id, john.id, scout.id], excluded: [] },
-		{ name: 'family', includes: [ada.id, john.id], excluded: [] },
+		{ name: 'main', by: ada.id, includes: [ada.id, john.id, scout.id], excluded: [] },
+		{ name: 'family', by: ada.id, includes: [ada.id, john.id], excluded: [] },
+		{ name: 'garden', by: bob.id, includes: [bob.id, john.id], excluded: [] },
+		// Made by Ada, who is not in it: she reads it, and records nothing in it.
+		{ name: 'scouting', by: ada.id, includes: [scout.id], excluded: [] },
 	]
 	return state
 }

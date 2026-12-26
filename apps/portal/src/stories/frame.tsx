@@ -4,7 +4,7 @@ import { AppContext, type AppState, useDna } from '../app.ts'
 import { viewList } from '../dna/index.ts'
 
 export function Frame({ children, buttons = 'always' }: { children: ReactNode; buttons?: AppState['buttons'] }) {
-	const { data } = useDna(viewList, [])
+	const { data } = useDna(() => viewList(), [])
 	const view = data?.[0]
 	const by = view?.includes[0]
 	if (!view || !by) return null

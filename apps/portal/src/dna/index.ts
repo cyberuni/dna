@@ -322,6 +322,13 @@ export async function factShow(text: string, field: string | undefined, reading:
 
 // Changing
 
+/** A view that does not include somebody can be read by them, and nothing can be recorded in it by them. */
+function mayRecord(acting: Acting) {
+	if (!view(acting.view).includes.includes(acting.by)) {
+		throw new Refused(`${acting.view} does not include you, so you cannot record in it. Include yourself first.`)
+	}
+}
+
 function record(by: Id, did: string, about: Id, more: Partial<RawStep> = {}) {
 	state.log.push({ seq: state.nextSeq++, at: now(), by, did, about, ...more })
 }
@@ -383,6 +390,7 @@ export async function datumAdd(
 	input: { name: string; facts?: NewFact[]; alias?: string; derivedFrom?: string },
 	acting: Acting,
 ): Promise<Ref> {
+	mayRecord(acting)
 	const name = input.name.trim()
 	if (!name) throw new Refused('A name is needed.')
 	const facts = checked(input.facts ?? [])
@@ -399,6 +407,7 @@ export async function datumAdd(
  * brings the datum back.
  */
 export async function datumRemove(target: Id, acting: Acting) {
+	mayRecord(acting)
 	const removed = [...state.datums.values()].find((d) => d.removed?.id === target)
 	const id = removed?.id ?? target
 	put(id, { removed: removed ? undefined : { id: nextId(), by: acting.by, at: now() } })
@@ -431,6 +440,7 @@ export async function datumErase(
 	]
 	const what = part ? `${options.field ?? facts[0]?.field} of ${d.name}` : d.name
 	// A whole thing needs the code of the terminal. One fact does not.
+	mayRecord(acting)
 	const action = `erase ${id}`
 	if (!options.yes) {
 		if (!part) challenge(action, `erase ${d.name} for good`)
@@ -476,6 +486,7 @@ function findFact(factId: Id): { owner: RawDatum; fact: RawFact } {
 
 /** `fact add <datum> field=value ... [--since] [--derived-from]`: one more value. */
 export async function factAdd(id: Id, input: NewFact & { since?: string; derivedFrom?: string }, acting: Acting) {
+	mayRecord(acting)
 	const [fact] = checked([input]) as [ReturnType<typeof checked>[number]]
 	const derivedFrom = input.derivedFrom ? resolve(input.derivedFrom) : undefined
 	put(id, {
@@ -511,6 +522,7 @@ export async function factChange(
 	acting: Acting,
 	since?: string,
 ) {
+	mayRecord(acting)
 	if (typeof target === 'string') return replace(target, 'changed', value, since, acting)
 	const name = value.trim()
 	if (!name) throw new Refused('A name is needed.')
@@ -522,11 +534,13 @@ export async function factChange(
 
 /** `fact correct <fact> <value> [--since]`: the old value was never right. */
 export async function factCorrect(factId: Id, value: string, acting: Acting, since?: string) {
+	mayRecord(acting)
 	replace(factId, 'corrected', value, since, acting)
 }
 
 /** `fact remove <fact>`: no longer holds. Nothing takes its place. */
 export async function factRemove(factId: Id, acting: Acting) {
+	mayRecord(acting)
 	replace(factId, 'removed', undefined, undefined, acting)
 }
 
@@ -534,6 +548,7 @@ export async function factRemove(factId: Id, acting: Acting) {
 
 /** `alias add <datum> <alias>`. An alias leads to one datum. */
 export async function aliasAdd(id: Id, alias: string, acting: Acting) {
+	mayRecord(acting)
 	const next = alias.trim()
 	if (!next) throw new Refused('An alias needs some text.')
 	freeAlias(next)
@@ -550,6 +565,7 @@ function aliasOwner(alias: string): RawDatum {
 
 /** `alias change <old> <new>`. */
 export async function aliasChange(old: string, next: string, acting: Acting) {
+	mayRecord(acting)
 	const alias = next.trim()
 	const owner = aliasOwner(old)
 	if (!alias) throw new Refused('An alias needs some text.')
@@ -561,6 +577,7 @@ export async function aliasChange(old: string, next: string, acting: Acting) {
 
 /** `alias remove <alias>`. */
 export async function aliasRemove(alias: string, acting: Acting) {
+	mayRecord(acting)
 	const owner = aliasOwner(alias)
 	put(owner.id, { aliases: owner.aliases.filter((a) => a !== alias) })
 	record(acting.by, 'removed', owner.id, { field: 'alias', was: alias })
@@ -585,6 +602,7 @@ export async function list(reading: Reading): Promise<ListSummary[]> {
 
 /** `list add <name>`. */
 export async function listAdd(name: string, acting: Acting): Promise<Ref> {
+	mayRecord(acting)
 	if (!name.trim()) throw new Refused('A list needs a name.')
 	const id = makeDatum(name.trim(), [], [], acting)
 	put(id, { items: [], left: [] })
@@ -594,6 +612,7 @@ export async function listAdd(name: string, acting: Acting): Promise<Ref> {
 
 /** `list remove <list>`: the list itself. Its items stay. */
 export async function listRemove(id: Id, acting: Acting) {
+	mayRecord(acting)
 	listRaw(id)
 	await datumRemove(id, acting)
 }
@@ -669,6 +688,7 @@ export async function listChange(
 	change: { add?: string[]; remove?: Id[]; place?: Place },
 	acting: Acting,
 ): Promise<{ made: Ref[] }> {
+	mayRecord(acting)
 	const l = listRaw(id)
 	const remove = change.remove ?? []
 	// Find every item before making any, so all of the command is kept, or none.
@@ -704,6 +724,7 @@ export async function listChange(
 
 /** `list move <item> --from --to`, or `--in <list>` with a place. */
 export async function listMove(item: Id, move: { from: Id; to: Id } | { in: Id; place: Place }, acting: Acting) {
+	mayRecord(acting)
 	if ('in' in move) {
 		const l = listRaw(move.in)
 		put(move.in, { items: placed(l.items, [item], move.place) })
@@ -719,33 +740,46 @@ export async function listMove(item: Id, move: { from: Id; to: Id } | { in: Id; 
 
 // Views
 
-/** `view list` and `view show`: whom each view includes, and with `--history` whom it used to. */
-export async function viewList(): Promise<ViewSummary[]> {
-	return state.views.map((v) => ({
-		name: v.name,
-		includes: v.includes.map(ref),
-		excluded: v.excluded.map((e) => ({ who: ref(e.who), by: ref(e.by), at: e.at })),
-	}))
+/**
+ * `view list`: each view, who made it and whom it includes, and with `--history` whom it used to. With `by`,
+ * only those that this one made or that include them.
+ */
+export async function viewList(by?: Id): Promise<ViewSummary[]> {
+	return state.views
+		.filter((v) => !by || v.by === by || v.includes.includes(by))
+		.map((v) => ({
+			name: v.name,
+			madeBy: ref(v.by),
+			includes: v.includes.map(ref),
+			excluded: v.excluded.map((e) => ({ who: ref(e.who), by: ref(e.by), at: e.at })),
+		}))
 }
 
+/** `view show <view>`. */
 export async function viewShow(name: string): Promise<ViewSummary> {
 	view(name)
 	return (await viewList()).find((v) => v.name === name) as ViewSummary
 }
 
+/** Who made a view may change it, also when it does not include them. */
 function mayChange(name: string, acting: Acting) {
-	if (!view(name).includes.includes(acting.by)) {
-		throw new Refused(`${ref(acting.by).name} is not included in ${name}, so cannot change it.`)
+	const v = view(name)
+	if (v.by !== acting.by && !v.includes.includes(acting.by)) {
+		throw new Refused(`You did not make ${name} and it does not include you, so you cannot change it.`)
 	}
 }
 
-/** `view add <name> [--include]`. Without `include` it starts from the view in use. */
+/**
+ * `view add <name> [--include]`. Without `include` it starts from the view in use. With no view in use, it
+ * includes who makes it.
+ */
 export async function viewAdd(name: string, include: Id[], acting: Acting) {
 	const next = name.trim()
 	if (!next) throw new Refused('A view needs a name.')
 	if (state.views.some((v) => v.name === next)) throw new Refused(`A view is already called ${next}.`)
-	const includes = include.length ? include : [...view(acting.view).includes]
-	state.views = [...state.views, { name: next, includes, excluded: [] }]
+	if (!include.length && acting.view) mayRecord(acting)
+	const includes = include.length ? include : acting.view ? [...view(acting.view).includes] : [acting.by]
+	state.views = [...state.views, { name: next, by: acting.by, includes, excluded: [] }]
 	record(acting.by, 'added view', acting.by, { value: next })
 	changed()
 }
@@ -763,7 +797,7 @@ export async function viewChange(name: string, change: { include?: Id[]; exclude
 		...v.excluded.filter((e) => !include.includes(e.who)),
 		...exclude.map((who) => ({ who, by: acting.by, at })),
 	]
-	state.views = state.views.map((o) => (o.name === name ? { name, includes, excluded } : o))
+	state.views = state.views.map((o) => (o.name === name ? { ...o, includes, excluded } : o))
 	for (const who of include) record(acting.by, 'included', who, { value: name })
 	for (const who of exclude) record(acting.by, 'excluded', who, { was: name })
 	changed()
@@ -805,7 +839,7 @@ export async function init(you: string): Promise<Ref> {
 	const at = now()
 	state.datums.set(id, { id, name, aliases: [], facts: [], by: id, at })
 	record(id, 'added', id, { value: name })
-	state.views = [{ name: 'main', includes: [id], excluded: [] }]
+	state.views = [{ name: 'main', by: id, includes: [id], excluded: [] }]
 	changed()
 	return ref(id)
 }

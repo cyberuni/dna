@@ -41,6 +41,69 @@ describe('views', () => {
 	})
 })
 
+describe('who I am', () => {
+	const views = () =>
+		within(screen.getByLabelText('View'))
+			.getAllByRole('option')
+			.map((o) => o.textContent)
+	const act = (user: Awaited<ReturnType<typeof open>>, who: string) =>
+		user.selectOptions(screen.getByLabelText('Acting as'), who)
+
+	it('offers only the views that the chosen one made or is included in, and says when the view changes', async () => {
+		const user = await open('#/views')
+		await screen.findByRole('region', { name: 'View scouting' })
+		expect(views()).toEqual(['main', 'family', 'scouting'])
+
+		await user.selectOptions(screen.getByLabelText('View'), 'family')
+		await act(user, 'John')
+		expect(views()).toEqual(['main', 'family', 'garden'])
+		expect(screen.getByLabelText('View')).toHaveDisplayValue('family')
+
+		await act(user, 'Bob')
+		expect(views()).toEqual(['garden'])
+		expect(status()).toHaveTextContent('Bob does not see family. The view is now garden.')
+		expect(await screen.findByText(/You made it. It includes you./)).toBeVisible()
+		expect(screen.queryByRole('region', { name: 'View main' })).toBeNull()
+
+		await goTo(user, 'Search')
+		expect(await screen.findByRole('link', { name: 'Look after the beehive' })).toBeVisible()
+		expect(screen.queryByRole('link', { name: 'Trip to the lake' })).toBeNull()
+
+		await act(user, 'Ada')
+		expect(screen.getByLabelText('View')).toHaveDisplayValue('family')
+	})
+
+	it('reads a view that does not include you, records nothing in it, and offers to include you', async () => {
+		const user = await open('#/lists')
+		await heading('Lists')
+		await user.selectOptions(screen.getByLabelText('View'), 'scouting')
+		expect(screen.getByText(/it does not include you/)).toBeVisible()
+		await user.type(screen.getByLabelText('New list'), 'Books{Enter}')
+		await waitFor(() => expect(status()).toHaveTextContent('scouting does not include you'))
+
+		await user.click(screen.getByRole('button', { name: 'Include me' }))
+		await waitFor(() => expect(screen.queryByRole('button', { name: 'Include me' })).toBeNull())
+		await user.click(screen.getByRole('button', { name: 'Add list' }))
+		await heading('Books')
+	})
+
+	it('gives somebody with no view a way to make one', async () => {
+		const user = await open('#/views')
+		await screen.findByRole('region', { name: 'View main' })
+		await act(user, 'Bob')
+		await user.click(await screen.findByRole('button', { name: 'Exclude John from garden' }))
+		await act(user, 'John')
+		await user.selectOptions(screen.getByLabelText('View'), 'family')
+		await user.click(await screen.findByRole('button', { name: 'Exclude John from family' }))
+		await waitFor(() => expect(screen.queryByRole('region', { name: 'View family' })).toBeNull())
+		await user.click(screen.getByRole('button', { name: 'Exclude John from main' }))
+
+		await heading('No view yet')
+		await user.type(screen.getByLabelText('Name of your view'), 'mine{Enter}')
+		expect(await screen.findByRole('region', { name: 'View mine' })).toBeVisible()
+	})
+})
+
 describe('the store', () => {
 	it('backs up, then restores after saying what will be lost and a confirmation', async () => {
 		const user = await open('#/store')

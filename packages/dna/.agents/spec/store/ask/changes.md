@@ -1211,7 +1211,3 @@ To tell of one fact, or of what is planned, a command read all that a field ever
 ## R1113
 
 Some shapes of data took time that grew with the square of their size, and held up everybody who used the service, 2026-12-26 ([dna#118](https://github.com/cyberuni/dna/issues/118), decisions#D153). The brief of the work asked for the speed. The form is the agent's choice. Added.
-
-## R1114
-
-Each question read every membership of more than two links that the store holds, 2026-12-26 ([dna#115](https://github.com/cyberuni/dna/issues/115), decisions#D153). The brief of the work asked for the speed. The form is the agent's choice. Added.

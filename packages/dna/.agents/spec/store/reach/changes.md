@@ -1717,7 +1717,3 @@ dna#99, 2026-12-26 (decisions#D154). An agent that read a list of decisions got 
 Cold judge, 2026-12-26. It contradicted ask#R1033 and ask#R217. Updated: text. Updated through the command: text.
 
 Second cold judge, 2026-12-26. The other statements say which facts are given. Updated: text. Updated through the command: text.
-
-## R1115
-
-The brief of the work asked for the speed, 2026-12-26 ([dna#113](https://github.com/cyberuni/dna/issues/113), [dna#118](https://github.com/cyberuni/dna/issues/118), decisions#D153). The numbers are the agent's choice. Added.

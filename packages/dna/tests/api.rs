@@ -1767,3 +1767,65 @@ fn a_text_is_derived_from_the_fact_that_an_edit_beside_it_makes_of_an_older_one(
     );
     assert_eq!(told["answers"][0]["state"], "fresh", "R1074");
 }
+
+#[test]
+fn a_source_that_the_view_leaves_out_gives_way_to_an_edit_beside_it() {
+    for before_its_correction in [false, true] {
+        let store = &mut Memory::default();
+        let new_view = |store: &mut Memory, name: &str, by: Value, include: Value| {
+            ok(
+                store,
+                json!({ "do": "new-view", "name": name, "by": by, "include": include }),
+            )["by"]
+                .clone()
+        };
+        let me = new_view(store, "mine", json!("me"), json!(["me"]));
+        let bens = new_view(store, "bens", json!("Ben"), json!(["Ben"]));
+        new_view(store, "both", me.clone(), json!([me, bens]));
+        let made = ok(
+            store,
+            json!({ "do": "capture", "by": me, "datums": [{ "key": "ada", "content": "Ada" }, { "key": "job", "content": "job" }] }),
+        );
+        let (ada, field) = (&made["keys"]["ada"], &made["keys"]["job"]);
+        let posted = ok(
+            store,
+            json!({ "do": "capture", "by": bens, "datums": [
+            { "key": "job", "content": "nurse", "connects": { "subject": ada, "field": field } },
+        ] }),
+        );
+        let job = &posted["keys"]["job"];
+        // Ben corrects it, so another edit can name the fact from before that.
+        let corrected = ok(
+            store,
+            json!({ "do": "edit", "fact": job, "content": "Nurse", "by": bens, "view": "bens", "meaning": "recorded-wrongly" }),
+        );
+        let named = if before_its_correction { job } else { &corrected["fact"] };
+        let made = ok(
+            store,
+            json!({ "do": "capture", "by": me, "datums": [
+                { "key": "text", "content": "A nurse", "connects": { "subject": ada, "field": "text", "derived from": job } },
+            ] }),
+        );
+        let text = &made["keys"]["text"];
+        // The view counts only me, so it does not tell of the fact of Ben, which my edit follows all the same.
+        let done = ok(
+            store,
+            json!({ "do": "edit", "fact": text, "content": "A pilot", "by": me, "view": "mine", "meaning": "happened",
+                "also": [{ "fact": named, "content": "pilot" }] }),
+        );
+        let pilot = &done["also"][0];
+        assert_eq!(
+            done["sources_moved"],
+            json!([{ "datum": job, "now": [pilot] }]),
+            "R1074"
+        );
+        assert!(done.get("sources_left_out").is_none(), "R1074");
+        for view in ["mine", "both"] {
+            let told = ok(
+                store,
+                json!({ "do": "fresh", "answers": [done["fact"]], "asked": { "view": view } }),
+            );
+            assert_eq!(told["answers"][0]["state"], "fresh", "R1074: {view}: {told}");
+        }
+    }
+}

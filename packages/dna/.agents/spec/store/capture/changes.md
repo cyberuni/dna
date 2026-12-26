@@ -384,6 +384,12 @@ Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: 
 
 Revised on 2026-12-26 after an independent review found texts that were fresh for good, or lost a source (decisions#D150). Updated: text.
 
+dna#122: a text stayed unsure when an edit of the same capture ended its source in a view that does not count who recorded that source, 2026-12-26 (decisions#D154). The new fact follows the named one in every view, so it is what holds in its place in every view. A test over random histories also found an edit that names a fact from before its correction. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D154.
+
+Wording, on the same day. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26. The direction was not clear. Updated: text. Updated through the command: text.
+
 ## R1087
 
 Found on 2026-12-26, when a text that was said again kept a source that had ended (decisions#D150). The coordinating agent asked for it, and the form is the agent's choice. Added.

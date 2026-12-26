@@ -39,6 +39,9 @@ enum Step {
     CorrectTheText(usize),
     /// The first person says it again in the view that leaves the second one out.
     SayAgainAlone,
+    /// The same, and the capture gives one of the facts a new value too, whatever became of it. The first person does it,
+    /// and the last says whether in the view that leaves the second one out.
+    SayAgainWith(usize, bool),
     /// A program records a text on any of the facts, whatever became of it.
     Capture(usize),
 }
@@ -213,6 +216,22 @@ impl World {
             Step::SayAgain(by) => self.text = self.edit(by, self.text, Meaning::Happened, None),
             Step::CorrectTheText(by) => self.text = self.edit(by, self.text, Meaning::RecordedWrongly, None),
             Step::SayAgainAlone => self.text = self.edit_in(self.alone, 0, self.text, Meaning::Happened, None),
+            Step::SayAgainWith(which, alone) => {
+                let view = if alone { self.alone } else { self.view };
+                let fact = self.facts[which % self.facts.len()];
+                let [text, fact] = [self.text, fact].map(|one| {
+                    let edit = Edit::of(one, self.people[0]).to(self.said);
+                    edit.meaning(Meaning::Happened)
+                });
+                // One that was removed cannot be changed.
+                if let Ok(edited) = Edited::of(&self.store, &Settings::of(view, self.now), &[text, fact]) {
+                    self.now += 1_000_000;
+                    let ids = self.store.capture(&edited.capture, self.now).unwrap().ids();
+                    self.now += 1_000_000;
+                    self.text = ids[0];
+                    self.facts.push(ids[edited.at[1]]);
+                }
+            }
             Step::Capture(which) => {
                 let source = self.facts[which % self.facts.len()];
                 let text = NewDatum::fact(self.about[0], self.about[1]).with(self.said);
@@ -274,6 +293,7 @@ fn step() -> impl Strategy<Value = Step> {
         4 => who.clone().prop_map(Step::SayAgain),
         1 => who.prop_map(Step::CorrectTheText),
         2 => Just(Step::SayAgainAlone),
+        3 => (0..8usize, any::<bool>()).prop_map(|(which, alone)| Step::SayAgainWith(which, alone)),
         2 => (0..8usize).prop_map(Step::Capture),
     ]
 }
@@ -300,8 +320,32 @@ fn check(of_the_thing: bool, steps: &[Step]) -> Result<(), TestCaseError> {
                 .any(|one| one.cause == Cause::CannotTell(Why::EndedBefore))
         };
         let uncounted = world.ended_in(world.alone);
+        let (text, now) = (world.text, world.now);
         world.take(step);
         let sources = world.sources();
+        if let (Step::SayAgainWith(..), true) = (step, world.text != text) {
+            // Nothing that the capture itself ended is named, so no source ended between the two.
+            let new = *world.facts.last().unwrap();
+            let settings = Settings::of(world.view, now);
+            let held_before = |id: Id| {
+                let reader = Reader::new(
+                    &world.store,
+                    &Settings {
+                        recorded_by: Some(RecordedBy::Time(now)),
+                        ..settings.clone()
+                    },
+                );
+                in_its_place(&reader.unwrap(), id).unwrap().now.contains(&id)
+            };
+            // A view that does not count a merge cannot know that the two things are one.
+            let is_merged = steps[..nth].iter().any(|step| matches!(step, Step::Merge(1)));
+            for (source, _) in world.ended_in(world.view) {
+                if is_merged && matches!(step, Step::SayAgainWith(_, true)) {
+                    continue;
+                }
+                prop_assert!(source != new && !held_before(source), "R1074: {}", source);
+            }
+        }
         for view in [world.view, world.alone] {
             let ended = world.ended_in(view);
             if !sources.is_empty() && !ended.is_empty() {

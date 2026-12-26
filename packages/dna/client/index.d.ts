@@ -77,10 +77,10 @@ export type Way = { role: Id } | { field: Id } | { pair: [Id, Id] }
 
 /** Each request, by what it does. */
 export interface Requests {
-	about: {}
+	about: Record<never, never>
 	/** Whether the store is whole. It reads everything, which takes a while in a large store. */
-	check: {}
-	views: {}
+	check: Record<never, never>
+	views: Record<never, never>
 	'new-view': {
 		name: string
 		by?: string

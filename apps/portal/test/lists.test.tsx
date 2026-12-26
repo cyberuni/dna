@@ -57,6 +57,7 @@ describe('a list', () => {
 		await heading('Books')
 		await user.click(screen.getByText('More', { selector: 'main summary' }))
 		await user.click(screen.getByRole('button', { name: 'Remove the list' }))
+		await user.click(screen.getByRole('button', { name: 'Yes, remove it' }))
 		await heading('Lists')
 		await waitFor(() => expect(screen.queryByRole('link', { name: 'Books' })).toBeNull())
 	})

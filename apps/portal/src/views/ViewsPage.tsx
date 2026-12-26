@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp, useDna } from '../app.ts'
 import { datumAdd, type ViewSummary, viewAdd, viewChange, viewList, viewRemove } from '../dna/index.ts'
-import { Name, Picker, Refusal } from '../parts.tsx'
+import { ConfirmRemove, Name, Picker, Refusal } from '../parts.tsx'
 
 export function ViewsPage() {
 	const { acting, run } = useApp()
@@ -37,6 +37,7 @@ export function ViewsPage() {
 
 function View({ view }: { view: ViewSummary }) {
 	const { acting, run } = useApp()
+	const [removing, setRemoving] = useState(false)
 	const included = view.includes.some((p) => p.id === acting.by)
 	return (
 		<section aria-label={`View ${view.name}`} className="panel">
@@ -78,12 +79,22 @@ function View({ view }: { view: ViewSummary }) {
 					<details className="more">
 						<summary>More</summary>
 						<div>
-							<button type="button" onClick={() => run(() => viewRemove(view.name, acting), `Removed ${view.name}.`)}>
+							<button type="button" onClick={() => setRemoving(true)}>
 								Remove the view {view.name}
 							</button>
 							<p className="hint">All that was recorded stays.</p>
 						</div>
 					</details>
+					{removing && (
+						<ConfirmRemove
+							name={view.name}
+							onCancel={() => setRemoving(false)}
+							onConfirm={() => {
+								setRemoving(false)
+								run(() => viewRemove(view.name, acting), `Removed ${view.name}.`)
+							}}
+						/>
+					)}
 				</>
 			)}
 		</section>

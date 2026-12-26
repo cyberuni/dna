@@ -50,7 +50,6 @@ function Results({ page, to }: { page: Page<Summary>; to: (cursor?: string) => v
 							<Cell label="Name">
 								{row.isList ? <a href={listHref(row.id)}>{row.name}</a> : <Name of={row} />}
 								{row.isList && <span className="tag">list</span>}
-								{row.removed && <span className="tag">removed</span>}
 							</Cell>
 							<Cell label="About">{row.about}</Cell>
 							<Cell label="Added">{day(row.addedAt)}</Cell>
@@ -90,7 +89,7 @@ function AddDatum({ name: start }: { name: string }) {
 			}}
 		>
 			<label>
-				Name, or the note itself
+				Name
 				{/* biome-ignore lint/a11y/noAutofocus: the person just asked for this form */}
 				<input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
 			</label>
@@ -107,7 +106,9 @@ function AddDatum({ name: start }: { name: string }) {
 					</label>
 				</div>
 			))}
-			<p className="hint">Start a value with @ to link to a datum by its name.</p>
+			<p className="hint">
+				A note's longer text is a fact in the field text. Start a value with @ to link to a thing by its name.
+			</p>
 			<span className="buttons">
 				<button type="button" onClick={() => setFacts([...facts, { field: '', value: '' }])}>
 					Another fact

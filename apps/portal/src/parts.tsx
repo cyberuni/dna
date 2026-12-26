@@ -62,6 +62,31 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
 	)
 }
 
+/** Removing deletes nothing, but the portal cannot bring it back, so it asks first. */
+export function ConfirmRemove({
+	name,
+	onConfirm,
+	onCancel,
+}: {
+	name: string
+	onConfirm: () => void
+	onCancel: () => void
+}) {
+	return (
+		<Dialog title={`Remove ${name}`} onClose={onCancel}>
+			<p>The portal cannot bring it back.</p>
+			<span className="buttons">
+				<button type="button" className="danger" onClick={onConfirm}>
+					Yes, remove it
+				</button>
+				<button type="button" onClick={onCancel}>
+					Cancel
+				</button>
+			</span>
+		</Dialog>
+	)
+}
+
 /**
  * A confirmation with the code that only the terminal shows. A refusal stays in the dialog.
  */

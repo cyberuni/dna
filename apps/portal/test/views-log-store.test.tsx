@@ -24,6 +24,7 @@ describe('views', () => {
 		const work = within(screen.getByRole('region', { name: 'View work' }))
 		await user.click(work.getByText('More'))
 		await user.click(work.getByRole('button', { name: 'Remove the view work' }))
+		await user.click(screen.getByRole('button', { name: 'Yes, remove it' }))
 		await waitFor(() => expect(screen.queryByRole('region', { name: 'View work' })).toBeNull())
 	})
 
@@ -93,6 +94,7 @@ describe('who I am', () => {
 		await user.selectOptions(screen.getByLabelText('View'), 'family')
 		await user.click(await screen.findByRole('button', { name: 'Exclude John from family' }))
 		await waitFor(() => expect(screen.queryByRole('region', { name: 'View family' })).toBeNull())
+		await waitFor(() => expect(status()).toHaveTextContent('You no longer see family. The view is now main.'))
 		await user.click(screen.getByRole('button', { name: 'Exclude John from main' }))
 
 		await heading('No view yet')

@@ -12,6 +12,8 @@ Updated through the command: state accepted to derived.
 
 Created through the command (derived), from ae3e2f2.
 
+Updated through the command: text.
+
 ## K2
 
 Created through the command (derived), from ae3e2f2.
@@ -146,6 +148,8 @@ Created through the command (derived), from ae3e2f2.
 
 Created through the command (derived), from ae3e2f2. Replaced the line of UC5: "- Extensions (derived) none yet".
 
+Updated through the command: text.
+
 ## UC5.2
 
 Created through the command (derived), from ae3e2f2.
@@ -244,6 +248,8 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R6
 
 No test yet.
@@ -251,6 +257,8 @@ No test yet.
 ## R8
 
 Test: `test/datum.test.tsx`, "adds a thing with facts, removes it and brings it back".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -314,6 +322,8 @@ Test: `test/datum.test.tsx`, "adds, changes, corrects and removes a fact, and ea
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R23
 
 Test: `test/datum.test.tsx`, "renames a thing".
@@ -338,9 +348,13 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R27
 
 Test: `test/datum.test.tsx`, "says what will be lost, and does nothing without the typed confirmation".
+
+Updated through the command: text.
 
 ## R28
 
@@ -351,6 +365,8 @@ Updated through the command: text.
 ## R30
 
 Accepted with Q57: "q57: ok." Test: `test/datum.test.tsx`, "ends the code after three wrong tries, so nothing is erased".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -371,6 +387,8 @@ Updated through the command: text.
 ## R32
 
 Test: `test/lists.test.tsx`, "adds an item by name, new or known, and removes it".
+
+Updated through the command: text.
 
 ## R33
 
@@ -404,6 +422,8 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R38
 
 Q59 "Which button style do you want: (a) all buttons on every row, or (b) only on the row you're on, with Erase in a menu?": "q59 a." No test yet.
@@ -425,6 +445,8 @@ Updated through the command: text.
 ## R41
 
 Test: `test/views-log-store.test.tsx`, "offers only the views that the chosen one made or is included in, and says when the view changes".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -458,6 +480,8 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R49
 
 Test: `test/datum.test.tsx`, "adds, changes, corrects and removes a fact, and each shows at once, also in search and the log".
@@ -469,6 +493,8 @@ Updated through the command: text.
 ## R51
 
 No test yet.
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -504,6 +530,8 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R59
 
 Test: `test/door.test.ts`, "all data comes through one module".
@@ -520,6 +548,8 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R61
 
 Test: `test/views-log-store.test.tsx`, "records as the one who is chosen as acting".
@@ -530,9 +560,13 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R62
 
 No test yet.
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -566,9 +600,13 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R65
 
 Test: `test/datum.test.tsx`, "adds a thing with facts, removes it and brings it back".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -588,6 +626,8 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R67
 
 Test: `test/datum.test.tsx`, "adds, changes, corrects and removes a fact, and each shows at once, also in search and the log".
@@ -600,9 +640,13 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R69
 
 Test: `test/lists.test.tsx`, "adds and removes a list".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -622,6 +666,8 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R71
 
 No test yet.
@@ -630,9 +676,13 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R72
 
 Test: `test/views-log-store.test.tsx`, "shows whom each includes, and changes it, also for what is read".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -658,9 +708,13 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R74
 
 Test: `test/datum.test.tsx`, "adds, changes, corrects and removes a fact, and each shows at once, also in search and the log".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -672,15 +726,21 @@ Updated through the command: text.
 
 Test: `test/views-log-store.test.tsx`, "asks who you are first".
 
+Updated through the command: text.
+
 ## R76
 
 Test: `test/views-log-store.test.tsx`, "backs up, then restores after saying what will be lost and a confirmation".
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R77
 
 Test: `test/views-log-store.test.tsx`, "backs up, then restores after saying what will be lost and a confirmation".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -702,12 +762,6 @@ No test yet.
 
 Updated through the command: text.
 
-## R88
-
-The brief of the draft: "All data comes through one module whose functions are named after the commands". Test: `test/door.test.ts`, "all data comes through one module".
-
-No Council word sets this, so it is derived and not decided. The agent's comment on the issue, of 2026-12-25, under the owner's account: "All of it comes through one small module, with functions named after the commands, such as `datumShow`, `factChange` and `listShow`." The done check 5 of the first brief, written by the unit that gave the work: "All data comes through one module whose functions are named after the commands".
-
 ## R89
 
 No test yet.
@@ -720,6 +774,34 @@ Updated through the command: text.
 
 From the note of issue 114, which an agent wrote of the dashboard. Test: `test/views-log-store.test.tsx`, "announces the page that was drawn, names it in the title, and keeps typed words".
 
+Updated through the command: text.
+
 ## R92
 
 From the note of issue 114, which an agent wrote of the dashboard. Test: `test/views-log-store.test.tsx`, "announces the page that was drawn, names it in the title, and keeps typed words".
+
+Updated through the command: text.
+
+## UC13.2
+
+Created through the command (derived), from ae3e2f2.
+
+## R93
+
+No test yet.
+
+## UC3.4
+
+Created through the command (derived), from ae3e2f2.
+
+## R94
+
+No test yet.
+
+## R95
+
+Test: `test/lists.test.tsx`, "adds and removes a list".
+
+## R96
+
+No test yet.

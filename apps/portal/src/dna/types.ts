@@ -160,9 +160,3 @@ export interface RestorePlan {
 	comesBack: string[]
 	done: boolean
 }
-
-export interface Service {
-	running: boolean
-	version: string
-	wrong?: string
-}

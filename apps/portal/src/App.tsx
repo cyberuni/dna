@@ -5,6 +5,7 @@ import { type Ref, viewList } from './dna/index.ts'
 import { ListPage } from './lists/ListPage.tsx'
 import { ListsPage } from './lists/ListsPage.tsx'
 import { LogPage } from './log/LogPage.tsx'
+import { Refusal } from './parts.tsx'
 import { go, useRoute } from './route.ts'
 import { SearchPage } from './search/SearchPage.tsx'
 import { StorePage } from './store/StorePage.tsx'
@@ -53,7 +54,7 @@ const unique = (refs: Ref[]) => [...new Map(refs.map((r) => [r.id, r])).values()
 
 export function App() {
 	const route = useRoute()
-	const { data: views } = useDna(() => viewList(), [])
+	const { data: views, error } = useDna(() => viewList(), [])
 	const [byChoice, setBy] = useState(remembered('by'))
 	// The view last chosen by each one.
 	const [chosenViews, setChosenViews] = useState<Record<string, string>>({})
@@ -93,6 +94,15 @@ export function App() {
 		if (!kept && view)
 			setNews({ text: `${name} does not see ${view.name}. The view is now ${to.name}.`, refused: false })
 	}
+
+	// Says so when the view in use is one they no longer see.
+	const inUse = useRef({ by: by?.id, view: view?.name })
+	useEffect(() => {
+		const before = inUse.current
+		inUse.current = { by: by?.id, view: view?.name }
+		if (before.by !== by?.id || !before.view || !view || theirs.some((v) => v.name === before.view)) return
+		setNews({ text: `You no longer see ${before.view}. The view is now ${view.name}.`, refused: false })
+	})
 
 	useEffect(() => {
 		document.documentElement.dataset.theme = theme
@@ -140,6 +150,7 @@ export function App() {
 		[viewName, byId, run],
 	)
 
+	if (error) return <Refusal error={error} />
 	if (!views) return null
 	if (!app || !by) return <Welcome />
 

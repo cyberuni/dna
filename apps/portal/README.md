@@ -42,6 +42,21 @@ client, and nothing outside that folder changes. A test keeps it so.
 
 The other folders are named for what a person does there: `search`, `datum`, `lists`, `views`, `log`, `store`.
 
+## Requests and commands
+
+Each request that the portal makes of DNA stands for one command. `src/dna` names its functions after them.
+
+| Request | Command | Function |
+| --- | --- | --- |
+| The newest, and a search | `datum`, `datum search` | `datum`, `datumSearch` |
+| Show, add, remove and erase a thing | `datum show`, `add`, `remove`, `erase` | `datumShow`, `datumAdd`, `datumRemove`, `datumErase` |
+| Add, change, correct and remove a fact | `fact add`, `change`, `correct`, `remove` | `factAdd`, `factChange`, `factCorrect`, `factRemove` |
+| The lists, and one list | `list`, `list add`, `remove`, `show`, `change`, `move` | `list`, `listAdd`, `listRemove`, `listShow`, `listChange`, `listMove` |
+| The views | `view list`, `add`, `change`, `remove` | `viewList`, `viewAdd`, `viewChange`, `viewRemove` |
+| The log | `log` | `log` |
+| The first person | `init` | `init` |
+| The store | `store show`, `check`, `backup`, `restore` | `storeShow`, `storeCheck`, `storeBackup`, `storeRestore` |
+
 ## Packages, and why
 
 The portal itself has two, so that the files stay small.

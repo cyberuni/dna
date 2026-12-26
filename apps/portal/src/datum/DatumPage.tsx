@@ -84,7 +84,7 @@ export function DatumPage({ id }: { id: string }) {
 						</tbody>
 					</table>
 				) : (
-					<p>No facts yet.</p>
+					<p>This view reads no fact about it.</p>
 				)}
 				<AddFact id={id} />
 			</section>

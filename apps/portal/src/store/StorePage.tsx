@@ -1,14 +1,6 @@
 import { useState } from 'react'
 import { count, time, useApp, useDna } from '../app.ts'
-import {
-	loadSample,
-	type RestorePlan,
-	service,
-	storeBackup,
-	storeCheck,
-	storeRestore,
-	storeShow,
-} from '../dna/index.ts'
+import { loadSample, type RestorePlan, storeBackup, storeCheck, storeRestore, storeShow } from '../dna/index.ts'
 import { Cell, CodeConfirm, Dialog, Pager, Refusal } from '../parts.tsx'
 import { go } from '../route.ts'
 
@@ -18,7 +10,6 @@ const ROWS = 10
 export function StorePage() {
 	const { run } = useApp()
 	const { data: store, error } = useDna(storeShow, [])
-	const { data: running } = useDna(service, [])
 	const [checked, setChecked] = useState('')
 	const [plan, setPlan] = useState<RestorePlan>()
 	const [from, setFrom] = useState(0)
@@ -107,12 +98,6 @@ export function StorePage() {
 			<details className="more">
 				<summary>More</summary>
 				<div>
-					{running && (
-						<p>
-							The service {running.running ? 'runs' : 'does not run'}, version {running.version}.
-							{running.wrong && ` ${running.wrong}`}
-						</p>
-					)}
 					<p className="hint">Erasing is on the page of each thing, under More.</p>
 					<button
 						type="button"

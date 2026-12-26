@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp, useDna } from '../app.ts'
 import { type ListItem, listChange, listMove, listRemove, listShow, type Place } from '../dna/index.ts'
-import { Cell, Name, Pager, Picker, Refusal } from '../parts.tsx'
+import { Cell, ConfirmRemove, Name, Pager, Picker, Refusal } from '../parts.tsx'
 import { go } from '../route.ts'
 
 export function ListPage({ id }: { id: string }) {
 	const { reading, acting, run } = useApp()
+	const [removing, setRemoving] = useState(false)
 	const [cursor, setCursor] = useState<string>()
 	const [atEnd, setAtEnd] = useState<'first' | 'last'>('last')
 	const { data, error } = useDna(() => listShow(id, { cursor }, reading), [id, cursor, reading])
@@ -67,17 +68,21 @@ export function ListPage({ id }: { id: string }) {
 			<details className="more">
 				<summary>More</summary>
 				<div>
-					<button
-						type="button"
-						onClick={async () => {
-							if (await run(() => listRemove(id, acting), `Removed the list ${data.name}.`)) go('#/lists')
-						}}
-					>
+					<button type="button" onClick={() => setRemoving(true)}>
 						Remove the list
 					</button>
 					<p className="hint">Its items stay.</p>
 				</div>
 			</details>
+			{removing && (
+				<ConfirmRemove
+					name={data.name}
+					onCancel={() => setRemoving(false)}
+					onConfirm={async () => {
+						if (await run(() => listRemove(id, acting), `Removed the list ${data.name}.`)) go('#/lists')
+					}}
+				/>
+			)}
 		</>
 	)
 }

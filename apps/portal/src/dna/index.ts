@@ -21,7 +21,6 @@ import type {
 	Ref,
 	RestorePlan,
 	SearchQuery,
-	Service,
 	ShownList,
 	Step,
 	StoreInfo,
@@ -874,9 +873,4 @@ export async function storeRestore(name: string, yes: boolean, code?: string): P
 	state = copy(backup.state)
 	changed()
 	return { ...plan, done: true }
-}
-
-/** `service`: whether it runs, its version, and what is wrong. */
-export async function service(): Promise<Service> {
-	return { running: true, version: '0.2.0 (sample)' }
 }

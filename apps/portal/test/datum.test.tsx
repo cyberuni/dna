@@ -81,7 +81,7 @@ describe('one datum', () => {
 		const user = await open()
 		await user.click(screen.getByRole('button', { name: 'Add a thing or a note' }))
 		const form = within(screen.getByRole('form', { name: 'New thing or note' }))
-		await user.type(form.getByLabelText('Name, or the note itself'), 'Fix the gate')
+		await user.type(form.getByLabelText('Name'), 'Fix the gate')
 		await user.type(form.getByLabelText('Field'), 'assignee')
 		await user.type(form.getByLabelText('Value'), '@Bob')
 		await user.click(form.getByRole('button', { name: 'Add' }))

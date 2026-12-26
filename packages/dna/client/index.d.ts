@@ -401,7 +401,10 @@ export interface Change {
 }
 
 interface Named {
-	/** Short names of the datums that the answer mentions. */
+	/**
+	 * Short names of the datums that the answer mentions. In an answer to `state` or `members`, a fact that is only
+	 * mentioned under `follows`, `replaces`, or `added beside` has none.
+	 */
 	names: Record<Id, string>
 }
 

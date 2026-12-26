@@ -27,10 +27,12 @@ pub struct Place {
     pub now: Vec<Id>,
     /// Why, when nothing does.
     pub gone: Option<Gone>,
+    /// The datums at the end that do not hold, and that nothing took the place of. The question may not count them.
+    pub(crate) last: Vec<Id>,
 }
 
 pub fn in_its_place<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Result<Place, Refusal> {
-    let mut now = vec![];
+    let (mut now, mut last) = (vec![], vec![]);
     let mut gone = None;
     // A chain of changes can be long, and facts of one capture can follow each other in a circle.
     let (mut open, mut seen) = (vec![id], HashSet::from([id]));
@@ -47,6 +49,7 @@ pub fn in_its_place<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Resu
         if stands {
             now.push(at);
         } else if next.is_empty() {
+            last.push(at);
             let why = match why_gone(reader, &datum)? {
                 // What nobody who counts said took no place, so what was asked about came to an end by itself.
                 Gone::NotCounted if at != id => why_gone(reader, &*reader.held(id)?)?,
@@ -60,6 +63,7 @@ pub fn in_its_place<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Resu
     Ok(Place {
         gone: gone.filter(|_| now.is_empty()),
         now,
+        last,
     })
 }
 

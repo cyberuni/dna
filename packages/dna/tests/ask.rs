@@ -1679,6 +1679,141 @@ fn removals_that_remove_each_other_in_a_circle_have_an_answer() {
 }
 
 #[test]
+fn the_text_of_a_removal_that_was_taken_back_can_be_corrected() {
+    let mut w = World::new();
+    let [ann, job, ..] = people(&mut w);
+    let cook = w.put(NewDatum::fact(ann, job).with("cook"));
+    let removal = w.put(removes(cook).with("she left"));
+    let vet = NewDatum::fact(ann, job).with("vet").link(v::REPLACES, cook);
+    let vet = w.put(vet.link(v::REMOVES, removal));
+    assert_eq!(one(&w.ask(), ann, job), [vet], "R1032");
+    // It removes the same as before, and is no later removal than it was.
+    let corrected = w.put(NewDatum::saying("she left in May").link(v::REPLACES, removal));
+    assert_eq!(one(&w.ask(), ann, job), [vet], "R1032");
+    assert_eq!(w.ask().what_removed(corrected, None).unwrap(), [vet], "R1032");
+    // One that says itself what it removes is a new one.
+    w.put(removes(cook).link(v::REPLACES, corrected));
+    assert_eq!(one(&w.ask(), ann, job), [], "R1032");
+}
+
+#[test]
+fn a_datum_that_replaced_several_is_removed_with_each_of_them() {
+    for which in 0..3 {
+        let mut w = World::new();
+        let [ann, job, ..] = people(&mut w);
+        let first = w.put(beside(ann, job, "cook"));
+        let second = w.put(beside(ann, job, "chef"));
+        let third = w.put(beside(ann, job, "baker").link(v::REPLACES, second));
+        let both = NewDatum::fact(ann, job).with("head cook");
+        let both = w.put(both.link(v::REPLACES, first).link(v::REPLACES, third));
+        assert_eq!(one(&w.ask(), ann, job), [both]);
+        let removal = w.put(removes([first, second, third][which]));
+        assert_eq!(one(&w.ask(), ann, job), [], "R1032");
+        assert_eq!(w.ask().what_removed(both, None).unwrap(), [removal], "R1032");
+    }
+}
+
+/// What a datum of a short history names, by the place of each in it.
+#[derive(Clone, Debug, Default)]
+struct Named {
+    replaces: Vec<usize>,
+    removes: Option<usize>,
+}
+
+/// Which removals are in effect for each datum, written from the words of R1032 and not from the code.
+fn removed_by_the_words(all: &[Named]) -> Vec<Vec<usize>> {
+    let count = all.len();
+    // Each names only earlier ones, so one pass is enough for what goes through any number of steps.
+    let (mut stands_for, mut says): (Vec<Vec<usize>>, Vec<Vec<usize>>) = (vec![], vec![]);
+    for (at, one) in all.iter().enumerate() {
+        let mut own: Vec<usize> = vec![at];
+        own.extend(one.replaces.iter().flat_map(|old| stands_for[*old].clone()));
+        // The datums that say what this one removes.
+        let said: Vec<usize> = match one.removes {
+            Some(_) => vec![at],
+            None => one.replaces.iter().flat_map(|old| says[*old].clone()).collect(),
+        };
+        stands_for.push(own);
+        says.push(said);
+    }
+    let is_corrected = |at: usize| all.iter().any(|one| one.replaces.contains(&at));
+    let removes = |by: usize, what: usize| {
+        let mut named = says[by].iter().filter_map(|one| all[*one].removes);
+        !is_corrected(by) && named.any(|named| stands_for[what].contains(&named))
+    };
+    // What each removes, itself or through others.
+    let row = |by: usize| (0..count).map(|what| removes(by, what)).collect();
+    let mut leads: Vec<Vec<bool>> = (0..count).map(row).collect();
+    for through in 0..count {
+        let further = leads[through].clone();
+        for row in leads.iter_mut().filter(|row| row[through]) {
+            row.iter_mut().zip(&further).for_each(|(one, more)| *one |= *more);
+        }
+    }
+    let place = |at: usize| (says[at].iter().max().copied().unwrap_or(at), at);
+    let counts = |by: usize, what: usize| {
+        let is_circle = by == what || leads[by][what] && leads[what][by];
+        removes(by, what) && (!is_circle || place(by) > place(what))
+    };
+    fn in_effect(what: usize, count: usize, counts: &dyn Fn(usize, usize) -> bool) -> Vec<usize> {
+        let is_removed = |by: &usize| !in_effect(*by, count, counts).is_empty();
+        (0..count).filter(|by| counts(*by, what) && !is_removed(by)).collect()
+    }
+    (0..count).map(|what| in_effect(what, count, &counts)).collect()
+}
+
+/// Every history of so many datums, each of which replaces up to two earlier ones and removes up to one.
+fn short_histories(count: usize) -> Vec<Vec<Named>> {
+    let mut all = vec![vec![]];
+    for at in 0..count {
+        let mut replaces = vec![vec![]];
+        replaces.extend((0..at).map(|one| vec![one]));
+        replaces.extend((0..at).flat_map(|one| (0..at).filter(move |two| *two != one).map(move |two| vec![one, two])));
+        let removes: Vec<Option<usize>> = (0..at).map(Some).chain([None]).collect();
+        let mut longer = vec![];
+        for history in &all {
+            for replaces in &replaces {
+                for removes in &removes {
+                    let (replaces, removes) = (replaces.clone(), *removes);
+                    longer.push([&history[..], &[Named { replaces, removes }]].concat());
+                }
+            }
+        }
+        all = longer;
+    }
+    all
+}
+
+#[test]
+fn every_short_history_of_removals_is_read_by_the_words() {
+    let deep = std::env::var("HISTORIES_DEEP").map_or(4, |deep| deep.parse().unwrap());
+    let histories = short_histories(deep);
+    assert!(histories.len() > 1000);
+    println!("{} histories", histories.len());
+    for history in histories {
+        let mut w = World::new();
+        let mut ids: Vec<Id> = vec![];
+        for named in &history {
+            let mut datum = NewDatum::saying("said");
+            for replaced in &named.replaces {
+                datum = datum.link(v::REPLACES, ids[*replaced]);
+            }
+            if let Some(removed) = named.removes {
+                datum = datum.link(v::REMOVES, ids[removed]);
+            }
+            ids.push(w.put(datum));
+        }
+        let reader = w.ask();
+        for (at, by) in removed_by_the_words(&history).into_iter().enumerate() {
+            let mut found = reader.what_removed(ids[at], None).unwrap();
+            found.sort_unstable();
+            let by: Vec<Id> = by.into_iter().map(|by| ids[by]).collect();
+            assert_eq!(found, by, "R1032: {at} of {history:?}");
+        }
+    }
+}
+
+#[test]
 fn a_state_says_whether_a_rule_is_set() {
     let mut w = World::new();
     let [ann, job, ..] = people(&mut w);

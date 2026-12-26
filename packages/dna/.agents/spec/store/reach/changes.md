@@ -168,6 +168,8 @@ The person has nothing to look after, so nothing may stay behind for good. 60 mi
 
 Cold judge for R571, 2026-12-23. The exceptions were not named. Updated through the command: text. Updated through the command: text.
 
+dna#50, 2026-12-26 (decisions#D156). R1101 gives a shorter time for a service whose file is gone. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D156.
+
 ## R504
 
 Forget asks that a pending erasure is finished within 1 minute after what held it up ends, without anyone asking (R408).
@@ -592,6 +594,10 @@ Cold review of the code, 2026-12-23. A new service would make an empty store in 
 
 Cold review of the code, 2026-12-23. That service can be the last one that holds the data, and a new one would make an empty store in its place. An update leaves such a service alone too (install#R857). R562 speaks only of a restart that the person is told was done, so both hold.
 
+dna#50, 2026-12-26 (decisions#D156). It goes on, but an unused one no longer for an hour. The reason stays: it can be the last that holds the data. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D156.
+
+The rest of the last finding of the cold judge, as the brief of the work asked, 2026-12-26. Gone means that no file is there. Updated: text. Updated through the command: text.
+
 ## UC17.12
 
 Cold judge for R571, 2026-12-23. The service refuses such a request already. Whether it may be replaced was open, and a new one would make an empty store in its place.
@@ -601,6 +607,10 @@ Cold judge for R571, 2026-12-23. The service refuses such a request already. Whe
 Cold judge for R571, 2026-12-23. The service refuses such a request already. Whether it may be replaced was open, and a new one would make an empty store in its place.
 
 Second cold judge for R571, 2026-12-23. Other criteria name other causes for a request, such as R513 to R515, R555, and R556. Updated through the command: text. Updated through the command: text.
+
+dna#50, 2026-12-26 (decisions#D156). It goes on, but an unused one no longer for an hour. The reason stays: it can be the last that holds the data. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D156.
+
+The rest of the last finding of the cold judge, as the brief of the work asked, 2026-12-26. Gone means that no file is there. Updated: text. Updated through the command: text.
 
 ## R573
 
@@ -1007,6 +1017,12 @@ A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The m
 A new value can be a link (R1041), 2026-12-25 (decisions#D148). Updated: text.
 
 The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
+
+dna#109: when a plan was moved up, the answer named the plan and not the value that ended with it, 2026-12-26. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D154.
+
+Cold judge, 2026-12-26. A plan can be moved up to a date that is still to come. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26, in the first of the two rounds that were allowed after the stop. The name of the output field is not pinned. Updated: text. Updated through the command: text.
 
 ## R891
 
@@ -1685,3 +1701,31 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 ## R1085
 
 An independent review of the work found that a field that only others use was not found, 2026-12-26 (decisions#D150). Added.
+
+## R1101
+
+dna#50, 2026-12-26 (decisions#D156). Until then the service went on for 60 minutes, and a program that made and removed many stores left a process behind for each. The 5 minutes are the agent's choice. Added.
+
+Cold judge, 2026-12-26. It was not clear which requests count, and what another file does. Updated: text. Updated through the command: text.
+
+Second cold judge, 2026-12-26. copy#R724 says what holds there. Updated: text. Updated through the command: text.
+
+Third cold judge, 2026-12-26. R571 and R572 are only about a place with no file. Updated: text. Updated through the command: text.
+
+An independent review of dna#125, 2026-12-26 (decisions#D156). Somebody can go on with a file that was moved, and the end of the old service then writes into it. So the shorter time is only for a file that nobody can open any more. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26, in the first of the two rounds that were allowed after the stop. A move to another file system deletes the file here. Updated: text. Updated through the command: text.
+
+## R1102
+
+dna#99, 2026-12-26 (decisions#D154). An agent that read a list of decisions got the replaced text beside the current one, with nothing that told them apart. No statement named `names` before. Added.
+
+Cold judge, 2026-12-26. It contradicted ask#R1033 and ask#R217. Updated: text. Updated through the command: text.
+
+Second cold judge, 2026-12-26. The other statements say which facts are given. Updated: text. Updated through the command: text.
+
+An independent review of dna#125, 2026-12-26 (decisions#D154). An edit from an earlier time names the old fact as `added beside` too. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26, in the first of the two rounds that were allowed after the stop. It was not clear which text is given, how short it is, and which past a question means, and the name of the output field was pinned. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26, in the second of the two rounds that were allowed after the stop. A question has two times, and it was not clear what is cut. No judge has read this text yet. Updated: text. Updated through the command: text.

@@ -127,14 +127,22 @@ impl<'s> Names<'s> {
         }))
     }
 
-    /// Adds the short texts of the datums an answer mentions, so a reader need not ask for each one.
+    /// Adds the short texts of the datums an answer mentions, so a reader need not ask for each one. In an answer that
+    /// tells what holds, `holds_only`, a fact that is mentioned only as one that another took the place of, or stands
+    /// beside, has none, since nothing beside the text would say that it may not hold.
     pub fn with_names<N: Network + ?Sized>(
         &self,
         mut answer: Value,
         reader: Option<&Reader<'_, N>>,
+        holds_only: bool,
     ) -> Result<Value, Failure> {
-        let mut mentioned = vec![];
-        self.mentioned(&answer, &mut mentioned);
+        let (mut mentioned, mut old) = (vec![], vec![]);
+        self.mentioned(&answer, &mut mentioned, &mut old);
+        for id in old {
+            if !holds_only || !self.store.find(id)?.is_some_and(|datum| datum.is_fact()) {
+                mentioned.push(id);
+            }
+        }
         mentioned.sort_unstable();
         mentioned.dedup();
         let mut names = Map::new();
@@ -149,17 +157,22 @@ impl<'s> Names<'s> {
         Ok(answer)
     }
 
-    fn mentioned(&self, value: &Value, found: &mut Vec<Id>) {
-        let mut note = |text: &str| found.extend(self.given(text));
+    /// What an answer mentions, and apart from that, what it mentions as the datum that another follows,
+    /// replaces, or was added beside.
+    fn mentioned(&self, value: &Value, found: &mut Vec<Id>, old: &mut Vec<Id>) {
         match value {
-            Value::String(text) => note(text),
-            Value::Array(all) => all.iter().for_each(|one| self.mentioned(one, found)),
+            Value::String(text) => found.extend(self.given(text)),
+            Value::Array(all) => all.iter().for_each(|one| self.mentioned(one, found, old)),
             Value::Object(all) => {
-                all.keys().for_each(|key| note(key));
-                // Content is what somebody wrote. It mentions nothing, whatever it looks like.
-                all.iter()
-                    .filter(|(key, _)| *key != "content")
-                    .for_each(|(_, one)| self.mentioned(one, found));
+                for (key, one) in all {
+                    found.extend(self.given(key));
+                    match key.as_str() {
+                        // Content is what somebody wrote. It mentions nothing, whatever it looks like.
+                        "content" => {}
+                        "follows" | "replaces" | "added beside" => self.mentioned(one, old, &mut vec![]),
+                        _ => self.mentioned(one, found, old),
+                    }
+                }
             }
             _ => {}
         }

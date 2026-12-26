@@ -1767,3 +1767,125 @@ fn a_text_is_derived_from_the_fact_that_an_edit_beside_it_makes_of_an_older_one(
     );
     assert_eq!(told["answers"][0]["state"], "fresh", "R1074");
 }
+
+#[test]
+fn a_replaced_text_is_in_no_name_of_what_holds() {
+    let store = &mut Memory::default();
+    let view = json!({ "do": "new-view", "name": "work", "by": "me", "include": ["me"] });
+    let me = ok(store, view)["by"].clone();
+    let post = json!({ "do": "capture", "by": me, "datums": [
+        { "key": "decisions", "content": "Decisions" },
+        { "key": "one" },
+        { "key": "says", "content": "Linux only", "connects": { "subject": "#one", "field": "text" } },
+        { "content": 1, "connects": { "member": "#one", "set": "#decisions" } },
+    ]});
+    let posted = ok(store, post);
+    let key = |key: &str| posted["keys"][key].clone();
+    let asked = json!({ "view": "work" });
+    let questions = [
+        json!({ "do": "members", "set": key("decisions"), "fields": ["text"], "asked": asked }),
+        json!({ "do": "state", "thing": key("one"), "asked": asked }),
+        json!({ "do": "state", "thing": key("one"), "field": "text", "asked": asked }),
+    ];
+    let mut fact = key("says");
+    let texts = ["Linux and macOS", "Linux, macOS and Windows"];
+    for (meaning, text) in ["happened", "recorded-wrongly"].into_iter().zip(texts) {
+        let edit = json!({ "do": "edit", "fact": fact, "content": text, "meaning": meaning, "by": me, "view": "work" });
+        let old = std::mem::replace(&mut fact, ok(store, edit)["fact"].clone());
+        for question in &questions {
+            let answer = ok(store, question.clone());
+            let names = &answer["names"];
+            assert!(names[old.as_str().unwrap()].is_null(), "R1102: {names}");
+            assert_eq!(names[fact.as_str().unwrap()], text, "R1102");
+            assert!(!answer.to_string().contains("Linux only"), "R1102: {answer}");
+            // The identity stays, so that the old one can be asked for.
+            assert!(answer.to_string().contains(old.as_str().unwrap()), "R1102: {answer}");
+        }
+        let got = ok(store, json!({ "do": "get", "ids": [old] }));
+        assert!(got["datums"][0]["content"].is_string(), "R1102");
+    }
+    // An edit from an earlier time names the old one as `added beside` too.
+    let edit = json!({ "do": "edit", "fact": fact, "content": "Any system", "meaning": "happened", "by": me, "view": "work", "starts": "2026-01-01" });
+    let edited = ok(store, edit);
+    let old = fact.as_str().unwrap();
+    let got = ok(store, json!({ "do": "get", "ids": [edited["fact"]] }));
+    assert_eq!(
+        got["datums"][0]["connects"]["added beside"],
+        json!([old]),
+        "capture#R1036"
+    );
+    for question in &questions {
+        let names = ok(store, question.clone())["names"].clone();
+        assert!(names[old].is_null(), "R1102: {names}");
+        assert_eq!(names[edited["fact"].as_str().unwrap()], "Any system", "R1102");
+    }
+    // A question about the past gives what held then.
+    for mut question in questions {
+        question["asked"]["recorded_by"] = posted["point"].clone();
+        let answer = ok(store, question);
+        assert_eq!(answer["names"][key("says").as_str().unwrap()], "Linux only", "R1102");
+    }
+}
+
+#[test]
+fn a_source_that_the_view_leaves_out_gives_way_to_an_edit_beside_it() {
+    for ben in ["corrects", "corrects, and the edit names the first", "plans"] {
+        let store = &mut Memory::default();
+        let new_view = |store: &mut Memory, name: &str, by: Value, include: Value| {
+            ok(
+                store,
+                json!({ "do": "new-view", "name": name, "by": by, "include": include }),
+            )["by"]
+                .clone()
+        };
+        let me = new_view(store, "mine", json!("me"), json!(["me"]));
+        let bens = new_view(store, "bens", json!("Ben"), json!(["Ben"]));
+        new_view(store, "both", me.clone(), json!([me, bens]));
+        let made = ok(
+            store,
+            json!({ "do": "capture", "by": me, "datums": [{ "key": "ada", "content": "Ada" }, { "key": "job", "content": "job" }] }),
+        );
+        let (ada, field) = (&made["keys"]["ada"], &made["keys"]["job"]);
+        let posted = ok(
+            store,
+            json!({ "do": "capture", "by": bens, "datums": [
+            { "key": "job", "content": "nurse", "connects": { "subject": ada, "field": field } },
+        ] }),
+        );
+        let job = &posted["keys"]["job"];
+        let mut edit = json!({ "do": "edit", "fact": job, "content": "Nurse", "by": bens, "view": "bens", "meaning": "recorded-wrongly" });
+        if ben == "plans" {
+            edit["meaning"] = "happened".into();
+            edit["starts"] = "2031-01-01".into();
+        }
+        let corrected = ok(store, edit);
+        let named = if ben == "corrects" { &corrected["fact"] } else { job };
+        let made = ok(
+            store,
+            json!({ "do": "capture", "by": me, "datums": [
+                { "key": "text", "content": "A nurse", "connects": { "subject": ada, "field": "text", "derived from": job } },
+            ] }),
+        );
+        let text = &made["keys"]["text"];
+        // The view counts only me, so it does not tell of the fact of Ben, which my edit follows all the same.
+        let done = ok(
+            store,
+            json!({ "do": "edit", "fact": text, "content": "A pilot", "by": me, "view": "mine", "meaning": "happened",
+                "also": [{ "fact": named, "content": "pilot" }] }),
+        );
+        let pilot = &done["also"][0];
+        assert_eq!(
+            done["sources_moved"],
+            json!([{ "datum": job, "now": [pilot] }]),
+            "R1074"
+        );
+        assert!(done.get("sources_left_out").is_none(), "R1074");
+        for view in ["mine", "both"] {
+            let told = ok(
+                store,
+                json!({ "do": "fresh", "answers": [done["fact"]], "asked": { "view": view } }),
+            );
+            assert_eq!(told["answers"][0]["state"], "fresh", "R1074: {ben}: {view}: {told}");
+        }
+    }
+}

@@ -206,6 +206,8 @@ Written for the capability of copying a store, D70 to D72.
 
 Written for the capability of copying a store, D70 to D72.
 
+Cold judge, 2026-12-26. R724 speaks of another store too. Updated: text. Updated through the command: text.
+
 ## R723
 
 Written for the capability of copying a store, D70 to D72.
@@ -213,6 +215,10 @@ Written for the capability of copying a store, D70 to D72.
 ## R724
 
 Written for the capability of copying a store, D70 to D72.
+
+The rest of the last finding of the cold judge, as the brief of the work asked, 2026-12-26. What a request gets when another store that is no copy is there was not said. The program does the same for both. Updated: text. Updated through the command: text.
+
+Taken back, 2026-12-26, as the coordinating agent asked: the widening of UC30.4, E712 and R724 to "another store" moves to [dna#127](https://github.com/cyberuni/dna/issues/127), and the text is that of c0306b1 again.
 
 ## UC32
 

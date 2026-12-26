@@ -991,7 +991,8 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
         }
         _ => return Err(Failure::new("needs-writing", "this request changes the store")),
     };
-    names.with_names(told, used.as_ref())
+    let holds_only = matches!(request, Request::State { .. } | Request::Members { .. });
+    names.with_names(told, used.as_ref(), holds_only)
 }
 
 /// A field, and what it is asked to hold.

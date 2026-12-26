@@ -2,7 +2,7 @@
 
 use super::{Capture, CaptureRefusal, NewDatum, Ref};
 use crate::{
-    ask::{moment, Network, Reader, Refusal, Settings, Starts, Taking},
+    ask::{moment, Network, Reader, Refusal, Settings, Starts, Taking, Whose},
     datum::{vocabulary as v, Content, Id},
     derive::{in_its_place, sources_of, Cause, Gone, Judge, State, Why},
 };
@@ -269,7 +269,7 @@ impl Edited {
         };
         let reader = Reader::new(network, settings)?;
         for nth in 0..edits.len() {
-            edited.name_sources(&reader, settings, edits, nth)?;
+            edited.name_sources(network, &reader, settings, edits, nth)?;
         }
         Ok(edited)
     }
@@ -284,8 +284,31 @@ impl Edited {
         self.capture.datums[at].links.contains(&link)
     }
 
+    /// The last of the edits that ends a fact, which then holds no more when this capture is read.
+    fn ended_by<N: Network + ?Sized>(
+        &self,
+        reader: &Reader<'_, N>,
+        settings: &Settings,
+        edits: &[Edit],
+        fact: Id,
+    ) -> Result<Option<usize>, CaptureRefusal> {
+        let mut by = None;
+        for (nth, edit) in edits.iter().enumerate() {
+            let at = self.at[nth];
+            let is_correction = self.is_correction(at);
+            // What follows a fact also ends what replaced it.
+            let follows = || Ok::<_, Refusal>(reader.taken(fact)?.chain.iter().any(|one| self.follows(at, *one)));
+            let ends = edit.fact == fact || (!is_correction && (follows()? || edit.ends_later(reader, fact)?));
+            if ends && (is_correction || !edit.is_planned(reader, settings.now)?) {
+                by = Some(nth);
+            }
+        }
+        Ok(by)
+    }
+
     fn name_sources<N: Network + ?Sized>(
         &mut self,
+        network: &N,
         reader: &Reader<'_, N>,
         settings: &Settings,
         edits: &[Edit],
@@ -302,19 +325,9 @@ impl Edited {
         let (mut named, mut moved, mut left_out) = (vec![], vec![], vec![]);
         for source in sources {
             let place = in_its_place(reader, source)?;
-            let mut now = vec![];
+            let (mut now, mut gone) = (vec![], place.gone);
             for one in place.now {
-                // A fact that the same capture takes the place of holds no more when this one is read.
-                let mut by = None;
-                for (other, edit) in edits.iter().enumerate() {
-                    let is_correction = self.is_correction(self.at[other]);
-                    let ends = edit.fact == one
-                        || (!is_correction && (self.follows(self.at[other], one) || edit.ends_later(reader, one)?));
-                    if ends && (is_correction || !edit.is_planned(reader, settings.now)?) {
-                        by = Some(other);
-                    }
-                }
-                match by {
+                match self.ended_by(reader, settings, edits, one)? {
                     None => now.push(Ref::Held(one)),
                     Some(other) if other != nth => now.push(Ref::New(self.at[other])),
                     Some(_) => {}
@@ -322,7 +335,23 @@ impl Edited {
             }
             // What the view does not count is named, and DNA says that it cannot tell. Other views still can.
             if now.is_empty() && place.gone == Some(Gone::NotCounted) {
-                now.push(Ref::Held(source));
+                // An edit can name it all the same, and then the new fact is what holds in every view. So what would hold
+                // for who counts its author too is looked at, or else what the way through all that took its place ends in.
+                let with_its_author = counting_its_author(reader, settings, source)?;
+                let whole = Reader::new(network, &with_its_author)?;
+                let holds = in_its_place(&whole, source)?.now;
+                let at_the_end = if holds.is_empty() { place.last } else { holds };
+                let mut is_left = at_the_end.is_empty();
+                for one in at_the_end {
+                    match self.ended_by(&whole, settings, edits, one)? {
+                        Some(other) if other != nth => now.push(Ref::New(self.at[other])),
+                        Some(_) => gone = Some(Gone::Ended),
+                        None => is_left = true,
+                    }
+                }
+                if is_left {
+                    now.push(Ref::Held(source));
+                }
             }
             if edit.derived_from.is_some() {
                 let holds = now.contains(&Ref::Held(source)) || now.iter().any(|one| matches!(one, Ref::New(_)));
@@ -333,7 +362,7 @@ impl Edited {
                     });
                 }
             } else if now.is_empty() {
-                left_out.push((source, place.gone.unwrap_or(Gone::Ended)));
+                left_out.push((source, gone.unwrap_or(Gone::Ended)));
             } else if now != [Ref::Held(source)] {
                 moved.push((source, now.clone()));
             }
@@ -362,6 +391,23 @@ impl Edited {
         }
         Ok(())
     }
+}
+
+/// The same question, for who also counts the author of a source.
+fn counting_its_author<N: Network + ?Sized>(
+    reader: &Reader<'_, N>,
+    settings: &Settings,
+    source: Id,
+) -> Result<Settings, Refusal> {
+    let mut counts: Vec<Id> = match &settings.whose {
+        Whose::Only(only) => only.clone(),
+        _ => reader.schema().includes.iter().copied().collect(),
+    };
+    counts.extend(reader.recording(source)?.map(|recording| recording.by));
+    Ok(Settings {
+        whose: Whose::Only(counts),
+        ..settings.clone()
+    })
 }
 
 /// Whether DNA cannot tell of a text because a source of it had ended before it was said. That stays so for good, so a

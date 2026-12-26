@@ -986,6 +986,10 @@ The test over random stores found a removal that removes itself, and a question 
 
 A cold judge found that the text did not say what a circle is when something else removes one of it, 2026-12-25 (decisions#D152). Updated: text.
 
+dna#118: a datum that replaced several was removed only with the first of them, though the statement said each, 2026-12-26. And a correction of only the text of a removal brought back a removal that somebody had taken back, because the correction was the last of the circle (decisions#D154). Updated: text. Updated through the command: text; added sdd.decided-by decisions#D154.
+
+Cold judge, 2026-12-26. A replacement of a replacement was not covered. Updated: text. Updated through the command: text.
+
 ## R1033
 
 `fact show --history` had to read every change since the thing was captured to work out what became of a value, 2026-12-25 (decisions#D147). The agent chose to let the question say it. Added.

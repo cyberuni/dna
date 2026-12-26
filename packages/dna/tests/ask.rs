@@ -1663,7 +1663,11 @@ fn removals_that_remove_each_other_in_a_circle_have_an_answer() {
     let three = w.put(three.link(v::REMOVES, two));
     assert_eq!(removed(&w, one_of), [], "R1032");
     let other = w.put(NewDatum::new().link(v::REMOVES, two));
-    assert_eq!((removed(&w, two), removed(&w, three)), (vec![three, other], vec![]), "R1032");
+    assert_eq!(
+        (removed(&w, two), removed(&w, three)),
+        (vec![three, other], vec![]),
+        "R1032"
+    );
     assert_eq!(one(&w.ask(), ann, job), [three], "R1032");
     w.put(removes(three));
     // Without a circle, one that replaced what was removed is removed with it.

@@ -926,6 +926,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). `fact add` always adds. Not refusing is the approved behaviour, and keeping the same value twice as two datums is the agent's choice. Updated: text.
 
+A fourth independent review found that a list had no end, 2026-12-25 (decisions#D147). Updated: text.
+
 ## R890
 
 Agent's choice, 2026-12-24 (decisions#D123). An edit needed the identity of the fact.
@@ -935,6 +937,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Upda
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). `edit` became `change` and `correct`. Updated: text.
 
 The owner approved that `--starts` becomes `--since`, 2026-12-25 (decisions#D147). Updated: text.
+
+A fourth independent review found that a start that is no date was called no identity, 2026-12-25 (decisions#D147). Updated: text.
 
 ## R891
 
@@ -1341,6 +1345,8 @@ An independent review found that a removal copied the value into a replacement, 
 A second independent review found that a removal said nothing of a value that is planned and still stands, 2026-12-25 (decisions#D147). Updated: text.
 
 A third independent review found that a removal listed every planned value without end, 2026-12-25 (decisions#D147). Updated: text.
+
+A fourth independent review found that the list of what stays had no end, 2026-12-25 (decisions#D147). Updated: text.
 
 ## R1017
 

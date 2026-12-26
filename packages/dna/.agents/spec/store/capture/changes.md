@@ -344,6 +344,10 @@ A second independent review found that a change from before an earlier value lef
 
 A third independent review found that a correction from an earlier time left nothing that holds, 2026-12-25 (decisions#D147). The rule holds for both meanings and for every fact in the way. Updated: text.
 
+A fourth independent review found that a plan which another person moved up still ended a later value, 2026-12-25 (decisions#D147). Updated: text.
+
 ## R1037
 
 Three reviews each found a new corner, 2026-12-25 (decisions#D147). The coordinator of the work asked for what must be true after every edit, and a test over all short histories. The exceptions came from that test. Added.
+
+A fourth independent review found that the test did not look at a later date, 2026-12-25 (decisions#D147). Updated: text.

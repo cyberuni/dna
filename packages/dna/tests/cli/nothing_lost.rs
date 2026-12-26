@@ -4,6 +4,7 @@
 use super::{captured, names::Ada, Place};
 use serde_json::{json, Value};
 use std::{
+    cell::RefCell,
     collections::{BTreeMap, BTreeSet},
     fs,
     path::Path,
@@ -111,6 +112,101 @@ fn told(value: &Value, found: &mut BTreeSet<String>) {
     }
 }
 
+/// The roles in which what DNA holds itself is in no table (reach#R1046).
+const HELD_BY: [&str; 24] = [
+    "alias",
+    "by",
+    "by rule",
+    "copied",
+    "dropped",
+    "duplicate",
+    "edits as",
+    "ends at",
+    "erased",
+    "field",
+    "from",
+    "includes",
+    "may drop",
+    "may erase",
+    "of",
+    "reads",
+    "recorded",
+    "removes",
+    "starts at",
+    "timeline",
+    "type",
+    "typed",
+    "view",
+    "withdraws",
+];
+
+/// The table that the statement puts a datum in for connecting another in this role.
+fn table_of(role: &str, connector: Option<&Value>) -> Option<&'static str> {
+    let Some(connector) = connector else {
+        // A recording is held.
+        return (!HELD_BY.contains(&role)).then_some("connected_by");
+    };
+    match role {
+        "subject" if is_fact(connector) => Some("facts"),
+        "value" if is_fact(connector) => Some("linked_by"),
+        "member" if is_membership(connector) => Some("member_of"),
+        "set" if is_membership(connector) => Some("members"),
+        role if HELD_BY.contains(&role) && is_held(connector) => None,
+        _ => Some("connected_by"),
+    }
+}
+
+/// Asks one store the plainest question there is, one datum in one role, and keeps the answers.
+struct Plain<'p> {
+    place: &'p Place,
+    view: &'p str,
+    /// Each role in which anything at all connects a datum.
+    roles: BTreeMap<String, BTreeSet<String>>,
+    told: RefCell<BTreeMap<(String, String), Vec<String>>>,
+}
+
+impl Plain<'_> {
+    /// What connects it, counts and holds, without regard to what it was merged with.
+    fn connecting(&self, id: &str, role: &str) -> Vec<String> {
+        if !self.roles.get(id).is_some_and(|roles| roles.contains(role)) {
+            return vec![];
+        }
+        let key = (id.to_owned(), role.to_owned());
+        if let Some(told) = self.told.borrow().get(&key) {
+            return told.clone();
+        }
+        let request = json!({
+            "do": "connecting", "connects": [{ "role": role, "to": id }], "asked": { "view": self.view },
+        });
+        let answer = self.place.json(&["do", &request.to_string()]);
+        let datums = answer["answers"][0]["datums"].as_array().unwrap().iter();
+        let told: Vec<String> = datums.map(|one| one["id"].as_str().unwrap().to_owned()).collect();
+        self.told.borrow_mut().insert(key, told.clone());
+        told
+    }
+
+    /// The datum and all that it was merged with, however many merges lie between.
+    fn merged(&self, id: &str, every: &BTreeMap<String, Value>) -> Vec<String> {
+        let mut all = vec![id.to_owned()];
+        let mut next = 0;
+        while next < all.len() {
+            for (role, other) in [("duplicate", "of"), ("of", "duplicate")] {
+                for merge in self.connecting(&all[next].clone(), role) {
+                    let merge = &every[&merge]["connects"];
+                    for one in merge[other].as_array().into_iter().flatten() {
+                        let one = one.as_str().unwrap().to_owned();
+                        if !all.contains(&one) {
+                            all.push(one);
+                        }
+                    }
+                }
+            }
+            next += 1;
+        }
+        all
+    }
+}
+
 /// Holds one store against the statement, as one view sees it.
 fn nothing_is_lost(place: &Place, view: &str) {
     let ask = |request: Value| place.json(&["do", &request.to_string()]);
@@ -120,15 +216,35 @@ fn nothing_is_lost(place: &Place, view: &str) {
     let of_view = views.find(|one| one["id"] == view || one["names"][0] == view || one["name"] == view);
     let included = of_view.unwrap()["includes"].as_array().unwrap().clone();
     let (mut every, mut wanted): (BTreeMap<String, Value>, Vec<String>) = Default::default();
+    let mut roles: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut connected = |to: &Value, role: &str| {
+        let to = to.as_str().unwrap().to_owned();
+        roles.entry(to).or_default().insert(role.to_owned());
+    };
     for change in changes["changes"].as_array().unwrap() {
+        for role in ["by", "from", "why"] {
+            let to = &change["recording"][role];
+            if to.is_string() {
+                connected(to, role);
+            }
+        }
         for datum in change["datums"].as_array().into_iter().flatten() {
             let id = datum["id"].as_str().unwrap().to_owned();
             if is_listed(datum, change) && included.contains(&change["recording"]["by"]) {
                 wanted.push(id.clone());
             }
+            for (role, all) in datum["connects"].as_object().into_iter().flatten() {
+                all.as_array().unwrap().iter().for_each(|to| connected(to, role));
+            }
             every.insert(id, datum.clone());
         }
     }
+    let plain = Plain {
+        place,
+        view,
+        roles,
+        told: RefCell::default(),
+    };
     let mut listed: Vec<String> = vec![];
     loop {
         let mut typed = vec!["datum", "--view", view];
@@ -150,47 +266,52 @@ fn nothing_is_lost(place: &Place, view: &str) {
     for (id, datum) in &every {
         let shown = place.json(&["datum", "show", id, "--view", view, "--history"]);
         let context = || format!("{datum}\nis shown as {shown}");
-        if wanted.contains(id) && !known.contains(id) {
-            let is_told = ["became", "merged_into", "merged_from"]
-                .iter()
-                .any(|line| !shown[*line].is_null());
-            assert!(
-                is_told,
-                "R1055: it is not listed: {}\n{listed:?}\n{every:#?}",
-                context()
-            );
-        }
+        let merged = plain.merged(id, &every);
+        let of_those = merged.iter().filter(|one| known.contains(one)).count();
+        // One that was corrected or removed is left out, and says so. Another of those that were merged can still be there.
+        let stands = wanted.contains(id) && shown["became"].is_null();
+        assert!(
+            of_those == 1 || of_those == 0 && !stands,
+            "R1055: of {merged:?} there are {of_those} in the list: {}\n{listed:?}\n{every:#?}",
+            context()
+        );
         let mut found = BTreeSet::new();
         told(&shown, &mut found);
-        for (other, connector) in &every {
-            for role in ROLES.iter().filter(|role| connects(connector, role, id)) {
-                // What does not count, or was corrected, is no answer of this view, and DNA says so itself.
-                let asked =
-                    json!({ "do": "connecting", "connects": [{ "role": role, "to": id }], "asked": { "view": view } });
-                let counts = ask(asked)["answers"][0]["datums"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .any(|one| one["id"] == **other);
-                if !counts || is_held(connector) {
+        // A datum is counted once for each role in which it connects any of those that were merged.
+        let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+        for role in ROLES {
+            let connecting: BTreeSet<String> = merged.iter().flat_map(|one| plain.connecting(one, role)).collect();
+            for other in connecting {
+                let Some(table) = table_of(role, every.get(&other)) else {
                     continue;
-                }
+                };
+                *counts.entry(table).or_default() += 1;
                 // `set show` lists the members, and here they are only counted.
-                let is_counted = *role == "set" && is_membership(connector) && shown["members_count"] != 0;
                 assert!(
-                    found.contains(other) || is_counted,
-                    "R1056: {role} of {connector}\nis missing: {}",
+                    found.contains(&other) || table == "members",
+                    "R1056: {role} of {other} {:?}\nis missing: {}",
+                    every.get(&other),
                     context()
                 );
             }
         }
-        for table in ["connects", "facts", "linked_by", "member_of", "connected_by"] {
+        for table in ["linked_by", "member_of", "connected_by", "members"] {
+            let count = counts.get(table).copied().unwrap_or(0);
+            assert_eq!(shown[format!("{table}_count")], count, "R1047: {table}: {}", context());
+            if table != "members" {
+                let rows = shown[table].as_array().unwrap();
+                let id = match table {
+                    "linked_by" => "fact",
+                    "member_of" => "membership",
+                    _ => "datum",
+                };
+                let rows: BTreeSet<String> = rows.iter().map(|row| format!("{} {}", row[id], row["role"])).collect();
+                assert_eq!(rows.len(), count.min(100), "R1047: {table}: {}", context());
+            }
+        }
+        for table in ["connects", "facts"] {
             let rows = shown[table].as_array().unwrap().len();
-            assert!(
-                shown[format!("{table}_count")].as_u64().unwrap() as usize >= rows.min(1),
-                "R1047: {}",
-                context()
-            );
+            assert_eq!(shown[format!("{table}_count")], rows, "R1047: {table}: {}", context());
         }
     }
 }

@@ -1804,6 +1804,21 @@ fn a_replaced_text_is_in_no_name_of_what_holds() {
         let got = ok(store, json!({ "do": "get", "ids": [old] }));
         assert!(got["datums"][0]["content"].is_string(), "R1102");
     }
+    // An edit from an earlier time names the old one as `added beside` too.
+    let edit = json!({ "do": "edit", "fact": fact, "content": "Any system", "meaning": "happened", "by": me, "view": "work", "starts": "2026-01-01" });
+    let edited = ok(store, edit);
+    let old = fact.as_str().unwrap();
+    let got = ok(store, json!({ "do": "get", "ids": [edited["fact"]] }));
+    assert_eq!(
+        got["datums"][0]["connects"]["added beside"],
+        json!([old]),
+        "capture#R1036"
+    );
+    for question in &questions {
+        let names = ok(store, question.clone())["names"].clone();
+        assert!(names[old].is_null(), "R1102: {names}");
+        assert_eq!(names[edited["fact"].as_str().unwrap()], "Any system", "R1102");
+    }
     // A question about the past gives what held then.
     for mut question in questions {
         question["asked"]["recorded_by"] = posted["point"].clone();

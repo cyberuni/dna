@@ -574,7 +574,7 @@ flowchart TD
   <!-- ail sdd.from: UC20, dna-spec; sdd.decided-by: decisions#D56 -->
 - **R532** (induced) Every request that a use case lists the endpoint for agents for can be sent through that endpoint (E520).
   <!-- ail sdd.from: UC20, store#A11 -->
-- **R1102** (assumed) The answer to a question has `names`, with a short text for each datum that it mentions and that has one. In an answer to `state` or `members`, also through `dna_state` and `dna_members`, a fact that is mentioned only as one that another datum follows or replaces has none there. So the text of a fact is not in the answer only because the new fact names that one, and its identity is still there to ask for it. A fact that the answer gives itself has its text. A question about the past gives in `names` the text of what held then (E520).
+- **R1102** (assumed) The answer to a question has `names`, with a short text for each datum that it mentions and that has one. In an answer to `state` or `members`, also through `dna_state` and `dna_members`, a fact that is mentioned only as one that another datum follows, replaces, or was added beside has none there. So the text of a fact is not in the answer only because the new fact names that one, and its identity is still there to ask for it. A fact that the answer gives itself has its text. A question about the past gives in `names` the text of what held then (E520).
   <!-- ail sdd.from: UC20; sdd.decided-by: decisions#D154 -->
 - **R533** (assumed) Each tool says whether it only reads, adds, or removes for good, so that the program of the agent can ask a person first (E518).
   <!-- ail sdd.from: UC20 -->

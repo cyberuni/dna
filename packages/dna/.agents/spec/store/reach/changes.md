@@ -1719,3 +1719,5 @@ dna#99, 2026-12-26 (decisions#D154). An agent that read a list of decisions got 
 Cold judge, 2026-12-26. It contradicted ask#R1033 and ask#R217. Updated: text. Updated through the command: text.
 
 Second cold judge, 2026-12-26. The other statements say which facts are given. Updated: text. Updated through the command: text.
+
+An independent review of dna#125, 2026-12-26 (decisions#D154). An edit from an earlier time names the old fact as `added beside` too. Updated: text. Updated through the command: text.

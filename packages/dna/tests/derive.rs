@@ -935,3 +935,21 @@ fn a_fact_that_was_removed_changes_an_answer_and_does_not_correct_it() {
     );
     assert_eq!(w.found(None), [of_fact], "ask#R1032");
 }
+
+#[test]
+fn what_ends_or_removes_a_datum_reaches_what_was_derived_from_its_replacement() {
+    for role in [v::FOLLOWS, v::REMOVES] {
+        let mut w = World::new();
+        let [rome, trip] = ["rome", "trip"].map(|text| w.named(text));
+        let place = || NewDatum::new().link(v::MEMBER, rome).link(v::SET, trip);
+        let first = w.put(place());
+        let second = w.put(place().link(v::REPLACES, first));
+        let answer = w.answer(&[second]);
+        // It names the first one, and ends the second with it.
+        let end = w.put(NewDatum::new().link(role, first));
+        assert_eq!(w.state(answer), Stale, "ask#R972, ask#R1032");
+        assert_eq!(w.found(Some(&[end])), [answer], "R830");
+        let back = w.put(NewDatum::new().link(v::WITHDRAWS, end));
+        assert_eq!(w.found(Some(&[back])), [answer], "R830");
+    }
+}

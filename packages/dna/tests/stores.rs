@@ -1097,6 +1097,39 @@ fn a_thing_with_many_facts_is_found_alike() {
     }
 }
 
+/// In the file only, because the store in memory looks at every datum for each question.
+#[test]
+fn corrections_and_removals_can_go_on_for_any_length() {
+    const LONG: usize = 10_000;
+    for role in [v::WITHDRAWS, v::REMOVES] {
+        let folder = tempfile::tempdir().unwrap();
+        let mut store = Sqlite::open(&folder.path().join("dna.db")).unwrap();
+        let cast = new_view(&mut store);
+        let capture = |datum: NewDatum| Capture {
+            datums: vec![datum],
+            by: Some(cast.people[0].into()),
+            ..Default::default()
+        };
+        let (thing, field) = (cast.things[0], cast.fields[0]);
+        let fact = capture(NewDatum::fact(thing, field).with(1));
+        let fact = store.capture(&fact, NOW).unwrap().ids()[0];
+        // Each is captured with its recording, and names the one before.
+        let links = (0..=LONG).map(|at| capture(NewDatum::new().link(role, fact.later(2 * at))));
+        let links: Vec<Capture> = links.collect();
+        let holds = |store: &Sqlite| {
+            let reader = Reader::new(store, &Settings::of(cast.view, NOW)).unwrap();
+            let Reading::Facts(facts) = &reader.field(thing, field).unwrap()[0].reading else {
+                panic!("no facts");
+            };
+            facts.len()
+        };
+        assert!(store.capture_all(&links[..LONG], NOW).iter().all(Result::is_ok));
+        assert_eq!(holds(&store), 1, "K24, ask#R1032");
+        store.capture(&links[LONG], NOW).unwrap();
+        assert_eq!(holds(&store), 0, "K24, ask#R1032");
+    }
+}
+
 fn file_holds(folder: &Path, secret: &[u8]) -> bool {
     let holds = |path| fs::read(path).unwrap().windows(secret.len()).any(|part| part == secret);
     fs::read_dir(folder).unwrap().any(|entry| holds(entry.unwrap().path()))

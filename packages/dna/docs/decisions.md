@@ -916,6 +916,12 @@ Measured on 2026-12-26 on one machine that also did other work, with a release b
 Alternatives: give `words` the new conditions, which would change what each match of it is; one text has to hold all the words, as in `words`, which finds nothing for a name and a job; an order by how well a result fits, which nobody can predict, and which D127 rejected; mark what is stale when a source changes, which D93 rejected; and count everything in every search, which takes seconds for a word that a hundred thousand texts hold.
 What would change it: people who need the exact number of a very common word, or who search a store with thousands of kept answers for what is stale, since that needs a note of what each kept answer rests on; or a need to read a long list of results to its end.
 
+**D152. Of removals that remove each other in a circle, the one recorded last counts.** Agent, on 2026-12-25, on [dna#116](https://github.com/cyberuni/dna/issues/116). The test over random stores overflowed its stack.
+A removal names only what was recorded before it, so it was thought that no removal can lead back to itself. But what replaced a removed datum is removed with it (ask#R1032). So a datum that replaces another and removes that same one removes itself. So do two: one removes a fact, and a later one replaces the fact and removes that removal, to take it back. A question about either never ended, and it ended the service for everybody each time it was asked.
+In such a circle, a removal is not removed by itself, or by one of the circle that was recorded before it. So whoever takes a removal back gets what they meant. This stays so when something else removes one of the circle. The answer does not depend on which datum is asked about first. Every store without a circle answers as before.
+Alternatives: refuse such a capture, which leaves the stores that hold one already, and refuses the second case, which says something sensible; never let a removal remove what was recorded after it, which is a simpler rule but changes the answers of stores without a circle; and let none of a circle count, by which nobody could take a removal back in this way.
+What would change it: a circle that somebody made on purpose, where the earlier removal should count.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

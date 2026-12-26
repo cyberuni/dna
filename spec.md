@@ -95,7 +95,8 @@ A view says, for each field, which of the two an ordinary edit means.
 
 **A correction is a datum, so it can be corrected.** Withdrawing a withdrawal or a removal brings the fact back. Withdrawing a
 replacement brings back what it replaced. A correction or a removal may name only datums from an earlier capture, so a chain of
-them always ends.
+corrections always ends. Removals can still lead back to themselves, because what replaced a removed datum is removed with it.
+The specification of asking says which of them counts then.
 
 **A replacement stands in the place of what it replaced.** It takes the earlier fact's scope, times, cause, source
 and `follows`, except those it states itself. It also corrects everything the earlier fact corrected, so a second edit does not

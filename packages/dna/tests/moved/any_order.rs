@@ -243,12 +243,15 @@ impl Run {
         self.expected.insert(self.file(to).unwrap(), held);
     }
 
-    /// What the store at `to` has to hold, when its file has the very bytes of the other one, and a log that stays.
+    /// What the store at `to` has to hold, when its file has the very bytes of the other one.
     fn is_same(&self, store: &str, to: &str) -> Option<Held> {
         let bytes = |store: &str| fs::read(self.place.at(store)).ok();
-        let has_log = fs::metadata(self.place.at(&format!("{to}-wal"))).is_ok_and(|log| log.len() > 0);
-        let is_same = has_log && bytes(to).is_some() && bytes(store) == bytes(to);
+        let is_same = bytes(to).is_some() && bytes(store) == bytes(to);
         is_same.then(|| self.expected.get(&self.file(to)?).cloned())?
+    }
+
+    fn has_log(&self, store: &str) -> bool {
+        fs::metadata(self.place.at(&format!("{store}-wal"))).is_ok_and(|log| log.len() > 0)
     }
 
     fn step(&mut self) {
@@ -282,7 +285,7 @@ impl Run {
             }
             4..=6 if is_other => {
                 let endings = if what == 4 { FILE } else { WITH_LOG };
-                let same = self.is_same(&store, &to);
+                let same = self.is_same(&store, &to).filter(|_| self.has_log(&to));
                 for ending in endings {
                     let (from, to) = (format!("{store}{ending}"), format!("{to}{ending}"));
                     let _ = fs::rename(self.place.at(&from), self.place.at(&to));
@@ -300,6 +303,7 @@ impl Run {
                     let _ = fs::copy(self.place.at(&from), self.place.at(&to));
                 }
                 self.is_copied(file, &to);
+                // A copy of the same bytes changes nothing, by whatever name.
                 if let Some(held) = same {
                     self.expected.insert(self.file(&to).unwrap(), held);
                 }

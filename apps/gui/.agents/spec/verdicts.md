@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| spec.md | 1 | C7 lines 525-526, caused by the rename: nothing says the GUI was called the portal and dna gui was dna open, though the quoted records and the linked design use the old names | claude-opus-5-6 |  |  |  | ea2ae0a0f6e2 | 2026-12-26 | 90f6aac |
+| spec.md | 1, 1 | C7 line 525, caused by the rename's mend: says dna gui was dna open until the rename, though the command itself is still dna open and is renamed apart | claude-opus-5-6 |  |  |  | 6d7326fb964e | 2026-12-26 | 8d97e41 |

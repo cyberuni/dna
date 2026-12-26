@@ -522,7 +522,7 @@ Left out of the first GUI. None of these has a criterion.
 
 Research: skipped, the GUI shows and changes what the commands already do, and the Council judged a working draft of it.
 
-- The GUI was called the portal, and `dna gui` was `dna open`, until [the rename](https://github.com/cyberuni/dna/pull/123) on 2026-12-26. Quoted words and the design of the draft use the old names.
+- This spec called the GUI the portal, and `dna gui` `dna open`, until [the rename](https://github.com/cyberuni/dna/pull/123) on 2026-12-26. The command itself is renamed apart from it. Quoted words and the design of the draft use the old names.
 - The Council accepted the draft as the GUI wanted, on [the issue](https://github.com/cyberuni/dna/issues/107). Q62 "Is this the portal you want, so that the pod can write the proper spec from it?": "q62. ok".
 - [The design of the draft](https://github.com/cyberuni/dna/issues/107#issuecomment-8079597087), with the pages and what the GUI needs from DNA.
 - [The commands](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221) the GUI asks for.

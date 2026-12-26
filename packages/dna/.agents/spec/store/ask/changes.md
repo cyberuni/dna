@@ -1096,6 +1096,8 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: text.
 
+Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
+
 ## R1063
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
@@ -1116,6 +1118,8 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: text.
 
+Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
+
 ## R1067
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
@@ -1125,6 +1129,8 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: text.
+
+Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
 
 ## R1069
 

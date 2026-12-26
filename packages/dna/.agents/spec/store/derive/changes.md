@@ -295,3 +295,5 @@ Finding of the cold judge, second round, 2026-12-22. It no longer needs both to 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: text.
+
+Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.

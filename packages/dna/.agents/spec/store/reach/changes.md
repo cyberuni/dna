@@ -1604,11 +1604,15 @@ Each look-up by name read every name of the store, found by an independent revie
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
 
+Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
+
 ## R1076
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: text.
+
+Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
 
 ## R1077
 
@@ -1616,9 +1620,13 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: text.
 
+Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
+
 ## R1078
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
 
 ## R1079
 
@@ -1628,15 +1636,21 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
 
+Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
+
 ## R1081
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: text.
 
+Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
+
 ## R1082
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
 
 ## R1083
 
@@ -1645,3 +1659,7 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 ## R1084
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+## R1085
+
+An independent review of the work found that a field that only others use was not found, 2026-12-26 (decisions#D150). Added.

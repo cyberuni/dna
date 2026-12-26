@@ -213,6 +213,17 @@ fn reached<N: Network + ?Sized>(reader: &Reader<'_, N>, from: &[Id]) -> Result<B
             touched.extend(readings(reader, thing, |_| true)?);
             touched.extend(reader.attached(thing, v::SUBJECT)?);
         }
+        // Everything in a scope gets another place when the scope gets a timeline, or gives one up.
+        if datum.one(v::TIMELINE).is_some() {
+            for scope in datum.all(v::SUBJECT) {
+                for claimed in reader.attached(scope, v::CLAIMED_IN)? {
+                    // A replacement takes over the scope.
+                    for one in [vec![claimed], reader.correctors(claimed)?].concat() {
+                        touched.extend(givers(reader, &*reader.held(one)?, &joined)?);
+                    }
+                }
+            }
+        }
         // A fact can end another one of its field, or let it hold again.
         for subject in datum.all(v::SUBJECT) {
             for thing in joined(reader, subject)? {

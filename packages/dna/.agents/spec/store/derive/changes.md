@@ -238,6 +238,10 @@ Finding of the cold judge, 2026-12-22. It agrees with R832.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+dna#118: a datum that gives a scope a timeline made answers stale that the question left out, 2026-12-26 (decisions#D154). The statement could be read both ways, and a missed answer does harm (decisions#D98). Updated: text. Updated through the command: text; added sdd.decided-by decisions#D154.
+
+Cold judge, 2026-12-26. One change can do both. Updated: text. Updated through the command: text.
+
 ## R831
 
 Time makes answers stale with no change to name (R808).

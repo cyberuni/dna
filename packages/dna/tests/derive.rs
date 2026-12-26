@@ -1,5 +1,7 @@
 //! The criteria of `.agents/spec/store/derive`, by number.
 
+use proptest::prelude::*;
+
 use dna::{
     ask::*,
     capture::*,
@@ -951,5 +953,178 @@ fn what_ends_or_removes_a_datum_reaches_what_was_derived_from_its_replacement() 
         assert_eq!(w.found(Some(&[end])), [answer], "R830");
         let back = w.put(NewDatum::new().link(v::WITHDRAWS, end));
         assert_eq!(w.found(Some(&[back])), [answer], "R830");
+    }
+}
+
+#[test]
+fn a_timeline_reaches_what_was_derived_from_its_scope() {
+    let mut w = World::new();
+    let [ann, job, story, line] = ["ann", "job", "story", "chapters"].map(|text| w.named(text));
+    let [one, two] = ["one", "two"].map(|text| w.named(text));
+    for (at, chapter) in [(1, one), (2, two)] {
+        w.put(NewDatum::saying(at).link(v::MEMBER, chapter).link(v::SET, line));
+    }
+    let nurse = NewDatum::fact(ann, job).with("nurse").link(v::CLAIMED_IN, story);
+    let nurse = w.put(nurse.link(v::STARTS_AT, one));
+    let vet = w.put(NewDatum::fact(ann, job).with("vet").link(v::REPLACES, nurse));
+    let about_her = w.put(read(ann).link(v::CLAIMED_IN, story));
+    // Without a timeline, the chapter is no point at which it can hold.
+    let before = w.answer(&[about_her]);
+    let gives = w.put(NewDatum::new().link(v::SUBJECT, story).link(v::TIMELINE, line));
+    assert_eq!(w.state(before), Stale, "R837");
+    assert_eq!(w.found(Some(&[gives])), [before], "R830");
+    let after = [w.answer(&[vet]), w.answer(&[about_her])];
+    let gone = w.withdraw(gives);
+    for answer in after {
+        assert_eq!(w.state(answer), Stale, "R837");
+    }
+    let found = w.found(Some(&[gone]));
+    assert!(after.iter().all(|answer| found.contains(answer)), "R830");
+}
+
+/// What can happen in a story that gets a timeline and gives it up again. A number picks one of the datums so far, a
+/// chapter, or a timeline.
+#[derive(Clone, Copy, Debug)]
+enum InStory {
+    Timeline(usize),
+    Fact {
+        starts: Option<usize>,
+        ends: Option<usize>,
+    },
+    Place(Option<usize>),
+    Replace(usize),
+    Withdraw(usize),
+    Remove(usize, Option<usize>),
+    Follow(usize, Option<usize>),
+    Answer {
+        of: usize,
+        starts: Option<usize>,
+        inside: bool,
+    },
+}
+
+fn in_story() -> impl Strategy<Value = InStory> {
+    let which = || 0..12usize;
+    let chapter = || prop::option::of(0..4usize);
+    prop_oneof![
+        3 => (0..2usize).prop_map(InStory::Timeline),
+        3 => (chapter(), chapter()).prop_map(|(starts, ends)| InStory::Fact { starts, ends }),
+        1 => chapter().prop_map(InStory::Place),
+        1 => which().prop_map(InStory::Replace),
+        2 => which().prop_map(InStory::Withdraw),
+        1 => (which(), chapter()).prop_map(|(what, starts)| InStory::Remove(what, starts)),
+        1 => (which(), chapter()).prop_map(|(what, starts)| InStory::Follow(what, starts)),
+        4 => (which(), chapter(), any::<bool>())
+            .prop_map(|(of, starts, inside)| InStory::Answer { of, starts, inside }),
+    ]
+}
+
+/// Whatever one step makes stale is found by asking what its datums reach.
+fn each_step_reaches_what_it_makes_stale(steps: &[InStory]) -> Result<(), TestCaseError> {
+    let mut w = World::new();
+    let [ann, job, story] = ["ann", "job", "story"].map(|text| w.named(text));
+    let lines = ["chapters", "parts"].map(|text| w.named(text));
+    // The last two are dates, which are points where the story has no timeline of its own.
+    let points = ["one", "two", "2020-01-01", "2021-01-01"].map(|text| w.named(text));
+    for (line, order) in lines.into_iter().zip([[0, 1], [1, 0]]) {
+        for (at, point) in order.into_iter().enumerate() {
+            let place = NewDatum::saying(at as i64).link(v::MEMBER, points[point]);
+            w.put(place.link(v::SET, line));
+        }
+    }
+    let at = |datum: NewDatum, role: Id, point: Option<usize>| match point {
+        Some(point) => datum.link(role, points[point]),
+        None => datum,
+    };
+    let mut said: Vec<Id> = vec![];
+    let given = |w: &World, from: Option<&[Id]>| {
+        let mut settings = w.settings();
+        settings.scopes = vec![None, Some(story)];
+        let reader = Reader::new(&w.store, &settings).unwrap();
+        let given = Judge::new(&reader).unwrap().derived(&all(from));
+        given.unwrap().reports
+    };
+    for step in steps {
+        let pick = |which: usize| (!said.is_empty()).then(|| said[which % said.len()]);
+        let datum = match *step {
+            InStory::Timeline(line) => NewDatum::new().link(v::SUBJECT, story).link(v::TIMELINE, lines[line]),
+            InStory::Fact { starts, ends } => {
+                let fact = NewDatum::fact(ann, job).with("nurse").link(v::CLAIMED_IN, story);
+                at(at(fact, v::STARTS_AT, starts), v::ENDS_AT, ends)
+            }
+            InStory::Place(starts) => {
+                let place = NewDatum::new().link(v::MEMBER, job).link(v::SET, ann);
+                at(place.link(v::CLAIMED_IN, story), v::STARTS_AT, starts)
+            }
+            InStory::Answer { of, starts, inside } => {
+                let source = match of {
+                    0..4 => {
+                        let reading = at(read(ann), v::STARTS_AT, starts);
+                        w.put(if inside {
+                            reading.link(v::CLAIMED_IN, story)
+                        } else {
+                            reading
+                        })
+                    }
+                    4 => ann,
+                    of => pick(of).unwrap_or(ann),
+                };
+                let answer = derived(&[source]);
+                if inside {
+                    answer.link(v::CLAIMED_IN, story)
+                } else {
+                    answer
+                }
+            }
+            InStory::Replace(which)
+            | InStory::Withdraw(which)
+            | InStory::Remove(which, _)
+            | InStory::Follow(which, _) => {
+                let Some(named) = pick(which) else { continue };
+                let is_fact = w.store.find(named).unwrap().unwrap().is_fact();
+                let same = if is_fact {
+                    NewDatum::fact(ann, job)
+                } else {
+                    NewDatum::new()
+                };
+                match *step {
+                    InStory::Replace(_) => same.with("vet").link(v::REPLACES, named),
+                    InStory::Follow(_, starts) => {
+                        let next = same.with("cook").link(v::FOLLOWS, named).link(v::CLAIMED_IN, story);
+                        at(next, v::STARTS_AT, starts)
+                    }
+                    InStory::Remove(_, starts) => at(NewDatum::new().link(v::REMOVES, named), v::STARTS_AT, starts),
+                    _ => NewDatum::new().link(v::WITHDRAWS, named),
+                }
+            }
+        };
+        let before = given(&w, None);
+        let new = w.put(datum);
+        let after = given(&w, None);
+        let found = given(&w, Some(&[new, w.point()]));
+        for report in after.iter().filter(|report| report.state == Stale) {
+            let was = before.iter().find(|one| one.answer == report.answer);
+            if was.is_some_and(|was| was.state != Stale) {
+                prop_assert!(
+                    found.contains(report),
+                    "R830: {step:?} made {report:?} stale, and reached {found:?}"
+                );
+            }
+        }
+        said.push(new);
+    }
+    Ok(())
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: std::env::var("CASES").ok().and_then(|cases| cases.parse().ok()).unwrap_or(1000),
+        failure_persistence: None,
+        ..Default::default()
+    })]
+
+    #[test]
+    fn a_change_in_a_story_reaches_all_that_it_makes_stale(steps in prop::collection::vec(in_story(), 3..=8)) {
+        each_step_reaches_what_it_makes_stale(&steps)?;
     }
 }

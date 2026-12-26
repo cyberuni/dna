@@ -446,7 +446,14 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             }
             if first == place {
                 let mut circle = open.split_off(place);
-                circle.sort_unstable_by_key(|(one, _)| std::cmp::Reverse(*one));
+                if circle.len() > 1 {
+                    let mut placed = vec![];
+                    for (one, by) in circle {
+                        placed.push((self.place_in_circle(one)?, one, by));
+                    }
+                    placed.sort_unstable_by_key(|(place, one, _)| std::cmp::Reverse((*place, *one)));
+                    circle = placed.into_iter().map(|(_, one, by)| (one, by)).collect();
+                }
                 // In a circle the newest is settled first, so what is not settled yet is the datum itself or an earlier
                 // one of its circle, and does not remove it.
                 for (one, mut by) in circle {
@@ -458,10 +465,41 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(settled.remove(&id).unwrap_or_default())
     }
 
+    /// The place of a removal among those of a circle: that of the datum that says what it removes. A replacement that
+    /// names nothing to remove takes over what the one before it removes, and its place too (D154).
+    fn place_in_circle(&self, id: Id) -> Result<Id, Refusal> {
+        let (mut open, mut seen, mut last) = (vec![id], HashSet::from([id]), None);
+        while let Some(at) = open.pop() {
+            let datum = self.held(at)?;
+            match datum.one(v::REMOVES) {
+                Some(_) => last = last.max(Some(at)),
+                None => open.extend(datum.all(v::REPLACES).filter(|one| seen.insert(*one))),
+            }
+        }
+        Ok(last.unwrap_or(id))
+    }
+
+    /// What a datum replaced, itself or through others, and is not in its chain, because the chain goes on from the first
+    /// one only where a datum replaces several.
+    fn replaced_beside(&self, chain: &[Id]) -> Result<Vec<Id>, Refusal> {
+        let mut beside: Vec<Id> = vec![];
+        let mut next = 0;
+        while let Some(at) = chain.get(next).or_else(|| beside.get(next - chain.len())).copied() {
+            next += 1;
+            for replaced in self.held(at)?.all(v::REPLACES) {
+                if chain.get(next) != Some(&replaced) && !chain.contains(&replaced) && !beside.contains(&replaced) {
+                    beside.push(replaced);
+                }
+            }
+        }
+        Ok(beside)
+    }
+
     /// The same, also those that are removed themselves.
     fn removals_of(&self, id: Id, scope: Option<Id>, at: i64) -> Result<Vec<Id>, Refusal> {
         let mut by = vec![];
-        for earlier in &self.taken(id)?.chain {
+        let taken = self.taken(id)?;
+        for earlier in taken.chain.iter().chain(&self.replaced_beside(&taken.chain)?) {
             let mut found = self.attached(*earlier, v::REMOVES)?;
             let mut next = 0;
             while next < found.len() {

@@ -494,4 +494,67 @@ fn an_edit_from_an_earlier_time_leaves_its_own_value() {
         Change(3, 0, None),
     ];
     assert_eq!(World::after(&story, Written::Today).holds(LATER), [4], "R1037");
+    // A value that overtook a plan did not come from it, so it goes on beside a change of what the plan was made from.
+    let story = [
+        Plain(0, None),
+        Change(0, 1, PLANNED),
+        Plain(1, PLANNED),
+        Correct(2, 0, y2012),
+        Change(0, 1, None),
+    ];
+    assert_eq!(left(&story), [3, 4], "R1021");
+    // Nor does an edit of that value end what the plan was made from.
+    let story = [
+        Plain(0, None),
+        Change(0, 1, PLANNED),
+        Plain(1, PLANNED),
+        Change(2, 1, None),
+        Correct(3, 0, y2012),
+    ];
+    assert_eq!(left(&story), [0, 4], "R1036");
+    // It goes on at a later date too.
+    let story = [
+        Plain(0, None),
+        Change(0, 1, PLANNED),
+        Plain(1, PLANNED),
+        Change(2, 1, None),
+        Change(0, 1, PLANNED),
+    ];
+    assert_eq!(World::after(&story, Written::Today).holds(LATER), [3, 4], "R1021");
+    // A plan that would have ended the named value ends the new one.
+    let story = [
+        Plain(0, Some(1)),
+        Plain(0, PLANNED),
+        Correct(1, 0, y2012),
+        Correct(2, 1, PLANNED),
+        Change(0, 0, None),
+    ];
+    assert_eq!(World::after(&story, Written::Today).holds(LATER), [3], "R1021");
+}
+
+/// Every history of five steps that begins so. In them, one plan of a person overtakes another one.
+#[test]
+fn two_plans_in_one_line_keep_the_rules_of_an_edit() {
+    let tried = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for day in [None, Some(0), Some(1), Some(2)] {
+            let tried = &tried;
+            scope.spawn(move || {
+                let mut left = Left {
+                    today: Held::default(),
+                    is_as_before: true,
+                };
+                let mut steps = vec![];
+                for step in [Plain(0, day), Change(0, 1, PLANNED)] {
+                    steps.push(step);
+                    left = check(&steps, &left, tried);
+                }
+                steps.push(Plain(1, PLANNED));
+                check_all(&mut steps, &left, 5, tried);
+            });
+        }
+    });
+    let tried = tried.into_inner();
+    println!("{tried} histories");
+    assert!(tried > 5_000, "{tried} histories");
 }

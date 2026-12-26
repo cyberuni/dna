@@ -1163,13 +1163,34 @@ impl Change {
         stands(value)?;
         let edits = [Edit::read(names, &id, value, &field, None)?];
         let was = row_of(&datum);
+        let scope = scope_of(&replaced_by(names, &datum)?);
+        // One that is planned can end what holds now, when it is moved up.
+        let held = held_in(names, &thing, &field, &scope)?.0;
+        let beside = match held.iter().any(|one| one["fact"] == was["fact"]) {
+            true => None,
+            false => Some(Beside {
+                thing: thing.clone(),
+                field: field.clone(),
+                scope: scope.clone(),
+                held,
+            }),
+        };
         let about = [
             ("about", cli.labels(names, std::slice::from_ref(&thing))?.into()),
             ("field", cli.labels(names, std::slice::from_ref(&field))?.into()),
         ];
-        let scope = scope_of(&replaced_by(names, &datum)?);
         let history = vec![(thing, names.typed(&field), scope)];
-        self.edit(cli, verb, names, by, &edits, vec![was], &about, history, vec![])
+        self.edit(
+            cli,
+            verb,
+            names,
+            by,
+            &edits,
+            (vec![was], beside),
+            &about,
+            history,
+            vec![],
+        )
     }
 
     /// Whether the start that was typed is one.
@@ -1219,7 +1240,7 @@ impl Change {
             names,
             by,
             &chosen.edits,
-            chosen.was,
+            (chosen.was, None),
             &[],
             history,
             chosen.folded,
@@ -1343,7 +1364,7 @@ impl Change {
         names: &Names<'_>,
         by: &str,
         edits: &[Edit],
-        was: Vec<Value>,
+        (mut was, beside): (Vec<Value>, Option<Beside>),
         about: &[(&str, Value)],
         history: Vec<(String, String, Value)>,
         folded: Vec<String>,
@@ -1446,6 +1467,9 @@ impl Change {
             [_] => told.put("field", cli.labels(names, &folded)?),
             _ => told.put("used_fields", cli.labels(names, &folded)?),
         }
+        if let Some(beside) = beside {
+            was.extend(beside.ended_by(names, &answer["fact"])?);
+        }
         told.put("was", said_by(cli, names, was)?);
         if let Some(moved) = answer["sources_moved"].as_array() {
             let rows = moved.iter().flat_map(|one| {
@@ -1463,6 +1487,30 @@ impl Change {
         told.put("point", answer["point"].clone());
         cli.out.shown(told);
         Ok(())
+    }
+}
+
+/// What held in a field beside a planned fact, before that one was given a new value.
+struct Beside {
+    thing: String,
+    field: String,
+    scope: Value,
+    held: Vec<Value>,
+}
+
+impl Beside {
+    /// Those of them that a new fact ended.
+    fn ended_by(self, names: &Names<'_>, fact: &Value) -> Result<Vec<Value>, Stop> {
+        if self.held.is_empty() {
+            return Ok(vec![]);
+        }
+        let state = state(names, &self.thing, &self.field, &self.scope, true)?;
+        let is_by = |one: &&Value| one["ended_by"].as_array().is_some_and(|by| by.contains(fact));
+        let others = state["others"].as_array().into_iter().flatten().filter(is_by);
+        let ended: Vec<&Value> = others.map(|one| &one["id"]).collect();
+        let mut held = self.held;
+        held.retain(|one| ended.contains(&&one["fact"]));
+        Ok(held)
     }
 }
 

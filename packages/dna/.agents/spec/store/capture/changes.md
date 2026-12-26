@@ -338,6 +338,12 @@ A third independent review found that an ended value came back after a change fr
 
 A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The meaning is the same. Updated: text.
 
+The test over all histories of five steps found 352 of 95.6 million in which an edit ended a value that nobody named, 2026-12-26 (decisions#D154). The value had overtaken a plan, and was taken for one that came from what the plan was made from. The meaning of came from is now stated. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D154.
+
+Cold judge, 2026-12-26. A plain capture that follows a fact was not covered. Updated: text. Updated through the command: text.
+
+Second cold judge, 2026-12-26. A correction does not follow what its edit named. Updated: text. Updated through the command: text.
+
 ## R1022
 
 The owner approved that several changes are done all or none, 2026-12-25 (decisions#D147). The request is the agent's choice. Added.
@@ -355,6 +361,10 @@ A third independent review found that a correction from an earlier time left not
 A fourth independent review found that a plan which another person moved up still ended a later value, 2026-12-25 (decisions#D147). Updated: text.
 
 A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The meaning is the same. Updated: text.
+
+The same 352 histories, 2026-12-26 (decisions#D154). An edit of a value that had overtaken a plan ended what the plan was made from. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D154.
+
+Cold judge, 2026-12-26. The sentence had no clear subject. Updated: text. Updated through the command: text.
 
 ## R1037
 

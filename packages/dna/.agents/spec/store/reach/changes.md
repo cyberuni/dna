@@ -1014,6 +1014,10 @@ Agent's choice, 2026-12-24 (decisions#D123). What a thing was before could only 
 
 Agent's choice, 2026-12-24 (decisions#D123). A withdrawal is listed, with who made it. The order is one that every set of facts has (spec judge's finding). Updated through the command: text.
 
+dna#109: when a plan was moved up, the answer named the plan and not the value that ended with it, 2026-12-26. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D154.
+
+Cold judge, 2026-12-26. A plan can be moved up to a date that is still to come. Updated: text. Updated through the command: text.
+
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.

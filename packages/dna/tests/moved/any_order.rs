@@ -124,7 +124,7 @@ impl Run {
             let told = message(&refused);
             self.done.push(format!("{store}: {refused}"));
             // Asked again. One that never begins fails in the end.
-            if refused["cause"] == "not-reached" {
+            if is_slow(&refused) {
                 self.slow += 1;
                 continue;
             }
@@ -197,8 +197,7 @@ impl Run {
             Err(refused) => {
                 let known = ["leftovers", "result-not-known", "store-moved", "store-gone"];
                 let is_read = refused["cause"] == "in-use" && self.reader.is_some();
-                let is_slow = refused["cause"] == "not-reached"
-                    || (refused["cause"] == "in-use" && message(refused).contains("It is the service of the store at"));
+                let is_slow = is_slow(refused);
                 self.slow += usize::from(is_slow);
                 // A kill while the log was put into the file, and then the file came here alone. Its log is looked for at the end.
                 let is_torn = refused["cause"] == "damaged" && message(refused).contains("Look at its last place");
@@ -396,6 +395,12 @@ impl Run {
             let _ = self.place.dna(&store, &["service", "stop"]);
         }
     }
+}
+
+/// A service that did not begin in time, or did not let go of the file in time.
+fn is_slow(refused: &Value) -> bool {
+    let is_held = || message(refused).contains("It is the service of the store at");
+    refused["cause"] == "not-reached" || (refused["cause"] == "in-use" && is_held())
 }
 
 fn numbers(held: &Value) -> Held {

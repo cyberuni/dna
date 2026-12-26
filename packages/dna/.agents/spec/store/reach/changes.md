@@ -1763,3 +1763,7 @@ Independent review of dna#129, 2026-12-26 (decisions#D158). A move that was undo
 ## R1120
 
 Independent review of dna#129, 2026-12-26 (decisions#D158). Another program kept DNA from a store that main opens. Added.
+
+## R1122
+
+The random test of dna#129, 2026-12-26 (decisions#D158). The first service emptied a log that another one used. Added.

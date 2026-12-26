@@ -454,3 +454,49 @@ fn a_log_that_was_only_begun_keeps_nobody_away() {
     said.extend(place.say("a/x.dna", "after", 1).unwrap());
     place.holds("a/x.dna", &said);
 }
+
+/// A store was moved with its log, and a copy of the file was put over it. The first service still has that log open.
+///
+/// reach#R1122
+#[test]
+fn a_service_that_ends_leaves_the_log_of_another_one_alone() {
+    let (place, mut said) = Place::new();
+    fs::copy(place.at("a/x.dna"), place.at("same")).unwrap();
+    place.moves("a/x.dna", "b/x.dna", WITH_LOG);
+    place.moves("same", "b/x.dna", FILE);
+    said.extend(place.say("b/x.dna", "next", 3).unwrap());
+    // The first service sees another store at its place, and ends.
+    for ending in WITH_LOG {
+        fs::copy(
+            place.at(&format!("b/x.dna{ending}")),
+            place.at(&format!("a/x.dna{ending}")),
+        )
+        .unwrap();
+    }
+    let _ = place.dna("a/x.dna", &["service", "stop"]);
+    said.extend(place.say("b/x.dna", "last", 3).unwrap());
+    place.holds("b/x.dna", &said);
+}
+
+/// `cp` writes another store into the file between two looks of the service. What is there now stays as it is.
+///
+/// copy#R724
+#[test]
+fn a_file_that_was_written_over_gets_nothing_from_the_log() {
+    use dna::{sqlite::Sqlite, store::Store};
+    let (place, _) = Place::new();
+    place.stop();
+    fs::copy(place.at("a/x.dna"), place.at("backup")).unwrap();
+    place.say("a/x.dna", "later", 3).unwrap();
+    place.kill("a/x.dna");
+    let mut store = Sqlite::open_alone(&place.at("a/x.dna"), &|| true, false).unwrap();
+    store.prepare_words(1).unwrap();
+    place.copies("backup", "a/x.dna", FILE);
+    let is_folded = store.fold(Instant::now() + Duration::from_secs(1)).unwrap();
+    assert!(!is_folded, "nothing is put into it");
+    assert!(fs::read(place.at("a/x.dna")).unwrap() == fs::read(place.at("backup")).unwrap());
+    assert!(
+        fs::metadata(place.at("a/x.dna-wal")).unwrap().len() > 0,
+        "the log is kept"
+    );
+}

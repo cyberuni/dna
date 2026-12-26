@@ -19,7 +19,7 @@ use std::{
     mem::ManuallyDrop,
     path::{Path, PathBuf},
     sync::{Arc, Condvar, Mutex, PoisonError},
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 
 pub const TABLE: &str = "create table if not exists fold (place text not null, needs_log integer not null, \
@@ -299,6 +299,25 @@ fn holder(_: &File, _: u64) -> Option<u32> {
     None
 }
 
+/// Where an open file is now.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn place_of(file: &File) -> Option<PathBuf> {
+    use std::os::fd::AsRawFd;
+    std::fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd())).ok()
+}
+
+#[cfg(target_vendor = "apple")]
+fn place_of(file: &File) -> Option<PathBuf> {
+    use std::os::unix::ffi::OsStringExt;
+    let place = rustix::fs::getpath(file).ok()?;
+    Some(std::ffi::OsString::from_vec(place.into_bytes()).into())
+}
+
+#[cfg(all(unix, not(any(target_os = "linux", target_os = "android", target_vendor = "apple"))))]
+fn place_of(_: &File) -> Option<PathBuf> {
+    None
+}
+
 /// Keeps the readers of this process out while the log is put into the file.
 #[derive(Default)]
 pub struct Gate {
@@ -357,20 +376,71 @@ pub struct Folding {
     is_said: Cell<bool>,
     times: Cell<u64>,
     log: Option<File>,
-    /// Never closed, because that would let go of the locks that SQLite has on it.
+    place: PathBuf,
+    /// Neither is ever closed, because that would let go of the locks that SQLite has on it.
+    file: Option<ManuallyDrop<File>>,
+    /// The file as this process wrote it last.
+    written: Cell<Option<(u64, SystemTime)>>,
     shared: Option<ManuallyDrop<File>>,
 }
 
 impl Folding {
     /// For a store that is open, so both files are there.
     pub fn of(path: &Path) -> Self {
-        Folding {
+        let folding = Folding {
             held: RefCell::default(),
             is_said: Cell::default(),
             times: Cell::default(),
             log: File::open(beside(path, "-wal")).ok(),
+            place: path.to_owned(),
+            file: File::open(path).ok().map(ManuallyDrop::new),
             shared: File::open(beside(path, "-shm")).ok().map(ManuallyDrop::new),
+            written: Cell::default(),
+        };
+        folding.written.set(folding.now());
+        folding
+    }
+
+    fn now(&self) -> Option<(u64, SystemTime)> {
+        let file = self.file.as_ref()?.metadata().ok()?;
+        Some((file.len(), file.modified().ok()?))
+    }
+
+    /// Another program can write into the file at any time, as `cp` does. Looked at right before the log is put there, so
+    /// that this is neither mixed nor taken for what this process wrote.
+    fn is_written_over(&self) -> bool {
+        self.now() != self.written.get()
+    }
+
+    /// The file was written by this process just now.
+    fn is_folded(&self) {
+        self.written.set(self.now());
+        self.times.set(self.times.get() + 1);
+    }
+
+    /// Whether nobody else can have this log. The file and the log can be moved apart, and then the log can be beside
+    /// another file, and the service of that one goes on with it. Nobody else begins at the place of this service.
+    #[cfg(unix)]
+    fn has_its_log(&self) -> bool {
+        use std::os::unix::fs::MetadataExt;
+        let which = |file: std::fs::Metadata| (file.dev(), file.ino());
+        let Some(log) = self.log.as_ref().and_then(|log| log.metadata().ok()) else {
+            return false;
+        };
+        let is_at = |place: &Path, wanted| std::fs::metadata(place).is_ok_and(|file| which(file) == wanted);
+        if log.nlink() == 0 || is_at(&beside(&self.place, "-wal"), which(log)) {
+            return true;
         }
+        let file = self.file.as_ref().and_then(|file| file.metadata().ok()).map(which);
+        let beside_it = self.log.as_ref().and_then(place_of);
+        let beside_it = beside_it.and_then(|log| Some(PathBuf::from(log.to_str()?.strip_suffix("-wal")?)));
+        beside_it.zip(file).is_some_and(|(place, file)| is_at(&place, file))
+    }
+
+    /// Windows does not let a file be moved that a process has open.
+    #[cfg(not(unix))]
+    fn has_its_log(&self) -> bool {
+        true
     }
 
     /// Another process that reads a state of the store from before `end`, which is a place in the log.
@@ -467,9 +537,12 @@ impl Sqlite {
         loop {
             if folding.reads_earlier(end).is_none() {
                 folding.held.take();
+                if folding.is_written_over() {
+                    return Ok(None);
+                }
                 let told = |row: &rusqlite::Row<'_>| Ok((row.get::<_, i64>(1)?, row.get::<_, i64>(2)?));
                 let (all, folded) = self.file.query_row("pragma wal_checkpoint(passive)", [], told)?;
-                folding.times.set(folding.times.get() + 1);
+                folding.is_folded();
                 if all == folded {
                     return Ok(Some(closed));
                 }
@@ -511,14 +584,20 @@ impl Sqlite {
         let Some(folding) = &self.folding else {
             return empty();
         };
+        if !folding.has_its_log() || folding.is_written_over() {
+            return Ok(false);
+        }
         let Some(_closed) = self.fold_whole(folding, until)? else {
             self.end_note_now()?;
             return Ok(false);
         };
         // Only this is left to be written. It is in one piece, so the file is never without a part and without a note.
         self.end_note_now()?;
+        if folding.is_written_over() {
+            return Ok(false);
+        }
         let is_empty = empty();
-        folding.times.set(folding.times.get() + 1);
+        folding.is_folded();
         is_empty
     }
 

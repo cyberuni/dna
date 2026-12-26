@@ -347,6 +347,8 @@ flowchart TD
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D158 -->
 - **R1120** (assumed) A program that is not DNA and has the file of a store open keeps no question from being answered, also when the store was moved since. One case is refused, naming the program and saying to end it: it opened the store while the store was being moved or replaced, and still knows another log or another size than what is there. What it does to captures is in copy#R1116 (E557, E559).
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D158 -->
+- **R1122** (assumed) When a store was moved with its log, and another file was put at the new place beside that log, the end of the first service changes neither that file nor the log. Every capture that is confirmed at the new place is still answered after that (E557).
+  <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D158 -->
 
 ### UC18
 

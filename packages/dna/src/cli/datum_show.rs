@@ -577,10 +577,10 @@ impl Show {
         )?;
         let mut told = Shown::new(cli.out.steps());
         for (name, value) in head {
-            let value = if name == "by" {
-                shown::who(&known, &value)
-            } else {
-                cli.out.cut(value)
+            let value = match name.as_str() {
+                "by" => shown::who(&known, &value),
+                "marks" => strings(&value).join("; ").into(),
+                _ => cli.out.cut(value),
             };
             told.put(&name, value);
         }

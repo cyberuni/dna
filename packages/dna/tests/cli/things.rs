@@ -373,6 +373,8 @@ fn the_only_view_needs_no_name_and_with_several_a_datum_is_shown_as_captured() {
     assert_eq!(marks(), json!([]), "R1048");
     place.run(&["datum", "erase", &ann, "--by", &me]).done();
     assert_eq!(marks(), json!(["erased"]), "R1048");
+    let told = place.run(&["datum", "show", &ann]).done();
+    assert!(told.contains("\nmarks: erased\n"), "R1048: {told}");
     let told = place.run(&["datum", "show", "Ann"]);
     assert!(
         told.status == 1 && told.out.contains("cause: no-view"),

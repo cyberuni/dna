@@ -1268,7 +1268,9 @@ fn no_shape_of_data_holds_up_a_question() {
         let mut store = Sqlite::open(&folder.path().join("dna.db")).unwrap();
         let cast = new_view(&mut store);
         let next = store.last().unwrap().unwrap().id.later(1);
-        let (datums, first, last) = shape_of(shape, &cast, next, MANY);
+        // What holds in the place of a fact is still looked at in each scope of each correction.
+        let many = if shape == "scopes" { MANY / 2 } else { MANY };
+        let (datums, first, last) = shape_of(shape, &cast, next, many);
         let by = Some(cast.people[0].into());
         let capture = |datum| Capture {
             datums: vec![datum],

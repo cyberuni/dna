@@ -40,6 +40,13 @@ pub fn is_alone(file: &File, store: &Path) -> bool {
     holders.all(|process| known(process, file, store).is_none())
 }
 
+fn asks_to_leave(door: &Door, until: Instant) {
+    if let Ok(line) = door.line(until) {
+        // It goes on while it makes a copy, and is asked again.
+        let _ = send(door, line, "/leave?after_copies=true", "{}", until, Some(until));
+    }
+}
+
 /// Has the service of an earlier place of this file put everything into it and end. Refused when a process goes on.
 pub fn make_way(store: &Path) -> Result<(), Failure> {
     // Nothing of this process has the store open yet, so the file may be closed again.
@@ -56,10 +63,7 @@ pub fn make_way(store: &Path) -> Result<(), Failure> {
             return Err(in_use(store, process, holder));
         }
         if let Holder::Service(place, door) = holder {
-            if let Ok(line) = door.line(until) {
-                // It goes on while it makes a copy, and is asked again.
-                let _ = send(&door, line, "/leave?after_copies=true", "{}", until, Some(until));
-            }
+            asks_to_leave(&door, until);
             before = Some(place);
         }
         std::thread::sleep(SOON_GONE);
@@ -139,6 +143,72 @@ fn in_use(store: &Path, process: Option<u32>, holder: Holder) -> Failure {
         ),
     };
     Failure::new("in-use", message)
+}
+
+/// The log beside the store, which nobody else has once this returns, for as long as it stays open. A log can be moved
+/// away from its file, and then the service of the one and that of the other would both write to it, or one would empty it.
+/// SQLite holds no lock on a log, so each service of DNA does. `None` when there is no log yet.
+#[cfg(unix)]
+pub fn own_log(store: &Path) -> Result<Option<File>, Failure> {
+    let place = beside(store, "-wal");
+    let until = Instant::now() + PATIENCE;
+    while let Ok(log) = File::open(&place) {
+        match log.try_lock() {
+            Ok(()) if is_at(&log, &place) => return Ok(Some(log)),
+            // Another one took its place just now.
+            Ok(()) => continue,
+            Err(std::fs::TryLockError::Error(_)) => return Ok(None),
+            Err(std::fs::TryLockError::WouldBlock) => {}
+        }
+        let process = owner(&log, &place);
+        let holder = process.and_then(|process| known(Some(process), &log, &place));
+        if Instant::now() >= until {
+            return Err(in_use(&place, process, holder.unwrap_or(Holder::Unseen)));
+        }
+        if let Some(Holder::Service(_, door)) = holder {
+            asks_to_leave(&door, until);
+        }
+        std::thread::sleep(SOON_GONE);
+    }
+    Ok(None)
+}
+
+/// Windows does not let a file be moved that a process has open.
+#[cfg(not(unix))]
+pub fn own_log(_: &Path) -> Result<Option<File>, Failure> {
+    Ok(None)
+}
+
+/// Whether this open file is the one at that place.
+#[cfg(unix)]
+pub fn is_at(file: &File, place: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let which = |file: std::fs::Metadata| (file.dev(), file.ino());
+    let there = std::fs::metadata(place).map(which);
+    there.is_ok_and(|there| file.metadata().is_ok_and(|file| which(file) == there))
+}
+
+#[cfg(not(unix))]
+pub fn is_at(_: &File, _: &Path) -> bool {
+    true
+}
+
+/// The other process that has the lock on a log.
+#[cfg(unix)]
+fn owner(log: &File, place: &Path) -> Option<u32> {
+    if !cfg!(target_os = "linux") {
+        let mut users = processes::users_by_lsof(place).into_iter();
+        return users.find(|process| *process != std::process::id());
+    }
+    let number = std::os::unix::fs::MetadataExt::ino(&log.metadata().ok()?).to_string();
+    let list = std::fs::read_to_string("/proc/locks").ok()?;
+    list.lines().find_map(|line| {
+        let mut parts = line.split_whitespace().skip_while(|part| *part != "FLOCK").skip(3);
+        let process = parts.next()?.parse().ok()?;
+        // A file on another drive can have the same number.
+        let is_it = parts.next()?.rsplit(':').next() == Some(&*number);
+        (is_it && has_open(process, log)).then_some(process)
+    })
 }
 
 /// The other processes that hold a lock on the file, as SQLite does. `None` is one that the system does not name.

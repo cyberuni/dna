@@ -134,6 +134,7 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
     let is_new = !store.exists();
     // First, because it changes what is in the file.
     elsewhere::make_way(&store)?;
+    let mut log = elsewhere::own_log(&store)?;
     // What is found out of the file and the log counts for the file as it is now.
     let judge = || {
         (
@@ -167,7 +168,9 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
                 std::thread::sleep(
                     LOOK_AGAIN * (std::process::id().wrapping_mul(2_654_435_761_u32.wrapping_mul(tries) | 1) >> 28),
                 );
+                drop(log.take());
                 elsewhere::make_way(&store)?;
+                log = elsewhere::own_log(&store)?;
                 (judged, how) = judge();
                 file = Arc::new(Kept::of(&store));
             }
@@ -180,6 +183,12 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
             listed::remove(&store);
         }
     })?;
+    // One that was only made now is locked now. The system lets go of either when this process has ended.
+    let own = log.filter(|log| elsewhere::is_at(log, &super::door::beside(&store, "-wal")));
+    std::mem::forget(match own {
+        None => elsewhere::own_log(&store)?,
+        own => own,
+    });
     let is_raised = engine.is_raised;
     serve_with(engine, file, &store, idle)?;
     // The entry of a store that got a newer form stays until its next service ends. No process owns it, so it does not

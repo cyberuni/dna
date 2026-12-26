@@ -546,3 +546,38 @@ fn a_log_is_judged_again_when_the_file_was_written_since() {
         }
     });
 }
+
+/// The same while the first service is ending, at any moment of it.
+///
+/// reach#R1122
+#[test]
+fn a_log_has_one_service_at_a_time() {
+    thread::scope(|scope| {
+        for at in 0..16 {
+            scope.spawn(move || {
+                let (place, mut said) = Place::new();
+                fs::copy(place.at("a/x.dna"), place.at("same")).unwrap();
+                place.moves("a/x.dna", "b/x.dna", WITH_LOG);
+                let place = &place;
+                thread::scope(|scope| {
+                    scope.spawn(|| place.dna("a/x.dna", &["service", "stop"]));
+                    // It answers for so long, and then puts the log into the file.
+                    thread::sleep(Duration::from_millis(290 + 3 * at));
+                    place.moves("same", "b/x.dna", FILE);
+                    // The first one can have put the log into its own file before. Then the other file says what it lacks.
+                    match place.say("b/x.dna", "next", 3) {
+                        Ok(next) => said.extend(next),
+                        Err(refused) => {
+                            assert_eq!(refused["cause"], "leftovers", "{refused}");
+                            said.clear();
+                        }
+                    }
+                });
+                if !said.is_empty() {
+                    said.extend(place.say("b/x.dna", "last", 3).unwrap());
+                    place.holds("b/x.dna", &said);
+                }
+            });
+        }
+    });
+}

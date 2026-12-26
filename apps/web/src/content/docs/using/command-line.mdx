@@ -183,7 +183,7 @@ dna datum add "Buy milk" friend=@ben text="From the shop near work"
 | `friend=@@ben` | The text "@ben" |
 | `mail=ben@example.com` | That text. Only an `@` at the start links |
 
-When the text after the `@` leads to nothing, or to several datums, the command is refused, nothing is recorded, and the refusal shows how to write it as a text. When a plain word could have meant a datum, the answer lists it under `could_link`, with the command that makes the link. The fields `name` and `text` hold words, so they take no link.
+When the text after the `@` leads to nothing, or to several datums, the command is refused, nothing is recorded, and the refusal offers `dna datum add` for a datum that is not there yet, and shows how to write it as a text. When a plain word could have meant a datum, the answer lists it under `could_link`, with the command that makes the link. The fields `name` and `text` hold words, so they take no link.
 
 ## Letter case
 
@@ -361,6 +361,8 @@ A check cannot find content that was changed into other content that can be read
 | `--scope` | `--scope <story>`, with the identity of the story. Give it again for another story, or `--scope none` for the facts that belong to none |
 | `--only` | `--only Ada`, to count just these in place of what the view includes. Give it again for another |
 | `--include-all` | `--include-all`, to count everyone. Not with `--only` |
+
+A fact that holds only in a story is not among the facts of the ordinary world. `datum show` and `fact show` then name the story under `also_holds_in`, and a `help` line gives the command with `--scope`.
 
 ## Environment
 

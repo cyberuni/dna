@@ -176,6 +176,8 @@ First judge round, 2026-12-22. Updated through the command: text.
 
 So that everything a capture owes its actor holds for an edit.
 
+A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The meaning is the same. Updated: text.
+
 ## R123
 
 The specification: an instance says, for each field, which of the two an ordinary edit means.
@@ -330,6 +332,8 @@ A second independent review found that a program that names the first fact in ea
 
 A third independent review found that an ended value came back after a change from an earlier time, 2026-12-25 (decisions#D147). The new fact stands to each other value as the named one did. Updated: text.
 
+A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The meaning is the same. Updated: text.
+
 ## R1022
 
 The owner approved that several changes are done all or none, 2026-12-25 (decisions#D147). The request is the agent's choice. Added.
@@ -345,6 +349,8 @@ A second independent review found that a change from before an earlier value lef
 A third independent review found that a correction from an earlier time left nothing that holds, 2026-12-25 (decisions#D147). The rule holds for both meanings and for every fact in the way. Updated: text.
 
 A fourth independent review found that a plan which another person moved up still ended a later value, 2026-12-25 (decisions#D147). Updated: text.
+
+A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The meaning is the same. Updated: text.
 
 ## R1037
 

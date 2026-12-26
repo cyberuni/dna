@@ -153,7 +153,7 @@ flowchart TD
   B -->|E607: it was erased or dropped| b4[Shown as erased or dropped]
   A([A datum attached to it])
   A -->|E608: counted, and not corrected| a1[Shown]
-  A -->|E609: corrected| a2[Shown as corrected, with its correction]
+  A -->|E609: corrected or removed| a2[Shown as corrected or as removed, with what corrected or removed it]
   F([A field of a thing])
   F -->|E610: one fact is left| f1[Its value, who said it, and when]
   F -->|E611: several facts are left| f2[All of them, as a disagreement where a rule expects one]

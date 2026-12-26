@@ -7,4 +7,4 @@
 
 | Spec | Sections | Judge | Date | Commit | Inputs |
 | --- | --- | --- | --- | --- | --- |
-| README.md | all | claude-opus-5-6 | 2026-12-25 | 68e88ec | README.md@b89bbf0a4e73 |
+| README.md | all | claude-opus-5-6 | 2026-12-25 | 3f7caef | README.md@5d505c762d4c |

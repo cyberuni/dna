@@ -968,13 +968,11 @@ A second independent review found that a program that names the first fact in ea
 
 A third independent review found that an ended value came back after a change from an earlier time, 2026-12-25 (decisions#D147). A test over all short histories led the agent to say with each fact what it stands beside, in place of a third kind of line. Updated: text.
 
+A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The meaning is the same. Updated: text.
+
 ## R1020
 
 The owner approved that several values are not called a disagreement, 2026-12-25 (decisions#D147). The field of the answer is the agent's choice. Added.
-
-## E890
-
-An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Added.
 
 ## R1032
 
@@ -983,6 +981,8 @@ An independent review found that a removal copied the value into a replacement, 
 ## R1033
 
 `fact show --history` had to read every change since the thing was captured to work out what became of a value, 2026-12-25 (decisions#D147). The agent chose to let the question say it. Added.
+
+A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The meaning is the same. Updated: text.
 
 ## R1035
 

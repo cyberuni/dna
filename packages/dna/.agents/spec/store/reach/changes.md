@@ -940,6 +940,8 @@ The owner approved that `--starts` becomes `--since`, 2026-12-25 (decisions#D147
 
 A fourth independent review found that a start that is no date was called no identity, 2026-12-25 (decisions#D147). Updated: text.
 
+A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The meaning is the same. Updated: text.
+
 ## R891
 
 Agent's choice, 2026-12-24 (decisions#D123). What a thing was before could only be worked out by hand.
@@ -1124,6 +1126,8 @@ A second independent review found that a removal was always refused in a field r
 
 A third independent review found that a sentence was garbled, 2026-12-25 (decisions#D147). Updated: text.
 
+A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The meaning is the same. Updated: text.
+
 ## R907
 
 Agent's choice, 2026-12-24 (decisions#D123). Small agents ran `dna mcp --by <name>`: it started, and every write then failed.
@@ -1302,6 +1306,8 @@ Independent review, 2026-12-25 (decisions#D146). A part could show no row while 
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
 
+A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The meaning is the same. Updated: text.
+
 ## R1011
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
@@ -1373,6 +1379,8 @@ An independent review found that a removal copied the value into a replacement, 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
 
 A value that was planned for later could be neither seen nor cancelled, 2026-12-25 (decisions#D147). The brief of the work asked for both. Updated: text.
+
+A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The meaning is the same. Updated: text.
 
 ## R1025
 

@@ -30,6 +30,8 @@ pub struct Reader<'n, N: Network + ?Sized> {
     attached: Rc<Seen<(Id, Id), Vec<Id>>>,
     facts: Rc<Seen<(Id, Id, Id), Vec<Id>>>,
     corrected: Seen<Id, bool>,
+    /// Whether a correction, or something that replaced it, stands.
+    upheld: Seen<Id, bool>,
     taken: Seen<Id, Rc<Taken>>,
     lines: Seen<Id, Option<Rc<HashMap<Id, i64>>>>,
     /// The line of values that each fact belongs to. What was captured decides it, so it never changes.
@@ -107,6 +109,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             datums: Rc::default(),
             recordings: Rc::default(),
             corrected: Seen::default(),
+            upheld: Seen::default(),
             taken: Seen::default(),
             roles: Rc::default(),
             attached: Rc::default(),
@@ -159,6 +162,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             datums: self.datums.clone(),
             recordings: self.recordings.clone(),
             corrected: Seen::default(),
+            upheld: Seen::default(),
             taken: Seen::default(),
             roles: self.roles.clone(),
             attached: self.attached.clone(),
@@ -289,15 +293,29 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         if let Some(corrected) = self.corrected.borrow().get(&id) {
             return Ok(*corrected);
         }
-        // A correction names only earlier captures, so this always ends.
+        // Corrections can correct each other in a chain of any length, so nothing here calls itself.
+        let (mut found, mut open, mut seen) = (vec![], vec![id], HashSet::from([id]));
+        while let Some(one) = open.pop() {
+            let (withdrawn_by, replaced_by) = (self.attached(one, v::WITHDRAWS)?, self.attached(one, v::REPLACES)?);
+            let known = self.upheld.borrow();
+            let new = |by: &Id| !known.contains_key(by) && seen.insert(*by);
+            open.extend(withdrawn_by.iter().chain(&replaced_by).copied().filter(new));
+            found.push((one, withdrawn_by, replaced_by));
+        }
+        // A correction names only earlier captures, so newest first settles each one once.
+        found.sort_unstable_by_key(|(one, ..)| std::cmp::Reverse(*one));
         let mut corrected = false;
-        for by in self.correctors(id)? {
-            if self.counted(by)? && !self.is_corrected(by)? {
-                corrected = true;
-                break;
+        for (one, withdrawn_by, replaced_by) in found {
+            let upheld = |by: &Id| self.upheld.borrow().get(by) == Some(&true);
+            let is_replaced = replaced_by.iter().any(upheld);
+            corrected = is_replaced || withdrawn_by.iter().any(upheld);
+            self.corrected.borrow_mut().insert(one, corrected);
+            // Nobody asked about this one as a correction.
+            if one != id {
+                let is_upheld = is_replaced || (!corrected && self.counted(one)?);
+                self.upheld.borrow_mut().insert(one, is_upheld);
             }
         }
-        self.corrected.borrow_mut().insert(id, corrected);
         Ok(corrected)
     }
 
@@ -387,6 +405,54 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     /// The removals that count and are in effect at a place on the timeline of a scope, for a datum or for what it
     /// replaced. A removal is a datum too, so it can be corrected, end, and be removed itself (R1032).
     pub(crate) fn removed_by(&self, id: Id, scope: Option<Id>, at: i64) -> Result<Vec<Id>, Refusal> {
+        let removals = self.removals_of(id, scope, at)?;
+        if removals.is_empty() {
+            return Ok(removals);
+        }
+        // Removals can remove each other in a chain of any length, so nothing here calls itself. They can do so in a circle
+        // too, because what replaced a removed datum is removed with it. So this finds the circles, as Tarjan does: `open`
+        // holds what is not settled, and each step of `path` its place there, which of its removals comes next, and the
+        // first place that it leads back to.
+        let mut settled: HashMap<Id, Vec<Id>> = HashMap::new();
+        let (mut open, mut places) = (vec![(id, removals)], HashMap::from([(id, 0)]));
+        let mut path = vec![(0, 0, 0)];
+        while let Some((place, next, first)) = path.last_mut() {
+            if let Some(&by) = open[*place].1.get(*next) {
+                *next += 1;
+                if settled.contains_key(&by) {
+                    continue;
+                }
+                if let Some(met) = places.get(&by) {
+                    *first = (*first).min(*met);
+                    continue;
+                }
+                let new = open.len();
+                places.insert(by, new);
+                open.push((by, self.removals_of(by, scope, at)?));
+                path.push((new, 0, new));
+                continue;
+            }
+            let (place, first) = (*place, *first);
+            path.pop();
+            if let Some((_, _, before)) = path.last_mut() {
+                *before = (*before).min(first);
+            }
+            if first == place {
+                let mut circle = open.split_off(place);
+                circle.sort_unstable_by_key(|(one, _)| std::cmp::Reverse(*one));
+                // In a circle the newest is settled first, so what is not settled yet is the datum itself or an earlier
+                // one of its circle, and does not remove it.
+                for (one, mut by) in circle {
+                    by.retain(|by| settled.get(by).is_some_and(Vec::is_empty));
+                    settled.insert(one, by);
+                }
+            }
+        }
+        Ok(settled.remove(&id).unwrap_or_default())
+    }
+
+    /// The same, also those that are removed themselves.
+    fn removals_of(&self, id: Id, scope: Option<Id>, at: i64) -> Result<Vec<Id>, Refusal> {
         let mut by = vec![];
         for earlier in &self.taken(id)?.chain {
             let mut found = self.attached(*earlier, v::REMOVES)?;
@@ -407,8 +473,6 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
                     && self
                         .span(removal, scope)?
                         .is_some_and(|span| span.started(at) && !span.over(at))
-                    // A removal names only earlier captures, so this always ends.
-                    && !self.is_removed(removal, scope, at)?
                 {
                     by.push(removal);
                 }

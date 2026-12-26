@@ -1634,6 +1634,51 @@ fn a_removal_that_is_over_leaves_what_ended_the_fact_meanwhile() {
 }
 
 #[test]
+fn removals_that_remove_each_other_in_a_circle_have_an_answer() {
+    let mut w = World::new();
+    let [ann, job, ..] = people(&mut w);
+    // The smallest: one that removes what it replaced, and so itself.
+    let nurse = w.named("nurse");
+    let own = w.put(NewDatum::new().link(v::REMOVES, nurse).link(v::REPLACES, nurse));
+    let found = w.ask().connecting(&[(Some(v::REMOVES), nurse)], true).unwrap();
+    assert_eq!((found[0].matches.len(), found[0].matches[0].datum), (1, own), "R1032");
+    assert_eq!(found[0].matches[0].removed_by, [], "R1032");
+    // One that takes back a removal, and replaces what was removed.
+    let cook = w.put(NewDatum::fact(ann, job).with("cook"));
+    let removal = w.put(NewDatum::new().link(v::REMOVES, cook));
+    let vet = NewDatum::fact(ann, job).with("vet").link(v::REPLACES, cook);
+    let vet = w.put(vet.link(v::REMOVES, removal));
+    let removed = |w: &World, id| w.ask().what_removed(id, None).unwrap();
+    assert_eq!(one(&w.ask(), ann, job), [vet], "R1032");
+    assert_eq!((removed(&w, vet), removed(&w, removal)), (vec![], vec![vet]), "R1032");
+    // What is outside of the circle removes as ever.
+    let last = w.put(NewDatum::new().link(v::REMOVES, vet));
+    assert_eq!(one(&w.ask(), ann, job), [], "R1032");
+    assert_eq!((removed(&w, vet), removed(&w, removal)), (vec![last], vec![]), "R1032");
+    // So it is also when something else removes one of a circle of three.
+    let nurse = w.put(NewDatum::fact(ann, job).with("nurse"));
+    let one_of = w.put(NewDatum::new().link(v::REMOVES, nurse));
+    let two = w.put(NewDatum::new().link(v::REMOVES, one_of));
+    let three = NewDatum::fact(ann, job).with("clerk").link(v::REPLACES, nurse);
+    let three = w.put(three.link(v::REMOVES, two));
+    assert_eq!(removed(&w, one_of), [], "R1032");
+    let other = w.put(NewDatum::new().link(v::REMOVES, two));
+    assert_eq!(
+        (removed(&w, two), removed(&w, three)),
+        (vec![three, other], vec![]),
+        "R1032"
+    );
+    assert_eq!(one(&w.ask(), ann, job), [three], "R1032");
+    w.put(removes(three));
+    // Without a circle, one that replaced what was removed is removed with it.
+    let first = w.put(NewDatum::new().link(v::REMOVES, last));
+    w.put(NewDatum::new().link(v::REMOVES, first));
+    let again = w.put(NewDatum::new().link(v::REPLACES, first));
+    assert_eq!(removed(&w, again).len(), 1, "R1032");
+    assert_eq!(one(&w.ask(), ann, job), [], "R1032");
+}
+
+#[test]
 fn a_state_says_whether_a_rule_is_set() {
     let mut w = World::new();
     let [ann, job, ..] = people(&mut w);

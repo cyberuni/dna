@@ -177,6 +177,10 @@ fn concerned<N: Network + ?Sized>(reader: &Reader<'_, N>, from: &[Id]) -> Result
         if datum.one(v::DUPLICATE).is_some() {
             more.extend(datum.all(v::OF));
         }
+        // What ends a datum ends what replaced it too.
+        for to in datum.all(v::FOLLOWS).chain(datum.all(v::REMOVES)) {
+            more.extend(reader.correctors(to)?);
+        }
         open.extend(more.into_iter().filter(|id| seen.insert(*id)));
     }
     // One step only: a fact whose cause has a cause that changed is not in doubt itself.

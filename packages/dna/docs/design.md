@@ -11,7 +11,7 @@ One Rust crate at `packages/dna`, giving a library and one program, `dna`. Folde
 | --- | --- |
 | `datum/` | The model: identity, content, connections, the starting vocabulary. Depends on nothing. |
 | `capture/` | Capture, correct, edit |
-| `ask/` | State, sets, aliases, what connects a datum, several steps out |
+| `ask/` | State, sets, aliases, what connects a datum, several steps out, search |
 | `follow/` | The change feed |
 | `forget/` | Erase and drop |
 | `check/` | What a check of a store found to be wrong |
@@ -68,6 +68,7 @@ only goes up**. The numbers begin at 1, and none is ever reused, also after a dr
   merge. The newest things and notes are found in these two. `longer` holds each membership, alias and merge that connects more than its two. The few notes
   among the many facts, memberships and recordings that connect a person or a set are found in `loose` and `longer`.
   `named` holds the names, and `called` the texts of the aliases (D149).
+  `stating` holds each fact by its field and its value, and `stating_beyond` those whose text has letters beyond ASCII. A search by `field=value` uses them (D150).
 - **`recording`**: who, when, from where and why, for a run of datums. The change feed is this table in order (D49).
 - **`alias`** finds a datum by a text, also a recording by its time, **`place`** finds members by their order, **`newest`** finds the sets in which something
   was said by their newest member (D90), **`erasing`** holds

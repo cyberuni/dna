@@ -19,45 +19,40 @@ dna datum add "web server" os="Ubuntu 24.04" "ssh port"=2222 --alias web-server
 
 ## 2. Keep the summary
 
-Say what the summary was made from, with `--from`. Name it once for each thing:
+Say what the summary was made from, with `--derived-from`. Name it once for each thing:
 
 ```sh
-dna answer keep "The web server runs Ubuntu 24.04 and takes ssh on port 2222." --from web-server --by helper
-dna answer list
+dna fact add web-server summary="Runs Ubuntu 24.04 and takes ssh on port 2222." --derived-from web-server --by helper
 ```
 
-```text
-answers[1]{id,state,says}:
-  x2655yc2/26,fresh,The web server runs Ubuntu 24.04 and takes ssh on port 2222.
-```
+The summary is a fact of the web server, as its version is.
 
 ## 3. Something changes
 
 ```sh
 dna fact change web-server "ssh port"=22
-dna answer list --state stale
+dna datum search --stale
 ```
 
 ```text
-answers[1]{id,state,says,because}:
-  x2655yc2/26,stale,The web server runs Ubuntu 24.04 and takes ssh on port 2222.,changed x2655yc2/11
+found[1]{datum,name,field,value,stale}:
+  tg4e4zs4/11,web server,summary (tg4e4zs4/24),Runs Ubuntu 24.04 and takes ssh on port 2222.,"ssh port was 2222, now 22"
 ```
 
-The last column names what changed.
+The last column says what changed. `dna datum show web-server` says it too, without being asked.
 
 ## 4. Write it again
 
-Put the new summary in the place of the old one:
-
 ```sh
-dna answer keep "The web server runs Ubuntu 24.04 and takes ssh on port 22." --from web-server --replaces x2655yc2/26 --by helper
-dna answer list
+dna fact change web-server summary="Runs Ubuntu 24.04 and takes ssh on port 22." --by helper
+dna datum search --stale
 ```
 
 ```text
-answers[1]{id,state,says}:
-  x2655yc2/30,fresh,The web server runs Ubuntu 24.04 and takes ssh on port 22.
+found: "0 things or notes fit: --stale"
 ```
+
+The new summary keeps what it was made from. The old one is in the history: `dna fact show web-server summary --history`.
 
 ## 5. Let an agent use it
 
@@ -71,9 +66,9 @@ An agent that keeps a summary is told to name what it read.
 
 Now try this in a new session:
 
-- "Which of my kept answers are stale? Replace each with one that is right."
+- "Which of my summaries are stale? Change each one so that it is right."
 
-We tried it on 2026-12-24 with a small model, Claude Haiku, after one more change of the port. It found the stale summary and kept a right one. It did not replace the old one, which stayed in the list as stale. If that happens, ask it to replace the old answer.
+We tried an earlier form of this on 2026-12-24 with a small model, Claude Haiku. It found the stale summary and kept a right one. It did not replace the old one, which stayed stale. If that happens, ask it to change the old summary.
 
 ## Good to know
 

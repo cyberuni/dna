@@ -61,15 +61,15 @@ facts[2]{value,since,until,became,into,by,fact}:
 
 If you only typed it wrongly, use `fact correct`. Then DNA knows that the old value was never true.
 
-When you do not remember what you called something, [search for its words](/dna/using/command-line/#search-by-words):
+When you do not remember what you called something, [search for its words](/dna/using/command-line/#search):
 
 ```sh
 dna datum search ubuntu
 ```
 
 ```text
-datums[1]{id,thing,field,text,by,at}:
-  014ecm26/26,web server (014ecm26/11),os (014ecm26/16),Ubuntu 24.04,Ada (014ecm26/3),"2026-12-24T11:20:28.665353Z"
+found[1]{datum,name,field,value}:
+  014ecm26/11,web server,os (014ecm26/16),Ubuntu 24.04
 help[1]:
   dna datum show 014ecm26/11 --view home
 ```

@@ -52,6 +52,15 @@ console.log(now.state[0].others?.map((fact) => fact.content)) // [ 'cat' ]
 
 With `others_too`, each of `others` says what became of it: `corrected_by`, `removed_by`, `ended_by`, or `starts_later`. To take a removal back, capture a datum that `withdraws` it. To give a value another one, use the request `edit`.
 
+## Search
+
+```ts
+const { answers } = await ask({ do: 'search', words: 'mara', asked: { view: 'notebook' } })
+for (const found of answers[0].datums) console.log(found.id, found.fits.map((fit) => fit.content))
+```
+
+`search` gives the things and notes that fit all that you give, each once, with the datums that fitted. Give `words`, `facts` such as `[{ field, content: 'nurse' }]`, `derived_from`, or `stale`. `most` says how many, and `count` tells how many there are. [How words match](/dna/using/command-line/#search).
+
 ## Find by words
 
 ```ts
@@ -59,7 +68,7 @@ const { answers } = await ask({ do: 'words', words: 'mara', asked: { view: 'note
 for (const match of answers[0].datums) console.log(match.content, match.connects.subject)
 ```
 
-`words` gives the datums whose own text holds every word, the one recorded last first, at most 100 for each scope. While an answer has a `next`, ask again with `part: { from: next }`, also when a part has no match. [How words match](/dna/using/command-line/#search-by-words).
+`words` gives the datums whose own text holds every word, the one recorded last first, at most 100 for each scope. While an answer has a `next`, ask again with `part: { from: next }`, also when a part has no match.
 
 ## Follow
 

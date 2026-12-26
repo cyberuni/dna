@@ -3,13 +3,17 @@ title: Kept answers
 description: An answer can be kept as a datum that names what it was worked out from, so DNA can tell whether it still stands.
 ---
 
-A summary, an index entry and an agent's conclusion are all worked out from something else. Kept as a datum, such an answer names its **sources** in the role `derived from`. When a source changes, DNA says so. `dna answer keep <text> --from <datum>` keeps one:
+A summary, an index entry and an agent's conclusion are all worked out from something else. When you record one, name its **sources** with `--derived-from`. When a source changes, DNA says that the text is stale, and why:
 
 ```sh
-dna answer check <answer>         # does this still stand?
-dna answer list --state stale     # what in the store is stale?
-dna answer list <datum>           # what was worked out from this?
+dna fact add trip summary="Two nights at the Hilton" --derived-from trip
+dna fact change trip hotel=Ritz
+dna datum show trip                    # says: hotel was Hilton, now Ritz
+dna datum search --stale               # what in the store is stale?
+dna datum search --derived-from trip   # what was worked out from this?
 ```
+
+`datum add`, `fact add`, `fact change` and `fact correct` take `--derived-from`, once for each source. In the data, the kept answer connects each source in the role `derived from`.
 
 ## Fresh, stale or unknown
 
@@ -21,7 +25,7 @@ dna answer list <datum>           # what was worked out from this?
 
 Nothing is marked when a source changes. DNA compares each source as it was when it was read with how it is now, each time you ask. So an answer can also go stale because time passed, and you can ask what was stale last week.
 
-Each stale answer comes with `because`: which source, the `cause`, and what that source gave only then (`was`) and only now (`now`). When a field is read as a sum, `totals` gives the total then and the total now.
+`datum show`, `fact show` and `datum search` say it in words, in the column or line `stale`. As JSON, each kept answer has its `state`, and one that is not fresh comes with `because`: which source, the `cause`, and what that source gave only then (`was`) and only now (`now`). When a field is read as a sum, `totals` gives the total then and the total now.
 
 ## What to name as a source
 
@@ -48,13 +52,17 @@ The `part` is a field, or a role. With `"part": "because"` and a battle, the rea
 
 ## Write it again
 
-A stale answer is not edited. Keep a new one in its place, with its own sources:
+Say a stale text again with `fact change`. It keeps the sources, and is fresh from then on:
 
 ```sh
-dna answer keep <text> --replaces <answer> --from <datum>
+dna fact change trip summary="Two nights at the Ritz"
 ```
 
-The new answer names the older one in the role `replaces`, and `dna answer list` gives the new one. When the older answer is a fact, the new one is a fact of the same thing and field. An answer that was replaced or withdrawn already is refused, so two agents that write one answer again at once leave one. `answer list` and `answer check` offer this command for a stale answer.
+Name others with `--derived-from`, and they take the place of the old ones. `fact correct` keeps the sources as they were read for the old text, so a text that was stale stays stale until you name them again.
+
+## Through others
+
+What rests on a stale answer is stale too. `datum search --derived-from` also finds what was worked out from the datum through another answer, and `datum show` counts all of it under `derived_from_it`, and those that are stale under `stale_from_it`.
 
 ## Say when you read it
 
@@ -62,7 +70,7 @@ An agent can read, think for minutes, and only then capture. To have DNA notice 
 
 ## After a change
 
-Whoever follows the changes of a store can hand all the datums of one change to `dna answer list`, and gets every answer that it reached. A change of whose datums count, or of the order of a timeline, is the exception: ask without naming a datum then.
+A program that follows the changes of a store can hand all the datums of one change to the request `derived`, and gets every answer that it reached. A change of whose datums count, or of the order of a timeline, is the exception: ask without naming a datum then.
 
 ## Mentioning is not deriving
 

@@ -45,13 +45,15 @@ On connecting, the agent is told how to capture, ask and edit. It has a tool for
 
 ## Find what is there
 
-`dna_alias` finds a datum by its alias, exactly as it is written unless the request has `any_case`. `dna_words` finds datums by the words they say, such as a name, a note or a message:
+`dna_alias` finds a datum by its alias, exactly as it is written unless the request has `any_case`. `dna_search` finds things and notes by words, by facts, and by what they were worked out from:
 
 ```json
 { "words": "sourdough starter", "asked": { "view": "notebook" } }
 ```
 
-Each match is the datum whose own text holds every word, the one recorded last first. A fact connects the thing it is about as `subject`. A word also finds longer words that begin with it. The answer gives at most 100 matches for each scope. While it has a `next`, ask again with `part: { "from": next }`. The [command line page](/dna/using/command-line/#search-by-words) says how words match.
+Each thing or note comes once, with what fitted under `fits`: those that are called so first, and then the newest. A word also finds longer words that begin with it. The answer gives at most 30 for each scope, or as many as `most` says, and `count` tells how many there are. The [command line page](/dna/using/command-line/#search) says how words match.
+
+`dna_words` gives the single datums that say the words, such as each message of a thread and each fact. It gives at most 100 for each scope. While the answer has a `next`, ask again with `part: { "from": next }`.
 
 ## Summaries
 

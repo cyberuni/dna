@@ -1,6 +1,6 @@
 //! Asks the service of a store, and starts it when it is not running.
 
-use super::{location, place, refused, Door, Program, LARGEST};
+use super::{elsewhere, location, place, refused, Door, Program, LARGEST};
 use crate::api::{Failure, Request};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -86,6 +86,13 @@ impl Client {
                 // The service of this store is gone or going, or another store got its port. It did nothing.
                 Heard::Answer(401 | 503, _) => left = Some(door),
                 Heard::Answer(400, refusal) => return Err(lacking(request, &door, refusal, until)),
+                // Its folder was renamed, and the service of an earlier DNA knows only the old name (D157).
+                Heard::Answer(_, refusal)
+                    if (refusal["cause"] == "store-gone" || refusal["cause"] == "store-moved")
+                        && self.store.exists() =>
+                {
+                    left = elsewhere::leaves(&door, until).then_some(door);
+                }
                 Heard::Answer(_, refusal) => return Err(refusal),
                 Heard::NotTaken => std::thread::sleep(Duration::from_millis(20)),
             }

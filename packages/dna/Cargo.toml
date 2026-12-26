@@ -23,9 +23,10 @@ unicode-normalization = "0.1.26"
 unicode-properties = "0.1.5"
 unicode-script = "0.5.9"
 
-# Tells when a file was made, which the standard library does not in a program that is linked with musl.
-[target.'cfg(target_os = "linux")'.dependencies]
-rustix = { version = "1.1", features = ["fs"] }
+# Tells when a file was made, which the standard library does not in a program that is linked with musl, and which
+# process has a lock on a file.
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1", features = ["fs", "process"] }
 
 [dev-dependencies]
 proptest = "1.12"

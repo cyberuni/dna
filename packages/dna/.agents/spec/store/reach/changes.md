@@ -178,6 +178,8 @@ The actor cannot see that the service was about to stop.
 
 Revised on 2026-12-23 for D105 and D107: the same holds for every reason to stop. Updated through the command: text; added sdd.decided-by decisions#D105; added sdd.decided-by decisions#D107.
 
+Cold judge, 2026-12-26, on dna#127 (decisions#D157): a service also ends for a store that was moved. Updated: text.
+
 ## R506
 
 Without it, an update of DNA would have no effect until the service happens to stop. Asked in the parent, Q28.
@@ -194,6 +196,8 @@ D111, 2026-12-23: the owner answered "I guess so", so Q28 of the parent is answe
 
 Cold judge for R571, 2026-12-23. R572 is the exception. Updated through the command: text. Updated through the command: text.
 
+Cold judge, 2026-12-26, on dna#127 (decisions#D157): a file that was moved is not gone, so it says deleted. Updated: text.
+
 ## R507
 
 Otherwise two versions in use on one machine would keep replacing each other.
@@ -201,6 +205,8 @@ Otherwise two versions in use on one machine would keep replacing each other.
 Edge added on 2026-12-23: a program that is too old is refused (R556), and the service goes on. Updated through the command: text.
 
 Second cold judge round, 2026-12-23. Control works whatever the versions are. Updated through the command: text.
+
+Cold judge, 2026-12-26, on dna#127 (decisions#D157): a file can have several names, each with its own service in turn. Updated: text.
 
 ## R508
 
@@ -225,6 +231,8 @@ A mistyped folder would otherwise give an empty store, which looks like lost inf
 ## R512
 
 Otherwise two services could open one file.
+
+Cold judge, 2026-12-26, on dna#127 (decisions#D157): a file can have several names, each with its own service in turn. Updated: text.
 
 ## R513
 
@@ -482,6 +490,8 @@ Moved out of R506 on 2026-12-23, where it was said only of a service that is rep
 
 Revised on 2026-12-23 for D110: a person also waits for a copy, unless they ask not to. Q48 of the parent is answered and gone. Updated through the command: text; added sdd.decided-by decisions#D110.
 
+Cold judge, 2026-12-26, on dna#127 (decisions#D157): a service also ends for a store that was moved. Updated: text.
+
 ## R554
 
 The other half of R506: most versions change nothing that the two say to each other.
@@ -520,6 +530,8 @@ From D107.
 
 From D107. Starting is not a way to replace a service.
 
+Third cold judge round on dna#127, 2026-12-26: a store that was moved away gets no new one. Updated: text.
+
 ## R561
 
 From D107. The next request starts a service, as UC1 of the parent asks. A stop does not wait for an erasure, unlike a stop for lack of use (R504), because the person asked for it.
@@ -541,6 +553,8 @@ What can be known before a service is ended is looked at first. D109: an older D
 The limit of R549. Asked in the parent, Q27.
 
 Revised on 2026-12-23 for D110: the time of a copy does not count. Updated through the command: text; added sdd.decided-by decisions#D110.
+
+Second cold judge round on dna#127, 2026-12-26: a start has the same limit, as E545 says. Updated: text.
 
 ## R565
 
@@ -588,19 +602,27 @@ Found by the cold judge, 2026-12-23. The program does so already, and no criteri
 
 Cold review of the code, 2026-12-23. A new service would make an empty store in its place.
 
+Cold judge, 2026-12-26, on dna#127 (decisions#D157): a file that was moved is not gone, so it says deleted. Updated: text.
+
 ## R571
 
 Cold review of the code, 2026-12-23. That service can be the last one that holds the data, and a new one would make an empty store in its place. An update leaves such a service alone too (install#R857). R562 speaks only of a restart that the person is told was done, so both hold.
 
+Cold judge, 2026-12-26, on dna#127 (decisions#D157): a file that was moved is not gone, so it says deleted. Updated: text.
+
 ## UC17.12
 
 Cold judge for R571, 2026-12-23. The service refuses such a request already. Whether it may be replaced was open, and a new one would make an empty store in its place.
+
+Cold judge, 2026-12-26, on dna#127 (decisions#D157): a file that was moved is not gone, so it says deleted. Updated: text.
 
 ## R572
 
 Cold judge for R571, 2026-12-23. The service refuses such a request already. Whether it may be replaced was open, and a new one would make an empty store in its place.
 
 Second cold judge for R571, 2026-12-23. Other criteria name other causes for a request, such as R513 to R515, R555, and R556. Updated through the command: text. Updated through the command: text.
+
+Cold judge, 2026-12-26, on dna#127 (decisions#D157): a file that was moved is not gone, so it says deleted. Updated: text.
 
 ## R573
 
@@ -1685,3 +1707,43 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 ## R1085
 
 An independent review of the work found that a field that only others use was not found, 2026-12-26 (decisions#D150). Added.
+
+## UC17.13
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+## UC17.14
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+## UC17.15
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+## R1103
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+## R1104
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+## R1105
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+## R1106
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+## R1107
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+## UC36.8
+
+Third cold judge round on dna#127, 2026-12-26 (decisions#D157). Added.
+
+## R1115
+
+Third cold judge round on dna#127, 2026-12-26 (decisions#D157). Added.

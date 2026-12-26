@@ -1,6 +1,7 @@
 //! Refuses a place that several processes cannot share safely, before anything is written there (R7).
 
 use crate::api::Failure;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::{
     path::{Path, PathBuf},
     process::Command,
@@ -158,6 +159,11 @@ fn as_macos_compares(path: &Path) -> PathBuf {
 pub struct Kept {
     place: PathBuf,
     file: Option<(u64, u64)>,
+    /// It was seen away from its place, wherever it is now.
+    was_moved: AtomicBool,
+    /// It is never closed, because that would let go of the locks that SQLite has on it.
+    #[cfg(unix)]
+    open: Option<std::mem::ManuallyDrop<std::fs::File>>,
 }
 
 #[cfg(unix)]
@@ -177,7 +183,47 @@ impl Kept {
         Kept {
             place: place.into(),
             file: which(place),
+            was_moved: AtomicBool::new(false),
+            #[cfg(unix)]
+            open: std::fs::File::open(place).ok().map(std::mem::ManuallyDrop::new),
         }
+    }
+
+    /// How many names the file has now. None when it was deleted.
+    #[cfg(unix)]
+    fn names(&self) -> u64 {
+        let file = self.open.as_ref().and_then(|file| file.metadata().ok());
+        file.map_or(0, |file| std::os::unix::fs::MetadataExt::nlink(&file))
+    }
+
+    #[cfg(not(unix))]
+    fn names(&self) -> u64 {
+        1
+    }
+
+    /// The file has another name now, and not the one it had. What is put into it is found there.
+    pub fn is_moved(&self) -> bool {
+        let is_moved = self.is_still_there() != Some(true) && self.names() > 0;
+        self.was_moved.fetch_or(is_moved, Ordering::SeqCst);
+        is_moved
+    }
+
+    pub fn was_moved(&self) -> bool {
+        self.is_moved() || self.was_moved.load(Ordering::SeqCst)
+    }
+
+    /// The file has no name any more, and nothing took its place. Its log can be all that is left of the newest captures.
+    pub fn is_deleted(&self) -> bool {
+        self.is_still_there().is_none() && self.names() == 0
+    }
+
+    /// Whether no other process has the file open with another log than this one.
+    pub fn is_alone(&self) -> bool {
+        #[cfg(unix)]
+        if let Some(file) = &self.open {
+            return super::elsewhere::is_alone(file, &self.place);
+        }
+        true
     }
 
     /// `None` when no file is there.
@@ -186,6 +232,14 @@ impl Kept {
     }
 
     pub fn gone(&self) -> Failure {
+        if self.is_moved() {
+            let place = self.place.display();
+            let message = format!(
+                "the store that was at {place} was moved away while it was in use, and its service still makes a copy. Give \
+                 its new place with --store or DNA_STORE"
+            );
+            return Failure::new("store-moved", message);
+        }
         Failure::new(
             "store-gone",
             format!("the file of the store at {} is gone", self.place.display()),

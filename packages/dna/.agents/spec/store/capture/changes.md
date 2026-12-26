@@ -357,3 +357,7 @@ A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The m
 Three reviews each found a new corner, 2026-12-25 (decisions#D147). The coordinator of the work asked for what must be true after every edit, and a test over all short histories. The exceptions came from that test. Added.
 
 A fourth independent review found that the test did not look at a later date, 2026-12-25 (decisions#D147). Updated: text.
+
+## R1074
+
+The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.

@@ -289,3 +289,7 @@ The general rule, added for a finding of the cold judge, 2026-12-22: a merge or 
 Finding of the cold judge, 2026-12-22: dropped history was not covered. Only replaced facts are dropped, so the source gives something else now.
 
 Finding of the cold judge, second round, 2026-12-22. It no longer needs both to be hidden.
+
+## R1073
+
+The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.

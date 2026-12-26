@@ -166,6 +166,8 @@ flowchart TD
   <!-- ail sdd.from: UC35; sdd.decided-by: decisions#D98 -->
 - **R835** (assumed) Going on after the one that each part names, until none is left, gives every kept answer in a wanted state that nothing changed meanwhile, each once (E816).
   <!-- ail sdd.from: UC35 -->
+- **R1073** (assumed) What a search finds by `derived_from` and `stale` (ask#R1062) is what a question of UC35 gives for the same datums and settings, and only what holds: a kept answer that was ended by another one is not found, unless the search asks for history. A search by `derived_from` or `stale` that names a world time is refused, as a question of UC35 is (R826) (E814, E817).
+  <!-- ail sdd.from: UC35, ask#UC49; sdd.decided-by: decisions#D150 -->
 - **R836** (assumed) When a question for what was derived has no kept answer to give, because nothing was derived from the datums, or nothing that is in a state the question wants, it is answered as having none (E815).
   <!-- ail sdd.from: UC35 -->
 

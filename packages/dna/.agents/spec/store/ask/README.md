@@ -4,6 +4,7 @@ metadata:
   ail.imports.dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
   ail.imports.store: ../README.md
   ail.imports.store-fit: https://github.com/cyberuni/dna/blob/main/.research/dna-store-fit/conclusion.md
+  ail.imports.derive: ../derive/README.md
   ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 ---
 
@@ -184,6 +185,24 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
   - **UC48.1** (assumed) There is none: the answer says so (E897).
     <!-- ail sdd.from: UC48 -->
 
+### **UC49** (assumed) — Find a thing by all that is known of it (A6.1, A11.2)
+<!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D150; sdd.serves: store#{A6.1, A11.2} -->
+
+- **Trigger:** an actor looks for a thing or a note, and knows some words, a fact, or what it was worked out from, and not what it is called.
+- **Entry node:** `Z` for the question.
+- **Entry points:** the local service (primary); the command line; the endpoint for agents.
+- **Inputs:** words, facts as a field with a value, datums that it was derived from, and whether it is stale, at least one of these; whether what no longer holds is wanted too; how many to give; the view in use; and any of the four settings the actor chooses.
+- **Success:** each thing or note that fits all of it, once, with what of it fitted.
+- **Extensions:**
+  - **UC49.1** (assumed) Nothing is asked for, or the words hold no word: refused (E899).
+    <!-- ail sdd.from: UC49 -->
+  - **UC49.2** (assumed) Nothing fits: the answer says so (E900).
+    <!-- ail sdd.from: UC49 -->
+  - **UC49.3** (assumed) More fit than are asked for, or more has to be looked at than DNA looks at: the first are given, with how many there are, or that there are at least so many (E901).
+    <!-- ail sdd.from: UC49 -->
+  - **UC49.4** (assumed) More fits in a scope that was not asked about: the answer names the scope (E902).
+    <!-- ail sdd.from: UC49 -->
+
 ## Decision graph
 
 ```mermaid
@@ -251,6 +270,12 @@ flowchart TD
   T([A question for what was recorded last])
   T -->|E896: there are things or notes| t1[Each is given, the one recorded last first, in parts]
   T -->|E897: there is none| t2[Told that there is none]
+  Z([A search])
+  Z -->|E898: things or notes fit every part| z1[Each is given once, with what fitted]
+  Z -->|E899: it asks for nothing, or its words hold no word| z2[Refused]
+  Z -->|E900: none fits| z3[Told that there is none]
+  Z -->|E901: more fit than are asked for, or more is to be looked at than DNA looks at| z4[The first are given, with how many there are, or at least are]
+  Z -->|E902: some fit in a scope that was not asked about| z5[That scope is named]
 ```
 
 ## Criteria
@@ -540,6 +565,33 @@ flowchart TD
   <!-- ail sdd.from: UC48; sdd.decided-by: decisions#D148 -->
 - **R1055** (assumed) Nothing that a person recorded is missing from every answer. Each datum that is a thing or a note (R1039) is in the answer for the newest things and notes when that is read to the end in a view. Only these are left out: what does not count in the view, what was corrected, removed, erased, or dropped, and what was merged with one that is given in its place (R1039). This is so also in a store that DNA 0.1.0 wrote (E896).
   <!-- ail sdd.from: UC48; sdd.decided-by: decisions#D148 -->
+
+### UC49
+
+- **R1061** (assumed) A search asks by parts. Each word (K55) of `words` is a part. Each of `facts`, a field with a value, is a part. `derived_from`, with one datum or several, and `stale` are one part together. A search gives, for each scope it asks about, each thing or note for which every part is fitted by some datum that tells of it (R1063) and that counts for it (R1064), and no other. Each is given once, however many datums fit. Two parts can be fitted by two datums, so `ada nurse` finds the thing whose name is Ada and whose job is nurse. A search with no part, and one whose `words` hold no word, is refused as not understood (E898, E899).
+  <!-- ail sdd.from: UC49, dna-spec; sdd.decided-by: decisions#D150 -->
+- **R1062** (assumed) What fits a part: a word is fitted by a datum whose content is a text that holds it, as R935 has it for one word. A fact with a value that is a text, a number, or a truth is fitted by a fact of that field whose content is equal to it: a text without regard to letter case (R1003), a number by its amount, so that 2 and 2.0 are equal, and a truth exactly. A fact with a value that is a datum is fitted by a fact of that field that connects, in the role `value`, that datum or one merged with it. `derived_from` is fitted by a kept answer (K38) that a question for what was derived from that datum gives (derive#{R830, R832}), and with several datums by one that is given for each. `stale` is fitted by a kept answer that is stale (derive#R833). When both are asked, one kept answer has to fit both (E898).
+  <!-- ail sdd.from: UC49, derive#UC35; sdd.decided-by: decisions#D150 -->
+- **R1063** (assumed) What a datum tells of: a fact tells of each datum that it is about. A membership tells of its members. A text tells of each datum that it is an alias of, and of no other when it is only an alias (R1005). A datum that is `held` (R1040) tells of what it connects in the roles `of` and `typed`. A text that a capture names as its reason tells of what the first 100 datums of that capture tell of. A thing or a note tells of itself. When what is told of is itself a fact, a membership, or `held`, what that one tells of is taken in its place, and so on, so a remark on a fact leads to the thing that the fact is about. A part of another capture (R1039), such as a field or a date, is no thing or note by its own text, and is given only when a fact that counts for it is about it (E898).
+  <!-- ail sdd.from: UC49, UC48; sdd.decided-by: decisions#D150 -->
+- **R1064** (assumed) Which datums count for a thing: those that are counted, are not corrected, belong to the scope asked about, and hold at the chosen world time (R258). A name, an alias, and the content of a datum that connects nothing count in the scope asked about also when they belong to none. A thing is given whoever recorded it, because somebody who counts says something of it. A thing or note that was erased is given for the facts about it that hold. One that was dropped is not given, and neither is one that was corrected or removed, unless the search asks with `history_too`. Things that are merged (R224) are one: what is told of any of them counts for all, and the one of them is given that a question for the newest things and notes would give (R1039), or, when it would give none, the first recorded of them that can be given (E898).
+  <!-- ail sdd.from: UC49, UC48; sdd.decided-by: decisions#D150 -->
+- **R1065** (assumed) The things and notes that are given come in two groups. First come those that are found by name: each word asked for is held by one of their names that counts for them, their aliases, or, for a datum that connects nothing, its content. All others follow. In each group the one recorded last comes first (K25). A search gives as many as it asks for, or 30 when it does not say, and tells as `count` how many there are. There is no way to go on, but to ask for more, up to 1,000 (E898, E901).
+  <!-- ail sdd.from: UC49; sdd.decided-by: decisions#D150 -->
+- **R1066** (assumed) Each is given as it was captured, with its recording, whether it was found by name, and `fits`: for each part one of the datums that fit it, each once, at most 10. When one datum fits several parts it is given once. A datum that holds comes before one that does not, a name or an alias before another, and the one recorded last before an earlier one. For a fact, `fits` tells the field, its value, and its recording; for an alias, the alias; and for another text, the text. When the search asks for `derived_from` or `stale`, a kept answer among them has what makes it stale or unknown, as derive#R822 has it (E898).
+  <!-- ail sdd.from: UC49, derive#UC34; sdd.decided-by: decisions#D150 -->
+- **R1067** (assumed) With `history_too`, a datum also counts for a thing when it is corrected, removed, ended, or not started. So does a thing or a note that was corrected or removed. Each of `fits` that does not hold tells what became of it as R1033 does: what corrected it, what removed it, what ended it, and whether it starts later. A thing that was corrected or removed tells by what (E898).
+  <!-- ail sdd.from: UC49, UC11; sdd.decided-by: decisions#D150 -->
+- **R1068** (assumed) DNA looks at no more than the newest 10,000 datums that a part may be fitted by, at no more than 2,000 of these that something else bears on, such as a correction, and judges no more than the newest 500 kept answers. When that was not all, `counted_all` is false, `count` tells how many were found, and at least as many fit. What is given then does fit, and what was not found can be missing. The things and notes that are called exactly as all the words together, in any letter case, are found also then. When one part is fitted by few, and another by more than DNA looks at, the few are looked at, so nothing is missing, unless more than 500 of them are left to look at or more than 2,000 datums tell of one of them (E901).
+  <!-- ail sdd.from: UC49; sdd.decided-by: decisions#D150 -->
+- **R1069** (assumed) When a datum fits a part and would count but for its scope, and with it a thing or a note that is not given fits every part in that scope, the answer names the scope as one of `also_in`, 5 at most. The search says `history_dropped` when a dropped fact could have been a match, as R940 has it (E902, E898).
+  <!-- ail sdd.from: UC49, UC45; sdd.decided-by: decisions#D150 -->
+- **R1070** (assumed) A search that nothing fits is answered with no thing, a `count` of 0, and `counted_all`, which is false when not all was looked at (E900).
+  <!-- ail sdd.from: UC49; sdd.decided-by: decisions#D150 -->
+- **R1071** (assumed) On a store whose datums were captured before DNA kept anything to find them by, also one that DNA 0.1.0 wrote, a search gives from the first request on what it gives once DNA has prepared them all. An older DNA that captures into the store leaves out nothing that a search needs (E898).
+  <!-- ail sdd.from: UC49; sdd.decided-by: decisions#D150 -->
+- **R1072** (assumed) On the reference machine (K13), in a store of a million datums, a search is answered within 100 ms in 99 of every 100 single questions, asked one at a time: for a word that 100,000 texts hold, for one that a single text holds, for a fact that 100,000 things have, for two of these together, for `stale`, and for `derived_from` (E898).
+  <!-- ail sdd.from: UC49, store#K13; sdd.decided-by: decisions#D150 -->
 
 ## Open questions
 

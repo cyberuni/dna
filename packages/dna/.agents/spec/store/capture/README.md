@@ -3,6 +3,7 @@ metadata:
   ail: "1.0"
   ail.imports.dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
   ail.imports.store: ../README.md
+  ail.imports.derive: ../derive/README.md
   ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 ---
 
@@ -196,6 +197,8 @@ flowchart TD
   <!-- ail sdd.from: UC5; sdd.decided-by: decisions#D147 -->
 - **R1022** (assumed) An edit can name further facts, each with its new value, under `also`, with one meaning, start, and author for all. All are edited in one capture, or none is when one of them is refused (E101, E107, E108).
   <!-- ail sdd.from: UC5; sdd.decided-by: decisions#D147 -->
+- **R1074** (assumed) An edit of a kept answer (K38) that says that something happened makes a fact that names in the role `derived from` the same sources as the named fact, or, when that names none, as what it replaced. They count as read at the capture of the new fact, unless a source names the moment itself (K40). An edit can name others as `derived_from`, and then has only those. An edit that says that it was recorded wrongly names only sources that are given as `derived_from`, and otherwise keeps those of what it replaces, read when that was captured (K38). `derived_from` holds for each fact that an edit names under `also` (R1022) (E107, E108).
+  <!-- ail sdd.from: UC5, derive#UC34; sdd.decided-by: decisions#D150 -->
 - **R1034** (assumed) An edit of a fact that was removed (ask#R1032), as the view in use counts it, is refused with a cause of its own, so of a removal and an edit that do not know of each other, the later one is not kept without a word (E111).
   <!-- ail sdd.from: UC5; sdd.decided-by: decisions#D147 -->
 - **R129** (assumed) Two edits that name the same fact are both kept, each as a fact of its own (E107, E108).

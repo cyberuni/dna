@@ -931,6 +931,11 @@ The answers `state` and `members` give no text for a fact that another one took 
 Alternatives: for the circle, let whoever corrects a removal say again what it removes, which nobody would know to do. For `names`, mark the old text as old, which changes the form of `names` for every program, and an agent can still miss it.
 What would change it: a program that needs the old text in the same answer.
 
+**D156. A service whose file is gone stops after five minutes without use.** Agent, on 2026-12-26, on [dna#50](https://github.com/cyberuni/dna/issues/50). Such a service refuses every request, and went on for an hour all the same. A program that made and removed many stores left a process for each.
+It goes on for a while, because it can be the last that holds the data, and because a new service would make an empty store in its place (reach#R571, reach#R572). A person who removed the file by mistake sees the refusal, and each request gives them five minutes more. A restart is still refused.
+Alternatives: stop at once, which takes the data from somebody who could still get it back; and a method of the client that stops the service, which helps only a program that knows to call it, and can still be added.
+What would change it: somebody who needed the data after the five minutes.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

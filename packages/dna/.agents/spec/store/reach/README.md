@@ -272,8 +272,10 @@ flowchart TD
   <!-- ail sdd.from: UC17, store#K12; sdd.decided-by: decisions#D32 -->
 - **R502** (assumed) A service goes on answering after the process that started it has ended (E501).
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D32 -->
-- **R503** (assumed) A service stops once 60 minutes have passed in which it got no request and nobody waited for a change, except as R504 and R570 say (E508).
-  <!-- ail sdd.from: UC17 -->
+- **R503** (assumed) A service stops once 60 minutes have passed in which it got no request and nobody waited for a change, except as R504, R570, and R1101 say (E508).
+  <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D156 -->
+- **R1101** (assumed) A service whose file is not at its place any more, because it was deleted or moved, or because another file is there (copy#R724 says what a request then gets), stops once 5 minutes have passed in which it got no request and nobody waited for a change. One that was unused for as long already stops within 5 minutes after the file went. What counts as a request is the same as for R503, and one that is refused because the file is gone (R572) counts. R504 and R570 hold for it too. It makes no file at the old place (E508).
+  <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D156 -->
 - **R504** (assumed) A service does not stop for lack of use while an erasure is pending (E509).
   <!-- ail sdd.from: UC17 -->
 - **R505** (assumed) A request sent while the service is stopping, whether for lack of use, because the current program takes its place, or because a person or an update stops or restarts it, is answered as any other request is, and is not reported as not known (E503).
@@ -316,8 +318,8 @@ flowchart TD
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D106 -->
 - **R570** (assumed) A service does not stop for lack of use while it is making a copy (E549).
   <!-- ail sdd.from: UC17, R553 -->
-- **R572** (assumed) When the service of a store runs and the file of that store is gone, a request to that store, other than one that controls the service (UC36), is refused. The refusal tells that the file is gone, unless the request is refused for another cause that these specs name. No store is made in its place, and the service goes on, also when it is too old for the program (E551).
-  <!-- ail sdd.from: UC17 -->
+- **R572** (assumed) When the service of a store runs and the file of that store is gone, a request to that store, other than one that controls the service (UC36), is refused. The refusal tells that the file is gone, unless the request is refused for another cause that these specs name. No store is made in its place, and the service goes on until it is unused (R1101), also when it is too old for the program (E551).
+  <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D156 -->
 
 ### UC18
 
@@ -647,8 +649,8 @@ flowchart TD
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D107 -->
 - **R569** (assumed) When a person stops or restarts a service that is making a copy, did not ask to go on without waiting, and is not refused (R571), the person is told for which store DNA waits. The service goes on answering, and ends once it makes no copy, also none that was begun meanwhile. When the person ends the command meanwhile, the service is neither stopped nor restarted (E547).
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D110 -->
-- **R571** (assumed) When the service of a store runs and the file of that store is gone, a restart is refused, telling that the file is gone, and the service goes on. This also holds when the service is making a copy, and when the person asks to go on without waiting (E550).
-  <!-- ail sdd.from: UC36 -->
+- **R571** (assumed) When the service of a store runs and the file of that store is gone, a restart is refused, telling that the file is gone, and the service goes on until it is unused (R1101). This also holds when the service is making a copy, and when the person asks to go on without waiting (E550).
+  <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D156 -->
 
 ## Open questions
 

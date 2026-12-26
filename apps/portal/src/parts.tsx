@@ -62,41 +62,6 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
 	)
 }
 
-/** A confirmation of something that loses data: the person types a word. */
-export function Confirm({
-	word,
-	action,
-	onConfirm,
-	onCancel,
-}: {
-	word: string
-	action: string
-	onConfirm: () => void
-	onCancel: () => void
-}) {
-	const [typed, setTyped] = useState('')
-	const submit = (event: FormEvent) => {
-		event.preventDefault()
-		if (typed === word) onConfirm()
-	}
-	return (
-		<form onSubmit={submit}>
-			<label>
-				To confirm, type <strong>{word}</strong>
-				<input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
-			</label>
-			<span className="buttons">
-				<button type="submit" className="danger" disabled={typed !== word}>
-					{action}
-				</button>
-				<button type="button" onClick={onCancel}>
-					Cancel
-				</button>
-			</span>
-		</form>
-	)
-}
-
 /**
  * A confirmation with the code that only the terminal shows. A refusal stays in the dialog.
  */

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { BULK, datumSearch, list, listShow, PAGE } from '../src/dna/index.ts'
-import { goTo, heading, open, status, table } from './portal.ts'
+import { heading, open, status, table } from './portal.ts'
 
 const reading = { view: 'main' }
 
@@ -35,12 +35,9 @@ describe('a list', () => {
 
 		await user.click(screen.getByRole('button', { name: 'Take Bread off' }))
 		await waitFor(() => expect(items()).not.toContain('Bread'))
-		await user.click(screen.getByLabelText('Show what was taken off'))
-		await user.click(await screen.findByRole('button', { name: 'Put Bread back' }))
-		await waitFor(() => expect(items()).toContain('Bread'))
 	})
 
-	it('moves and sorts', async () => {
+	it('moves items', async () => {
 		const user = await openList('Groceries')
 		expect(items()).toEqual(['Milk', 'Eggs', 'Apples', 'Coffee', 'Rice'])
 		await user.click(screen.getByRole('button', { name: 'Move Apples up' }))
@@ -52,19 +49,6 @@ describe('a list', () => {
 		await user.click(screen.getByRole('button', { name: 'Move Apples…' }))
 		await user.click(screen.getByRole('button', { name: 'To the end' }))
 		await waitFor(() => expect(items().at(-1)).toBe('Apples'))
-
-		await user.selectOptions(screen.getByLabelText('Order by'), 'name')
-		await waitFor(() => expect(items()).toEqual(['Apples', 'Coffee', 'Eggs', 'Milk', 'Rice']))
-	})
-
-	it('moves an item to another list, and both change', async () => {
-		const user = await openList('Groceries')
-		await user.click(screen.getByRole('button', { name: 'Move Milk…' }))
-		await user.selectOptions(screen.getByLabelText('To another list'), 'Someday')
-		await waitFor(() => expect(items()).not.toContain('Milk'))
-		await goTo(user, 'Lists')
-		await user.click(await screen.findByRole('link', { name: 'Someday' }))
-		await waitFor(() => expect(items()).toContain('Milk'))
 	})
 
 	it('adds and removes a list', async () => {
@@ -85,8 +69,6 @@ describe('a list of 100,000 items', () => {
 		expect(screen.getByRole('navigation', { name: 'Pages of items' })).toHaveTextContent('1 to 50 of 100,000 items')
 		await user.click(screen.getByRole('button', { name: 'Next' }))
 		await waitFor(() => expect(items()[0]).toBe('Seed 000051'))
-		await user.click(screen.getByLabelText('Reverse'))
-		await waitFor(() => expect(items()[0]).toBe('Seed 100000'))
 	})
 
 	it('answers each question quickly', async () => {
@@ -99,7 +81,6 @@ describe('a list of 100,000 items', () => {
 		}
 		// Generous, so a slow machine does not fail: the point is that no answer takes seconds.
 		await within_(1500, () => listShow(catalog?.id as string, { cursor: '50000' }, reading))
-		await within_(3000, () => listShow(catalog?.id as string, { sort: 'shelf' }, reading))
 		await within_(1500, () => datumSearch({ words: 'seed 0999' }, reading))
 	})
 })

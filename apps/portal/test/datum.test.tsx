@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { goTo, heading, open, openDatumMore, search, status, table, terminalCode } from './portal.ts'
+import { goTo, heading, open, openDatumMore, search, table, terminalCode } from './portal.ts'
 
 async function openAnn() {
 	const user = await open()
@@ -30,29 +30,13 @@ describe('search', () => {
 		await heading('Found')
 		expect(await screen.findByRole('link', { name: 'Trip to the lake' })).toBeVisible()
 	})
-
-	it('finds by facts, links and staleness', async () => {
-		const user = await open()
-		await user.type(search(), 'assignee=@John')
-		expect(await screen.findByRole('link', { name: 'Water the plants' })).toBeVisible()
-		await user.clear(search())
-		await user.click(screen.getByText('More ways to search'))
-		await user.click(screen.getByLabelText('Only what needs another look'))
-		expect(await screen.findByRole('link', { name: 'Spring was our best season' })).toBeVisible()
-		expect(screen.queryByRole('link', { name: 'Water the plants' })).toBeNull()
-	})
 })
 
 describe('one datum', () => {
-	it('shows facts, aliases and what links to it, and the history on demand', async () => {
+	it('shows facts and what links to it', async () => {
 		const user = await openAnn()
 		expect(within(await facts()).getByText('head nurse')).toBeVisible()
-		expect(screen.getByRole('button', { name: 'Change the alias ann' })).toBeVisible()
 		expect(screen.queryByText('Rome')).toBeNull()
-
-		await user.click(screen.getByLabelText('Show history'))
-		expect(await screen.findByText(/corrected by Ada/)).toBeVisible()
-		expect(within(await facts()).getByText('Rome')).toBeVisible()
 
 		await user.click(screen.getByRole('link', { name: 'Bob' }))
 		await heading('Bob')
@@ -85,16 +69,8 @@ describe('one datum', () => {
 		expect(rows[3]).toHaveTextContent(/changed.*a heron.*a parrot/)
 	})
 
-	it('changes aliases and the name', async () => {
+	it('renames a thing', async () => {
 		const user = await openAnn()
-		await user.click(screen.getByRole('button', { name: 'Add an alias' }))
-		await user.type(screen.getByLabelText('Alias'), 'scout{Enter}')
-		expect(status()).toHaveTextContent('The alias scout already leads to Scout')
-		await user.clear(screen.getByLabelText('Alias'))
-		await user.type(screen.getByLabelText('Alias'), 'annie{Enter}')
-		await user.click(await screen.findByRole('button', { name: 'Remove the alias annie' }))
-		await waitFor(() => expect(screen.queryByText('annie')).toBeNull())
-
 		await user.click(screen.getByRole('button', { name: 'Rename' }))
 		await user.clear(screen.getByLabelText('Name'))
 		await user.type(screen.getByLabelText('Name'), 'Ann Lee{Enter}')
@@ -157,15 +133,5 @@ describe('erasing', () => {
 		expect(await screen.findByRole('alert')).toHaveTextContent('That code no longer holds.')
 		await user.click(screen.getByRole('button', { name: 'Cancel' }))
 		expect(screen.getByText('head nurse')).toBeVisible()
-	})
-
-	it('erases one fact and leaves the rest', async () => {
-		const user = await openAnn()
-		await user.click(screen.getByRole('button', { name: 'Erase likes tea' }))
-		expect(await screen.findByRole('dialog')).toHaveTextContent('likes: tea')
-		await user.type(screen.getByLabelText(/To confirm/), 'erase')
-		await user.click(screen.getByRole('button', { name: 'Erase for good' }))
-		await waitFor(() => expect(screen.queryByText('tea')).toBeNull())
-		expect(screen.getByText('long walks')).toBeVisible()
 	})
 })

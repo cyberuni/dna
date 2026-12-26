@@ -86,6 +86,8 @@ The Council did not accept these words, so this is derived from the issue, not a
 
 Created through the command (derived), from ae3e2f2.
 
+Updated through the command: text.
+
 ## UC1.1
 
 Created through the command (derived), from ae3e2f2. Replaced the line of UC1: "- Extensions (derived) none yet".
@@ -98,13 +100,11 @@ Created through the command (derived), from ae3e2f2.
 
 Created through the command (derived), from ae3e2f2.
 
+Updated through the command: text.
+
 ## UC2.1
 
 Created through the command (derived), from ae3e2f2. Replaced the line of UC2: "- Extensions (derived) none yet".
-
-## UC2.2
-
-Created through the command (derived), from ae3e2f2.
 
 ## UC2.3
 
@@ -114,6 +114,8 @@ Created through the command (derived), from ae3e2f2.
 
 Created through the command (derived), from ae3e2f2.
 
+Updated through the command: text.
+
 ## UC3.1
 
 Created through the command (derived), from ae3e2f2. Replaced the line of UC3: "- Extensions (derived) none yet".
@@ -122,13 +124,11 @@ Created through the command (derived), from ae3e2f2. Replaced the line of UC3: "
 
 Created through the command (derived), from ae3e2f2.
 
-## UC3.3
-
-Created through the command (derived), from ae3e2f2.
-
 ## UC4
 
 Created through the command (derived), from ae3e2f2.
+
+Updated through the command: text.
 
 ## UC4.1
 
@@ -166,15 +166,13 @@ Created through the command (derived), from ae3e2f2.
 
 Created through the command (derived), from ae3e2f2.
 
+Updated through the command: text.
+
 ## UC7.1
 
 Created through the command (derived), from ae3e2f2. Replaced the line of UC7: "- Extensions (derived) none yet".
 
 ## UC7.2
-
-Created through the command (derived), from ae3e2f2.
-
-## UC7.3
 
 Created through the command (derived), from ae3e2f2.
 
@@ -190,9 +188,7 @@ Created through the command (derived), from ae3e2f2. Replaced the line of UC8: "
 
 Created through the command (derived), from ae3e2f2.
 
-## UC9.1
-
-Created through the command (derived), from ae3e2f2. Replaced the line of UC9: "- Extensions (derived) none yet".
+Updated through the command: text.
 
 ## UC10
 
@@ -218,6 +214,10 @@ Created through the command (derived), from ae3e2f2. Replaced the line of UC11: 
 
 Created through the command (derived), from ae3e2f2.
 
+Updated through the command: text.
+
+Updated through the command: text.
+
 ## UC13
 
 Created through the command (derived), from ae3e2f2.
@@ -236,16 +236,6 @@ Updated through the command: text.
 
 Test: `test/datum.test.tsx`, "starts with the newest things, and finds from any page".
 
-## R3
-
-Test: `test/datum.test.tsx`, "finds by facts, links and staleness".
-
-## R4
-
-Test: `test/datum.test.tsx`, "finds by facts, links and staleness".
-
-Updated through the command: text.
-
 ## R5
 
 Test: `test/lists.test.tsx`, "shows one page and the total, and goes on to the next".
@@ -258,59 +248,35 @@ Updated through the command: text.
 
 No test yet.
 
-## R7
-
-No test yet. The draft does not meet this: it shows each thing, and its sample data is ordered so that this does not show.
-
-Updated through the command: text.
-
-Updated through the command: text.
-
 ## R8
 
 Test: `test/datum.test.tsx`, "adds a thing with facts, removes it and brings it back".
+
+Updated through the command: text.
 
 ## R9
 
 No test yet.
 
-## R10
-
-No test yet. The draft does not meet this: it says nothing.
-
 ## R11
-
-No test yet. The draft does not meet this: it refuses and names them all, and offers neither a choice nor `@@`.
-
-Updated through the command: text.
-
-Updated through the command: text.
-
-## R12
-
-No test yet. The draft does not meet this: a text field takes a link.
-
-## R13
-
-No test yet. The draft does not meet this: it says nothing.
-
-## R14
-
-Test: `test/datum.test.tsx`, "shows facts, aliases and what links to it, and the history on demand".
-
-## R15
-
-Test: `test/datum.test.tsx`, "shows facts, aliases and what links to it, and the history on demand". The draft does not meet this: it knows only changed, corrected and removed, and shows a fact with a later date as holding.
-
-## R16
-
-Test: `test/datum.test.tsx`, "shows facts, aliases and what links to it, and the history on demand". The draft does not meet this: it does not say who said a link or who put it on a list.
-
-## R17
 
 No test yet.
 
 Updated through the command: text.
+
+Updated through the command: text.
+
+Updated through the command: text.
+
+## R14
+
+Test: `test/datum.test.tsx`, "shows facts and what links to it".
+
+Updated through the command: text.
+
+## R16
+
+Test: `test/datum.test.tsx`, "shows facts and what links to it".
 
 Updated through the command: text.
 
@@ -328,21 +294,31 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R20
 
 Test: `test/datum.test.tsx`, "adds, changes, corrects and removes a fact, and each shows at once, also in search and the log".
+
+Updated through the command: text.
 
 ## R21
 
 Test: `test/datum.test.tsx`, "adds, changes, corrects and removes a fact, and each shows at once, also in search and the log".
 
+Updated through the command: text.
+
 ## R22
 
-Test: `test/datum.test.tsx`, "adds, changes, corrects and removes a fact, and each shows at once, also in search and the log". The draft does not meet this: it does not say what still holds or is planned.
+Test: `test/datum.test.tsx`, "adds, changes, corrects and removes a fact, and each shows at once, also in search and the log".
+
+Updated through the command: text.
 
 ## R23
 
-Test: `test/datum.test.tsx`, "changes aliases and the name".
+Test: `test/datum.test.tsx`, "renames a thing".
+
+Updated through the command: text.
 
 ## R24
 
@@ -350,11 +326,13 @@ Test: `test/datum.test.tsx`, "adds, changes, corrects and removes a fact, and ea
 
 ## R25
 
-Test: `test/views-log-store.test.tsx`, "reads a view that does not include you, records nothing in it, and offers to include you".
+Test: `test/views-log-store.test.tsx`, "reads a view that does not include you, records nothing in it, and offers no change to it".
 
 ## R26
 
 Test: `test/datum.test.tsx`, "adds a thing with facts, removes it and brings it back".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -367,12 +345,6 @@ Test: `test/datum.test.tsx`, "says what will be lost, and does nothing without t
 ## R28
 
 Q57 "Before restoring, or erasing a whole thing, shall it ask for a code that only your terminal shows?": "q57: ok." Test: `test/datum.test.tsx`, "says what will be lost, and does nothing without the typed confirmation".
-
-Updated through the command: text.
-
-## R29
-
-Test: `test/datum.test.tsx`, "erases one fact and leaves the rest".
 
 Updated through the command: text.
 
@@ -394,6 +366,8 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R32
 
 Test: `test/lists.test.tsx`, "adds an item by name, new or known, and removes it".
@@ -402,27 +376,31 @@ Test: `test/lists.test.tsx`, "adds an item by name, new or known, and removes it
 
 Test: `test/lists.test.tsx`, "adds an item by name, new or known, and removes it".
 
+Updated through the command: text.
+
 ## R34
 
-Test: `test/lists.test.tsx`, "moves and sorts".
+Test: `test/lists.test.tsx`, "moves items".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
 ## R35
 
-Test: `test/lists.test.tsx`, "moves and sorts".
+Test: `test/lists.test.tsx`, "moves items".
 
 Updated through the command: text.
 
-## R36
-
-Test: `test/lists.test.tsx`, "moves an item to another list, and both change".
+Updated through the command: text.
 
 ## R37
 
 Test: `test/lists.test.tsx`, "answers each question quickly".
 
 Test: `test/lists.test.tsx`, "shows one page and the total, and goes on to the next".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -450,31 +428,21 @@ Test: `test/views-log-store.test.tsx`, "offers only the views that the chosen on
 
 Updated through the command: text.
 
-## R42
-
-No test yet.
-
 ## R43
 
-Test: `test/views-log-store.test.tsx`, "reads a view that does not include you, records nothing in it, and offers to include you".
+Test: `test/views-log-store.test.tsx`, "reads a view that does not include you, records nothing in it, and offers no change to it".
 
 Updated through the command: text.
 
 Updated through the command: text.
 
-## R44
-
-Test: `test/views-log-store.test.tsx`, "gives somebody with no view a way to make one".
-
 Updated through the command: text.
-
-## R45
-
-No test yet.
 
 ## R46
 
 Test: `test/views-log-store.test.tsx`, "shows whom each includes, and changes it, also for what is read".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -496,15 +464,13 @@ Test: `test/datum.test.tsx`, "adds, changes, corrects and removes a fact, and ea
 
 Updated through the command: text.
 
-## R50
-
-No test yet.
-
 Updated through the command: text.
 
 ## R51
 
 No test yet.
+
+Updated through the command: text.
 
 ## R52
 
@@ -536,15 +502,7 @@ Test: `test/views-log-store.test.tsx`, "reaches search with a slash, and picks i
 
 Updated through the command: text.
 
-## R57
-
-No test yet.
-
 Updated through the command: text.
-
-## R58
-
-No test yet.
 
 ## R59
 
@@ -560,9 +518,13 @@ No test yet.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R61
 
 Test: `test/views-log-store.test.tsx`, "records as the one who is chosen as acting".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -582,9 +544,11 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R63
 
-Test: `test/datum.test.tsx`, "shows facts, aliases and what links to it, and the history on demand".
+Test: `test/datum.test.tsx`, "shows facts and what links to it".
 
 Updated through the command: text.
 
@@ -593,16 +557,6 @@ Updated through the command: text.
 Updated through the command: text.
 
 Updated through the command: text.
-
-Updated through the command: text.
-
-Updated through the command: text.
-
-Updated through the command: text.
-
-## R64
-
-Test: `test/datum.test.tsx`, "shows facts, aliases and what links to it, and the history on demand".
 
 Updated through the command: text.
 
@@ -624,9 +578,13 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R66
 
 Test: `test/datum.test.tsx`, "says what will be lost, and does nothing without the typed confirmation".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -640,9 +598,7 @@ Updated through the command: text.
 
 Updated through the command: text.
 
-## R68
-
-Test: `test/datum.test.tsx`, "changes aliases and the name".
+Updated through the command: text.
 
 ## R69
 
@@ -654,7 +610,9 @@ Updated through the command: text.
 
 ## R70
 
-Test: `test/lists.test.tsx`, "moves and sorts".
+Test: `test/lists.test.tsx`, "moves items".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -666,13 +624,17 @@ Updated through the command: text.
 
 ## R71
 
-Test: `test/lists.test.tsx`, "moves an item to another list, and both change".
+No test yet.
+
+Updated through the command: text.
 
 Updated through the command: text.
 
 ## R72
 
 Test: `test/views-log-store.test.tsx`, "shows whom each includes, and changes it, also for what is read".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -694,9 +656,13 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R74
 
 Test: `test/datum.test.tsx`, "adds, changes, corrects and removes a fact, and each shows at once, also in search and the log".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -718,16 +684,6 @@ Test: `test/views-log-store.test.tsx`, "backs up, then restores after saying wha
 
 Updated through the command: text.
 
-## R78
-
-Test: `test/views-log-store.test.tsx`, "reads a view that does not include you, records nothing in it, and offers to include you". The draft does not meet this: it lets the maker make any change to a view that does not include them.
-
-Updated through the command: text.
-
-Updated through the command: text.
-
-Updated through the command: text.
-
 ## R79
 
 Test: `test/datum.test.tsx`, "ends the code after three wrong tries, so nothing is erased".
@@ -740,47 +696,11 @@ Test: `test/views-log-store.test.tsx`, "offers only the views that the chosen on
 
 Updated through the command: text.
 
-## R81
-
-No test yet. The draft does not meet this: it removes the view at once.
-
-Updated through the command: text.
-
-Updated through the command: text.
-
-Approval of the owner, as the comment on issue 100 reports it: "agree q29". The comment: "`dna list remove` and `dna view remove` do the same for a list and a view". Test: `test/views-log-store.test.tsx`, "adds and removes a view".
-
-## R82
-
-No test yet.
-
-## R83
-
-No test yet.
-
-Updated through the command: text.
-
-## R84
-
-No test yet.
-
-Updated through the command: text.
-
 ## R85
 
 No test yet.
 
 Updated through the command: text.
-
-## R86
-
-No test yet.
-
-Updated through the command: text.
-
-## R87
-
-No test yet.
 
 ## R88
 
@@ -794,6 +714,12 @@ No test yet.
 
 Updated through the command: text.
 
-## R90
+Updated through the command: text.
 
-No test yet. The draft does not meet this: it keeps every value as text, though it orders numbers in number order.
+## R91
+
+From the note of issue 114, which an agent wrote of the dashboard. Test: `test/views-log-store.test.tsx`, "announces the page that was drawn, names it in the title, and keeps typed words".
+
+## R92
+
+From the note of issue 114, which an agent wrote of the dashboard. Test: `test/views-log-store.test.tsx`, "announces the page that was drawn, names it in the title, and keeps typed words".

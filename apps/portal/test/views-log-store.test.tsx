@@ -12,8 +12,6 @@ describe('views', () => {
 		await user.selectOptions(screen.getByLabelText('View'), 'family')
 		await user.click(screen.getByRole('button', { name: 'Exclude John from family' }))
 		await waitFor(() => expect(family().queryByRole('link', { name: 'John' })).toBeNull())
-		await user.click(screen.getByLabelText('Show history'))
-		expect(family().getByText(/excluded by Ada/)).toBeVisible()
 
 		await user.type(search(), 'plumber')
 		expect(await screen.findByText('Nothing fits. Add it as a thing or a note.')).toBeVisible()
@@ -27,11 +25,6 @@ describe('views', () => {
 		await user.click(work.getByText('More'))
 		await user.click(work.getByRole('button', { name: 'Remove the view work' }))
 		await waitFor(() => expect(screen.queryByRole('region', { name: 'View work' })).toBeNull())
-		expect(within(screen.getByLabelText('View')).queryByRole('option', { name: 'work' })).toBeNull()
-
-		await user.click(screen.getByLabelText('Show history'))
-		await user.click(await screen.findByRole('button', { name: 'Bring back work' }))
-		expect(await screen.findByRole('region', { name: 'View work' })).toBeVisible()
 	})
 
 	it('records as the one who is chosen as acting', async () => {
@@ -78,18 +71,17 @@ describe('who I am', () => {
 		expect(screen.getByLabelText('View')).toHaveDisplayValue('family')
 	})
 
-	it('reads a view that does not include you, records nothing in it, and offers to include you', async () => {
-		const user = await open('#/lists')
-		await heading('Lists')
+	it('reads a view that does not include you, records nothing in it, and offers no change to it', async () => {
+		const user = await open('#/views')
+		await screen.findByRole('region', { name: 'View scouting' })
 		await user.selectOptions(screen.getByLabelText('View'), 'scouting')
-		expect(screen.getByText(/it does not include you/)).toBeVisible()
-		await user.type(screen.getByLabelText('New list'), 'Books{Enter}')
-		await waitFor(() => expect(status()).toHaveTextContent('scouting does not include you'))
+		expect(screen.getByText(/Only somebody scouting includes can change it/)).toBeVisible()
+		const scouting = within(screen.getByRole('region', { name: 'View scouting' }))
+		expect(scouting.queryByRole('button')).toBeNull()
 
-		await user.click(screen.getByRole('button', { name: 'Include me' }))
-		await waitFor(() => expect(screen.queryByRole('button', { name: 'Include me' })).toBeNull())
-		await user.click(screen.getByRole('button', { name: 'Add list' }))
-		await heading('Books')
+		await goTo(user, 'Lists')
+		await user.type(await screen.findByLabelText('New list'), 'Books{Enter}')
+		await waitFor(() => expect(status()).toHaveTextContent('scouting does not include you'))
 	})
 
 	it('gives somebody with no view a way to make one', async () => {
@@ -154,6 +146,22 @@ describe('the store', () => {
 })
 
 describe('a new store and the keyboard', () => {
+	it('announces the page that was drawn, names it in the title, and keeps typed words', async () => {
+		const user = await open()
+		await heading('Newest')
+		await goTo(user, 'Lists')
+		await heading('Lists')
+		await waitFor(() => expect(screen.getByTestId('page')).toHaveTextContent('Lists'))
+		expect(document.title).toBe('Lists - DNA')
+		expect(screen.getByRole('main')).toHaveFocus()
+
+		await user.type(search(), 'trip to the lake')
+		await heading('Found')
+		await waitFor(() => expect(document.title).toBe('Found - DNA'))
+		expect(search()).toHaveValue('trip to the lake')
+		expect(search()).toHaveFocus()
+	})
+
 	it('asks who you are first', async () => {
 		const user = await open('', { empty: true })
 		await user.type(await screen.findByLabelText('Your name'), 'Ada{Enter}')

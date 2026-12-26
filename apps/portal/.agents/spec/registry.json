@@ -173,38 +173,6 @@
 						}
 					]
 				},
-				"R3": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC1",
-							"resolved": [
-								".agents/spec/spec.md#UC1"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
-				"R4": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC1",
-							"resolved": [
-								".agents/spec/spec.md#UC1"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
 				"R5": {
 					"references": [
 						{
@@ -234,17 +202,6 @@
 							"list": "sdd.from",
 							"item": "ae3e2f2",
 							"resolved": []
-						}
-					]
-				},
-				"R7": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC1",
-							"resolved": [
-								".agents/spec/spec.md#UC1"
-							]
 						}
 					]
 				},
@@ -280,55 +237,7 @@
 						}
 					]
 				},
-				"R10": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC2",
-							"resolved": [
-								".agents/spec/spec.md#UC2"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
 				"R11": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC2",
-							"resolved": [
-								".agents/spec/spec.md#UC2"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
-				"R12": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC2",
-							"resolved": [
-								".agents/spec/spec.md#UC2"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
-				"R13": {
 					"references": [
 						{
 							"list": "sdd.from",
@@ -360,39 +269,7 @@
 						}
 					]
 				},
-				"R15": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC3",
-							"resolved": [
-								".agents/spec/spec.md#UC3"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
 				"R16": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC3",
-							"resolved": [
-								".agents/spec/spec.md#UC3"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
-				"R17": {
 					"references": [
 						{
 							"list": "sdd.from",
@@ -584,22 +461,6 @@
 						}
 					]
 				},
-				"R29": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC5",
-							"resolved": [
-								".agents/spec/spec.md#UC5"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
 				"R30": {
 					"references": [
 						{
@@ -688,22 +549,6 @@
 					]
 				},
 				"R35": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC6",
-							"resolved": [
-								".agents/spec/spec.md#UC6"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
-				"R36": {
 					"references": [
 						{
 							"list": "sdd.from",
@@ -823,55 +668,7 @@
 						}
 					]
 				},
-				"R42": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC7",
-							"resolved": [
-								".agents/spec/spec.md#UC7"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
 				"R43": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC7",
-							"resolved": [
-								".agents/spec/spec.md#UC7"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
-				"R44": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC7",
-							"resolved": [
-								".agents/spec/spec.md#UC7"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
-				"R45": {
 					"references": [
 						{
 							"list": "sdd.from",
@@ -936,22 +733,6 @@
 					]
 				},
 				"R49": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC9",
-							"resolved": [
-								".agents/spec/spec.md#UC9"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
-				"R50": {
 					"references": [
 						{
 							"list": "sdd.from",
@@ -1063,38 +844,6 @@
 						}
 					]
 				},
-				"R57": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC12",
-							"resolved": [
-								".agents/spec/spec.md#UC12"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
-				"R58": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC12",
-							"resolved": [
-								".agents/spec/spec.md#UC12"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
 				"R59": {
 					"references": [
 						{
@@ -1175,22 +924,6 @@
 						}
 					]
 				},
-				"R64": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC13",
-							"resolved": [
-								".agents/spec/spec.md#UC13"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
 				"R65": {
 					"references": [
 						{
@@ -1224,22 +957,6 @@
 					]
 				},
 				"R67": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC13",
-							"resolved": [
-								".agents/spec/spec.md#UC13"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
-				"R68": {
 					"references": [
 						{
 							"list": "sdd.from",
@@ -1399,22 +1116,6 @@
 						}
 					]
 				},
-				"R78": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC7",
-							"resolved": [
-								".agents/spec/spec.md#UC7"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
 				"R79": {
 					"references": [
 						{
@@ -1454,75 +1155,6 @@
 						}
 					]
 				},
-				"R81": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC8",
-							"resolved": [
-								".agents/spec/spec.md#UC8"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						},
-						{
-							"list": "sdd.from",
-							"item": "https://github.com/cyberuni/dna/issues/100#issuecomment-8065565045",
-							"resolved": []
-						}
-					]
-				},
-				"R82": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC8",
-							"resolved": [
-								".agents/spec/spec.md#UC8"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
-				"R83": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC6",
-							"resolved": [
-								".agents/spec/spec.md#UC6"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
-				"R84": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC1",
-							"resolved": [
-								".agents/spec/spec.md#UC1"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
 				"R85": {
 					"references": [
 						{
@@ -1530,38 +1162,6 @@
 							"item": "UC10",
 							"resolved": [
 								".agents/spec/spec.md#UC10"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
-				"R86": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC2",
-							"resolved": [
-								".agents/spec/spec.md#UC2"
-							]
-						},
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
-				"R87": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "UC6",
-							"resolved": [
-								".agents/spec/spec.md#UC6"
 							]
 						},
 						{
@@ -1608,18 +1208,34 @@
 						}
 					]
 				},
-				"R90": {
+				"R91": {
 					"references": [
 						{
 							"list": "sdd.from",
-							"item": "UC4",
+							"item": "UC12",
 							"resolved": [
-								".agents/spec/spec.md#UC4"
+								".agents/spec/spec.md#UC12"
 							]
 						},
 						{
 							"list": "sdd.from",
-							"item": "ae3e2f2",
+							"item": "dna#114",
+							"resolved": []
+						}
+					]
+				},
+				"R92": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC12",
+							"resolved": [
+								".agents/spec/spec.md#UC12"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna#114",
 							"resolved": []
 						}
 					]
@@ -1669,15 +1285,6 @@
 						}
 					]
 				},
-				"UC2.2": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
 				"UC2.3": {
 					"references": [
 						{
@@ -1706,15 +1313,6 @@
 					]
 				},
 				"UC3.2": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
-				"UC3.3": {
 					"references": [
 						{
 							"list": "sdd.from",
@@ -1831,15 +1429,6 @@
 						}
 					]
 				},
-				"UC7.3": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
 				"UC8": {
 					"references": [
 						{
@@ -1859,15 +1448,6 @@
 					]
 				},
 				"UC9": {
-					"references": [
-						{
-							"list": "sdd.from",
-							"item": "ae3e2f2",
-							"resolved": []
-						}
-					]
-				},
-				"UC9.1": {
 					"references": [
 						{
 							"list": "sdd.from",
@@ -1949,7 +1529,38 @@
 					]
 				}
 			},
-			"retired": []
+			"retired": [
+				"R3",
+				"R4",
+				"R7",
+				"R10",
+				"R12",
+				"R13",
+				"R15",
+				"R17",
+				"R29",
+				"R36",
+				"R42",
+				"R44",
+				"R45",
+				"R50",
+				"R57",
+				"R58",
+				"R64",
+				"R68",
+				"R78",
+				"R81",
+				"R82",
+				"R83",
+				"R84",
+				"R86",
+				"R87",
+				"R90",
+				"UC2.2",
+				"UC3.3",
+				"UC7.3",
+				"UC9.1"
+			]
 		},
 		".agents/spec/verdicts.md": {
 			"statements": {},

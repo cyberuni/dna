@@ -5,6 +5,9 @@ This is a draft to click through. It works on made-up data in the browser's memo
 Reloading starts again. The design and its open questions are in
 [issue 107](https://github.com/cyberuni/dna/issues/107).
 
+The specification of the first portal is in `.agents/spec`. It is small on purpose. What is left for later is listed
+there under Later.
+
 ## Start it
 
 From the root of the repository, after `pnpm install`:

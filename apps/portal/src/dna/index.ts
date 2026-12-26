@@ -128,7 +128,7 @@ const ref = (id: Id): Ref => {
 }
 
 function view(name: string) {
-	const found = state.views.find((v) => v.name === name && !v.removed)
+	const found = state.views.find((v) => v.name === name)
 	if (!found) throw new Refused(`No view is called ${name}.`)
 	return found
 }
@@ -322,12 +322,6 @@ export async function datumShow(text: string, reading: Reading, links: Paging = 
 		derived,
 		links: { ...shown, rows: shown.rows.map((l) => ({ from: summary(l.from, who), field: l.field })) },
 	}
-}
-
-/** `fact show <datum> [field]`: what holds, and with `--history` what became of the rest. */
-export async function factShow(text: string, field: string | undefined, reading: Reading): Promise<Fact[]> {
-	const shown = await datumShow(text, reading)
-	return shown.facts.filter((f) => !field || f.field === field)
 }
 
 // Changing
@@ -554,46 +548,6 @@ export async function factRemove(factId: Id, acting: Acting) {
 	replace(factId, 'removed', undefined, undefined, acting)
 }
 
-// Aliases
-
-/** `alias add <datum> <alias>`. An alias leads to one datum. */
-export async function aliasAdd(id: Id, alias: string, acting: Acting) {
-	mayRecord(acting)
-	const next = alias.trim()
-	if (!next) throw new Refused('An alias needs some text.')
-	freeAlias(next)
-	put(id, { aliases: [...raw(id).aliases, next] })
-	record(acting.by, 'added', id, { field: 'alias', value: next })
-	changed()
-}
-
-function aliasOwner(alias: string): RawDatum {
-	const owner = [...state.datums.values()].find((d) => d.aliases.includes(alias))
-	if (!owner) throw new Refused(`No datum has the alias ${alias}.`)
-	return owner
-}
-
-/** `alias change <old> <new>`. */
-export async function aliasChange(old: string, next: string, acting: Acting) {
-	mayRecord(acting)
-	const alias = next.trim()
-	const owner = aliasOwner(old)
-	if (!alias) throw new Refused('An alias needs some text.')
-	if (alias.toLowerCase() !== old.toLowerCase()) freeAlias(alias)
-	put(owner.id, { aliases: owner.aliases.map((a) => (a === old ? alias : a)) })
-	record(acting.by, 'changed', owner.id, { field: 'alias', value: alias, was: old })
-	changed()
-}
-
-/** `alias remove <alias>`. */
-export async function aliasRemove(alias: string, acting: Acting) {
-	mayRecord(acting)
-	const owner = aliasOwner(alias)
-	put(owner.id, { aliases: owner.aliases.filter((a) => a !== alias) })
-	record(acting.by, 'removed', owner.id, { field: 'alias', was: alias })
-	changed()
-}
-
 // Lists
 
 const listRaw = (id: Id) => {
@@ -751,32 +705,24 @@ export async function listMove(item: Id, move: { from: Id; to: Id } | { in: Id; 
 // Views
 
 /**
- * `view list`: each view, who made it and whom it includes, and with `--history` whom it used to, and the views
- * that were removed. With `by`, only those that this one made or that include them.
+ * `view list`: each view, who made it and whom it includes, and with `--history` whom it used to. With `by`,
+ * only those that this one made or that include them.
  */
-export async function viewList(by?: Id, history = false): Promise<ViewSummary[]> {
+export async function viewList(by?: Id): Promise<ViewSummary[]> {
 	return state.views
-		.filter((v) => (history || !v.removed) && (!by || v.by === by || v.includes.includes(by)))
+		.filter((v) => !by || v.by === by || v.includes.includes(by))
 		.map((v) => ({
 			name: v.name,
 			madeBy: ref(v.by),
-			removed: v.removed && { id: v.removed.id, by: ref(v.removed.by), at: v.removed.at },
 			includes: v.includes.map(ref),
 			excluded: v.excluded.map((e) => ({ who: ref(e.who), by: ref(e.by), at: e.at })),
 		}))
 }
 
-/** `view show <view>`. */
-export async function viewShow(name: string): Promise<ViewSummary> {
-	view(name)
-	return (await viewList()).find((v) => v.name === name) as ViewSummary
-}
-
-/** Who made a view may change it, also when it does not include them. */
+/** Only somebody a view includes can change it. */
 function mayChange(name: string, acting: Acting) {
-	const v = view(name)
-	if (v.by !== acting.by && !v.includes.includes(acting.by)) {
-		throw new Refused(`You did not make ${name} and it does not include you, so you cannot change it.`)
+	if (!view(name).includes.includes(acting.by)) {
+		throw new Refused(`Only somebody ${name} includes can change it.`)
 	}
 }
 
@@ -787,7 +733,7 @@ function mayChange(name: string, acting: Acting) {
 export async function viewAdd(name: string, include: Id[], acting: Acting) {
 	const next = name.trim()
 	if (!next) throw new Refused('A view needs a name.')
-	if (state.views.some((v) => v.name === next && !v.removed)) throw new Refused(`A view is already called ${next}.`)
+	if (state.views.some((v) => v.name === next)) throw new Refused(`A view is already called ${next}.`)
 	if (!include.length && acting.view) mayRecord(acting)
 	const includes = include.length ? include : acting.view ? [...view(acting.view).includes] : [acting.by]
 	state.views = [...state.views, { name: next, by: acting.by, includes, excluded: [] }]
@@ -814,26 +760,12 @@ export async function viewChange(name: string, change: { include?: Id[]; exclude
 	changed()
 }
 
-/**
- * `view remove <view>`: no longer listed and not to be used. All that was recorded stays. Removing the removal,
- * by its id, brings the view back.
- */
-export async function viewRemove(target: string, acting: Acting) {
-	const removed = state.views.find((v) => v.removed?.id === target)
-	const name = removed?.name ?? target
-	if (removed) {
-		if (removed.by !== acting.by && !removed.includes.includes(acting.by)) {
-			throw new Refused(`You did not make ${name} and it does not include you, so you cannot bring it back.`)
-		}
-		if (state.views.some((v) => v.name === name && !v.removed)) throw new Refused(`A view is already called ${name}.`)
-	} else {
-		mayChange(name, acting)
-		if (state.views.filter((v) => !v.removed).length === 1) throw new Refused('The only view cannot be removed.')
-	}
-	const removal = removed ? undefined : { id: nextId(), by: acting.by, at: now() }
-	const found = removed ?? view(name)
-	state.views = state.views.map((v) => (v === found ? { ...v, removed: removal } : v))
-	record(acting.by, removed ? 'brought back view' : 'removed view', acting.by, { value: name })
+/** `view remove <view>`: no longer listed. All that was recorded stays. */
+export async function viewRemove(name: string, acting: Acting) {
+	mayChange(name, acting)
+	if (state.views.length === 1) throw new Refused('The only view cannot be removed.')
+	state.views = state.views.filter((v) => v.name !== name)
+	record(acting.by, 'removed view', acting.by, { was: name })
 	changed()
 }
 

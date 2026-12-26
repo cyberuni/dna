@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppContext, type AppState, remember, remembered, useDna } from './app.ts'
 import { DatumPage } from './datum/DatumPage.tsx'
-import { type Ref, viewChange, viewList } from './dna/index.ts'
+import { type Ref, viewList } from './dna/index.ts'
 import { ListPage } from './lists/ListPage.tsx'
 import { ListsPage } from './lists/ListsPage.tsx'
 import { LogPage } from './log/LogPage.tsx'
@@ -19,6 +19,36 @@ const PAGES = [
 	['store', 'Store'],
 ] as const
 
+/**
+ * The heading of the page that is drawn. It names the page in the title. After a move to another page, the keyboard
+ * goes to it once its heading is there, and not while the old page still stands.
+ */
+function usePageHeading(where: string, main: RefObject<HTMLElement | null>) {
+	const [heading, setHeading] = useState('')
+	const at = useRef(where)
+	const waiting = useRef(false)
+	useEffect(() => {
+		if (at.current !== where) {
+			at.current = where
+			waiting.current = true
+		}
+		const drawn = () => {
+			const text = document.querySelector('main h1')?.textContent
+			if (!text) return
+			setHeading(text)
+			document.title = `${text} - DNA`
+			if (!waiting.current) return
+			waiting.current = false
+			if (document.activeElement?.id !== 'search') main.current?.focus()
+		}
+		const watch = new MutationObserver(drawn)
+		watch.observe(document.body, { childList: true, subtree: true, characterData: true })
+		drawn()
+		return () => watch.disconnect()
+	})
+	return heading
+}
+
 const unique = (refs: Ref[]) => [...new Map(refs.map((r) => [r.id, r])).values()]
 
 export function App() {
@@ -27,8 +57,6 @@ export function App() {
 	const [byChoice, setBy] = useState(remembered('by'))
 	// The view last chosen by each one.
 	const [chosenViews, setChosenViews] = useState<Record<string, string>>({})
-	const [only, setOnly] = useState<string>()
-	const [all, setAll] = useState(false)
 	const [theme, setTheme] = useState(remembered('theme') ?? 'auto')
 	const [news, setNews] = useState<{ text: string; refused: boolean }>({ text: '', refused: false })
 	const main = useRef<HTMLElement>(null)
@@ -50,13 +78,11 @@ export function App() {
 	const chooseView = (who: string, name: string) => {
 		setChosenViews((all) => ({ ...all, [who]: name }))
 		remember(`view-${who}`, name)
-		setOnly(undefined)
 	}
 	/** Keeps the view in use when the next one sees it too, and says so when not. */
 	const chooseBy = (who: string) => {
 		setBy(who)
 		remember('by', who)
-		setOnly(undefined)
 		setNews({ text: '', refused: false })
 		const next = viewsOf(who)
 		const kept = next.find((v) => v.name === view?.name)
@@ -72,14 +98,10 @@ export function App() {
 		document.documentElement.dataset.theme = theme
 	}, [theme])
 
-	// On a new page, what a reader hears and where Tab goes start at its top.
 	const where = `${route.page}/${route.id ?? ''}`
-	const before = useRef(where)
+	const heading = usePageHeading(where, main)
 	useEffect(() => {
-		if (before.current === where) return
-		before.current = where
-		setNews({ text: '', refused: false })
-		if (document.activeElement?.id !== 'search') main.current?.focus()
+		if (where) setNews({ text: '', refused: false })
 	}, [where])
 
 	useEffect(() => {
@@ -111,11 +133,11 @@ export function App() {
 			byId
 				? {
 						acting: { by: byId, view: viewName },
-						reading: { view: viewName, only: all ? undefined : only, all },
+						reading: { view: viewName },
 						run,
 					}
 				: undefined,
-		[viewName, byId, only, all, run],
+		[viewName, byId, run],
 	)
 
 	if (!views) return null
@@ -172,24 +194,6 @@ export function App() {
 						<summary>More</summary>
 						<div>
 							<label>
-								Read what was recorded by
-								<select
-									value={all ? '*' : (only ?? '')}
-									onChange={(e) => {
-										setAll(e.target.value === '*')
-										setOnly(e.target.value === '*' ? undefined : e.target.value || undefined)
-									}}
-								>
-									<option value="">Those the view includes</option>
-									<option value="*">Anyone</option>
-									{view?.includes.map((p) => (
-										<option key={p.id} value={p.id}>
-											Only {p.name}
-										</option>
-									))}
-								</select>
-							</label>
-							<label>
 								Colours
 								<select
 									value={theme}
@@ -207,32 +211,9 @@ export function App() {
 					</details>
 				</div>
 			</header>
-			{(only || all) && (
-				<p className="notice">
-					Reading{' '}
-					{all ? 'what anyone recorded' : `only what ${view?.includes.find((p) => p.id === only)?.name} recorded`}.{' '}
-					<button
-						type="button"
-						onClick={() => {
-							setAll(false)
-							setOnly(undefined)
-						}}
-					>
-						Read the view again
-					</button>
-				</p>
-			)}
 			{view && !inView && (
 				<p className="notice">
-					You made {view.name}, and it does not include you. You can read it, and record nothing in it.{' '}
-					<button
-						type="button"
-						onClick={() =>
-							run(() => viewChange(view.name, { include: [by.id] }, app.acting), `You are now in ${view.name}.`)
-						}
-					>
-						Include me
-					</button>
+					Only somebody {view.name} includes can change it. You can read it, and record nothing in it.
 				</p>
 			)}
 			<main ref={main} tabIndex={-1}>
@@ -240,6 +221,9 @@ export function App() {
 			</main>
 			<p className={news.refused ? 'news refusal' : 'news'} role="status">
 				{news.text}
+			</p>
+			<p className="unseen" aria-live="polite" data-testid="page">
+				{heading}
 			</p>
 		</AppContext.Provider>
 	)
@@ -274,7 +258,7 @@ function SearchBox({ words, onPage }: { words: string; onPage: boolean }) {
 					id="search"
 					type="search"
 					aria-label="Search everything"
-					placeholder="Search: nurse, job=nurse"
+					placeholder="Search"
 					value={text}
 					onChange={(e) => {
 						const value = e.target.value

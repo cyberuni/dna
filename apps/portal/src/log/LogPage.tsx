@@ -1,23 +1,17 @@
 import { useEffect, useState } from 'react'
 import { time, useApp, useDna } from '../app.ts'
-import { datumShow, log, viewShow } from '../dna/index.ts'
+import { datumShow, log } from '../dna/index.ts'
 import { Cell, Name, Pager, Refusal } from '../parts.tsx'
 
 export function LogPage({ datum }: { datum?: string }) {
-	const { reading, acting } = useApp()
-	const [only, setOnly] = useState('')
-	const [since, setSince] = useState('')
+	const { reading } = useApp()
 	const [cursor, setCursor] = useState<string>()
-	useEffect(() => setCursor(undefined), [datum, only, since])
-	const { data, error } = useDna(
-		() => log({ datum, only: only || undefined, since: since || undefined, cursor }),
-		[datum, only, since, cursor],
-	)
+	useEffect(() => setCursor(undefined), [datum])
+	const { data, error } = useDna(() => log({ datum, cursor }), [datum, cursor])
 	const { data: about } = useDna(
 		() => (datum ? datumShow(datum, { ...reading, history: true }) : Promise.resolve(undefined)),
 		[datum, reading],
 	)
-	const { data: views } = useDna(() => viewShow(acting.view), [acting.view])
 	return (
 		<>
 			<h1>Log</h1>
@@ -26,23 +20,6 @@ export function LogPage({ datum }: { datum?: string }) {
 					Only steps about <Name of={about} />. <a href="#/log">Show all steps</a>
 				</p>
 			)}
-			<div className="row">
-				<label>
-					Done by
-					<select value={only} onChange={(e) => setOnly(e.target.value)}>
-						<option value="">Anyone</option>
-						{views?.includes.map((p) => (
-							<option key={p.id} value={p.id}>
-								{p.name}
-							</option>
-						))}
-					</select>
-				</label>
-				<label>
-					Since
-					<input type="date" value={since} onChange={(e) => setSince(e.target.value)} />
-				</label>
-			</div>
 			<Refusal error={error} />
 			{data && (
 				<>

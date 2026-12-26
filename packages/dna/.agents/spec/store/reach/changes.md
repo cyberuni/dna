@@ -1022,6 +1022,8 @@ dna#109: when a plan was moved up, the answer named the plan and not the value t
 
 Cold judge, 2026-12-26. A plan can be moved up to a date that is still to come. Updated: text. Updated through the command: text.
 
+Cold judge, 2026-12-26, in the first of the two rounds that were allowed after the stop. The name of the output field is not pinned. Updated: text. Updated through the command: text.
+
 ## R891
 
 Agent's choice, 2026-12-24 (decisions#D123). What a thing was before could only be worked out by hand.
@@ -1712,6 +1714,8 @@ Third cold judge, 2026-12-26. R571 and R572 are only about a place with no file.
 
 An independent review of dna#125, 2026-12-26 (decisions#D156). Somebody can go on with a file that was moved, and the end of the old service then writes into it. So the shorter time is only for a file that nobody can open any more. Updated: text. Updated through the command: text.
 
+Cold judge, 2026-12-26, in the first of the two rounds that were allowed after the stop. A move to another file system deletes the file here. Updated: text. Updated through the command: text.
+
 ## R1102
 
 dna#99, 2026-12-26 (decisions#D154). An agent that read a list of decisions got the replaced text beside the current one, with nothing that told them apart. No statement named `names` before. Added.
@@ -1721,3 +1725,5 @@ Cold judge, 2026-12-26. It contradicted ask#R1033 and ask#R217. Updated: text. U
 Second cold judge, 2026-12-26. The other statements say which facts are given. Updated: text. Updated through the command: text.
 
 An independent review of dna#125, 2026-12-26 (decisions#D154). An edit from an earlier time names the old fact as `added beside` too. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26, in the first of the two rounds that were allowed after the stop. It was not clear which text is given, how short it is, and which past a question means, and the name of the output field was pinned. Updated: text. Updated through the command: text.

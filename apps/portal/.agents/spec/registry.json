@@ -1,0 +1,1938 @@
+{
+	"version": 1,
+	"files": {
+		".agents/spec/spec.md": {
+			"statements": {
+				"A1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna#107",
+							"resolved": []
+						}
+					]
+				},
+				"A2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna#107",
+							"resolved": []
+						}
+					]
+				},
+				"G1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna#107",
+							"resolved": []
+						}
+					]
+				},
+				"G2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"G3": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna#107",
+							"resolved": []
+						}
+					]
+				},
+				"K1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"K2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"K3": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"K4": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"K5": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"K6": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"N1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna#107",
+							"resolved": []
+						}
+					]
+				},
+				"N2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"N3": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "dna#107",
+							"resolved": []
+						}
+					]
+				},
+				"N4": {
+					"references": []
+				},
+				"N5": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC1",
+							"resolved": [
+								".agents/spec/spec.md#UC1"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC1",
+							"resolved": [
+								".agents/spec/spec.md#UC1"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R3": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC1",
+							"resolved": [
+								".agents/spec/spec.md#UC1"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R4": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC1",
+							"resolved": [
+								".agents/spec/spec.md#UC1"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R5": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC1",
+							"resolved": [
+								".agents/spec/spec.md#UC1"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R6": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC1",
+							"resolved": [
+								".agents/spec/spec.md#UC1"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R7": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC1",
+							"resolved": [
+								".agents/spec/spec.md#UC1"
+							]
+						}
+					]
+				},
+				"R8": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC2",
+							"resolved": [
+								".agents/spec/spec.md#UC2"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R9": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC2",
+							"resolved": [
+								".agents/spec/spec.md#UC2"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R10": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC2",
+							"resolved": [
+								".agents/spec/spec.md#UC2"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R11": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC2",
+							"resolved": [
+								".agents/spec/spec.md#UC2"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R12": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC2",
+							"resolved": [
+								".agents/spec/spec.md#UC2"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R13": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC2",
+							"resolved": [
+								".agents/spec/spec.md#UC2"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R14": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/spec.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R15": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/spec.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R16": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/spec.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R17": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/spec.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R18": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/spec.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R19": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC3",
+							"resolved": [
+								".agents/spec/spec.md#UC3"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R20": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC4",
+							"resolved": [
+								".agents/spec/spec.md#UC4"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R21": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC4",
+							"resolved": [
+								".agents/spec/spec.md#UC4"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R22": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC4",
+							"resolved": [
+								".agents/spec/spec.md#UC4"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R23": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC4",
+							"resolved": [
+								".agents/spec/spec.md#UC4"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R24": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC4",
+							"resolved": [
+								".agents/spec/spec.md#UC4"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R25": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC4",
+							"resolved": [
+								".agents/spec/spec.md#UC4"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R26": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC5",
+							"resolved": [
+								".agents/spec/spec.md#UC5"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R27": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC5",
+							"resolved": [
+								".agents/spec/spec.md#UC5"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R28": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC5",
+							"resolved": [
+								".agents/spec/spec.md#UC5"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna#107",
+							"resolved": []
+						}
+					]
+				},
+				"R29": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC5",
+							"resolved": [
+								".agents/spec/spec.md#UC5"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R30": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC5",
+							"resolved": [
+								".agents/spec/spec.md#UC5"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna#107",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "UC10",
+							"resolved": [
+								".agents/spec/spec.md#UC10"
+							]
+						}
+					]
+				},
+				"R31": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/spec.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R32": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/spec.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R33": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/spec.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R34": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/spec.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R35": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/spec.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R36": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/spec.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R37": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/spec.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R38": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/spec.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna#107",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "UC4",
+							"resolved": [
+								".agents/spec/spec.md#UC4"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "UC10",
+							"resolved": [
+								".agents/spec/spec.md#UC10"
+							]
+						}
+					]
+				},
+				"R39": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC7",
+							"resolved": [
+								".agents/spec/spec.md#UC7"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna#107",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "Council 2026-12-25",
+							"resolved": []
+						}
+					]
+				},
+				"R40": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC7",
+							"resolved": [
+								".agents/spec/spec.md#UC7"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna#107",
+							"resolved": []
+						},
+						{
+							"list": "sdd.decided-by",
+							"item": "Council 2026-12-25",
+							"resolved": []
+						}
+					]
+				},
+				"R41": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC7",
+							"resolved": [
+								".agents/spec/spec.md#UC7"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R42": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC7",
+							"resolved": [
+								".agents/spec/spec.md#UC7"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R43": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC7",
+							"resolved": [
+								".agents/spec/spec.md#UC7"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R44": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC7",
+							"resolved": [
+								".agents/spec/spec.md#UC7"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R45": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC7",
+							"resolved": [
+								".agents/spec/spec.md#UC7"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R46": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC8",
+							"resolved": [
+								".agents/spec/spec.md#UC8"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R47": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC8",
+							"resolved": [
+								".agents/spec/spec.md#UC8"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R48": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC8",
+							"resolved": [
+								".agents/spec/spec.md#UC8"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R49": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC9",
+							"resolved": [
+								".agents/spec/spec.md#UC9"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R50": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC9",
+							"resolved": [
+								".agents/spec/spec.md#UC9"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R51": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC10",
+							"resolved": [
+								".agents/spec/spec.md#UC10"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R52": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC10",
+							"resolved": [
+								".agents/spec/spec.md#UC10"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna#107",
+							"resolved": []
+						}
+					]
+				},
+				"R53": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC10",
+							"resolved": [
+								".agents/spec/spec.md#UC10"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R54": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC10",
+							"resolved": [
+								".agents/spec/spec.md#UC10"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "dna#107",
+							"resolved": []
+						}
+					]
+				},
+				"R55": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC11",
+							"resolved": [
+								".agents/spec/spec.md#UC11"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R56": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC12",
+							"resolved": [
+								".agents/spec/spec.md#UC12"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R57": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC12",
+							"resolved": [
+								".agents/spec/spec.md#UC12"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R58": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC12",
+							"resolved": [
+								".agents/spec/spec.md#UC12"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R59": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R60": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R61": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R62": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R63": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R64": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R65": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R66": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R67": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R68": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R69": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R70": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R71": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R72": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R73": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R74": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R75": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R76": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R77": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R78": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC7",
+							"resolved": [
+								".agents/spec/spec.md#UC7"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R79": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC5",
+							"resolved": [
+								".agents/spec/spec.md#UC5"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "UC10",
+							"resolved": [
+								".agents/spec/spec.md#UC10"
+							]
+						}
+					]
+				},
+				"R80": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC7",
+							"resolved": [
+								".agents/spec/spec.md#UC7"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R81": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC8",
+							"resolved": [
+								".agents/spec/spec.md#UC8"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R82": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC8",
+							"resolved": [
+								".agents/spec/spec.md#UC8"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R83": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/spec.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R84": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC1",
+							"resolved": [
+								".agents/spec/spec.md#UC1"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R85": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC10",
+							"resolved": [
+								".agents/spec/spec.md#UC10"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R86": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC2",
+							"resolved": [
+								".agents/spec/spec.md#UC2"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R87": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC6",
+							"resolved": [
+								".agents/spec/spec.md#UC6"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"R88": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "https://github.com/cyberuni/dna/issues/107#issuecomment-8079597087",
+							"resolved": []
+						},
+						{
+							"list": "sdd.from",
+							"item": "https://github.com/cyberuni/dna/issues/107#issuecomment-8079274182",
+							"resolved": []
+						}
+					]
+				},
+				"R89": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "UC13",
+							"resolved": [
+								".agents/spec/spec.md#UC13"
+							]
+						},
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC1.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC1.2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC2.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC2.2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC2.3": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC3": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC3.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC3.2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC3.3": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC4": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC4.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC4.2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC5": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC5.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC5.2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC6": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC6.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC6.2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC7": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC7.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC7.2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC7.3": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC8": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC8.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC9": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC9.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC10": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC10.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC10.2": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC11": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC11.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC12": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC13": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				},
+				"UC13.1": {
+					"references": [
+						{
+							"list": "sdd.from",
+							"item": "ae3e2f2",
+							"resolved": []
+						}
+					]
+				}
+			},
+			"retired": []
+		},
+		".agents/spec/verdicts.md": {
+			"statements": {},
+			"retired": []
+		}
+	}
+}

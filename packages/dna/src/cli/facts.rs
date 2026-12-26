@@ -428,6 +428,7 @@ impl Add {
             &names,
             &self.pairs,
             Reads::Pairs,
+            &self.by,
             &|pairs| self.typed(&self.thing, pairs),
             &|pairs| checked(pairs).and_then(|facts| facts.build(&names)).is_ok(),
         )?;
@@ -536,7 +537,7 @@ impl Add {
             lead.push(("note", note.clone().into()));
             answer["note"] = note.into();
         }
-        cli.captured(answer, &lead, steps);
+        cli.told_apart(answer, &lead, steps);
         Ok(())
     }
 }
@@ -1074,6 +1075,7 @@ impl Change {
             names,
             &[value.to_owned()],
             Reads::Value(&field),
+            &self.by,
             &|values| self.typed(verb, &[target, &as_value(&values[0])]),
             &|values| stands(&values[0]).is_ok() && self.can_start(names),
         )?;
@@ -1115,6 +1117,7 @@ impl Change {
             names,
             pairs,
             Reads::Pairs,
+            &self.by,
             &|pairs| {
                 let words: Vec<&str> = std::iter::once(target)
                     .chain(pairs.iter().map(String::as_str))
@@ -1599,7 +1602,7 @@ fn planned(names: &Names<'_>, state: &Value) -> Result<Vec<Value>, Stop> {
 }
 
 /// A fact, what it replaced, what that replaced, and so on.
-fn replaced_by(names: &Names<'_>, datum: &Value) -> Result<Vec<Value>, Stop> {
+pub(super) fn replaced_by(names: &Names<'_>, datum: &Value) -> Result<Vec<Value>, Stop> {
     let mut chain = vec![datum.clone()];
     while let Some(replaced) = first(&chain[chain.len() - 1], "replaces") {
         let got = names.ask(&json!({ "do": "get", "ids": [replaced] }))?;

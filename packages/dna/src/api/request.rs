@@ -29,6 +29,9 @@ pub enum Request {
         /// Gives also the facts of the field that do not hold, with what became of each.
         #[serde(default)]
         others_too: bool,
+        /// Tells also in which other scopes a fact about the thing holds.
+        #[serde(default)]
+        scopes_too: bool,
         #[serde(default)]
         asked: Asked,
     },
@@ -112,9 +115,13 @@ pub enum Request {
         /// What leaves a match out.
         #[serde(default)]
         without: Vec<AskedWithout>,
-        /// Leaves out what names a field, so the notes about a thing are given without its facts.
+        /// Gives only what is of this kind, such as the facts whose value is a datum.
+        kind: Option<AskedKind>,
+        /// Leaves out what is of this kind, such as the facts about a thing where its notes are asked for.
+        not_kind: Option<AskedKind>,
+        /// Gives also what connects a datum that was merged with the one that is named.
         #[serde(default)]
-        without_facts: bool,
+        merged_too: bool,
         /// Only what was recorded after this datum.
         after: Option<String>,
         part: Option<AskedPart>,
@@ -192,6 +199,20 @@ impl Request {
             NewView(_) | Capture(_) | Post(_) | Edit(_) | Erase(_) | Drop(_) | Copy(_)
         )
     }
+}
+
+/// What a datum that connects others is, by all that it connects.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AskedKind {
+    /// It names a thing and a field.
+    Fact,
+    /// It names a member and a set.
+    Membership,
+    /// DNA holds something together with it, such as an alias, a merge, a view or a removal.
+    Held,
+    /// Anything else, such as a note.
+    Other,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]

@@ -1,6 +1,7 @@
 //! A new datum, with its name and the aliases that find it again. `datum add` and `set add` make one.
 
 use super::{
+    alias::tell_also_name_of,
     facts::{command, joined, pair, spaced, unspaced, with_by, written, Facts},
     links::{self, Kept, Reads},
     names::{is_identity, Names},
@@ -331,6 +332,7 @@ impl Add {
             &names,
             &self.pairs,
             Reads::Pairs,
+            &self.by,
             &|pairs| self.typed(Some(name), pairs),
             &|pairs| can(pairs).unwrap_or(false),
         )?;
@@ -407,6 +409,14 @@ impl Add {
             lead.push(("name_differs_by_case_from", cli.named(&names, &like)?.into()));
             answer["name_differs_by_case_from"] = like.into();
         }
+        notes.extend(tell_also_name_of(
+            cli,
+            &names,
+            &self.aliases,
+            &id,
+            &mut lead,
+            &mut answer,
+        )?);
         if !kept.is_empty() {
             let counts = names.included()?.contains(&by);
             links::tell_could(
@@ -424,7 +434,7 @@ impl Add {
             lead.push(("note", note.clone().into()));
             answer["note"] = note.into();
         }
-        cli.captured(&answer, &lead, steps);
+        cli.told_apart(&answer, &lead, steps);
         Ok(())
     }
 }

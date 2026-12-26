@@ -117,7 +117,8 @@ pub fn show(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) 
         }
         _ => whole(answer, &[], shown),
     }
-    if how.full {
+    // The table of the newest names each author itself.
+    if how.full && action != "newest" {
         if let Some(names) = answer
             .get("names")
             .filter(|names| names.as_object().is_some_and(|names| !names.is_empty()))
@@ -377,7 +378,7 @@ fn threads(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
 }
 
 /// What the facts of a field of a member hold.
-fn field_of(answer: &Value, member: &Value, field: &str) -> Value {
+fn field_of(answer: &Value, member: &Value, field: &str, full: bool) -> Value {
     let states = each(member, "state").filter(|state| state["field"] == field);
     let (mut totals, mut facts) = (vec![], vec![]);
     for state in states {
@@ -397,7 +398,8 @@ fn field_of(answer: &Value, member: &Value, field: &str) -> Value {
         }
     }
     match totals.is_empty() {
-        true => said_together(&facts, &member["recording"]["by"], false),
+        true => said_together(&facts, &member["recording"]["by"], full),
+        false if full => together(totals),
         false => cut(together(totals)),
     }
 }
@@ -425,7 +427,7 @@ pub(super) fn member_row(
         item.insert("content".into(), cut(member["content"].clone()));
     }
     for field in fields {
-        item.insert(column(typed(field)), field_of(answer, member, field));
+        item.insert(column(typed(field)), field_of(answer, member, field, false));
     }
     let mut all = marks(member);
     all.extend(each(member, "state").flat_map(marks));
@@ -875,11 +877,9 @@ fn get(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
 fn newest(answer: &Value, shown: &mut Shown<'_>, how: &How<'_>) {
     let items: Vec<_> = each(answer, "datums")
         .map(|one| {
-            if how.full {
-                return one.as_object().cloned().unwrap_or_default();
-            }
-            let content = cut(one["content"].clone());
-            let name = field_of(answer, one, "name");
+            let content = one["content"].clone();
+            let name = field_of(answer, one, "name", how.full);
+            let content = if how.full { content } else { cut(content) };
             // A person is made with the name as the content too.
             let content = if content == name { Value::Null } else { content };
             let mut all = marks(one);
@@ -892,7 +892,7 @@ fn newest(answer: &Value, shown: &mut Shown<'_>, how: &How<'_>) {
                 (
                     "says",
                     if content.is_null() {
-                        field_of(answer, one, "text")
+                        field_of(answer, one, "text", how.full)
                     } else {
                         content
                     },

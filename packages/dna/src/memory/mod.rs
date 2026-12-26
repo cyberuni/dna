@@ -1,9 +1,6 @@
 //! A store in memory: the plainest thing that satisfies the ports. The SQLite store must agree with it.
 
-use crate::ask::{
-    newest::{is_for_itself, MADE_FOR_OTHERS},
-    words::caseless,
-};
+use crate::ask::{newest::is_for_itself, words::caseless};
 use crate::{
     ask::{Network, Proposed, Refusal, Toward, Words},
     capture::{prepare, Capture, CaptureRefusal, Written},
@@ -312,8 +309,7 @@ impl Network for Memory {
             if before.is_some_and(|before| *id >= before) || !is_for_itself(datum) {
                 continue;
             }
-            let roles = self.roles(*id)?;
-            if found.len() < most && !roles.iter().any(|role| MADE_FOR_OTHERS.contains(role)) {
+            if found.len() < most {
                 found.push(*id);
             }
         }

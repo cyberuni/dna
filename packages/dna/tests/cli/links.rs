@@ -123,11 +123,15 @@ impl Town {
     /// Runs each command that an answer offers, as it is printed. Of several that change something only one can be
     /// done, so each is tried after a new answer.
     fn follow(&self, told: Told, again: impl Fn() -> Told) {
-        let count = offered(&told).len();
         let mut told = Some(told);
+        let others = |told: &Told| -> Vec<String> {
+            let all = offered(told).into_iter();
+            all.filter(|one| !makes_first(one)).collect()
+        };
+        let count = others(told.as_ref().unwrap()).len();
         for at in 0..count {
             let answer = told.take().unwrap_or_else(&again);
-            let one = offered(&answer).remove(at);
+            let one = others(&answer).remove(at);
             let next = self.ada.place.follow(&one, &self.ada.me);
             let done = next.status == 0 || next.out.contains("is an alias of");
             assert!(
@@ -136,6 +140,20 @@ impl Town {
                 next.out, next.err, answer.out, answer.err
             );
         }
+    }
+
+    /// Where a link leads nowhere, the first offer makes the datum (R1042). Then the same command links to it. The name is
+    /// taken away again, because the next value finds the town as it was.
+    fn add_first(&self, value: &str, first: &str, again: impl Fn() -> Told) {
+        let made = self.ada.place.follow(first, &self.ada.me).done();
+        let id = made.lines().find_map(|line| line.strip_prefix("datum: "));
+        let id = id
+            .unwrap_or_else(|| panic!("R1042: {value:?}: {first}: {made}"))
+            .to_owned();
+        let next = again();
+        assert_eq!(next.status, 0, "R1042: {value:?}: {}{}", next.out, next.err);
+        assert_eq!(self.last_value(), Holds::Link(id.clone()), "R1042: {value:?}");
+        self.ada.done(&["fact", "remove", &id, "name"]);
     }
 
     /// Runs a command with one value, and holds what was recorded against the rules. The words are made anew each time,
@@ -175,6 +193,17 @@ impl Town {
                 assert_eq!(linked.count(), 2, "R1042: {context}");
             }
             self.follow(run(&words()), || run(&words()));
+            // A text that cannot be a name, and the form of an identity, lead to no datum that could be made.
+            let named = &value[1..];
+            let is_identity = named
+                .split_once('/')
+                .is_some_and(|(_, number)| number.parse::<u64>().is_ok());
+            let can_be_made = self.leads(named) == Leads::Nowhere && !named.trim().is_empty() && !is_identity;
+            assert_eq!(makes_first(&help[0]), can_be_made, "R1042: {context}");
+            if can_be_made {
+                assert!(message.contains("add that datum first"), "R1042: {context}");
+                self.add_first(value, &help[0], || run(&words()));
+            }
             return;
         }
         assert_eq!(told.status, 0, "R1041: {context}");
@@ -215,6 +244,11 @@ impl Town {
         all.retain(|one| seen.insert(one.clone()));
         all
     }
+}
+
+/// Whether an offer makes the datum that a link names. The commands here say something in the field `likes`.
+fn makes_first(offer: &str) -> bool {
+    offer.contains(" datum add ") && !offer.contains("likes=")
 }
 
 /// The commands that an answer offers.

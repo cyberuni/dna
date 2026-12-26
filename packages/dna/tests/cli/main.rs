@@ -11,6 +11,7 @@ mod inbox;
 mod lines;
 mod links;
 mod names;
+mod nothing_lost;
 mod renamed;
 mod reviewed;
 mod sets;
@@ -301,7 +302,7 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
     }
     let added = place.run(&["datum", "add", "x", "--by", &me]).done();
     assert!(
-        added.starts_with("datum: ") && added.contains("ids[2]: ") && added.contains("point: "),
+        added.starts_with("datum: ") && added.contains("point: ") && !added.contains("ids["),
         "R579: {added}"
     );
 

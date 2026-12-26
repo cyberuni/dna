@@ -299,7 +299,7 @@ fn a_datum_is_added_with_its_name_and_handles() {
         "n/a dozen",
     ]);
     assert!(
-        out.starts_with("datum: ") && out.contains("ids[10]: "),
+        out.starts_with("datum: ") && out.contains("point: ") && !out.contains("ids["),
         "R885, R579: {out}"
     );
     ada.follow_all(&ada.run(&["datum", "add", "thing", "--alias", "n/13"]));

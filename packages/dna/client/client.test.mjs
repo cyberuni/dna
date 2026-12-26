@@ -79,7 +79,8 @@ async function everything({ ask }) {
 	await keep({ do: 'connecting', connects: [{ to: keys.ann }], corrected_too: true, part: { most: 1 }, asked })
 	const counted = { do: 'connecting', connects: [{ to: keys.ann, role: 'subject' }], count_to: 100, asked }
 	assert.equal((await ask(counted)).answers[0].counted_all, true)
-	assert.equal((await ask({ ...counted, without_facts: true })).answers[0].count, 0)
+	assert.equal((await ask({ ...counted, not_kind: 'fact', merged_too: true, part: {} })).answers[0].count, 0)
+	assert.deepEqual((await ask({ do: 'state', thing: keys.ann, scopes_too: true, asked })).also_holds_in, [])
 	await keep({ do: 'newest', most: 1, fields: ['name'], asked: { view: 'x' } })
 	await keep({ do: 'steps', from: keys.thread, ways: [{ pair: ['set', 'member'] }], asked })
 	await keep({ do: 'copy', place: join(folder, `copy-${count++}.dna`), by })

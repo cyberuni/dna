@@ -64,6 +64,9 @@ only goes up**. The numbers begin at 1, and none is ever reused, also after a dr
   each role, so a question that needs that index writes the role out.
   The field is the one that the pointing datum names. So one field of a thing is found without reading its other facts. 0 stands there for no field, and the
   lowest number there is for several. No datum has either.
+  More indexes hold a part of the table `datum`: `alone` what connects nothing, and `loose` what connects something and is no plain fact, membership, alias or
+  merge. The newest things and notes are found in these two, and so are the few notes among the many datums that connect a person or a set.
+  `named` holds the names, and `called` the texts of the aliases (D149).
 - **`recording`**: who, when, from where and why, for a run of datums. The change feed is this table in order (D49).
 - **`alias`** finds a datum by a text, also a recording by its time, **`place`** finds members by their order, **`newest`** finds the sets in which something
   was said by their newest member (D90), **`erasing`** holds

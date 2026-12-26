@@ -1,46 +1,107 @@
 //! The newest things and notes: what somebody recorded for itself, and not to say something of another datum.
 
-use super::{Network, Reader, Refusal};
-use crate::datum::{vocabulary as v, Content, Datum, Id};
+use super::{Network, Reader, Refusal, Toward};
+use crate::datum::{vocabulary as v, Body, Content, Datum, Id, Link};
 
-/// A datum that connects another in one of these roles says something of it, or puts it in its place. A recording, a fact, a
-/// membership, the connection of an alias and a removal are such datums.
-pub const SAYS_OF_OTHERS: [Id; 21] = [
-    v::RECORDED,
-    v::BY,
-    v::FROM,
-    v::WHY,
-    v::FIELD,
-    v::MEMBER,
-    v::SET,
-    v::ALIAS,
-    v::OF,
-    v::DUPLICATE,
-    v::TYPED,
-    v::TYPE,
-    v::WITHDRAWS,
-    v::CONFIRMS,
-    v::REMOVES,
-    v::TIMELINE,
-    v::VIEW,
-    v::OBSERVED,
-    v::ERASED,
-    v::DROPPED,
-    v::COPIED,
-];
+/// What a datum that connects others is, told by its own connections.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Made {
+    /// It says something of a thing in a field.
+    Fact,
+    /// It puts a member in a set.
+    Membership,
+    /// It holds an alias, a merge, a view or a removal, or it is a record of DNA.
+    Held,
+    /// Anything else, such as a note.
+    Other,
+}
 
-/// What is connected in one of these roles was made for the datum that connects it: the text of an alias, a field, a
-/// date and a view.
-pub const MADE_FOR_OTHERS: [Id; 6] = [v::ALIAS, v::FIELD, v::STARTS_AT, v::ENDS_AT, v::READS, v::VIEW];
-
-/// Whether a datum by its own words is a thing or a note. A thing connects nothing. A note may connect what it is about,
-/// and has a text. A message that answers another has its text in a fact.
-pub fn is_for_itself(datum: &Datum) -> bool {
-    if datum.links.is_empty() {
-        return true;
+impl Made {
+    /// A word alone does not make a datum a fact or a membership, because a note can connect in any role: both parts of the
+    /// pair have to be there.
+    pub fn of(links: &[Link], is_empty: bool) -> Made {
+        let has = |role: Id| links.iter().any(|link| link.role == role);
+        let types = |link: &Link| link.role == v::TYPE && link.to.is_vocabulary();
+        if [v::RECORDED, v::ERASED, v::DROPPED, v::COPIED].into_iter().any(has) {
+            Made::Held
+        } else if has(v::SUBJECT) && has(v::FIELD) {
+            Made::Fact
+        } else if has(v::MEMBER) && has(v::SET) {
+            Made::Membership
+        } else if (has(v::ALIAS) || has(v::DUPLICATE)) && has(v::OF)
+            || has(v::TYPED) && links.iter().any(types)
+            || is_empty && (is_of_a_view(&has) || has(v::WITHDRAWS) || has(v::REMOVES) || has(v::OF))
+        {
+            Made::Held
+        } else {
+            Made::Other
+        }
     }
-    datum.links.iter().all(|link| !SAYS_OF_OTHERS.contains(&link.role))
-        && (matches!(datum.content(), Some(Content::Text(_))) || datum.one(v::ANSWERS).is_some())
+
+    pub fn of_datum(datum: &Datum) -> Made {
+        Made::of(&datum.links, matches!(datum.body, Body::Held(None)))
+    }
+}
+
+/// Which kinds a question takes in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Which {
+    Only(Made),
+    Not(Made),
+}
+
+impl Which {
+    pub fn takes(self, made: Made) -> bool {
+        match self {
+            Which::Only(wanted) => made == wanted,
+            Which::Not(unwanted) => made != unwanted,
+        }
+    }
+}
+
+fn is_of_a_view(has: &impl Fn(Id) -> bool) -> bool {
+    let parts = [v::INCLUDES, v::READS, v::FIELD, v::MAY_DROP, v::MAY_ERASE];
+    has(v::VIEW) && parts.into_iter().any(has)
+}
+
+/// What is connected in one of these roles can have been made only for the datum that connects it: the text of an alias, a
+/// field, a date and a view.
+const MADE_FOR_OTHERS: [Id; 6] = [v::ALIAS, v::FIELD, v::STARTS_AT, v::ENDS_AT, v::READS, v::VIEW];
+
+/// Whether a datum by its own words is a thing or a note. A thing connects nothing. A note connects something and has a
+/// text. A message that answers another has its text in a fact.
+pub fn is_for_itself(datum: &Datum) -> bool {
+    datum.links.is_empty()
+        || Made::of_datum(datum) == Made::Other
+            && (matches!(datum.content(), Some(Content::Text(_))) || datum.one(v::ANSWERS).is_some())
+}
+
+/// Whether a datum was recorded only as a part of what was recorded together with it. What others say of it later changes
+/// nothing, so a thing stays a thing.
+fn is_a_part<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool, Refusal> {
+    let Some(recording) = network.recording(id)? else {
+        return Ok(false);
+    };
+    // An older datum that a later recording names as its reason is still what it was.
+    if recording.why == Some(id) {
+        return Ok(true);
+    }
+    let roles = network.roles(id)?;
+    let beside = |role: Id| -> Result<bool, Refusal> {
+        if !roles.contains(&role) {
+            return Ok(false);
+        }
+        let first = network.together_part(&[(Some(role), id)], None, Toward::End, 1, None)?;
+        Ok(first.first().is_some_and(|first| *first <= recording.id))
+    };
+    for role in MADE_FOR_OTHERS {
+        if beside(role)? {
+            // A chapter that has a name or a place in a list is a thing, also when a fact beside it starts there.
+            let names = network.together(&[(Some(v::SUBJECT), id), (Some(v::FIELD), v::NAME)])?;
+            return Ok(!names.iter().any(|name| *name <= recording.id) && !beside(v::MEMBER)?);
+        }
+    }
+    Ok(false)
 }
 
 /// The things and notes that a store holds, the newest first, whether or not they count or hold.
@@ -62,7 +123,7 @@ fn newest_that<N: Network + ?Sized>(
         let Some(last) = part.last() else { break };
         before = Some(*last);
         for id in part {
-            if found.len() < most && !is_reason(network, id)? && fits(id)? {
+            if found.len() < most && fits(id)? && !is_a_part(network, id)? {
                 found.push(id);
             }
         }
@@ -70,23 +131,49 @@ fn newest_that<N: Network + ?Sized>(
     Ok(found)
 }
 
-/// Whether a datum was recorded to say why the others beside it were. An older datum that a later recording names as its
-/// reason is still what it was.
-fn is_reason<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool, Refusal> {
-    Ok(network
-        .recording(id)?
-        .is_some_and(|recording| recording.why == Some(id)))
-}
-
 impl<N: Network + ?Sized> Reader<'_, N> {
     /// The things and notes that count and were not corrected, removed, erased or dropped, the newest first. They are given
-    /// whatever scope they belong to.
+    /// whatever scope they belong to. Those that were merged are one.
     pub fn newest(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
         newest_that(self.network, before, most, |id| {
-            Ok(self.counted(id)?
-                && !self.held(id)?.is_gone()
-                && !self.is_corrected(id)?
-                && self.what_removed(id, None)?.is_empty())
+            Ok(self.is_there(id)? && self.stands_for_all(id)?)
         })
+    }
+
+    fn is_there(&self, id: Id) -> Result<bool, Refusal> {
+        Ok(self.counted(id)?
+            && !self.held(id)?.is_gone()
+            && !self.is_corrected(id)?
+            && self.what_removed(id, None)?.is_empty())
+    }
+
+    /// Whether it is the one that is listed of those that it was merged with: the first that was merged into no other, or,
+    /// when none of these is there, the first of the others that are.
+    fn stands_for_all(&self, id: Id) -> Result<bool, Refusal> {
+        let mut all = self.merged(id)?;
+        if all.len() == 1 {
+            return Ok(true);
+        }
+        // One can be merged into several that were never merged into each other. Each of them all has to find the same one,
+        // so all that were merged into no other come first, in the order they were recorded.
+        all.sort_unstable();
+        let (mut ends, mut others) = (vec![], vec![]);
+        for one in all {
+            match self.merged_into(one)? == one {
+                true => ends.push(one),
+                false => others.push(one),
+            }
+        }
+        for one in ends.into_iter().chain(others) {
+            let is_listed = one == id
+                || !one.is_vocabulary()
+                    && self.is_there(one)?
+                    && is_for_itself(&*self.held(one)?)
+                    && !is_a_part(self.network, one)?;
+            if is_listed {
+                return Ok(one == id);
+            }
+        }
+        Ok(false)
     }
 }

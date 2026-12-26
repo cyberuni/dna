@@ -300,9 +300,30 @@ fn told(
     find_it(&mut steps, alias, &view);
     let mut lead = vec![("datum", datum.into()), ("alias", alias.into())];
     lead.extend(more);
-    let also = also_name_of(names, alias, datum)?;
-    if !also.is_empty() {
-        lead.push(("also_name_of", cli.named(names, &also)?.into()));
+    if let Some(note) = tell_also_name_of(cli, names, &[alias.to_owned()], datum, &mut lead, &mut answer)? {
+        lead.push(("note", note.clone().into()));
+        answer["note"] = note.into();
+    }
+    cli.captured(&answer, &lead, steps);
+    Ok(())
+}
+
+/// Tells what the aliases that a datum was given are also the name of, and gives a note when that is one who can act.
+pub fn tell_also_name_of(
+    cli: &Cli<'_>,
+    names: &Names<'_>,
+    aliases: &[String],
+    datum: &str,
+    lead: &mut Vec<(&str, Value)>,
+    answer: &mut Value,
+) -> Result<Option<String>, Stop> {
+    let mut all: Vec<Value> = vec![];
+    let mut notes = vec![];
+    for alias in aliases {
+        let also = also_name_of(names, alias, datum)?;
+        if also.is_empty() {
+            continue;
+        }
         // One that the view includes can be called so, and now the text means another where a command takes a person.
         let included = names.included()?;
         if also
@@ -310,17 +331,22 @@ fn told(
             .any(|one| one.as_str().is_some_and(|one| included.iter().any(|id| id == one)))
         {
             let label = cli.labels(names, &[datum.to_owned()])?;
-            let note = match included.iter().any(|id| id == datum) {
+            notes.push(match included.iter().any(|id| id == datum) {
                 true => format!("`--by {alias}` now means {label}"),
                 false => format!("`--by {alias}` is refused as long as the view does not include {label}"),
-            };
-            lead.push(("note", note.clone().into()));
-            answer["note"] = note.into();
+            });
         }
-        answer["also_name_of"] = also.into();
+        for one in also {
+            if !all.contains(&one) {
+                all.push(one);
+            }
+        }
     }
-    cli.captured(&answer, &lead, steps);
-    Ok(())
+    if !all.is_empty() {
+        lead.push(("also_name_of", cli.named(names, &all)?.into()));
+        answer["also_name_of"] = all.into();
+    }
+    Ok((!notes.is_empty()).then(|| notes.join(". ")))
 }
 
 impl AliasDo {

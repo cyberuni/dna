@@ -120,6 +120,10 @@ fn part() -> Value {
 }
 
 /// A question for words is always answered in parts.
+fn kind(description: &str) -> Value {
+    json!({ "enum": ["fact", "membership", "held", "other"], "description": description })
+}
+
 fn part_of_words() -> Value {
     let mut part = part();
     part["description"] =
@@ -302,6 +306,7 @@ pub fn all() -> Vec<Value> {
                 "thing": text("Its identity"),
                 "field": text("Only this field"),
                 "others_too": { "type": "boolean", "description": "Also give, under `others`, the facts that do not hold, and what became of each" },
+                "scopes_too": { "type": "boolean", "description": "Also name, as `also_holds_in`, the other scopes in which a fact about it holds" },
                 "asked": asked()
             }),
             reads(),
@@ -370,7 +375,9 @@ pub fn all() -> Vec<Value> {
                 },
                 "corrected_too": { "type": "boolean", "description": "Also give what was corrected or removed" },
                 "without": without(),
-                "without_facts": { "type": "boolean", "description": "Leave out what names a field, so that the notes about a thing are given without its facts" },
+                "kind": kind("Only the datums of this kind"),
+                "not_kind": kind("Leave out the datums of this kind, such as `fact`, to get the notes about a thing. Not with `kind`"),
+                "merged_too": { "type": "boolean", "description": "Also what connects a datum that was merged with this one. For a `part` of what connects one datum" },
                 "after": text("Only what was recorded after this datum"),
                 "part": part(),
                 "count_to": { "type": "integer", "minimum": 1, "description": "Also count all the matches, and look at no more than so many datums. For one datum in one role" },

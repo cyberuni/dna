@@ -1693,7 +1693,8 @@ fn every_request(for_agents: bool, mut send: impl FnMut(&str, Value) -> Value) {
         json!({ "fact": keys["fact"], "content": 2, "meaning": "happened", "by": by, "view": "x" }),
     );
     send("get", json!({ "ids": [thread] }));
-    send("state", json!({ "thing": thread, "asked": asked }));
+    let state = send("state", json!({ "thing": thread, "scopes_too": true, "asked": asked }));
+    assert_eq!(state["also_holds_in"], json!([]), "R1059, R532");
     send("members", json!({ "set": thread, "asked": asked }));
     if !for_agents {
         send("timeline", json!({ "scope": thread, "asked": asked }));
@@ -1709,7 +1710,7 @@ fn every_request(for_agents: bool, mut send: impl FnMut(&str, Value) -> Value) {
     );
     let some = send("newest", json!({ "most": 1, "fields": ["name"], "asked": asked }));
     assert!(some["datums"][0]["state"].is_array(), "R1039, R532: {some}");
-    let notes = json!({ "connects": [{ "to": thread, "role": "subject" }], "without_facts": true, "count_to": 9, "asked": asked });
+    let notes = json!({ "connects": [{ "to": thread, "role": "subject" }], "not_kind": "fact", "merged_too": true, "part": {}, "count_to": 9, "asked": asked });
     assert_eq!(
         send("connecting", notes)["answers"][0]["count"],
         0,

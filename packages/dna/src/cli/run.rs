@@ -27,6 +27,8 @@ use std::{
 
 /// The most items of a list that are shown, when the command says nothing of how many.
 pub const SHOWN: usize = 30;
+/// The most rows of a table in JSON, and of the newest things and notes with `--full`.
+pub const LISTED: usize = 100;
 /// The newest changes that `dna` alone, and a group alone, show.
 const NEWEST: usize = 5;
 /// The most changes that DNA gives at once when a request does not say.
@@ -740,6 +742,16 @@ impl<'a> Cli<'a> {
 
     /// Shows what a capture made: first what each part of it is, and then every identity and the point.
     pub fn captured(&self, answer: &Value, parts: &[(&str, Value)], steps: Steps<'_>) {
+        self.capture(answer, parts, &["ids", "point", "at"], steps);
+    }
+
+    /// The same where the parts already name each datum that a person can ask about. The identities of the others, such
+    /// as of an alias, are only in JSON.
+    pub fn told_apart(&self, answer: &Value, parts: &[(&str, Value)], steps: Steps<'_>) {
+        self.capture(answer, parts, &["point", "at"], steps);
+    }
+
+    fn capture(&self, answer: &Value, parts: &[(&str, Value)], rest: &[&str], steps: Steps<'_>) {
         if self.out.is_json() {
             return self.out.json(answer);
         }
@@ -747,8 +759,8 @@ impl<'a> Cli<'a> {
         for (name, value) in parts {
             shown.put(name, value.clone());
         }
-        for name in ["ids", "point", "at"] {
-            shown.put(name, answer[name].clone());
+        for name in rest {
+            shown.put(name, answer[*name].clone());
         }
         self.out.shown(shown);
     }
@@ -904,11 +916,16 @@ fn newest_datums(cli: &Cli<'_>, view: Option<&str>, before: Option<&str>) -> Res
     let view = cli.view_in_use(view)?;
     let names = cli.names(view.as_deref());
     let before = before.map(|before| names.datum(before)).transpose()?;
+    let most = if cli.out.is_json() || cli.out.full {
+        LISTED
+    } else {
+        SHOWN
+    };
     let request = match &view {
         Some(view) => json!({
-            "do": "newest", "before": before, "most": SHOWN, "fields": ["name", "text"], "asked": { "view": view },
+            "do": "newest", "before": before, "most": most, "fields": ["name", "text"], "asked": { "view": view },
         }),
-        None => json!({ "do": "newest", "before": before, "most": SHOWN }),
+        None => json!({ "do": "newest", "before": before, "most": most }),
     };
     let answer = names.ask(&request)?;
     if cli.out.is_json() {

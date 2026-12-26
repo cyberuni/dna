@@ -14,6 +14,7 @@ pub mod words;
 pub use connect::{Match, Matches, MatchesPart, Reached, Steps, Way};
 pub use holding::{Lead, Listing, Proposed, Said, SaidPart};
 pub use left::{Condition, Only};
+pub use newest::{Made, Which};
 pub use reader::{Moment, Reader};
 pub use schema::Schema;
 pub use sets::Aliased;
@@ -135,15 +136,15 @@ pub trait Network {
         }
         Ok(found)
     }
-    /// A part of what `together` gives, in the order of `way`, beginning after a datum. With `without_facts` a store may
-    /// leave out what names a field.
+    /// A part of what `together` gives, in the order of `way`, beginning after a datum. With `which` a store may leave out
+    /// what is of another kind.
     fn together_part(
         &self,
         named: &[(Option<Id>, Id)],
         after: Option<Id>,
         way: Toward,
         most: usize,
-        _without_facts: bool,
+        _which: Option<Which>,
     ) -> Result<Vec<Id>, Refusal> {
         let mut found = self.together(named)?;
         found.sort_unstable();
@@ -193,17 +194,18 @@ pub trait Network {
     /// None that holds them is left out. Gives fewer than `most` only when there are no more. Recordings and the words
     /// of the vocabulary are never among them.
     fn holding(&self, words: &Words, after: Option<Id>, way: Toward, most: usize) -> Result<Vec<Proposed>, Refusal>;
-    /// At most so many of the datums that connect `to` in a role, each once, in any order. With `without_facts` it gives none
-    /// that names a field. A store that cannot tell quickly which are plain says of none that
-    /// it is.
-    fn linking(&self, to: Id, role: Id, most: usize, without_facts: bool) -> Result<Vec<Linking>, Refusal> {
+    /// The datums that connect `to` in a role, each once, in any order, and whether that is all. It looks at no more than so
+    /// many. With `which` it gives only those kinds. A store that cannot tell quickly which are plain says of none
+    /// that it is.
+    fn linking(&self, to: Id, role: Id, most: usize, which: Option<Which>) -> Result<(Vec<Linking>, bool), Refusal> {
         let mut found = vec![];
-        for (_, datum) in self.attached(to, Some(role))? {
-            if found.len() == most {
-                break;
-            }
-            if without_facts && self.find(datum)?.is_some_and(|datum| datum.one(v::FIELD).is_some()) {
-                continue;
+        let all = self.attached(to, Some(role))?;
+        let is_all = all.len() <= most;
+        for (_, datum) in all.into_iter().take(most) {
+            if let Some(which) = which {
+                if !self.find(datum)?.is_some_and(|one| which.takes(Made::of_datum(&one))) {
+                    continue;
+                }
             }
             found.push(Linking {
                 datum,
@@ -211,11 +213,10 @@ pub trait Network {
                 is_plain: false,
             });
         }
-        Ok(found)
+        Ok((found, is_all))
     }
-    /// The datums that are for themselves by their own words (`newest::is_for_itself`), and that no other connects as
-    /// something made for it (`newest::MADE_FOR_OTHERS`), the newest first, beginning before one. Gives none only when there
-    /// are no more.
+    /// The datums that are for themselves by their own words (`newest::is_for_itself`), the newest first, beginning before
+    /// one. Gives none only when there are no more.
     fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal>;
     /// The datums that were dropped, in recorded order, beginning after one.
     fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal>;

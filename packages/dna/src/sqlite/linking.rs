@@ -1,11 +1,11 @@
 //! Which of the datums that connect one are plain, told of a hundred thousand of them at once.
 
-use super::{number, packed, stored::stored, Sqlite, DROPPED, NO_FIELD, SEVERAL_FIELDS};
+use super::{number, packed, stored::stored, Sqlite, DROPPED, HELD_EMPTY, NO_FIELD, SEVERAL_FIELDS};
 use crate::{
-    ask::{Linking, Network, Refusal},
-    datum::{vocabulary as v, Id},
+    ask::{Linking, Made, Network, Refusal, Which},
+    datum::{vocabulary as v, Id, Link},
 };
-use rusqlite::types::Value;
+use rusqlite::types::{Value, ValueRef};
 use std::{
     collections::{HashMap, HashSet},
     rc::Rc,
@@ -35,34 +35,116 @@ fn roles() -> String {
     BEARING.map(|role| stored(role).to_string()).join(", ")
 }
 
+/// So many datums are read one by one without a look at whether there is a quicker way.
+const FEW: usize = 1000;
+
+/// Whether what connects a datum in this role is, but for a few, of the kind that the question leaves out, such as the
+/// recordings of a person and the memberships of a set. Those few are looked for among what is loose.
+fn leaves_out_most(role: Id, which: Which) -> bool {
+    match which {
+        Which::Not(Made::Fact) => role != v::SUBJECT,
+        // Nearly all of these are facts.
+        Which::Not(Made::Held) => ![v::FIELD, v::STARTS_AT, v::ENDS_AT].contains(&role),
+        Which::Not(_) => true,
+        Which::Only(_) => false,
+    }
+}
+
 impl Sqlite {
+    /// The datums that connect one in a role and are of these kinds, when most are of another. `None` when the question is
+    /// no such one.
+    pub(super) fn find_the_few(&self, to: Id, role: Id, which: Which) -> Result<Option<Vec<Id>>, Refusal> {
+        if !leaves_out_most(role, which) {
+            return Ok(None);
+        }
+        let mut find = self
+            .file
+            .prepare_cached("select datum from attached where target = ? and role = ? limit ?")?;
+        let limit = i64::try_from(FEW + 1).unwrap_or(i64::MAX);
+        let mut found: Vec<Id> = find
+            .query_map([stored(to), stored(role), limit], |row| number(row, 0))?
+            .collect::<Result<_, _>>()?;
+        if found.len() > FEW {
+            found = self.find_loose(Link { role, to })?;
+            // A fact is never loose, and names a field, so it is found by that.
+            if which.takes(Made::Fact) {
+                let mut facts = self.file.prepare_cached(
+                    "select datum from attached where target = ?1 and role = ?2 and field < 0
+                     union all select datum from attached where target = ?1 and role = ?2 and field > 0",
+                )?;
+                for fact in facts.query_map([stored(to), stored(role)], |row| number(row, 0))? {
+                    found.push(fact?);
+                }
+            }
+        }
+        let mut kept = vec![];
+        for id in found {
+            if self.find(id)?.is_some_and(|datum| which.takes(Made::of_datum(&datum))) {
+                kept.push(id);
+            }
+        }
+        Ok(Some(kept))
+    }
+
     pub(super) fn find_linking(
         &self,
         to: Id,
         role: Id,
         most: usize,
-        without_facts: bool,
-    ) -> Result<Vec<Linking>, Refusal> {
-        // `cross join` keeps the order: what connects the datum first, each then read by its identity.
-        let which = match without_facts {
-            true => format!("and attached.field = {NO_FIELD}"),
-            false => String::new(),
+        which: Option<Which>,
+    ) -> Result<(Vec<Linking>, bool), Refusal> {
+        if let Some(few) = which
+            .map(|which| self.find_the_few(to, role, which))
+            .transpose()?
+            .flatten()
+        {
+            let not_plain = |datum| Linking {
+                datum,
+                by: None,
+                is_plain: false,
+            };
+            return Ok((few.into_iter().map(not_plain).collect(), true));
+        }
+        // `left join` keeps the order: what connects the datum first, each then read by its identity. A recording connects
+        // who made it, and why, and is in a table of its own.
+        let in_run = match which {
+            Some(Which::Not(Made::Fact)) => format!("and attached.field = {NO_FIELD}"),
+            _ => String::new(),
         };
         let mut find = self.file.prepare_cached(&format!(
-            "select attached.datum, datum.links, datum.kind <> {DROPPED}
-             from attached cross join datum on datum.id = attached.datum
-             where attached.target = ? and attached.role = ? {which} limit ?"
+            "select attached.datum, datum.links, datum.kind
+             from attached left join datum on datum.id = attached.datum
+             where attached.target = ? and attached.role = ? {in_run} limit ?"
         ))?;
-        let most = i64::try_from(most).unwrap_or(i64::MAX);
-        let mut rows = find.query([stored(to), stored(role), most])?;
+        let limit = i64::try_from(most.saturating_add(1)).unwrap_or(i64::MAX);
+        let mut rows = find.query([stored(to), stored(role), limit])?;
         let mut found: Vec<Linking> = vec![];
+        let mut looked_at = 0;
         // The thing and the field of each that is a fact.
         let mut facts: Vec<(usize, i64, i64)> = vec![];
         while let Some(row) = rows.next()? {
+            looked_at += 1;
+            if looked_at > most {
+                break;
+            }
             let datum = number(row, 0)?;
+            if row.get_ref(1)? == ValueRef::Null {
+                if which.is_none_or(|which| which.takes(Made::Held)) {
+                    found.push(Linking {
+                        datum,
+                        by: None,
+                        is_plain: false,
+                    });
+                }
+                continue;
+            }
             let links = row.get_ref(1)?.as_blob().ok().and_then(packed::unpack);
             let links = links.ok_or_else(|| Refusal::Damaged(format!("datum {datum} cannot be read")))?;
-            let mut is_plain: bool = row.get(2)?;
+            let kind: i64 = row.get(2)?;
+            if which.is_some_and(|which| !which.takes(Made::of(&links, kind == HELD_EMPTY))) {
+                continue;
+            }
+            let mut is_plain = kind != DROPPED;
             let mut fact = [None; 2];
             for link in &links {
                 is_plain &= !OWN.contains(&link.role);
@@ -106,7 +188,7 @@ impl Sqlite {
             found[at].is_plain &= crowded.is_empty() || !crowded.contains(&(thing, field));
         }
         self.tell_authors(&mut found)?;
-        Ok(found)
+        Ok((found, looked_at <= most))
     }
 
     /// What something bears on, for a question about so many datums.

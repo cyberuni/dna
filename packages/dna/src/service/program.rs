@@ -27,7 +27,8 @@ pub fn version() -> &'static str {
 /// A service from before 4 knows an alias by its old name, `handle` (D145). One from before 5 does not understand
 /// `any_case`, which the commands send (D146). One from before 6 has no words `added beside` and `removes`,
 /// so it refuses what `fact add` and `fact remove` capture, no `also` in an edit, and no `others_too` (D147). One from before 7
-/// does not know the request `newest`, nor `count_to` and `without_facts` in a question for what connects a datum (D148).
+/// does not know the request `newest`, nor `scopes_too` in a question for a state, nor `count_to`, `kind`, `not_kind` and
+/// `merged_too` in one for what connects a datum (D148).
 const OLDEST_SERVICE: u32 = 7;
 /// The lowest number of a program that a service of this DNA can work with.
 /// One from before 4 looks every text up by the old name of an alias, so it could name nothing by a text (D145).

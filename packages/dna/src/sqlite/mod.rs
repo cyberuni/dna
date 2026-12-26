@@ -3,6 +3,7 @@
 mod checking;
 mod copying;
 mod linking;
+mod names;
 mod newest;
 mod packed;
 mod stored;
@@ -12,7 +13,7 @@ pub use copying::{Begun, Settled};
 
 use self::stored::{restored, stored};
 use crate::{
-    ask::{words::caseless, Linking, Network, Place, Proposed, Refusal, Toward, Words},
+    ask::{words::caseless, Linking, Made, Network, Place, Proposed, Refusal, Toward, Which, Words},
     capture::{as_datum, prepare, Capture, CaptureRefusal, Written},
     check::Checked,
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
@@ -67,9 +68,8 @@ const SEVERAL_FIELDS: i64 = i64::MIN;
 const SAYING: &str = "select datum.id from attached cross join datum on datum.id = attached.datum \
                       where attached.target = ? and attached.role = ? and datum.kind = ? and datum.content = ?";
 
-/// Every text that is connected as an alias, and the facts of a field with their texts. A comparison without regard
-/// to letter case reads them all: SQLite compares only ASCII that way.
-const EVERY_ALIAS: &str = "select datum, text from handle";
+/// The facts of a field with their texts. A comparison without regard to letter case reads them all, but for the field
+/// `name`, which has an index.
 const EVERY_SAYING: &str =
     "select datum.id, datum.content from attached cross join datum on datum.id = attached.datum \
                             where attached.target = ? and attached.role = ? and datum.kind = ?";
@@ -272,6 +272,7 @@ impl Sqlite {
         file.execute_batch(&derivations_index())?;
         file.execute_batch(&linking::index())?;
         file.execute_batch(&newest::indexes())?;
+        file.execute_batch(&names::indexes())?;
         // Since form 5. What an earlier form captured is prepared while the store is used.
         if words::is_set_up(&file)? {
             words::keep_to_the_rule(&file)?;
@@ -796,11 +797,23 @@ impl Network for Sqlite {
         after: Option<Id>,
         way: Toward,
         most: usize,
-        without_facts: bool,
+        which: Option<Which>,
     ) -> Result<Vec<Id>, Refusal> {
         let [(role, to)] = named else {
             let mut found = self.together(named)?;
             return way.part(std::mem::take(&mut found), after, most, Id::cmp);
+        };
+        if let (Some(role), Some(which)) = (role, which) {
+            if let Some(mut few) = self.find_the_few(*to, *role, which)? {
+                few.sort_unstable();
+                return way.part(few, after, most, Id::cmp);
+            }
+        }
+        // A fact names a field, and only a fact names a thing and a field.
+        let skips = |field: i64| match which {
+            Some(Which::Not(Made::Fact)) => *role == Some(v::SUBJECT) && field != NO_FIELD,
+            Some(Which::Only(Made::Fact)) => field == NO_FIELD,
+            _ => false,
         };
         let mut found = vec![];
         if role.is_none_or(|role| role == v::RECORDED) {
@@ -831,7 +844,7 @@ impl Network for Sqlite {
                 found_run = next_role.query_row([to, run.0], at).optional()?;
             }
             let Some((role, field)) = found_run else { break };
-            if !without_facts || field == NO_FIELD {
+            if !skips(field) {
                 for id in find.query_map([to, role, field, from, limit], |row| number(row, 0))? {
                     found.push(id?);
                 }
@@ -968,6 +981,9 @@ impl Network for Sqlite {
     /// `cross join` keeps the order: the facts of the field first, each then read by its identity. Without it, SQLite can
     /// read every datum of the store for the text.
     fn saying(&self, field: Id, text: &str) -> Result<Vec<Id>, Refusal> {
+        if field == v::NAME {
+            return self.find_named(text, false);
+        }
         let mut find = self.file.prepare_cached(SAYING)?;
         let found = find
             .query_map(params![stored(field), stored(v::FIELD), TEXT, text], |row| {
@@ -978,19 +994,13 @@ impl Network for Sqlite {
     }
 
     fn aliases_in_any_case(&self, text: &str) -> Result<Vec<Id>, Refusal> {
-        let asked = caseless(text);
-        let mut find = self.file.prepare_cached(EVERY_ALIAS)?;
-        let mut rows = find.query([])?;
-        let mut found = vec![];
-        while let Some(row) = rows.next()? {
-            if caseless(&row.get::<_, String>(1)?) == asked {
-                found.push(number(row, 0)?);
-            }
-        }
-        Ok(found)
+        self.find_called(text)
     }
 
     fn saying_in_any_case(&self, field: Id, text: &str) -> Result<Vec<Id>, Refusal> {
+        if field == v::NAME {
+            return self.find_named(text, true);
+        }
         let asked = caseless(text);
         let mut find = self.file.prepare_cached(EVERY_SAYING)?;
         let mut rows = find.query(params![stored(field), stored(v::FIELD), TEXT])?;
@@ -1026,8 +1036,8 @@ impl Network for Sqlite {
         self.find_holding(words, after, way, most)
     }
 
-    fn linking(&self, to: Id, role: Id, most: usize, without_facts: bool) -> Result<Vec<Linking>, Refusal> {
-        self.find_linking(to, role, most, without_facts)
+    fn linking(&self, to: Id, role: Id, most: usize, which: Option<Which>) -> Result<(Vec<Linking>, bool), Refusal> {
+        self.find_linking(to, role, most, which)
     }
 
     fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {

@@ -143,11 +143,12 @@ pub fn settled(names: &Names<'_>, words: &[String], reads: Reads<'_>) -> Result<
 }
 
 /// Refuses a command with a link that leads to no one datum. `typed` gives the command with other words, and `can` tells
-/// whether that one would be done, so that no other is offered.
+/// whether that one would be done, so that no other is offered. `by` is the author, as typed.
 pub fn all_lead(
     names: &Names<'_>,
     words: &[String],
     reads: Reads<'_>,
+    by: &str,
     typed: &dyn Fn(&[String]) -> Vec<Word>,
     can: &dyn Fn(&[String]) -> bool,
 ) -> Result<(), Stop> {
@@ -164,8 +165,12 @@ pub fn all_lead(
     let why: Vec<String> = failed
         .iter()
         .map(|(at, text, no)| {
+            let first = match no.cause.as_str() {
+                "not-named" => "To link, add that datum first. ",
+                _ => "",
+            };
             format!(
-                "`{}` does not link: {}. To keep it as a text, write `{text}`",
+                "`{}` does not link: {}. {first}To keep it as a text, write `{text}`",
                 words[*at], no.why
             )
         })
@@ -192,7 +197,20 @@ pub fn all_lead(
     for (at, text, _) in &failed {
         as_texts[*at].clone_from(text);
     }
+    // A datum that is not there can be made first. Then the same command links to it.
+    let can_be_text = can(&as_texts);
     offer(as_texts);
+    let makes = can_be_text && names.person(by).is_ok();
+    let mut added: Vec<&str> = vec![];
+    for (at, ..) in failed.iter().filter(|(.., no)| makes && no.cause == "not-named") {
+        let (_, value, _) = parts(names, &words[*at], reads)?;
+        let name = linked(value).unwrap_or_default();
+        if !added.contains(&name) && added.len() < MOST_OFFERED {
+            let words = [command(&["datum", "add"]), written(&[name])].concat();
+            offered.insert(added.len(), with_by(words, by));
+            added.push(name);
+        }
+    }
     let view = names.view_if_any().map(Into::into);
     Err(Stop::offered(refused, Told::Commands(offered, view)))
 }

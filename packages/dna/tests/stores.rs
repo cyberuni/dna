@@ -1,7 +1,7 @@
 //! The SQLite store, which finds datums through indexes, must agree with the one in memory, which scans them all.
 
 use dna::{
-    ask::*,
+    ask::{words::caseless, *},
     capture::*,
     datum::{vocabulary as v, *},
     derive::{Judge, Report, State, Wanted},
@@ -13,7 +13,7 @@ use dna::{
 };
 use proptest::prelude::*;
 use serde_json::{json, Value};
-use std::{fs, path::Path};
+use std::{collections::HashSet, fs, path::Path};
 
 const NOW: i64 = 1_800_000_000_000_000;
 
@@ -104,8 +104,53 @@ enum Step {
         what: usize,
         start: Option<usize>,
     },
+    /// A text that connects anything in any roles, also in those that DNA uses itself.
+    Note {
+        by: usize,
+        links: Vec<(usize, usize)>,
+        text: bool,
+    },
+    /// A datum, and beside it a fact that uses it as a field or a start, and perhaps its name or its place in a set.
+    Used {
+        by: usize,
+        role: usize,
+        beside: usize,
+        why: bool,
+    },
     Drop,
 }
+
+/// Every role that a capture can connect in.
+const ROLES: [Id; 28] = [
+    v::SUBJECT,
+    v::FIELD,
+    v::VALUE,
+    v::BECAUSE,
+    v::BY,
+    v::FROM,
+    v::WHY,
+    v::STARTS_AT,
+    v::ENDS_AT,
+    v::FOLLOWS,
+    v::TIMELINE,
+    v::REPLACES,
+    v::WITHDRAWS,
+    v::CONFIRMS,
+    v::REMOVES,
+    v::MEMBER,
+    v::SET,
+    v::CLAIMED_IN,
+    v::ALIAS,
+    v::DUPLICATE,
+    v::OF,
+    v::READS,
+    v::VIEW,
+    v::OBSERVED,
+    v::DERIVED_FROM,
+    v::ANSWERS,
+    v::TYPED,
+    v::TYPE,
+];
 
 fn any_one() -> std::ops::Range<usize> {
     0..1000
@@ -134,6 +179,10 @@ fn step() -> impl Strategy<Value = Step> {
         3 => (0..3usize, 0..4usize, 0..4usize, prop::option::of(0..4usize), prop::option::of(any_one()))
             .prop_map(|(by, thing, field, start, follows)| Step::Beside { by, thing, field, start, follows }),
         4 => (0..3usize, any_one(), prop::option::of(0..4usize)).prop_map(|(by, what, start)| Step::Remove { by, what, start }),
+        6 => (0..3usize, prop::collection::vec((0..ROLES.len(), 0..4usize), 1..4), any::<bool>())
+            .prop_map(|(by, links, text)| Step::Note { by, links, text }),
+        3 => (0..3usize, 0..6usize, 0..4usize, any::<bool>())
+            .prop_map(|(by, role, beside, why)| Step::Used { by, role, beside, why }),
         4 => Just(Step::Drop),
     ]
 }
@@ -215,6 +264,31 @@ fn act(step: &Step, cast: &Cast, store: &Memory, facts: &[Id], all: &[Id]) -> Ac
         })
     };
     match step {
+        Step::Note { by, links, text } => {
+            let mut note = NewDatum::new();
+            note.content = text.then(|| Content::Text("a note".into()));
+            for (role, to) in links {
+                note = note.link(ROLES[*role], cast.things[*to]);
+            }
+            capture(*by, note)
+        }
+        Step::Used { by, role, beside, why } => {
+            let used = Ref::New(0);
+            let role = [v::FIELD, v::STARTS_AT, v::ENDS_AT, v::ALIAS, v::READS, v::VALUE][*role];
+            let mut datums = vec![NewDatum::saying("used"), NewDatum::new().link(role, used)];
+            datums[1] = datums[1].clone().link(v::SUBJECT, cast.things[0]);
+            match beside {
+                0 => datums.push(NewDatum::fact(used, v::NAME).with("Used")),
+                1 => datums.push(NewDatum::new().link(v::MEMBER, used).link(v::SET, cast.things[1])),
+                _ => {}
+            }
+            Act::Capture(Capture {
+                datums,
+                by: Some(cast.people[*by].into()),
+                why: why.then_some(if *beside == 3 { cast.things[1].into() } else { used }),
+                ..Default::default()
+            })
+        }
         Step::Fact {
             by,
             thing,
@@ -515,7 +589,8 @@ fn what_is_left(store: &dyn Store, settings: &Settings, reader: &Reader<'_, dyn 
                 step: None,
                 author: None,
             }],
-            without_facts: false,
+            which: None,
+            merged_too: false,
             after: None,
         };
         let Ok(asked) = Reader::new(store, settings).unwrap().only(only) else {
@@ -597,84 +672,154 @@ fn in_parts<N: dna::ask::Network + ?Sized>(reader: &Reader<'_, N>, thing: Id, st
     }
 }
 
-/// The count of what connects a datum in a role is how many a look at each finds (R1038).
+/// What a datum that connects others is, told apart here on its own (R1040).
+fn made(datum: &Datum) -> Made {
+    let has = |role: Id| datum.one(role).is_some();
+    let is_empty = datum.content().is_none() && !datum.is_gone();
+    match () {
+        () if has(v::RECORDED) || has(v::ERASED) || has(v::DROPPED) || has(v::COPIED) => Made::Held,
+        () if has(v::SUBJECT) && has(v::FIELD) => Made::Fact,
+        () if has(v::MEMBER) && has(v::SET) => Made::Membership,
+        () if has(v::OF) && (has(v::ALIAS) || has(v::DUPLICATE)) => Made::Held,
+        () if has(v::TYPED) && datum.all(v::TYPE).any(Id::is_vocabulary) => Made::Held,
+        () if is_empty && (has(v::OF) || has(v::WITHDRAWS) || has(v::REMOVES)) => Made::Held,
+        () if is_empty
+            && has(v::VIEW)
+            && [v::INCLUDES, v::READS, v::FIELD, v::MAY_DROP, v::MAY_ERASE]
+                .into_iter()
+                .any(has) =>
+        {
+            Made::Held
+        }
+        () => Made::Other,
+    }
+}
+
+/// The count of what connects a datum in a role is how many a look at each finds (R1038), also of one kind (R1040) and
+/// with what connects those that it was merged with (R1054).
 fn counted<N: dna::ask::Network + ?Sized>(settings: &Settings, reader: &Reader<'_, N>, thing: Id) {
-    for role in [
-        v::VALUE,
-        v::SUBJECT,
-        v::MEMBER,
-        v::SET,
-        v::ANSWERS,
-        v::DERIVED_FROM,
-        v::OF,
-    ] {
+    let find = |id: Id| reader.network().find(id).unwrap().unwrap();
+    for (at, role) in ROLES.into_iter().enumerate() {
         let Ok(whole) = reader.connecting(&[(Some(role), thing)], false) else {
             continue;
         };
-        let only = Only {
-            without_facts: true,
-            ..Default::default()
-        };
-        let notes = Reader::new(reader.network(), settings).unwrap().only(only).unwrap();
-        for one in whole {
+        for one in &whole {
             let count = reader.count(role, thing, one.scope, 1000).unwrap();
             assert_eq!(count, (one.matches.len(), true), "{thing:?} {role:?} {:?}", one.scope);
-            let mut left = one.matches.clone();
-            left.retain(|one| {
-                reader
-                    .network()
-                    .find(one.datum)
-                    .unwrap()
-                    .unwrap()
-                    .one(v::FIELD)
-                    .is_none()
-            });
-            let count = notes.count(role, thing, one.scope, 1000).unwrap();
-            assert_eq!(
-                count,
-                (left.len(), true),
-                "without facts: {thing:?} {role:?} {:?}",
-                one.scope
-            );
-            let part = notes
-                .connecting_part(&[(Some(role), thing)], false, one.scope, None, Toward::Start, 2)
-                .unwrap();
-            left.reverse();
-            left.truncate(2);
-            assert_eq!(part.matches, left);
+        }
+        // All of them for each role would take minutes, so the history picks one, for some of the roles.
+        let kinds = [Made::Fact, Made::Membership, Made::Held, Made::Other];
+        let kinds = kinds.into_iter().flat_map(|made| [Which::Only(made), Which::Not(made)]);
+        let all: Vec<_> = kinds
+            .flat_map(|which| [(Some(which), false), (Some(which), true)])
+            .chain([(None, true)])
+            .collect();
+        let pick = at + format!("{thing:?}").bytes().map(usize::from).sum::<usize>();
+        if pick.is_multiple_of(4) {
+            let (which, merged_too) = all[pick / 4 % all.len()];
+            let only = Only {
+                which,
+                merged_too,
+                ..Default::default()
+            };
+            let some = Reader::new(reader.network(), settings).unwrap().only(only).unwrap();
+            let things = match merged_too {
+                true => reader.merged(thing).unwrap(),
+                false => vec![thing],
+            };
+            for scope in reader.scopes() {
+                let mut left: Vec<Id> = vec![];
+                for thing in &things {
+                    let all = reader.connecting(&[(Some(role), *thing)], false).unwrap();
+                    let all = all.into_iter().filter(|one| one.scope == *scope);
+                    left.extend(all.flat_map(|one| one.matches).map(|one| one.datum));
+                }
+                left.sort_unstable();
+                left.dedup();
+                left.retain(|id| which.is_none_or(|which| which.takes(made(&find(*id)))));
+                let of = format!("{which:?} {merged_too} {thing:?} {role:?} {scope:?}");
+                let count = some.count(role, thing, *scope, 1000).unwrap();
+                assert_eq!(count, (left.len(), true), "{of}");
+                // Without a role, each tells all the roles in which it connects any of them (R1054).
+                let any = some.connecting_part(&[(None, thing)], false, *scope, None, Toward::Start, 1000);
+                for one in any.unwrap().matches {
+                    let links = find(one.datum).links;
+                    let its = links
+                        .iter()
+                        .filter(|link| things.contains(&link.to))
+                        .map(|link| link.role);
+                    let (its, told): (HashSet<Id>, HashSet<Id>) =
+                        (its.collect(), one.roles[0].iter().copied().collect());
+                    assert_eq!(told, its, "{of}");
+                }
+                let (mut read, mut after) = (vec![], None);
+                loop {
+                    let named = [(Some(role), thing)];
+                    let part = some.connecting_part(&named, false, *scope, after, Toward::Start, 2);
+                    let part = part.unwrap();
+                    read.extend(part.matches.iter().map(|one| one.datum));
+                    after = read.last().copied();
+                    if !part.more {
+                        break;
+                    }
+                }
+                left.reverse();
+                assert_eq!(read, left, "{of}");
+            }
         }
     }
 }
 
 /// The newest things and notes, read part by part, are those that a look at every datum finds (R1039).
 fn newest<N: dna::ask::Network + ?Sized>(store: &dyn Store, reader: &Reader<'_, N>) -> String {
-    use dna::ask::newest::{is_for_itself, newest, MADE_FOR_OTHERS};
-    let every = store.changes(BEGINNING, 9999).unwrap();
-    let mut every: Vec<Id> = every
-        .iter()
-        .flat_map(|change| &change.datums)
-        .filter(|datum| is_for_itself(datum) && !datum.is_gone())
-        .map(|datum| datum.id)
-        .filter(|id| {
-            let roles = store.roles(*id).unwrap();
-            let beside = store.recording(*id).unwrap().unwrap();
-            !roles.iter().any(|role| MADE_FOR_OTHERS.contains(role)) && beside.why != Some(*id)
-        })
-        .collect();
-    every.reverse();
-    let (mut read, mut before): (Vec<Id>, _) = (vec![], None);
-    loop {
-        let part = newest(store, before, 3).unwrap();
-        read.extend(&part);
-        before = part.last().copied();
-        if part.len() < 3 {
-            break;
+    use dna::ask::newest::newest;
+    let changes = store.changes(BEGINNING, 9999).unwrap();
+    let mut every: Vec<Id> = vec![];
+    for change in &changes {
+        // Only what was recorded together with a datum tells whether it is a part of that.
+        let beside = |id: Id, roles: &[Id]| {
+            let connects = |one: &Datum| roles.iter().any(|role| one.connects(Some(*role), id));
+            change.datums.iter().any(connects)
+        };
+        for datum in &change.datums {
+            let id = datum.id;
+            let is_note = made(datum) == Made::Other
+                && (matches!(datum.content(), Some(Content::Text(_))) || datum.one(v::ANSWERS).is_some());
+            let is_named = |one: &Datum| one.connects(Some(v::SUBJECT), id) && one.connects(Some(v::FIELD), v::NAME);
+            let is_used = beside(id, &[v::ALIAS, v::FIELD, v::STARTS_AT, v::ENDS_AT, v::READS, v::VIEW]);
+            let is_kept = beside(id, &[v::MEMBER]) || change.datums.iter().any(is_named);
+            let is_part = is_used && !is_kept || change.recording.why == Some(id);
+            if (datum.links.is_empty() || is_note) && !is_part && !datum.is_gone() {
+                every.push(id);
+            }
         }
     }
-    assert_eq!(read, every);
-    let found = reader.newest(None, 9999).unwrap();
-    every.retain(|id| found.contains(id));
-    assert_eq!(found, every);
+    every.reverse();
+    let read_by = |part_of: &dyn Fn(Option<Id>) -> Vec<Id>| {
+        let (mut read, mut before): (Vec<Id>, _) = (vec![], None);
+        loop {
+            let part = part_of(before);
+            read.extend(&part);
+            before = part.last().copied();
+            if part.len() < 3 {
+                return read;
+            }
+        }
+    };
+    assert_eq!(read_by(&|before| newest(store, before, 3).unwrap()), every);
+    // Each one that counts and stands is there, or one that it was merged with is, and none twice.
+    let found = read_by(&|before| reader.newest(before, 3).unwrap());
+    let stands: Vec<Id> = every
+        .iter()
+        .copied()
+        .filter(|id| reader.stands(*id).unwrap() && reader.what_removed(*id, None).unwrap().is_empty())
+        .collect();
+    assert!(found.iter().all(|id| stands.contains(id)));
+    for one in &stands {
+        let mut all = reader.merged(*one).unwrap();
+        all.retain(|one| found.contains(one));
+        assert_eq!(all.len(), 1, "{one:?}");
+    }
     format!("{found:?}")
 }
 
@@ -1118,7 +1263,7 @@ fn words_among_others(store: &mut dyn Store) -> Vec<String> {
             for way in [Toward::End, Toward::Start] {
                 let (mut read, mut after) = (vec![], None);
                 loop {
-                    let part = store.together_part(&[(role, to)], after, way, 2, false).unwrap();
+                    let part = store.together_part(&[(role, to)], after, way, 2, None).unwrap();
                     let Some(last) = part.last() else { break };
                     after = Some(*last);
                     read.extend(part);
@@ -1744,4 +1889,78 @@ fn a_store_with_a_lost_replacement_opens() {
     let got = ask(&mut store, json!({ "do": "get", "ids": [pilot] }));
     assert_eq!(got["datums"][0]["gone"], "erased", "and erased by its identity");
     assert!(store.check().unwrap().is_whole());
+}
+
+/// R1003: a name and an alias are found by an index (D149), and still by the rule for letter case that a look at each would give.
+#[test]
+fn a_name_is_found_alike_whatever_its_letters() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut sqlite = Sqlite::open(&folder.path().join("dna.db")).unwrap();
+    let mut memory = Memory::default();
+    let texts = [
+        "Ann",
+        "ann",
+        "ANN",
+        "Ann ",
+        "Émile",
+        "émile",
+        "ÉMILE",
+        "Straße",
+        "STRASSE",
+        "strasse",
+        "\u{17f}am",
+        "sam",
+        "\u{212a}",
+        "k",
+        "ΌΣΟΣ",
+        "όσος",
+        "a\0B",
+        "a\0b",
+        "a\0É",
+        "12",
+        "",
+    ];
+    let say = |store: &mut dyn Store| {
+        let me = new_view(store).people[0];
+        for text in texts {
+            let mut datums = vec![NewDatum::new(), NewDatum::saying(text)];
+            datums.push(NewDatum::fact(Ref::New(0), v::NAME).with(text));
+            datums.push(NewDatum::fact(Ref::New(0), v::TEXT).with(text));
+            datums.push(NewDatum::new().link(v::ALIAS, Ref::New(1)).link(v::OF, Ref::New(0)));
+            // It is no text, and links to nothing that a name could be.
+            datums.push(NewDatum::fact(Ref::New(0), v::NAME).with(12));
+            let capture = Capture {
+                datums,
+                by: Some(me.into()),
+                ..Default::default()
+            };
+            store.capture(&capture, NOW).unwrap();
+        }
+    };
+    say(&mut sqlite);
+    say(&mut memory);
+    for text in texts {
+        for field in [v::NAME, v::TEXT] {
+            let sorted = |mut found: Vec<Id>| {
+                found.sort_unstable();
+                found
+            };
+            let all = sorted(memory.saying_in_any_case(field, text).unwrap());
+            assert_eq!(
+                sorted(sqlite.saying_in_any_case(field, text).unwrap()),
+                all,
+                "R1003: {text:?}"
+            );
+            let alike = texts.iter().filter(|one| caseless(one) == caseless(text)).count();
+            assert_eq!(all.len(), alike, "R1003: {text:?}");
+            let exact = sorted(memory.saying(field, text).unwrap());
+            assert_eq!(sorted(sqlite.saying(field, text).unwrap()), exact, "R1003: {text:?}");
+            assert_eq!(exact.len(), 1, "R1003: {text:?}");
+        }
+        let mut called = sqlite.aliases_in_any_case(text).unwrap();
+        called.sort_unstable();
+        let mut wanted = memory.aliases_in_any_case(text).unwrap();
+        wanted.sort_unstable();
+        assert_eq!(called, wanted, "R1003: {text:?}");
+    }
 }

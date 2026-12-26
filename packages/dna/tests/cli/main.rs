@@ -8,10 +8,12 @@ mod answers;
 mod case;
 mod facts;
 mod inbox;
+mod lines;
 mod names;
 mod renamed;
 mod reviewed;
 mod sets;
+mod show;
 mod words;
 
 const DNA: &str = env!("CARGO_BIN_EXE_dna");
@@ -76,6 +78,8 @@ impl Place {
             .replace("<name>", "other")
             .replace("<alias>", "other-alias")
             .replace("<value>", "new")
+            .replace("<field>", "colour")
+            .replace("<datum>", "Ada")
             .replace("<file>", &file.display().to_string());
         let mut command = Command::new("sh");
         Self::set(&mut command, self.folder.path());
@@ -129,7 +133,7 @@ const GROUPS: [(&str, &[&str]); 10] = [
         &["add", "capture", "get", "show", "search", "connections", "erase"],
     ),
     ("alias", &["add", "change", "remove", "show", "list"]),
-    ("fact", &["add", "edit", "withdraw", "history", "drop-replaced"]),
+    ("fact", &["add", "change", "correct", "remove", "show"]),
     ("set", &["show", "add", "move"]),
     ("answer", &["keep", "list", "check"]),
     ("thread", &["list", "read", "post"]),
@@ -309,6 +313,18 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
     assert!(sent.starts_with("views[1]{id,name,includes}:\n"), "R575: {sent}");
 }
 
+/// Sets the rule that a field holds one value, as an application does.
+fn rule_of(place: &Place, me: &str, view: &str, field: &str) {
+    let views = place.json(&["view", "list"]);
+    let all = views["views"].as_array().unwrap();
+    let id = all.iter().find(|one| one["name"] == view).unwrap()["id"]
+        .as_str()
+        .unwrap();
+    let says = serde_json::json!({ "view": id, "reads": field, "by rule": "current" });
+    let capture = serde_json::json!({ "by": me, "datums": [{ "connects": says }] });
+    place.run(&["datum", "capture", &capture.to_string()]).done();
+}
+
 #[test]
 fn a_fact_that_disagrees_is_marked() {
     let place = Place::new();
@@ -317,6 +333,10 @@ fn a_fact_that_disagrees_is_marked() {
         r##"{{"by":"{me}","datums":[{{"content":"red","connects":{{"subject":"{thing}","field":"name"}}}},{{"content":"blue","connects":{{"subject":"{thing}","field":"name"}}}}]}}"##
     );
     place.run(&["datum", "capture", &facts]).done();
+    // With no rule for the field, DNA cannot know that the two are one value, and says nothing of it.
+    let state = place.run(&["datum", "show", &thing, "--view", "chat"]).done();
+    assert!(state.starts_with("state[2]{field,value,by,fact}:\n"), "R1018: {state}");
+    rule_of(&place, &me, "chat", "name");
     let state = place.run(&["datum", "show", &thing, "--view", "chat"]).done();
     assert!(
         state.starts_with("state[2]{field,value,by,fact,marks}:\n"),
@@ -562,9 +582,10 @@ fn what_a_datum_says_is_marked_and_counted_whole() {
         r##"{{"by":"{ben}","datums":[{{"content":"other","connects":{{"subject":"{message}","field":"text"}}}}]}}"##
     );
     place.run(&["datum", "capture", &other]).done();
+    rule_of(&place, &me, "both", "text");
     let got = place.run(&["datum", "get", &message, "--view", "both"]).done();
     assert!(
-        got.contains("marks: disagree") && got.contains("(608 characters"),
+        got.contains("marks: disagree") && got.contains("(600 characters") && got.contains("/ other (Ben)"),
         "R578: {got}"
     );
 }

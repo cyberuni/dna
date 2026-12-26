@@ -35,7 +35,7 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
         "datum show",
         &[
             "dna datum show <datum> --view <view>",
-            "dna datum show <datum> --field name --view <view>",
+            "dna datum show <datum> --at 2026-01-01 --view <view>",
         ],
     ),
     (
@@ -85,32 +85,41 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
         "set move",
         &["dna set move <datum> --from todo --to done --by <you> --view <view>"],
     ),
-    ("fact", &["dna fact add <thing> age 30 --by <you> --view <view>"]),
+    ("fact", &["dna fact add <thing> age=30 --by <you> --view <view>"]),
     (
         "fact add",
         &[
-            "dna fact add <thing> age 30 --by <you> --view <view>",
-            "dna fact add <thing> job nurse --starts 2025-03-01 --by <you> --view <view>",
+            "dna fact add <thing> job=nurse city=Rome --by <you> --view <view>",
+            "dna fact add <thing> note='likes green tea' --since 2025-03-01 --by <you> --view <view>",
         ],
     ),
     (
-        "fact edit",
+        "fact change",
         &[
-            "dna fact edit <thing> age 31 --meaning happened --by <you> --view <view>",
-            "dna fact edit --fact <fact> 31 --meaning recorded-wrongly --by <you> --view <view>",
+            "dna fact change <thing> job=doctor --by <you> --view <view>",
+            "dna fact change <fact> 'allergic to all nuts' --by <you> --view <view>",
         ],
     ),
     (
-        "fact withdraw",
+        "fact correct",
         &[
-            "dna fact withdraw <thing> done --by <you> --view <view>",
-            "dna fact withdraw --fact <fact> --by <you>",
+            "dna fact correct <thing> job=doctor --by <you> --view <view>",
+            "dna fact correct <fact> '=a=b' --by <you> --view <view>",
         ],
     ),
-    ("fact history", &["dna fact history <thing> age --view <view>"]),
     (
-        "fact drop-replaced",
-        &["dna fact drop-replaced --by <you> --view <view>"],
+        "fact remove",
+        &[
+            "dna fact remove <thing> job --by <you> --view <view>",
+            "dna fact remove <fact> --by <you> --view <view>",
+        ],
+    ),
+    (
+        "fact show",
+        &[
+            "dna fact show <thing> --view <view>",
+            "dna fact show <thing> age --history --view <view>",
+        ],
     ),
     ("answer", &["dna answer --view <view>"]),
     (

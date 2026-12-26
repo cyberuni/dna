@@ -68,6 +68,10 @@ The specification: "the version of the part it read changed". It is what the Git
 
 Finding of the cold judge, 2026-12-22. It says what holds for "every" and for a sum.
 
+An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Updated: text.
+
+A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The meaning is the same. Updated: text.
+
 ## R803
 
 The specification, "Forgetting": "Everything derived from it goes stale."
@@ -77,6 +81,8 @@ The specification, "Forgetting": "Everything derived from it goes stale."
 F35: a new datum changes an answer though nothing it read has changed.
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. It contradicted R812. Updated: text.
+
+An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Updated: text.
 
 ## R805
 

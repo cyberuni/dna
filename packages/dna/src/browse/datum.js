@@ -20,6 +20,18 @@ export async function open(screen) {
 	let states
 	/** The answers for each role, as they come. */
 	const attached = new Map()
+	/** For each datum that removed or corrected one: who removed, or nothing when it is a correction. */
+	const correctors = new Map()
+	/** Asks for what removed or corrected the attached datums, before they are shown. */
+	async function readCorrectors(answers) {
+		const all = answers.flatMap((one) => one.datums.flatMap(takenBy))
+		const ids = [...new Set(all)].filter((id) => !correctors.has(id))
+		if (!ids.length) return
+		const answer = await ask({ do: 'get', ids, view: screen.settings.view })
+		know(answer)
+		for (const { id, connects, recording } of answer.datums)
+			correctors.set(id, connects.removes || connects.withdraws ? recording?.by : undefined)
+	}
 
 	function draw() {
 		const waits = (words) => () => el('p', { class: 'quiet' }, words)
@@ -41,7 +53,7 @@ export async function open(screen) {
 						`role ${role}`,
 						answers,
 						() =>
-							group(screen, role, answers, () => {
+							group(screen, role, answers, correctors, () => {
 								shown[role] += MOST
 								return refresh()
 							}),
@@ -73,7 +85,10 @@ export async function open(screen) {
 					corrected_too: true,
 					part: { most: (shown[role] ??= MOST) },
 					asked: about,
-				}).then(take((answer) => attached.set(role, answer.answers))),
+				}).then(async (answer) => {
+					await readCorrectors(answer.answers)
+					take((answer) => attached.set(role, answer.answers))(answer)
+				}),
 			),
 		])
 	}
@@ -175,7 +190,7 @@ function field(screen, state) {
 			moments(screen, fact.recording),
 		)
 	return [
-		state.disagree && tag('disagreement', 'warn'),
+		state.disagree && state.rule_set && tag('disagreement', 'warn'),
 		facts.map(value),
 		state.total !== undefined &&
 			el(
@@ -213,7 +228,26 @@ function field(screen, state) {
 	]
 }
 
-function group(screen, role, answers, further) {
+/** What removed or corrected an attached datum. One that was corrected is not also told as removed. */
+function takenBy(one) {
+	return one.corrected ? one.corrected_by : (one.removed_by ?? [])
+}
+
+/** That an attached datum holds no longer: removed, by whom, or else corrected, by what. */
+function changed(one, correctors) {
+	const removal = takenBy(one).find((id) => correctors.get(id))
+	if (removal)
+		return el('span', {}, tag('removed', 'bad'), ' by ', link(correctors.get(removal)), ', ', link(removal, removal))
+	return el(
+		'span',
+		{},
+		tag('corrected', 'bad'),
+		' by ',
+		one.corrected_by.map((id) => [link(id, id), ' ']),
+	)
+}
+
+function group(screen, role, answers, correctors, further) {
 	const more =
 		answers.some((one) => one.more) &&
 		el(
@@ -236,14 +270,7 @@ function group(screen, role, answers, further) {
 				{ class: 'line' },
 				content(one),
 				link(one.id, el('span', { class: 'id' }, one.id)),
-				one.corrected &&
-					el(
-						'span',
-						{},
-						tag('corrected', 'bad'),
-						' by ',
-						one.corrected_by.map((id) => [link(id, id), ' ']),
-					),
+				takenBy(one).length > 0 && changed(one, correctors),
 			),
 			connects(one, [role]),
 			el('div', { class: 'links' }, recording(one.recording), moments(screen, one.recording)),

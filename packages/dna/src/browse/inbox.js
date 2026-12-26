@@ -117,7 +117,7 @@ export async function open(screen) {
 	const toThread = (id) =>
 		el('a', { href: write({ page: 'thread', id, settings: screen.given }), dir: 'auto' }, nameOf(id))
 
-	function wait({ message, facts, threads }) {
+	function wait({ message, facts, isDisputed, threads }) {
 		const key = message.id
 		const area = el('textarea', { id: `answer-${key}`, oninput: () => drafts.set(key, area.value) })
 		area.value = drafts.get(key) ?? ''
@@ -142,8 +142,12 @@ export async function open(screen) {
 						: 'in no thread',
 				),
 			),
-			facts.length > 1 && tag('disagreement', 'warn'),
-			facts.length ? facts.map((fact) => el('div', {}, content(fact))) : content(message),
+			isDisputed && tag('disagreement', 'warn'),
+			facts.length > 1
+				? facts.map((fact) => el('div', {}, link(fact.recording.by), ': ', content(fact)))
+				: facts.length
+					? content(facts[0])
+					: content(message),
 			el('label', { for: area.id }, 'Your answer'),
 			area,
 			where && el('p', {}, el('label', { for: where.id }, 'Answer in '), where),

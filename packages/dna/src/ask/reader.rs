@@ -23,7 +23,7 @@ pub struct Reader<'n, N: Network + ?Sized> {
     counts: Option<HashSet<Id>>,
     world_time: Option<WorldTime>,
     present: i64,
-    /// These five are the same at every moment of one question, so readers of other moments share them.
+    /// These are the same at every moment of one question, so readers of other moments share them.
     datums: Rc<Seen<Id, Option<Rc<Datum>>>>,
     recordings: Rc<Seen<Id, Option<Recording>>>,
     roles: Rc<Seen<Id, Vec<Id>>>,
@@ -32,6 +32,8 @@ pub struct Reader<'n, N: Network + ?Sized> {
     corrected: Seen<Id, bool>,
     taken: Seen<Id, Rc<Taken>>,
     lines: Seen<Id, Option<Rc<HashMap<Id, i64>>>>,
+    /// The line of values that each fact belongs to. What was captured decides it, so it never changes.
+    values: Rc<Seen<Id, Option<Id>>>,
     pub(super) current: Seen<(Id, Id, Option<Id>), Rc<HashSet<Id>>>,
 }
 
@@ -110,6 +112,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             attached: Rc::default(),
             facts: Rc::default(),
             lines: Seen::default(),
+            values: Rc::default(),
             current: Seen::default(),
         };
         let only = match &settings.whose {
@@ -161,6 +164,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             attached: self.attached.clone(),
             facts: self.facts.clone(),
             lines: Seen::default(),
+            values: self.values.clone(),
             current: Seen::default(),
         })
     }
@@ -338,6 +342,95 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(taken)
     }
 
+    /// The first fact of the chain that a fact stands in, through what it replaced.
+    pub(crate) fn first(&self, id: Id) -> Result<Id, Refusal> {
+        Ok(*self.taken(id)?.chain.last().unwrap_or(&id))
+    }
+
+    /// The line of values that a fact belongs to, by the fact that began it, or `None` for the one that the plain facts
+    /// of its source make. A change and a correction belong to the line of the fact that they name (R1019).
+    pub(crate) fn line_of_values(&self, id: Id) -> Result<Option<Id>, Refusal> {
+        let (mut at, mut passed) = (id, vec![]);
+        let mut seen = HashSet::new();
+        let line = 'line: loop {
+            if let Some(line) = self.values.borrow().get(&at) {
+                break *line;
+            }
+            // Facts of one capture can follow each other in a circle.
+            if !seen.insert(at) {
+                break None;
+            }
+            passed.push(at);
+            let taken = self.taken(at)?;
+            for one in &taken.chain {
+                let datum = self.held(*one)?;
+                if datum
+                    .one(v::FIELD)
+                    .is_some_and(|field| datum.connects(Some(v::ADDED_BESIDE), field))
+                {
+                    break 'line Some(*one);
+                }
+            }
+            let field = self.held(at)?.one(v::FIELD);
+            match taken.follows.first() {
+                Some(followed) if self.held(*followed)?.one(v::FIELD) == field => at = *followed,
+                _ => break None,
+            }
+        };
+        self.values
+            .borrow_mut()
+            .extend(passed.into_iter().map(|one| (one, line)));
+        Ok(line)
+    }
+
+    /// The removals that count and are in effect at a place on the timeline of a scope, for a datum or for what it
+    /// replaced. A removal is a datum too, so it can be corrected, end, and be removed itself (R1032).
+    pub(crate) fn removed_by(&self, id: Id, scope: Option<Id>, at: i64) -> Result<Vec<Id>, Refusal> {
+        let mut by = vec![];
+        for earlier in &self.taken(id)?.chain {
+            let mut found = self.attached(*earlier, v::REMOVES)?;
+            let mut next = 0;
+            while next < found.len() {
+                let removal = found[next];
+                next += 1;
+                for replacement in self.attached(removal, v::REPLACES)? {
+                    // It stands in the place of the removal, unless it says itself what it removes.
+                    let datum = self.held(replacement)?;
+                    let removes = datum.one(v::REMOVES).is_none() || datum.connects(Some(v::REMOVES), *earlier);
+                    if removes && !found.contains(&replacement) {
+                        found.push(replacement);
+                    }
+                }
+                if !by.contains(&removal)
+                    && self.stands(removal)?
+                    && self
+                        .span(removal, scope)?
+                        .is_some_and(|span| span.started(at) && !span.over(at))
+                    // A removal names only earlier captures, so this always ends.
+                    && !self.is_removed(removal, scope, at)?
+                {
+                    by.push(removal);
+                }
+            }
+        }
+        Ok(by)
+    }
+
+    /// The removals in effect at the time that is asked about.
+    pub fn what_removed(&self, id: Id, scope: Option<Id>) -> Result<Vec<Id>, Refusal> {
+        self.removed_by(id, scope, self.at(scope)?)
+    }
+
+    pub(crate) fn is_removed(&self, id: Id, scope: Option<Id>, at: i64) -> Result<bool, Refusal> {
+        Ok(!self.removed_by(id, scope, at)?.is_empty())
+    }
+
+    /// Whether a datum that starts there was removed by then, such as a plan that was cancelled. It never held, so it ends
+    /// nothing (R1032).
+    pub(crate) fn never_started(&self, id: Id, scope: Option<Id>, span: Span) -> Result<bool, Refusal> {
+        self.is_removed(id, scope, span.starts)
+    }
+
     pub fn schema(&self) -> &Schema {
         &self.schema
     }
@@ -409,7 +502,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(self.line(Some(scope))?.is_some())
     }
 
-    fn place(&self, point: Id, scope: Option<Id>) -> Result<Option<i64>, Refusal> {
+    pub(crate) fn place(&self, point: Id, scope: Option<Id>) -> Result<Option<i64>, Refusal> {
         match self.line(scope)? {
             Some(line) => Ok(line.get(&point).copied()),
             None => Ok(match self.held(point)?.content() {
@@ -451,8 +544,10 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(starts.zip(ends).map(|(starts, ends)| Span { starts, ends }))
     }
 
-    /// The datum that follows this one, or what it replaced, and has started. It ends this one (R211, R212).
-    pub(super) fn ended_by_follower(&self, id: Id, scope: Option<Id>, at: i64) -> Result<Option<Id>, Refusal> {
+    /// Each datum that follows this one, or what it replaced, and has started, with its start. It ends this one (R211,
+    /// R212). `most` says how many are enough.
+    pub(super) fn followers(&self, id: Id, scope: Option<Id>, at: i64, most: usize) -> Result<Vec<(Id, i64)>, Refusal> {
+        let mut found = vec![];
         for earlier in &self.taken(id)?.chain {
             let mut followers: Vec<Id> = self.attached(*earlier, v::FOLLOWS)?;
             let mut next = 0;
@@ -465,16 +560,27 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
                     }
                 }
                 if follower != id
+                    && !found.iter().any(|(known, _)| *known == follower)
                     && self.stands(follower)?
                     && self.in_scope(follower, scope)?
                     && self.taken(follower)?.follows.contains(earlier)
-                    && self.span(follower, scope)?.is_some_and(|span| span.started(at))
                 {
-                    return Ok(Some(follower));
+                    let span = self.span(follower, scope)?.filter(|span| span.started(at));
+                    let Some(span) = span else { continue };
+                    if !self.never_started(follower, scope, span)? {
+                        found.push((follower, span.starts));
+                        if found.len() == most {
+                            return Ok(found);
+                        }
+                    }
                 }
             }
         }
-        Ok(None)
+        Ok(found)
+    }
+
+    pub(super) fn ended_by_follower(&self, id: Id, scope: Option<Id>, at: i64) -> Result<Option<Id>, Refusal> {
+        Ok(self.followers(id, scope, at, 1)?.first().map(|(id, _)| *id))
     }
 
     pub(crate) fn attached(&self, to: Id, role: Id) -> Result<Vec<Id>, Refusal> {
@@ -528,9 +634,10 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             && self.holds_in_time(id, scope)?)
     }
 
-    /// A correction counts whatever scope it is in (K18).
+    /// A correction counts whatever scope it is in (K18), and so does a removal (R1032).
     pub(crate) fn is_about(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
-        Ok(self.in_scope(id, scope)? || (self.held(id)?.is_correction() && !self.held(id)?.is_fact()))
+        let datum = self.held(id)?;
+        Ok(self.in_scope(id, scope)? || ((datum.is_correction() || datum.is_removal()) && !datum.is_fact()))
     }
 
     pub(crate) fn holds_in_time(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
@@ -539,13 +646,13 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         let Some(span) = self.span(id, scope)? else {
             return Ok(false);
         };
-        if !span.started(at) || span.over(at) {
+        if !span.started(at) || span.over(at) || self.is_removed(id, scope, at)? {
             return Ok(false);
         }
         if let (Some(thing), Some(field)) = (datum.one(v::SUBJECT), datum.one(v::FIELD)) {
             return match self.schema.rule(field).0 {
                 v::CURRENT => Ok(!self.is_corrected(id)? && self.currently(thing, field, scope)?.contains(&id)),
-                // Nothing else ends a fact of a sum.
+                // No other fact ends one of a sum.
                 v::SUM => Ok(true),
                 _ => Ok(self.ended_by_follower(id, scope, at)?.is_none()),
             };

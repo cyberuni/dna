@@ -38,6 +38,8 @@ vocabulary! {
     REPLACES = 30, "replaces";
     WITHDRAWS = 31, "withdraws";
     CONFIRMS = 32, "confirms";
+    // From a time on, a datum holds no longer, and nothing takes its place. It was right until then (D147).
+    REMOVES = 33, "removes";
 
     MEMBER = 40, "member";
     SET = 41, "set";
@@ -80,6 +82,8 @@ vocabulary! {
     READ_TO = 141, "read to";
     DEALT_WITH = 142, "dealt with";
     MENTIONS = 143, "mentions";
+    // A fact that is one more value of its field: it begins a line of its own, and ends no value of another line (D147).
+    ADDED_BESIDE = 144, "added beside";
 
     CURRENT = 200, "current";
     EVERY = 201, "every";

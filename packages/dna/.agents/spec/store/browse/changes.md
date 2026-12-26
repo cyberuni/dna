@@ -158,6 +158,10 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 A correction is part of the record, and hiding what it corrected hides that something was wrong.
 
+Found while checking `fact remove`: the value before a removal was shown as corrected, which says that it was never true, 2026-12-25 (decisions#D147). Updated: text.
+
+An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Updated: text.
+
 ## R613
 
 The state is what a person asks for first.
@@ -165,6 +169,8 @@ The state is what a person asks for first.
 ## R614
 
 The specification: a disagreement is an answer.
+
+The owner approved that several values are not called a disagreement, 2026-12-25 (decisions#D147). Updated: text.
 
 ## R615
 
@@ -347,6 +353,8 @@ The parent takes the first form for granted (Q6), and nothing keeps an applicati
 D56 names the field. Datums made by others may still hold their text as content. Updated through the command: text; added sdd.from dna-spec; added sdd.decided-by decisions#D56.
 
 Finding of the second cold judge, 2026-12-22. The same rule as R614. Updated through the command: text.
+
+The owner approved that several values are not called a disagreement, 2026-12-25 (decisions#D147). Updated: text.
 
 ## R646
 

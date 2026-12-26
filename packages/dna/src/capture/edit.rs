@@ -2,7 +2,7 @@
 
 use super::{Capture, CaptureRefusal, NewDatum, Ref};
 use crate::{
-    ask::{Network, Reader, Refusal, Settings},
+    ask::{moment, Network, Reader, Refusal, Settings, Starts, Taking},
     datum::{vocabulary as v, Content, Id},
 };
 
@@ -31,6 +31,21 @@ pub struct Edit {
     pub by: Option<Ref>,
     pub from: Option<Ref>,
     pub why: Option<Ref>,
+}
+
+impl Capture {
+    /// Puts the datums of another capture of the same author after these, so that both are kept or neither.
+    pub fn and(&mut self, other: Capture) {
+        let before = self.datums.len();
+        self.datums.extend(other.datums.into_iter().map(|mut datum| {
+            for link in &mut datum.links {
+                if let Ref::New(at) = &mut link.to {
+                    *at += before;
+                }
+            }
+            datum
+        }));
+    }
 }
 
 impl Edit {
@@ -72,7 +87,7 @@ impl Edit {
             Err(refusal) => return Err(refusal.into()),
         };
         // The first field says how an edit of the fact is read. The new fact gets every thing and field (R125).
-        let (Some(_), Some(field)) = (fact.one(v::SUBJECT), fact.one(v::FIELD)) else {
+        let (Some(thing), Some(field)) = (fact.one(v::SUBJECT), fact.one(v::FIELD)) else {
             return Err(CaptureRefusal::NotAFact(self.fact));
         };
         let meaning = self.meaning.or(match reader.schema().edit_means(field) {
@@ -95,6 +110,16 @@ impl Edit {
         for scope in &scopes {
             edited = edited.link(v::CLAIMED_IN, *scope);
         }
+        // Who removed it and who edits it did not see each other.
+        let in_scopes = match scopes.is_empty() {
+            true => vec![None],
+            false => scopes.iter().copied().map(Some).collect(),
+        };
+        for scope in in_scopes {
+            if !reader.what_removed(self.fact, scope)?.is_empty() {
+                return Err(CaptureRefusal::Removed(self.fact));
+            }
+        }
         let mut datums = vec![];
         let start = match &self.start {
             Some(Start::Point(point)) => Some(Ref::Held(*point)),
@@ -115,10 +140,36 @@ impl Edit {
         if let Some(start) = start {
             edited = edited.link(v::STARTS_AT, start);
         }
-        edited = match meaning {
-            Meaning::Happened => edited.link(v::FOLLOWS, self.fact),
-            Meaning::RecordedWrongly => edited.link(v::REPLACES, self.fact),
+        let replaces = meaning == Meaning::RecordedWrongly;
+        edited = match replaces {
+            true => edited.link(v::REPLACES, self.fact),
+            false => edited.link(v::FOLLOWS, self.fact),
         };
+        let stated = reader.taking_the_place(&Taking {
+            named: self.fact,
+            thing,
+            field,
+            source: match self.from {
+                Some(Ref::Held(from)) => Some(from),
+                Some(_) => None,
+                // A replacement keeps the source of what it replaces (K19).
+                None if replaces => reader.taken(self.fact)?.source,
+                None => match by {
+                    Ref::Held(by) => Some(by),
+                    _ => None,
+                },
+            },
+            replaces,
+            starts: match &self.start {
+                Some(Start::Point(point)) => Starts::At(*point),
+                Some(Start::Date(date)) => moment::parse(date).map_or(Starts::Now, Starts::On),
+                None if replaces => Starts::AsBefore,
+                None => Starts::Now,
+            },
+        })?;
+        for (role, all) in [(v::FOLLOWS, stated.follows), (v::ADDED_BESIDE, stated.beside)] {
+            edited = all.into_iter().fold(edited, |edited, one| edited.link(role, one));
+        }
         datums.insert(0, edited);
         Ok(Capture {
             datums,

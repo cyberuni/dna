@@ -43,41 +43,41 @@ Give each thing, and each person whom the view does not include, an alias of the
 
 ```sh
 dna datum add --name 'web server' --alias server:web
-dna fact add server:web 'Ubuntu version' 22.04
-dna fact add server:web offset -- -5
+dna fact add server:web 'Ubuntu version'=22.04 offset=-5
 dna datum show server:web
 ```
 
-Put quotes around a text with spaces. Put `--` before a value that starts with a dash, after all options.
+Write each fact as `field=value`. The first `=` parts them. Put quotes around a text with spaces; `=` needs none. `fact add` always adds: when the field then holds several values, the answer lists them under `holds`, with who said each. A new value of one fact stands alone: put `--` before a value that starts with a dash, after all options.
 
 ### Change a fact without losing the old one
 
-`fact add` is refused when the field holds a value. Edit it, and choose the meaning:
+`fact add` says one more value. To put another in the place of what holds, say why:
 
 ```sh
-dna fact edit server:web 'Ubuntu version' 24.04 --meaning happened --starts 2026-04-01
-dna fact edit server:web 'Ubuntu version' 24.10 --meaning recorded-wrongly
-dna fact withdraw server:web 'Ubuntu version'
+dna fact change server:web 'Ubuntu version'=24.04 --since 2026-04-01
+dna fact correct server:web 'Ubuntu version'=24.10
+dna fact remove server:web 'Ubuntu version'
 ```
 
-`happened` means that the world changed. `recorded-wrongly` means that the old value was never true. When several facts hold, name one with `--fact <fact>`.
+`change` means that the world changed. `correct` means that the old value was never true. `remove` means that it no longer holds and nothing takes its place. An earlier value does not come back after `remove`; say it again with `correct` or `change`. A value planned with a later `--since` is cancelled with `dna fact remove <fact>`. Each acts on the one value that holds. When several hold, the command lists them; name one by its identity, with the new value and no field: `dna fact change <fact> <value>`.
 
 ### Ask about the past
 
 ```sh
-dna fact history server:web 'Ubuntu version'
+dna fact show server:web
+dna fact show server:web 'Ubuntu version' --history
 dna datum show server:web --at 2026-01-01
 dna datum show server:web --recorded-by <point>
 ```
 
-`fact history` lists every value, and how each gave way. `--at` asks what held in the world then. `--recorded-by` asks what had been recorded by a date, or by the `point` of an earlier answer.
+`fact show` says the facts that hold now about a datum, or in one field of it, or one fact by its identity. `--history` adds what no longer holds, and `became` says what became of each: `changed`, `corrected`, which means that it was never true, `removed`, `ended`, or `never-held`. A planned value is `not-yet`. `--at` asks what held in the world then. `--recorded-by` asks what had been recorded by a date, or by the `point` of an earlier answer.
 
 ### Keep a list
 
 ```sh
 dna datum add --name Groceries --alias list:groceries
 dna set add list:groceries --name Milk --alias item:milk
-dna fact add item:milk done true
+dna fact add item:milk done=true
 dna set show list:groceries --without-field done
 ```
 
@@ -93,7 +93,7 @@ dna inbox
 dna thread post thread:plans 'Yes' --answers <message>
 ```
 
-`inbox` lists what waits for you. `--direction` on a post asks agents to act. To end a wait without an answer, run `dna datum connections <message> --role subject`, find the datum whose field is `awaits` with `dna datum get <datum>`, and run `dna fact add <wait> 'dealt with' true`.
+`inbox` lists what waits for you. `--direction` on a post asks agents to act. To end a wait without an answer, run `dna datum connections <message> --role subject`, find the datum whose field is `awaits` with `dna datum get <datum>`, and run `dna fact add <wait> 'dealt with'=true`.
 
 ### Keep an answer
 

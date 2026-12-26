@@ -88,12 +88,14 @@ a limit replaces the fact (D20).
   stays true for its own time.
 - **Something was recorded wrongly.** A new fact **replaces** the earlier one, and says so in its role `replaces`. A fact
   can also be **withdrawn** by a datum that names it, with nothing in its place. Both are **corrections**.
+- **Something ended.** A fact, or any other datum, is **removed** by a datum that names it in the role `removes` and starts
+  when it no longer holds. It was right until then, so this is no correction. The removal copies nothing.
 
 A view says, for each field, which of the two an ordinary edit means.
 
-**A correction is a datum, so it can be corrected.** Withdrawing a withdrawal brings the fact back. Withdrawing a
-replacement brings back what it replaced. A correction may name only datums from an earlier capture, so a chain of
-corrections always ends.
+**A correction is a datum, so it can be corrected.** Withdrawing a withdrawal or a removal brings the fact back. Withdrawing a
+replacement brings back what it replaced. A correction or a removal may name only datums from an earlier capture, so a chain of
+them always ends.
 
 **A replacement stands in the place of what it replaced.** It takes the earlier fact's scope, times, cause, source
 and `follows`, except those it states itself. It also corrects everything the earlier fact corrected, so a second edit does not
@@ -117,10 +119,18 @@ DNA has no built-in clock. Two kinds of time are connected, like anything else.
   increasing, so the past never gains a datum. When someone says "I knew this last week", that is separate information.
 
 A fact with no start holds from the beginning of its scope's timeline. A fact holds until the `ends at` it was captured
-with, or until the fact that follows it starts. For a field read as "current", a later fact from the same source also ends the
-earlier one, with or without `follows`. Later means that it starts later, or, when both start together, that it was recorded later. Facts of one capture that start together do not end each other. The source is what the recording says it is `from`, or its author when it says nothing.
-A later fact from another source that follows nothing does not end it: the two disagree. So do two replacements of one same fact,
-whatever their starts, because both claim its place.
+with, until the fact that follows it starts, or until it is removed. For a field read as "current", a later fact from
+the same source also ends the earlier one of its **line of values**, with or without `follows`. The plain facts of one
+source in a field are one line. A fact said as one value beside the others, through the role `added beside`, begins a
+line of its own. A change or a correction belongs to the line of the fact it names. Facts of different lines never end
+each other this way, and nor do two facts of which one connects the other as `added beside`. Later means that it starts
+later, or, when both start together, that it was recorded later. Facts
+of one capture that start together do not end each other. The source is what the recording says it is `from`, or its
+author when it says nothing. A later fact from another source that follows nothing does not end it: the two disagree. So
+do two replacements of one same fact, whatever their starts, because both claim its place.
+
+What a removed fact had ended stays ended. But what was removed before it started, such as a plan, never held, so it ends
+nothing.
 
 An event is placed at a point. Its effects are facts that start there and name the event through `because`. "Ann
 lost an arm in the battle" is a battle, and the fact that she has one arm from then on. When a cause
@@ -158,11 +168,12 @@ has four settings, and each has a default.
 3. Leave out each one with a correction that passes recorded by and whose datums count, and is not itself corrected.
 4. Keep the facts that hold at the chosen world time. Only a fact that reached this step can end another.
 5. Read what is left by the field's **reading rule**: **current** (all that still hold), **every** (all that started, ended
-   or not), **newest from its owner**, a sum, and so on.
+   or not, except those that were removed), **newest from its owner**, a sum, and so on.
 
 A reading rule is attached to the field. Without one, the rule is "current", and for the fields `mentions` and `awaits` it is "every". When more than one fact is still left,
 all are returned with their recordings. **A disagreement is an answer, not an error.** For "every", a fact counts once it has
-started, also after it has ended. For a sum, it counts from its start until its own `ends at`, and no other fact ends it.
+started, also after it has ended, until it is removed. For a sum, it counts from its start until its own `ends at` or its removal, and no
+other fact ends it.
 
 **Latest** is the state asked for with every setting at its default. It moves as datums arrive, and each answer it has
 given stays true for the moment it was asked.
@@ -286,10 +297,10 @@ datum that stands for both.
 
 | For | Roles |
 | --- | --- |
-| Facts | subject, field, value, because |
+| Facts | subject, field, value, because, added beside |
 | Recording | recorded, by, from, why |
 | World time | starts at, ends at, follows, timeline |
-| Correction | replaces, withdraws, confirms |
+| Correction and removal | replaces, withdraws, confirms, removes |
 | Sets and scope | member, set, claimed in |
 | Identity | alias, duplicate, of |
 | Reading | reads, by rule, includes |

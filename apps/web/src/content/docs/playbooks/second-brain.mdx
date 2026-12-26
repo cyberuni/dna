@@ -23,14 +23,14 @@ One thing takes three commands: a name, an address, and one line on why you keep
 
 ```sh
 dna datum add --name ripgrep --alias ripgrep
-dna fact add ripgrep url https://github.com/BurntSushi/ripgrep
-dna fact add ripgrep note "Searches the files of a folder for a pattern, and skips what .gitignore lists."
+dna fact add ripgrep url=https://github.com/BurntSushi/ripgrep
+dna fact add ripgrep note="Searches the files of a folder for a pattern, and skips what .gitignore lists."
 ```
 
 A shell function makes that one line. Here are fourteen more:
 
 ```sh
-save() { dna datum add --name "$1" --alias "$1" && dna fact add "$1" url "$2" && dna fact add "$1" note "$3"; }
+save() { dna datum add --name "$1" --alias "$1" && dna fact add "$1" url="$2" note="$3"; }
 save fd https://github.com/sharkdp/fd "Finds files by their names. Simpler than find."
 save bat https://github.com/sharkdp/bat "Prints a file with syntax highlighting."
 save hyperfine https://github.com/sharkdp/hyperfine "Benchmarks commands: runs each many times and compares."
@@ -132,19 +132,19 @@ datums[2]{id,thing,field,text,by,at}:
 ESLint 9, of April 2024, reads another file. The world changed, so say that it happened:
 
 ```sh
-dna fact edit eslint note "Finds problems in JavaScript. Set up in eslint.config.js." --meaning happened --starts 2024-04-05
+dna fact change eslint note="Finds problems in JavaScript. Set up in eslint.config.js." --since 2024-04-05
 ```
 
 Both notes are kept:
 
 ```sh
-dna fact history eslint note
+dna fact show eslint note --history
 ```
 
 ```text
-facts[2]{value,since,by,how,fact}:
-  Finds problems in JavaScript. Set up in eslint.config.js.,2024-04-05,Ada (6d5s89e1/3),the world changed,6d5s89e1/203
-  Finds problems in JavaScript. Set up in a .eslintrc file.,null,Ada (6d5s89e1/3),"",6d5s89e1/132
+facts[2]{value,since,until,became,into,by,fact}:
+  Finds problems in JavaScript. Set up in eslint.config.js.,2024-04-05,"",holds,"",Ada (6d5s89e1/3),6d5s89e1/203
+  Finds problems in JavaScript. Set up in a .eslintrc file.,"",2024-04-05,changed,6d5s89e1/203,Ada (6d5s89e1/3),6d5s89e1/132
 ```
 
 A search looks at what holds now, so the old file name finds nothing:
@@ -157,7 +157,7 @@ dna datum search eslintrc
 datums: 0 datums say eslintrc
 ```
 
-Ask for the history, as above, to read the old note. If you had only typed it wrongly, use `--meaning recorded-wrongly`. Then `dna datum search eslintrc --corrected-too` also finds the old words.
+Ask for the history, as above, to read the old note. If you had only typed it wrongly, use `fact correct`. Then `dna datum search eslintrc --corrected-too` also finds the old words.
 
 ## 7. Let an agent use it
 

@@ -89,6 +89,57 @@ test('a datum is shown whole, and everything on it leads on (R608 to R617, R664)
 	await page.until(has('part of the starting vocabulary'))
 })
 
+test('a fact that was removed is shown as removed, not as corrected (R612)', async () => {
+	const { page } = await opened(
+		({ thing }) => datum(thing),
+		({ ask, run }) => {
+			const { by } = ask({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
+			const made = ask({
+				do: 'capture',
+				by,
+				datums: [
+					{ key: 'thing', content: 'thing' },
+					{ key: 'pet', content: 'pet' },
+					{ content: 'cat', connects: { subject: '#thing', field: '#pet' } },
+				],
+			}).keys
+			run('fact', 'remove', made.thing, made.pet, '--by', by, '--view', 'x')
+			return made
+		},
+	)
+	await page.until(has('removed'))
+	const shown = await page.run(main)
+	assert.ok(shown.includes('cat'), shown)
+	assert.ok(!shown.includes('corrected'), shown)
+	assert.ok(shown.includes('No fact holds for it'), shown)
+	assert.match(shown, /removed by me/)
+})
+
+test('several values with no rule are shown with who said each, and not as a disagreement', async () => {
+	const { page } = await opened(
+		({ shop }) => datum(shop),
+		({ ask }) => {
+			const { by } = ask({ do: 'new-view', name: 'x', by: 'me', include: ['me', 'you'] })
+			const [, you] = ask({ do: 'views' }).views[0].includes
+			const made = ask({
+				do: 'capture',
+				by,
+				datums: [
+					{ key: 'shop', content: 'shop' },
+					{ content: 'tea', connects: { subject: '#shop', field: 'name' } },
+				],
+			}).keys
+			ask({ do: 'capture', by: you, datums: [{ content: 'coffee', connects: { subject: made.shop, field: 'name' } }] })
+			return made
+		},
+	)
+	// The heading has both names before the facts are read.
+	await page.until(`${has('coffee')} && !${has('Reading what holds for it')}`)
+	const shown = await page.run(main)
+	assert.ok(shown.includes('tea') && shown.includes('you'), shown)
+	assert.ok(!shown.includes('disagreement'), shown)
+})
+
 test('what an answer is unsure of is said beside its field, each in its own words (R615)', async () => {
 	const { told, page, visit } = await opened(
 		({ shop }) => datum(shop),
@@ -226,7 +277,8 @@ test('each recording on a page leads to that moment and to the one before it (R6
 	const { told, page, visit } = await opened(({ eve }) => datum(eve))
 	await page.until(has('Rome'))
 	const recordings = 'document.querySelectorAll("main details.moments").length'
-	assert.ok((await page.run(recordings)) > 5)
+	// What is attached comes after the state, one role at a time.
+	await page.until(`${recordings} > 5`)
 	const open = (within) =>
 		page.run(`(() => {
 			for (const one of document.querySelectorAll('details[open]')) one.open = false

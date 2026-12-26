@@ -182,6 +182,7 @@ flowchart TD
   F -->|E202: counted, not corrected, and holds at the chosen world time| f3[In the answer with its recording, or in the total of a sum]
   F -->|E203: it has not started| f4[Left out]
   F -->|E204: it has ended| f5[Left out, except where the rule is every, or is a sum and only a following or later fact ended it]
+  F -->|E890: a removal of it is in effect| f7[Left out under any reading rule, and given only where corrected datums, or facts that do not hold, are asked for too]
   F -->|E205: its start or its end is not on the timeline of its scope| f6[Reported as unplaced]
   B([A fact that names a cause])
   B -->|E206: the cause is corrected, and neither the fact nor a confirmation of it was captured with the correction or since| b1[Reported as in doubt, on the fact or on its total]
@@ -267,17 +268,23 @@ flowchart TD
   <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D35 -->
 - **R212** (induced) When a fact is replaced in its own scope, the facts that followed it follow the replacement, and end it where they start, except in a field read as a sum (R218) (E204).
   <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D37 -->
-- **R213** (assumed) A fact read as "current" stops holding where a counted, uncorrected fact of the same thing, field, scope, and source (K19) starts later, where merged things are one thing. When both start at the same point, the one captured later ends the other, a replacement taking the place in time of the fact it replaced. Two facts that start at the same point do not end each other by this rule when they were captured together, or when the facts that they stand in the place of were, a fact that replaced nothing standing in its own. Nor do two facts that each replace one same fact, directly or through a chain of replacements, whatever their starts. In each of these cases, one that follows the other still ends it (R211) (E204).
-  <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D35 -->
+- **R213** (assumed) A fact read as "current" stops holding where a counted, uncorrected fact of the same thing, field, scope, and source (K19) starts later, where merged things are one thing. When both start at the same point, the one captured later ends the other, a replacement taking the place in time of the fact it replaced. Two facts that start at the same point do not end each other by this rule when they were captured together, or when the facts that they stand in the place of were, a fact that replaced nothing standing in its own. Nor do two facts that each replace one same fact, directly or through a chain of replacements, whatever their starts. In each of these cases, one that follows the other still ends it (R211). By this rule a fact ends only facts of its own line (R1019) (E204).
+  <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#{D35, D147} -->
+- **R1019** (assumed) The facts of one thing and field in one scope are parted into lines of values, and by R213 a fact ends only facts of its own line. A plain fact neither connects its field as `added beside` nor replaces or follows a fact of the same field, and the plain facts of one source are one line. A fact that connects its field as `added beside` begins a line of its own. Any other fact that replaces or follows a fact of the same field belongs to the line of that fact, through any number of steps. Two sources in one line do not end each other by R213. Nor do two facts of which one connects the other as `added beside`, what one of them replaced counting as itself. A fact is overtaken when one that connects it as `added beside` also follows it and starts no later than it does. An overtaken fact never held, and ends by R213 no fact that was first recorded after the one that overtook it. What it had ended before stays ended (E204).
+  <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D147 -->
+- **R1032** (assumed) A removal is a datum that connects others in the role `removes`. While a removal is counted, not corrected, started, and not at its own end, by the timeline of the scope asked about, no datum that it names holds there, and none that replaced one of them, under any reading rule and in any question for what connects or says something. A removal with no start is in effect from the beginning, and one whose start or end is not on that timeline is not in effect there. A question about a time before the removal, or as recorded before it, answers as before. What a removed fact ended stays ended, except that a fact that was removed no later than it starts, such as a plan that was cancelled, never held and ends none. A removal can itself be corrected and removed, and a replacement of it that names nothing in the role `removes` removes the same. It does not correct what it names (K24), so it changes nothing about corrections, merges, and the parts of a schema, which count at every world time (E890).
+  <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D147 -->
+- **R1033** (assumed) A question for a state that asks for the others too gets, for each field and scope, beside what it gets without asking so, each counted fact of it that the answer does not give, the one recorded first first, with its recording, its source, whether it is in doubt, and what became of it: what corrected it, what removed it, or else which facts ended it by R211 or R213, and whether it starts later than the chosen world time. A fact that was corrected is given no other reason, and one that was removed is not given what ended it. When all of these are empty, it reached the end that it names, or it is unplaced (R223). The answer says when a dropped fact would have been among them. A field of which only such facts are left is given too (E200, E890).
+  <!-- ail sdd.from: UC6; sdd.decided-by: decisions#D147 -->
 - **R214** (induced) A fact that a later one ended does not hold again when that later one ends (E204).
   <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D37 -->
 - **R215** (induced) The state does not return a fact that starts after the chosen world time (E203).
   <!-- ail sdd.from: UC6, dna-spec -->
 - **R216** (assumed) A field to which the schema gives no reading rule is read by its default rule, which is "every" for `mentions` (K49 of the parent) and `awaits` (K36 of the parent), and "current" for every other field, and the answer does not say that a rule could not be used (E208, E210).
   <!-- ail sdd.from: UC6, dna-spec, store#{K49, K36}; sdd.decided-by: decisions#{D23, D119, D120} -->
-- **R217** (induced) A field read as "every" returns each counted, uncorrected fact that has started, also when it has ended (E204, E210).
+- **R217** (induced) A field read as "every" returns each counted, uncorrected fact that has started and was not removed (R1032), also when it has ended (E204, E210, E890).
   <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D23 -->
-- **R218** (induced) A field read as a sum returns only the total, without the facts themselves except as R219, R223, and R287 name them, of the counted, uncorrected facts that have started, without those whose own end is reached. A fact that follows or comes later ends none of them (E204, E211).
+- **R218** (induced) A field read as a sum returns only the total, without the facts themselves except as R219, R223, and R287 name them, of the counted, uncorrected facts that have started, without those whose own end is reached or that were removed (R1032). A fact that follows or comes later ends none of them (E204, E211, E890).
   <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D23 -->
 - **R219** (assumed) A field read as a sum gives no total when a fact that it would add up (R218) is no number, and names each such fact (E212).
   <!-- ail sdd.from: UC6 -->
@@ -307,6 +314,8 @@ flowchart TD
   <!-- ail sdd.from: UC6 -->
 - **R300** (assumed) The state of a field says that its facts disagree when the field is read as "current" and more than one fact is left, and never when it is read by another rule. So several mentions (K49 of the parent) of one message do not disagree, and neither do several of its waits (K36 of the parent), by the default rule (E208, E210).
   <!-- ail sdd.from: UC6, store#{K49, K36}; sdd.decided-by: decisions#{D119, D120} -->
+- **R1020** (assumed) The state of a field that is read for its facts says under `rule_set` whether a schema of the view sets a rule for the field, so that who reads it can tell a disagreement that an application expects from several values that may all be true (E208).
+  <!-- ail sdd.from: UC6; sdd.decided-by: decisions#D147 -->
 
 ### UC7
 
@@ -416,7 +425,7 @@ flowchart TD
 
 ### UC11
 
-- **R258** (induced) A question that does not ask for corrected datums too, for what connects a datum in a role, returns, for each scope it asks about, every counted, uncorrected datum of that scope (K33) that does and that holds at the chosen world time, and no other. A fact does not hold once a counted, uncorrected fact of the same scope that follows it has started, except in a field read as a sum (R218). In a field read as "current", it does not hold either once a later one has ended it (R213). A datum with neither a start nor an end that nothing ended always holds (E226).
+- **R258** (induced) A question that does not ask for corrected datums too, for what connects a datum in a role, returns, for each scope it asks about, every counted, uncorrected datum of that scope (K33) that does and that holds at the chosen world time, and no other. A fact does not hold once a counted, uncorrected fact of the same scope that follows it has started, except in a field read as a sum (R218). In a field read as "current", it does not hold either once a later one has ended it (R213). A datum that was removed does not hold (R1032). A datum with neither a start nor an end that nothing ended or removed always holds (E226, E890).
   <!-- ail sdd.from: UC11, dna-spec; sdd.decided-by: decisions#D26 -->
 - **R972** (assumed) A datum that is not a fact, such as a membership, does not hold once a counted, uncorrected datum of the same scope that follows it has started. When it was replaced in its own scope, what followed it follows the replacement. For a question by alias, an alias, whatever its scope, is ended only by a follower that is in no scope (E219, E222, E226).
   <!-- ail sdd.from: UC11, UC9, UC10 -->
@@ -424,8 +433,10 @@ flowchart TD
   <!-- ail sdd.from: UC11, dna-spec; sdd.decided-by: decisions#D26 -->
 - **R260** (directed) A question that names several datums, each with a role or with any role, returns every datum that connects all of them so, which is each datum that the same question would return for every one of them alone, and no other. Each comes with every role in which it connects each of the named datums, among the roles the question asks for, and the order in which the datums are named changes neither which datums are returned nor their roles (E226).
   <!-- ail sdd.from: UC11; sdd.decided-by: Council 2026-12-24, decisions#D136 -->
-- **R261** (assumed) A question for corrected datums too also returns, for each scope, every counted, corrected datum of that scope (K33) that connects so, at whatever world time it held, each reported as corrected (E226).
+- **R261** (assumed) A question for corrected datums too also returns, for each scope, every counted, corrected datum of that scope (K33) that connects so, at whatever world time it held, each reported as corrected (E226). It returns removed ones too (R1035).
   <!-- ail sdd.from: UC11, dna-spec; sdd.decided-by: decisions#D19 -->
+- **R1035** (assumed) A question for corrected datums too, for what connects a datum or for words, also returns each counted, uncorrected datum that does not hold because it was removed (R1032). It is reported as not corrected, with each removal of it that is in effect (E226, E875, E890).
+  <!-- ail sdd.from: UC11, UC45; sdd.decided-by: decisions#D147 -->
 - **R262** (assumed) A question for what connects a datum that nothing matches is answered as having no match (E227).
   <!-- ail sdd.from: UC11 -->
 - **R270** (assumed) A question for a part of what connects a datum gives, for each scope it asks about, the number it asks for, or all that remain in that direction when they are fewer, forward from the first recorded or back from the last recorded, in recorded order (K25), or on from a continuation (K32) of such a part in the same direction (E233).

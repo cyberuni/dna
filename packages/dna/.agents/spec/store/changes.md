@@ -362,6 +362,8 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 
 Second code review, 2026-12-25 (decisions#D144). It named itself.
 
+An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Updated: text.
+
 ## K19
 
 The specification, "Time". Its list of what a replacement takes over does not name the source. Without it, a correction by someone else would bring back the older fact that the corrected one had ended. Reported as a gap of the specification.
@@ -756,6 +758,8 @@ Added on 2026-12-22, from the text of R258, because R261 and R264 rest on it too
 
 It was also made to say what a question about no scope asks for.
 
+An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Updated: text.
+
 ## K34
 
 Added on 2026-12-22, from the text of R252, because R253 and R254 rest on it too.
@@ -805,6 +809,8 @@ Agent's choice, 2026-12-24 (decisions#D124). dna#49: an answer by anyone ended t
 Agent's choice, 2026-12-24 (decisions#D124). Says whose answer counts, and that merged people are one. Updated through the command: text.
 
 Agent's choice, 2026-12-24. Wording from the spec judge. Merged people are one only for who captured the answer. Updated through the command: text.
+
+A judge of the text found that a wait stayed over by this text after what ended it was removed, 2026-12-25 (decisions#D147). The text follows the program, as the agent chose. Updated: text.
 
 ## K37
 

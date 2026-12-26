@@ -1241,3 +1241,432 @@ fn what_followed_a_replaced_fact_ends_its_replacement_under_every_rule() {
     assert_eq!(corrected(first), [(first, false)], "R292");
     assert_eq!(corrected(replacement), [(first, true), (second, false)], "R292");
 }
+
+fn date(text: &str) -> i64 {
+    moment::parse(text).unwrap()
+}
+
+fn at(w: &World, text: &str, thing: Id, field: Id) -> Vec<Id> {
+    let reader = w.with(|s| s.world_time = Some(WorldTime::Time(date(text)))).unwrap();
+    one(&reader, thing, field)
+}
+
+fn beside(thing: Id, field: Id, says: &str) -> NewDatum {
+    NewDatum::fact(thing, field).with(says).link(v::ADDED_BESIDE, field)
+}
+
+fn removes(what: Id) -> NewDatum {
+    NewDatum::new()
+        .link(v::REMOVES, what)
+        .link(v::STARTS_AT, Ref::Recording)
+}
+
+/// Who and what the tests of lines and removals are about, with days to start from.
+fn people(w: &mut World) -> [Id; 5] {
+    ["ann", "job", "2010-01-01", "2020-01-01", "2040-01-01"].map(|text| w.named(text))
+}
+
+#[test]
+fn facts_of_different_lines_never_end_each_other() {
+    let mut w = World::new();
+    let [ann, job, _, y2020, _] = people(&mut w);
+    // R1019, whichever is plain, has a start, or was captured last.
+    let plain = |says: &str| NewDatum::fact(ann, job).with(says);
+    let nurse = w.put(plain("nurse").link(v::STARTS_AT, y2020));
+    let vet = w.put(beside(ann, job, "vet"));
+    let cook = w.put(beside(ann, job, "cook"));
+    assert_eq!(one(&w.ask(), ann, job), [nurse, vet, cook], "R1019");
+    let pilot = w.put(plain("pilot").link(v::STARTS_AT, Ref::Recording));
+    assert_eq!(one(&w.ask(), ann, job), [vet, cook, pilot], "R213, R1019");
+    // A change and a correction stay in the line of what they name, through any number of steps.
+    let happened = |fact, by| Edit::of(fact, by).meaning(Meaning::Happened);
+    let wrongly = |fact, by| Edit::of(fact, by).meaning(Meaning::RecordedWrongly);
+    let judge = w.edit(wrongly(vet, w.me).to("judge")).unwrap();
+    let baker = w.edit(happened(judge, w.me).to("baker")).unwrap();
+    assert_eq!(one(&w.ask(), ann, job), [cook, pilot, baker], "R1019");
+    let clerk = w.edit(happened(pilot, w.me).to("clerk")).unwrap();
+    assert_eq!(one(&w.ask(), ann, job), [cook, baker, clerk], "R1019, R1021");
+}
+
+#[test]
+fn in_one_line_a_later_start_of_the_same_source_ends_an_earlier_one() {
+    let mut w = World::new();
+    let [ann, job, _, _, y2040] = people(&mut w);
+    for first in [beside(ann, job, "nurse"), NewDatum::fact(ann, job).with("nurse")] {
+        let nurse = w.put(first);
+        let happened = |fact, by| Edit::of(fact, by).meaning(Meaning::Happened);
+        let plan = happened(nurse, w.me).to("doctor").starting(Start::Point(y2040));
+        let doctor = w.edit(plan).unwrap();
+        let vet = w.edit(happened(nurse, w.me).to("vet")).unwrap();
+        let surgeon = w.edit(happened(vet, w.me).to("surgeon")).unwrap();
+        assert_eq!(one(&w.ask(), ann, job), [surgeon], "R1019");
+        assert_eq!(at(&w, "2041-01-01", ann, job), [doctor], "R1019");
+        for gone in [doctor, surgeon] {
+            w.put(NewDatum::new().link(v::REMOVES, gone));
+        }
+        w.put(removes(vet));
+        w.put(removes(nurse));
+    }
+    // What two sources say of one fact is a disagreement, also in one line.
+    let bob = w.named("bob");
+    w.part(NewDatum::new().link(v::INCLUDES, bob));
+    let nurse = w.put(beside(ann, job, "nurse"));
+    let mine = w
+        .edit(Edit::of(nurse, w.me).to("a").meaning(Meaning::Happened))
+        .unwrap();
+    let his = w.edit(Edit::of(nurse, bob).to("b").meaning(Meaning::Happened)).unwrap();
+    assert_eq!(one(&w.ask(), ann, job), [mine, his], "R1019");
+}
+
+#[test]
+fn a_program_that_names_the_first_fact_each_time_has_one_value() {
+    let mut w = World::new();
+    let [ann, _, y2010, y2020, _] = people(&mut w);
+    for (field, is_beside) in [("status", false), ("mood", true)] {
+        let status = w.named(field);
+        let mut todo = NewDatum::fact(ann, status).with("todo").link(v::STARTS_AT, y2020);
+        if is_beside {
+            todo = todo.link(v::ADDED_BESIDE, status);
+        }
+        let todo = w.put(todo);
+        for says in ["doing", "review", "done"] {
+            let edit = Edit::of(todo, w.me).meaning(Meaning::Happened).to(says);
+            let new = w.edit(edit).unwrap();
+            assert_eq!(one(&w.ask(), ann, status), [new], "R1021: {says}");
+        }
+        // One from an earlier time holds until the one after it starts.
+        let early = Edit::of(todo, w.me).meaning(Meaning::Happened).to("early");
+        let early = w.edit(early.starting(Start::Point(y2010))).unwrap();
+        assert_eq!(at(&w, "2021-01-01", ann, status), [early], "R1021");
+        let held = one(&w.ask(), ann, status);
+        assert!(held.len() == 1 && held != [early], "R1021: {held:?}");
+    }
+}
+
+#[test]
+fn a_change_from_before_an_earlier_value_holds() {
+    let mut w = World::new();
+    let [ann, _, y2010, y2020, _] = people(&mut w);
+    for (field, is_beside) in [("job", false), ("role", true)] {
+        let job = w.named(field);
+        let mut nurse = NewDatum::fact(ann, job).with("nurse").link(v::STARTS_AT, y2020);
+        if is_beside {
+            nurse = nurse.link(v::ADDED_BESIDE, job);
+        }
+        let nurse = w.put(nurse);
+        let boss = w
+            .edit(Edit::of(nurse, w.me).meaning(Meaning::Happened).to("boss"))
+            .unwrap();
+        let cook = Edit::of(boss, w.me).meaning(Meaning::Happened).to("cook");
+        let cook = w.edit(cook.starting(Start::Point(y2010))).unwrap();
+        assert_eq!(one(&w.ask(), ann, job), [cook], "R1036");
+        assert_eq!(at(&w, "2021-01-01", ann, job), [cook], "R1036");
+        let follows: Vec<Id> = w.store.find(cook).unwrap().unwrap().all(v::FOLLOWS).collect();
+        assert_eq!(follows, [boss, nurse], "R1036");
+    }
+}
+
+#[test]
+fn whatever_is_changed_in_whatever_order_one_value_holds() {
+    // A simple series of numbers, the same in every run.
+    let mut seed = 1u64;
+    let mut pick = |below: usize| {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (seed >> 33) as usize % below
+    };
+    let days = ["2012-01-01", "2016-01-01", "2020-01-01", "2032-01-01", "2036-01-01"];
+    for round in 0..300 {
+        let mut w = World::new();
+        let [ann, job, ..] = people(&mut w);
+        let points = days.map(|day| w.named(day));
+        let mut first = NewDatum::fact(ann, job).with("0");
+        if round % 2 == 0 {
+            first = first.link(v::ADDED_BESIDE, job);
+        }
+        let mut story = vec![];
+        let mut earliest = i64::MIN;
+        if pick(3) > 0 {
+            let day = pick(3);
+            first = first.link(v::STARTS_AT, points[day]);
+            earliest = date(days[day]);
+            story.push((0, Some(day)));
+        }
+        let mut facts = vec![w.put(first)];
+        for says in 1..=1 + pick(5) {
+            // Any of them can be named, also one that was changed long ago.
+            let named = pick(facts.len());
+            let mut edit = Edit::of(facts[named], w.me).meaning(Meaning::Happened);
+            let day = Some(pick(8)).filter(|day| *day < days.len());
+            if let Some(day) = day {
+                edit = edit.starting(Start::Point(points[day]));
+                earliest = earliest.min(date(days[day]));
+            }
+            facts.push(w.edit(edit.to(says as i64)).unwrap());
+            story.push((named, day));
+        }
+        for asked in ["2013-01-01", "2017-01-01", "2021-01-01", "2033-01-01", "2037-01-01"] {
+            let held = at(&w, asked, ann, job);
+            let least = usize::from(date(asked) >= earliest);
+            assert!(
+                (least..=1).contains(&held.len()),
+                "R1021, R1036: {held:?} hold at {asked}: {story:?}, {facts:?}"
+            );
+        }
+        assert_eq!(one(&w.ask(), ann, job).len(), 1, "R1021, R1036: {story:?}");
+    }
+}
+
+#[test]
+fn a_change_ends_only_the_fact_that_it_names() {
+    let mut w = World::new();
+    let [ann, pet, y2010, y2020, _] = people(&mut w);
+    let both = ["cat", "dog"].map(|says| NewDatum::fact(ann, pet).with(says));
+    let ids = w.by(w.me, both.to_vec());
+    let is_beside = |w: &World, id: Id| w.store.find(id).unwrap().unwrap().one(v::ADDED_BESIDE).is_some();
+    let happened = |fact, by| Edit::of(fact, by).meaning(Meaning::Happened);
+    let eel = w.edit(happened(ids[0], w.me).to("eel")).unwrap();
+    assert_eq!(one(&w.ask(), ann, pet), [ids[1], eel], "R1021");
+    assert!(is_beside(&w, eel), "R1021");
+    // With no other there, the change is what it was in 0.1.0.
+    let bob = w.named("bob");
+    w.part(NewDatum::new().link(v::INCLUDES, bob));
+    let size = w.named("size");
+    let small = w.put(NewDatum::fact(ann, size).with("s").link(v::STARTS_AT, y2020));
+    let large = w.edit(happened(small, w.me).to("l")).unwrap();
+    assert!(!is_beside(&w, large), "R1021");
+    // From before the start of what it follows, it would be ended by that.
+    let medium = happened(large, w.me).to("m").starting(Start::Point(y2010));
+    let medium = w.edit(medium).unwrap();
+    assert!(is_beside(&w, medium), "R1021");
+    assert_eq!(one(&w.ask(), ann, size), [medium], "R1021");
+}
+
+#[test]
+fn a_removal_ends_a_fact_from_its_start_on() {
+    let mut w = World::new();
+    let [ann, job, y2010, y2020, y2040] = people(&mut w);
+    let nurse = w.put(NewDatum::fact(ann, job).with("nurse").link(v::STARTS_AT, y2010));
+    let doctor = w.put(NewDatum::fact(ann, job).with("doctor").link(v::STARTS_AT, y2020));
+    let before = w.store.last().unwrap().unwrap().id;
+    let removal = w.put(removes(doctor));
+    // What gave way to it stays ended, and the past answers as before.
+    assert_eq!(one(&w.ask(), ann, job), [], "R1032");
+    assert_eq!(at(&w, "2021-01-01", ann, job), [doctor], "R1032");
+    assert_eq!(at(&w, "2015-01-01", ann, job), [nurse], "R1032");
+    let then = w.with(|s| s.recorded_by = Some(RecordedBy::Datum(before))).unwrap();
+    assert_eq!(one(&then, ann, job), [doctor], "R1032");
+    let found = w.ask().connecting(&[(Some(v::SUBJECT), ann)], false).unwrap();
+    assert_eq!(found[0].matches, [], "R1032");
+    let found = w.ask().connecting(&[(Some(v::SUBJECT), ann)], true).unwrap();
+    assert_eq!(found[0].matches.len(), 1, "R1035");
+    assert_eq!(
+        (found[0].matches[0].corrected, &found[0].matches[0].removed_by),
+        (false, &vec![removal])
+    );
+    // Withdrawn, it ended nothing. Removed itself, it ends the fact only until then.
+    let undo = w.put(NewDatum::new().link(v::WITHDRAWS, removal));
+    assert_eq!(one(&w.ask(), ann, job), [doctor], "R1032");
+    w.put(NewDatum::new().link(v::WITHDRAWS, undo));
+    assert_eq!(one(&w.ask(), ann, job), [], "R1032");
+    w.put(NewDatum::new().link(v::REMOVES, removal).link(v::STARTS_AT, y2040));
+    assert_eq!(one(&w.ask(), ann, job), [], "R1032");
+    assert_eq!(at(&w, "2041-01-01", ann, job), [doctor], "R1032");
+}
+
+#[test]
+fn a_removal_counts_by_who_captured_it_and_stays_through_a_correction() {
+    let mut w = World::new();
+    let [ann, job, ..] = people(&mut w);
+    let bob = w.named("bob");
+    let nurse = w.put(beside(ann, job, "nurse"));
+    w.by(bob, vec![removes(nurse)]);
+    assert_eq!(one(&w.ask(), ann, job), [nurse], "R1032");
+    let every = w.with(|s| s.whose = Whose::Every).unwrap();
+    assert_eq!(one(&every, ann, job), [], "R1032");
+    w.part(NewDatum::new().link(v::INCLUDES, bob));
+    assert_eq!(one(&w.ask(), ann, job), [], "R1032");
+    // The right words of a fact that is gone do not bring it back.
+    let fixed = w.put(NewDatum::fact(ann, job).with("a nurse").link(v::REPLACES, nurse));
+    assert_eq!(one(&w.ask(), ann, job), [], "R1032");
+    let state = &w.ask().field(ann, job).unwrap()[0];
+    let others = w.ask().others(ann, state).unwrap().facts;
+    let told: Vec<_> = others
+        .iter()
+        .map(|one| (one.fact.id, one.corrected_by.len(), one.removed_by.len()))
+        .collect();
+    assert_eq!(told, [(nurse, 1, 0), (fixed, 0, 1)], "R1033");
+    // An edit of it is refused, because who edits did not see the removal.
+    let edit = Edit::of(fixed, w.me).to("vet").meaning(Meaning::Happened);
+    assert_eq!(w.edit(edit), Err(CaptureRefusal::Removed(fixed)), "R1034");
+    // A removal names what was there before it.
+    let capture = Capture {
+        datums: vec![beside(ann, job, "x"), NewDatum::new().link(v::REMOVES, Ref::New(0))],
+        by: Some(w.me.into()),
+        ..Default::default()
+    };
+    let refused = w.store.capture(&capture, w.now);
+    assert_eq!(refused, Err(CaptureRefusal::CorrectsItsOwnCapture(1)), "R120");
+}
+
+#[test]
+fn a_plan_that_was_cancelled_ends_nothing() {
+    let mut w = World::new();
+    let [ann, job, _, _, y2040] = people(&mut w);
+    let nurse = w.put(NewDatum::fact(ann, job).with("nurse"));
+    for follows in [false, true] {
+        let mut plan = NewDatum::fact(ann, job).with("doctor").link(v::STARTS_AT, y2040);
+        if follows {
+            plan = plan.link(v::FOLLOWS, nurse);
+        }
+        let plan = w.put(plan);
+        assert_eq!(at(&w, "2041-01-01", ann, job), [plan], "R213");
+        w.put(removes(plan));
+        assert_eq!(at(&w, "2041-01-01", ann, job), [nurse], "R1032");
+    }
+}
+
+#[test]
+fn a_removal_holds_under_every_rule_and_in_a_story() {
+    let mut w = World::new();
+    let [ann, job, ..] = people(&mut w);
+    let sum = w.named("sum");
+    w.part(NewDatum::new().link(v::READS, job).link(v::BY_RULE, v::EVERY));
+    w.part(NewDatum::new().link(v::READS, sum).link(v::BY_RULE, v::SUM));
+    let nurse = w.put(NewDatum::fact(ann, job).with("nurse"));
+    w.put(removes(nurse));
+    assert_eq!(one(&w.ask(), ann, job), [], "R1032");
+    let [two, three] = [2, 3].map(|says| w.put(NewDatum::fact(ann, sum).with(says)));
+    w.put(removes(two));
+    let total = w.ask().field(ann, sum).unwrap()[0].clone();
+    assert_eq!(
+        (total.reading, total.summed),
+        (Reading::Total(Content::Whole(3)), vec![three]),
+        "R1032"
+    );
+    // In a story the start of the removal is a point of its timeline. A date is none there, so it removes nothing.
+    let (story, chapters) = w.story("s", 5);
+    let arms = w.named("arms");
+    let two = w.put(NewDatum::fact(ann, arms).with(2).link(v::CLAIMED_IN, story));
+    let in_story = |w: &World, chapter: usize| {
+        let point = Some(WorldTime::Point(chapters[chapter - 1]));
+        one(
+            &w.with(|s| (s.scopes, s.world_time) = (vec![Some(story)], point))
+                .unwrap(),
+            ann,
+            arms,
+        )
+    };
+    w.put(removes(two));
+    assert_eq!(in_story(&w, 5), [two], "R1032");
+    w.put(NewDatum::new().link(v::REMOVES, two).link(v::STARTS_AT, chapters[2]));
+    assert_eq!((in_story(&w, 2), in_story(&w, 3)), (vec![two], vec![]), "R1032");
+}
+
+#[test]
+fn anything_that_connects_can_be_removed() {
+    let mut w = World::new();
+    let [ann, set, ..] = people(&mut w);
+    let place = w.put(NewDatum::new().link(v::MEMBER, ann).link(v::SET, set));
+    let text = w.named("the-ann");
+    let alias = w.put(NewDatum::new().link(v::ALIAS, text).link(v::OF, ann));
+    assert_eq!(w.ask().by_alias("the-ann").unwrap(), [ann]);
+    for one in [place, alias] {
+        w.put(removes(one));
+    }
+    assert_eq!(w.ask().members(set).unwrap()[0].members, [], "R1032");
+    assert_eq!(w.ask().by_alias("the-ann").unwrap(), [], "R1032");
+}
+
+#[test]
+fn what_became_of_each_fact_is_told() {
+    let mut w = World::new();
+    let [ann, job, y2010, y2020, y2040] = people(&mut w);
+    let fact = |says: &str, starts: Id| NewDatum::fact(ann, job).with(says).link(v::STARTS_AT, starts);
+    let first = w.put(fact("a", y2010));
+    let second = w.put(fact("b", y2020));
+    let ended = w.put(beside(ann, job, "c").link(v::ENDS_AT, y2020));
+    let plan = w.put(fact("d", y2040));
+    let wrong = w.put(beside(ann, job, "e"));
+    let right = w
+        .edit(Edit::of(wrong, w.me).to("f").meaning(Meaning::RecordedWrongly))
+        .unwrap();
+    let gone = w.put(beside(ann, job, "g"));
+    let removal = w.put(removes(gone));
+    let reader = w.ask();
+    let state = &reader.field(ann, job).unwrap()[0];
+    assert_eq!(facts(state), [second, right], "R1033");
+    let others = reader.others(ann, state).unwrap();
+    assert!(!others.history_dropped);
+    let told: Vec<_> = others
+        .facts
+        .iter()
+        .map(|one| {
+            let by = [&one.corrected_by, &one.removed_by, &one.ended_by].map(|by| by.clone());
+            (one.fact.id, by, one.starts_later)
+        })
+        .collect();
+    assert_eq!(
+        told,
+        [
+            (first, [vec![], vec![], vec![second]], false),
+            (ended, [vec![], vec![], vec![]], false),
+            (plan, [vec![], vec![], vec![]], true),
+            (wrong, [vec![right], vec![], vec![]], false),
+            (gone, [vec![], vec![removal], vec![]], false),
+        ],
+        "R1033"
+    );
+}
+
+#[test]
+fn a_removal_that_is_over_leaves_what_ended_the_fact_meanwhile() {
+    let mut w = World::new();
+    let [ann, job, y2010, y2020, _] = people(&mut w);
+    let nurse = w.put(NewDatum::fact(ann, job).with("nurse").link(v::STARTS_AT, y2010));
+    let removal = w.put(NewDatum::new().link(v::REMOVES, nurse).link(v::STARTS_AT, y2010));
+    w.put(NewDatum::new().link(v::REMOVES, removal).link(v::STARTS_AT, y2020));
+    let vet = w.put(NewDatum::fact(ann, job).with("vet").link(v::FOLLOWS, nurse));
+    let reader = w.ask();
+    let state = &reader.field(ann, job).unwrap()[0];
+    assert_eq!(facts(state), [vet]);
+    let other = reader.others(ann, state).unwrap().facts.remove(0);
+    assert_eq!((other.removed_by, other.ended_by), (vec![], vec![vet]), "R1033");
+}
+
+#[test]
+fn a_state_says_whether_a_rule_is_set() {
+    let mut w = World::new();
+    let [ann, job, ..] = people(&mut w);
+    assert!(!w.ask().schema().sets_rule(job), "R1020");
+    assert!(
+        !w.ask().schema().sets_rule(v::MENTIONS),
+        "R1020: a rule of DNA is no rule of the view"
+    );
+    w.part(NewDatum::new().link(v::READS, job).link(v::BY_RULE, v::CURRENT));
+    assert!(w.ask().schema().sets_rule(job), "R1020");
+    let _ = ann;
+}
+
+#[test]
+fn a_merge_and_its_end_leave_lines_and_removals_as_they_are() {
+    let mut w = World::new();
+    let [ann, job, ..] = people(&mut w);
+    let anna = w.named("anna");
+    let nurse = w.put(beside(ann, job, "nurse"));
+    let vet = w.put(beside(anna, job, "vet"));
+    let cook = w.put(NewDatum::fact(anna, job).with("cook"));
+    let merge = w.put(NewDatum::new().link(v::DUPLICATE, anna).link(v::OF, ann));
+    for thing in [ann, anna] {
+        assert_eq!(one(&w.ask(), thing, job), [nurse, vet, cook], "R1019");
+    }
+    w.put(removes(vet));
+    for thing in [ann, anna] {
+        assert_eq!(one(&w.ask(), thing, job), [nurse, cook], "R1032");
+    }
+    w.put(NewDatum::new().link(v::WITHDRAWS, merge));
+    assert_eq!(
+        (one(&w.ask(), ann, job), one(&w.ask(), anna, job)),
+        (vec![nurse], vec![cook]),
+        "R1032"
+    );
+}

@@ -88,7 +88,7 @@ pub enum CaptureRefusal {
         role: Ref,
         to: Ref,
     },
-    /// A correction may name only datums of an earlier capture.
+    /// A correction and a removal may name only datums of an earlier capture.
     CorrectsItsOwnCapture(usize),
     /// A datum of the capture replaces a fact, and does not name the same things and fields (R911).
     ReplacesAnother {
@@ -106,6 +106,8 @@ pub enum CaptureRefusal {
     /// Something happened in a story, and nobody said when.
     When,
     NotAFact(Id),
+    /// The fact to edit was removed (R1034).
+    Removed(Id),
     NothingIncluded,
     NameInUse(Id),
     /// This question, which must find nothing, found these, or a total.
@@ -188,7 +190,7 @@ pub fn prepare<N: Network + ?Sized>(
             if [v::RECORDED, v::ERASED, v::DROPPED, v::COPIED].contains(&link.role) {
                 return Err(CaptureRefusal::OnlyDnaWrites(at));
             }
-            if [v::REPLACES, v::WITHDRAWS].contains(&link.role) && link.to >= next {
+            if [v::REPLACES, v::WITHDRAWS, v::REMOVES].contains(&link.role) && link.to >= next {
                 return Err(CaptureRefusal::CorrectsItsOwnCapture(at));
             }
             links.push(link);

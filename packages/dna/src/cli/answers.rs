@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use std::collections::HashSet;
 
 /// The roles by which a datum takes an answer out of use.
-const TAKES_AWAY: [&str; 2] = ["replaces", "withdraws"];
+const TAKES_AWAY: [&str; 3] = ["replaces", "withdraws", "removes"];
 
 #[derive(Subcommand)]
 pub enum AnswerDo {
@@ -188,7 +188,7 @@ impl No {
             ),
             No::Replaced => (
                 "already-replaced",
-                format!("{named:?} was replaced or withdrawn already"),
+                format!("{named:?} was replaced, withdrawn, or removed already"),
             ),
         };
         let view = asked["view"].as_str().unwrap_or_default().to_owned();

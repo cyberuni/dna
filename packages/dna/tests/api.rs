@@ -1450,3 +1450,84 @@ fn each_match_has_every_role_whatever_the_order() {
         "R260"
     );
 }
+
+#[test]
+fn a_program_says_one_more_value_and_removes_one() {
+    let store = &mut Memory::default();
+    let me = ok(
+        store,
+        json!({ "do": "new-view", "name": "work", "by": "me", "include": ["me"] }),
+    )["by"]
+        .clone();
+    let capture = |datums: Value| json!({ "do": "capture", "by": me, "datums": datums });
+    let made = ok(
+        store,
+        capture(json!([
+            { "key": "ann", "content": "ann" }, { "key": "job", "content": "job" }, { "key": "far", "content": "2999-01-01" },
+            { "key": "nurse", "content": "nurse", "connects": { "subject": "#ann", "field": "#job" } },
+            { "key": "vet", "content": "vet", "connects": { "subject": "#ann", "field": "#job", "added beside": "#job" } },
+            { "key": "pope", "content": "pope", "connects":
+                { "subject": "#ann", "field": "#job", "added beside": "#job", "starts at": "#far" } },
+        ])),
+    )["keys"]
+        .clone();
+    let (ann, vet) = (&made["ann"], &made["vet"]);
+    let removal = ok(
+        store,
+        capture(json!([{ "connects": { "removes": vet, "starts at": "#recording" } }])),
+    )["ids"][0]
+        .clone();
+    let asked = json!({ "view": "work" });
+    let plain = ok(store, json!({ "do": "state", "thing": ann, "asked": asked }));
+    let ids = |all: &Value| {
+        all.as_array()
+            .unwrap()
+            .iter()
+            .map(|one| one["id"].clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ids(&plain["state"][0]["facts"]), [made["nurse"].clone()], "ask#R1032");
+    assert_eq!(plain["state"][0].get("others"), None, "ask#R1033: only when asked");
+    let told = ok(
+        store,
+        json!({ "do": "state", "thing": ann, "others_too": true, "asked": asked }),
+    );
+    let others = &told["state"][0]["others"];
+    assert_eq!(ids(others), [vet.clone(), made["pope"].clone()], "ask#R1033");
+    assert_eq!(others[0]["removed_by"], json!([removal]));
+    assert_eq!(
+        (&others[0]["starts_later"], &others[1]["starts_later"]),
+        (&json!(false), &json!(true))
+    );
+    for question in [
+        json!({ "do": "connecting", "connects": [{ "to": ann, "role": "subject" }] }),
+        json!({ "do": "words", "words": "vet" }),
+    ] {
+        let mut question = question;
+        question["asked"] = asked.clone();
+        let finds = |all: &Value| ids(&all["answers"][0]["datums"]).contains(vet);
+        assert!(!finds(&ok(store, question.clone())), "ask#R1032");
+        question["corrected_too"] = true.into();
+        let all = ok(store, question);
+        let found = all["answers"][0]["datums"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|one| one["id"] == *vet);
+        let found = found.expect("ask#R1035");
+        assert_eq!(
+            (&found["corrected"], &found["removed_by"]),
+            (&json!(false), &json!([removal])),
+            "ask#R1035"
+        );
+        assert!(all["answers"][0]["datums"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|one| one["id"] == *vet || one.get("removed_by").is_none()));
+    }
+    let edit = json!({ "do": "edit", "fact": vet, "content": "x", "meaning": "happened", "by": me, "view": "work" });
+    assert_eq!(ask(store, edit), Err("removed".into()), "capture#R1034");
+    let own = capture(json!([{ "key": "a", "content": "a" }, { "connects": { "removes": "#a" } }]));
+    assert_eq!(ask(store, own), Err("corrects-its-own-capture".into()), "capture#R120");
+}

@@ -44,8 +44,8 @@ fn a_set_is_shown_in_order_with_what_is_left_out() {
     );
     assert_eq!(ada.last(), before, "R899");
 
-    ada.done(&["fact", "add", &milk, "done", "true"]);
-    ada.done(&["fact", "add", &eggs, "done", "false"]);
+    ada.done(&["fact", "add", &milk, "done=true"]);
+    ada.done(&["fact", "add", &eggs, "done=false"]);
     assert_eq!(
         members(&ada, "list:todo", &["--without-field", "done"]),
         [tea.clone(), other.clone()],
@@ -214,7 +214,7 @@ fn an_outline_goes_into_each_set_once_at_its_least_depth() {
         "R901"
     );
     assert_eq!(outline(&ada, "map/root", "1", &[]), rows(&[("a", 1), ("b", 1)]), "R901");
-    ada.done(&["fact", "add", &a, "done", "true"]);
+    ada.done(&["fact", "add", &a, "done=true"]);
     let left = outline(&ada, "map/root", "3", &["--without-field", "done"]);
     assert_eq!(left, rows(&[("b", 1), ("shared", 2), ("below", 3), ("", 3)]), "R901");
 

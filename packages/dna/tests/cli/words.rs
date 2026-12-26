@@ -87,15 +87,7 @@ fn search_shows_the_datum_that_says_the_words_and_the_thing() {
 fn search_takes_corrected_too_and_parts_and_shows_thirty() {
     let ada = Ada::new();
     let thing = ada.add(&["--name", "oldword loaf"]);
-    ada.done(&[
-        "fact",
-        "edit",
-        &thing,
-        "name",
-        "newword loaf",
-        "--meaning",
-        "recorded-wrongly",
-    ]);
+    ada.done(&["fact", "correct", &thing, "name=newword loaf"]);
     assert_eq!(
         ada.done(&["datum", "search", "oldword"]),
         "datums: 0 datums say oldword\n"
@@ -160,7 +152,7 @@ fn a_text_that_names_nothing_offers_a_search_for_it() {
     assert_eq!(bare(json["help"][0].as_str().unwrap()), search, "R944");
     // A field, and a datum a fact is about.
     for typed in [
-        &["datum", "show", &thing, "--field", "no such field"][..],
+        &["fact", "show", &thing, "no such field"][..],
         &["datum", "connections", "no such thing"],
     ] {
         let refused = ada.run(typed);

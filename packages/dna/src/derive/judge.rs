@@ -462,7 +462,8 @@ fn gives<N: Network + ?Sized>(reader: &Reader<'_, N>, fact: &Datum, scope: Optio
         .map_or(v::CURRENT, |field| reader.schema().rule(field).0);
     if rule == v::EVERY {
         let at = reader.at(scope)?;
-        return Ok(reader.span(id, scope)?.is_some_and(|span| span.started(at)));
+        let started = reader.span(id, scope)?.is_some_and(|span| span.started(at));
+        return Ok(started && !reader.is_removed(id, scope, at)?);
     }
     reader.holds_in_time(id, scope)
 }

@@ -26,6 +26,9 @@ pub enum Request {
     State {
         thing: String,
         field: Option<String>,
+        /// Gives also the facts of the field that do not hold, with what became of each.
+        #[serde(default)]
+        others_too: bool,
         #[serde(default)]
         asked: Asked,
     },
@@ -353,6 +356,17 @@ pub struct AskedEdit {
     pub by: Option<String>,
     pub from: Option<String>,
     pub why: Option<String>,
+    /// More facts that are edited in the same capture, with the same meaning and start: all are kept, or none.
+    #[serde(default)]
+    pub also: Vec<AskedAlso>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedAlso {
+    pub fact: String,
+    pub content: Option<Value>,
+    pub value: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

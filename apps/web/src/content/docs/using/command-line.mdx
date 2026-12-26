@@ -28,7 +28,7 @@ export DNA_BY=Ada              # who is speaking
 | --- | --- |
 | Capture one datum | `dna datum add <text>`, with `--name <name>`, `--alias <alias>`, and `--connect <role>=<datum>` as wanted |
 | Capture several datums together | `dna datum capture`, with JSON as [below](#a-capture) |
-| Ask what holds for a thing, named by identity, alias, or name | `dna datum show <thing>`, and `--field <field>` for one field |
+| Ask what holds for a thing, named by identity, alias, or name | `dna datum show <thing>`, and `dna fact show <thing> <field>` for one field |
 | See datums as they were captured | `dna datum get <datum>...` |
 | Find datums by the words they say, as [below](#search-by-words) | `dna datum search <words>` |
 | Find what connects a datum | `dna datum connections <datum>` |
@@ -61,13 +61,49 @@ A `list` gives many and takes no thing. A `show` gives one and takes that thing.
 
 | To | Command |
 | --- | --- |
-| Give a thing a value in a field | `dna fact add <thing> <field> <value>`, with `--starts <date>` and `--because <datum>` as wanted. A field that is new is made |
-| Change what holds | `dna fact edit <thing> <field> <value> --meaning recorded-wrongly`, or `--meaning happened --starts <date>` |
-| Take back what holds | `dna fact withdraw <thing> <field>` |
-| See what a field held | `dna fact history <thing> <field>` |
-| Drop replaced facts for good, in the fields that the schema names | `dna fact drop-replaced --view <view>` |
+| Say values that a thing has, one or several at once | `dna fact add <thing> <field>=<value>...`, with `--since <date>` and `--because <datum>` as wanted. A field that is new is made |
+| Say that a value is different from now on | `dna fact change <thing> <field>=<value>...` |
+| Say that a value was recorded wrongly | `dna fact correct <thing> <field>=<value>...` |
+| Say that a value no longer holds, and nothing takes its place | `dna fact remove <thing> <field>` |
+| See what holds about a thing, or in one field of it | `dna fact show <thing> [<field>]` |
+| See also what no longer holds, and what became of it | `dna fact show <thing> [<field>] --history` |
+| See one fact | `dna fact show <fact>` |
 
-`fact add` is refused when the field holds a value already and is read as one current value. Use `fact edit` then. When several facts hold, `fact edit` and `fact withdraw` list them, and you name one with `--fact <fact>`.
+```sh
+dna fact add ann job=nurse city=Rome
+dna fact add ann note="likes strong tea"
+```
+
+The first `=` parts the field from the value, so the value can hold more. `=` needs no quotes, and a space does, as in `'favorite color=blue'`. A field does not start or end with a space. A field whose name holds `=` cannot be written this way.
+
+`fact add` always adds. When the field then holds several values, the answer lists them under `holds`, with who said each. Adding the same value twice makes two facts.
+
+`fact change`, `fact correct`, and `fact remove` act on the one value that holds. When several hold, they are refused and list each with its identity, its value, and who said it. Name one fact then, by its identity or its alias:
+
+```sh
+dna fact change <fact> "allergic to all nuts"
+dna fact correct <fact> '=a=b'
+dna fact remove <fact>
+```
+
+The new value comes after the fact, without a field. Write `=` before a value that holds `=`, and keep the quotes: a shell such as zsh reads a word that starts with `=` otherwise. Several `<field>=<value>` are changed or corrected together, or none is.
+
+`fact show` says what holds now, with who said it and since when. `--history` adds what no longer holds, newest first in each field. Each row has the word `became`:
+
+| `became` | What it says |
+| --- | --- |
+| `holds` | It holds now |
+| `not-yet` | It is planned, and starts at the time under `since` |
+| `changed` | It held until the fact that `into` names took its place |
+| `never-held` | The fact that `into` names took its place from no later than it started |
+| `corrected` | It was recorded wrongly, so it never held. `into` names what was recorded in its place |
+| `removed` | It was removed. `removed_by` says by whom |
+| `ended` | It reached the end that it was recorded with |
+| `gone` | It no longer holds, and DNA cannot say why |
+
+A time that is not known is left empty. One fact that is shown by itself can also be `not-counted` by the view, or `unplaced` on its timeline.
+
+`fact remove` keeps the old fact in the history. `dna datum erase` deletes for good. What gave way to the removed value does not come back. A value that is planned for later is shown by `fact show`, and `fact remove <fact>` cancels it: what holds before it then goes on. When you remove what holds now, a planned value still starts. The answer lists it under `planned`, with the command that cancels it. To take a mistaken change back, say the earlier value again: `fact correct` when the change never happened, or `fact change` when the world has changed back.
 
 ### Threads and the inbox
 
@@ -125,7 +161,7 @@ Two people can have one name. `--by Ada` is then refused, and the refusal lists 
 
 ```sh
 dna alias add <identity> ada-work --by <identity>
-dna fact add ada-work city Taipei --by ada-work
+dna fact add ada-work city=Taipei --by ada-work
 ```
 
 An alias leads to one datum in the view. `alias add` is refused when the alias leads to a datum already, names it, and offers `alias remove`. It is refused too when the alias differs only by [case](#letter-case) from one in use. An empty text, a text in the form of an identity, and a word of DNA cannot be an alias, and only the alias of a field begins with `field:`. The view must include the one who gives, changes, or removes the alias. When an alias leads to several datums, as a capture can make it, name the one to take it from with `--of <datum>`.
@@ -146,7 +182,7 @@ This is how the commands read a text. A request of a program is exact unless it 
 
 ## Numbers and texts
 
-`datum add`, `fact add`, and `fact edit` keep what you type as a number, `true`, or `false` when DNA would write it back exactly as typed, such as `12`, `-1.5`, or `true`. Anything else is a text, so `1.10` and a long account number lose no digit. To keep a number as text, give it in double quotes inside single quotes: `'"12"'`. Any text in double quotes that is a JSON string is read as JSON reads it, so `'"a\\nb"'` has two lines. Anything else is taken as typed.
+`datum add`, `fact add`, `fact change`, and `fact correct` keep what you type as a number, `true`, or `false` when DNA would write it back exactly as typed, such as `12`, `-1.5`, or `true`. Anything else is a text, so `1.10` and a long account number lose no digit. To keep a number as text, give it in double quotes inside single quotes: `'"12"'`. Any text in double quotes that is a JSON string is read as JSON reads it, so `'"a\\nb"'` has two lines. Anything else is taken as typed.
 
 `datum capture` and `do` take identities only, as written in their JSON.
 
@@ -172,7 +208,7 @@ How words match:
 - Anything that is no letter or number ends a word, so `cyberuni/dna#12` is three words. Emoji are no words.
 - Japanese, Chinese, Thai, Lao, Khmer and Burmese are written without spaces, so there a word is found anywhere: `会議` finds "東京で会議室を予約した". Korean writes spaces, so there a word is found at its beginning.
 
-What was corrected is not found by its old words. Add `--corrected-too` to find it. What was erased or dropped is never found. When a dropped fact could have been a match, the answer says `history_dropped`, because DNA no longer has its words.
+What was corrected or removed is not found by its old words. Add `--corrected-too` to find it. What was erased or dropped is never found. When a dropped fact could have been a match, the answer says `history_dropped`, because DNA no longer has its words.
 
 Matches come in parts. `--most` and `--part` work as for `datum connections`. A part is filled up to `--most` with matches that list a datum. One match that is an alias of several datums gives a row for each. A part can end early, even with no match, when DNA had to pass over very many datums that do not count. It then says `more: true`, and the `help` line goes on from there.
 
@@ -311,7 +347,7 @@ A check cannot find content that was changed into other content that can be read
 | Variable | What it sets |
 | --- | --- |
 | `DNA_STORE` | The file of the store. Without it, your own store in `$XDG_DATA_HOME/dna/store.dna`, which is `~/.local/share/dna/store.dna` unless you changed it. See [How many stores](/dna/using/stores/) |
-| `DNA_VIEW` | The view, for each command that uses one. `dna fact drop-replaced` still asks for it by name |
+| `DNA_VIEW` | The view, for each command that uses one. |
 | `DNA_BY` | Who is speaking, for every command that takes `--by`, and for `dna mcp`. `--by` wins over it |
 
 ## The service

@@ -64,15 +64,16 @@ fn who_acts_is_named_without_regard_to_case_and_is_one_that_the_view_includes() 
 fn a_new_fact_goes_into_the_field_that_differs_only_by_case() {
     let ada = Ada::new();
     ada.add(&["--name", "Ann"]);
-    let first = ada.json(&["fact", "add", "ann", "job", "nurse"]);
+    let first = ada.json(&["fact", "add", "ann", "job=nurse"]);
     ada.done(&["datum", "add", "--name", "Bo"]);
-    let out = ada.done(&["fact", "add", "bo", "JOB", "doctor"]);
+    let out = ada.done(&["fact", "add", "bo", "JOB=doctor"]);
     let job = first["keys"]["field"].as_str().unwrap();
     assert!(out.contains(&format!("field: job ({job})")), "{out}");
-    ada.refused(&["fact", "add", "Ann", "Job", "doctor"], "already-there");
-    let edited = ada.done(&["fact", "edit", "ann", "Job", "doctor", "--meaning", "happened"]);
+    let out = ada.done(&["fact", "add", "Bo", "Job=nurse"]);
+    assert!(out.contains(&format!("field: job ({job})")), "{out}");
+    let edited = ada.done(&["fact", "change", "ann", "Job=doctor"]);
     assert!(edited.contains("fact: "), "{edited}");
-    assert!(ada.done(&["datum", "show", "ANN", "--field", "JOB"]).contains("doctor"));
+    assert!(ada.done(&["fact", "show", "ANN", "JOB"]).contains("doctor"));
 }
 
 /// R1004
@@ -243,7 +244,7 @@ fn a_search_lists_the_datum_that_an_alias_leads_to_once() {
     );
 
     // A fact shows the datum that it is about, as before.
-    ada.done(&["fact", "add", &ann, "note", "likes annie songs"]);
+    ada.done(&["fact", "add", &ann, "note=likes annie songs"]);
     let out = ada.done(&["datum", "search", "songs"]);
     assert!(out.contains("likes annie songs") && !out.contains("alias"), "{out}");
 
@@ -458,11 +459,11 @@ fn who_sets_up_a_view_names_the_person_as_by_gives_it() {
 fn an_edit_and_a_withdrawal_name_the_field_that_differs_only_by_case() {
     let ada = Ada::new();
     ada.add(&["--name", "Ann"]);
-    let first = ada.json(&["fact", "add", "Ann", "job", "nurse"]);
+    let first = ada.json(&["fact", "add", "Ann", "job=nurse"]);
     let job = format!("field: job ({})", first["keys"]["field"].as_str().unwrap());
-    let out = ada.done(&["fact", "edit", "Ann", "JOB", "doctor", "--meaning", "happened"]);
+    let out = ada.done(&["fact", "change", "Ann", "JOB=doctor"]);
     assert!(out.contains(&job), "{out}");
-    let out = ada.done(&["fact", "withdraw", "Ann", "Job"]);
+    let out = ada.done(&["fact", "remove", "Ann", "Job"]);
     assert!(out.contains(&job), "{out}");
 }
 
@@ -542,7 +543,7 @@ fn a_new_view_shows_the_name_of_one_who_was_not_included() {
         assert!(shown.contains(&format!("by: Cy ({id})")), "{text}: {shown}");
         assert!(shown.contains(&format!("includes[1]: Cy ({id})")), "{text}: {shown}");
     }
-    ada.json(&["fact", "edit", id, "name", "Hal", "--meaning", "happened"]);
+    ada.json(&["fact", "change", id, "name=Hal"]);
     let shown = ada.done(&["view", "new", "renamed", "--by", "Hal"]);
     assert!(shown.contains(&format!("by: Hal ({id})")), "{shown}");
     let shown = ada.done(&["view", "new", "made", "--by", "Zoe"]);

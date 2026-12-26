@@ -31,7 +31,7 @@ use std::{
 };
 
 /// The form of the file. A store written in a later form is refused and left alone (R10).
-pub const FORM: i64 = 5;
+pub const FORM: i64 = 6;
 /// The oldest form that is read. Every form before 5 was written only before the first release. Form 4 is given the newest
 /// one, and forms 1 to 3 are refused (R26, D117).
 const EARLIEST_FORM: i64 = 4;

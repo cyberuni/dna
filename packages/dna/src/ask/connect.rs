@@ -10,6 +10,8 @@ pub struct Match {
     /// For each datum the question named, in the same order, every role in which it connects that one, as they were captured.
     pub roles: Vec<Vec<Id>>,
     pub corrected: bool,
+    /// What removed it (R1032). Only a question for what was corrected too gives such a datum.
+    pub removed_by: Vec<Id>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -127,8 +129,14 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         if roles.iter().any(Vec::is_empty) {
             return Ok(false);
         }
+        let mut removed_by = vec![];
         if !corrected && !self.holds_in_time(id, scope)? {
-            return Ok(false);
+            if corrected_too {
+                removed_by = self.removed_by(id, scope, self.at(scope)?)?;
+            }
+            if removed_by.is_empty() {
+                return Ok(false);
+            }
         }
         if datum.is_dropped() {
             return Ok(true);
@@ -137,6 +145,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             datum: id,
             roles,
             corrected,
+            removed_by,
         });
         Ok(false)
     }

@@ -47,7 +47,7 @@ Your identities will differ.
 Half of the team moved to Macs. Do not post a second decision about it. Change the text of the one you have, and say that something happened:
 
 ```sh
-dna fact edit zfet1xc4/20 text "Support Linux and macOS, because half of the team moved to Macs." --meaning happened
+dna fact change zfet1xc4/20 text="Support Linux and macOS, because half of the team moved to Macs."
 dna thread read decisions
 ```
 
@@ -58,18 +58,18 @@ members[3]{id,by,text}:
   zfet1xc4/24,Ada (zfet1xc4/3),"Release by hand on Fridays, so that a person looks at each one."
 ```
 
-If you only wrote it down wrongly, use `--meaning recorded-wrongly`. Then DNA knows that the old words were never the decision.
+If you only wrote it down wrongly, use `fact correct`. Then DNA knows that the old words were never the decision.
 
 ## 4. Ask what you had decided before
 
 ```sh
-dna fact history zfet1xc4/20 text
+dna fact show zfet1xc4/20 text --history
 ```
 
 ```text
-facts[2]{value,since,by,how,fact}:
-  "Support Linux and macOS, because half of the team moved to Macs.","2026-12-24T11:20:28.683303Z",Ada (zfet1xc4/3),the world changed,zfet1xc4/28
-  "Support Linux only, because nobody has asked for macOS.",null,Ada (zfet1xc4/3),"",zfet1xc4/21
+facts[2]{value,since,until,became,into,by,fact}:
+  "Support Linux and macOS, because half of the team moved to Macs.","2026-12-24T11:20:28.683303Z","",holds,"",Ada (zfet1xc4/3),zfet1xc4/28
+  "Support Linux only, because nobody has asked for macOS.","","2026-12-24T11:20:28.683303Z",changed,zfet1xc4/28,Ada (zfet1xc4/3),zfet1xc4/21
 ```
 
 `dna change recent` shows what was recorded last in the whole store, and by whom.

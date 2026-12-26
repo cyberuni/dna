@@ -17,7 +17,8 @@ pub use reader::{Moment, Reader};
 pub use schema::Schema;
 pub use sets::Aliased;
 pub use sets::{Member, Members, MembersPart, Thread};
-pub use state::{FieldState, Reading, Standing};
+pub use state::{FieldState, Other, Others, Reading, Standing};
+pub(crate) use state::{Starts, Taking};
 pub use words::Words;
 
 use crate::datum::{vocabulary as v, Content, Datum, Id, Recording};

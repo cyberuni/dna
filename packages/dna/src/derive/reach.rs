@@ -80,12 +80,12 @@ impl<N: Network + ?Sized> Judge<'_, N> {
         Ok(derived)
     }
 
-    /// Counted, not corrected, and of a scope that the question asks about.
+    /// Counted, neither corrected nor removed, and of a scope that the question asks about.
     fn is_given(&self, id: Id) -> Result<bool, Refusal> {
         let now = self.now();
         let mut is_about = false;
         for scope in now.scopes() {
-            is_about = is_about || now.is_about(id, *scope)?;
+            is_about = is_about || (now.is_about(id, *scope)? && now.what_removed(id, *scope)?.is_empty());
         }
         Ok(is_about && now.stands(id)?)
     }
@@ -151,7 +151,7 @@ fn reached<N: Network + ?Sized>(reader: &Reader<'_, N>, from: &[Id]) -> Result<B
     Ok(found)
 }
 
-/// These datums, what they correct, confirm, follow, erase, drop or merge, and the facts that have one of all these as their
+/// These datums, what they correct, remove, confirm, follow, erase, drop or merge, and the facts that have one of all these as their
 /// value or their cause.
 fn concerned<N: Network + ?Sized>(reader: &Reader<'_, N>, from: &[Id]) -> Result<Vec<Id>, Refusal> {
     let mut all = vec![];
@@ -165,6 +165,7 @@ fn concerned<N: Network + ?Sized>(reader: &Reader<'_, N>, from: &[Id]) -> Result
             v::REPLACES,
             v::WITHDRAWS,
             v::CONFIRMS,
+            v::REMOVES,
             // A fact also ends the one it follows, for every thing that one is about.
             v::FOLLOWS,
             v::ERASED,

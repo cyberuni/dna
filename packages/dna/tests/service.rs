@@ -31,7 +31,7 @@ fn as_json(typed: &[&str]) -> &'static [&'static str] {
 }
 
 /// What this program and its service say to each other (D107). A service that says less is replaced.
-const SPEAKS: u32 = 5;
+const SPEAKS: u32 = 6;
 
 struct Place {
     folder: tempfile::TempDir,
@@ -1160,27 +1160,14 @@ fn a_command_takes_its_view_from_the_environment() {
     let id = |key: &str| made["keys"][key].as_str().unwrap().to_owned();
     let (ann, fact) = (id("ann"), id("fact"));
     let in_chat = |typed: &[&str]| told(&place.command(typed).env("DNA_VIEW", "chat").output().unwrap());
-    in_chat(&[
-        "fact",
-        "edit",
-        "--fact",
-        &fact,
-        "Anna",
-        "--by",
-        &me,
-        "--meaning",
-        "recorded-wrongly",
-    ])
-    .unwrap();
+    in_chat(&["fact", "correct", &fact, "Anna", "--by", &me]).unwrap();
     let state = in_chat(&["datum", "show", &ann]).unwrap();
     assert_eq!(state["state"][0]["facts"][0]["content"], "Anna");
     let recent = in_chat(&["change", "recent"]).unwrap();
     assert_eq!(recent["names"][&ann], "Anna");
     // Dropping cannot be undone, so it wants the view named.
-    let dropped = place
-        .command(&["fact", "drop-replaced", "--by", &me])
-        .env("DNA_VIEW", "chat")
-        .output();
+    let drop = json!({ "do": "drop", "by": me }).to_string();
+    let dropped = place.command(&["do", &drop]).env("DNA_VIEW", "chat").output();
     assert!(!dropped.unwrap().status.success());
 }
 
@@ -1347,10 +1334,10 @@ fn a_change_whose_answer_is_lost_is_not_known_and_is_not_sent_again() {
     let service = StandIn::new(SPEAKS);
     for typed in [
         &["datum", "add", "x", "--by", "a/1"][..],
-        &["fact", "edit", "--fact", "a/1", "x", "--by", "a/1"],
+        &["do", r#"{"do":"edit","fact":"a/1","content":"x","by":"a/1"}"#],
         &["view", "new", "x", "--by", "me"],
         &["datum", "erase", "a/1", "--by", "a/1"],
-        &["fact", "drop-replaced", "--by", "a/1", "--view", "x"],
+        &["do", r#"{"do":"drop","by":"a/1","view":"x"}"#],
     ] {
         let running = service.command(typed).spawn().unwrap();
         drop(service.take());
@@ -2809,7 +2796,7 @@ fn a_word_of_dna_is_refused_as_a_person_on_each_way_in() {
         &["thread", "post", thread, "hi", "--by", &me, "--awaits", "awaits"],
         &["datum", "add", "x", "--by", "awaits"],
         &["datum", "erase", thread, "--by", "awaits"],
-        &["fact", "drop-replaced", "--by", "awaits", "--view", "chat"],
+        &["do", r#"{"do":"drop","by":"awaits","view":"chat"}"#],
         &["store", "copy", copy, "--by", "awaits"],
         &["datum", "show", thread, "--only", "awaits", "--view", "chat"],
     ];

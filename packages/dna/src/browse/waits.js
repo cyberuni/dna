@@ -50,6 +50,8 @@ export async function whole(id, asked) {
 	return {
 		message: got.datums[0],
 		facts: state.state[0]?.facts ?? [],
+		// Several texts are a disagreement only where an application says that there is one.
+		isDisputed: !!(state.state[0]?.disagree && state.state[0]?.rule_set),
 		threads: sets.filter((_, at) => are[at]),
 		names: { ...got.names, ...state.names, ...places.names },
 	}

@@ -42,9 +42,9 @@ fn one_included_with_no_name_fact_is_known_by_its_content() {
     ada.done(&["datum", "add", "y", "--by", "Dee"]);
     ada.refused(&["datum", "add", "y", "--by", "old"], "no-such-included");
     // Once its name is withdrawn, no fact holds, and the content counts again.
-    let shown = ada.json(&["datum", "show", &dee, "--field", "name"]);
+    let shown = ada.json(&["fact", "show", &dee, "name"]);
     let fact = shown["state"][0]["facts"][0]["id"].as_str().unwrap().to_owned();
-    ada.done(&["fact", "withdraw", "--fact", &fact]);
+    ada.done(&["fact", "remove", &fact]);
     ada.done(&["datum", "add", "y", "--by", "old"]);
 }
 
@@ -68,8 +68,8 @@ fn a_number_is_taken_only_as_it_was_typed() {
         ("m", " \"12\"", json!(" \"12\"")),
         ("n", " true", json!(" true")),
     ] {
-        ada.done(&["fact", "add", &thing, field, typed]);
-        let shown = ada.json(&["datum", "show", &thing, "--field", field]);
+        ada.done(&["fact", "add", &thing, &format!("{}={}", field, typed)]);
+        let shown = ada.json(&["fact", "show", &thing, field]);
         assert_eq!(shown["state"][0]["facts"][0]["content"], held, "R525: {typed}");
         let added = ada.add(&[typed]);
         assert_eq!(
@@ -78,10 +78,10 @@ fn a_number_is_taken_only_as_it_was_typed() {
             "R525: {typed}"
         );
     }
-    ada.done(&["fact", "edit", &thing, "e", "2.50", "--meaning", "recorded-wrongly"]);
-    let shown = ada.json(&["datum", "show", &thing, "--field", "e"]);
+    ada.done(&["fact", "correct", &thing, "e=2.50"]);
+    let shown = ada.json(&["fact", "show", &thing, "e"]);
     assert_eq!(shown["state"][0]["facts"][0]["content"], "2.50", "R525");
-    for typed in [["datum", "add"].as_slice(), &["fact", "add"], &["fact", "edit"]] {
+    for typed in [["datum", "add"].as_slice(), &["fact", "add"], &["fact", "change"]] {
         let help = ada.done(&[typed, &["--help"]].concat());
         assert!(help.contains("'\"12\"'"), "{typed:?}: {help}");
     }
@@ -112,9 +112,9 @@ fn a_withdrawal_does_not_take_a_fact_from_another_thing() {
     let field = ada.captured_alias(&["colour"], "field:colour");
     let shared = json!([{ "content": 3, "connects": { "subject": [a, b], "field": field } }]);
     capture(&ada, shared);
-    let refused = ada.refused(&["fact", "withdraw", &a, "colour"], "shared-fact");
+    let refused = ada.refused(&["fact", "remove", &a, "colour"], "shared-fact");
     assert!(refused["message"].as_str().unwrap().contains(&b), "R906: {refused}");
-    ada.follow_all(&ada.run(&["fact", "withdraw", &a, "colour"]));
+    ada.follow_all(&ada.run(&["fact", "remove", &a, "colour"]));
 }
 
 #[test]
@@ -126,7 +126,7 @@ fn a_field_that_is_called_like_a_column_is_shown_beside_it() {
         .unwrap()
         .to_owned();
     for field in ["id", "by", "depth", "marks"] {
-        ada.done(&["fact", "add", &member, field, "zzz"]);
+        ada.done(&["fact", "add", &member, &format!("{}=zzz", field)]);
     }
     for more in [[].as_slice(), &["--depth", "2"]] {
         let fields = ["--field", "id", "--field", "by", "--field", "depth", "--field", "marks"];
@@ -154,16 +154,20 @@ fn a_history_takes_in_what_was_merged_and_marks_doubt() {
     let ada = Ada::new();
     let [one, two] = ["one", "two"].map(|text| ada.add(&[text]));
     let cause = ada.add(&["cause"]);
-    ada.done(&["fact", "add", &two, "job", "nurse", "--because", &cause]);
+    ada.done(&["fact", "add", &two, "job=nurse", "--because", &cause]);
     capture(&ada, json!([{ "connects": { "duplicate": two, "of": one } }]));
-    let history = ada.json(&["fact", "history", &one, "job"]);
+    let history = ada.json(&["fact", "show", &one, "job", "--history"]);
     assert_eq!(history["facts"][0]["value"], "nurse", "R891: {history}");
     assert_eq!(history["facts"][0]["marks"], json!([]), "R891: {history}");
     capture(
         &ada,
         json!([{ "content": "no cause", "connects": { "replaces": cause } }]),
     );
-    let history = ada.json(&["fact", "history", &one, "job"]);
+    let history = ada.json(&["fact", "show", &one, "job", "--history"]);
     assert_eq!(history["facts"][0]["marks"], json!(["in-doubt"]), "R578: {history}");
-    assert!(ada.done(&["fact", "history", &one, "job"]).contains("in-doubt"), "R578");
+    assert!(
+        ada.done(&["fact", "show", &one, "job", "--history"])
+            .contains("in-doubt"),
+        "R578"
+    );
 }

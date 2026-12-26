@@ -92,6 +92,8 @@ A fact and its thing, or a fact and its cause, are often captured together.
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. It read as if it contradicted R120. Updated: text.
 
+An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Updated: text.
+
 ## R106
 
 Two people can take part in an event in the same role.
@@ -162,6 +164,8 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 
 The specification: a correction may name only datums from an earlier capture.
 
+An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Updated: text.
+
 ## R121
 
 Anyone may attach to these datums. If a correction of one counted, it would undo what only DNA may write.
@@ -171,6 +175,8 @@ First judge round, 2026-12-22. Updated through the command: text.
 ## R122
 
 So that everything a capture owes its actor holds for an edit.
+
+A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The meaning is the same. Updated: text.
 
 ## R123
 
@@ -315,3 +321,39 @@ Agent's choice, 2026-12-24, from the independent spec judge's findings. An edit 
 ## R1008
 
 The refusal of an alias that differs only by case is one step with the capture (decisions#D146). Added.
+
+## R1021
+
+The owner approved that a change acts on one value, 2026-12-25 (decisions#D147). Added.
+
+An independent review found that a value could be recorded that never holds, and that a plain fact ended values that were said beside it, 2026-12-25 (decisions#D147). The lines of values are the agent's choice. An edit that always said `added beside` parted a value from its plain facts, so a plan no longer ended a change made before it. Updated: text.
+
+A second independent review found that a program that names the first fact in each edit was left with two values that hold, 2026-12-25 (decisions#D147). The agent chose that all that came from one first fact is one value. Updated: text.
+
+A third independent review found that an ended value came back after a change from an earlier time, 2026-12-25 (decisions#D147). The new fact stands to each other value as the named one did. Updated: text.
+
+A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The meaning is the same. Updated: text.
+
+## R1022
+
+The owner approved that several changes are done all or none, 2026-12-25 (decisions#D147). The request is the agent's choice. Added.
+
+## R1034
+
+An independent review found that a change and a removal at once were both kept, 2026-12-25 (decisions#D147). The agent chose to refuse the later one. Added.
+
+## R1036
+
+A second independent review found that a change from before an earlier value left nothing that holds, 2026-12-25 (decisions#D147). The agent chose that the new value holds. Added.
+
+A third independent review found that a correction from an earlier time left nothing that holds, 2026-12-25 (decisions#D147). The rule holds for both meanings and for every fact in the way. Updated: text.
+
+A fourth independent review found that a plan which another person moved up still ended a later value, 2026-12-25 (decisions#D147). Updated: text.
+
+A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The meaning is the same. Updated: text.
+
+## R1037
+
+Three reviews each found a new corner, 2026-12-25 (decisions#D147). The coordinator of the work asked for what must be true after every edit, and a test over all short histories. The exceptions came from that test. Added.
+
+A fourth independent review found that the test did not look at a later date, 2026-12-25 (decisions#D147). Updated: text.

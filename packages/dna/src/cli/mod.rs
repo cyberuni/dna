@@ -123,7 +123,7 @@ enum What {
         #[command(subcommand)]
         what: Option<alias::AliasDo>,
     },
-    /// Facts: say, change and withdraw what a thing holds in a field, and see how it changed
+    /// Facts: add, change, correct and remove what a thing holds in a field, and see how it changed
     Fact {
         #[command(subcommand)]
         what: Option<FactDo>,
@@ -289,7 +289,7 @@ enum DatumDo {
     /// Ask what holds for a thing
     Show {
         thing: String,
-        #[arg(long)]
+        #[arg(long, hide = true)]
         field: Option<String>,
         #[command(flatten)]
         asked: Asked,
@@ -301,7 +301,7 @@ enum DatumDo {
     Search {
         #[arg(required = true)]
         words: Vec<String>,
-        /// Also find what was corrected, such as the old words of an edited fact
+        /// Also find what was corrected or removed, such as the old words of an edited fact
         #[arg(long)]
         corrected_too: bool,
         #[command(flatten)]
@@ -314,6 +314,7 @@ enum DatumDo {
         to: String,
         #[arg(long)]
         role: Option<String>,
+        /// Also find what was corrected or removed
         #[arg(long)]
         corrected_too: bool,
         #[command(flatten)]
@@ -430,6 +431,28 @@ enum Control {
         #[arg(long)]
         now: bool,
     },
+}
+
+/// `datum show --field` is `fact show` now, with the other options kept.
+fn field_is_a_fact_command(thing: &str, field: &str, asked: &Asked) -> run::Stop {
+    let word = |text: &str| steps::Word::from(text.to_owned());
+    let mut words: Vec<_> = ["fact", "show", thing, field].into_iter().map(word).collect();
+    for (flag, value) in [("--at", &asked.at), ("--recorded-by", &asked.recorded_by)] {
+        if let Some(value) = value {
+            words.extend([word(flag), word(value)]);
+        }
+    }
+    for (flag, all) in [("--scope", &asked.scopes), ("--only", &asked.only)] {
+        for value in all {
+            words.extend([word(flag), word(value)]);
+        }
+    }
+    if asked.include_all {
+        words.push(word("--include-all"));
+    }
+    let message = "`datum show --field` is now `fact show <datum> <field>`";
+    let refused = serde_json::json!({ "cause": "not-understood", "message": message });
+    run::Stop::misread(refused, run::Told::Commands(vec![words], asked.view.clone()))
 }
 
 #[derive(Args)]

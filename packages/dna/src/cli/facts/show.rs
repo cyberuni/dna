@@ -1,0 +1,1062 @@
+//! `fact show`: the facts about a thing, those of one field, or one fact, and with `--history` also what no longer
+//! holds and what became of it (reach#R1024 to R1029).
+
+use super::{command, fact, replaced_by, scope_of, value_of};
+use crate::cli::{
+    names::Names,
+    run::{Cli, Stop, Told, SHOWN},
+    shown::{self, Shown},
+    steps::Word,
+    Asked,
+};
+use clap::Args;
+use serde_json::{json, Map, Value};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+
+#[derive(Args)]
+pub struct Show {
+    /// The thing, and a field of it when only that one is asked about; or one fact by its identity or alias
+    #[arg(value_name = "WORD", required = true)]
+    words: Vec<String>,
+    /// Also what no longer holds, newest first, and what became of each
+    #[arg(long)]
+    history: bool,
+    #[command(flatten)]
+    asked: Asked,
+}
+
+/// What became of a fact. Each is one word, the same in TOON and JSON, and every command that tells it is to use
+/// them (reach#R1026).
+#[derive(Clone, PartialEq)]
+enum Became {
+    Holds,
+    /// Another value took its place from a time on.
+    Changed(Vec<String>),
+    /// Another value took its place from no later than it started itself.
+    NeverHeld(Vec<String>),
+    /// It was recorded wrongly, so it never held.
+    Corrected(Vec<String>),
+    Removed(String),
+    /// It reached the end that it was recorded with.
+    Ended,
+    /// It no longer holds, and nothing in what DNA gives says why.
+    Gone,
+    /// It starts later.
+    NotYet,
+    NotCounted,
+    Unplaced,
+}
+
+impl Became {
+    fn word(&self) -> &'static str {
+        match self {
+            Became::Holds => "holds",
+            Became::Changed(_) => "changed",
+            Became::NeverHeld(_) => "never-held",
+            Became::Corrected(_) => "corrected",
+            Became::Removed(_) => "removed",
+            Became::Ended => "ended",
+            Became::Gone => "gone",
+            Became::NotYet => "not-yet",
+            Became::NotCounted => "not-counted",
+            Became::Unplaced => "unplaced",
+        }
+    }
+
+    /// The facts that took its place.
+    fn replacements(&self) -> &[String] {
+        match self {
+            Became::Changed(into) | Became::NeverHeld(into) | Became::Corrected(into) => into,
+            _ => &[],
+        }
+    }
+}
+
+/// One fact and what became of it.
+struct Row {
+    fact: String,
+    field: String,
+    value: Value,
+    by: Value,
+    from: Option<String>,
+    until: Option<String>,
+    became: Became,
+    scope: Value,
+    marks: Vec<String>,
+}
+
+/// What a row is read with.
+struct Question<'q> {
+    asked: &'q Value,
+    /// Those whose datums count, or none for everyone.
+    counted: Option<HashSet<String>>,
+    scopes: Vec<Value>,
+}
+
+impl Show {
+    pub(super) fn understood(&self) -> Result<(), Stop> {
+        if !(1..=2).contains(&self.words.len()) {
+            return Err(Stop::NotUnderstood("fact show takes <datum> <field>, or <fact>".into()));
+        }
+        if self.history && self.at_a_moment() {
+            return Err(self.only_as_it_is_now(true));
+        }
+        Ok(())
+    }
+
+    fn at_a_moment(&self) -> bool {
+        self.asked.at.is_some() || self.asked.recorded_by.is_some()
+    }
+
+    /// Refuses a moment where it would say nothing. `can_ask_then` when the words ask what holds, which has moments.
+    fn only_as_it_is_now(&self, can_ask_then: bool) -> Stop {
+        let message =
+            "`--at` and `--recorded-by` ask what held at one moment, and what became of a fact is told as it \
+                       is now";
+        let refused = json!({ "cause": "not-understood", "message": message });
+        let mut offered = vec![self.typed(&self.words, self.history)];
+        if can_ask_then {
+            let mut then = self.typed(&self.words, false);
+            for (flag, value) in [("--at", &self.asked.at), ("--recorded-by", &self.asked.recorded_by)] {
+                if let Some(value) = value {
+                    then.extend(command(&[flag, value]));
+                }
+            }
+            offered.push(then);
+        }
+        Stop::misread(refused, Told::Commands(offered, self.asked.view.clone()))
+    }
+
+    /// This command on these words, with the options that say whose datums are read, and in which scopes.
+    fn typed(&self, words: &[String], history: bool) -> Vec<Word> {
+        let words: Vec<&str> = words.iter().map(String::as_str).collect();
+        let mut all = command(&[&["fact", "show"], &words[..]].concat());
+        if history {
+            all.extend(command(&["--history"]));
+        }
+        self.asked_alike(all, &self.asked.scopes)
+    }
+
+    /// Another command that asks in these scopes, about what the same people said.
+    fn asked_alike(&self, mut all: Vec<Word>, scopes: &[String]) -> Vec<Word> {
+        for scope in scopes {
+            all.extend(command(&["--scope", scope]));
+        }
+        for one in &self.asked.only {
+            all.extend(command(&["--only", one]));
+        }
+        if self.asked.include_all {
+            all.extend(command(&["--include-all"]));
+        }
+        all
+    }
+
+    pub(super) fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
+        let names = cli.names(self.asked.view.as_deref());
+        let view = names.view()?.to_owned();
+        let asked = self.asked.resolved(&names)?;
+        let thing = names.datum(&self.words[0])?;
+        let field = match self.words.get(1) {
+            Some(field) => Some(names.field(field)?),
+            // A fact that is named alone is shown itself. Those said about it are asked for with their field.
+            None => {
+                if let Some(datum) = fact(&names, &thing)? {
+                    if self.at_a_moment() {
+                        return Err(self.only_as_it_is_now(false));
+                    }
+                    return self.one(cli, &names, &view, &asked, thing, datum);
+                }
+                None
+            }
+        };
+        match self.history {
+            true => self.past(cli, &names, &view, &asked, &thing, field.as_deref()),
+            false => self.now(cli, &names, &view, &asked, &thing, field.as_deref()),
+        }
+    }
+
+    /// What holds, with who said it and since when.
+    fn now(
+        &self,
+        cli: &Cli<'_>,
+        names: &Names<'_>,
+        view: &str,
+        asked: &Value,
+        thing: &str,
+        field: Option<&str>,
+    ) -> Result<(), Stop> {
+        // What is planned is asked for now, and not for another moment.
+        let request = json!({
+            "do": "state", "thing": thing, "field": field, "others_too": !self.at_a_moment(), "asked": asked,
+        });
+        let mut answer = names.ask(&request)?;
+        let mut gathered = Gathered::of(names);
+        let shown = answer["state"].as_array().into_iter().flatten();
+        gathered.ahead(shown.flat_map(|state| {
+            let planned = state["others"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|one| is_planned(one));
+            state["facts"].as_array().into_iter().flatten().chain(planned)
+        }))?;
+        let mut rows: Vec<Map<String, Value>> = vec![];
+        let mut dropped = false;
+        let mut people: Vec<Value> = vec![];
+        let mut detail = vec![];
+        let mut held = 0;
+        for state in answer["state"].as_array().into_iter().flatten() {
+            dropped |= state["history_dropped"] == true;
+            let mut of_field = shown::marks(state);
+            if state["rule_set"] == false {
+                of_field.retain(|mark| mark != "disagree");
+            }
+            let facts = state["facts"].as_array().cloned().unwrap_or_default();
+            let mut put = |value: Value, since: Value, became: &Became, by: Value, fact: Value, marks: Vec<String>| {
+                let mut row = Map::new();
+                if field.is_none() {
+                    row.insert("field".into(), shown::who(&answer, &state["field"]));
+                }
+                row.insert("value".into(), value);
+                // A start that is not known is left out.
+                row.insert("since".into(), if since.is_null() { "".into() } else { since });
+                row.insert("became".into(), became.word().into());
+                row.insert("by".into(), by);
+                row.insert("fact".into(), fact);
+                row.insert("marks".into(), marks.join("; ").into());
+                if !state["scope"].is_null() {
+                    row.insert("scope".into(), state["scope"].clone());
+                }
+                rows.push(row);
+            };
+            held += facts.len();
+            if !state["total"].is_null() {
+                held += 1;
+                put(
+                    state["total"].clone(),
+                    Value::Null,
+                    &Became::Holds,
+                    Value::Null,
+                    Value::Null,
+                    of_field.clone(),
+                );
+            }
+            let planned = state["others"].as_array().into_iter().flatten();
+            let planned = planned
+                .filter(|one| is_planned(one))
+                .map(|one| (one.clone(), Became::NotYet));
+            let facts = facts.into_iter().map(|one| (one, Became::Holds));
+            for (one, became) in facts.chain(planned) {
+                let chain = replaced_by(names, &one)?;
+                let since = match chain.iter().find_map(|one| first(one, "starts at")) {
+                    Some(point) => gathered.date(point)?,
+                    None => None,
+                };
+                // A mark of the field is about what holds in it.
+                let mut marks = match became {
+                    Became::Holds => of_field.clone(),
+                    _ => vec![],
+                };
+                marks.extend(shown::marks(&one));
+                let (value, linked) = said(&one);
+                if linked {
+                    people.push(value.clone());
+                }
+                let by = one["recording"]["by"].clone();
+                people.push(by.clone());
+                detail.push(json!({
+                    "field": state["field"], "value": value, "since": since, "until": Value::Null, "became": became.word(),
+                    "into": [], "by": by, "removed_by": Value::Null, "fact": one["id"], "marks": marks,
+                }));
+                put(value, since.into(), &became, by, one["id"].clone(), marks);
+            }
+        }
+        if cli.out.is_json() {
+            // What does not hold is told by the rows, as far as it is told here.
+            for state in answer["state"].as_array_mut().into_iter().flatten() {
+                if let Some(state) = state.as_object_mut() {
+                    state.remove("others");
+                    state.remove("others_dropped");
+                }
+            }
+            if let (None, Some(states)) = (field, answer["state"].as_array_mut()) {
+                states.retain(|state| {
+                    let is_empty = |name: &str| state[name].as_array().is_some_and(Vec::is_empty);
+                    !(is_empty("facts") && is_empty("unplaced") && state["history_dropped"] == false)
+                });
+            }
+            answer["facts"] = detail.into();
+            cli.out.json(&answer);
+            return Ok(());
+        }
+        let people = cli.people_of(names, people.iter())?;
+        for row in &mut rows {
+            for column in ["value", "by"] {
+                let shown = match row[column].as_str() {
+                    Some(id) if !people["names"][id].is_null() => shown::who(&people, &row[column]),
+                    _ => shown::cut(row[column].clone()),
+                };
+                row[column] = if cli.out.full { row[column].clone() } else { shown };
+            }
+        }
+        if rows.iter().any(|row| row.contains_key("scope")) {
+            for row in &mut rows {
+                row.entry("scope").or_insert(Value::Null);
+            }
+        }
+        // Where all that is shown holds, that needs no column.
+        if rows.iter().all(|row| row["became"] == "holds") {
+            for row in &mut rows {
+                row.remove("became");
+            }
+        }
+        let none = match self.words.get(1) {
+            Some(field) => format!("0 facts hold in {field:?} for {:?}", self.words[0]),
+            None => format!("0 facts hold about {:?}", self.words[0]),
+        };
+        let count = rows.len();
+        let most = if cli.out.full { count } else { count.min(SHOWN) };
+        rows.truncate(most);
+        let mut listing = Shown::new(cli.out.steps());
+        listing.list("facts", shown::filled(rows, &["since", "by", "fact", "marks"]), &none);
+        if held == 0 && count > 0 {
+            listing.put("holding", none);
+        }
+        if dropped {
+            listing.put("history_dropped", true);
+        }
+        if count > most {
+            listing.put("more", true);
+            listing.steps.again_full();
+        }
+        listing.steps.command(&self.typed(&self.words, true), Some(view));
+        cli.out.shown(listing);
+        Ok(())
+    }
+
+    /// Who counts in the question, and the scopes that it is about.
+    fn question<'q>(&self, names: &Names<'_>, asked: &'q Value) -> Result<Question<'q>, Stop> {
+        let counted = match &asked["only"] {
+            Value::String(_) => None,
+            Value::Array(only) => Some(only.iter().filter_map(|one| one.as_str().map(Into::into)).collect()),
+            _ => Some(names.included()?.into_iter().collect()),
+        };
+        let scopes = asked["scopes"].as_array().cloned().unwrap_or_else(|| vec![Value::Null]);
+        Ok(Question { asked, counted, scopes })
+    }
+
+    fn past(
+        &self,
+        cli: &Cli<'_>,
+        names: &Names<'_>,
+        view: &str,
+        asked: &Value,
+        thing: &str,
+        field: Option<&str>,
+    ) -> Result<(), Stop> {
+        let question = self.question(names, asked)?;
+        let mut history = History::read(names, thing, field, &question)?;
+        let fields = match field {
+            Some(field) => vec![field.to_owned()],
+            None => history.fields(),
+        };
+        let mut rows = vec![];
+        let mut nothing = vec![];
+        for field in fields {
+            let listed = history.listed(&field);
+            let of_field = history.rows(&listed)?;
+            if !of_field.is_empty() && !of_field.iter().any(|row| row.became == Became::Holds) {
+                nothing.push(match self.words.get(1) {
+                    Some(said) => format!("{said:?}"),
+                    None => cli.labels(names, std::slice::from_ref(&field))?,
+                });
+            }
+            rows.extend(of_field);
+        }
+        let empty =
+            (!nothing.is_empty()).then(|| format!("0 facts hold in {} for {:?}", nothing.join(", "), self.words[0]));
+        let none = match self.words.get(1) {
+            Some(field) => format!("0 facts of {field:?} about {:?}", self.words[0]),
+            None => format!("0 facts about {:?}", self.words[0]),
+        };
+        let account = Account {
+            of: (thing, field),
+            rows,
+            dropped: history.dropped,
+            history: true,
+            empty,
+            about_it: 0,
+            none,
+            next: vec![self.typed(&self.words, false)],
+        };
+        tell(cli, names, view, account)
+    }
+
+    /// One fact, and with `--history` also those that gave way to it.
+    fn one(
+        &self,
+        cli: &Cli<'_>,
+        names: &Names<'_>,
+        view: &str,
+        asked: &Value,
+        id: String,
+        datum: Value,
+    ) -> Result<(), Stop> {
+        let word = self.words[0].as_str();
+        let chain = replaced_by(names, &datum)?;
+        let scope = scope_of(&chain);
+        let thing = first(&datum, "subject").unwrap_or_default().to_owned();
+        let field = first(&datum, "field").unwrap_or_default().to_owned();
+        let mut question = self.question(names, asked)?;
+        // A fact is shown in its own scope, whichever was typed.
+        let scopes = match scope.as_str() {
+            Some(scope) => vec![scope.to_owned()],
+            None => self.asked.scopes.clone(),
+        };
+        if !scope.is_null() {
+            question.scopes = vec![scope];
+        }
+        let mut history = History::read(names, &thing, Some(&field), &question)?;
+        let listed = history.listed(&field);
+        let rows = match listed.contains(&id) {
+            true => {
+                let mut wanted = vec![id.clone()];
+                let mut at = 0;
+                while self.history && at < wanted.len() {
+                    for role in ["replaces", "follows"] {
+                        if let Some(before) = history.gathered.taken(&wanted[at], role)? {
+                            if listed.contains(&before) && !wanted.contains(&before) {
+                                wanted.push(before);
+                            }
+                        }
+                    }
+                    at += 1;
+                }
+                let mut rows = history.rows(&listed)?;
+                rows.retain(|row| wanted.contains(&row.fact));
+                rows
+            }
+            false => vec![history.unlisted(&datum, &chain, &question)?],
+        };
+        let into: Vec<String> = rows.iter().flat_map(|row| row.became.replacements().to_vec()).collect();
+        let mut next = vec![match self.history {
+            true => self.asked_alike(
+                command(&["fact", "show", &names.said(&thing), &names.typed(&field)]),
+                &scopes,
+            ),
+            false => self.typed(&self.words, true),
+        }];
+        // What is said about the fact itself is not about the thing, so it is told apart.
+        let about = names.ask(&json!({ "do": "state", "thing": id, "asked": asked }))?;
+        let said_about = about["state"].as_array().is_some_and(|all| !all.is_empty());
+        let about_it: usize = about["state"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|state| state["facts"].as_array().map_or(1, Vec::len))
+            .sum();
+        if said_about {
+            next.push(self.asked_alike(command(&["datum", "show", &id]), &self.asked.scopes));
+        }
+        if !self.history {
+            next.extend(into.iter().map(|one| self.typed(std::slice::from_ref(one), false)));
+        }
+        let account = Account {
+            of: (&thing, Some(&field)),
+            rows,
+            dropped: history.dropped,
+            history: self.history,
+            empty: None,
+            about_it,
+            none: format!("0 facts of {word:?}"),
+            next,
+        };
+        tell(cli, names, view, account)
+    }
+}
+
+/// The value of a fact, and whether it is a datum that the fact connects.
+fn said(fact: &Value) -> (Value, bool) {
+    let linked = fact["content"].is_null() && !fact["connects"]["value"][0].is_null();
+    (value_of(fact), linked)
+}
+
+/// Whether a fact that DNA gives beside those that hold is one that starts later and still stands.
+pub(super) fn is_planned(other: &Value) -> bool {
+    let is_none = |name: &str| other[name].as_array().is_none_or(Vec::is_empty);
+    other["starts_later"] == true && is_none("corrected_by") && is_none("removed_by") && is_none("ended_by")
+}
+
+/// The facts of a thing, in one field or in all, with what DNA says of each.
+struct History<'n, 'a> {
+    gathered: Gathered<'n, 'a>,
+    dropped: bool,
+}
+
+impl<'n, 'a> History<'n, 'a> {
+    /// Reads the facts of one field of a thing, or of every field.
+    fn read(names: &'n Names<'a>, thing: &str, field: Option<&str>, question: &Question<'_>) -> Result<Self, Stop> {
+        let mut history = History {
+            gathered: Gathered::of(names),
+            dropped: false,
+        };
+        let answer = names.ask(&json!({
+            "do": "state", "thing": thing, "field": field, "others_too": true, "asked": question.asked,
+        }))?;
+        for state in answer["state"].as_array().into_iter().flatten() {
+            history.dropped |= state["history_dropped"] == true || state["others_dropped"] == true;
+            let unplaced = strings(&state["unplaced"]);
+            let mut held = state["facts"].as_array().cloned().unwrap_or_default();
+            // A total names none of the facts that make it.
+            if state["facts"].is_null() {
+                let connects = json!([
+                    { "role": "subject", "to": thing },
+                    { "role": "field", "to": state["field"] },
+                ]);
+                let mut asked = question.asked.clone();
+                asked["scopes"] = json!([state["scope"]]);
+                let answer = names.ask(&json!({ "do": "connecting", "connects": connects, "asked": asked }))?;
+                let doubted = strings(&state["total_in_doubt_because_of"]);
+                for one in answer["answers"][0]["datums"].as_array().into_iter().flatten() {
+                    let mut one = one.clone();
+                    one["in_doubt"] = one["id"]
+                        .as_str()
+                        .is_some_and(|id| doubted.iter().any(|by| by == id))
+                        .into();
+                    held.push(one);
+                }
+            }
+            let held = held.into_iter().map(|one| (one, true));
+            let others = state["others"].as_array().into_iter().flatten();
+            for (one, holds) in held.chain(others.map(|one| (one.clone(), false))) {
+                let id = one["id"].as_str().unwrap_or_default().to_owned();
+                let past = Past {
+                    field: state["field"].as_str().unwrap_or_default().to_owned(),
+                    scope: state["scope"].clone(),
+                    by: one["recording"]["by"].clone(),
+                    corrected_by: strings(&one["corrected_by"]),
+                    removed_by: strings(&one["removed_by"]),
+                    ended_by: strings(&one["ended_by"]),
+                    starts_later: one["starts_later"] == true,
+                    in_doubt: one["in_doubt"] == true,
+                    is_unplaced: unplaced.contains(&id),
+                    holds,
+                    fact: one,
+                };
+                history.gathered.facts.entry(number(&id)).or_insert((id, past));
+            }
+        }
+        history.gathered.what_became()?;
+        Ok(history)
+    }
+
+    /// The fields that have facts, the one that had a fact first first.
+    fn fields(&self) -> Vec<String> {
+        let mut all: Vec<String> = vec![];
+        for (_, past) in self.gathered.facts.values() {
+            if !all.contains(&past.field) {
+                all.push(past.field.clone());
+            }
+        }
+        all
+    }
+
+    /// The facts of one field, the oldest first.
+    fn listed(&self, field: &str) -> Vec<String> {
+        let all = self.gathered.facts.values();
+        all.filter(|(_, past)| past.field == field)
+            .map(|(id, _)| id.clone())
+            .collect()
+    }
+
+    /// The rows of these facts, newest first.
+    fn rows(&mut self, listed: &[String]) -> Result<Vec<Row>, Stop> {
+        order(&self.gathered, listed).iter().map(|id| self.row(id)).collect()
+    }
+
+    fn row(&mut self, id: &str) -> Result<Row, Stop> {
+        let from = self.gathered.since(id)?;
+        let past = self.gathered.facts[&number(id)].1.clone();
+        let (became, until) = self.became(id, &past)?;
+        let mut marks = shown::marks(&past.fact);
+        marks.retain(|mark| mark != "corrected" && mark != "removed" && mark != "in-doubt");
+        if past.in_doubt {
+            marks.push("in-doubt".into());
+        }
+        Ok(Row {
+            fact: id.to_owned(),
+            field: past.field,
+            value: past.fact,
+            by: past.by,
+            from,
+            until,
+            became,
+            scope: past.scope,
+            marks,
+        })
+    }
+
+    /// What became of a fact, and until when it held, where that is known. DNA says what corrected, removed, or ended it.
+    fn became(&mut self, id: &str, past: &Past) -> Result<(Became, Option<String>), Stop> {
+        if past.holds {
+            return Ok((Became::Holds, None));
+        }
+        if !past.corrected_by.is_empty() {
+            let mut into = vec![];
+            let mut withdrawn_by = String::new();
+            for by in &past.corrected_by {
+                let one = self.gathered.datum(by)?;
+                match one["connects"]["withdraws"].is_null() {
+                    true => into.push(by.clone()),
+                    false => withdrawn_by = one["recording"]["by"].as_str().unwrap_or_default().to_owned(),
+                }
+            }
+            // `fact withdraw` of 0.1.0 put nothing in its place.
+            return Ok(match into.is_empty() {
+                true => (Became::Removed(withdrawn_by), None),
+                false => (Became::Corrected(into), None),
+            });
+        }
+        if let Some(removal) = past.removed_by.first() {
+            let one = self.gathered.datum(removal)?;
+            let by = one["recording"]["by"].as_str().unwrap_or_default().to_owned();
+            let until = match first(&one, "starts at") {
+                Some(point) => self.gathered.date(point)?,
+                None => None,
+            };
+            // A plan that was cancelled never held.
+            return Ok((Became::Removed(by), until.filter(|_| !past.starts_later)));
+        }
+        if !past.ended_by.is_empty() {
+            let mut until = None;
+            for one in &past.ended_by {
+                let since = self.gathered.since(one)?;
+                until = match (until, since) {
+                    (Some(known), Some(since)) => Some(std::cmp::min(known, since)),
+                    (known, since) => known.or(since),
+                };
+            }
+            return self.changed(id, past.ended_by.clone(), until);
+        }
+        if past.is_unplaced {
+            return Ok((Became::Unplaced, None));
+        }
+        if past.starts_later {
+            return Ok((Became::NotYet, None));
+        }
+        if let Some(point) = self.gathered.taken(id, "ends at")? {
+            return Ok((Became::Ended, self.gathered.date(&point)?));
+        }
+        Ok((Became::Gone, None))
+    }
+
+    /// What became of a fact that others followed, the first of them from `until`.
+    fn changed(
+        &mut self,
+        id: &str,
+        into: Vec<String>,
+        until: Option<String>,
+    ) -> Result<(Became, Option<String>), Stop> {
+        let since = self.gathered.since(id)?;
+        if since.is_some_and(|since| until.as_ref().is_some_and(|until| *until <= since)) {
+            return Ok((Became::NeverHeld(into), None));
+        }
+        Ok((Became::Changed(into), until))
+    }
+
+    /// The row of one fact that no history lists, and why it does not.
+    fn unlisted(&mut self, datum: &Value, chain: &[Value], question: &Question<'_>) -> Result<Row, Stop> {
+        let id = datum["id"].as_str().unwrap_or_default().to_owned();
+        let by = datum["recording"]["by"].clone();
+        let from = match chain.iter().find_map(|one| first(one, "starts at")) {
+            Some(point) => self.gathered.date(point)?,
+            None => None,
+        };
+        let counted = question
+            .counted
+            .as_ref()
+            .is_none_or(|counted| by.as_str().is_some_and(|by| counted.contains(by)));
+        let became = if counted { Became::Gone } else { Became::NotCounted };
+        Ok(Row {
+            fact: id,
+            field: first(datum, "field").unwrap_or_default().to_owned(),
+            value: datum.clone(),
+            by,
+            from,
+            until: None,
+            became,
+            scope: scope_of(chain),
+            marks: shown::marks(datum),
+        })
+    }
+}
+
+/// What is to be written about the past.
+struct Account<'o> {
+    /// The thing, and the field when one is asked about.
+    of: (&'o str, Option<&'o str>),
+    rows: Vec<Row>,
+    dropped: bool,
+    /// Whether the past was asked for. Without it, one fact is shown in the columns that then mean something.
+    history: bool,
+    /// Where nothing holds, said apart from the rows of what held.
+    empty: Option<String>,
+    /// How many facts are said about the one fact that is shown.
+    about_it: usize,
+    /// What to say when there is no row.
+    none: String,
+    next: Vec<Vec<Word>>,
+}
+
+/// Writes what was asked about the past of a thing, a field, or one fact.
+fn tell(cli: &Cli<'_>, names: &Names<'_>, view: &str, account: Account<'_>) -> Result<(), Stop> {
+    let Account {
+        of,
+        rows,
+        dropped,
+        history,
+        empty,
+        about_it,
+        none,
+        next,
+    } = account;
+    let mut ids: Vec<Value> = rows.iter().map(|row| row.by.clone()).collect();
+    ids.extend(rows.iter().filter_map(|row| match &row.became {
+        Became::Removed(by) => Some(Value::from(by.as_str())),
+        _ => None,
+    }));
+    ids.extend(
+        rows.iter()
+            .map(|row| said(&row.value))
+            .filter(|(_, linked)| *linked)
+            .map(|(value, _)| value),
+    );
+    if of.1.is_none() {
+        ids.extend(rows.iter().map(|row| Value::from(row.field.as_str())));
+    }
+    let people = cli.people_of(names, ids.iter())?;
+    let detail = |row: &Row| {
+        let removed_by = match &row.became {
+            Became::Removed(by) => Value::from(by.as_str()),
+            _ => Value::Null,
+        };
+        let mut all = json!({
+            "value": said(&row.value).0, "since": row.from, "until": row.until, "became": row.became.word(),
+            "into": row.became.replacements(), "by": row.by, "removed_by": removed_by, "fact": row.fact, "marks": row.marks,
+        });
+        if !row.scope.is_null() {
+            all["scope"] = row.scope.clone();
+        }
+        if of.1.is_none() {
+            all["field"] = row.field.clone().into();
+        }
+        all
+    };
+    if cli.out.is_json() {
+        let facts: Vec<Value> = rows.iter().map(detail).collect();
+        let mut answer = json!({
+            "thing": of.0, "field": of.1, "facts": facts, "history_dropped": dropped, "names": people["names"],
+        });
+        if about_it > 0 {
+            answer["facts_about_it"] = about_it.into();
+        }
+        cli.out.json(&answer);
+        return Ok(());
+    }
+    let shown = if cli.out.full {
+        rows.len()
+    } else {
+        rows.len().min(SHOWN)
+    };
+    let mut items: Vec<Map<String, Value>> = rows[..shown]
+        .iter()
+        .map(|row| {
+            let (value, linked) = said(&row.value);
+            let value = match value.as_str() {
+                Some(id) if linked => shown::who(&people, &Value::from(id)),
+                _ if cli.out.full => value,
+                _ => shown::cut(value),
+            };
+            let holds = row.became == Became::Holds;
+            // Without the past, only what means something for this one fact.
+            let timed = history || holds || row.became == Became::NotYet;
+            let mut item = Map::new();
+            let mut put = |name: &str, value: Value| {
+                item.insert(name.into(), value);
+            };
+            if of.1.is_none() {
+                put("field", shown::who(&people, &Value::from(row.field.as_str())));
+            }
+            put("value", value);
+            if timed {
+                put("since", row.from.clone().unwrap_or_default().into());
+            }
+            if history || row.became == Became::Ended {
+                put("until", row.until.clone().unwrap_or_default().into());
+            }
+            if history || !holds {
+                put("became", row.became.word().into());
+                put("into", row.became.replacements().join(" ").into());
+            }
+            put("by", shown::who(&people, &row.by));
+            if let Became::Removed(by) = &row.became {
+                put("removed_by", shown::who(&people, &Value::from(by.as_str())));
+            } else if history {
+                put("removed_by", "".into());
+            }
+            put("fact", row.fact.clone().into());
+            put("marks", row.marks.join("; ").into());
+            if !row.scope.is_null() {
+                put("scope", row.scope.clone());
+            }
+            item
+        })
+        .collect();
+    if items.iter().any(|item| item.contains_key("scope")) {
+        for item in &mut items {
+            item.entry("scope").or_insert(Value::Null);
+        }
+    }
+    let mut listing = Shown::new(cli.out.steps());
+    let may_go = ["since", "until", "into", "by", "removed_by", "marks"];
+    listing.list("facts", shown::filled(items, &may_go), &none);
+    if let Some(empty) = empty {
+        listing.put("holding", empty);
+    }
+    if about_it > 0 {
+        listing.put("facts_about_it", about_it);
+    }
+    if dropped {
+        listing.put("history_dropped", true);
+    }
+    if rows.len() > shown {
+        listing.put("more", true);
+        listing.steps.again_full();
+    }
+    for words in next {
+        listing.steps.command(&words, Some(view));
+    }
+    cli.out.shown(listing);
+    Ok(())
+}
+
+/// A fact as the history of its field has it.
+#[derive(Clone)]
+struct Past {
+    fact: Value,
+    field: String,
+    scope: Value,
+    by: Value,
+    corrected_by: Vec<String>,
+    removed_by: Vec<String>,
+    ended_by: Vec<String>,
+    starts_later: bool,
+    in_doubt: bool,
+    is_unplaced: bool,
+    holds: bool,
+}
+
+fn strings(all: &Value) -> Vec<String> {
+    let all = all.as_array().into_iter().flatten();
+    all.filter_map(|one| one.as_str().map(Into::into)).collect()
+}
+
+pub(super) fn first<'v>(fact: &'v Value, role: &str) -> Option<&'v str> {
+    fact["connects"][role][0].as_str()
+}
+
+/// Identities of one store are in the order they were recorded in.
+fn number(id: &str) -> u64 {
+    id.rsplit('/')
+        .next()
+        .and_then(|number| number.parse().ok())
+        .unwrap_or(0)
+}
+
+pub(super) struct Gathered<'n, 'a> {
+    names: &'n Names<'a>,
+    facts: BTreeMap<u64, (String, Past)>,
+    /// What corrected or removed them.
+    others: BTreeMap<String, Value>,
+    dates: BTreeMap<String, Option<String>>,
+}
+
+/// How many datums one request gets, so that no answer grows without end.
+const AT_ONCE: usize = 1000;
+
+impl<'n, 'a> Gathered<'n, 'a> {
+    pub(super) fn of(names: &'n Names<'a>) -> Self {
+        Gathered {
+            names,
+            facts: BTreeMap::new(),
+            others: BTreeMap::new(),
+            dates: BTreeMap::new(),
+        }
+    }
+
+    /// Gets the dates of many datums together, since asking for one at a time is slow for a long history.
+    pub(super) fn ahead<'v>(&mut self, datums: impl Iterator<Item = &'v Value>) -> Result<(), Stop> {
+        let points: BTreeSet<&str> = datums
+            .flat_map(|one| ["starts at", "ends at"].map(|role| first(one, role)))
+            .flatten()
+            .filter(|point| !self.dates.contains_key(*point))
+            .collect();
+        let points: Vec<&str> = points.into_iter().collect();
+        for part in points.chunks(AT_ONCE) {
+            let got = self.names.ask(&json!({ "do": "get", "ids": part }))?;
+            for (point, datum) in part.iter().zip(got["datums"].as_array().into_iter().flatten()) {
+                let date = datum["content"].as_str().map(str::to_owned);
+                self.dates.insert((*point).to_owned(), date);
+            }
+        }
+        Ok(())
+    }
+
+    /// The same for what corrected or removed the facts, and for all of their dates.
+    fn what_became(&mut self) -> Result<(), Stop> {
+        let by = self
+            .facts
+            .values()
+            .flat_map(|(_, past)| past.corrected_by.iter().chain(&past.removed_by));
+        let by: BTreeSet<&String> = by.filter(|id| !self.facts.contains_key(&number(id))).collect();
+        let by: Vec<&String> = by.into_iter().collect();
+        for part in by.chunks(AT_ONCE) {
+            let got = self.names.ask(&json!({ "do": "get", "ids": part }))?;
+            let datums = got["datums"].as_array().into_iter().flatten();
+            self.others
+                .extend(part.iter().map(|id| (*id).clone()).zip(datums.cloned()));
+        }
+        let all: Vec<Value> = self.facts.values().map(|(_, past)| past.fact.clone()).collect();
+        let others: Vec<Value> = self.others.values().cloned().collect();
+        self.ahead(all.iter().chain(&others))
+    }
+
+    /// A datum as it was captured, which can be one that the view does not count.
+    fn datum(&self, id: &str) -> Result<Value, Stop> {
+        if let Some((_, past)) = self.facts.get(&number(id)) {
+            return Ok(past.fact.clone());
+        }
+        if let Some(datum) = self.others.get(id) {
+            return Ok(datum.clone());
+        }
+        let got = self.names.ask(&json!({ "do": "get", "ids": [id] }))?;
+        Ok(got["datums"][0].clone())
+    }
+
+    /// What a fact says in a role, or what the one that it replaced says (K18).
+    fn taken(&self, id: &str, role: &str) -> Result<Option<String>, Stop> {
+        let mut at = self.datum(id)?;
+        loop {
+            if let Some(to) = first(&at, role) {
+                return Ok(Some(to.into()));
+            }
+            let Some(before) = first(&at, "replaces") else {
+                return Ok(None);
+            };
+            at = self.datum(before)?;
+        }
+    }
+
+    pub(super) fn date(&mut self, point: &str) -> Result<Option<String>, Stop> {
+        if let Some(date) = self.dates.get(point) {
+            return Ok(date.clone());
+        }
+        let got = self.names.ask(&json!({ "do": "get", "ids": [point] }))?;
+        let date = got["datums"][0]["content"].as_str().map(str::to_owned);
+        self.dates.insert(point.into(), date.clone());
+        Ok(date)
+    }
+
+    fn since(&mut self, id: &str) -> Result<Option<String>, Stop> {
+        match self.taken(id, "starts at")? {
+            Some(point) => self.date(&point),
+            None => Ok(None),
+        }
+    }
+}
+
+/// The next one listed is the one recorded last among those that no fact still to be listed followed, replaced, or
+/// ended. When there is none such, it is the one recorded last.
+fn order(gathered: &Gathered<'_, '_>, listed: &[String]) -> Vec<String> {
+    let ids: BTreeMap<u64, &String> = listed.iter().map(|id| (number(id), id)).collect();
+    let mut over: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
+    for at in ids.keys() {
+        let (_, past) = &gathered.facts[at];
+        for before in ["follows", "replaces"]
+            .map(|role| first(&past.fact, role))
+            .into_iter()
+            .flatten()
+        {
+            over.entry(*at).or_default().push(number(before));
+        }
+        for later in &past.ended_by {
+            over.entry(number(later)).or_default().push(*at);
+        }
+    }
+    let numbers: Vec<u64> = ids.keys().copied().collect();
+    let ordered = latest_first(&numbers, |one| over.remove(&one).unwrap_or_default());
+    ordered.iter().map(|number| ids[number].clone()).collect()
+}
+
+/// Puts each one after all that are over it, and otherwise the highest first. In a circle, the highest comes first.
+/// `under` gives those that one is over. It is asked once for each, so the work grows with how many there are.
+fn latest_first(all: &[u64], mut under: impl FnMut(u64) -> Vec<u64>) -> Vec<u64> {
+    let mut left: BTreeSet<u64> = all.iter().copied().collect();
+    let mut below: BTreeMap<u64, BTreeSet<u64>> = BTreeMap::new();
+    let mut above: BTreeMap<u64, usize> = BTreeMap::new();
+    for one in all {
+        let under: BTreeSet<u64> = under(*one)
+            .into_iter()
+            .filter(|other| other != one && left.contains(other))
+            .collect();
+        for other in &under {
+            *above.entry(*other).or_default() += 1;
+        }
+        below.insert(*one, under);
+    }
+    let mut free: BTreeSet<u64> = left.iter().filter(|one| !above.contains_key(one)).copied().collect();
+    let mut ordered = vec![];
+    while let Some(next) = free.pop_last().or_else(|| left.last().copied()) {
+        left.remove(&next);
+        ordered.push(next);
+        for other in below.remove(&next).unwrap_or_default() {
+            let above = above.entry(other).or_default();
+            *above = above.saturating_sub(1);
+            if *above == 0 && left.contains(&other) {
+                free.insert(other);
+            }
+        }
+    }
+    ordered
+}
+
+#[cfg(test)]
+mod tests {
+    use super::latest_first;
+
+    #[test]
+    fn a_long_history_is_ordered_in_one_pass() {
+        const MANY: u64 = 100_000;
+        let all: Vec<u64> = (0..MANY).collect();
+        let mut asked = 0;
+        // Each one is over the next, so the numbers alone would give the reverse.
+        let ordered = latest_first(&all, |one| {
+            asked += 1;
+            vec![one + 1]
+        });
+        assert_eq!(ordered, all, "R891");
+        assert_eq!(asked, MANY, "R891: each fact is looked at once");
+    }
+
+    #[test]
+    fn what_is_over_another_comes_first_and_a_circle_ends() {
+        let under = |one| match one {
+            1 => vec![4],
+            2 => vec![3],
+            3 => vec![2],
+            _ => vec![],
+        };
+        // 4 waits for 1. 2 and 3 are over each other, so of those the last one goes first.
+        assert_eq!(latest_first(&[1, 2, 3, 4, 5], under), [5, 1, 4, 3, 2], "R891");
+    }
+}

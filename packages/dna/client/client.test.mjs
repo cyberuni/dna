@@ -63,7 +63,15 @@ async function everything({ ask }) {
 	await keep({ do: 'check' })
 	await keep({ do: 'views' })
 	await keep({ do: 'post', thread: keys.thread, text: 'hello', by, direction: true })
-	await keep({ do: 'edit', fact: keys.fact, content: 'Anna', meaning: 'recorded wrongly', derived_from: [keys.ann], by, view: 'x' })
+	await keep({
+		do: 'edit',
+		fact: keys.fact,
+		content: 'Anna',
+		meaning: 'recorded wrongly',
+		derived_from: [keys.ann],
+		by,
+		view: 'x',
+	})
 	await keep({ do: 'fresh', answers: [keys.kept], asked })
 	await keep({ do: 'derived', from: [keys.fact], states: ['stale'], asked })
 	await keep({ do: 'get', ids: [keys.ann, 'subject'], view: 'x' })

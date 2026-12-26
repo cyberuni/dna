@@ -982,6 +982,8 @@ The owner approved that several values are not called a disagreement, 2026-12-25
 
 An independent review found that a removal copied the value into a replacement, and that it depended on the reading rule of one view, 2026-12-25 (decisions#D147). A removal that copies nothing is the agent's choice. Added.
 
+The test over random stores found a removal that removes itself, and a question about it ended the service, 2026-12-25 (decisions#DNEXT). Which removal of a circle counts is the agent's choice. Updated: text.
+
 ## R1033
 
 `fact show --history` had to read every change since the thing was captured to work out what became of a value, 2026-12-25 (decisions#D147). The agent chose to let the question say it. Added.

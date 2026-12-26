@@ -2436,6 +2436,18 @@ fn is_running(process: &Value) -> bool {
         .success()
 }
 
+/// Whether the process is gone. It lets go of its store a moment before the system has ended it, so this waits for that.
+fn ends(process: &Value) -> bool {
+    let until = Instant::now() + Duration::from_secs(10);
+    while is_running(process) {
+        if Instant::now() > until {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    true
+}
+
 /// The service is then the last that holds the datums, and a new one would make an empty store.
 #[test]
 fn a_service_whose_store_is_gone_is_not_replaced() {
@@ -2549,7 +2561,7 @@ fn a_person_starts_and_stops_a_service() {
         "R561"
     );
     assert!(!place.folder.path().join("a.dna.door").exists(), "R561");
-    assert!(!is_running(&first), "R561");
+    assert!(ends(&first), "R561");
     assert_eq!(service("stop")["stopped"], false, "R561: told that none ran");
 
     // A program that reads the file holds up an erasure.
@@ -2589,7 +2601,7 @@ fn a_restart_brings_a_new_service_of_the_current_program() {
         place.tell(part, &json!(number));
         let told = restart(&["service", "restart"]).expect("R562, R565");
         assert_eq!(told["stopped"], true, "R562");
-        assert!(!is_running(&before), "R562, R565: {part}");
+        assert!(ends(&before), "R562, R565: {part}");
         assert!(is_running(&place.door()["process"]), "R562, R565: {part}");
         place.tell(part, &json!(number));
         assert_eq!(
@@ -2599,7 +2611,7 @@ fn a_restart_brings_a_new_service_of_the_current_program() {
         );
         assert_eq!(restart(&["service", "start"]).expect("R560")["started"], true);
     }
-    assert!(!is_running(&first));
+    assert!(ends(&first));
     #[cfg(target_os = "linux")]
     {
         home.install("2");

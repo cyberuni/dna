@@ -1,6 +1,7 @@
 //! A name that DNA gave up is refused, and the refusal says the new one (D144).
 
-use super::Place;
+use super::{captured, Place};
+use serde_json::json;
 use std::process::Command;
 
 #[test]
@@ -107,7 +108,7 @@ fn a_name_that_became_a_word_is_never_taken_for_the_word_without_saying_so() {
     let place = Place::new();
     let (me, _) = place.chat();
     let run = |typed: &[&str]| place.run(&[typed, &["--view", "chat"]].concat());
-    run(&["datum", "add", "--name", "srv", "--alias", "srv", "--by", &me]).done();
+    run(&["datum", "add", "srv", "--alias", "srv", "--by", &me]).done();
     // As 0.1.0 made the field of `fact add srv view north`.
     let made = format!(
         r##"{{"do":"capture","by":"{me}","datums":[{{"key":"field","content":"view"}},{{"key":"alias","content":"field:view"}},
@@ -142,7 +143,7 @@ fn an_old_word_is_a_field_of_its_own_unless_facts_are_under_that_word() {
     let (me, _) = place.chat();
     let run = |typed: &[&str]| place.run(&[typed, &["--view", "chat"]].concat());
     for thing in ["a", "b"] {
-        run(&["datum", "add", "--name", thing, "--alias", thing, "--by", &me]).done();
+        run(&["datum", "add", thing, "--alias", thing, "--by", &me]).done();
     }
     run(&["fact", "add", "a", "voice=deep", "--by", &me]).done();
     assert!(run(&["fact", "show", "a", "voice", "--history"])
@@ -181,9 +182,7 @@ fn a_new_name_beside_a_datum_that_has_it_is_refused() {
     let place = Place::new();
     let (me, _) = place.chat();
     place
-        .run(&[
-            "datum", "add", "--name", "Gus", "--alias", "p/gus", "--by", &me, "--view", "chat",
-        ])
+        .run(&["datum", "add", "Gus", "--alias", "p/gus", "--by", &me, "--view", "chat"])
         .done();
     // A name that the datum has is that datum, so both ways include it once, and no second Gus is made.
     let told = place.run(&[
@@ -204,8 +203,9 @@ fn a_new_name_beside_a_datum_that_has_it_is_refused() {
     );
     assert!(!told.out.contains("new["), "{}", told.out);
     // A datum with only content has no name until the view includes it, so a new name beside it is still refused.
-    let added = place.json(&["datum", "add", "Mia", "--by", &me, "--view", "chat"]);
-    let mia = added["keys"]["it"].as_str().unwrap();
+    let capture = captured(&json!({ "by": me, "datums": [{ "content": "Mia" }] }).to_string());
+    let added = place.json(&["do", &capture]);
+    let mia = added["ids"][0].as_str().unwrap();
     let before = place.run(&["view", "list"]).done();
     for two in [["Mia", mia], [mia, "Mia"]] {
         let told = place.run(&[

@@ -21,8 +21,8 @@ fn bare(offered: &str) -> String {
 #[test]
 fn search_shows_the_datum_that_says_the_words_and_the_thing() {
     let ada = Ada::new();
-    let thing = ada.add(&["--name", "Bread starters"]);
-    let note = ada.add(&["Feed the sourdough starter"]);
+    let thing = ada.add(&["Bread starters"]);
+    let note = ada.content("Feed the sourdough starter");
     let last = ada.last();
 
     // The words as one text or several.
@@ -86,7 +86,7 @@ fn search_shows_the_datum_that_says_the_words_and_the_thing() {
 #[test]
 fn search_takes_corrected_too_and_parts_and_shows_thirty() {
     let ada = Ada::new();
-    let thing = ada.add(&["--name", "oldword loaf"]);
+    let thing = ada.add(&["oldword loaf"]);
     ada.done(&["fact", "correct", &thing, "name=newword loaf"]);
     assert_eq!(
         ada.done(&["datum", "search", "oldword"]),
@@ -99,7 +99,7 @@ fn search_takes_corrected_too_and_parts_and_shows_thirty() {
     );
 
     for at in 0..40 {
-        ada.done(&["datum", "add", &format!("crumb {at:02}")]);
+        ada.content(format!("crumb {at:02}"));
     }
     let out = ada.done(&["datum", "search", "crumb"]);
     assert!(
@@ -139,7 +139,7 @@ fn search_takes_corrected_too_and_parts_and_shows_thirty() {
 fn a_text_that_names_nothing_offers_a_search_for_it() {
     let ada = Ada::new();
     // What a datum says does not stand for it, as its name would.
-    let thing = ada.add(&["Bread starters"]);
+    let thing = ada.content("Bread starters");
 
     let refused = ada.run(&["datum", "show", "Bread starters"]);
     assert_eq!(refused.status, 1, "R944: the command stays refused");
@@ -153,7 +153,7 @@ fn a_text_that_names_nothing_offers_a_search_for_it() {
     // A field, and a datum a fact is about.
     for typed in [
         &["fact", "show", &thing, "no such field"][..],
-        &["datum", "connections", "no such thing"],
+        &["datum", "erase", "no such thing"],
     ] {
         let refused = ada.run(typed);
         assert!(

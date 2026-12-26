@@ -1,8 +1,11 @@
 //! A new datum, with its name and the aliases that find it again. `datum add` and `set add` make one.
 
 use super::{
+    facts::{command, joined, pair, spaced, unspaced, with_by, written, Facts},
+    links::{self, Kept, Reads},
     names::{is_identity, Names},
-    run::{content, Cli, Stop, Told},
+    run::{content, Cli, Stop, Told, SHOWN},
+    steps::{self, Word, NAME},
 };
 use crate::service::caseless;
 use serde_json::{json, Map, Value};
@@ -136,7 +139,7 @@ pub fn taken_already(
     };
     let refused = json!({ "cause": "already-there", "message": message, "found": found });
     let next = match is_own {
-        true => Told::Get(found),
+        true => Told::Datums(found, Some(view)),
         false => Told::Taken(found, held, by.into(), view),
     };
     Stop::offered(refused, next)
@@ -170,76 +173,232 @@ pub fn name_is_alias_of(names: &Names<'_>, name: Option<&str>) -> Vec<Value> {
 
 #[derive(clap::Args)]
 pub struct Add {
-    /// The content of the datum. A number, `true`, or `false` is kept as one when written as DNA writes it back.
-    /// Anything else, such as `1.10`, is a text. `'"12"'` keeps a number as text
+    /// What the datum is called, kept as a text exactly as typed. One with spaces needs quotes
     #[arg(allow_negative_numbers = true)]
-    text: Option<String>,
-    /// What the datum is called, as a fact in the field `name`
-    #[arg(long)]
     name: Option<String>,
+    /// Facts about it. The first `=` parts the two. A value that begins with `@` links to a datum, by its identity, alias,
+    /// or name, as in friend=@ben, and `@@ben` is the text "@ben". A longer text is text='...'. A number, `true`, or
+    /// `false` is kept as one when written as DNA writes it back, and `count='"12"'` keeps a number as text
+    #[arg(value_name = "FIELD=VALUE", allow_negative_numbers = true)]
+    pairs: Vec<String>,
     /// A text that finds the datum again, such as `acme/shop#12`
     #[arg(long = "alias", value_name = "ALIAS")]
     aliases: Vec<String>,
-    /// Connect a datum, as `role=datum`
-    #[arg(long = "connect", value_parser = pair, value_name = "ROLE=DATUM")]
-    connects: Vec<(String, String)>,
+    /// The name, as 0.1.0 took it.
+    #[arg(long = "name", id = "old-name", hide = true)]
+    old_name: Option<String>,
+    /// What it connects, as 0.1.0 took it.
+    #[arg(long = "connect", hide = true)]
+    connects: Vec<String>,
     /// Who says it
     #[arg(long, env = "DNA_BY")]
     by: String,
-    /// The view in use, by name or identity
+    /// The view in use, by name or identity. The only view of a store needs no name
     #[arg(long, env = "DNA_VIEW")]
     pub view: Option<String>,
 }
 
-fn pair(text: &str) -> Result<(String, String), String> {
-    let (role, to) = text.split_once('=').ok_or("write it as role=datum")?;
-    Ok((role.into(), to.into()))
-}
-
 impl Add {
+    /// This command with another name and other facts. Without a name, a placeholder stands for it.
+    fn typed(&self, name: Option<&str>, pairs: &[String]) -> Vec<Word> {
+        let mut words = command(&["datum", "add"]);
+        words.push(name.map_or(NAME.into(), steps::written));
+        words.extend(pairs.iter().map(|word| steps::written(word)));
+        for alias in &self.aliases {
+            words.extend(command(&["--alias"]));
+            words.push(steps::written(alias));
+        }
+        with_by(words, &self.by)
+    }
+
+    fn misread(&self, message: &str, offered: Vec<Word>) -> Stop {
+        let refused = json!({ "cause": "not-understood", "message": message });
+        Stop::misread(refused, Told::Commands(vec![offered], self.view.clone()))
+    }
+
+    /// Refuses `--name` and `--connect` of 0.1.0, and offers the command of today.
+    fn is_now(&self) -> Stop {
+        let mut pairs = vec![];
+        let name = match (&self.old_name, &self.name) {
+            (Some(name), text) => {
+                pairs.extend(text.iter().map(|text| format!("text={text}")));
+                Some(name)
+            }
+            (None, text) => text.as_ref(),
+        };
+        pairs.extend(self.pairs.iter().cloned());
+        for connect in &self.connects {
+            let Some((role, to)) = connect.split_once('=') else {
+                continue;
+            };
+            // What a datum was about has no word of its own any more: it is a fact as any other.
+            let field = if role == "subject" { "about" } else { role };
+            pairs.push(format!("{field}=@{to}"));
+        }
+        let message = match self.old_name.is_some() {
+            true => "`--name` is gone: the name comes first, as in `datum add <name> <field>=<value>`",
+            false => "`--connect` is gone: a fact links with `@`, as in `datum add <name> <field>=@<datum>`",
+        };
+        self.misread(message, self.typed(name.map(String::as_str), &pairs))
+    }
+
     pub fn understood(&self) -> Result<(), Stop> {
-        if self.text.is_none() && self.name.is_none() && self.aliases.is_empty() {
-            let why = "datum add needs a text, --name, or --alias";
-            return Err(Stop::NotUnderstood(why.into()));
+        if self.old_name.is_some() || !self.connects.is_empty() {
+            return Err(self.is_now());
+        }
+        let Some(name) = self.name.as_deref() else {
+            let message = "datum add takes the name first, and then field=value";
+            return Err(match self.aliases.is_empty() {
+                true => Stop::NotUnderstood(message.into()),
+                false => self.misread(message, self.typed(None, &[])),
+            });
+        };
+        if self.pairs.iter().any(|word| !word.contains('=')) {
+            // Words before the first `field=value` belong to the name, such as when its quotes were forgotten.
+            let of_name = self.pairs.iter().take_while(|word| pair(word).is_none()).count();
+            let name = [&[name.to_owned()], &self.pairs[..of_name]].concat().join(" ");
+            let message = "each word after the name is field=value. A name or a value with spaces needs quotes";
+            return Err(self.misread(message, self.typed(Some(&name), &joined(&self.pairs[of_name..]))));
+        }
+        if name.trim().is_empty() {
+            return Err(Stop::refused(
+                "not-named",
+                "a datum needs a name, and an empty text is none",
+            ));
+        }
+        if self
+            .pairs
+            .iter()
+            .any(|word| pair(word).is_none_or(|(field, _)| field.trim().is_empty()))
+        {
+            return Err(Stop::refused("not-named", "a field needs a text"));
         }
         Ok(())
     }
 
+    /// What follows from a name that is read as something else before it is read as a name.
+    fn notes(&self, names: &Names<'_>, name: &str) -> Result<Vec<String>, Stop> {
+        let mut notes = vec![];
+        if is_identity(name) {
+            notes.push(format!(
+                "{name:?} has the form of an identity, and is read as one. Name this datum by its identity"
+            ));
+        } else if names.word(name)?.is_some() {
+            notes.push(format!(
+                "{name:?} is a word of DNA, and is read as that word. Name this datum by its identity"
+            ));
+        }
+        if name.contains('=') {
+            notes.push(format!(
+                "{name:?} is the name. The name comes first, and field=value after it"
+            ));
+        }
+        Ok(notes)
+    }
+
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let names = cli.names(self.view.as_deref());
-        if !self.aliases.is_empty() {
+        let name = self.name.as_deref().unwrap_or_default();
+        let view = cli.view_in_use(self.view.as_deref())?;
+        let names = cli.names(view.as_deref());
+        if !self.aliases.is_empty() || !self.pairs.is_empty() {
             names.view()?;
         }
         let by = names.person(&self.by)?;
-        let mut connects = Map::new();
-        for (role, to) in &self.connects {
-            let (role, to) = (names.datum(role)?, names.datum(to)?);
-            if let Value::Array(all) = connects.entry(role).or_insert_with(|| json!([])) {
-                all.push(to.into());
-            }
-        }
         let new = New {
-            text: self.text.as_deref(),
-            name: self.name.as_deref(),
+            text: None,
+            name: Some(name),
             aliases: &self.aliases,
-            connects,
+            connects: Map::new(),
         };
+        let checked = |pairs: &[String]| -> Result<Facts, Stop> {
+            if let Some(meant) = unspaced(&names, pairs)? {
+                let meant = links::settled(&names, &meant, Reads::Pairs)?;
+                return Err(spaced(self.typed(Some(name), &meant), names.view()?));
+            }
+            Facts::read(&names, "#it", pairs, vec![], None)
+        };
+        let can = |pairs: &[String]| -> Result<bool, Stop> {
+            new.can_be_made(&names)?;
+            for alias in &self.aliases {
+                if !names.aliases_like(alias)?.is_empty() {
+                    return Ok(false);
+                }
+            }
+            checked(pairs)?.build(&names)?;
+            Ok(true)
+        };
+        links::all_lead(
+            &names,
+            &self.pairs,
+            Reads::Pairs,
+            &|pairs| self.typed(Some(name), pairs),
+            &|pairs| can(pairs).unwrap_or(false),
+        )?;
+        let facts = checked(&self.pairs)?;
         new.can_be_made(&names)?;
-        let capture = json!({ "do": "capture", "by": by, "datums": new.datums(), "unless": new.guards(&names)? });
-        let taken = name_is_alias_of(&names, self.name.as_deref());
-        let like = differing_by_case(&names, self.name.as_deref());
-        let mut answer = names
-            .ask(&capture)
-            .map_err(|stop| stop.map_refused(|refused| new.taken(cli, &names, &self.by, refused)))?;
+        let mut notes = self.notes(&names, name)?;
+        let also = match names.view_if_any() {
+            Some(_) => names.having(name, false)?,
+            None => {
+                notes.push("no view is named, so DNA did not look for others of this name".into());
+                vec![]
+            }
+        };
+        let taken = name_is_alias_of(&names, Some(name));
+        let like = differing_by_case(&names, Some(name));
+        // Another command may make a field between looking and capturing. Then it is used.
+        let mut tries = 0;
+        let (built, mut answer) = loop {
+            tries += 1;
+            let built = facts.build(&names)?;
+            let datums = [new.datums(), built.datums.clone()].concat();
+            let mut unless = new.guards(&names)?;
+            let of_aliases = unless.len() as u64;
+            unless.extend(built.unless.iter().cloned());
+            let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
+            match names.ask(&capture) {
+                Ok(answer) => break (built, answer),
+                Err(Stop::Refused(refused))
+                    if refused["cause"] == "already-there"
+                        && refused["question"].as_u64().is_some_and(|at| at >= of_aliases)
+                        && tries < 3 => {}
+                Err(stop) => return Err(stop.map_refused(|refused| new.taken(cli, &names, &self.by, refused))),
+            }
+        };
+        notes.extend(built.notes(cli, &names)?);
         let id = answer["keys"]["it"].as_str().unwrap_or_default().to_owned();
         let mut steps = cli.out.steps();
-        match (self.aliases.first(), names.view_if_any()) {
-            (Some(alias), Some(view)) if !is_identity(alias) => {
-                steps.offer(&["datum", "show", alias], Some(view));
-            }
-            _ => steps.offer(&["datum", "get", &id], None),
+        let shows = self.aliases.first().unwrap_or(&id);
+        steps.command(
+            &[command(&["datum", "show"]), written(&[shows])].concat(),
+            names.view_if_any(),
+        );
+        let mut lead = vec![("datum", id.as_str().into()), ("name", cli.out.cut(name.into()))];
+        answer["datum"] = id.as_str().into();
+        answer["name"] = name.into();
+        if !self.aliases.is_empty() {
+            lead.push(("aliases", self.aliases.clone().into()));
+            answer["aliases"] = self.aliases.clone().into();
         }
-        let mut lead = vec![("datum", id.as_str().into())];
+        let kept = built.kept(&facts, &answer);
+        let rows: Vec<Value> = kept.iter().map(Kept::row).collect();
+        if !rows.is_empty() {
+            lead.push(("facts", links::shown(cli, &names, &rows)?.into()));
+        }
+        answer["facts"] = rows.into();
+        if !also.is_empty() {
+            let also: Vec<Value> = also.into_iter().map(Value::from).collect();
+            let most = if cli.out.full {
+                also.len()
+            } else {
+                also.len().min(SHOWN)
+            };
+            if most < also.len() {
+                lead.push(("name_is_also_of_count", also.len().into()));
+            }
+            lead.push(("name_is_also_of", cli.named(&names, &also[..most])?.into()));
+            answer["name_is_also_of"] = also.into();
+        }
         if !taken.is_empty() {
             lead.push(("name_is_alias_of", cli.named(&names, &taken)?.into()));
             answer["name_is_alias_of"] = taken.into();
@@ -247,6 +406,23 @@ impl Add {
         if !like.is_empty() {
             lead.push(("name_differs_by_case_from", cli.named(&names, &like)?.into()));
             answer["name_differs_by_case_from"] = like.into();
+        }
+        if !kept.is_empty() {
+            let counts = names.included()?.contains(&by);
+            links::tell_could(
+                cli,
+                &names,
+                &kept,
+                (&self.by, counts),
+                &mut lead,
+                &mut answer,
+                &mut steps,
+            )?;
+        }
+        if !notes.is_empty() {
+            let note = notes.join(". ");
+            lead.push(("note", note.clone().into()));
+            answer["note"] = note.into();
         }
         cli.captured(&answer, &lead, steps);
         Ok(())

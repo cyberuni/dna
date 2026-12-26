@@ -175,7 +175,7 @@ fn find_left<N: Network + ?Sized>(network: &N, planned: &mut Erased) -> Result<(
     'named: for to in &named {
         let mut after = None;
         loop {
-            let part = network.together_part(&[(None, *to)], after, Toward::End, AT_ONCE)?;
+            let part = network.together_part(&[(None, *to)], after, Toward::End, AT_ONCE, false)?;
             for id in &part {
                 if looked_at == MOST_LOOKED_AT || left.len() > MOST_LEFT {
                     planned.more_left = true;

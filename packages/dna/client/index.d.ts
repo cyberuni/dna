@@ -134,10 +134,19 @@ export interface Requests {
 		/** Also give what was corrected or removed. */
 		corrected_too?: boolean
 		without?: Without[]
+		/** Leave out what names a field, so that the notes about a thing are given without its facts. */
+		without_facts?: boolean
 		after?: Id
 		part?: Part
+		/** Also count all the matches, and look at no more than so many datums. For one datum in one role. */
+		count_to?: number
 		asked?: Asked
 	}
+	/**
+	 * The things and notes that were recorded last, the latest first, at most 100 without `most`. What only says something
+	 * of another datum, such as a fact, a membership or an alias, is none. Without a view, `fields` give no state.
+	 */
+	newest: { before?: Id; most?: number; fields?: Id[]; asked?: Omit<Asked, 'at' | 'scopes'> }
 	steps: { from: Id; ways: Way[]; steps?: number; most?: number; asked?: Asked }
 	/** Whether kept answers still stand. Each must name what it was `derived from`. */
 	fresh: { answers: Id[]; asked?: Omit<Asked, 'at'> }
@@ -369,7 +378,21 @@ export interface Answers {
 			history_dropped: boolean
 		}[]
 	} & Named
-	connecting: { answers: ({ scope: Id | null; datums: Match[]; history_dropped: boolean } & Further)[] } & Named
+	connecting: {
+		answers: ({
+			scope: Id | null
+			datums: Match[]
+			history_dropped: boolean
+			/** With `count_to`: how many matches there are. When it is not `counted_all`, there can be more. */
+			count?: number
+			counted_all?: boolean
+		} & Further)[]
+	} & Named
+	newest: {
+		datums: (Datum & { recording: Recording | null; state?: FieldState[] })[]
+		more: boolean
+		next: Id | null
+	} & Named
 	steps: {
 		answers: {
 			scope: Id | null

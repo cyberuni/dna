@@ -4,6 +4,7 @@ mod connect;
 mod holding;
 mod left;
 pub mod moment;
+pub mod newest;
 mod reader;
 mod schema;
 mod sets;
@@ -92,6 +93,18 @@ impl Place {
     }
 }
 
+/// A datum that connects another, with what a store can tell of it at once.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Linking {
+    pub datum: Id,
+    /// Who recorded it, when that is at hand.
+    pub by: Option<Id>,
+    /// Nothing in the store bears on whether it holds, but who recorded it and when. It says no scope, start or end. It
+    /// replaces nothing, and nothing replaces, withdraws, removes or follows it. It was not dropped. When it is a fact, no
+    /// other datum says the same field of its thing, and its thing was merged with no other.
+    pub is_plain: bool,
+}
+
 /// What asking needs from a store. A store only finds datums. It never decides whether one counts.
 pub trait Network {
     /// The datum, also when its content was erased or dropped. `None` means the store never held it.
@@ -122,13 +135,15 @@ pub trait Network {
         }
         Ok(found)
     }
-    /// A part of what `together` gives, in the order of `way`, beginning after a datum.
+    /// A part of what `together` gives, in the order of `way`, beginning after a datum. With `without_facts` a store may
+    /// leave out what names a field.
     fn together_part(
         &self,
         named: &[(Option<Id>, Id)],
         after: Option<Id>,
         way: Toward,
         most: usize,
+        _without_facts: bool,
     ) -> Result<Vec<Id>, Refusal> {
         let mut found = self.together(named)?;
         found.sort_unstable();
@@ -178,6 +193,30 @@ pub trait Network {
     /// None that holds them is left out. Gives fewer than `most` only when there are no more. Recordings and the words
     /// of the vocabulary are never among them.
     fn holding(&self, words: &Words, after: Option<Id>, way: Toward, most: usize) -> Result<Vec<Proposed>, Refusal>;
+    /// At most so many of the datums that connect `to` in a role, each once, in any order. With `without_facts` it gives none
+    /// that names a field. A store that cannot tell quickly which are plain says of none that
+    /// it is.
+    fn linking(&self, to: Id, role: Id, most: usize, without_facts: bool) -> Result<Vec<Linking>, Refusal> {
+        let mut found = vec![];
+        for (_, datum) in self.attached(to, Some(role))? {
+            if found.len() == most {
+                break;
+            }
+            if without_facts && self.find(datum)?.is_some_and(|datum| datum.one(v::FIELD).is_some()) {
+                continue;
+            }
+            found.push(Linking {
+                datum,
+                by: None,
+                is_plain: false,
+            });
+        }
+        Ok(found)
+    }
+    /// The datums that are for themselves by their own words (`newest::is_for_itself`), and that no other connects as
+    /// something made for it (`newest::MADE_FOR_OTHERS`), the newest first, beginning before one. Gives none only when there
+    /// are no more.
+    fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal>;
     /// The datums that were dropped, in recorded order, beginning after one.
     fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal>;
 }

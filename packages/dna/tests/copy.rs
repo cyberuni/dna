@@ -804,7 +804,8 @@ fn told(child: Child) -> Result<Value, Value> {
 fn a_person_copies_a_store_and_goes_on_from_either() {
     let place = Place::new();
     let me = place.me();
-    let secret = place.dna("a.dna", &["datum", "add", "secret", "--by", &me]).unwrap()["ids"][0].clone();
+    let capture = json!({ "do": "capture", "by": me, "datums": [{ "content": "secret" }] });
+    let secret = place.dna("a.dna", &["do", &capture.to_string()]).unwrap()["ids"][0].clone();
     let secret = secret.as_str().unwrap();
     let why = place
         .dna("a.dna", &["datum", "add", "before the move", "--by", &me])
@@ -841,7 +842,7 @@ fn a_person_copies_a_store_and_goes_on_from_either() {
     });
     for (store, (other, later)) in [("a.dna", &mine[1]), ("b.dna", &mine[0])] {
         for typed in [
-            &["datum", "get", other.as_str()][..],
+            &["datum", "show", other.as_str()][..],
             &["change", "list", "--after", later],
             &["datum", "erase", other, "--by", &me],
         ] {
@@ -865,8 +866,10 @@ fn a_person_copies_a_store_and_goes_on_from_either() {
     let erased = place.dna("a.dna", &["datum", "erase", secret, "--by", &me]).unwrap();
     assert_eq!(erased["copies"][0]["place"], copied["copy"], "R430");
     assert_eq!(erased["copies"][0]["at"], copied["at"], "R430");
-    let there = place.dna("b.dna", &["datum", "get", secret]).unwrap();
-    assert_eq!(there["datums"][0]["content"], "secret", "R720");
+    let there = place
+        .dna("b.dna", &["datum", "show", secret, "--view", "copying"])
+        .unwrap();
+    assert_eq!(there["content"], "secret", "R720");
     let erased = place.dna("b.dna", &["datum", "erase", secret, "--by", &me]).unwrap();
     assert_eq!(
         (&erased["erased"][0], &erased["copied_from_another"]),

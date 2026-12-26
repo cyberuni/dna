@@ -6,6 +6,7 @@
 //! cargo bench --bench scale -- capture <folder> <group> [seconds]
 //! cargo bench --bench scale -- burst <folder> [seconds]
 //! cargo bench --bench scale -- check <folder>
+//! cargo bench --bench scale -- linked <folder> [datums]
 //! ```
 
 use dna::{
@@ -56,8 +57,9 @@ fn main() {
         ["capture", folder, ..] => capture(Path::new(folder), number(2, 1), number(3, 60)),
         ["burst", folder, ..] => burst(Path::new(folder), number(2, 60)),
         ["check", folder] => check(Path::new(folder)),
+        ["linked", folder, ..] => linked(Path::new(folder), number(2, 1_000_000)),
         _ => eprintln!(
-            "load <folder> [datums] | ask <folder> | capture <folder> <group> [seconds] | burst <folder> [seconds] | check <folder>"
+            "load <folder> [datums] | ask <folder> | capture <folder> <group> [seconds] | burst <folder> [seconds] | check <folder> | linked <folder> [datums]"
         ),
     }
 }
@@ -509,7 +511,13 @@ fn ask(folder: &Path) {
                     said(v::RECORDED, vec![(Some(v::BY), spread(at))]),
                     said(v::ANSWERS, vec![]),
                 ];
-                let reader = reading(store, &settings).only(Only { without, after }).unwrap();
+                let reader = reading(store, &settings)
+                    .only(Only {
+                        without,
+                        after,
+                        ..Default::default()
+                    })
+                    .unwrap();
                 let left = reader
                     .members_part(large, None, None, Toward::End, 100)
                     .unwrap()
@@ -530,7 +538,12 @@ fn ask(folder: &Path) {
                     step: None,
                     author: None,
                 }];
-                let reader = reading(store, &settings).only(Only { without, after: None }).unwrap();
+                let reader = reading(store, &settings)
+                    .only(Only {
+                        without,
+                        ..Default::default()
+                    })
+                    .unwrap();
                 reader
                     .members_part(large, None, None, Toward::End, 100)
                     .unwrap()
@@ -881,4 +894,71 @@ fn check(folder: &Path) {
         waits.last().unwrap().as_secs_f64() * 1000.0
     );
     assert!(checked.is_whole());
+}
+
+/// A thing that many others link to, in a store of things with a name and an alias, as `datum add` records them. It
+/// loads the store when there is none.
+fn linked(folder: &Path, count: usize) {
+    const LINKS: usize = 100_000;
+    fs::create_dir_all(folder).unwrap();
+    if !file(folder).exists() {
+        let mut store = Sqlite::open(&file(folder)).unwrap();
+        let me = Who::Named("me".into());
+        let view = NewView {
+            name: "work".into(),
+            by: Some(me.clone()),
+            include: vec![me],
+            ..Default::default()
+        };
+        let view = store.capture(&view.capture(&store).unwrap(), START).unwrap();
+        let mut loader = Loader {
+            next: minted(store.last().unwrap().unwrap().id.later(1)),
+            waiting_from: minted(store.last().unwrap().unwrap().id.later(1)),
+            store,
+            dice: Dice(7),
+            waiting: vec![],
+            me: view.recording.by,
+            agents: vec![],
+        };
+        let name = |name: String| NewDatum::fact(Ref::New(0), v::NAME).with(name.as_str());
+        let friend = loader.named("friend", 1)[0];
+        let ben = loader.put(vec![NewDatum::new(), name("Ben".into())]);
+        for at in 0..LINKS {
+            let link = NewDatum::fact(Ref::New(0), friend).link(v::VALUE, ben);
+            loader.put(vec![NewDatum::new(), name(format!("Linking {at}")), link]);
+        }
+        while loader.next < count as u64 {
+            let at = loader.next;
+            let alias = NewDatum::new().link(v::ALIAS, Ref::New(2)).link(v::OF, Ref::New(0));
+            let text = NewDatum::saying(format!("a{at}").as_str());
+            loader.put(vec![NewDatum::new(), name(format!("Thing {at}")), text, alias]);
+        }
+        loader.flush();
+        keep(
+            folder,
+            &HashMap::from([("linked".into(), vec![view.ids()[0], ben, friend])]),
+        );
+    }
+    let [view, ben, _] = kept(folder)["linked"][..] else {
+        panic!("the names are not whole")
+    };
+    let store = Sqlite::open(&file(folder)).unwrap();
+    let settings = Settings::of(view, START);
+    for _ in 0..5 {
+        let started = Instant::now();
+        let count = reading(&store, &settings)
+            .count(v::VALUE, ben, None, 100_000)
+            .unwrap()
+            .0;
+        println!("counted {count} in {:.0} ms", started.elapsed().as_secs_f64() * 1000.0);
+    }
+    let started = Instant::now();
+    let all = reading(&store, &settings)
+        .connecting(&[(Some(v::VALUE), ben)], false)
+        .unwrap();
+    println!(
+        "looked at each of {} in {:.0} ms",
+        all[0].matches.len(),
+        started.elapsed().as_secs_f64() * 1000.0
+    );
 }

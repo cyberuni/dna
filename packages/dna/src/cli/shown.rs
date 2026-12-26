@@ -67,6 +67,7 @@ pub fn show(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) 
         "state" => state(answer, how, shown),
         "get" => get(answer, how, shown),
         "derived" | "fresh" => derived(action, answer, how, shown),
+        "newest" => newest(answer, shown, how),
         "changes" | "recent" => changes(action, answer, how, shown),
         "check" => whole(answer, &[("problems", "0 problems")], shown),
         "new-view" => {
@@ -80,17 +81,17 @@ pub fn show(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) 
                 shown.put("keys", "0 keys");
             }
             if let Some(first) = answer["ids"][0].as_str() {
-                shown.steps.offer(&["datum", "get", first], None);
+                shown.steps.offer(&["datum", "show", first], None);
             }
         }
         "post" => {
             whole(answer, &[], shown);
             // The members of a thread are asked in a view, which a post does not name.
-            shown.steps.offer(&["datum", "get", &text(&answer["message"])], None);
+            shown.steps.offer(&["datum", "show", &text(&answer["message"])], None);
         }
         "edit" => {
             whole(answer, &[], shown);
-            shown.steps.offer(&["datum", "get", &text(&answer["fact"])], None);
+            shown.steps.offer(&["datum", "show", &text(&answer["fact"])], None);
         }
         "erase" => {
             whole(
@@ -105,7 +106,7 @@ pub fn show(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) 
                 shown,
             );
             if let Some(first) = answer["erased"][0].as_str() {
-                shown.steps.offer(&["datum", "get", first], None);
+                shown.steps.offer(&["datum", "show", first], None);
             }
         }
         "drop" => whole(answer, &[("dropped", "0 datums dropped")], shown),
@@ -215,8 +216,12 @@ fn says(datum: &Value, how: &How<'_>) -> (Value, Vec<String>) {
     (said_together(&facts, &datum["recording"]["by"], false), all)
 }
 
-/// A datum by its name and its identity, because only the identity can be typed back.
+/// A datum by its name and its identity, because only the identity can be typed back. Several are on one line.
 pub(super) fn who(answer: &Value, id: &Value) -> Value {
+    if let Some(all) = id.as_array().filter(|all| !all.is_empty()) {
+        let all: Vec<String> = all.iter().map(|one| text(&who(answer, one))).collect();
+        return all.join(" / ").into();
+    }
     match id.as_str() {
         Some(id) => match answer["names"][id].as_str() {
             Some(name) if name != id => format!("{name} ({id})").into(),
@@ -367,7 +372,7 @@ fn threads(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
                 .steps
                 .offer(&["thread", "post", &first, TEXT, "--by", IDENTITY], view);
         }
-        None => shown.steps.offer(&["datum", "add", TEXT, "--by", IDENTITY], None),
+        None => shown.steps.offer(&["datum", "add", NAME, "--by", IDENTITY], view),
     }
 }
 
@@ -383,6 +388,12 @@ fn field_of(answer: &Value, member: &Value, field: &str) -> Value {
                 fact["who"] = answer["names"][fact["recording"]["by"].as_str().unwrap_or_default()].clone();
                 fact
             })),
+        }
+    }
+    // A field can link, and then says to which datum.
+    for fact in &mut facts {
+        if fact["content"].is_null() && !fact["connects"]["value"][0].is_null() {
+            fact["content"] = who(answer, &fact["connects"]["value"][0]);
         }
     }
     match totals.is_empty() {
@@ -489,7 +500,7 @@ fn members(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         }
     }
     if let Some(first) = first {
-        shown.steps.offer(&["datum", "get", &first], view);
+        shown.steps.offer(&["datum", "show", &first], view);
     }
     let set = (how.typed)(&set);
     match how.thread {
@@ -546,7 +557,7 @@ fn connecting(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         }
     }
     if let Some(first) = first {
-        shown.steps.offer(&["datum", "get", &first], view);
+        shown.steps.offer(&["datum", "show", &first], view);
     }
 }
 
@@ -806,7 +817,7 @@ fn state(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         &format!("0 facts about {thing}"),
     );
     shown.steps.offer(
-        &["datum", "connections", &(how.typed)(&thing)],
+        &["datum", "show", &(how.typed)(&thing)],
         how.request["asked"]["view"].as_str(),
     );
 }
@@ -840,7 +851,7 @@ fn get(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         if view.is_some() {
             shown
                 .steps
-                .offer(&["datum", "connections", &(how.typed)(&text(&one["id"]))], view);
+                .offer(&["datum", "show", &(how.typed)(&text(&one["id"]))], view);
         }
         return;
     }
@@ -858,6 +869,48 @@ fn get(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     });
     let items: Vec<_> = items.collect();
     shown.list("datums", filled(items, &["marks"]), "0 datums were asked for");
+}
+
+/// The things and notes that were recorded last. What a thing is called and what it says are asked for with it.
+fn newest(answer: &Value, shown: &mut Shown<'_>, how: &How<'_>) {
+    let items: Vec<_> = each(answer, "datums")
+        .map(|one| {
+            if how.full {
+                return one.as_object().cloned().unwrap_or_default();
+            }
+            let content = cut(one["content"].clone());
+            let name = field_of(answer, one, "name");
+            // A person is made with the name as the content too.
+            let content = if content == name { Value::Null } else { content };
+            let mut all = marks(one);
+            all.extend(each(one, "state").flat_map(marks));
+            all.sort();
+            all.dedup();
+            row([
+                ("datum", one["id"].clone()),
+                ("name", name),
+                (
+                    "says",
+                    if content.is_null() {
+                        field_of(answer, one, "text")
+                    } else {
+                        content
+                    },
+                ),
+                ("by", who(answer, &one["recording"]["by"])),
+                ("at", one["recording"]["at"].clone()),
+                ("marks", all.join("; ").into()),
+            ])
+        })
+        .collect();
+    shown.list(
+        "datums",
+        filled(items, &["name", "says", "marks"]),
+        "0 things and notes",
+    );
+    if answer["more"] == true {
+        shown.put("more", true);
+    }
 }
 
 fn derived(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
@@ -904,7 +957,7 @@ fn derived(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         if action == "derived" {
             shown.steps.offer(&["answer", "check", &first], view);
         }
-        shown.steps.offer(&["datum", "get", &first], view);
+        shown.steps.offer(&["datum", "show", &first], view);
     }
 }
 
@@ -962,6 +1015,6 @@ fn changes(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         .filter(|one| one["kind"] == "captured")
         .find_map(|one| one["datums"][0]["id"].as_str());
     if let Some(first) = first {
-        shown.steps.offer(&["datum", "get", first], view);
+        shown.steps.offer(&["datum", "show", first], view);
     }
 }

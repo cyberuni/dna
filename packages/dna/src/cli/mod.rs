@@ -3,12 +3,15 @@
 mod alias;
 mod answers;
 mod browser;
+mod datum_show;
 mod encode;
 mod examples;
 mod facts;
 mod inbox;
+mod links;
 mod names;
 mod new_datum;
+mod old_datum;
 mod run;
 mod sets;
 mod shown;
@@ -109,8 +112,15 @@ impl Only {
 
 #[derive(Subcommand)]
 enum What {
-    /// Datums: capture them, and ask about them
+    /// Things and notes: add one with its facts, and see all about it. Alone, it lists the newest
+    #[command(args_conflicts_with_subcommands = true)]
     Datum {
+        /// The view in use, by name or identity. The only view of a store needs no name
+        #[arg(long, env = "DNA_VIEW")]
+        view: Option<String>,
+        /// Go on before this datum, to see the ones recorded earlier
+        #[arg(long, value_name = "DATUM")]
+        before: Option<String>,
         #[command(subcommand)]
         what: Option<DatumDo>,
     },
@@ -273,27 +283,8 @@ enum ViewDo {
 enum DatumDo {
     /// Capture one datum, with its name and aliases
     Add(new_datum::Add),
-    /// Capture datums, written as JSON, all or none
-    Capture {
-        /// The capture, or `-` to read it from standard input
-        #[arg(default_value = "-")]
-        json: String,
-    },
-    /// Show datums as they were captured
-    Get {
-        ids: Vec<String>,
-        /// Read the names of datums as this view does
-        #[arg(long, env = "DNA_VIEW")]
-        view: Option<String>,
-    },
-    /// Ask what holds for a thing
-    Show {
-        thing: String,
-        #[arg(long, hide = true)]
-        field: Option<String>,
-        #[command(flatten)]
-        asked: Asked,
-    },
+    /// Show all about one datum: a thing, a note, or a fact. Its name, aliases and facts, who recorded it, and what links to it
+    Show(datum_show::Show),
     /// Find the datums that say some words, the one recorded last first
     ///
     /// A datum matches when its own text holds every word. A word also finds longer words that begin with it. An alias
@@ -304,21 +295,6 @@ enum DatumDo {
         /// Also find what was corrected or removed, such as the old words of an edited fact
         #[arg(long)]
         corrected_too: bool,
-        #[command(flatten)]
-        part: Part,
-        #[command(flatten)]
-        asked: Asked,
-    },
-    /// Find what connects a datum
-    Connections {
-        to: String,
-        #[arg(long)]
-        role: Option<String>,
-        /// Also find what was corrected or removed
-        #[arg(long)]
-        corrected_too: bool,
-        #[command(flatten)]
-        only: Only,
         #[command(flatten)]
         part: Part,
         #[command(flatten)]
@@ -341,6 +317,13 @@ enum DatumDo {
         #[arg(long, env = "DNA_VIEW")]
         view: Option<String>,
     },
+    /// The names that `show` and `do` had in 0.1.0
+    #[command(hide = true)]
+    Get(old_datum::Get),
+    #[command(hide = true)]
+    Connections(old_datum::Connections),
+    #[command(hide = true)]
+    Capture(old_datum::Capture),
 }
 
 #[derive(Subcommand)]
@@ -434,7 +417,7 @@ enum Control {
 }
 
 /// `datum show --field` is `fact show` now, with the other options kept.
-fn field_is_a_fact_command(thing: &str, field: &str, asked: &Asked) -> run::Stop {
+fn field_is_a_fact_command(thing: &str, field: &str, history: bool, asked: &Asked) -> run::Stop {
     let word = |text: &str| steps::Word::from(text.to_owned());
     let mut words: Vec<_> = ["fact", "show", thing, field].into_iter().map(word).collect();
     for (flag, value) in [("--at", &asked.at), ("--recorded-by", &asked.recorded_by)] {
@@ -449,6 +432,9 @@ fn field_is_a_fact_command(thing: &str, field: &str, asked: &Asked) -> run::Stop
     }
     if asked.include_all {
         words.push(word("--include-all"));
+    }
+    if history {
+        words.push(word("--history"));
     }
     let message = "`datum show --field` is now `fact show <datum> <field>`";
     let refused = serde_json::json!({ "cause": "not-understood", "message": message });

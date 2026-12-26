@@ -103,7 +103,7 @@ impl AnswerDo {
                 let mut steps = cli.out.steps();
                 match names.view_if_any() {
                     Some(view) => steps.offer(&["answer", "check", &id], Some(view)),
-                    None => steps.offer(&["datum", "get", &id], None),
+                    None => steps.offer(&["datum", "show", &id], None),
                 }
                 cli.captured(&answer, &[("answer", id.as_str().into())], steps);
                 Ok(())

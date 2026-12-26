@@ -451,10 +451,12 @@ fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
                     }
                 };
                 threads(&reader, &cast.things, cast.story);
+                answers.push(newest(store, &reader));
                 for thing in &cast.things {
                     answers.push(format!("{:?}", reader.state(*thing)));
                     answers.push(what_became(&reader, *thing));
                     answers.push(format!("{:?}", reader.members(*thing)));
+                    counted(&settings, &reader, *thing);
                     if *whose == Whose::Included {
                         in_parts(&reader, *thing, cast.story);
                         what_is_left(store, &settings, &reader, *thing, cast);
@@ -513,6 +515,7 @@ fn what_is_left(store: &dyn Store, settings: &Settings, reader: &Reader<'_, dyn 
                 step: None,
                 author: None,
             }],
+            without_facts: false,
             after: None,
         };
         let Ok(asked) = Reader::new(store, settings).unwrap().only(only) else {
@@ -592,6 +595,87 @@ fn in_parts<N: dna::ask::Network + ?Sized>(reader: &Reader<'_, N>, thing: Id, st
             assert_eq!(done.map(|()| (read.concat(), dropped)), whole, "{way:?} {most}");
         }
     }
+}
+
+/// The count of what connects a datum in a role is how many a look at each finds (R1038).
+fn counted<N: dna::ask::Network + ?Sized>(settings: &Settings, reader: &Reader<'_, N>, thing: Id) {
+    for role in [
+        v::VALUE,
+        v::SUBJECT,
+        v::MEMBER,
+        v::SET,
+        v::ANSWERS,
+        v::DERIVED_FROM,
+        v::OF,
+    ] {
+        let Ok(whole) = reader.connecting(&[(Some(role), thing)], false) else {
+            continue;
+        };
+        let only = Only {
+            without_facts: true,
+            ..Default::default()
+        };
+        let notes = Reader::new(reader.network(), settings).unwrap().only(only).unwrap();
+        for one in whole {
+            let count = reader.count(role, thing, one.scope, 1000).unwrap();
+            assert_eq!(count, (one.matches.len(), true), "{thing:?} {role:?} {:?}", one.scope);
+            let mut left = one.matches.clone();
+            left.retain(|one| {
+                reader
+                    .network()
+                    .find(one.datum)
+                    .unwrap()
+                    .unwrap()
+                    .one(v::FIELD)
+                    .is_none()
+            });
+            let count = notes.count(role, thing, one.scope, 1000).unwrap();
+            assert_eq!(
+                count,
+                (left.len(), true),
+                "without facts: {thing:?} {role:?} {:?}",
+                one.scope
+            );
+            let part = notes
+                .connecting_part(&[(Some(role), thing)], false, one.scope, None, Toward::Start, 2)
+                .unwrap();
+            left.reverse();
+            left.truncate(2);
+            assert_eq!(part.matches, left);
+        }
+    }
+}
+
+/// The newest things and notes, read part by part, are those that a look at every datum finds (R1039).
+fn newest<N: dna::ask::Network + ?Sized>(store: &dyn Store, reader: &Reader<'_, N>) -> String {
+    use dna::ask::newest::{is_for_itself, newest, MADE_FOR_OTHERS};
+    let every = store.changes(BEGINNING, 9999).unwrap();
+    let mut every: Vec<Id> = every
+        .iter()
+        .flat_map(|change| &change.datums)
+        .filter(|datum| is_for_itself(datum) && !datum.is_gone())
+        .map(|datum| datum.id)
+        .filter(|id| {
+            let roles = store.roles(*id).unwrap();
+            let beside = store.recording(*id).unwrap().unwrap();
+            !roles.iter().any(|role| MADE_FOR_OTHERS.contains(role)) && beside.why != Some(*id)
+        })
+        .collect();
+    every.reverse();
+    let (mut read, mut before): (Vec<Id>, _) = (vec![], None);
+    loop {
+        let part = newest(store, before, 3).unwrap();
+        read.extend(&part);
+        before = part.last().copied();
+        if part.len() < 3 {
+            break;
+        }
+    }
+    assert_eq!(read, every);
+    let found = reader.newest(None, 9999).unwrap();
+    every.retain(|id| found.contains(id));
+    assert_eq!(found, every);
+    format!("{found:?}")
 }
 
 /// The sets by their newest member are what a look at every set finds (R642).
@@ -1034,7 +1118,7 @@ fn words_among_others(store: &mut dyn Store) -> Vec<String> {
             for way in [Toward::End, Toward::Start] {
                 let (mut read, mut after) = (vec![], None);
                 loop {
-                    let part = store.together_part(&[(role, to)], after, way, 2).unwrap();
+                    let part = store.together_part(&[(role, to)], after, way, 2, false).unwrap();
                     let Some(last) = part.last() else { break };
                     after = Some(*last);
                     read.extend(part);

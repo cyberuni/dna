@@ -1,14 +1,15 @@
 //! Facts: what a thing holds in a field, how that changed, and how to change it.
 
-mod show;
+pub mod show;
 
 use show::{first, is_planned, Gathered, Show};
 
 use super::{
+    links::{self, Kept, Meant, Reads},
     names::{is_identity, listed, Names},
-    run::{content, Cli, Stop, Told, SHOWN},
+    run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
-    steps::{Word, DATUM, FIELD, IDENTITY, VALUE},
+    steps::{self, Word, DATUM, FIELD, IDENTITY, VALUE},
 };
 use crate::service::caseless;
 use clap::{Args, Subcommand};
@@ -136,12 +137,10 @@ pub struct Old {
     pub view: Option<String>,
 }
 
-/// What a fact holds: its content, or the datum that it connects as its value.
-fn value_of(fact: &Value) -> Value {
-    match fact["content"].is_null() {
-        true => fact["connects"]["value"][0].clone(),
-        false => fact["content"].clone(),
-    }
+/// A fact as a row that tells what it holds and who said it.
+fn row_of(fact: &Value) -> Value {
+    let (value, links_to) = links::columns(fact);
+    json!({ "fact": fact["id"], "value": value, "links_to": links_to, "by": fact["recording"]["by"] })
 }
 
 /// The facts that hold now, in no scope, for a thing in a field: each with its identity, value, and author.
@@ -164,29 +163,42 @@ fn held_in(names: &Names<'_>, thing: &str, field: &str, scope: &Value) -> Result
             answer["answers"][0]["datums"].as_array().cloned().unwrap_or_default()
         }
     };
-    let facts = facts
-        .iter()
-        .map(|fact| json!({ "fact": fact["id"], "value": value_of(fact), "by": fact["recording"]["by"] }))
-        .collect();
+    let facts = facts.iter().map(row_of).collect();
     Ok((facts, !state["total"].is_null(), state["unplaced"].clone()))
 }
 
 /// Facts with who said each, as a table shows them. JSON keeps the identities.
 fn said_by(cli: &Cli<'_>, names: &Names<'_>, mut facts: Vec<Value>) -> Result<Vec<Value>, Stop> {
     if !cli.out.is_json() {
-        let people = cli.people_of(names, facts.iter().map(|fact| &fact["by"]))?;
+        let named = facts.iter().flat_map(|fact| [&fact["by"], &fact["links_to"]]);
+        let people = cli.people_of(names, named)?;
         for fact in &mut facts {
             fact["by"] = shown::who(&people, &fact["by"]);
+            fact["links_to"] = shown::who(&people, &fact["links_to"]);
             if !cli.out.full {
                 fact["value"] = shown::cut(fact["value"].clone());
             }
         }
+        facts = without_unused(facts);
     }
     Ok(facts)
 }
 
+/// Rows without the column that none of them uses.
+fn without_unused(rows: Vec<Value>) -> Vec<Value> {
+    let mut rows: Vec<Map<String, Value>> = rows
+        .into_iter()
+        .filter_map(|row| match row {
+            Value::Object(row) => Some(row),
+            _ => None,
+        })
+        .collect();
+    links::parted(&mut rows);
+    rows.into_iter().map(Value::Object).collect()
+}
+
 /// A value of one fact as it is typed: one that holds `=` follows a `=`, so that it is not read as a field.
-fn as_value(value: &str) -> String {
+pub fn as_value(value: &str) -> String {
     match value.contains('=') {
         true => format!("={value}"),
         false => value.to_owned(),
@@ -194,13 +206,13 @@ fn as_value(value: &str) -> String {
 }
 
 /// A word that is a field and its value.
-fn pair(word: &str) -> Option<(&str, &str)> {
+pub fn pair(word: &str) -> Option<(&str, &str)> {
     word.split_once('=').filter(|(field, _)| !field.is_empty())
 }
 
 /// What was likely meant by words of which some are no `field=value`, such as when quotes were forgotten: such a word
 /// belongs to the value before it, and at the start the first one names the field.
-fn meant(words: &[String]) -> Vec<Word> {
+pub fn joined(words: &[String]) -> Vec<String> {
     let mut all: Vec<(Option<&str>, Option<String>)> = vec![];
     for word in words {
         if let Some((field, value)) = pair(word) {
@@ -221,36 +233,43 @@ fn meant(words: &[String]) -> Vec<Word> {
         .map(|(field, value)| {
             let field = field.unwrap_or_default();
             match value {
-                Some(value) => format!("{field}={value}").into(),
+                Some(value) => format!("{field}={value}"),
                 // One word alone is taken as the value.
-                None => format!("{}={field}", FIELD).into(),
+                None => format!("{FIELD}={field}"),
             }
         })
         .collect()
 }
 
 /// A command as words, to offer it.
-fn command(words: &[&str]) -> Vec<Word> {
+pub fn command(words: &[&str]) -> Vec<Word> {
     words.iter().map(|word| word.to_string().into()).collect()
+}
+
+/// Words that somebody wrote, to put them into a command that is offered.
+pub fn written(words: &[&str]) -> Vec<Word> {
+    words.iter().map(|word| steps::written(word)).collect()
 }
 
 /// The command that shows the past of a field, in the scope of the fact that it is offered after.
 fn history_of(thing: &str, field: &str, scope: &Value) -> Vec<Word> {
-    let mut words = command(&["fact", "show", thing, field, "--history"]);
+    let mut words = command(&["fact", "show"]);
+    words.extend(written(&[thing, field]));
+    words.extend(command(&["--history"]));
     if let Some(scope) = scope.as_str() {
         words.extend(command(&["--scope", scope]));
     }
     words
 }
 
-fn with_by(mut words: Vec<Word>, by: &str) -> Vec<Word> {
+pub fn with_by(mut words: Vec<Word>, by: &str) -> Vec<Word> {
     words.extend(command(&["--by", by]));
     words
 }
 
 /// The words with no space around a field that is none yet, when one of them has such a space: `job = nurse` is not to
 /// make a field `job `.
-fn unspaced(names: &Names<'_>, words: &[String]) -> Result<Option<Vec<String>>, Stop> {
+pub fn unspaced(names: &Names<'_>, words: &[String]) -> Result<Option<Vec<String>>, Stop> {
     let mut all = words.to_vec();
     let mut found = false;
     for word in &mut all {
@@ -271,7 +290,7 @@ fn unspaced(names: &Names<'_>, words: &[String]) -> Result<Option<Vec<String>>, 
 }
 
 /// The refusal of such a field, with the command without the space.
-fn spaced(offered: Vec<Word>, view: &str) -> Stop {
+pub fn spaced(offered: Vec<Word>, view: &str) -> Stop {
     let message = "a field does not start or end with a space. Write field=value with none around the field";
     let refused = json!({ "cause": "not-named", "message": message });
     Stop::offered(refused, Told::Commands(vec![offered], Some(view.into())))
@@ -279,7 +298,7 @@ fn spaced(offered: Vec<Word>, view: &str) -> Stop {
 
 /// Refuses a `field=value` of which a longer part before a later `=` is a field too, because it cannot be told which of
 /// the two was meant.
-fn one_field(names: &Names<'_>, word: &str) -> Result<(), Stop> {
+pub fn one_field(names: &Names<'_>, word: &str) -> Result<(), Stop> {
     for (at, _) in word.match_indices('=').skip(1) {
         let longer = &word[..at];
         if let Some(id) = names.field_if_any(longer)? {
@@ -302,9 +321,14 @@ impl Add {
         self.since.as_deref().or(self.starts.as_deref())
     }
 
-    fn typed(&self, thing: &str, pairs: Vec<Word>) -> Vec<Word> {
-        let mut words = command(&["fact", "add", thing]);
-        words.extend(pairs);
+    fn typed(&self, thing: &str, pairs: &[String]) -> Vec<Word> {
+        let mut words = command(&["fact", "add"]);
+        words.push(steps::written(thing));
+        words.extend(pairs.iter().map(|word| steps::written(word)));
+        self.with_options(words)
+    }
+
+    fn with_options(&self, mut words: Vec<Word>) -> Vec<Word> {
         if let Some(since) = self.since() {
             words.extend(command(&["--since", since]));
         }
@@ -315,44 +339,46 @@ impl Add {
     }
 
     /// Refuses a command that names nothing for the facts to be about.
-    fn about_nothing(&self, is_there: bool) -> Stop {
+    fn about_nothing(&self, names: &Names<'_>, is_there: bool) -> Result<Stop, Stop> {
         let thing = self.thing.as_str();
-        // `datum add` takes what is why as a connection, and has no `--since`: with one, it would keep something else.
+        // `datum add` takes no start and no cause: without them, it would keep something else.
         let mut offered = vec![];
-        if self.since().is_none() {
-            let mut alone = command(&["datum", "add", thing]);
-            for because in &self.because {
-                alone.extend(command(&["--connect", &format!("because={because}")]));
-            }
+        if self.since().is_none() && self.because.is_empty() && !thing.trim().is_empty() {
+            let mut alone = command(&["datum", "add"]);
+            alone.extend(written(&[thing]));
             offered.push(with_by(alone, &self.by));
         }
         let message = match pair(thing) {
             Some(_) => {
-                let mut pairs = command(&[thing]);
-                pairs.extend(command(&self.pairs.iter().map(String::as_str).collect::<Vec<_>>()));
-                let mut words = self.typed("", pairs);
-                words[2] = DATUM.into();
-                offered.push(words);
+                let mut words = command(&["fact", "add"]);
+                words.push(DATUM.into());
+                let pairs = [std::slice::from_ref(&self.thing), &self.pairs[..]].concat();
+                let pairs = links::settled(names, &pairs, Reads::Pairs)?;
+                words.extend(pairs.iter().map(|word| steps::written(word)));
+                offered.push(self.with_options(words));
                 "fact add takes what the facts are about, and then field=value"
             }
             None => {
                 // A step is offered only when it can be done.
                 if is_there {
-                    offered.push(self.typed(thing, vec![format!("{FIELD}={VALUE}").into()]));
+                    let mut words = command(&["fact", "add"]);
+                    words.extend(written(&[thing]));
+                    words.push(format!("{FIELD}={VALUE}").into());
+                    offered.push(self.with_options(words));
                 }
-                "fact add takes what the facts are about, and then field=value. `datum add` keeps a text that stands \
+                "fact add takes what the facts are about, and then field=value. `datum add` keeps a name that stands \
                  alone"
             }
         };
         let refused = json!({ "cause": "not-understood", "message": message });
-        Stop::misread(refused, Told::Commands(offered, self.view.clone()))
+        Ok(Stop::misread(refused, Told::Commands(offered, self.view.clone())))
     }
 
     fn understood(&self) -> Result<(), Stop> {
         if self.pairs.iter().any(|word| !word.contains('=')) {
             let message = "each word after what the facts are about is field=value. A value with spaces needs quotes";
             let refused = json!({ "cause": "not-understood", "message": message });
-            let offered = self.typed(&self.thing, meant(&self.pairs));
+            let offered = self.typed(&self.thing, &joined(&self.pairs));
             return Err(Stop::misread(refused, Told::Commands(vec![offered], self.view.clone())));
         }
         if self
@@ -370,113 +396,55 @@ impl Add {
         let view = names.view()?.to_owned();
         let by = names.person(&self.by)?;
         if self.pairs.is_empty() {
-            return Err(self.about_nothing(names.datum(&self.thing).is_ok()));
+            return Err(self.about_nothing(&names, names.datum(&self.thing).is_ok())?);
         }
         let thing = match names.datum(&self.thing) {
             Ok(thing) => thing,
             // A `field=value` in the place of what the facts are about.
             Err(_) if pair(&self.thing).is_some() && names.having(&self.thing, true)?.is_empty() => {
-                return Err(self.about_nothing(false))
+                return Err(self.about_nothing(&names, false)?)
             }
             Err(stop) => return Err(stop),
         };
-        if let Some(meant) = unspaced(&names, &self.pairs)? {
-            let pairs = command(&meant.iter().map(String::as_str).collect::<Vec<_>>());
-            return Err(spaced(self.typed(&self.thing, pairs), &view));
-        }
-        if self.starts.is_some() {
-            let refused = json!({ "cause": "not-understood", "message": NOW_SINCE });
-            let pairs = command(&self.pairs.iter().map(String::as_str).collect::<Vec<_>>());
-            let offered = self.typed(&self.thing, pairs);
-            return Err(Stop::misread(refused, Told::Commands(vec![offered], Some(view))));
-        }
-        let because = names.datums(&self.because)?;
-        let since = self.since().map(|since| start(&names, since)).transpose()?;
-        for word in &self.pairs {
-            one_field(&names, word)?;
-        }
+        // Each link leads somewhere before anything else is told, so that what is offered then can be done.
+        let checked = |pairs: &[String]| -> Result<Facts, Stop> {
+            if let Some(meant) = unspaced(&names, pairs)? {
+                let meant = links::settled(&names, &meant, Reads::Pairs)?;
+                return Err(spaced(self.typed(&self.thing, &meant), &view));
+            }
+            if self.starts.is_some() {
+                let refused = json!({ "cause": "not-understood", "message": NOW_SINCE });
+                let offered = self.typed(&self.thing, pairs);
+                return Err(Stop::misread(
+                    refused,
+                    Told::Commands(vec![offered], Some(view.clone())),
+                ));
+            }
+            let because = names.datums(&self.because)?;
+            let since = self.since().map(|since| start(&names, since)).transpose()?;
+            Facts::read(&names, &thing, pairs, because, since)
+        };
+        links::all_lead(
+            &names,
+            &self.pairs,
+            Reads::Pairs,
+            &|pairs| self.typed(&self.thing, pairs),
+            &|pairs| checked(pairs).and_then(|facts| facts.build(&names)).is_ok(),
+        )?;
+        let facts = checked(&self.pairs)?;
         // Another command may make a field between looking and capturing. Then it is used.
         let mut tries = 0;
         loop {
             tries += 1;
-            let mut datums = vec![];
-            let mut unless = vec![];
-            if let Some((Some(date), _)) = &since {
-                datums.push(json!({ "key": "since", "content": date }));
-            }
-            // Each field of the command: how it was typed, and the identity or the key of the new one.
-            let mut fields: Vec<(&str, String)> = vec![];
-            let mut new: Vec<(String, &str, String)> = vec![];
-            let mut facts = vec![];
-            for (at, word) in self.pairs.iter().enumerate() {
-                let (text, value) = pair(word).unwrap_or_default();
-                let held = names.field_if_any(text)?;
-                let field = match held {
-                    Some(id) => id,
-                    None => match new.iter().find(|(folded, ..)| *folded == caseless(text)) {
-                        Some((_, _, key)) => format!("#{key}"),
-                        None => {
-                            names.not_an_old_field(text)?;
-                            let key = match new.len() {
-                                0 => "field".to_owned(),
-                                many => format!("field{}", many + 1),
-                            };
-                            let alias = format!("field:{text}");
-                            datums.push(json!({ "key": key, "content": text }));
-                            datums.push(json!({ "key": format!("alias of {key}"), "content": alias }));
-                            let connects = json!({ "alias": format!("#alias of {key}"), "of": format!("#{key}") });
-                            datums.push(json!({ "connects": connects }));
-                            unless.push(
-                                json!({ "do": "alias", "alias": alias, "any_case": true, "asked": names.now()? }),
-                            );
-                            new.push((caseless(text).into_owned(), text, key.clone()));
-                            format!("#{key}")
-                        }
-                    },
-                };
-                let mut connects = Map::new();
-                connects.insert("subject".into(), thing.clone().into());
-                connects.insert("field".into(), field.clone().into());
-                // It is one more value, so it ends none that is there.
-                connects.insert("added beside".into(), field.clone().into());
-                if !because.is_empty() {
-                    connects.insert("because".into(), because.clone().into());
-                }
-                if let Some((date, point)) = &since {
-                    let point = if date.is_some() { "#since" } else { point };
-                    connects.insert("starts at".into(), point.into());
-                }
-                let key = match at {
-                    0 => "fact".to_owned(),
-                    at => format!("fact{}", at + 1),
-                };
-                datums.push(json!({ "key": key, "content": content(value), "connects": connects }));
-                facts.push(key);
-                if !fields.iter().any(|(_, known)| *known == field) {
-                    fields.push((text, field));
-                }
-            }
-            // A text that is an alias of a datum that is no field makes a field all the same.
-            let mut notes = vec![];
-            for (_, text, _) in &new {
-                let other = match names.alias(text)? {
-                    exact if exact.is_empty() => names.alias_in_any_case(text)?,
-                    exact => exact,
-                };
-                if !other.is_empty() {
-                    notes.push(format!(
-                        "a new field was made. {text:?} is also an alias of {}, which is no field",
-                        cli.labels(&names, &other)?
-                    ));
-                }
-            }
-            let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
+            let built = facts.build(&names)?;
+            let notes = built.notes(cli, &names)?;
+            let capture = json!({ "do": "capture", "by": by, "datums": built.datums, "unless": built.unless });
             let mut answer = match names.ask(&capture) {
                 Ok(answer) => answer,
                 Err(Stop::Refused(refused)) if refused["cause"] == "already-there" && tries < 3 => continue,
                 Err(stop) => return Err(stop),
             };
-            return self.tell(cli, &names, &view, &thing, &mut answer, &facts, &fields, &new, notes);
+            return self.tell(cli, &names, &view, (&thing, &by), &mut answer, &facts, &built, notes);
         }
     }
 
@@ -487,16 +455,17 @@ impl Add {
         cli: &Cli<'_>,
         names: &Names<'_>,
         view: &str,
-        thing: &str,
+        (thing, by): (&str, &str),
         answer: &mut Value,
-        facts: &[String],
-        fields: &[(&str, String)],
-        new: &[(String, &str, String)],
+        facts: &Facts,
+        built: &Built,
         notes: Vec<String>,
     ) -> Result<(), Stop> {
+        let (fields, new) = (&built.fields, &built.new);
         let mut steps = cli.out.steps();
         let mut lead = vec![];
-        let ids: Vec<Value> = facts.iter().map(|key| answer["keys"][key].clone()).collect();
+        let kept = built.kept(facts, answer);
+        let ids: Vec<Value> = kept.iter().map(|one| one.fact.clone().into()).collect();
         match ids.as_slice() {
             [one] => lead.push(("fact", one.clone())),
             all => lead.push(("facts", all.to_vec().into())),
@@ -511,7 +480,7 @@ impl Add {
         let mut folded = vec![];
         for (text, field) in fields {
             let said = names.said(thing);
-            steps.offer(&["fact", "show", &said, text, "--history"], Some(view));
+            steps.command(&history_of(&said, text, &Value::Null), Some(view));
             let Some(key) = field.strip_prefix('#') else {
                 // The field that was used, when the text differs from it by case.
                 if names.was_folded(field) && !folded.contains(field) {
@@ -542,18 +511,26 @@ impl Add {
             }
         }
         if !holds.is_empty() {
-            let of: Vec<String> = holds.iter().map(|(text, _)| (**text).to_owned()).collect();
+            let of: Vec<String> = holds.iter().map(|(text, _)| (*text).clone()).collect();
             let rows = said_by(cli, names, holds.into_iter().map(|(_, one)| one).collect())?;
             let rows: Vec<Value> = rows
                 .into_iter()
                 .zip(of)
                 .map(|(row, field)| {
-                    json!({ "field": field, "value": row["value"], "by": row["by"], "fact": row["fact"] })
+                    let mut told = json!({ "field": field });
+                    for column in ["value", "links_to", "by", "fact"] {
+                        if let Some(cell) = row.get(column) {
+                            told[column] = cell.clone();
+                        }
+                    }
+                    told
                 })
                 .collect();
             cut(cli, &mut lead, ["holds", "holds_count"], &rows);
             answer["holds"] = rows.into();
         }
+        let counts = names.included()?.iter().any(|one| one == by);
+        links::tell(cli, names, &kept, (&self.by, counts), &mut lead, answer, &mut steps)?;
         if !notes.is_empty() {
             let note = notes.join(". ");
             lead.push(("note", note.clone().into()));
@@ -561,6 +538,160 @@ impl Add {
         }
         cli.captured(answer, &lead, steps);
         Ok(())
+    }
+}
+
+/// Facts about one thing, as they were typed.
+pub struct Facts {
+    /// The identity of the thing, or `#it` for one that the same capture makes.
+    thing: String,
+    /// Each field, its value as typed, and what that means.
+    pairs: Vec<(String, String, Meant)>,
+    because: Vec<String>,
+    since: Option<(Option<String>, String)>,
+}
+
+/// The datums that say the facts, and the fields that they are in.
+pub struct Built {
+    pub datums: Vec<Value>,
+    /// What must find nothing, so that two commands at once make no field twice.
+    pub unless: Vec<Value>,
+    /// The key of each fact.
+    keys: Vec<String>,
+    /// The field of each fact, as an identity or a key.
+    of: Vec<String>,
+    /// Each field of the command once: how it was typed, and its identity or the key of the new one.
+    fields: Vec<(String, String)>,
+    /// The new fields: the text without case, as typed, and the key.
+    new: Vec<(String, String, String)>,
+}
+
+impl Facts {
+    /// Reads words that are all `field=value`, and refuses one that can be read two ways.
+    pub fn read(
+        names: &Names<'_>,
+        thing: &str,
+        pairs: &[String],
+        because: Vec<String>,
+        since: Option<(Option<String>, String)>,
+    ) -> Result<Self, Stop> {
+        for word in pairs {
+            one_field(names, word)?;
+        }
+        let mut read = vec![];
+        for word in pairs {
+            let (field, value) = pair(word).unwrap_or_default();
+            // A link that leads nowhere was refused before.
+            let meant = links::meant(names, None, value)?.unwrap_or(Meant::Holds(value.into()));
+            read.push((field.to_owned(), value.to_owned(), meant));
+        }
+        Ok(Facts {
+            thing: thing.into(),
+            pairs: read,
+            because,
+            since,
+        })
+    }
+
+    pub fn build(&self, names: &Names<'_>) -> Result<Built, Stop> {
+        let mut built = Built {
+            datums: vec![],
+            unless: vec![],
+            keys: vec![],
+            of: vec![],
+            fields: vec![],
+            new: vec![],
+        };
+        if let Some((Some(date), _)) = &self.since {
+            built.datums.push(json!({ "key": "since", "content": date }));
+        }
+        for (at, (text, _, meant)) in self.pairs.iter().enumerate() {
+            let field = match names.field_if_any(text)? {
+                Some(id) => id,
+                None => built.new_field(names, text)?,
+            };
+            let mut connects = Map::new();
+            connects.insert("subject".into(), self.thing.clone().into());
+            connects.insert("field".into(), field.clone().into());
+            // It is one more value, so it ends none that is there.
+            connects.insert("added beside".into(), field.clone().into());
+            if !self.because.is_empty() {
+                connects.insert("because".into(), self.because.clone().into());
+            }
+            if let Some((date, point)) = &self.since {
+                let point = if date.is_some() { "#since" } else { point };
+                connects.insert("starts at".into(), point.into());
+            }
+            let key = match at {
+                0 => "fact".to_owned(),
+                at => format!("fact{}", at + 1),
+            };
+            let mut fact = json!({ "key": key, "connects": connects });
+            meant.put(&mut fact);
+            built.datums.push(fact);
+            built.keys.push(key);
+            built.of.push(field.clone());
+            if !built.fields.iter().any(|(_, known)| *known == field) {
+                built.fields.push((text.clone(), field));
+            }
+        }
+        Ok(built)
+    }
+}
+
+impl Built {
+    /// Makes a field that is not there, once for each text without case, and gives its key.
+    fn new_field(&mut self, names: &Names<'_>, text: &str) -> Result<String, Stop> {
+        if let Some((_, _, key)) = self.new.iter().find(|(folded, ..)| *folded == caseless(text)) {
+            return Ok(format!("#{key}"));
+        }
+        names.not_an_old_field(text)?;
+        let key = match self.new.len() {
+            0 => "field".to_owned(),
+            many => format!("field{}", many + 1),
+        };
+        let alias = format!("field:{text}");
+        self.datums.push(json!({ "key": key, "content": text }));
+        self.datums
+            .push(json!({ "key": format!("alias of {key}"), "content": alias }));
+        let connects = json!({ "alias": format!("#alias of {key}"), "of": format!("#{key}") });
+        self.datums.push(json!({ "connects": connects }));
+        self.unless
+            .push(json!({ "do": "alias", "alias": alias, "any_case": true, "asked": names.now()? }));
+        self.new
+            .push((caseless(text).into_owned(), text.to_owned(), key.clone()));
+        Ok(format!("#{key}"))
+    }
+
+    /// Says of each new field that its text is also an alias of a datum that is no field.
+    pub fn notes(&self, cli: &Cli<'_>, names: &Names<'_>) -> Result<Vec<String>, Stop> {
+        let mut notes = vec![];
+        for (_, text, _) in &self.new {
+            let other = match names.alias(text)? {
+                exact if exact.is_empty() => names.alias_in_any_case(text)?,
+                exact => exact,
+            };
+            if !other.is_empty() {
+                notes.push(format!(
+                    "a new field was made. {text:?} is also an alias of {}, which is no field",
+                    cli.labels(names, &other)?
+                ));
+            }
+        }
+        Ok(notes)
+    }
+
+    /// The facts as they were captured.
+    pub fn kept<'t>(&'t self, facts: &'t Facts, answer: &Value) -> Vec<Kept<'t>> {
+        let each = facts.pairs.iter().zip(&self.keys).zip(&self.of);
+        each.map(|(((field, typed, meant), key), of)| Kept {
+            field,
+            field_id: (!of.starts_with('#')).then_some(of.as_str()),
+            typed,
+            meant,
+            fact: answer["keys"][key].as_str().unwrap_or_default().to_owned(),
+        })
+        .collect()
     }
 }
 
@@ -656,7 +787,7 @@ fn still_holds(
         at = other(next);
     }
     if let Some(latest) = at.filter(|one| one["id"] != id && one["removed_by"][0].is_null()) {
-        held.push(json!({ "fact": latest["id"], "value": value_of(latest), "by": latest["recording"]["by"] }));
+        held.push(row_of(latest));
     }
     let message = match counted {
         true => format!("{id} holds no longer: it was changed, corrected, or removed, or it ended"),
@@ -873,7 +1004,7 @@ impl Change {
 
     fn typed(&self, verb: &str, words: &[&str]) -> Vec<Word> {
         let mut all = command(&["fact", verb]);
-        all.extend(command(words));
+        all.extend(written(words));
         if let Some(since) = self.since() {
             all.extend(command(&["--since", since]));
         }
@@ -899,8 +1030,9 @@ impl Change {
                 let offered = match fact(&names, &id)? {
                     Some(_) => self.typed(verb, &[target, &as_value(&all.join(" "))]),
                     None => {
-                        let mut offered = command(&["fact", verb, target]);
-                        offered.extend(meant(all));
+                        let mut offered = command(&["fact", verb]);
+                        offered.push(steps::written(target));
+                        offered.extend(joined(all).iter().map(|word| steps::written(word)));
                         if let Some(since) = self.since() {
                             offered.extend(command(&["--since", since]));
                         }
@@ -927,16 +1059,27 @@ impl Change {
         let view = names.view()?.to_owned();
         let id = names.datum(target)?;
         let Some(datum) = fact(names, &id)? else {
+            let value = &links::settled(names, &[value.to_owned()], Reads::Value(""))?[0];
             let offered = self.typed(verb, &[target, &format!("{FIELD}={value}")]);
             return Err(no_fact_named(target, offered, &view));
         };
-        still_holds(cli, names, &id, &datum, &|other| {
-            self.typed(verb, &[other, &as_value(value)])
-        })?;
         let thing = first(&datum, "subject").unwrap_or_default().to_owned();
         let field = first(&datum, "field").unwrap_or_default().to_owned();
-        let edits = [(id, value.to_owned(), field.clone())];
-        let was = json!({ "fact": datum["id"], "value": value_of(&datum), "by": datum["recording"]["by"] });
+        let stands = |value: &str| {
+            still_holds(cli, names, &id, &datum, &|other| {
+                self.typed(verb, &[other, &as_value(value)])
+            })
+        };
+        links::all_lead(
+            names,
+            &[value.to_owned()],
+            Reads::Value(&field),
+            &|values| self.typed(verb, &[target, &as_value(&values[0])]),
+            &|values| stands(&values[0]).is_ok() && self.can_start(names),
+        )?;
+        stands(value)?;
+        let edits = [Edit::read(names, &id, value, &field, None)?];
+        let was = row_of(&datum);
         let about = [
             ("about", cli.labels(names, std::slice::from_ref(&thing))?.into()),
             ("field", cli.labels(names, std::slice::from_ref(&field))?.into()),
@@ -944,6 +1087,11 @@ impl Change {
         let scope = scope_of(&replaced_by(names, &datum)?);
         let history = vec![(thing, names.typed(&field), scope)];
         self.edit(cli, verb, names, by, &edits, vec![was], &about, history, vec![])
+    }
+
+    /// Whether the start that was typed is one.
+    fn can_start(&self, names: &Names<'_>) -> bool {
+        self.since().is_none_or(|since| start(names, since).is_ok())
     }
 
     /// The new values of fields of a thing, all or none.
@@ -956,28 +1104,94 @@ impl Change {
         target: &str,
         pairs: &[String],
     ) -> Result<(), Stop> {
-        let view = names.view()?.to_owned();
         let held = names.datum(target)?;
         // Facts can be said about a fact. A word with `=` after one fact can also be its new value.
         if let [word] = pairs {
-            if fact(names, &held)?.is_some() {
-                let (field, value) = pair(word).unwrap_or_default();
-                let mut lines = vec![self.typed(verb, &[target, &as_value(word)])];
-                if let Some(field) = names.field_if_any(field)? {
-                    if let [one] = holding(names, &held, &field)?.as_slice() {
-                        let id = one["fact"].as_str().unwrap_or_default();
-                        lines.push(self.typed(verb, &[id, &as_value(value)]));
-                    }
-                }
-                let message = format!(
-                    "{target:?} is a fact, so {word:?} can be its new value or a field of it. Write the value as \
-                     '={word}', or name the fact of the field"
-                );
-                let refused = json!({ "cause": "two-readings", "message": message });
-                return Err(Stop::offered(refused, Told::Commands(lines, Some(view))));
+            if let Some(datum) = fact(names, &held)? {
+                return Err(self.two_readings(cli, names, verb, target, word, &held, &datum)?);
             }
         }
+        links::all_lead(
+            names,
+            pairs,
+            Reads::Pairs,
+            &|pairs| {
+                let words: Vec<&str> = std::iter::once(target)
+                    .chain(pairs.iter().map(String::as_str))
+                    .collect();
+                self.typed(verb, &words)
+            },
+            &|pairs| self.chosen(cli, verb, names, target, &held, pairs).is_ok() && self.can_start(names),
+        )?;
+        let chosen = self.chosen(cli, verb, names, target, &held, pairs)?;
+        let history = pairs.iter().map(|word| {
+            let (text, _) = pair(word).unwrap_or_default();
+            (held.clone(), text.to_owned(), Value::Null)
+        });
+        let history = history.collect();
+        self.edit(
+            cli,
+            verb,
+            names,
+            by,
+            &chosen.edits,
+            chosen.was,
+            &[],
+            history,
+            chosen.folded,
+        )
+    }
+
+    /// Refuses a word with `=` after one fact, and offers each reading of it that can be done.
+    #[allow(clippy::too_many_arguments)]
+    fn two_readings(
+        &self,
+        cli: &Cli<'_>,
+        names: &Names<'_>,
+        verb: &str,
+        target: &str,
+        word: &str,
+        held: &str,
+        datum: &Value,
+    ) -> Result<Stop, Stop> {
+        let view = names.view()?.to_owned();
+        let (field, _) = pair(word).unwrap_or_default();
+        let of = first(datum, "field").unwrap_or_default();
+        let mut lines = vec![];
+        // The fact itself may have been changed or removed since.
+        if still_holds(cli, names, held, datum, &|_| vec![]).is_ok() {
+            let value = &links::settled(names, &[word.to_owned()], Reads::Value(of))?[0];
+            lines.push(self.typed(verb, &[target, &as_value(value)]));
+        }
+        if let Some(field) = names.field_if_any(field)? {
+            if let [one] = holding(names, held, &field)?.as_slice() {
+                let id = one["fact"].as_str().unwrap_or_default();
+                let word = &links::settled(names, &[word.to_owned()], Reads::Pairs)?[0];
+                let (_, value) = pair(word).unwrap_or_default();
+                lines.push(self.typed(verb, &[id, &as_value(value)]));
+            }
+        }
+        let message = format!(
+            "{target:?} is a fact, so {word:?} can be its new value or a field of it. Write the value as '={word}', or \
+             name the fact of the field"
+        );
+        let refused = json!({ "cause": "two-readings", "message": message });
+        Ok(Stop::offered(refused, Told::Commands(lines, Some(view))))
+    }
+
+    /// The one fact of each field that a command names, with its new value. It refuses what cannot be edited so.
+    fn chosen(
+        &self,
+        cli: &Cli<'_>,
+        verb: &str,
+        names: &Names<'_>,
+        target: &str,
+        held: &str,
+        pairs: &[String],
+    ) -> Result<Chosen, Stop> {
+        let view = names.view()?.to_owned();
         if let Some(meant) = unspaced(names, pairs)? {
+            let meant = links::settled(names, &meant, Reads::Pairs)?;
             let mut words = vec![target];
             words.extend(meant.iter().map(String::as_str));
             return Err(spaced(self.typed(verb, &words), &view));
@@ -991,7 +1205,7 @@ impl Change {
             let (text, value) = pair(word).unwrap_or_default();
             let field = names.field_if_any(text)?;
             let facts = match &field {
-                Some(field) => holding(names, &held, field)?,
+                Some(field) => holding(names, held, field)?,
                 None => vec![],
             };
             match facts.is_empty() {
@@ -1001,8 +1215,9 @@ impl Change {
         }
         if let Some((_, text)) = missing.first() {
             let message = format!("no fact holds now in {text:?} for {target:?}");
-            let mut offered = command(&["fact", "add", target]);
-            offered.extend(missing.iter().map(|(word, _)| (*word).clone().into()));
+            let mut offered = command(&["fact", "add"]);
+            offered.push(steps::written(target));
+            offered.extend(missing.iter().map(|(word, _)| steps::written(word)));
             if let Some(since) = self.since() {
                 offered.extend(command(&["--since", since]));
             }
@@ -1010,28 +1225,29 @@ impl Change {
             let refused = json!({ "cause": "no-fact", "message": message });
             return Err(Stop::offered(refused, Told::Commands(vec![offered], Some(view))));
         }
-        let mut edits: Vec<(String, String, String)> = vec![];
-        let (mut was, mut history) = (vec![], vec![]);
-        let mut folded = vec![];
+        let mut chosen = Chosen {
+            edits: vec![],
+            was: vec![],
+            folded: vec![],
+        };
         for (text, value, field, facts) in found {
             let typed = |id: &str| self.typed(verb, &[id, &as_value(value)]);
             let [one] = facts.as_slice() else {
                 return Err(several(cli, names, (target, text), facts, &typed)?);
             };
             let id = one["fact"].as_str().unwrap_or_default().to_owned();
-            only_named(names, (target, text), &id, &held, typed(&id))?;
-            if edits.iter().any(|(known, ..)| *known == id) {
+            only_named(names, (target, text), &id, held, typed(&id))?;
+            if chosen.edits.iter().any(|known| known.fact == id) {
                 let message = format!("{text:?} names a fact that this command changes already. Give each field once");
                 return Err(Stop::refused("twice", message));
             }
-            if names.was_folded(&field) && !folded.contains(&field) {
-                folded.push(field.clone());
+            if names.was_folded(&field) && !chosen.folded.contains(&field) {
+                chosen.folded.push(field.clone());
             }
-            edits.push((id, value.to_owned(), field));
-            was.push(one.clone());
-            history.push((held.clone(), text.to_owned(), Value::Null));
+            chosen.edits.push(Edit::read(names, &id, value, &field, Some(text))?);
+            chosen.was.push(one.clone());
         }
-        self.edit(cli, verb, names, by, &edits, was, &[], history, folded)
+        Ok(chosen)
     }
 
     /// Asks for the edits, and tells what was changed.
@@ -1042,7 +1258,7 @@ impl Change {
         verb: &str,
         names: &Names<'_>,
         by: &str,
-        edits: &[(String, String, String)],
+        edits: &[Edit],
         was: Vec<Value>,
         about: &[(&str, Value)],
         history: Vec<(String, String, Value)>,
@@ -1054,13 +1270,15 @@ impl Change {
             _ => "happened",
         };
         let mut request = json!({
-            "do": "edit", "fact": edits[0].0, "content": content(&edits[0].1), "by": by,
-            "meaning": meaning, "starts": self.since(), "view": view,
+            "do": "edit", "fact": edits[0].fact, "by": by, "meaning": meaning, "starts": self.since(), "view": view,
         });
+        edits[0].meant.put_edit(&mut request);
         if edits.len() > 1 {
-            let also = edits[1..]
-                .iter()
-                .map(|(fact, value, _)| json!({ "fact": fact, "content": content(value) }));
+            let also = edits[1..].iter().map(|edit| {
+                let mut one = json!({ "fact": edit.fact });
+                edit.meant.put_edit(&mut one);
+                one
+            });
             request["also"] = also.collect::<Vec<_>>().into();
         }
         let mut answer = names.ask(&request).map_err(|stop| {
@@ -1086,6 +1304,31 @@ impl Change {
             [used] => answer["field"] = used.as_str().into(),
             all => answer["used_fields"] = all.to_vec().into(),
         }
+        // The new facts, in the order of the edits.
+        let made =
+            std::iter::once(answer["fact"].clone()).chain(answer["also"].as_array().cloned().unwrap_or_default());
+        let kept: Vec<Kept<'_>> = edits
+            .iter()
+            .zip(made)
+            .map(|(edit, made)| Kept {
+                field: &edit.field,
+                field_id: Some(&edit.field_id),
+                typed: &edit.typed,
+                meant: &edit.meant,
+                fact: made.as_str().unwrap_or_default().to_owned(),
+            })
+            .collect();
+        let counts = names.included()?.iter().any(|one| one == by);
+        let mut linked = vec![];
+        links::tell(
+            cli,
+            names,
+            &kept,
+            (&self.by, counts),
+            &mut linked,
+            &mut answer,
+            &mut steps,
+        )?;
         if cli.out.is_json() {
             cli.out.json(&answer);
             return Ok(());
@@ -1108,10 +1351,46 @@ impl Change {
             _ => told.put("used_fields", cli.labels(names, &folded)?),
         }
         told.put("was", said_by(cli, names, was)?);
+        for (name, rows) in linked {
+            told.put(name, rows);
+        }
         told.put("point", answer["point"].clone());
         cli.out.shown(told);
         Ok(())
     }
+}
+
+/// A new value for one fact.
+struct Edit {
+    fact: String,
+    typed: String,
+    meant: Meant,
+    /// How the field is shown, and its identity.
+    field: String,
+    field_id: String,
+}
+
+impl Edit {
+    fn read(names: &Names<'_>, fact: &str, value: &str, field_id: &str, field: Option<&str>) -> Result<Self, Stop> {
+        Ok(Edit {
+            fact: fact.into(),
+            typed: value.into(),
+            // A link that leads nowhere was refused before.
+            meant: links::meant(names, None, value)?.unwrap_or(Meant::Holds(value.into())),
+            field: match field {
+                Some(field) => field.into(),
+                None => names.called_field(field_id)?,
+            },
+            field_id: field_id.into(),
+        })
+    }
+}
+
+/// The facts that a command with fields edits, what they were, and the fields that were found by case.
+struct Chosen {
+    edits: Vec<Edit>,
+    was: Vec<Value>,
+    folded: Vec<String>,
 }
 
 /// The other things and fields that a fact is about, beside this thing and one field.
@@ -1151,7 +1430,7 @@ impl Remove {
 
     fn typed(&self, words: &[&str]) -> Vec<Word> {
         let mut all = command(&["fact", "remove"]);
-        all.extend(command(words));
+        all.extend(written(words));
         with_by(all, &self.by)
     }
 
@@ -1166,7 +1445,10 @@ impl Remove {
             None => {
                 let id = names.datum(target)?;
                 let Some(datum) = fact(&names, &id)? else {
-                    let offered = self.typed(&[target, FIELD]);
+                    let mut offered = command(&["fact", "remove"]);
+                    offered.push(steps::written(target));
+                    offered.push(FIELD.into());
+                    let offered = with_by(offered, &self.by);
                     return Err(no_fact_named(target, offered, &view));
                 };
                 still_holds(cli, &names, &id, &datum, &|other| self.typed(&[other]))?;
@@ -1223,7 +1505,7 @@ impl Remove {
             .map(|role| json!({ "do": "connecting", "connects": [{ "role": role, "to": id }], "asked": asked }))
             .collect();
         let capture = json!({ "do": "capture", "by": by, "datums": removal, "unless": unless });
-        let was = json!({ "fact": id, "value": value_of(&datum), "by": datum["recording"]["by"] });
+        let was = row_of(&datum);
         let mut answer = match names.ask(&capture) {
             Err(Stop::Refused(refused)) if refused["cause"] == "already-there" => {
                 let message =
@@ -1308,8 +1590,9 @@ fn planned(names: &Names<'_>, state: &Value) -> Result<Vec<Value>, Stop> {
             Some(point) => gathered.date(point)?,
             None => None,
         };
+        let (value, links_to) = links::columns(one);
         planned.push(json!({
-            "fact": one["id"], "value": value_of(one), "since": since, "by": one["recording"]["by"],
+            "fact": one["id"], "value": value, "links_to": links_to, "since": since, "by": one["recording"]["by"],
         }));
     }
     Ok(planned)
@@ -1350,7 +1633,7 @@ fn can_end(names: &Names<'_>, id: &str, thing: &str, field: &str, scope: &Value)
     }
     let message = format!("{id} is not on a timeline of dates, so DNA cannot say that it ends now");
     let refused = json!({ "cause": "no-end", "message": message });
-    let offered = command(&["datum", "get", id]);
+    let offered = command(&["datum", "show", id]);
     Err(Stop::offered(
         refused,
         Told::Commands(vec![offered], Some(names.view()?.into())),

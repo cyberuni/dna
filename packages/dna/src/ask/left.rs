@@ -14,10 +14,25 @@ pub struct Condition {
     pub author: Option<Id>,
 }
 
-#[derive(Clone, Debug, PartialEq, Default)]
+#[derive(Clone, PartialEq, Default)]
 pub struct Only {
     pub without: Vec<Condition>,
+    /// Leaves out what names a field, such as the facts of a thing where its notes are asked for.
+    pub without_facts: bool,
     pub after: Option<Id>,
+}
+
+/// A continuation of a long list is checked against this text, also one that an earlier DNA gave. So a part that came
+/// later is only told where it says something.
+impl std::fmt::Debug for Only {
+    fn fmt(&self, to: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut told = to.debug_struct("Only");
+        told.field("without", &self.without).field("after", &self.after);
+        if self.without_facts {
+            told.field("without_facts", &true);
+        }
+        told.finish()
+    }
 }
 
 impl<N: Network + ?Sized> Reader<'_, N> {
@@ -41,6 +56,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
 
     /// Whether a condition leaves this member or match out (R294).
     pub(super) fn is_left_out(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+        if self.only.without_facts && self.held(id)?.one(v::FIELD).is_some() {
+            return Ok(true);
+        }
         for condition in &self.only.without {
             // Without anybody in the named role, nothing is by the right author.
             let authors = condition.author.map(|role| self.authors(id, role)).transpose()?;

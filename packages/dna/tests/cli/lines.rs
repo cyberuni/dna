@@ -76,14 +76,14 @@ fn pairs(all: &[(&str, &str)]) -> Vec<(String, String)> {
 #[test]
 fn a_value_that_is_added_beside_plain_facts_holds() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     // What 0.1.0 captured, and what its `edit` made of it.
     let nurse = plain(&ada, &ann, "job", "nurse", None);
     let edit = json!({
         "do": "edit", "fact": nurse, "content": "doctor", "meaning": "happened", "by": ada.me, "view": "chat",
     });
     let doctor = ask(&ada, &edit);
-    let connects = ada.json(&["datum", "get", doctor["fact"].as_str().unwrap()])["datums"][0]["connects"].clone();
+    let connects = ada.got(doctor["fact"].as_str().unwrap())["connects"].clone();
     assert!(connects["added beside"].is_null(), "R1021: {connects}");
     ada.done(&["fact", "add", &ann, "job=vet"]);
     assert_eq!(holds(&ada, &ann, "job"), ["doctor", "vet"], "R1019");
@@ -100,7 +100,7 @@ fn a_value_that_is_added_beside_plain_facts_holds() {
 #[test]
 fn a_plain_fact_ends_none_that_was_added() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     ada.done(&["fact", "add", &ann, "job=nurse"]);
     ada.done(&["fact", "add", &ann, "job=doctor"]);
     plain(&ada, &ann, "job", "pilot", Some("2026-01-01"));
@@ -194,7 +194,7 @@ fn a_plain_fact_in_a_store_of_0_1_0_ends_only_the_plain_one() {
 fn an_erased_value_is_nowhere_also_when_somebody_removed_it() {
     let ada = Ada::new();
     ada.done(&["view", "change", "chat", "--include", "Bo"]);
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     let fact = added(&ada, &[&ann, "note=xyzzy-secret"]);
     ada.done(&["fact", "remove", &fact, "--by", "Bo"]);
     let removal = ada.json(&["fact", "show", &fact]);
@@ -210,7 +210,7 @@ fn an_erased_value_is_nowhere_also_when_somebody_removed_it() {
 #[test]
 fn a_fact_is_removed_also_when_what_it_replaced_was_dropped() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     let tag = field(&ada, "tag");
     let view = ask(&ada, &json!({ "do": "views" }))["views"][0]["id"].clone();
     let schema = json!([{ "connects": { "view": view, "reads": tag, "by rule": "every" } },
@@ -230,7 +230,7 @@ fn a_fact_is_removed_also_when_what_it_replaced_was_dropped() {
 #[test]
 fn of_a_change_and_a_removal_at_once_one_is_refused() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     for round in 0..6 {
         let (field, verb) = (format!("job{round}"), ["change", "correct"][round % 2]);
         let nurse = ada.json(&["fact", "add", &ann, &format!("{field}=nurse")])["keys"]["fact"].clone();
@@ -247,7 +247,7 @@ fn of_a_change_and_a_removal_at_once_one_is_refused() {
 #[test]
 fn a_removal_holds_whatever_rule_a_view_reads_by() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     let tag = field(&ada, "tag");
     for (name, rule) in [("keeps", "every"), ("one", "current")] {
         let request = json!({ "do": "new-view", "name": name, "by": ada.me, "include": [ada.me], "reads": { tag.as_str(): rule } });
@@ -265,7 +265,7 @@ fn a_removal_holds_whatever_rule_a_view_reads_by() {
 #[test]
 fn a_plan_ends_what_was_said_before_it_starts() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     ada.done(&["fact", "add", &ann, "job=nurse"]);
     ada.done(&["fact", "change", &ann, "job=doctor", "--since", "2999-01-01"]);
     ada.done(&["fact", "change", &ann, "job=vet"]);
@@ -288,7 +288,7 @@ fn a_plan_ends_what_was_said_before_it_starts() {
 #[test]
 fn a_plan_is_shown_and_can_be_cancelled() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     ada.done(&["fact", "add", &ann, "job=nurse"]);
     ada.done(&["fact", "change", &ann, "job=doctor", "--since", "2999-01-01"]);
     for typed in [
@@ -337,7 +337,7 @@ fn a_plan_is_shown_and_can_be_cancelled() {
 #[test]
 fn a_change_from_an_earlier_time_holds() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     // Beside others, plain with a start, and plain and planned.
     ada.done(&["fact", "add", &ann, "a=old", "--since", "2020-01-01"]);
     ada.done(&["fact", "change", &ann, "a=new", "--since", "2019-01-01"]);
@@ -354,7 +354,7 @@ fn a_change_from_an_earlier_time_holds() {
 #[test]
 fn a_change_of_one_plain_fact_leaves_the_others_of_its_capture() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     let pet = field(&ada, "pet");
     let datums = json!([
         { "key": "cat", "content": "cat", "connects": { "subject": ann, "field": pet } },
@@ -375,7 +375,7 @@ fn a_change_of_one_plain_fact_leaves_the_others_of_its_capture() {
 #[test]
 fn a_removal_is_taken_back_by_withdrawing_it() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     ada.done(&["fact", "add", &ann, "job=nurse"]);
     ada.done(&["fact", "change", &ann, "job=doctor"]);
     let removed = ada.json(&["fact", "remove", &ann, "job"]);
@@ -395,7 +395,7 @@ fn a_removal_is_taken_back_by_withdrawing_it() {
 #[test]
 fn a_search_for_what_was_corrected_too_marks_what_was_removed() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     ada.done(&["fact", "add", &ann, "note=quokka"]);
     ada.done(&["fact", "remove", &ann, "note"]);
     assert_eq!(
@@ -422,7 +422,7 @@ fn edited(ada: &Ada, fact: &str, value: &str) -> Value {
 #[test]
 fn a_program_that_keeps_the_first_identity_has_the_latest_value() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     let first = [
         plain(&ada, &ann, "status", "todo", None),
         added(&ada, &[&ann, "mood=todo"]),
@@ -445,7 +445,7 @@ fn a_program_that_keeps_the_first_identity_has_the_latest_value() {
 #[test]
 fn of_two_changes_at_once_the_later_one_holds() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     for round in 0..6 {
         let field = format!("status{round}");
         match round % 2 {
@@ -461,7 +461,7 @@ fn of_two_changes_at_once_the_later_one_holds() {
 #[test]
 fn a_change_from_before_an_earlier_value_is_what_holds() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     ada.done(&["fact", "add", &ann, "job=nurse", "--since", "2020-01-01"]);
     plain(&ada, &ann, "role", "nurse", Some("2020-01-01"));
     for field in ["job", "role"] {
@@ -485,7 +485,7 @@ fn a_change_from_before_an_earlier_value_is_what_holds() {
 #[test]
 fn a_changed_value_is_removed_where_the_change_did_not_end_it() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     let (tag, price) = (field(&ada, "tag"), field(&ada, "price"));
     let reads = json!({ tag.as_str(): "every", price.as_str(): "sum" });
     ask(
@@ -520,7 +520,7 @@ fn a_changed_value_is_removed_where_the_change_did_not_end_it() {
 #[test]
 fn a_removal_tells_what_is_planned() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     ada.done(&["fact", "add", &ann, "job=nurse"]);
     ada.done(&["fact", "change", &ann, "job=doctor", "--since", "2999-01-01"]);
     let doctor = ada.json(&["fact", "show", &ann, "job"])["facts"][1]["fact"].clone();
@@ -542,7 +542,7 @@ fn a_removal_tells_what_is_planned() {
     ada.done(&["fact", "change", &ann, "job=judge", "--since", "2999-01-01"]);
     let judge = ada.json(&["fact", "show", &ann, "job"])["facts"][1]["fact"].clone();
     let answer = ada.json(&typed);
-    let plan = json!([{ "fact": judge, "value": "judge", "since": "2999-01-01", "by": ada.me }]);
+    let plan = json!([{ "fact": judge, "value": "judge", "links_to": null, "since": "2999-01-01", "by": ada.me }]);
     assert_eq!(answer["planned"], plan, "R1016: {answer}");
     ada.done(&["fact", "add", &ann, "hat=red"]);
     assert!(ada.json(&["fact", "remove", &ann, "hat"])["planned"].is_null(), "R1016");
@@ -551,7 +551,7 @@ fn a_removal_tells_what_is_planned() {
 #[test]
 fn an_offered_command_asks_about_the_same_scope_and_people() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     let home = field(&ada, "home");
     let plan = ada.add(&["plan b"]);
     let mut said = vec![];
@@ -603,7 +603,7 @@ fn an_offered_command_asks_about_the_same_scope_and_people() {
 #[test]
 fn a_removal_cuts_a_long_list_of_what_is_planned() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     ada.done(&["fact", "add", &ann, "job=nurse"]);
     let plans: Vec<String> = (0..31).map(|at| format!("job=plan{at}")).collect();
     let mut typed = vec!["fact", "add", &ann];
@@ -622,7 +622,7 @@ fn a_removal_cuts_a_long_list_of_what_is_planned() {
 #[test]
 fn a_long_list_of_what_holds_is_cut() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     let values: Vec<String> = (0..32).map(|at| format!("pet=pet{at}")).collect();
     let mut typed = vec!["fact", "add", &ann];
     typed.extend(values.iter().map(String::as_str));

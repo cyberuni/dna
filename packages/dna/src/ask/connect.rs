@@ -150,6 +150,34 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(false)
     }
 
+    /// How many datums connect one in a role, as `connecting` gives them. Those of which the store tells that nothing bears
+    /// on them are not looked at one by one, so a hundred thousand are counted at once. It looks at no more than `most`, and
+    /// says whether that was all.
+    pub fn count(&self, role: Id, to: Id, scope: Option<Id>, most: usize) -> Result<(usize, bool), Refusal> {
+        let named = [(Some(role), to)];
+        self.all_named(&named)?;
+        let is_simple = scope.is_none() && self.only.without.is_empty();
+        let mut count = 0;
+        let mut found = self
+            .network
+            .linking(to, role, most.saturating_add(1), self.only.without_facts)?;
+        let is_all = found.len() <= most;
+        found.truncate(most);
+        for one in found {
+            if self.only.after.is_some_and(|after| one.datum <= after) {
+                continue;
+            }
+            if one.is_plain && is_simple {
+                count += usize::from(self.counted_by(one.datum, one.by)?);
+                continue;
+            }
+            let mut matches = vec![];
+            self.matches_of(one.datum, &named, false, scope, &mut matches)?;
+            count += usize::from(!matches.is_empty() && !self.is_left_out(one.datum, scope)?);
+        }
+        Ok((count, is_all))
+    }
+
     /// A part of what connects all the named datums in one scope, beginning after one that was given before.
     pub fn connecting_part(
         &self,
@@ -170,9 +198,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let (mut given, mut from) = (0, after.or(self.only.after));
         loop {
             // One more than is missing shows whether there is more.
-            let ids = self
-                .network
-                .together_part(named, from, way, (most - given + 1).max(16))?;
+            let ids =
+                self.network
+                    .together_part(named, from, way, (most - given + 1).max(16), self.only.without_facts)?;
             let Some(last) = ids.last() else { return Ok(part) };
             from = Some(*last);
             for id in ids {

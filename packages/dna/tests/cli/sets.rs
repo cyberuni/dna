@@ -17,7 +17,7 @@ fn put(ada: &Ada, set: &str, name: &str) -> String {
 #[test]
 fn a_set_is_shown_in_order_with_what_is_left_out() {
     let ada = Ada::new();
-    let todo = ada.add(&["--name", "Todo", "--alias", "list:todo"]);
+    let todo = ada.add(&["Todo", "--alias", "list:todo"]);
     let milk = put(&ada, "list:todo", "Milk");
     let eggs = put(&ada, "list:todo", "Eggs");
     let out = ada.done(&["set", "add", "list:todo", "--name", "Tea", "--alias", "shop/tea"]);
@@ -29,7 +29,7 @@ fn a_set_is_shown_in_order_with_what_is_left_out() {
         .as_str()
         .unwrap()
         .to_owned();
-    let other = ada.add(&["Bread"]);
+    let other = ada.content("Bread");
     ada.done(&["set", "add", "list:todo", &other]);
     assert_eq!(
         members(&ada, "list:todo", &[]),
@@ -208,7 +208,7 @@ fn an_outline_goes_into_each_set_once_at_its_least_depth() {
             // At depth 2 it is met first here, so it is gone into here and not under a1.
             ("shared", 2),
             ("below", 3),
-            ("", 3),
+            ("thing", 3),
             ("a", 2),
         ]),
         "R901"
@@ -216,7 +216,11 @@ fn an_outline_goes_into_each_set_once_at_its_least_depth() {
     assert_eq!(outline(&ada, "map/root", "1", &[]), rows(&[("a", 1), ("b", 1)]), "R901");
     ada.done(&["fact", "add", &a, "done=true"]);
     let left = outline(&ada, "map/root", "3", &["--without-field", "done"]);
-    assert_eq!(left, rows(&[("b", 1), ("shared", 2), ("below", 3), ("", 3)]), "R901");
+    assert_eq!(
+        left,
+        rows(&[("b", 1), ("shared", 2), ("below", 3), ("thing", 3)]),
+        "R901"
+    );
 
     let out = ada.done(&["set", "show", "map/root", "--depth", "2"]);
     assert!(out.starts_with("members[5]{id,depth,set,by,name}:\n"), "R901: {out}");

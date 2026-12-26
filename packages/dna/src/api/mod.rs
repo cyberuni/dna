@@ -12,7 +12,7 @@ pub use request::Request;
 
 use crate::{
     ask::{
-        moment, person, Aliased, Condition, Listing, Match, Member, Only, Others, Place, Reader, Said, Schema,
+        moment, newest, person, Aliased, Condition, Listing, Match, Member, Only, Others, Place, Reader, Said, Schema,
         Settings, Toward, Way, Whose, Words, WorldTime,
     },
     capture::{views, Capture, Edit, Meaning, NewDatum, NewView, Question, Ref, Start, Unless, Who, Written},
@@ -301,6 +301,45 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 found.push(shown);
             }
             json!({ "datums": found })
+        }
+        Request::Newest {
+            before,
+            most,
+            fields,
+            asked,
+        } => {
+            let settings = to_settings(&names, asked, now)?;
+            let before = before.as_deref().map(|before| names.id(before)).transpose()?;
+            let most = most.map_or(MOST_RECENT, NonZeroUsize::get);
+            let fields = fields.iter().map(|field| names.id(field));
+            let fields = fields.collect::<Result<Vec<_>, _>>()?;
+            if settings.view.is_some() {
+                used = Some(Reader::new(store, &settings)?);
+            }
+            // One more than was asked for shows whether there is more.
+            let mut found = match &used {
+                Some(reader) => reader.newest(before, most.saturating_add(1))?,
+                None => newest::newest(store, before, most.saturating_add(1))?,
+            };
+            let more = found.len() > most;
+            found.truncate(most);
+            let mut shown = vec![];
+            for id in &found {
+                let datum = store.find(*id)?.ok_or_else(|| Failure::not_held(*id))?;
+                let mut one = shape::datum(&names, &datum);
+                one["recording"] = store.recording(*id)?.map(|by| shape::recording(&names, &by)).into();
+                if let Some(reader) = &used {
+                    let mut states = vec![];
+                    for field in &fields {
+                        let of = reader.field(*id, *field)?;
+                        states.extend(of.iter().map(|state| shape::field(&names, reader, state)));
+                    }
+                    one["state"] = states.into();
+                }
+                shown.push(one);
+            }
+            let next = found.last().filter(|_| more).map(|id| names.text(*id));
+            json!({ "datums": shown, "more": more, "next": next })
         }
         Request::Recent {
             before,
@@ -635,16 +674,27 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             connects,
             corrected_too,
             without,
+            without_facts,
             after,
             part,
+            count_to,
             asked,
         } => {
             let settings = to_settings(&names, asked, now)?;
-            let only = to_only(&names, without, after.as_deref(), part.as_ref())?;
+            let mut only = to_only(&names, without, after.as_deref(), part.as_ref())?;
+            only.without_facts = *without_facts;
             let reader = Reader::new(store, &settings)?.only(only.clone())?;
             let named = to_named(&names, connects)?;
             reader.all_named(&named)?;
-            let mut answers = vec![];
+            let counted = match (count_to, named.as_slice()) {
+                (None, _) => None,
+                (Some(most), [(Some(role), to)]) if !corrected_too => Some((*role, *to, most.get())),
+                _ => {
+                    let why = "`count_to` counts what connects one datum in one role, without what was corrected";
+                    return Err(Failure::new("cannot-count", why));
+                }
+            };
+            let (mut answers, mut given) = (vec![], vec![]);
             let show = |scope: Option<Id>, matches: &[Match], history_dropped: bool| -> Answer {
                 let mut shown = vec![];
                 for one in matches {
@@ -691,10 +741,19 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     answer["more"] = next.is_some().into();
                     answer["next"] = next.into();
                     answers.push(answer);
+                    given.push(*scope);
                 }
             } else {
                 for found in reader.connecting(&named, *corrected_too)? {
                     answers.push(show(found.scope, &found.matches, found.history_dropped)?);
+                    given.push(found.scope);
+                }
+            }
+            if let Some((role, to, most)) = counted {
+                for (answer, scope) in answers.iter_mut().zip(given) {
+                    let (count, is_all) = reader.count(role, to, scope, most)?;
+                    answer["count"] = count.into();
+                    answer["counted_all"] = is_all.into();
                 }
             }
             used = Some(reader);
@@ -929,6 +988,7 @@ fn to_only(
     };
     Ok(Only {
         without: without.iter().map(condition).collect::<Result<_, Failure>>()?,
+        without_facts: false,
         after: after.map(|after| names.id(after)).transpose()?,
     })
 }

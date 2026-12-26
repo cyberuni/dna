@@ -1,5 +1,6 @@
 //! `fact show`: what holds, and with `--history` what no longer does and what became of it.
 
+use super::captured;
 use super::names::Ada;
 use serde_json::{json, Value};
 
@@ -26,7 +27,7 @@ fn header(out: &str) -> &str {
 
 /// Ann with a field that changed, one that was corrected, one that was removed, and one with two values.
 fn ann(ada: &Ada) -> String {
-    let ann = ada.add(&["--name", "Ann", "--alias", "who/ann"]);
+    let ann = ada.add(&["Ann", "--alias", "who/ann"]);
     ada.done(&["fact", "add", &ann, "job=nurse", "city=Rome", "pet=cat", "tag=a"]);
     ada.done(&["fact", "change", &ann, "job=boss"]);
     ada.done(&["fact", "correct", &ann, "city=Oslo"]);
@@ -163,7 +164,7 @@ fn a_history_reads_truthfully() {
     ada.done(&["fact", "add", &other, "tag=bo", "--by", "Bo"]);
     ada.done(&["fact", "add", &thing, "tag=ada"]);
     let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": other, "of": thing } }] });
-    ada.done(&["datum", "capture", &merge.to_string()]);
+    ada.done(&["do", &captured(&merge.to_string())]);
     let tags = ada.done(&["fact", "show", &thing, "tag", "--history"]);
     assert!(
         tags.contains("bo,holds,Bo (") && tags.contains("ada,holds,Ada ("),
@@ -263,15 +264,11 @@ fn a_fact_that_was_said_anew_before_it_started_holds_no_longer() {
 fn a_value_beside_others_is_shown_with_who_said_it() {
     let ada = Ada::new();
     ada.done(&["view", "change", "chat", "--include", "Bo"]);
-    let thread = ada.add(&["--name", "Launch", "--alias", "t/launch"]);
+    let thread = ada.add(&["Launch", "--alias", "t/launch"]);
     let posted = ada.json(&["thread", "post", &thread, "Hello?", "--by", "Bo", "--awaits", "Ada"]);
     let message = posted["message"].as_str().unwrap().to_owned();
     ada.done(&["fact", "add", &message, "text=Other text"]);
-    for typed in [
-        &["thread", "read", "t/launch"][..],
-        &["inbox", "--by", "Ada"],
-        &["datum", "get", &message],
-    ] {
+    for typed in [&["thread", "read", "t/launch"][..], &["inbox", "--by", "Ada"]] {
         let out = ada.done(typed);
         assert!(
             out.contains("Hello? (Bo) / Other text (Ada)"),

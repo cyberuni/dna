@@ -23,18 +23,15 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
         "datum add",
         &[
             "dna datum add 'Buy milk' --by <you> --view <view>",
-            "dna datum add --name Groceries --alias list:groceries --by <you> --view <view>",
+            "dna datum add Milk text='From the shop near work' buyer=@<datum> --by <you> --view <view>",
+            "dna datum add Groceries --alias list:groceries --by <you> --view <view>",
         ],
     ),
-    (
-        "datum capture",
-        &[r#"dna datum capture '{"by":"<your-identity>","datums":[{"content":"Ann"}]}'"#],
-    ),
-    ("datum get", &["dna datum get <datum> --view <view>"]),
     (
         "datum show",
         &[
             "dna datum show <datum> --view <view>",
+            "dna datum show <datum> --history --view <view>",
             "dna datum show <datum> --at 2026-01-01 --view <view>",
         ],
     ),
@@ -44,10 +41,6 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
             "dna datum search sourdough starter --view <view>",
             "dna datum search 'buy milk' --corrected-too --most 10 --view <view>",
         ],
-    ),
-    (
-        "datum connections",
-        &["dna datum connections <datum> --role value --view <view>"],
     ),
     (
         "datum erase",
@@ -90,6 +83,7 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
         "fact add",
         &[
             "dna fact add <thing> job=nurse city=Rome --by <you> --view <view>",
+            "dna fact add <thing> friend=@<datum> --by <you> --view <view>",
             "dna fact add <thing> note='likes green tea' --since 2025-03-01 --by <you> --view <view>",
         ],
     ),

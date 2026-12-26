@@ -36,6 +36,7 @@ const ACTIONS: &[&str] = &[
     "fresh",
     "derived",
     "changes",
+    "newest",
     "recent",
     "erase",
     "drop",
@@ -48,7 +49,7 @@ pub fn has_author(action: &str) -> bool {
 pub fn place_of_view(action: &str) -> Place {
     match action {
         "state" | "members" | "threads" | "alias" | "named" | "aliases" | "words" | "connecting" | "steps"
-        | "fresh" | "derived" => Place::Settings,
+        | "fresh" | "derived" | "newest" => Place::Settings,
         "edit" | "erase" | "drop" | "get" | "changes" | "recent" => Place::Request,
         _ => Place::None,
     }
@@ -93,6 +94,15 @@ fn asked_untimed() -> Value {
     let mut asked = asked();
     if let Some(settings) = asked["properties"].as_object_mut() {
         settings.remove("at");
+    }
+    asked
+}
+
+/// The settings of a question for the newest things, which takes no scope either.
+fn asked_now() -> Value {
+    let mut asked = asked_untimed();
+    if let Some(settings) = asked["properties"].as_object_mut() {
+        settings.remove("scopes");
     }
     asked
 }
@@ -360,8 +370,10 @@ pub fn all() -> Vec<Value> {
                 },
                 "corrected_too": { "type": "boolean", "description": "Also give what was corrected or removed" },
                 "without": without(),
+                "without_facts": { "type": "boolean", "description": "Leave out what names a field, so that the notes about a thing are given without its facts" },
                 "after": text("Only what was recorded after this datum"),
                 "part": part(),
+                "count_to": { "type": "integer", "minimum": 1, "description": "Also count all the matches, and look at no more than so many datums. For one datum in one role" },
                 "asked": asked()
             }),
             reads(),
@@ -428,6 +440,19 @@ pub fn all() -> Vec<Value> {
                 "most": { "type": "integer", "minimum": 1 },
                 "wait_seconds": { "type": "integer", "minimum": 0, "description": "Wait this long for a change when there is none, 60 at most" },
                 "view": text("The view to read names in")
+            }),
+            reads(),
+        ),
+        tool(
+            "dna_newest",
+            "Newest things and notes",
+            "Give the things and notes that were recorded last, the latest first. What only says something of another datum, such as a fact or a membership, is none. Use it to see what a store is about, or what was added lately.",
+            &[],
+            json!({
+                "before": text("Go on before this one: the `next` of the part before"),
+                "most": { "type": "integer", "minimum": 1, "description": "At most this many. 100 by default" },
+                "fields": texts("Fields to give the state of for each, such as `name` and `text`"),
+                "asked": asked_now()
             }),
             reads(),
         ),

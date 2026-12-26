@@ -2,6 +2,8 @@
 
 mod checking;
 mod copying;
+mod linking;
+mod newest;
 mod packed;
 mod stored;
 mod words;
@@ -10,7 +12,7 @@ pub use copying::{Begun, Settled};
 
 use self::stored::{restored, stored};
 use crate::{
-    ask::{words::caseless, Network, Place, Proposed, Refusal, Toward, Words},
+    ask::{words::caseless, Linking, Network, Place, Proposed, Refusal, Toward, Words},
     capture::{as_datum, prepare, Capture, CaptureRefusal, Written},
     check::Checked,
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
@@ -234,6 +236,7 @@ impl Sqlite {
         keep_log(&file, true)?;
         file.busy_timeout(Duration::from_secs(5))?;
         file.set_prepared_statement_cache_capacity(64);
+        rusqlite::vtab::array::load_module(&file)?;
         // The index `derivation` is for one role. Without this, SQLite compiles a prepared question again whenever it is
         // asked for another role, to see whether that index fits now. The question that needs the index writes the role out.
         file.set_db_config(DbConfig::SQLITE_DBCONFIG_ENABLE_QPSG, true)?;
@@ -267,6 +270,8 @@ impl Sqlite {
             }
         }
         file.execute_batch(&derivations_index())?;
+        file.execute_batch(&linking::index())?;
+        file.execute_batch(&newest::indexes())?;
         // Since form 5. What an earlier form captured is prepared while the store is used.
         if words::is_set_up(&file)? {
             words::keep_to_the_rule(&file)?;
@@ -791,6 +796,7 @@ impl Network for Sqlite {
         after: Option<Id>,
         way: Toward,
         most: usize,
+        without_facts: bool,
     ) -> Result<Vec<Id>, Refusal> {
         let [(role, to)] = named else {
             let mut found = self.together(named)?;
@@ -825,8 +831,10 @@ impl Network for Sqlite {
                 found_run = next_role.query_row([to, run.0], at).optional()?;
             }
             let Some((role, field)) = found_run else { break };
-            for id in find.query_map([to, role, field, from, limit], |row| number(row, 0))? {
-                found.push(id?);
+            if !without_facts || field == NO_FIELD {
+                for id in find.query_map([to, role, field, from, limit], |row| number(row, 0))? {
+                    found.push(id?);
+                }
             }
             let past = || Refusal::Damaged(format!("it names a field by {field}, which is no identity"));
             run = (role, field.checked_add(1).ok_or_else(past)?);
@@ -1016,6 +1024,14 @@ impl Network for Sqlite {
 
     fn holding(&self, words: &Words, after: Option<Id>, way: Toward, most: usize) -> Result<Vec<Proposed>, Refusal> {
         self.find_holding(words, after, way, most)
+    }
+
+    fn linking(&self, to: Id, role: Id, most: usize, without_facts: bool) -> Result<Vec<Linking>, Refusal> {
+        self.find_linking(to, role, most, without_facts)
+    }
+
+    fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.find_newest(before, most)
     }
 
     fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {

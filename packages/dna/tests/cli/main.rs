@@ -9,14 +9,23 @@ mod case;
 mod facts;
 mod inbox;
 mod lines;
+mod links;
 mod names;
 mod renamed;
 mod reviewed;
 mod sets;
 mod show;
+mod things;
 mod words;
 
 const DNA: &str = env!("CARGO_BIN_EXE_dna");
+
+/// A capture as the request that `do` sends.
+fn captured(capture: &(impl AsRef<str> + ?Sized)) -> String {
+    let mut request: Value = serde_json::from_str(capture.as_ref()).unwrap();
+    request["do"] = "capture".into();
+    request.to_string()
+}
 
 /// A store of its own, with a view, the one who set it up, and a thread.
 struct Place {
@@ -128,10 +137,7 @@ impl Drop for Place {
 const GROUPS: [(&str, &[&str]); 10] = [
     ("store", &["show", "check", "copy"]),
     ("view", &["list", "new", "change"]),
-    (
-        "datum",
-        &["add", "capture", "get", "show", "search", "connections", "erase"],
-    ),
+    ("datum", &["add", "show", "search", "erase"]),
     ("alias", &["add", "change", "remove", "show", "list"]),
     ("fact", &["add", "change", "correct", "remove", "show"]),
     ("set", &["show", "add", "move"]),
@@ -213,7 +219,7 @@ fn commands_are_a_group_and_what_to_do_and_help_shows_one_node() {
 fn an_exit_status_and_a_stream_tell_what_happened() {
     let place = Place::new();
     let done = place.run(&["store", "show"]);
-    let refused = place.run(&["datum", "get", "nothing/1"]);
+    let refused = place.run(&["datum", "show", "nothing/1"]);
     let unknown = place.run(&["datum", "stat"]);
     assert_eq!([done.status, refused.status, unknown.status], [0, 1, 2], "R523");
 
@@ -225,10 +231,10 @@ fn an_exit_status_and_a_stream_tell_what_happened() {
         "R587"
     );
     assert!(refused.err.is_empty(), "R587");
-    let text = place.run(&["datum", "get", "nothing/1", "--format", "text"]);
+    let text = place.run(&["datum", "show", "nothing/1", "--format", "text"]);
     assert!(text.out.contains("cause: another-store") && text.err.is_empty(), "R587");
 
-    for typed in [&["datum", "get", "nothing/1"][..], &["do", "{"], &["datum", "stat"]] {
+    for typed in [&["datum", "show", "nothing/1"][..], &["do", "{"], &["datum", "stat"]] {
         let told = place.run(&[typed, &["--format", "json"]].concat());
         assert!(told.out.is_empty(), "R587: {}", told.out);
         let last: Value = serde_json::from_str(told.err.lines().last().unwrap()).unwrap();
@@ -295,7 +301,7 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
     }
     let added = place.run(&["datum", "add", "x", "--by", &me]).done();
     assert!(
-        added.starts_with("datum: ") && added.contains("ids[1]: ") && added.contains("point: "),
+        added.starts_with("datum: ") && added.contains("ids[2]: ") && added.contains("point: "),
         "R579: {added}"
     );
 
@@ -322,7 +328,7 @@ fn rule_of(place: &Place, me: &str, view: &str, field: &str) {
         .unwrap();
     let says = serde_json::json!({ "view": id, "reads": field, "by rule": "current" });
     let capture = serde_json::json!({ "by": me, "datums": [{ "connects": says }] });
-    place.run(&["datum", "capture", &capture.to_string()]).done();
+    place.run(&["do", &captured(&capture.to_string())]).done();
 }
 
 #[test]
@@ -332,14 +338,14 @@ fn a_fact_that_disagrees_is_marked() {
     let facts = format!(
         r##"{{"by":"{me}","datums":[{{"content":"red","connects":{{"subject":"{thing}","field":"name"}}}},{{"content":"blue","connects":{{"subject":"{thing}","field":"name"}}}}]}}"##
     );
-    place.run(&["datum", "capture", &facts]).done();
+    place.run(&["do", &captured(&facts)]).done();
     // With no rule for the field, DNA cannot know that the two are one value, and says nothing of it.
     let state = place.run(&["datum", "show", &thing, "--view", "chat"]).done();
-    assert!(state.starts_with("state[2]{field,value,by,fact}:\n"), "R1018: {state}");
+    assert!(state.contains("\nfacts[2]{field,value,by,fact}:\n"), "R1018: {state}");
     rule_of(&place, &me, "chat", "name");
     let state = place.run(&["datum", "show", &thing, "--view", "chat"]).done();
     assert!(
-        state.starts_with("state[2]{field,value,by,fact,marks}:\n"),
+        state.contains("\nfacts[2]{field,value,by,fact,marks}:\n"),
         "R578: {state}"
     );
     assert_eq!(state.matches("disagree").count(), 2, "R578: {state}");
@@ -369,9 +375,8 @@ fn an_empty_list_says_so_in_words() {
         (&["store", "check"], "problems: 0 problems".into()),
         (
             &[
-                "datum",
-                "capture",
-                &format!(r#"{{"by":"{me}","datums":[{{"content":1}}]}}"#),
+                "do",
+                &captured(&format!(r#"{{"by":"{me}","datums":[{{"content":1}}]}}"#)),
             ],
             "keys: 0 keys".into(),
         ),
@@ -506,7 +511,7 @@ fn a_group_alone_shows_data_and_its_own_commands() {
             told.out
         );
     }
-    assert!(place.run(&["datum"]).out.starts_with("changes["), "R584");
+    assert!(place.run(&["datum"]).out.starts_with("datums["), "R584");
 }
 
 #[test]
@@ -581,11 +586,11 @@ fn what_a_datum_says_is_marked_and_counted_whole() {
     let other = format!(
         r##"{{"by":"{ben}","datums":[{{"content":"other","connects":{{"subject":"{message}","field":"text"}}}}]}}"##
     );
-    place.run(&["datum", "capture", &other]).done();
+    place.run(&["do", &captured(&other)]).done();
     rule_of(&place, &me, "both", "text");
-    let got = place.run(&["datum", "get", &message, "--view", "both"]).done();
+    let got = place.run(&["datum", "show", &message, "--view", "both"]).done();
     assert!(
-        got.contains("marks: disagree") && got.contains("(600 characters") && got.contains("/ other (Ben)"),
+        got.matches(",disagree").count() == 2 && got.contains("(600 characters") && got.contains("\n  text,other,"),
         "R578: {got}"
     );
 }
@@ -607,10 +612,9 @@ fn every_command_that_is_offered_is_done() {
             "datum",
             "add",
             "summary",
+            &format!("derived from=@{message}"),
             "--by",
             &me,
-            "--connect",
-            &format!("derived from={message}"),
         ])
         .done();
     let asked: &[&[&str]] = &[
@@ -632,16 +636,17 @@ fn every_command_that_is_offered_is_done() {
         &["thread", "list", "--view", "chat"],
         &["thread", "post", &thread, "again", "--by", &me],
         &["set", "show", &thread, "--view", "chat"],
-        &["datum", "connections", &thread, "--view", "chat"],
+        &["datum", "show", &thread, "--view", "chat"],
+        &["datum", "show", &thread, "--view", "chat", "--history"],
         &["thread", "read", &thread, "--view", "chat"],
         &["set", "show", &thread, "--view", "chat"],
-        &["datum", "get", &message, "--view", "chat"],
+        &["datum", "show", &message, "--view", "chat"],
         &["datum", "show", &message, "--view", "chat"],
         &["datum", "search", "none", "--view", "chat"],
         &["answer", "list", "--view", "chat"],
         &["change", "list"],
         &["change", "recent"],
-        &["datum", "get", "nothing/1"],
+        &["datum", "show", "nothing/1"],
         &["thread", "list"],
         &["thread", "list", "--view", "nobody"],
     ];

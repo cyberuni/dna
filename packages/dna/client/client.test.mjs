@@ -77,6 +77,10 @@ async function everything({ ask }) {
 	await keep({ do: 'aliases', of: keys.ann, asked })
 	await keep({ do: 'words', words: 'call ann', corrected_too: true, part: { most: 1 }, asked })
 	await keep({ do: 'connecting', connects: [{ to: keys.ann }], corrected_too: true, part: { most: 1 }, asked })
+	const counted = { do: 'connecting', connects: [{ to: keys.ann, role: 'subject' }], count_to: 100, asked }
+	assert.equal((await ask(counted)).answers[0].counted_all, true)
+	assert.equal((await ask({ ...counted, without_facts: true })).answers[0].count, 0)
+	await keep({ do: 'newest', most: 1, fields: ['name'], asked: { view: 'x' } })
 	await keep({ do: 'steps', from: keys.thread, ways: [{ pair: ['set', 'member'] }], asked })
 	await keep({ do: 'copy', place: join(folder, `copy-${count++}.dna`), by })
 	await keep({ do: 'erase', datums: [keys.gone], by })
@@ -221,7 +225,7 @@ test('a change whose answer is lost is not known, and is not sent again (R508, R
 	// No process can have this number, and it can work with every program, so nothing takes its place.
 	writeFileSync(
 		`${store}.door`,
-		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 6 }),
+		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 7 }),
 	)
 	const { ask } = dna({ store, program })
 	try {
@@ -256,7 +260,7 @@ test('an application is told in time when the service stops taking requests (R54
 	const store = join(folder, 'silent.dna')
 	writeFileSync(
 		`${store}.door`,
-		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 6 }),
+		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 7 }),
 	)
 	const since = Date.now()
 	try {
@@ -424,7 +428,7 @@ test('what a service does not have is named, and what may bring it (R557, R567)'
 	await new Promise((listening) => service.listen(0, '127.0.0.1', listening))
 	const store = join(folder, 'lacking.dna')
 	const refusal = async (version) => {
-		const door = { port: service.address().port, key: 'k', process: 999_999_999, version, speaks: 6 }
+		const door = { port: service.address().port, key: 'k', process: 999_999_999, version, speaks: 7 }
 		writeFileSync(`${store}.door`, JSON.stringify(door))
 		const error = await dna({ store, program })
 			.ask({ do: 'threads' })

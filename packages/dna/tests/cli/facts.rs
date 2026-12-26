@@ -1,5 +1,6 @@
 //! Facts: add, change, correct, remove, and what a field held.
 
+use super::captured;
 use super::lines::plain;
 use super::names::{words, Ada};
 use serde_json::{json, Value};
@@ -24,7 +25,7 @@ fn held(ada: &Ada, thing: &str, field: &str) -> Vec<Value> {
 #[test]
 fn a_fact_is_added_and_makes_its_field() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann", "--alias", "who/ann"]);
+    let ann = ada.add(&["Ann", "--alias", "who/ann"]);
     let why = ada.add(&["she said so"]);
     let out = ada.done(&[
         "fact",
@@ -43,17 +44,12 @@ fn a_fact_is_added_and_makes_its_field() {
     assert_eq!(held(&ada, &ann, "age"), [json!(30)], "R887");
     // The field is found again by its text.
     let field = ada.json(&["alias", "show", "field:age"])["datum"].clone();
-    let fact = ada.json(&["datum", "show", &ann])["state"].clone();
-    let fact = fact
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|one| one["field"] == field)
-        .unwrap()["facts"][0]
-        .clone();
+    let fact = ada.json(&["fact", "show", &ann, "age"])["state"][0].clone();
+    assert_eq!(fact["field"], field, "R887");
+    let fact = fact["facts"][0].clone();
     assert_eq!(fact["connects"]["because"][0], *why, "R887");
     assert!(fact["connects"]["starts at"][0].is_string(), "R887");
-    let bob = ada.add(&["--name", "Bob"]);
+    let bob = ada.add(&["Bob"]);
     let second = ada.json(&["fact", "add", &bob, "age=\"30\""]);
     assert!(second["keys"].get("field").is_none(), "R888");
     assert_eq!(held(&ada, &bob, "age"), [json!("30")], "R887, R525");
@@ -77,7 +73,7 @@ fn a_fact_is_added_and_makes_its_field() {
 
     ada.refused(&["fact", "add", &ann, "nothing/999=1"], "another-store");
     ada.refused(&["fact", "add", &ann, "since=1", "--since", "soon"], "not-a-date");
-    ada.refused(&["datum", "get", "field:since"], "not-named");
+    ada.refused(&["datum", "show", "field:since"], "not-named");
     let told = ada.place.run(&["fact", "add", &ann, "age=1", "--by", &ada.me]);
     assert!(
         told.status == 1 && told.out.contains("cause: no-view"),
@@ -176,7 +172,7 @@ fn adds_at_once_make_one_field_and_keep_every_fact() {
             .collect();
         assert_eq!(ada.at_once(&typed), 6, "R889");
         assert_eq!(held(&ada, &thing, &field).len(), 6, "R889");
-        ada.done(&["datum", "get", &format!("field:{field}")]);
+        ada.done(&["datum", "show", &format!("field:{field}")]);
         let field = format!("size{round}");
         let typed: Vec<_> = [&thing, &other]
             .iter()
@@ -184,7 +180,7 @@ fn adds_at_once_make_one_field_and_keep_every_fact() {
             .collect();
         assert_eq!(ada.at_once(&typed), 2, "R888");
         // One field: the alias leads to one datum.
-        ada.done(&["datum", "get", &format!("field:{field}")]);
+        ada.done(&["datum", "show", &format!("field:{field}")]);
         assert_eq!(held(&ada, &other, &field), [json!(1)], "R888");
     }
 }
@@ -192,7 +188,7 @@ fn adds_at_once_make_one_field_and_keep_every_fact() {
 #[test]
 fn a_fact_is_changed_by_thing_and_field_or_by_itself() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     let refused = ada.refused(&["fact", "change", &ann, "job=nurse"], "no-fact");
     assert!(
         refused["help"][0].as_str().unwrap().contains("fact add"),
@@ -200,7 +196,7 @@ fn a_fact_is_changed_by_thing_and_field_or_by_itself() {
     );
     ada.follow_all(&ada.run(&["fact", "change", &ann, "job=nurse"]));
     assert_eq!(held(&ada, &ann, "job"), [json!("nurse")], "R890");
-    let cat = ada.add(&["--name", "Cat"]);
+    let cat = ada.add(&["Cat"]);
     ada.done(&["fact", "add", &cat, "job=nurse"]);
     ada.done(&["fact", "correct", &cat, "job=doctor"]);
     ada.done(&["fact", "change", &cat, "job=surgeon", "--since", "2026-01-01"]);
@@ -219,7 +215,7 @@ fn a_fact_is_changed_by_thing_and_field_or_by_itself() {
         r##"{{"by":"{}","datums":[{{"content":"a","connects":{{"subject":"{ann}","field":"{field}"}}}},{{"content":"b","connects":{{"subject":"{ann}","field":"{field}"}}}}]}}"##,
         ada.me
     );
-    ada.done(&["datum", "capture", &facts]);
+    ada.done(&["do", &captured(&facts)]);
     let refused = ada.refused(&["fact", "change", &ann, "job=c"], "several-facts");
     let listed = refused["facts"].as_array().unwrap();
     assert_eq!(listed.len(), 2, "R890: {refused}");
@@ -240,7 +236,7 @@ fn a_fact_is_changed_by_thing_and_field_or_by_itself() {
 #[test]
 fn a_fact_is_removed() {
     let ada = Ada::new();
-    let todo = ada.add(&["--name", "Ship"]);
+    let todo = ada.add(&["Ship"]);
     ada.done(&["fact", "add", &todo, "done=false"]);
     let out = ada.done(&["fact", "remove", &todo, "done"]);
     assert!(
@@ -253,7 +249,7 @@ fn a_fact_is_removed() {
     ada.follow_all(&ada.run(&["fact", "remove", &todo, "done"]));
     let refused = ada.refused(&["fact", "remove", &todo], "not-a-fact");
     assert!(
-        refused["help"][0].as_str().unwrap().contains("'<field>'"),
+        refused["help"][0].as_str().unwrap().contains("<field>"),
         "R1014: {refused}"
     );
     let added = ada.json(&["fact", "add", &todo, "done=true"]);
@@ -267,7 +263,7 @@ fn a_fact_is_removed() {
 #[test]
 fn the_history_of_a_field_is_listed_newest_first() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     // A plain fact, as a program captures it, so that a later one of its author ends it.
     plain(&ada, &ann, "job", "nurse", None);
     ada.done(&["fact", "correct", &ann, "job=doctor"]);
@@ -298,15 +294,15 @@ fn the_history_of_a_field_is_listed_newest_first() {
         r##"{{"by":"{}","datums":[{{"key":"d","content":"2020-01-01"}},{{"content":"student","connects":{{"subject":"{ann}","field":"{field}","starts at":"#d"}}}}]}}"##,
         ada.me
     );
-    ada.done(&["datum", "capture", &earlier]);
+    ada.done(&["do", &captured(&earlier)]);
     // A fact that starts in the future is there as a plan, and one of somebody who is not included does not count.
     let later = earlier
         .replace("2020-01-01", "2999-01-01")
         .replace("student", "retired");
-    ada.done(&["datum", "capture", &later]);
+    ada.done(&["do", &captured(&later)]);
     let stranger = ada.add(&["stranger"]);
     let other = earlier.replace(&ada.me, &stranger).replace("student", "pirate");
-    ada.done(&["datum", "capture", &other]);
+    ada.done(&["do", &captured(&other)]);
     let values: Vec<_> = history(&ada, &ann, "job").into_iter().map(|one| one.0).collect();
     assert_eq!(
         values,
@@ -411,7 +407,7 @@ fn a_change_offers_the_history_of_the_field() {
     assert_eq!(help.len(), 1, "{help:?}");
     assert!(help[0].contains("fact show who/ann job --history "), "{help:?}");
     ada.follow_all(&told);
-    let held = ada.json(&["datum", "show", &ann])["state"].clone();
+    let held = ada.json(&["fact", "show", &ann])["state"].clone();
     let fact = held[0]["facts"][0]["id"].as_str().unwrap().to_owned();
     let field = held[0]["field"].as_str().unwrap().to_owned();
     let told = ada.run(&["fact", "correct", &fact, "surgeon"]);
@@ -435,7 +431,7 @@ fn offered(ada: &Ada, typed: &[&str]) -> Vec<String> {
 #[test]
 fn several_fields_are_written_together_or_none_is() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     let added = ada.json(&["fact", "add", &ann, "job=nurse", "city=Rome", "note=a=b"]);
     assert!(added["keys"]["fact3"].is_string(), "R887: {added}");
     assert_eq!(held(&ada, &ann, "note"), [json!("a=b")], "R1010");
@@ -465,10 +461,10 @@ fn a_word_without_an_equals_sign_is_refused_with_the_right_form() {
         ada.follow_all(&told);
     }
     // A field whose text holds `=` is not taken for the part before it.
-    ada.done(&["datum", "capture", &format!(
+    ada.done(&["do", &captured(&format!(
         r##"{{"by":"{}","datums":[{{"key":"f","content":"a=b"}},{{"key":"a","content":"field:a=b"}},{{"connects":{{"alias":"#a","of":"#f"}}}}]}}"##,
         ada.me
-    )]);
+    ))]);
     ada.refused(&["fact", "add", "ann", "a=b=c"], "two-fields");
     for typed in [["fact", "add"], ["fact", "change"], ["fact", "correct"]] {
         let help = ada.done(&[typed[0], typed[1], "--help"]);
@@ -479,7 +475,7 @@ fn a_word_without_an_equals_sign_is_refused_with_the_right_form() {
 #[test]
 fn one_fact_takes_a_new_value_after_it() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     let fact = ada.json(&["fact", "add", &ann, "note=nuts"])["keys"]["fact"]
         .as_str()
         .unwrap()
@@ -505,7 +501,7 @@ fn one_fact_takes_a_new_value_after_it() {
 #[test]
 fn a_fact_of_somebody_who_is_not_counted_is_not_edited_by_its_identity() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     let stranger = ada.add(&["stranger"]);
     let fact = ada.json(&["fact", "add", &ann, "job=pirate", "--by", &stranger])["keys"]["fact"]
         .as_str()
@@ -523,12 +519,12 @@ fn a_fact_of_somebody_who_is_not_counted_is_not_edited_by_its_identity() {
 #[test]
 fn a_fact_about_more_than_was_named_is_changed_only_when_named() {
     let ada = Ada::new();
-    let [ann, bo] = ["Ann", "Bo"].map(|one| ada.add(&["--name", one]));
+    let [ann, bo] = ["Ann", "Bo"].map(|one| ada.add(&[one]));
     ada.done(&["fact", "add", &ann, "city=Oslo"]);
     ada.done(&["fact", "remove", &ann, "city"]);
     let field = ada.json(&["alias", "show", "field:city"])["datum"].clone();
     let both = json!({ "by": ada.me, "datums": [{ "content": "Rome", "connects": { "subject": [ann, bo], "field": field } }] });
-    ada.done(&["datum", "capture", &both.to_string()]);
+    ada.done(&["do", &captured(&both.to_string())]);
     ada.refused(&["fact", "remove", &ann, "city"], "shared-fact");
     ada.follow_all(&ada.run(&["fact", "remove", &ann, "city"]));
 }
@@ -547,11 +543,11 @@ fn made(ada: &Ada, typed: &[&str]) -> String {
 #[test]
 fn a_removal_brings_nothing_back() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     ada.done(&["fact", "add", &ann, "job=nurse"]);
     let changed = ada.json(&["fact", "change", &ann, "job=doctor"]);
     let as_recorded = changed["point"].as_str().unwrap().to_owned();
-    let before = ada.json(&["datum", "get", changed["fact"].as_str().unwrap()])["datums"][0]["recording"]["at"]
+    let before = ada.got(changed["fact"].as_str().unwrap())["recording"]["at"]
         .as_str()
         .unwrap()
         .to_owned();
@@ -615,11 +611,11 @@ fn a_removal_brings_nothing_back() {
 #[test]
 fn a_removal_holds_for_a_fact_of_another_a_rival_and_a_merged_thing() {
     let ada = Ada::new();
-    let [ann, twin] = ["Ann", "Twin"].map(|one| ada.add(&["--name", one]));
+    let [ann, twin] = ["Ann", "Twin"].map(|one| ada.add(&[one]));
     ada.done(&["view", "change", "chat", "--include", "Bo"]);
     ada.done(&["fact", "add", &twin, "job=nurse", "--by", "Bo"]);
     let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": twin, "of": ann } }] });
-    ada.done(&["datum", "capture", &merge.to_string()]);
+    ada.done(&["do", &captured(&merge.to_string())]);
     ada.done(&["fact", "change", &ann, "job=doctor"]);
     ada.done(&["fact", "remove", &ann, "job"]);
     for thing in [&ann, &twin] {
@@ -633,7 +629,7 @@ fn a_removal_holds_for_a_fact_of_another_a_rival_and_a_merged_thing() {
         let rival = json!({ "by": ada.me, "datums": [{ "content": city, "connects": {
             "subject": ann, "field": field, "follows": first, "added beside": field, "starts at": "#recording",
         } }] });
-        ada.done(&["datum", "capture", &rival.to_string()]);
+        ada.done(&["do", &captured(&rival.to_string())]);
     }
     while !held(&ada, &ann, "city").is_empty() {
         let holds = ada.json(&["fact", "show", &ann, "city"])["state"][0]["facts"][0]["id"].clone();
@@ -645,7 +641,7 @@ fn a_removal_holds_for_a_fact_of_another_a_rival_and_a_merged_thing() {
 #[test]
 fn a_removal_holds_in_a_field_that_keeps_what_has_ended() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     ada.done(&["fact", "add", &ann, "mentions=bo"]);
     ada.done(&["fact", "correct", &ann, "mentions=cy"]);
     ada.done(&["fact", "remove", &ann, "mentions"]);
@@ -655,7 +651,7 @@ fn a_removal_holds_in_a_field_that_keeps_what_has_ended() {
 #[test]
 fn a_fact_that_now_says_nothing_about_is_not_removed() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     made(&ada, &["fact", "add", &ann, "job=vet"]);
     let field = ada.json(&["alias", "show", "field:job"])["datum"].clone();
     let story = json!({ "by": ada.me, "datums": [
@@ -668,7 +664,7 @@ fn a_fact_that_now_says_nothing_about_is_not_removed() {
         { "key": "essay", "content": "essay" },
         { "key": "dated", "content": "judge", "connects": { "subject": ann, "field": field, "claimed in": "#essay" } },
     ] });
-    let keys = ada.json(&["datum", "capture", &story.to_string()])["keys"].clone();
+    let keys = ada.json(&["do", &captured(&story.to_string())])["keys"].clone();
     let told = keys["told"].as_str().unwrap();
     ada.refused(&["fact", "remove", told], "no-end");
     // A scope that counts in dates ends its fact as anywhere.
@@ -680,7 +676,7 @@ fn a_fact_that_now_says_nothing_about_is_not_removed() {
 #[test]
 fn of_two_removals_at_once_the_field_ends_empty() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     for round in 0..3 {
         let field = format!("job{round}");
         ada.done(&["fact", "add", &ann, &format!("{field}=nurse")]);
@@ -729,7 +725,7 @@ fn a_command_of_an_older_dna_tells_the_command_of_today() {
 #[test]
 fn the_start_of_a_fact_is_told_with_since() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     // The old name is refused, records nothing, and tells the command of today, which is done.
     for (typed, new) in [
         (&["add", &ann, "job=nurse"][..], "job=nurse --since 2020-01-01"),

@@ -1,18 +1,19 @@
 //! Letter case in the commands, search that leads to the datum, and the end of `datum find`.
 
+use super::captured;
 use super::names::Ada;
 use serde_json::{json, Value};
 
 fn id_of(ada: &Ada, text: &str) -> Value {
-    ada.json(&["datum", "get", text])["datums"][0]["id"].clone()
+    ada.json(&["datum", "show", text])["datum"].clone()
 }
 
 /// R1002, R1003
 #[test]
 fn a_datum_is_named_without_regard_to_case_when_nothing_is_named_exactly() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann", "--alias", "Work/Ann"]);
-    let elodie = ada.add(&["--name", "Élodie"]);
+    let ann = ada.add(&["Ann", "--alias", "Work/Ann"]);
+    let elodie = ada.add(&["Élodie"]);
     for text in ["Ann", "ann", "ANN", "Work/Ann", "work/ann", "WORK/ANN"] {
         assert_eq!(id_of(&ada, text), *ann, "{text}");
     }
@@ -24,7 +25,7 @@ fn a_datum_is_named_without_regard_to_case_when_nothing_is_named_exactly() {
     assert_eq!(id_of(&ada, "Name"), "name");
 
     // An exact name comes before an alias that differs by case.
-    let other = ada.add(&["--name", "work/ANN"]);
+    let other = ada.add(&["work/ANN"]);
     assert_eq!(id_of(&ada, "work/ANN"), *other);
     assert_eq!(
         id_of(&ada, "work/ann"),
@@ -33,7 +34,7 @@ fn a_datum_is_named_without_regard_to_case_when_nothing_is_named_exactly() {
     );
 
     // Two that fit without case, and neither exactly.
-    let second = ada.add(&["--name", "ANN"]);
+    let second = ada.add(&["ANN"]);
     assert_eq!(id_of(&ada, "Ann"), *ann);
     assert_eq!(id_of(&ada, "ANN"), *second);
     let refused = ada.refused(&["datum", "show", "ann"], "several-named");
@@ -63,9 +64,9 @@ fn who_acts_is_named_without_regard_to_case_and_is_one_that_the_view_includes() 
 #[test]
 fn a_new_fact_goes_into_the_field_that_differs_only_by_case() {
     let ada = Ada::new();
-    ada.add(&["--name", "Ann"]);
+    ada.add(&["Ann"]);
     let first = ada.json(&["fact", "add", "ann", "job=nurse"]);
-    ada.done(&["datum", "add", "--name", "Bo"]);
+    ada.done(&["datum", "add", "Bo"]);
     let out = ada.done(&["fact", "add", "bo", "JOB=doctor"]);
     let job = first["keys"]["field"].as_str().unwrap();
     assert!(out.contains(&format!("field: job ({job})")), "{out}");
@@ -80,12 +81,12 @@ fn a_new_fact_goes_into_the_field_that_differs_only_by_case() {
 #[test]
 fn a_new_alias_that_differs_only_by_case_from_one_in_use_is_refused() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann", "--alias", "annie"]);
-    let bo = ada.add(&["--name", "Bo"]);
+    let ann = ada.add(&["Ann", "--alias", "annie"]);
+    let bo = ada.add(&["Bo"]);
     for typed in [
         &["alias", "add", &bo, "Annie"][..],
         &["alias", "add", &ann, "ANNIE"],
-        &["datum", "add", "--alias", "Annie"],
+        &["datum", "add", "thing", "--alias", "Annie"],
         &["set", "add", &bo, "--alias", "aNNie"],
     ] {
         let refused = ada.refused(typed, "already-there");
@@ -105,7 +106,10 @@ fn a_new_alias_that_differs_only_by_case_from_one_in_use_is_refused() {
     );
     ada.follow_all(&told);
     ada.done(&["alias", "add", &ann, "annie"]);
-    ada.refused(&["datum", "add", "--alias", "k", "--alias", "K"], "not-an-alias");
+    ada.refused(
+        &["datum", "add", "thing", "--alias", "k", "--alias", "K"],
+        "not-an-alias",
+    );
     ada.refused(&["alias", "add", &bo, "Field:x"], "not-an-alias");
     ada.done(&["alias", "add", &bo, "bobby"]);
     ada.refused(&["alias", "change", "bobby", "ANNIE"], "already-there");
@@ -140,13 +144,13 @@ fn a_new_alias_that_differs_only_by_case_from_one_in_use_is_refused() {
 #[test]
 fn a_name_that_differs_only_by_case_is_kept_and_said() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
+    let ann = ada.add(&["Ann"]);
     let bo = ada.add(&["--alias", "bo"]);
     for (name, like) in [("ANN", &ann), ("Bo", &bo)] {
-        let out = ada.json(&["datum", "add", "--name", name]);
+        let out = ada.json(&["datum", "add", name]);
         assert_eq!(out["name_differs_by_case_from"], json!([like]), "{name}");
     }
-    let out = ada.done(&["datum", "add", "--name", "Cy"]);
+    let out = ada.done(&["datum", "add", "Cy"]);
     assert!(!out.contains("differs"), "{out}");
 }
 
@@ -154,8 +158,8 @@ fn a_name_that_differs_only_by_case_is_kept_and_said() {
 #[test]
 fn aliases_that_differ_only_by_case_are_each_found_by_their_text() {
     let ada = Ada::new();
-    let one = ada.captured_alias(&["--name", "One"], "key");
-    let two = ada.captured_alias(&["--name", "Two"], "Key");
+    let one = ada.captured_alias(&["One"], "key");
+    let two = ada.captured_alias(&["Two"], "Key");
     assert_eq!(id_of(&ada, "key"), *one);
     assert_eq!(id_of(&ada, "Key"), *two);
     let refused = ada.refused(&["datum", "show", "KEY"], "several-named");
@@ -174,7 +178,7 @@ fn aliases_that_differ_only_by_case_are_each_found_by_their_text() {
 #[test]
 fn a_request_of_a_program_is_exact_unless_it_asks() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann", "--alias", "annie"]);
+    let ann = ada.add(&["Ann", "--alias", "annie"]);
     for (request, key) in [
         (
             json!({ "do": "alias", "alias": "Annie", "asked": { "view": "chat" } }),
@@ -202,7 +206,7 @@ fn a_request_of_a_program_is_exact_unless_it_asks() {
 #[test]
 fn a_search_lists_the_datum_that_an_alias_leads_to_once() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann", "--alias", "annie"]);
+    let ann = ada.add(&["Ann", "--alias", "annie"]);
     let out = ada.done(&["datum", "search", "annie"]);
     assert!(
         out.starts_with("datums[1]") && out.contains(&format!("{ann},Ann,")),
@@ -217,7 +221,7 @@ fn a_search_lists_the_datum_that_an_alias_leads_to_once() {
     assert!(out.starts_with("datums[1]"), "{out}");
     assert!(out.contains("ann-work annie"), "{out}");
     // Also across parts, of which there are two, as there is a second datum.
-    let annika = ada.add(&["--name", "Annika", "--alias", "annika-work"]);
+    let annika = ada.add(&["Annika", "--alias", "annika-work"]);
     let out = ada.done(&["datum", "search", "ann", "--most", "1"]);
     let line = |out: &str| {
         out.lines()
@@ -284,7 +288,7 @@ fn datum_find_is_gone_and_says_what_to_use() {
 #[test]
 fn what_does_not_count_leaves_a_search_for_an_alias_as_it_was() {
     let ada = Ada::new();
-    let kim = ada.add(&["--name", "Kim", "--alias", "zeta"]);
+    let kim = ada.add(&["Kim", "--alias", "zeta"]);
     let text = ada.json(&["datum", "search", "zeta"])["answers"][0]["datums"][0]["id"]
         .as_str()
         .unwrap()
@@ -292,16 +296,16 @@ fn what_does_not_count_leaves_a_search_for_an_alias_as_it_was() {
     let before = ada.last();
     let found = |typed: &[&str]| ada.done(&[&["datum", "search", "zeta"], typed].concat());
     // One whom the view does not include connects something to the text of the alias.
-    let mallory = ada.add(&["--name", "Mallory"]);
+    let mallory = ada.add(&["Mallory"]);
     let fact =
         json!({ "by": mallory, "datums": [{ "content": "x", "connects": { "subject": text, "field": "name" } }] });
-    ada.done(&["datum", "capture", &fact.to_string()]);
+    ada.done(&["do", &captured(&fact.to_string())]);
     let lists_kim = |out: &str| out.starts_with("datums[1]") && out.contains(&format!("{kim},Kim,"));
     assert!(lists_kim(&found(&[])), "{}", found(&[]));
     // One who is included does: the text is then listed too, and Kim stays.
     let fact =
         json!({ "by": ada.me, "datums": [{ "content": "y", "connects": { "subject": text, "field": "name" } }] });
-    ada.done(&["datum", "capture", &fact.to_string()]);
+    ada.done(&["do", &captured(&fact.to_string())]);
     let out = found(&[]);
     assert!(
         out.starts_with("datums[2]") && out.contains(&format!("{kim},Kim,")),
@@ -312,7 +316,7 @@ fn what_does_not_count_leaves_a_search_for_an_alias_as_it_was() {
 
     // A text that was an alias only, and is none now, is not listed.
     let gone = Ada::new();
-    gone.add(&["--name", "Kim", "--alias", "zeta"]);
+    gone.add(&["Kim", "--alias", "zeta"]);
     gone.done(&["alias", "remove", "zeta"]);
     assert_eq!(gone.done(&["datum", "search", "zeta"]), "datums: 0 datums say zeta\n");
 }
@@ -324,8 +328,8 @@ fn a_name_of_one_who_is_not_included_is_not_taken_for_one_who_is() {
     let out = ada.json(&["view", "change", "chat", "--include", "bob"]);
     let bob = out["new"][0].as_str().unwrap().to_owned();
     ada.done(&["datum", "add", "one", "--by", "Bob"]);
-    let other = ada.add(&["--name", "Bob"]);
-    let thread = ada.add(&["--name", "Plans"]);
+    let other = ada.add(&["Bob"]);
+    let thread = ada.add(&["Plans"]);
     for typed in [
         &["datum", "add", "x", "--by", "Bob"][..],
         &["thread", "post", &thread, "hi", "--awaits", "Bob"],
@@ -353,8 +357,8 @@ fn a_name_of_one_who_is_not_included_is_not_taken_for_one_who_is() {
 #[test]
 fn set_add_says_when_a_name_differs_only_by_case() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann"]);
-    let list = ada.add(&["--name", "Team"]);
+    let ann = ada.add(&["Ann"]);
+    let list = ada.add(&["Team"]);
     let out = ada.json(&["set", "add", &list, "--name", "ANN"]);
     assert_eq!(out["name_differs_by_case_from"], json!([ann]));
     let out = ada.done(&["set", "add", &list, "--name", "ann"]);
@@ -365,10 +369,10 @@ fn set_add_says_when_a_name_differs_only_by_case() {
 #[test]
 fn merged_datums_are_listed_once_as_the_one_they_were_merged_into() {
     let ada = Ada::new();
-    let robert = ada.add(&["--name", "Robert", "--alias", "bob-home"]);
-    let bobby = ada.add(&["--name", "Bobby", "--alias", "bob-work"]);
+    let robert = ada.add(&["Robert", "--alias", "bob-home"]);
+    let bobby = ada.add(&["Bobby", "--alias", "bob-work"]);
     let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": bobby, "of": robert } }] });
-    ada.done(&["datum", "capture", &merge.to_string()]);
+    ada.done(&["do", &captured(&merge.to_string())]);
     let out = ada.done(&["datum", "search", "bob"]);
     assert!(out.starts_with("datums[1]"), "{out}");
     assert!(
@@ -383,7 +387,7 @@ fn merged_datums_are_listed_once_as_the_one_they_were_merged_into() {
 #[test]
 fn a_part_of_a_search_is_filled_with_datums_that_it_lists() {
     let ada = Ada::new();
-    let plum = ada.add(&["plum", "--alias", "plum-one", "--name", "plum"]);
+    let plum = ada.add(&["plum", "--alias", "plum-one"]);
     let out = ada.done(&["datum", "search", "plum", "--most", "1"]);
     assert!(out.starts_with("datums[1]") && out.contains(&plum), "{out}");
     assert!(!out.contains("more: true"), "{out}");
@@ -395,8 +399,8 @@ fn a_part_of_a_search_is_filled_with_datums_that_it_lists() {
 #[test]
 fn a_change_of_case_names_the_other_alias_that_is_in_the_way() {
     let ada = Ada::new();
-    ada.captured_alias(&["--name", "One"], "vid-A");
-    let two = ada.captured_alias(&["--name", "Two"], "vid-a");
+    ada.captured_alias(&["One"], "vid-A");
+    let two = ada.captured_alias(&["Two"], "vid-a");
     let refused = ada.refused(&["alias", "change", "vid-A", "VID-A"], "already-there");
     let message = refused["message"].as_str().unwrap();
     assert!(message.contains("from the alias \"vid-a\""), "{message}");
@@ -415,11 +419,7 @@ fn a_datum_with_very_many_aliases_is_searched_soon() {
             datums.push(json!({ "key": format!("a{at}"), "content": format!("tag{at}") }));
             datums.push(json!({ "connects": { "alias": format!("#a{at}"), "of": it } }));
         }
-        ada.done(&[
-            "datum",
-            "capture",
-            &json!({ "by": ada.me, "datums": datums }).to_string(),
-        ]);
+        ada.done(&["do", &captured(&json!({ "by": ada.me, "datums": datums }).to_string())]);
     }
     let begun = std::time::Instant::now();
     let out = ada.done(&["datum", "search", "tag", "--most", "1000"]);
@@ -431,14 +431,14 @@ fn a_datum_with_very_many_aliases_is_searched_soon() {
 #[test]
 fn a_full_search_names_the_datum_of_each_item() {
     let ada = Ada::new();
-    let one = ada.captured_alias(&["--name", "One"], "pair");
+    let one = ada.captured_alias(&["One"], "pair");
     let text = ada.json(&["datum", "search", "pair"])["answers"][0]["datums"][0]["id"]
         .as_str()
         .unwrap()
         .to_owned();
-    let two = ada.add(&["--name", "Two"]);
+    let two = ada.add(&["Two"]);
     let connects = json!({ "by": ada.me, "datums": [{ "connects": { "alias": text, "of": two } }] });
-    ada.done(&["datum", "capture", &connects.to_string()]);
+    ada.done(&["do", &captured(&connects.to_string())]);
     let out = ada.done(&["datum", "search", "pair", "--full", "--format", "text"]);
     assert!(out.contains(&one) && out.contains(&two), "{out}");
     let shown = [&one, &two].iter().any(|id| out.contains(&format!("datum show {id}")));
@@ -450,15 +450,15 @@ fn a_full_search_names_the_datum_of_each_item() {
 fn who_sets_up_a_view_names_the_person_as_by_gives_it() {
     let ada = Ada::new();
     let new = ada.json(&["view", "new", "third", "--by", "Zoe", "--include", "zoe"]);
-    let names = ada.json(&["datum", "get", new["by"].as_str().unwrap()]);
-    assert_eq!(names["datums"][0]["content"], "Zoe", "{new}");
+    let shown = ada.json(&["datum", "show", new["by"].as_str().unwrap()]);
+    assert_eq!(shown["content"], "Zoe", "{new}");
 }
 
 /// R1002
 #[test]
 fn an_edit_and_a_withdrawal_name_the_field_that_differs_only_by_case() {
     let ada = Ada::new();
-    ada.add(&["--name", "Ann"]);
+    ada.add(&["Ann"]);
     let first = ada.json(&["fact", "add", "Ann", "job=nurse"]);
     let job = format!("field: job ({})", first["keys"]["field"].as_str().unwrap());
     let out = ada.done(&["fact", "change", "Ann", "JOB=doctor"]);
@@ -472,7 +472,7 @@ fn an_edit_and_a_withdrawal_name_the_field_that_differs_only_by_case() {
 fn a_new_view_is_set_up_by_the_datum_of_the_exact_name() {
     let ada = Ada::new();
     let bob = ada.json(&["view", "change", "chat", "--include", "bob"])["new"][0].clone();
-    let other = ada.add(&["--name", "Bob"]);
+    let other = ada.add(&["Bob"]);
     let new = ada.json(&["view", "new", "one", "--by", "Bob"]);
     assert_eq!(new["by"], *other, "{new}");
     let new = ada.json(&["view", "new", "two", "--by", "bob"]);
@@ -480,13 +480,13 @@ fn a_new_view_is_set_up_by_the_datum_of_the_exact_name() {
     // One that matches only by case is taken.
     let new = ada.json(&["view", "new", "three", "--by", "BOB2", "--include", "Ada"]);
     assert_eq!(new["new"].as_array().unwrap().len(), 1, "{new}");
-    let cy = ada.add(&["--name", "Cy"]);
+    let cy = ada.add(&["Cy"]);
     let new = ada.json(&["view", "new", "four", "--by", "cy"]);
     assert_eq!(new["by"], *cy, "{new}");
     // By case, the one that the view includes comes before any other.
     let new = ada.json(&["view", "new", "five", "--by", "BOB"]);
     assert_eq!(new["by"], bob, "{new}");
-    ada.add(&["--name", "Bob"]);
+    ada.add(&["Bob"]);
     ada.refused(&["view", "new", "six", "--by", "Bob"], "several-named");
 }
 
@@ -496,7 +496,7 @@ fn who_sets_up_a_view_is_the_included_one_of_the_name() {
     let ada = Ada::new();
     let dee = ada.json(&["view", "change", "chat", "--include", "Dee"])["new"][0].clone();
     let dee = dee.as_str().unwrap();
-    let other = ada.add(&["--name", "Dee", "--alias", "other-dee"]);
+    let other = ada.add(&["Dee", "--alias", "other-dee"]);
 
     // Exactly: the included one of the name, also given to `--include` with the same text.
     let new = ada.json(&["view", "new", "one", "--by", "Dee"]);
@@ -518,10 +518,10 @@ fn who_sets_up_a_view_is_the_included_one_of_the_name() {
     let new = ada.json(&["view", "new", "six", "--by", "DEE"]);
     assert_eq!(new["by"], dee, "{new}");
     // Then any other, and several of them are refused.
-    let eve = ada.add(&["--name", "Eve"]);
+    let eve = ada.add(&["Eve"]);
     let new = ada.json(&["view", "new", "seven", "--by", "eve"]);
     assert_eq!(new["by"], *eve, "{new}");
-    ada.add(&["--name", "Eve"]);
+    ada.add(&["Eve"]);
     ada.refused(&["view", "new", "eight", "--by", "Eve"], "several-named");
     ada.refused(&["view", "new", "nine", "--by", "eve"], "several-named");
     // Two included ones of the name are refused.
@@ -536,7 +536,7 @@ fn who_sets_up_a_view_is_the_included_one_of_the_name() {
 #[test]
 fn a_new_view_shows_the_name_of_one_who_was_not_included() {
     let ada = Ada::new();
-    let cy = ada.add(&["--name", "Cy", "--alias", "cyd"]);
+    let cy = ada.add(&["Cy", "--alias", "cyd"]);
     let id = cy.as_str();
     for text in ["Cy", "cy", "cyd", id] {
         let shown = ada.done(&["view", "new", &format!("by {text}"), "--by", text]);
@@ -556,7 +556,8 @@ fn a_new_view_shows_the_name_of_one_who_was_not_included() {
 fn a_question_for_listing_matches_goes_on_in_parts_from_either_end() {
     let ada = Ada::new();
     for at in 0..3 {
-        ada.add(&[&format!("fig {at}"), "--alias", &format!("fig-{at}")]);
+        let fig = ada.content(format!("fig {at}"));
+        ada.done(&["alias", "add", &fig, &format!("fig-{at}")]);
     }
     let ask = |part: Value, listed_only: bool| {
         let request = json!({
@@ -593,11 +594,10 @@ fn a_question_for_listing_matches_goes_on_in_parts_from_either_end() {
 #[test]
 fn a_datum_merged_into_two_leaves_none_named_and_not_listed() {
     let ada = Ada::new();
-    let [a, b, d] =
-        ["plum a", "plum b", "plum d"].map(|name| ada.add(&["--name", name, "--alias", &name.replace(' ', "-")]));
+    let [a, b, d] = ["plum a", "plum b", "plum d"].map(|name| ada.add(&[name, "--alias", &name.replace(' ', "-")]));
     for of in [&a, &b] {
         let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": d, "of": of } }] });
-        ada.done(&["datum", "capture", &merge.to_string()]);
+        ada.done(&["do", &captured(&merge.to_string())]);
     }
     let answer = ada.json(&["datum", "search", "plum"]);
     let leads: Vec<&Value> = answer["answers"][0]["datums"]

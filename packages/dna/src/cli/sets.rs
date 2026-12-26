@@ -474,7 +474,7 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
     }
     let view = asked["view"].as_str();
     if let Some(first) = order.first().and_then(|at| rows[*at].member["id"].as_str()) {
-        listing.steps.offer(&["datum", "get", first], view);
+        listing.steps.offer(&["datum", "show", first], view);
     }
     cli.out.shown(listing);
     Ok(())

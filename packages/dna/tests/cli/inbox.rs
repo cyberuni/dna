@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 fn the_inbox_lists_what_waits_the_longest_first() {
     let ada = Ada::new();
     ada.done(&["view", "change", "chat", "--include", "Ben"]);
-    let thread = ada.add(&["--name", "Launch", "--alias", "t/launch"]);
+    let thread = ada.add(&["Launch", "--alias", "t/launch"]);
     let empty = ada.done(&["inbox", "--by", "Ben"]);
     assert!(
         empty.starts_with("messages: 0 messages wait for Ben\n"),
@@ -58,7 +58,7 @@ fn the_inbox_lists_what_waits_the_longest_first() {
     assert!(ids(ada.json(&["inbox", "--by", "Ben"])).is_empty(), "R892");
 
     // Somebody who is not included counts beside those who are, for their own inbox.
-    let eve = ada.add(&["--name", "Eve"]);
+    let eve = ada.add(&["Eve"]);
     ada.done(&["thread", "post", &thread, "hello Eve", "--awaits", &eve]);
     assert_eq!(ids(ada.json(&["inbox", "--by", &eve])).len(), 1, "R892");
     // One of the offered commands answers the message, so this comes after what counts the inbox.
@@ -87,7 +87,7 @@ fn the_inbox_lists_what_waits_the_longest_first() {
 #[test]
 fn a_kept_answer_names_what_it_was_worked_out_from() {
     let ada = Ada::new();
-    let ann = ada.add(&["--name", "Ann", "--alias", "who/ann"]);
+    let ann = ada.add(&["Ann", "--alias", "who/ann"]);
     let out = ada.done(&["answer", "keep", "12", "--from", "who/ann", "--from", &ada.me]);
     assert!(out.starts_with("answer: ") && out.contains("point: "), "R893: {out}");
     ada.follow_all(&ada.run(&["answer", "keep", "Ann is here", "--from", "who/ann"]));

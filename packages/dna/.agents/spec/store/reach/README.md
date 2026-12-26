@@ -660,3 +660,5 @@ The other questions about this capability are in the parent, so the owner finds 
 
 - Q52: (kept open by the Council's choice, 2026-12-26) When another store is at the place of a store that was deleted, and the service of the deleted one still runs, what do a request and a restart get (R571, R572)? No statement says it. [dna#127](https://github.com/cyberuni/dna/issues/127) is about it.
 - Q53: (kept open by the Council's choice, 2026-12-26) What are the output fields `was` and `names`, which R1027, R1044, R1047, and R1048 name and no statement explains? It is noted in [dna#90](https://github.com/cyberuni/dna/issues/90).
+- Q54: (kept open by the Council's choice, 2026-12-26) Is it clear now which time of a question the texts follow (R1102)? R1102 was mended after the last round, to say "under the settings of the question", and no judge has read the mend.
+- Q55: (kept open by the Council's choice, 2026-12-26) Is it clear now what is cut after 80 characters, and that `--full` does not change it (R1102, R582)? R1102 was mended after the last round, to say so, and no judge has read the mend.

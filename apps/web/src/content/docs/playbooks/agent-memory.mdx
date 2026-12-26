@@ -22,22 +22,26 @@ export DNA_BY=Ada
 ## 2. Remember a thing
 
 ```sh
-dna datum add --name "web server" --alias web-server
-dna fact add web-server os="Ubuntu 22.04"
-dna fact add web-server "ssh port"=2222
+dna datum add "web server" os="Ubuntu 22.04" "ssh port"=2222 --alias web-server
 ```
 
-The alias is a short name that you choose. You can use it wherever a command asks for a datum.
+The name comes first, and then what you know about it, as `field=value`. The alias is a short name that you choose. You can use it wherever a command asks for a datum.
 
 ```sh
 dna datum show web-server
 ```
 
 ```text
-state[3]{field,value,by,fact}:
-  name,web server,Ada (nnpm2w62/3),nnpm2w62/12
-  os (nnpm2w62/16),Ubuntu 22.04,Ada (nnpm2w62/3),nnpm2w62/19
-  ssh port (nnpm2w62/21),2222,Ada (nnpm2w62/3),nnpm2w62/24
+datum: 014ecm26/11
+name: web server
+aliases: web-server
+by: Ada (014ecm26/3)
+at: "2026-12-26T02:26:41.981175Z"
+facts[3]{field,value,by,fact}:
+  name,web server,Ada (014ecm26/3),014ecm26/12
+  os (014ecm26/15),Ubuntu 22.04,Ada (014ecm26/3),014ecm26/18
+  ssh port (014ecm26/19),2222,Ada (014ecm26/3),014ecm26/22
+linked_by: "0 facts link to \"web-server\""
 ```
 
 ## 3. Change a fact
@@ -51,8 +55,8 @@ dna fact show web-server os --history
 
 ```text
 facts[2]{value,since,until,became,into,by,fact}:
-  Ubuntu 24.04,"2026-12-24T11:20:28.665353Z","",holds,"",Ada (nnpm2w62/3),nnpm2w62/26
-  Ubuntu 22.04,"","2026-12-24T11:20:28.665353Z",changed,nnpm2w62/26,Ada (nnpm2w62/3),nnpm2w62/19
+  Ubuntu 24.04,"2026-12-24T11:20:28.665353Z","",holds,"",Ada (014ecm26/3),014ecm26/24
+  Ubuntu 22.04,"","2026-12-24T11:20:28.665353Z",changed,014ecm26/24,Ada (014ecm26/3),014ecm26/18
 ```
 
 If you only typed it wrongly, use `fact correct`. Then DNA knows that the old value was never true.
@@ -65,9 +69,9 @@ dna datum search ubuntu
 
 ```text
 datums[1]{id,thing,field,text,by,at}:
-  nnpm2w62/26,web server (nnpm2w62/11),os (nnpm2w62/16),Ubuntu 24.04,Ada (nnpm2w62/3),"2026-12-24T11:20:28.665353Z"
+  014ecm26/26,web server (014ecm26/11),os (014ecm26/16),Ubuntu 24.04,Ada (014ecm26/3),"2026-12-24T11:20:28.665353Z"
 help[1]:
-  dna datum show nnpm2w62/11 --view home
+  dna datum show 014ecm26/11 --view home
 ```
 
 It finds what holds now, so not Ubuntu 22.04.

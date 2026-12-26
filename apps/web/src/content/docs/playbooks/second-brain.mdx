@@ -19,18 +19,16 @@ export DNA_BY=Ada
 
 ## 2. Save some things
 
-One thing takes three commands: a name, an address, and one line on why you keep it:
+Give each thing its name, its address, and one line on why you keep it:
 
 ```sh
-dna datum add --name ripgrep --alias ripgrep
-dna fact add ripgrep url=https://github.com/BurntSushi/ripgrep
-dna fact add ripgrep note="Searches the files of a folder for a pattern, and skips what .gitignore lists."
+dna datum add ripgrep url=https://github.com/BurntSushi/ripgrep note="Searches the files of a folder for a pattern, and skips what .gitignore lists."
 ```
 
-A shell function makes that one line. Here are fourteen more:
+A shell function saves some typing. Here are fourteen more:
 
 ```sh
-save() { dna datum add --name "$1" --alias "$1" && dna fact add "$1" url="$2" note="$3"; }
+save() { dna datum add "$1" url="$2" note="$3"; }
 save fd https://github.com/sharkdp/fd "Finds files by their names. Simpler than find."
 save bat https://github.com/sharkdp/bat "Prints a file with syntax highlighting."
 save hyperfine https://github.com/sharkdp/hyperfine "Benchmarks commands: runs each many times and compares."
@@ -52,12 +50,12 @@ save biome https://github.com/biomejs/biome "Formats and lints JavaScript, TypeS
 A topic is a list. A thing can be in more than one:
 
 ```sh
-dna datum add --name "Terminal tools" --alias terminal
+dna datum add "Terminal tools" --alias terminal
 for tool in ripgrep fd bat fzf zoxide delta hyperfine jq just; do dna set add terminal $tool; done
-dna datum add --name "Python" --alias python
+dna datum add Python
 dna set add python ruff
 dna set add python uv
-dna datum add --name "Code quality" --alias quality
+dna datum add "Code quality" --alias quality
 for tool in ruff eslint prettier biome; do dna set add quality $tool; done
 ```
 
@@ -67,40 +65,52 @@ dna set show quality --field name --field note
 
 ```text
 members[4]{id,by,name,note}:
-  6d5s89e1/107,Ada (6d5s89e1/3),ruff,Lints and formats Python.
-  6d5s89e1/125,Ada (6d5s89e1/3),eslint,Finds problems in JavaScript. Set up in a .eslintrc file.
-  6d5s89e1/134,Ada (6d5s89e1/3),prettier,Formats code.
-  6d5s89e1/143,Ada (6d5s89e1/3),biome,"Formats and lints JavaScript, TypeScript and JSON in one program."
+  hbzb7q9x/67,Ada (hbzb7q9x/3),ruff,Lints and formats Python.
+  hbzb7q9x/77,Ada (hbzb7q9x/3),eslint,Finds problems in JavaScript. Set up in a .eslintrc file.
+  hbzb7q9x/82,Ada (hbzb7q9x/3),prettier,Formats code.
+  hbzb7q9x/87,Ada (hbzb7q9x/3),biome,"Formats and lints JavaScript, TypeScript and JSON in one program."
 ```
 
 Your identities will differ.
 
 ## 4. Link what belongs together
 
-What you learned is often about two things at once. Write it as one sentence, and connect it to both. Name both in the sentence:
+An `@` before a value links to another thing, by its name or its alias:
 
 ```sh
-dna datum add "fzf can take its list of files from fd." --connect subject=fzf --connect subject=fd
-dna datum add "bat, fd and hyperfine have the same author." --connect subject=bat --connect subject=fd --connect subject=hyperfine
-dna datum add "Biome can do the work of both ESLint and Prettier." --connect subject=biome --connect subject=eslint --connect subject=prettier
+dna fact add fzf "works with"=@fd
+dna fact add biome replaces=@eslint replaces=@prettier
 ```
 
-`subject` says what the sentence is about. To see what is said about `fd`:
+What you learned can be about several things at once. Write it as a note of its own, with a name, the sentence as its `text`, and a link to each thing:
 
 ```sh
-dna datum connections fd --role subject
+dna datum add "Same author" text="bat, fd and hyperfine have the same author." about=@bat about=@fd about=@hyperfine
+```
+
+`dna datum show` shows all about one thing, with what links to it and the topics that it is in:
+
+```sh
+dna datum show fd
 ```
 
 ```text
-datums[5]{id,roles,says}:
-  6d5s89e1/27,subject,fd
-  6d5s89e1/31,subject,"https://github.com/sharkdp/fd"
-  6d5s89e1/33,subject,Finds files by their names. Simpler than find.
-  6d5s89e1/197,subject,fzf can take its list of files from fd.
-  6d5s89e1/199,subject,"bat, fd and hyperfine have the same author."
+datum: hbzb7q9x/22
+name: fd
+by: Ada (hbzb7q9x/3)
+at: "2026-12-26T02:26:39.944600Z"
+facts[3]{field,value,by,fact}:
+  name,fd,Ada (hbzb7q9x/3),hbzb7q9x/23
+  url (hbzb7q9x/13),"https://github.com/sharkdp/fd",Ada (hbzb7q9x/3),hbzb7q9x/24
+  note (hbzb7q9x/17),Finds files by their names. Simpler than find.,Ada (hbzb7q9x/3),hbzb7q9x/25
+linked_by[2]{from,field,by,fact}:
+  Same author (hbzb7q9x/140),about (hbzb7q9x/143),Ada (hbzb7q9x/3),hbzb7q9x/147
+  fzf (hbzb7q9x/37),works with (hbzb7q9x/135),Ada (hbzb7q9x/3),hbzb7q9x/138
+member_of[1]{set,by,membership}:
+  Terminal tools (hbzb7q9x/92),Ada (hbzb7q9x/3),hbzb7q9x/99
+help[1]:
+  dna datum show fd --history --view brain
 ```
-
-The rows are its name, its address, its note, and the two sentences.
 
 ## 5. Find it by its words
 
@@ -112,7 +122,7 @@ dna datum search benchmark
 
 ```text
 datums[1]{id,thing,field,text,by,at}:
-  6d5s89e1/51,hyperfine (6d5s89e1/44),note (6d5s89e1/21),"Benchmarks commands: runs each many times and compares.",Ada (6d5s89e1/3),"2026-12-24T14:06:27.026810Z"
+  hbzb7q9x/35,hyperfine (hbzb7q9x/32),note (hbzb7q9x/17),"Benchmarks commands: runs each many times and compares.",Ada (hbzb7q9x/3),"2026-12-26T02:26:40.108060Z"
 ```
 
 The column `thing` says what the words are about. A word also finds longer words that begin with it, so `lint` finds "lints":
@@ -123,8 +133,8 @@ dna datum search lint
 
 ```text
 datums[2]{id,thing,field,text,by,at}:
-  6d5s89e1/150,biome (6d5s89e1/143),note (6d5s89e1/21),"Formats and lints JavaScript, TypeScript and JSON in one program.",Ada (6d5s89e1/3),"2026-12-24T14:06:27.370334Z"
-  6d5s89e1/114,ruff (6d5s89e1/107),note (6d5s89e1/21),Lints and formats Python.,Ada (6d5s89e1/3),"2026-12-24T14:06:27.247165Z"
+  hbzb7q9x/90,biome (hbzb7q9x/87),note (hbzb7q9x/17),"Formats and lints JavaScript, TypeScript and JSON in one program.",Ada (hbzb7q9x/3),"2026-12-26T02:26:40.787315Z"
+  hbzb7q9x/70,ruff (hbzb7q9x/67),note (hbzb7q9x/17),Lints and formats Python.,Ada (hbzb7q9x/3),"2026-12-26T02:26:40.580558Z"
 ```
 
 ## 6. Correct a note
@@ -143,8 +153,8 @@ dna fact show eslint note --history
 
 ```text
 facts[2]{value,since,until,became,into,by,fact}:
-  Finds problems in JavaScript. Set up in eslint.config.js.,2024-04-05,"",holds,"",Ada (6d5s89e1/3),6d5s89e1/203
-  Finds problems in JavaScript. Set up in a .eslintrc file.,"",2024-04-05,changed,6d5s89e1/203,Ada (6d5s89e1/3),6d5s89e1/132
+  Finds problems in JavaScript. Set up in eslint.config.js.,2024-04-05,"",holds,"",Ada (hbzb7q9x/3),hbzb7q9x/153
+  Finds problems in JavaScript. Set up in a .eslintrc file.,"",2024-04-05,changed,hbzb7q9x/153,Ada (hbzb7q9x/3),hbzb7q9x/80
 ```
 
 A search looks at what holds now, so the old file name finds nothing:
@@ -193,8 +203,8 @@ When the agent did not have the lines from `CLAUDE.md`, it looked at the compute
 - **Words are found from their beginning.** `grep` does not find "ripgrep".
 - **A search does not find an old note.** When the world changed, the old words are in the history of the thing, and no
   search finds them.
-- **A thing does not show its links or topics.** `dna datum show fd` gives its facts. Ask `dna datum connections` for the
-  sentences, and `dna set show` for who is in a topic.
+- **Without the `@` it is only a word.** `replaces=eslint` links to nothing. The answer then says that `eslint` could link,
+  and gives the command that does it.
 - **It keeps what you write.** DNA does not open an address or read the page behind it.
 - **No passwords or keys.** Everything in a store can be read by every agent that you give it to.
 - **One machine.** A store cannot be shared between machines yet.

@@ -14,9 +14,7 @@ You need the `dna` program, from [step 1 of the tutorial](/dna/start/#1-install-
 ```sh
 export DNA_VIEW=home DNA_BY=Ada
 dna view new home --by Ada --include Ada --include helper
-dna datum add --name "web server" --alias web-server
-dna fact add web-server os="Ubuntu 24.04"
-dna fact add web-server "ssh port"=2222
+dna datum add "web server" os="Ubuntu 24.04" "ssh port"=2222 --alias web-server
 ```
 
 ## 2. Keep the summary

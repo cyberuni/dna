@@ -51,7 +51,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail -->
   - **UC30.3** (assumed) What both hold is erased in one: the other keeps it until it is erased there too (E710).
     <!-- ail -->
-  - **UC30.4** (assumed) The copy, or another store, is put where a lost or damaged store was, and files or the service of that store are left: they are never mixed (E707, E712).
+  - **UC30.4** (assumed) The copy is put where a lost or damaged store was, and files of that store are left beside it: they are never mixed (E707, E712).
     <!-- ail -->
 
 ### **UC32** (assumed) — Learn whether a store is whole (A9.5)
@@ -87,7 +87,7 @@ flowchart TD
   G -->|E708: it captures, and names only what is held there| g2[Kept there, under an identity that no other copy gives]
   G -->|E709: it names a datum or a point that only the other one recorded| g3[Refused]
   G -->|E710: it erases what both hold| g4[Erased there, and the other one keeps it]
-  G -->|E712: what is left of an earlier store there, its files or its service, keeps the copy, or another store put there, from being read safely| g6[Refused, naming it]
+  G -->|E712: what is left of an earlier store there, its files or its service, keeps the copy from being read safely| g6[Refused, naming it]
   K([A request to check a store])
   K -->|E713: nothing is wrong| k1[Told that it is whole]
   K -->|E714: something is wrong| k2[Told what, and nothing is changed]
@@ -149,7 +149,7 @@ flowchart TD
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#{D70, D71} -->
 - **R722** (assumed) When a copy is put where files are left that belonged beside an earlier store, a request to it is either answered with what the copy holds and nothing of the earlier store, or refused, naming those files, with the copy and those files unchanged (E707, E712).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D70 -->
-- **R724** (assumed) When a copy, or another store, is put at the location of a store whose earlier file was removed or replaced, while the service of the earlier store still runs, each request sent after that is answered from what is there now, or refused, naming why. None is answered from the earlier store, and no capture is confirmed that the store which is there now will not hold (E707, E708, E712).
+- **R724** (assumed) When a copy is put at the location of a store whose earlier file was removed or replaced, while the service of the earlier store still runs, each request sent after that is answered from the copy, or refused, naming why. None is answered from the earlier store, and no capture is confirmed that the copy will not hold (E707, E708, E712).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D70 -->
 
 ### UC32

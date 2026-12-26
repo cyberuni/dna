@@ -140,6 +140,8 @@ There is no finding by words (N14), so these are the ways in.
 
 The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
+A test failed on GitHub: the page took the keyboard when all of it was read, and what a person had typed since was lost. An answer to an earlier search could also be shown over a later one. Found and mended by the agent, 2026-12-26. Updated: text.
+
 ## R609
 
 It is all that was captured.

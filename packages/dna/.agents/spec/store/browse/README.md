@@ -219,7 +219,7 @@ flowchart TD
 
 ### UC24
 
-- **R608** (induced) A person reaches a datum by typing its identity or an alias, and by picking it wherever the dashboard shows it. An alias that leads to several datums shows all of them (E604).
+- **R608** (induced) A person reaches a datum by typing its identity or an alias, and by picking it wherever the dashboard shows it. An alias that leads to several datums shows all of them (E604). What a person looked for or opened last decides what is shown, also when nothing or several were found, and when the answer to something earlier comes later. The keyboard is not taken from a person who types in the search while a page is still being read.
   <!-- ail sdd.from: UC24, ask#UC10, issue -->
 - **R609** (induced) A datum is shown with its identity, its content, each datum it connects with the role, and its recording: the author, the time, and, when given, the source and the reason (E604).
   <!-- ail sdd.from: UC24, issue, dna-spec -->

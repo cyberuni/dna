@@ -62,6 +62,8 @@ The specification, "Asking": never as empty.
 
 D25.
 
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). A link that a fact made goes with the fact. Updated: text.
+
 ## R404
 
 Council 2026-12-22, "yes to all your recommendations": the owner agreed that the specification wins over an earlier answer (decision log, T3).
@@ -241,3 +243,31 @@ The independent spec judge, second round, 2026-12-24, accepted by the coordinati
 Agent's choice, 2026-12-24, from the independent spec judge's findings. From the decision graph.
 
 The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. As R979. Updated: text.
+
+## R1160
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
+
+## R1161
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
+
+## R1162
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
+
+## R1163
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
+
+## R1164
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
+
+## R1165
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
+
+## R1166
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.

@@ -139,6 +139,8 @@ into DNA owes its actor. Each capability has a spec of its own, listed under Use
   <!-- ail sdd.from: client-issue; sdd.decided-by: decisions#D130 -->
 - **K59** (assumed) Published: a version of the client (K58) is published once the npm registry gives it, with the client in it, to anyone who asks for it.
   <!-- ail sdd.from: client-issue; sdd.decided-by: decisions#D131 -->
+- **K60** (assumed) Removed: a datum that is no fact is removed, for a question, while a counted removal (ask#R1032) names it, is not removed itself, and is in effect. A removal is in effect as far as the timeline of dates goes, also for a question about a story. Where the question asks about a point of a story, a removal is in effect once it was recorded. Datums that are merged are one, so they are removed when each of them is. The word is used for a fact in the sense of ask#R1032. Something is brought back when what removed it is removed.
+  <!-- ail sdd.decided-by: decisions#D151 -->
 
 ## Goals
 
@@ -482,7 +484,7 @@ Each question asks the owner to confirm a choice the specs already make.
 - **Q6:** Is a message a datum whose text is a fact about it, so that an edit replaces the text and keeps the message's place and replies (D21, R249)? cynapse still decides for itself whether to follow. It is assumed.
 - Q7: Is a view schema given as datums, with cynapse as the first view to write one (R19)? It is assumed.
 - Q8: Is a thread's state a fact about the thread, read as any other field is (R200)? It is assumed.
-- Q9: Does removing a datum mean withdrawing a fact or erasing content, with no third way (UC4, UC13), and is an observation "unknown" when its store gave no version? It is assumed.
+- Q9: (settled in part: decisions#D151 says what removing and erasing a datum mean) Is an observation "unknown" when its store gave no version? It is assumed.
 - Q10: Is what GitHub, Asana, and Linear offer (version markers, transfer events, write access) left to the later spec for outside stores (G5)? It is assumed.
 - Q11: Do applications that share one store see each other's datums, kept apart only by what each view includes and by scopes until contexts come with outside stores (N13, N20)? The earlier recommendation was to keep them apart by context. It is assumed.
 - Q14: Does the title "DNA store" fit a spec that covers the whole DNA system? It is assumed.

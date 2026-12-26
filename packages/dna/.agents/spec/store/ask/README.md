@@ -205,6 +205,20 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
   - **UC49.4** (assumed) More fits in a scope that was not asked about: the answer names the scope (E902).
     <!-- ail sdd.from: UC49 -->
 
+### **UC52** (assumed) — Ask when something was removed (A2.1, A10.1)
+<!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D151; sdd.serves: store#{A2.1, A10.1} -->
+
+- **Trigger:** an actor asks anything of a store in which something was removed, or asks what was removed.
+- **Entry node:** `Y`
+- **Entry points:** the local service (primary); the command line; the endpoint for agents.
+- **Inputs:** the question, with its settings.
+- **Success:** what was removed is in no answer about what holds, and can still be found and brought back.
+- **Extensions:**
+  - **UC52.1** (assumed) The question names the removed datum by its identity: it is answered (E921).
+    <!-- ail -->
+  - **UC52.2** (assumed) The question names a removed view by its name: refused (E922).
+    <!-- ail -->
+
 ## Decision graph
 
 ```mermaid
@@ -279,6 +293,12 @@ flowchart TD
   Z -->|E900: none fits| z3[Told that there is none]
   Z -->|E901: more fit than are asked for, or more is to be looked at than DNA looks at| z4[The first are given, with how many there are, or at least are]
   Z -->|E902: some fit in a scope that was not asked about| z5[That scope is named]
+  Y([A question in a store with a removed datum])
+  Y -->|E920: it asks what holds| y1[An answer without the datum and what only tells of it]
+  Y -->|E921: it names the datum by its identity, or asks for what no longer holds too| y2[The datum, with what removed it]
+  Y -->|E922: it names a removed view by its name| y3[Refused, giving its identity]
+  Y -->|E923: the datum was brought back| y4[The answer from before the removal]
+  Y -->|E924: it asks what is removed| y5[Each removal in effect]
 ```
 
 ## Criteria
@@ -605,6 +625,33 @@ flowchart TD
   <!-- ail sdd.from: UC49; sdd.decided-by: decisions#D150 -->
 - **R1072** (assumed) On the reference machine (K13), in a store of a million datums, a search is answered within 100 ms in 99 of every 100 single questions, asked one at a time: for a word that 100,000 texts hold, for one that a single text holds, for a fact that 100,000 things have, for two of these together, for `stale`, and for `derived_from` (E898).
   <!-- ail sdd.from: UC49, store#K13; sdd.decided-by: decisions#D150 -->
+
+### UC52
+
+- **R1140** (assumed) A removed datum (K60) that is no fact is in no answer that lists what holds: not among the newest things and notes, the results of a search, the matches of words, what connects a datum, the members of a set, the threads, the messages that wait, the datums that some steps lead to, or the kept answers that were derived from something. Where only some of the datums that are merged are removed, the newest things, a search, an alias, and a name give the first of the others in their place (E920).
+  <!-- ail sdd.from: UC52, dna-spec; sdd.decided-by: decisions#D151 -->
+- **R1141** (assumed) What only says something of a removed datum goes with it, and is in none of the answers of R1140 either. This is so for a fact when each thing that it is about is removed, for a membership when its member or its set is, and for an alias, with its text, when each datum that it leads to is. A fact about a fact follows the thing that the other one is about. A note stays, because it says something by itself (E920).
+  <!-- ail sdd.from: UC52; sdd.decided-by: decisions#D151 -->
+- **R1142** (assumed) A question that names a removed datum by its identity is answered as if it were not removed: what it holds, its state, its aliases, its members, and what connects it. `get` says what removed it, as `removed_by` (E921).
+  <!-- ail sdd.from: UC52; sdd.decided-by: decisions#D151 -->
+- **R1143** (assumed) An alias or a name leads to no removed datum, so it can be given to another one. When the datum is brought back, its aliases and names lead to it again, beside whatever else they lead to by then (E920).
+  <!-- ail sdd.from: UC52; sdd.decided-by: decisions#D151 -->
+- **R1144** (assumed) A fact about something else whose value is a removed datum stays, and holds as before (E920).
+  <!-- ail sdd.from: UC52; sdd.decided-by: decisions#D151 -->
+- **R1145** (assumed) The answer to a question that names a view, and gives `names`, also gives `removed`: for each datum in the answer that is removed, the identities of what removed it. `removed` is left out when there is none (E920).
+  <!-- ail sdd.from: UC52; sdd.decided-by: decisions#D151 -->
+- **R1146** (assumed) A new fact, membership, or alias of a removed datum is kept, and does not bring the datum back. It is there with the rest once the datum is brought back (E920).
+  <!-- ail sdd.from: UC52; sdd.decided-by: decisions#D151 -->
+- **R1147** (assumed) A view is removed when a removal of it is in effect for somebody who asks with that view itself, so only the authors that it includes decide. A removed view is not listed among the views, and its name leads to it no more: a request that names it by its name is refused, and the refusal gives its identity. The name stays taken, so that no other view gets what was meant for it. By its identity it is a view as before, so what an application records with it goes on (E922).
+  <!-- ail sdd.from: UC52; sdd.decided-by: decisions#D151 -->
+- **R1148** (assumed) A removed list is a removed thing. Its items stay what they are, and are members of it still when it is asked for by its identity (E920, E921).
+  <!-- ail sdd.from: UC52; sdd.decided-by: decisions#D151 -->
+- **R1149** (assumed) Once a datum is brought back, each answer about the present is as it was before the removal, as far as nothing else was recorded, except that a question for the removal or for the changes of the store still finds both removals (E923).
+  <!-- ail sdd.from: UC52; sdd.decided-by: decisions#D151 -->
+- **R1150** (assumed) A question for what is removed gives each removal that is in effect in the view in use, the one recorded last first, each with what it removes, who recorded it, and when. It can be asked for in parts. The record of an erasure is not among them (E924).
+  <!-- ail sdd.from: UC52; sdd.decided-by: decisions#D151 -->
+- **R1151** (assumed) A search and a question for words that also take what no longer holds find what is removed, and what goes with it, as before the removal. The answer says what removed it (R1145) (E921).
+  <!-- ail sdd.from: UC52, R1067; sdd.decided-by: decisions#D151 -->
 
 ## Open questions
 

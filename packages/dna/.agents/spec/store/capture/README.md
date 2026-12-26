@@ -4,6 +4,7 @@ metadata:
   ail.imports.dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
   ail.imports.store: ../README.md
   ail.imports.derive: ../derive/README.md
+  ail.imports.ask: ../ask/README.md
   ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 ---
 
@@ -72,6 +73,22 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
   - **UC5.4** (assumed) Someone else edited the same fact first: both edits are kept (E107, E108).
     <!-- ail -->
 
+### **UC51** (assumed) — Take away what was recorded, and bring it back (A1.1, A10.1)
+<!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D151; sdd.serves: store#{A1.1, A10.1} -->
+
+- **Trigger:** an actor no longer wants to see a thing, a note, or another datum, or wants to have it back.
+- **Entry node:** `Z`
+- **Entry points:** the local service (primary); the command line; the endpoint for agents.
+- **Inputs:** the datum, or the removal that took it away; the author; the view in use; and why, when the actor says so.
+- **Success:** the datum turns up nowhere from now on (ask#R1140), nothing is deleted, and the removal can be removed too.
+- **Extensions:**
+  - **UC51.1** (assumed) The datum cannot be removed, such as a field that is in use: refused, saying why (E911).
+    <!-- ail -->
+  - **UC51.2** (assumed) It is removed already, or is back already: refused (E912).
+    <!-- ail -->
+  - **UC51.3** (assumed) The datum is a view that others use, or the one in use: refused (E913).
+    <!-- ail -->
+
 ## Decision graph
 
 ```mermaid
@@ -93,6 +110,11 @@ flowchart TD
   X -->|E109: neither the actor nor the schema says which| which[Refused, asking which]
   X -->|E110: something happened in a story, with no start given| start[Refused, asking when]
   X -->|E111: the datum named is no fact the store holds, or was dropped or removed, or a source named for it does not hold| nofact[Refused, naming it]
+  Z([A request to remove a datum])
+  Z -->|E910: it can be removed| z1[A removal of it]
+  Z -->|E911: it is a word, a field in use, or something that a removal does not end| z2[Refused, saying why]
+  Z -->|E912: it is removed already, or is a removal that is itself removed| z3[Refused, naming what removed it]
+  Z -->|E913: it is the view in use, or a view that does not include who asks| z4[Refused, saying why]
 ```
 
 ## Criteria
@@ -207,6 +229,29 @@ flowchart TD
   <!-- ail sdd.from: UC5; sdd.decided-by: decisions#D37 -->
 - **R130** (assumed) An edit that names a datum which is no fact, which the store does not hold, or which was dropped, is refused, naming it (E111).
   <!-- ail sdd.from: UC5, dna-spec; sdd.decided-by: decisions#D21 -->
+
+### UC51
+
+- **R1130** (assumed) A request to remove a datum captures, as said by the author, one removal (ask#R1032) that names it and starts at its own recording. Nothing else is recorded, and nothing is deleted (E910).
+  <!-- ail sdd.from: UC51, dna-spec; sdd.decided-by: decisions#D151 -->
+- **R1131** (assumed) When the datum is merged with others in the view in use, the one removal names each of them that is not removed, so that the whole is removed, and one identity brings it back (E910).
+  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
+- **R1132** (assumed) A request to remove a removal brings back what that removal took away, as far as nothing else removes it. When the removal had itself brought something back, that is removed again. The answer says which datums are there again and which are removed, and by what those still are (E910).
+  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
+- **R1133** (assumed) Anyone can remove what somebody else recorded. The removal counts for the questions that count its author, as a correction does, and for no others. So a removal by somebody whom the view in use does not include is recorded and changes nothing there, and the answer says so (E910).
+  <!-- ail sdd.from: UC51, ask#R1032; sdd.decided-by: decisions#D151 -->
+- **R1134** (assumed) A request to remove is refused for a word of the starting vocabulary, a recording, a record of an erasure, a drop, or a copy (K35 of the parent), a merge, a part of a view, and a withdrawal. The refusal names the cause (E911).
+  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
+- **R1135** (assumed) A request to remove a datum that is in use as a field is refused. It is in use while some view reads it by a rule, or some fact in that field is neither corrected nor removed and is about something that is not removed, whoever recorded these and in whatever scope (E911).
+  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
+- **R1136** (assumed) A request to remove what is removed already in the view in use is refused, and names each removal with who recorded it and when. A request to remove a removal that is itself removed is refused in the same way. One for a datum that was corrected is refused, naming what is in its place, and so is one for what is only in a scope that has a timeline of its own, because it cannot end now (E912).
+  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
+- **R1137** (assumed) A view is removed (ask#R1147) only by somebody whom that view itself includes. A request by anyone else is refused. So is a request to remove the view in use, so the last view of a store stays (E913).
+  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
+- **R1138** (assumed) The answer to a request to remove gives the identity of the removal, the datums that it names, the point of the change, and how many facts link to them as their value, looking at no more than 100,000. For something that was brought back it gives each of its aliases that leads to another datum too by now, with that datum (E910).
+  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
+- **R1139** (assumed) The checks of a request to remove and the capture are one step, so of two such requests for one datum at once, one is refused (E912).
+  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
 
 ## Open questions
 

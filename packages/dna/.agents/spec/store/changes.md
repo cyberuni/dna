@@ -1033,3 +1033,7 @@ Cold spec judge, 2026-12-24. A version that holds no client is not published in 
 The owner was away, so the agent chose, 2026-12-24.
 
 Renumbered through the command from Q49 to Q51.
+
+## K60
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.

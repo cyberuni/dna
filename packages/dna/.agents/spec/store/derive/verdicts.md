@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 5 | C7 R1086 a removed note holds itself; C5 R1086 does not say when a datum of several scopes holds; C5 R1086 why has no order; C3 C7 R1086 holding has no use case; C7 R1089 a plan that comes true makes the text stale by R837 | claude-sonnet-5-6 |  |  |  | e5b6ae799928 | 2026-12-26 | a186b2b |
+| README.md | 5, 2, 1, 0 |  | claude-sonnet-5-6 | A sentence that sums up another rule says the same as that rule. | It did not: R802 has an exception for a field read as every, and derive R1086 has other words. Both sentences now name their one case, or only point to the rule. |  | 2ebf50877067 | 2026-12-26 | 5a6fd52 |

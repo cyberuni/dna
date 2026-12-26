@@ -1646,6 +1646,8 @@ Revised on 2026-12-26 after an independent review of the work (decisions#D150). 
 
 Revised on 2026-12-26: a text that was said again could keep a source that had ended, and then nobody was told any more (decisions#D150). Updated: text.
 
+Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: text.
+
 ## R1081
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.

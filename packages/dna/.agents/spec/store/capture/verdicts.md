@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 5 | C7 C5 R1087 names what holds in the place of the fact that is edited; C7 R1087 takes any source in a capture that is no edit, and reach R1080 refuses it; C6 C7 UC5 has no source among its inputs and extensions; C5 R1074 sources_moved can be read to hold what was left out; C5 R1074 the exception for a correction does not say which sources are meant | claude-sonnet-5-6 |  |  |  | 48dd8e3b048d | 2026-12-26 | a186b2b |
+| README.md | 5, 1, 1, 0 |  | claude-sonnet-5-6 | A sentence that sums up another rule says the same as that rule. | It did not: R802 has an exception for a field read as every, and derive R1086 has other words. Both sentences now name their one case, or only point to the rule. |  | bdea43109394 | 2026-12-26 | 5a6fd52 |

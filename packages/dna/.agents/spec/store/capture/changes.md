@@ -370,6 +370,8 @@ Revised on 2026-12-26 after an independent review of the work (decisions#D150). 
 
 Revised on 2026-12-26: a text that was said again could keep a source that had ended, and then nobody was told any more (decisions#D150). Updated: text.
 
+Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: text.
+
 ## R1087
 
 Found on 2026-12-26, when a text that was said again kept a source that had ended (decisions#D150). The coordinating agent asked for it, and the form is the agent's choice. Added.

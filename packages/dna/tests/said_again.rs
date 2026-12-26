@@ -282,6 +282,11 @@ fn check(of_the_thing: bool, steps: &[Step]) -> Result<(), TestCaseError> {
             let mut then = after(of_the_thing, &steps[..=nth]);
             then.take(Step::Pass);
             prop_assert_eq!(then.report().state, State::Fresh, "R1089");
+            // Then it is as any that holds.
+            if then.open().0.contains(&sources[0]) {
+                then.edit(0, sources[0], Meaning::Happened, None);
+                prop_assert_eq!(then.report().state, State::Stale, "R1089");
+            }
         }
         // The next change of what it rests on makes it stale.
         for source in sources {

@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 2 | C5 C7 R1076 does not name --cannot-tell; C7 R1080 offers a command that is refused, and cites R1087 for commands that are no edit | claude-sonnet-5-6 |  |  |  | 7c066c639fba | 2026-12-26 | a186b2b |
+| README.md | 2, 1, 0 |  | claude-sonnet-5-6 |  |  |  | 6424635363d4 | 2026-12-26 | 5a6fd52 |

@@ -200,7 +200,9 @@ impl Run {
                 let is_slow = refused["cause"] == "not-reached"
                     || (refused["cause"] == "in-use" && message(refused).contains("It is the service of the store at"));
                 self.slow += usize::from(is_slow);
-                if !is_read && !is_slow && !known.iter().any(|cause| refused["cause"] == *cause) {
+                // A kill while the log was put into the file, and then the file came here alone. Its log is looked for at the end.
+                let is_torn = refused["cause"] == "damaged" && message(refused).contains("Look at its last place");
+                if !is_read && !is_slow && !is_torn && !known.iter().any(|cause| refused["cause"] == *cause) {
                     self.fails(format!("{store}: {refused}"));
                 }
                 self.done.push(format!("  refused: {}", refused["cause"]));

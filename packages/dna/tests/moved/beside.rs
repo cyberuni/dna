@@ -233,12 +233,77 @@ fn a_program_that_reads_keeps_nobody_from_a_store() {
             place.moves("a/x.dna", store, WITH_LOG);
         }
         let since = Instant::now();
-        said.extend(place.say(store, "read", 3).unwrap());
-        assert!(since.elapsed() < Duration::from_secs(5), "{is_reading}, {is_moved}");
+        let held = place.dna(store, &["change", "list"]).unwrap().to_string();
+        assert!(said.iter().all(|text| held.contains(text)));
+        if is_reading && !is_moved {
+            // An older copy of the log would fit the note that is in the file (copy#R1116).
+            let refused = place.say(store, "lost", 1).unwrap_err();
+            assert_eq!(refused["cause"], "in-use", "{refused}");
+        } else {
+            said.extend(place.say(store, "read", 3).unwrap());
+            assert!(since.elapsed() < Duration::from_secs(5), "{is_reading}, {is_moved}");
+        }
         place.kill(store);
         drop(reader);
         place.holds(store, &said);
     }
+}
+
+/// A copy of the log from before the last captures is beside the store, and goes on from it as well.
+///
+/// copy#R1121
+#[test]
+fn a_log_that_was_left_behind_is_not_forgotten_for_an_older_one() {
+    for is_moved in [true, false] {
+        let (place, mut said) = Place::new();
+        for ending in WITH_LOG {
+            fs::copy(
+                place.at(&format!("a/x.dna{ending}")),
+                place.at(&format!("b/x.dna{ending}")),
+            )
+            .unwrap();
+        }
+        let copied = said.clone();
+        said.extend(place.say("a/x.dna", "later", 3).unwrap());
+        place.kill("a/x.dna");
+        // The one at the old place is moved here, or to a third place. The files here are the same in both cases.
+        place.moves("a/x.dna", if is_moved { "b/x.dna" } else { "kept" }, FILE);
+        let refused = place.dna("b/x.dna", &["change", "list"]).unwrap_err();
+        assert_eq!(refused["cause"], "leftovers", "{refused}");
+        let told = message(&refused);
+        assert!(told.contains(&place.text("a/x.dna-wal")), "{refused}");
+        if is_moved {
+            place.moves("b/x.dna", "older", &["-wal"]);
+            place.moves("a/x.dna", "b/x.dna", &["-wal"]);
+            place.holds("b/x.dna", &said);
+        } else {
+            place.does_what_it_says(&refused);
+            place.holds("b/x.dna", &copied);
+        }
+    }
+}
+
+/// SQLite takes the size of a store from what the programs share. With an older size it writes over the store.
+///
+/// reach#R1120
+#[test]
+fn a_program_that_knows_an_older_size_is_named_until_it_ends() {
+    let (place, mut said) = Place::new();
+    let reader = reads(&place, "a/x.dna");
+    reader.execute_batch("commit").unwrap();
+    // Everything is in the file then, and what the programs share still has the size.
+    place.dna("a/x.dna", &["service", "stop"]).unwrap();
+    place.moves("a/x.dna", "b/x.dna", WITH_LOG);
+    let long = "x".repeat(50_000);
+    said.extend(place.say("b/x.dna", &long, 4).unwrap());
+    place.dna("b/x.dna", &["service", "stop"]).unwrap();
+    place.moves("b/x.dna", "a/x.dna", WITH_LOG);
+    let refused = place.say("a/x.dna", "lost", 1).unwrap_err();
+    assert_eq!(refused["cause"], "in-use", "{refused}");
+    assert!(message(&refused).contains(&std::process::id().to_string()), "{refused}");
+    drop(reader);
+    said.extend(place.say("a/x.dna", "after", 1).unwrap());
+    place.holds("a/x.dna", &said);
 }
 
 /// While another program reads, the file cannot say that it needs its log. So nothing is confirmed before it does.
@@ -356,4 +421,36 @@ fn a_file_that_was_cut_short_says_where_to_look_for_its_log() {
     let _ = place.dna("b/x.dna", &["service", "stop"]);
     place.moves("a/x.dna", "b/x.dna", &["-wal"]);
     place.holds("b/x.dna", &said);
+}
+
+/// SQLite begins a log anew when all of it is in the file. A service was killed before it wrote more than the beginning.
+///
+/// copy#R1117
+#[test]
+fn a_log_that_was_only_begun_keeps_nobody_away() {
+    let (place, mut said) = Place::new();
+    place.stop();
+    place.say("a/x.dna", "only in the log", 1).unwrap();
+    place.kill("a/x.dna");
+    let log = fs::read(place.at("a/x.dna-wal")).unwrap();
+    let begun = |by: u32, log: &[u8]| {
+        let number = u32::from_be_bytes(log[..4].try_into().unwrap()).wrapping_sub(by);
+        [&number.to_be_bytes(), &log[4..]].concat()
+    };
+    let size = 24 + u32::from_be_bytes(log[8..12].try_into().unwrap()) as usize;
+    let mut parts: Vec<_> = log[32..].chunks_exact(size).map(<[u8]>::to_vec).collect();
+    // What is left from a still longer log has a note of another time.
+    let own = place.text("a/x.dna");
+    let note = |part: &Vec<u8>| Some(part.windows(own.len()).rposition(|text| text == own.as_bytes())? + own.len());
+    let mut oldest = parts.iter().find(|part| note(part).is_some()).unwrap().clone();
+    let note = note(&oldest).unwrap();
+    oldest[note..note + 32].copy_from_slice(&[b'0'; 32]);
+    let numbered = begun(1, &oldest[8..]);
+    oldest.splice(8.., numbered);
+    parts.push(oldest);
+    let head = [&log[..16], &begun(u32::MAX, &log[16..32])].concat();
+    fs::write(place.at("a/x.dna-wal"), [head, parts.concat()].concat()).unwrap();
+    assert_eq!(place.dna("a/x.dna", &["store", "check"]).unwrap()["whole"], true);
+    said.extend(place.say("a/x.dna", "after", 1).unwrap());
+    place.holds("a/x.dna", &said);
 }

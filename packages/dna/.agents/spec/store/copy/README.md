@@ -175,6 +175,8 @@ flowchart TD
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D158 -->
 - **R1117** (assumed) When another program copied a store in use as a whole, as SQLite can, or put the whole log of a killed service into the file, requests to that file are answered with every capture that was confirmed before that, and none is refused for lack of the log (E711).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D158 -->
+- **R1121** (assumed) When the log beside a store goes on from its file, and the log that was left at the last place of the store does so too and holds captures that the first one lacks, a request is refused. The refusal names both logs, says what to do when the store was moved without its log, and gives a command that opens a store that was copied together with the first one. Both logs and the store are unchanged. When a store is still at the last place, nothing is refused (E716).
+  <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D158 -->
 
 ### UC32
 

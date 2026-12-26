@@ -337,3 +337,7 @@ Independent review of dna#129, 2026-12-26 (decisions#D158). The first capture co
 ## R1117
 
 Independent review of dna#129, 2026-12-26 (decisions#D158). A whole copy was refused. Added.
+
+## R1121
+
+The random test of dna#129, 2026-12-26 (decisions#D158). An older copy of the log hid the newest captures. Added.

@@ -166,6 +166,21 @@ fn with_a_way_on(store: &Path, mut failure: Failure) -> Failure {
     failure
 }
 
+/// The log here can be a copy from before the last captures, or the store can be a copy that never had those.
+fn two_logs(store: &Path, left: &Path) -> Failure {
+    let own = beside(store, "-wal");
+    let message = format!(
+        "two logs go on from the store at {}: {} beside it, and {}, which holds captures that the first one lacks. If \
+         the store was moved here without its log, move the first one away and keep it, and move the other one to its \
+         place. If the store was copied here together with the first one, that copy is whole. To open it, run: touch {}",
+        store.display(),
+        own.display(),
+        left.display(),
+        typed(&sign(store))
+    );
+    Failure::new("leftovers", message)
+}
+
 /// The file that a person makes beside a store to open it without its log. DNA never leaves one, and an empty log is no
 /// such sign, because DNA and other programs leave those.
 fn sign(store: &Path) -> PathBuf {
@@ -229,8 +244,9 @@ pub enum Opens {
 /// | 6. any | goes on from this file | opens both |
 /// | 7. any | goes on from another file, or from this one at another time | refuses, and reads nothing from it |
 /// | 8. any | tells nothing | refuses when a door tells that it is of another store; otherwise reads all of both first |
+/// | 9. has the note | goes on from this file, as a longer one does that was left at its last place, with no store | refuses, names both, and opens it once a person made the sign |
 ///
-/// The door tells nothing in the lines 4 to 7, whosever it is. It is needed only where neither file tells anything.
+/// The door tells nothing in the lines 4 to 7 and 9, whosever it is. It is needed only where neither file tells anything.
 pub fn opens(store: &Path) -> Result<Opens, Failure> {
     let left = logs(store);
     let is_missing = store.try_exists().is_ok_and(|is_there| !is_there);
@@ -261,6 +277,8 @@ pub fn opens(store: &Path) -> Result<Opens, Failure> {
         Together::Whole if left.is_empty() => Opens::AsItIs,
         Together::GoesOn => Opens::AsItIs,
         Together::LacksLog(_) if sign(store).exists() => Opens::WithoutLog,
+        Together::TwoLogs(_) if sign(store).exists() => Opens::AsItIs,
+        Together::TwoLogs(left) => return Err(two_logs(store, &left)),
         Together::LacksLog(place) => return Err(without_its_log(store, &place)),
         Together::OtherLog => return Err(not_opened(store, OpenRefusal::OtherLog(beside(store, "-wal")))),
         Together::Whole | Together::Unsaid => {

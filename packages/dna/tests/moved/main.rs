@@ -645,6 +645,10 @@ fn a_store_that_another_program_touched_goes_on() {
     reader.execute_batch("begin; select count(*) from datum").unwrap();
     said.extend(place.say("a/x.dna", "read", 2).unwrap());
     place.kill("a/x.dna");
+    // The next service does not begin while somebody reads an earlier state (copy#R1116).
+    let refused = place.say("a/x.dna", "lost", 1).unwrap_err();
+    assert_eq!(refused["cause"], "in-use", "{refused}");
+    reader.execute_batch("commit").unwrap();
     said.extend(place.say("a/x.dna", "read after a kill", 2).unwrap());
     drop(reader);
     place.holds("a/x.dna", &said);

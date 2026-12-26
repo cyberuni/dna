@@ -345,7 +345,7 @@ flowchart TD
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D158 -->
 - **R1119** (assumed) When the files that DNA keeps beside a store were replaced by older ones while its service ran, as by a move that is undone, that service ends by itself within 10 seconds. A request that is sent meanwhile is answered with everything that was confirmed (E557).
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D158 -->
-- **R1120** (assumed) A program that is not DNA and has the file of a store open keeps no question from being answered, also when the store was moved since. One case is refused, naming the program and saying to end it: it opened the store while the store was being moved or replaced, and still knows another log than the one that is there. What it does to captures is in copy#R1116 (E557, E559).
+- **R1120** (assumed) A program that is not DNA and has the file of a store open keeps no question from being answered, also when the store was moved since. One case is refused, naming the program and saying to end it: it opened the store while the store was being moved or replaced, and still knows another log or another size than what is there. What it does to captures is in copy#R1116 (E557, E559).
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D158 -->
 
 ### UC18

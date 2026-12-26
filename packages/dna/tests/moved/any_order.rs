@@ -66,7 +66,16 @@ impl Run {
     }
 
     fn fails(&self, why: impl std::fmt::Display) -> ! {
+        self.keeps("at the failure");
         panic!("seed {}: {why}\n  {}", self.seed, self.done.join("\n  "));
+    }
+
+    /// The files as they are now, for whoever looks for the cause. `DNA_ANY_ORDER_KEEP` names a folder for them.
+    fn keeps(&self, when: &str) {
+        if let Some(folder) = env::var_os("DNA_ANY_ORDER_KEEP") {
+            let to = Path::new(&folder).join(format!("{} {when}", self.seed));
+            let _ = Command::new("cp").arg("-r").args([self.place.at(""), to]).status();
+        }
     }
 
     fn file(&self, store: &str) -> Option<u64> {
@@ -120,6 +129,11 @@ impl Run {
                 }
             } else if refused["cause"] != "leftovers" {
                 self.fails(format!("{store} does not open"));
+            } else if let Some((_, rest)) = told.split_once(" beside it, and ") {
+                self.count += 1;
+                fs::rename(&log, self.place.at(&format!("kept {}", self.count))).unwrap();
+                // It stays there, because another copy may need it too.
+                fs::copy(rest.split_once(", which holds").unwrap().0, log).unwrap();
             } else if let Some((_, rest)) = told.split_once("Its log is ") {
                 fs::rename(rest.split_once(". Move that to ").unwrap().0, log).unwrap();
             } else if told.contains("Move it away") || told.contains("may belong") {
@@ -173,7 +187,9 @@ impl Run {
             }
             Err(refused) => {
                 let known = ["leftovers", "result-not-known", "store-moved", "store-gone"];
-                let is_read = refused["cause"] == "in-use" && self.reader.is_some();
+                // Two names of one file wait for each other too while another program reads, and that can take too long.
+                let causes = ["in-use", "not-reached"];
+                let is_read = causes.iter().any(|cause| refused["cause"] == *cause) && self.reader.is_some();
                 if !is_read && !known.iter().any(|cause| refused["cause"] == *cause) {
                     self.fails(format!("{store}: {refused}"));
                 }
@@ -217,6 +233,14 @@ impl Run {
         self.expected.insert(self.file(to).unwrap(), held);
     }
 
+    /// What the store at `to` has to hold, when its file has the very bytes of the other one, and a log that stays.
+    fn is_same(&self, store: &str, to: &str) -> Option<Held> {
+        let bytes = |store: &str| fs::read(self.place.at(store)).ok();
+        let has_log = fs::metadata(self.place.at(&format!("{to}-wal"))).is_ok_and(|log| log.len() > 0);
+        let is_same = has_log && bytes(to).is_some() && bytes(store) == bytes(to);
+        is_same.then(|| self.expected.get(&self.file(to)?).cloned())?
+    }
+
     fn step(&mut self) {
         let stores = self.stores();
         let Some(store) = (!stores.is_empty()).then(|| stores[self.below(stores.len())].clone()) else {
@@ -225,7 +249,9 @@ impl Run {
         let file = self.file(&store).unwrap();
         let to = format!("{}/x.dna", FOLDERS[self.below(FOLDERS.len())]);
         let wait = Duration::from_micros(self.below(60_000) as u64);
-        let what = self.below(17);
+        // The third one more often, because a service puts the log into the file only then while it runs.
+        let what = self.below(20);
+        let what = if what < 17 { what } else { 3 };
         self.done.push(format!("{what}: {store}, {to}, {wait:?}"));
         let is_other = to != store && self.file(&to) != Some(file) && self.place.at(&to).parent().unwrap().exists();
         match what {
@@ -246,17 +272,27 @@ impl Run {
             }
             4..=6 if is_other => {
                 let endings = if what == 4 { FILE } else { WITH_LOG };
+                let same = self.is_same(&store, &to);
                 for ending in endings {
                     let (from, to) = (format!("{store}{ending}"), format!("{to}{ending}"));
                     let _ = fs::rename(self.place.at(&from), self.place.at(&to));
                 }
+                // What is there now is what was there before, to the byte. Nothing can tell that it was another file.
+                if let Some(held) = same.filter(|_| what == 4) {
+                    self.expected.insert(file, held);
+                }
             }
             7 | 8 if is_other => {
+                let has_log = self.place.at(&format!("{store}-wal")).exists();
+                let same = self.is_same(&store, &to).filter(|_| what == 7 || !has_log);
                 for ending in if what == 7 { FILE } else { WITH_LOG } {
                     let (from, to) = (format!("{store}{ending}"), format!("{to}{ending}"));
                     let _ = fs::copy(self.place.at(&from), self.place.at(&to));
                 }
                 self.is_copied(file, &to);
+                if let Some(held) = same {
+                    self.expected.insert(self.file(&to).unwrap(), held);
+                }
             }
             9 => {
                 let folder = store.split_once('/').unwrap().0;
@@ -330,6 +366,7 @@ impl Run {
                 false => drop(self.place.dna(&store, &["service", "stop"])),
             }
         }
+        self.keeps("at the end");
         for store in self.stores() {
             self.opens(&store);
             if self.file(&store).is_none() {

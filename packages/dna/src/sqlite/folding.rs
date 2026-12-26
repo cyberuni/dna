@@ -54,6 +54,8 @@ pub enum Together {
     LacksLog(PathBuf),
     /// The log goes on from this file.
     GoesOn,
+    /// It does, and so does this one, which was left behind and has more.
+    TwoLogs(PathBuf),
     /// The log goes on from another file, or from this one at another time.
     OtherLog,
     /// Neither tells. The log is from a DNA that made no notes, or holds nothing that was confirmed.
@@ -63,6 +65,15 @@ pub enum Together {
 /// Looks at the files alone, and changes none. Nothing of this process may have the store open.
 pub fn together(path: &Path) -> Together {
     let alone = without_log(path).and_then(|file| last(&file));
+    let left = alone.as_ref().ok().and_then(Option::as_ref);
+    let left = left.and_then(|fold| left_behind(path, fold));
+    match (fits(path, alone), left) {
+        (Together::GoesOn, Some(left)) => Together::TwoLogs(left),
+        (together, _) => together,
+    }
+}
+
+fn fits(path: &Path, alone: rusqlite::Result<Option<Fold>>) -> Together {
     let lacks = || match &alone {
         Ok(Some(fold)) if fold.needs_log => Some(Together::LacksLog(fold.place.clone())),
         _ => None,
@@ -83,7 +94,7 @@ pub fn together(path: &Path) -> Together {
     if both == alone {
         // The log says nothing of its own, unless it holds the very line that the file has.
         return match alone {
-            Some(fold) if holds(&beside(path, "-wal"), &fold.name) => Together::GoesOn,
+            Some(fold) if has_note(&beside(path, "-wal"), &fold) => Together::GoesOn,
             Some(fold) if fold.needs_log => Together::OtherLog,
             _ => Together::Unsaid,
         };
@@ -115,20 +126,39 @@ pub fn unknown_to_others(path: &Path) -> Option<usize> {
     let Some(known) = known else { return Some(0) };
     let log = open("-wal");
     let begins = log.as_ref().and_then(|log| read_at::<32>(log, 0));
-    let (Some(log), Some(begins)) = (log, begins) else {
-        return (known[16..20] == [0; 4]).then_some(0);
-    };
     let number = |bytes: &[u8]| bytes.try_into().map_or(0, u32::from_be_bytes);
-    let parts = known[16..20].try_into().map_or(0, u32::from_ne_bytes);
+    let own = |at: usize| known[at..at + 4].try_into().map_or(0, u32::from_ne_bytes);
+    let (parts, many_pages) = (own(16), own(20));
+    if parts == 0 && many_pages > 0 {
+        // SQLite takes the size of the store from there too. With an older one it would write over what is in the file.
+        let size = match known[14..16].try_into().map_or(0, u16::from_ne_bytes) {
+            1 => 65_536,
+            size => u64::from(size),
+        };
+        let is_as_long = |file: std::fs::Metadata| file.len() == size * u64::from(many_pages);
+        if !std::fs::metadata(path).is_ok_and(is_as_long) {
+            return None;
+        }
+    }
+    let (Some(log), Some(begins)) = (log, begins) else {
+        return (parts == 0).then_some(0);
+    };
     let salts = &begins[16..24];
-    if parts > 0 && known[32..40] != *salts {
+    let size = 24 + u64::from(number(&begins[8..12]));
+    // The last part that they know has to be the same one here, because a copy of the log can have gone on by itself.
+    let is_known = |part: [u8; 24]| {
+        part[8..16] == *salts
+            && [(4, 20), (16, 24), (20, 28)]
+                .iter()
+                .all(|(in_log, at)| number(&part[*in_log..in_log + 4]) == own(*at))
+    };
+    if parts > 0 && !read_at::<24>(&log, 32 + u64::from(parts - 1) * size).is_some_and(is_known) {
         return None;
     }
     // All of it was put into the file, and it begins anew with what is written next.
     if parts == 0 && number(&known[32..36]) == number(&salts[..4]).wrapping_add(1) {
         return Some(0);
     }
-    let size = 24 + u64::from(number(&begins[8..12]));
     let after = (u64::from(parts)..).map_while(|part| read_at::<24>(&log, 32 + part * size));
     // The end of a change has the size of the store.
     let after = after.take_while(|part| part[8..16] == *salts);
@@ -152,9 +182,78 @@ fn last(file: &Connection) -> rusqlite::Result<Option<Fold>> {
     file.query_row("select * from fold", [], read).optional()
 }
 
-fn holds(log: &Path, name: &str) -> bool {
+/// What a log holds, up to the end of its last whole change, as SQLite [reads it](https://www.sqlite.org/fileformat2.html#walformat).
+/// What is after that was cut short, or is left from before the log began anew.
+fn current(log: &[u8]) -> &[u8] {
+    let Some(begins) = log.get(..32) else { return &[] };
+    let word: fn([u8; 4]) -> u32 = if begins[3] & 1 == 1 {
+        u32::from_be_bytes
+    } else {
+        u32::from_le_bytes
+    };
+    let sums = |sums: (u32, u32), bytes: &[u8]| {
+        bytes.as_chunks::<8>().0.iter().fold(sums, |(one, two), pair| {
+            let [first, second] = [0, 4].map(|at| pair[at..at + 4].try_into().map_or(0, word));
+            let one = one.wrapping_add(first).wrapping_add(two);
+            (one, two.wrapping_add(second).wrapping_add(one))
+        })
+    };
+    let number = |bytes: &[u8]| bytes.try_into().map_or(0, u32::from_be_bytes);
+    let (mut so_far, mut end) = (sums((0, 0), &begins[..24]), 32);
+    let size = 24 + number(&begins[8..12]) as usize;
+    for (at, part) in log[32..].chunks_exact(size).enumerate() {
+        so_far = sums(sums(so_far, &part[..8]), &part[24..]);
+        if part[8..16] != begins[16..24] || so_far != (number(&part[16..20]), number(&part[20..24])) {
+            break;
+        }
+        // The end of a change has the size of the store.
+        if number(&part[4..8]) > 0 {
+            end = 32 + (at + 1) * size;
+        }
+    }
+    &log[..end]
+}
+
+/// Whether the log goes on from the file with this very note. SQLite begins a log anew only once all of it is in the file,
+/// so one that has begun and holds nothing yet goes on from the last note that it had before.
+fn has_note(log: &Path, fold: &Fold) -> bool {
     let log = std::fs::read(log).unwrap_or_default();
+    let whole = current(&log);
+    if whole.len() > 32 {
+        return holds(whole, &fold.name);
+    }
+    let Some(begins) = log.get(..32) else { return false };
+    let number = |bytes: &[u8]| bytes.try_into().map_or(0, u32::from_be_bytes);
+    let size = 24 + number(&begins[8..12]) as usize;
+    // Each log has a number that is one higher than the one before. Parts of still earlier ones can be left after that.
+    let before = log[32..].chunks_exact(size);
+    let before = before.filter(|part| number(&part[8..12]).wrapping_add(1) == number(&begins[16..20]));
+    // SQLite writes the parts of a note one after the other.
+    let place = fold.place.to_string_lossy();
+    let is_note = |part: &&[u8]| {
+        let (before, name) = part.split_at(place.len());
+        before == place.as_bytes() && name.iter().all(u8::is_ascii_hexdigit)
+    };
+    let mut notes = before
+        .rev()
+        .filter_map(|part| part.windows(place.len() + fold.name.len()).rfind(is_note));
+    notes.next().is_some_and(|last| last.ends_with(fold.name.as_bytes()))
+}
+
+fn holds(log: &[u8], name: &str) -> bool {
     log.windows(name.len().max(1)).any(|part| part == name.as_bytes())
+}
+
+/// The log at the place where the file was last, when it goes on from this file too, and has something that the one here
+/// does not have. A store that is still there has that log for itself.
+fn left_behind(path: &Path, fold: &Fold) -> Option<PathBuf> {
+    if !fold.needs_log || fold.place == path || fold.place.exists() {
+        return None;
+    }
+    let left = beside(&fold.place, "-wal");
+    let [there, here] = [&left, &beside(path, "-wal")].map(|log| std::fs::read(log).unwrap_or_default());
+    let there = current(&there);
+    (holds(there, &fold.name) && !current(&here).starts_with(there)).then_some(left)
 }
 
 /// The two numbers that SQLite [gives a log](https://www.sqlite.org/fileformat2.html#walformat) each time it begins it
@@ -292,14 +391,8 @@ impl Sqlite {
         if folding.held.borrow().is_some() {
             return Ok(());
         }
-        // Another program can read for long. Then the note that a service of before left does as well.
-        let has_note = || {
-            let alone = without_log(&self.path).and_then(|file| last(&file));
-            alone.is_ok_and(|fold| fold.is_some_and(|fold| fold.needs_log))
-        };
-        let patience = if has_note() { Duration::ZERO } else { PATIENCE };
-        let folded = self.fold_whole(folding, Instant::now() + patience)?;
-        if folded.is_none() && !has_note() {
+        // Not even when a service of before left a note. An older copy of the log would fit that one.
+        if self.fold_whole(folding, Instant::now() + PATIENCE)?.is_none() {
             let process = folding.reads_earlier(i64::MAX).unwrap_or(0);
             // Nothing was confirmed, so whoever copies the store now lacks nothing.
             self.end_note_now()?;

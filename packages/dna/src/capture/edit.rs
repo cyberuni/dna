@@ -6,6 +6,10 @@ use crate::{
     datum::{vocabulary as v, Content, Id},
     derive::{in_its_place, sources_of, Cause, Gone, Judge, State, Why},
 };
+use std::{
+    collections::{hash_map::Entry, HashMap, HashSet},
+    hash::Hash,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Meaning {
@@ -330,6 +334,7 @@ impl Edited {
             None => sources_of(reader, edit.fact)?,
         };
         let (mut named, mut moved, mut left_out) = (vec![], vec![], vec![]);
+        let mut wholes: HashMap<Option<Id>, Reader<'_, N>> = HashMap::new();
         for source in sources {
             let place = in_its_place(reader, source)?;
             let (mut now, mut gone) = (vec![], place.gone);
@@ -344,13 +349,18 @@ impl Edited {
             if now.is_empty() && place.gone == Some(Gone::NotCounted) {
                 // An edit can name it all the same, and then the new fact is what holds in every view. So what would hold
                 // for who counts its author too is looked at, or else what the way through all that took its place ends in.
-                let with_its_author = counting_its_author(reader, settings, source)?;
-                let whole = Reader::new(network, &with_its_author)?;
-                let holds = in_its_place(&whole, source)?.now;
+                let author = reader.recording(source)?.map(|recording| recording.by);
+                let whole = match wholes.entry(author) {
+                    Entry::Occupied(whole) => whole.into_mut(),
+                    Entry::Vacant(place) => {
+                        place.insert(Reader::new(network, &counting_too(reader, settings, author))?)
+                    }
+                };
+                let holds = in_its_place(whole, source)?.now;
                 let at_the_end = if holds.is_empty() { place.last } else { holds };
                 let mut is_left = at_the_end.is_empty();
                 for one in at_the_end {
-                    match self.ended_by(&whole, settings, edits, one)? {
+                    match self.ended_by(whole, settings, edits, one)? {
                         Some(other) if other != nth => now.push(Ref::New(self.at[other])),
                         Some(_) => gone = Some(Gone::Ended),
                         None => is_left = true,
@@ -380,41 +390,31 @@ impl Edited {
             return Ok(());
         }
         let links = &mut self.capture.datums[self.at[nth]].links;
-        for source in named {
-            let link = NewDatum::new().link(v::DERIVED_FROM, source).links.remove(0);
-            if !links.contains(&link) {
-                links.push(link);
-            }
-        }
-        for one in moved {
-            if !self.moved.contains(&one) {
-                self.moved.push(one);
-            }
-        }
-        for one in left_out {
-            if !self.left_out.contains(&one) {
-                self.left_out.push(one);
-            }
-        }
+        let link = |source| NewDatum::new().link(v::DERIVED_FROM, source).links.remove(0);
+        add_new(links, named.into_iter().map(link));
+        add_new(&mut self.moved, moved);
+        add_new(&mut self.left_out, left_out);
         Ok(())
     }
 }
 
-/// The same question, for who also counts the author of a source.
-fn counting_its_author<N: Network + ?Sized>(
-    reader: &Reader<'_, N>,
-    settings: &Settings,
-    source: Id,
-) -> Result<Settings, Refusal> {
+/// Adds those that are not there yet.
+fn add_new<T: Clone + Eq + Hash>(all: &mut Vec<T>, more: impl IntoIterator<Item = T>) {
+    let mut known: HashSet<T> = all.iter().cloned().collect();
+    all.extend(more.into_iter().filter(|one| known.insert(one.clone())));
+}
+
+/// The same question, for who also counts this author.
+fn counting_too<N: Network + ?Sized>(reader: &Reader<'_, N>, settings: &Settings, author: Option<Id>) -> Settings {
     let mut counts: Vec<Id> = match &settings.whose {
         Whose::Only(only) => only.clone(),
         _ => reader.schema().includes.iter().copied().collect(),
     };
-    counts.extend(reader.recording(source)?.map(|recording| recording.by));
-    Ok(Settings {
+    counts.extend(author);
+    Settings {
         whose: Whose::Only(counts),
         ..settings.clone()
-    })
+    }
 }
 
 /// Whether DNA cannot tell of a text because a source of it had ended before it was said. That stays so for good, so a

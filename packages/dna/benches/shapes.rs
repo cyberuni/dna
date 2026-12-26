@@ -318,6 +318,18 @@ const SHAPES: &[(&str, Shape)] = &[
         let answer = built.put(answer);
         vec![answer, answer]
     }),
+    ("a fact from many that the view does not count", |built, size| {
+        let me = built.me;
+        built.me = built.put(NewDatum::saying("somebody else"));
+        let mut answer = built.fact("v0");
+        for one in things(built, size) {
+            let source = built.put(NewDatum::fact(one, built.field).with(1));
+            answer = answer.link(v::DERIVED_FROM, source);
+        }
+        built.me = me;
+        let answer = built.put(answer);
+        vec![answer, answer]
+    }),
     ("a view corrected in a row", |built, size| {
         let (me, view) = (built.me, built.view);
         let part = move || NewDatum::new().link(v::VIEW, view).link(v::INCLUDES, me);
@@ -468,7 +480,10 @@ fn main() {
             let edit = json!({ "do": "edit", "fact": built.text(about[1]), "content": "new", "meaning": "recorded-wrongly",
                                "by": built.text(built.me), "view": built.text(built.view) });
             let mut all = questions(&built, &about);
+            let mut change = edit.clone();
+            change["meaning"] = "happened".into();
             all.push(("correct it".into(), edit));
+            all.push(("change it".into(), change));
             for (at, (question, request)) in all.into_iter().enumerate() {
                 if rows.len() <= at {
                     rows.push((question, vec![]));

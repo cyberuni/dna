@@ -139,8 +139,9 @@ impl Sqlite {
                 if among.go_on(far)? {
                     break among.found;
                 }
-                // To look one up takes about as long as to read thirty.
-                if connecting.go_on(far / 32)? {
+                // To look one up takes about as long as to read forty. This way gets a third of the time, because it is the
+                // shorter one mostly for a datum with few connections, where it ends soon all the same.
+                if connecting.go_on(far / 128)? {
                     break connecting.found;
                 }
                 far = far.saturating_mul(2);

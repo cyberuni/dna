@@ -516,6 +516,7 @@ Left out of the first portal. None of these has a criterion.
 ## Open questions
 
 - Q4: What stays on the command line? (a) Updating DNA, starting and stopping the service, serving agents and raw requests. (b) The portal also does some of these. Recommended: (a). It is assumed.
+- Q11: (kept open by the Council's choice) The last judge round found that What said the portal never holds data of its own, against the views the browser remembers (N5, R41). It is mended in What and R59, and no judge has read the mend.
 
 ## References
 

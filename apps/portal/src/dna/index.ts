@@ -77,10 +77,20 @@ export function loadSample(options: { bulk?: number; empty?: boolean } = {}) {
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 let pending: { action: string; what: string; code: string; until: number; tries: number } | undefined
 
+/** Six letters, each as likely as any other: a number past the last whole round of letters is drawn again. */
+function newCode() {
+	const even = 256 - (256 % CODE_LETTERS.length)
+	let code = ''
+	while (code.length < 6) {
+		const [n = even] = crypto.getRandomValues(new Uint8Array(1))
+		if (n < even) code += CODE_LETTERS.charAt(n % CODE_LETTERS.length)
+	}
+	return code
+}
+
 function challenge(action: string, what: string) {
 	if (pending?.action === action && Date.now() < pending.until) return
-	const code = [...crypto.getRandomValues(new Uint8Array(6))].map((n) => CODE_LETTERS[n % CODE_LETTERS.length]).join('')
-	pending = { action, what, code, until: Date.now() + 5 * 60_000, tries: 3 }
+	pending = { action, what, code: newCode(), until: Date.now() + 5 * 60_000, tries: 3 }
 }
 
 function confirmed(action: string, code: string | undefined) {

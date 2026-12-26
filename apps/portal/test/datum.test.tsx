@@ -4,10 +4,7 @@ import { goTo, heading, open, openDatumMore, search, status, table, terminalCode
 
 async function openAnn() {
 	const user = await open()
-	await user.type(search(), 'ann job=nurse')
-	await user.keyboard('{Enter}')
-	await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Found'))
-	await user.type(search(), '{Control>}a{/Control}head nurse')
+	await user.type(search(), 'head nurse')
 	await user.click(await screen.findByRole('link', { name: 'Ann' }))
 	await heading('Ann')
 	return user

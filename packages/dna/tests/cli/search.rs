@@ -771,39 +771,132 @@ fn a_source_that_has_ended_is_refused_with_the_one_that_holds_now() {
 }
 
 #[test]
-fn what_dna_cannot_tell_of_is_counted_beside_what_is_stale() {
-    let World { ada, ben, cleo, .. } = world();
+fn what_dna_is_unsure_of_is_in_a_table_beside_what_is_stale() {
+    let World { ada, ben, cleo, trip } = world();
+    let nurse = fact_of(&ada, &cleo, "job");
+    ada.done(&["fact", "add", &trip, "tip=Pack light", "--derived-from", &nurse]);
+    ada.done(&["fact", "change", &cleo, "job=doctor"]);
+    ada.done(&["fact", "change", &trip, "tip=Pack"]);
+    // As a program can record it, and as DNA did before.
+    let old = |of: &str, field: &str, says: &str, from: &str| {
+        let old = json!({ "do": "capture", "by": ada.me, "datums": [{ "key": "it", "content": says,
+            "connects": { "subject": of, "field": field, "derived from": from } }] });
+        let kept = ada.json(&["do", &old.to_string()]);
+        kept["keys"]["it"].as_str().unwrap().to_owned()
+    };
+    let asks = old(&ben, "text", "Ask the nurse", &nurse);
+    let stale = &["datum", "search", "--stale"][..];
+    let out = ada.done(stale);
+    let row = format!("{ben},Ben,text,Ask the nurse,job nurse of Cleo had ended before this was said");
+    let table = |rows: &str| format!("unsure[1]{{datum,name,field,value,why}}:\n  {rows}\n");
+    assert!(
+        out.starts_with(&format!("found: nothing is known to be stale\n{}help", table(&row))),
+        "R1077, R1081: {out}"
+    );
+    assert_eq!(
+        offered(&ada, stale),
+        [format!("dna datum show {ben} --view chat")],
+        "R1077"
+    );
+    // Words, facts and `--derived-from` narrow it as they do what is stale.
+    let from_cleo = ada.done(&[stale, &["--derived-from", &cleo]].concat());
+    let none = format!("found: nothing that was derived from {cleo} is known to be stale\n");
+    assert!(
+        from_cleo.starts_with(&none) && from_cleo.contains(&row),
+        "R1077: {from_cleo}"
+    );
+    let words = ada.done(&["datum", "search", "ben", "ask", "--stale"]);
+    assert!(
+        words.starts_with("found: \"nothing is known to be stale of what fits: ben ask\"\nunsure[1]"),
+        "R1077: {words}"
+    );
+    for other in [&["zebra"][..], &["city=Paris"], &["--derived-from", &trip]] {
+        let out = ada.done(&[stale, other].concat());
+        assert!(!out.contains("unsure"), "ask#R1088: {out}");
+    }
+    // Both tables are there when both have rows.
+    ada.done(&["fact", "change", &cleo, "job=vet"]);
+    let out = ada.done(stale);
+    assert_eq!(found(&out), [trip.as_str()], "R1076: {out}");
+    assert_eq!(rows(&out, "unsure"), [row.as_str()], "R1076: {out}");
+    // A thing with a text of each kind is in both.
+    ada.done(&[
+        "fact",
+        "add",
+        &ben,
+        "plan=Go",
+        "--derived-from",
+        &fact_of(&ada, &cleo, "job"),
+    ]);
+    ada.done(&["fact", "change", &cleo, "job=cook"]);
+    let out = ada.done(stale);
+    assert!(found(&out).contains(&ben.as_str()), "ask#R1088: {out}");
+    assert_eq!(rows(&out, "unsure"), [row.as_str()], "ask#R1088: {out}");
+    // What rests on such a text is unsure itself.
+    let next = old(&cleo, "text", "Call Ben", &asks);
+    let out = ada.done(stale);
+    let row = format!("{cleo},Cleo,text,Call Ben,\"Ben: text is unsure itself\"");
+    assert_eq!(rows(&out, "unsure")[0], row, "R1081: {out}");
+    // The same word stands wherever a person reads it.
+    let shown = ada.done(&["fact", "show", &ben, "text"]);
+    assert!(
+        shown.contains(",unsure}:") && !shown.contains("stale"),
+        "R1081: {shown}"
+    );
+    let shown = ada.done(&["datum", "show", &next]);
+    assert!(
+        shown.contains("unsure: \"Ben: text is unsure itself\""),
+        "R1081: {shown}"
+    );
+    let json = ada.json(stale);
+    let unsure = &json["answers"][0]["unsure"];
+    assert_eq!(
+        (&unsure["count"], &unsure["counted_all"]),
+        (&json!(2), &json!(true)),
+        "R1078"
+    );
+    let fit = &unsure["datums"][1]["fits"][0];
+    let why = "job nurse of Cleo had ended before this was said";
+    assert_eq!(
+        (&fit["state"], &fit["stale"], &fit["unsure"]),
+        (&json!("unsure"), &Value::Null, &json!(why)),
+        "R1081"
+    );
+    assert!(
+        ada.json(&["datum", "search", "ben"])["answers"][0]
+            .get("unsure")
+            .is_none(),
+        "R1078"
+    );
+    // The option that listed them was never released.
+    assert_eq!(ada.run(&["datum", "search", "--cannot-tell"]).status, 2, "R1075");
+    // A correction of such a text is based on what holds now, since DNA could never tell of it.
+    let out = ada.done(&["fact", "correct", &ben, "text=Ask the cook"]);
+    assert!(out.contains("sources_moved[1]"), "R1080: {out}");
+    assert!(!ada.done(stale).contains(",text,Ask the cook"), "capture#R1074");
+}
+
+#[test]
+fn each_table_of_what_is_stale_stops_by_itself() {
+    let World { ada, cleo, .. } = world();
     let nurse = fact_of(&ada, &cleo, "job");
     ada.done(&["fact", "change", &cleo, "job=doctor"]);
-    // As a program can record it, and as DNA did before.
-    let old = json!({ "do": "capture", "by": ada.me, "datums": [{ "content": "Ask the nurse",
-        "connects": { "subject": ben, "field": "text", "derived from": nurse } }] });
-    ada.done(&["do", &old.to_string()]);
+    let texts = (0..35).map(|at| json!({ "content": format!("Tip {at}"), "connects": { "derived from": nurse } }));
+    let all = json!({ "do": "capture", "by": ada.me, "datums": texts.collect::<Vec<_>>() });
+    ada.done(&["do", &all.to_string()]);
     let told = ada.run(&["datum", "search", "--stale"]);
     assert!(
-        told.out
-            .starts_with("found: nothing is stale\ncannot_tell: 1 thing or note\n"),
+        told.out.contains("\nunsure_count: 35\nunsure[30]{"),
         "R1077: {}",
         told.out
     );
-    let out = ada.follow(&told.help()[0]).done();
-    assert_eq!(found(&out), [ben.as_str()], "R1075: {out}");
-    assert!(out.contains("cannot tell: job nurse of Cleo had ended"), "R1081: {out}");
-    let json = ada.json(&["datum", "search", "--stale"]);
-    assert_eq!(json["answers"][0]["unknown_count"], 1, "ask#R1088");
-    let told = ada.run(&["datum", "search", "--stale", "--cannot-tell"]);
-    assert_eq!((told.status, told.help().len()), (2, 2), "R1075: {}", told.out);
-    ada.follow_all(&told);
-    // A correction of such a text is based on what holds now, since DNA could never tell of it.
-    let out = ada.done(&["fact", "correct", &ben, "text=Ask the doctor"]);
-    assert!(out.contains("sources_moved[1]"), "R1080: {out}");
-    assert_eq!(
-        ada.done(&["datum", "search", "--cannot-tell"]),
-        "found: DNA can tell of everything whether it is stale\n",
+    assert!(
+        !told.out.contains("found_count") && told.out.contains("more: true"),
         "R1077"
     );
-    ada.done(&["fact", "change", &cleo, "job=vet"]);
-    let out = ada.done(&["datum", "search", "--stale"]);
-    assert_eq!(found(&out), [ben.as_str()], "capture#R1074: {out}");
-    assert!(!out.contains("cannot_tell"), "R1077: {out}");
+    let full = ada.done(&["datum", "search", "--stale", "--full"]);
+    assert!(
+        full.contains("\nunsure[35]{") && !full.contains("unsure_count"),
+        "R1077: {full}"
+    );
 }

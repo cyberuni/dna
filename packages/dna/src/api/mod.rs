@@ -12,8 +12,9 @@ pub use request::Request;
 
 use crate::{
     ask::{
-        moment, newest, person, Aliased, Condition, Is, Listing, Made, Match, Member, Network, Only, Others, Place,
-        Reader, Refusal, Said, Schema, Search, Settings, Toward, Way, Which, Whose, Words, WorldTime,
+        moment, newest, person, Aliased, Condition, FoundIn, Is, Listing, Made, Match, Member, Network, Only, Others,
+        Place, Reader, Refusal, Said, Schema, Search, Settings, Toward, Way, Which, Whose, Words, WorldTime,
+        MOST_SCOPES,
     },
     capture::{views, Capture, Edit, Edited, Meaning, NewDatum, NewView, Question, Ref, Start, Unless, Who, Written},
     copy::{self, elsewhere},
@@ -27,7 +28,7 @@ use names::Names;
 use part::{After, Part};
 use request::{Asked, AskedCopy, AskedFact, AskedKind, AskedPart, AskedState, AskedUnless, AskedWithout, OneOrMany};
 use serde_json::{json, Map, Value};
-use std::{cell::RefCell, collections::HashSet, num::NonZeroUsize, rc::Rc};
+use std::{cell::RefCell, num::NonZeroUsize, rc::Rc};
 
 type Answer = Result<Value, Failure>;
 
@@ -851,20 +852,11 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             facts,
             derived_from,
             stale,
-            unknown,
             history_too,
             most,
             asked,
         } => {
-            let state = match (stale, unknown) {
-                (true, true) => {
-                    let why = "`stale` and `unknown` are two states, and a text is in one of them";
-                    return Err(Failure::new("not-understood", why));
-                }
-                (true, false) => Some(State::Stale),
-                (false, true) => Some(State::Unknown),
-                (false, false) => None,
-            };
+            let state = stale.then_some(State::Stale);
             let is_of_kept = state.is_some() || !derived_from.is_empty();
             let settings = match is_of_kept {
                 true => to_untimed(&names, asked, now)?,
@@ -884,7 +876,6 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             for fact in facts {
                 search.facts.push(to_asked_fact(&names, &reader, fact)?);
             }
-            let met = Rc::new(RefCell::new(HashSet::new()));
             let mut sources = vec![];
             let judge = match asked.at {
                 None => Some(Rc::new(RefCell::new(Judge::new(&reader)?))),
@@ -894,46 +885,51 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 let from = derived_from.iter().map(|id| names.id(id));
                 let from = from.collect::<Result<Vec<_>, _>>()?;
                 let most = search.limits.proposed;
-                search.kept = Some(RefCell::new(derive::kept(judge, &from, state, &met, most)?));
+                search.kept = Some(RefCell::new(derive::kept(judge, &from, state, most)?));
                 sources = from;
             }
             if search.words.is_none() && search.facts.is_empty() && search.kept.is_none() {
                 return Err(Failure::new(
                     "not-understood",
-                    "a search needs words, a fact, what something was derived from, `stale`, or `unknown`",
+                    "a search needs words, a fact, what something was derived from, or `stale`",
                 ));
             }
             let all = reader.search(&search)?;
-            // Of what DNA cannot tell, one who looks for what is stale wants to know too (R1088).
-            let has_unknown = *stale && met.borrow().contains(&State::Unknown);
-            let untold = match (&judge, has_unknown) {
+            // One who looks for what needs another look wants to know too of what DNA cannot tell (R1088).
+            // Each kept answer is judged once for both searches.
+            let mut unsure = match (&judge, *stale) {
                 (Some(judge), true) => {
                     let most = search.limits.proposed;
-                    let kept = derive::kept(judge, &sources, Some(State::Unknown), &met, most)?;
+                    let kept = derive::kept(judge, &sources, Some(State::Unknown), most)?;
                     search.kept = Some(RefCell::new(kept));
-                    reader.search(&search)?
+                    reader.search(&search)?.into_iter()
                 }
-                _ => vec![],
+                _ => vec![].into_iter(),
+            };
+            drop(search);
+            let listed = |all: &FoundIn| -> Result<Value, Failure> {
+                let of = |one| shape::found(&names, &reader, one, all.scope, judge.as_deref());
+                let datums = all.found.iter().map(of).collect::<Result<Vec<_>, _>>()?;
+                Ok(json!({ "count": all.count, "counted_all": all.counted_all, "datums": datums }))
             };
             let mut answers = vec![];
-            for (nth, found) in all.into_iter().enumerate() {
-                let mut shown = vec![];
-                for one in &found.found {
-                    shown.push(shape::found(&names, &reader, one, found.scope, judge.as_deref())?);
+            for mut found in all {
+                let mut answer = listed(&found)?;
+                if let Some(unsure) = unsure.next() {
+                    answer["unsure"] = listed(&unsure)?;
+                    found.history_dropped |= unsure.history_dropped;
+                    for scope in unsure.also_in {
+                        if !found.also_in.contains(&scope) && found.also_in.len() < MOST_SCOPES {
+                            found.also_in.push(scope);
+                        }
+                    }
                 }
-                answers.push(json!({
-                    "scope": found.scope.map(|id| names.text(id)),
-                    "count": found.count,
-                    "counted_all": found.counted_all,
-                    "datums": shown,
-                    "also_in": names.texts(&found.also_in),
-                    "history_dropped": found.history_dropped,
-                }));
-                if let (true, Some(answer)) = (*stale, answers.last_mut()) {
-                    answer["unknown_count"] = untold.get(nth).map_or(0, |one| one.count).into();
-                }
+                answer["scope"] = found.scope.map(|id| names.text(id)).into();
+                answer["also_in"] = names.texts(&found.also_in).into();
+                answer["history_dropped"] = found.history_dropped.into();
+                answers.push(answer);
             }
-            drop((search, judge));
+            drop(judge);
             used = Some(reader);
             json!({ "answers": answers })
         }

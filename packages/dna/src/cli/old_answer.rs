@@ -62,8 +62,8 @@ fn stale() -> Vec<Word> {
 /// The group typed alone.
 pub fn alone(view: Option<&String>) -> Stop {
     gone(
-        "`answer` is gone: `datum search --stale` finds what needs another look, and `--derived-from` says what a text \
-         was worked out from",
+        "`answer` is gone: `datum search --stale` finds what is stale, and `--derived-from` says what a text \
+         was derived from",
         vec![stale()],
         view,
     )

@@ -971,7 +971,8 @@ fn linked(folder: &Path, count: usize) {
 }
 
 /// ask#R1072 and reach#R1084: a search is answered within 100 ms. 100,000 things have one job, a city of 1,000, and a
-/// note that all hold one word. Every hundredth has a summary, and half of these are stale.
+/// note that all hold one word. Every hundredth has a summary. Half of these are stale, and of a
+/// quarter DNA cannot tell.
 fn search(folder: &Path, count: usize, program: Option<&str>) {
     const THINGS: usize = 100_000;
     fs::create_dir_all(folder).unwrap();
@@ -994,7 +995,12 @@ fn search(folder: &Path, count: usize, program: Option<&str>) {
                 fact(note, &format!("Works in ward {at} with others{rare}")),
             ]);
             if at % 100 == 0 {
-                let text = NewDatum::fact(thing, summary).with("A short summary");
+                let mut text = NewDatum::fact(thing, summary).with("A short summary");
+                if at % 400 == 100 {
+                    let ended = loader.put(vec![NewDatum::fact(thing, size).with("small")]);
+                    loader.put(vec![NewDatum::new().link(v::REMOVES, ended)]);
+                    text = text.link(v::DERIVED_FROM, ended);
+                }
                 loader.put(vec![text.link(v::DERIVED_FROM, thing).link(v::DERIVED_FROM, hub)]);
             }
             if at % 200 == 0 {

@@ -24,13 +24,11 @@ pub struct Search {
     /// After `--`, everything is a word, also a=b
     #[arg(last = true, value_name = "WORD")]
     words: Vec<String>,
-    /// Only what was worked out from something that has changed since, so that it needs another look
+    /// Only what is stale: a text of which a source has changed since. What DNA is unsure
+    /// of follows in a table of its own
     #[arg(long)]
     stale: bool,
-    /// Only what was worked out from something of which DNA cannot tell whether it has changed since
-    #[arg(long)]
-    cannot_tell: bool,
-    /// Only what was worked out from this datum. Given several times, from each of them
+    /// Only what was derived from this datum. Given several times, from each of them
     #[arg(long, value_name = "DATUM")]
     derived_from: Vec<String>,
     /// Also find by what no longer holds, or does not hold yet, and tell what became of it
@@ -104,10 +102,8 @@ impl Search {
         let (plain, others): (Vec<&Part>, Vec<&Part>) = parts.iter().partition(is_plain);
         let mut all = command(&["datum", "search"]);
         all.extend(plain.into_iter().map(Part::written));
-        for (flag, is_typed) in [("--stale", self.stale), ("--cannot-tell", self.cannot_tell)] {
-            if is_typed {
-                all.extend(command(&[flag]));
-            }
+        if self.stale {
+            all.extend(command(&["--stale"]));
         }
         for from in &self.derived_from {
             all.extend(command(&["--derived-from", from]));
@@ -137,43 +133,29 @@ impl Search {
         self.typed(parts, self.history, &self.asked.scopes)
     }
 
-    /// The same with this one of the two states.
-    fn in_state(&self, parts: &[Part], state: &'static str) -> Vec<Word> {
-        let is_state = |word: &Word| word == "--stale" || word == "--cannot-tell";
-        let mut all = self.again(parts);
-        // A word to search for can be written so too, but only after these.
-        if let Some(at) = all.iter().position(is_state) {
-            all[at] = state.into();
-            if self.stale && self.cannot_tell {
-                all.remove(at + 1);
-            }
-        }
-        all
-    }
-
-    fn asks_state(&self) -> bool {
-        self.stale || self.cannot_tell
-    }
-
-    /// The words for a search that found nothing. When only a state was asked for, they say it plainly.
-    fn found_nothing(&self, counted_all: bool) -> String {
+    /// The words for a search that found nothing. When only `--stale` asked for it, they say it plainly.
+    fn found_nothing(&self, counted_all: bool, has_unsure: bool) -> String {
         let of = match self.derived_from.as_slice() {
             [] => String::new(),
-            [from] => format!(" that was worked out from {from}"),
-            _ => return self.nothing_fits(counted_all),
+            [from, ..] => format!(" that was derived from {from}"),
         };
-        match (self.stale, self.cannot_tell, self.parts().is_empty()) {
-            (true, _, true) if counted_all => format!("nothing{of} is stale"),
-            (true, _, true) => format!("nothing{of} was found to be stale among the newest that DNA looked at"),
-            (_, true, true) if counted_all => format!("DNA can tell of everything{of} whether it is stale"),
-            _ => self.nothing_fits(counted_all),
+        let is_plain = self.stale && self.parts().is_empty() && self.derived_from.len() < 2;
+        match (is_plain, counted_all, has_unsure) {
+            (true, true, true) => format!("nothing{of} is known to be stale"),
+            (true, true, false) => format!("nothing{of} is stale"),
+            (true, false, _) => format!("nothing{of} was found to be stale among the newest that DNA looked at"),
+            (false, true, true) => format!("nothing is known to be stale of what fits: {}", self.said(false)),
+            (false, ..) => self.nothing_fits(counted_all),
         }
     }
 
     fn nothing_fits(&self, counted_all: bool) -> String {
         match counted_all {
-            true => format!("0 things or notes fit: {}", self.said()),
-            false => format!("nothing found among the newest that DNA looked at: {}", self.said()),
+            true => format!("0 things or notes fit: {}", self.said(self.stale)),
+            false => format!(
+                "nothing found among the newest that DNA looked at: {}",
+                self.said(self.stale)
+            ),
         }
     }
 
@@ -230,23 +212,14 @@ impl Search {
                 ));
             }
         }
-        if self.stale && self.cannot_tell {
-            let message =
-                "`--stale` finds what is stale, and `--cannot-tell` what DNA cannot tell of. Give one of them";
-            return Err(self.misread(
-                message,
-                vec![self.in_state(&all, "--stale"), self.in_state(&all, "--cannot-tell")],
-            ));
-        }
         let words = self.words();
         let has_words = words.iter().any(|word| has_word(word));
-        let asks_nothing =
-            words.is_empty() && self.facts().is_empty() && !self.asks_state() && self.derived_from.is_empty();
+        let asks_nothing = words.is_empty() && self.facts().is_empty() && !self.stale && self.derived_from.is_empty();
         if asks_nothing || (!words.is_empty() && !has_words) {
             let message = match asks_nothing {
                 true => {
                     "datum search takes words, or field=value, or both. `--stale` and `--derived-from` find what was \
-                     worked out from something"
+                     derived from something"
                 }
                 false => "there is no letter and no digit in the words to search for",
             };
@@ -293,17 +266,17 @@ impl Search {
                 names.ask(&json!({
                     "do": "search",
                     "words": (!words.is_empty()).then(|| words.join(" ")),
-                    "facts": facts, "derived_from": from, "stale": self.stale, "unknown": self.cannot_tell, "history_too": self.history,
+                    "facts": facts, "derived_from": from, "stale": self.stale, "history_too": self.history,
                     "most": if cli.out.is_json() || cli.out.full { LISTED } else { SHOWN },
                     "asked": asked,
                 }))?
             }
-            true => nothing(&names, &asked)?,
+            true => nothing(&names, &asked, self.stale)?,
         };
         let found = Answer::read(&names, &asked, answer)?;
         let is_unknown = note.is_some();
         let note = note.or_else(|| {
-            let is_open = found.count == 0 && !found.counted_all;
+            let is_open = found.count.most == 0 && !found.count.is_all;
             is_open.then(|| "DNA did not look at everything. One more word or fact helps".to_owned())
         });
         match cli.out.is_json() {
@@ -343,7 +316,7 @@ impl Search {
     }
 
     /// What was typed to find something by, as it is said when nothing fits.
-    fn said(&self) -> String {
+    fn said(&self, with_stale: bool) -> String {
         let mut all = vec![];
         for part in self.parts() {
             let (Part::Words(word) | Part::Fact(word)) = part;
@@ -352,11 +325,8 @@ impl Search {
                 false => word,
             });
         }
-        if self.stale {
+        if with_stale {
             all.push("--stale".into());
-        }
-        if self.cannot_tell {
-            all.push("--cannot-tell".into());
         }
         all.extend(self.derived_from.iter().map(|from| format!("--derived-from {from}")));
         all.join(" ")
@@ -372,10 +342,10 @@ impl Search {
     ) -> Result<(), Stop> {
         let view = names.view()?.to_owned();
         let tells_scope = self.asked.scopes.len() > 1;
-        let (mut rows, mut others) = (vec![], vec![]);
-        let mut stale = found.stale.iter();
-        for scope in each(&found.answer["answers"]) {
-            for thing in each(&scope["datums"]) {
+        let (mut rows, mut unsure, mut others) = (vec![], vec![], vec![]);
+        let mut told = found.told.iter();
+        for (scope, list, is_unsure) in found.lists() {
+            for thing in each(&list["datums"]) {
                 let whole = self.name(cli, &found, asked, thing);
                 let mut mark = shown::marks(thing);
                 if let Some(became) = became(names, thing)?.filter(|became| ["corrected", "removed"].contains(became)) {
@@ -390,8 +360,11 @@ impl Search {
                         row.insert("name".into(), cli.out.cut(whole.clone()));
                     }
                     self.tell_fit(cli, names, asked, &found, (scope, thing, fit), &whole, &mut row)?;
-                    let told = fit["state"].is_string().then(|| stale.next()).flatten();
-                    row.insert("stale".into(), told.map_or_else(|| "".into(), |one| one.words(cli)));
+                    let told = fit["state"].is_string().then(|| told.next()).flatten();
+                    for (name, words) in told.map_or_else(stale::untold, |one| one.columns(cli)) {
+                        let is_why = is_unsure && at == 0 && name == "unsure";
+                        row.insert(if is_why { "why" } else { name }.into(), words);
+                    }
                     if tells_scope {
                         row.insert("scope".into(), shown::who(&found.answer, &scope["scope"]));
                     }
@@ -404,8 +377,9 @@ impl Search {
                         let more = thing["more_fits"].as_u64().filter(|more| *more > 0);
                         row.insert("more_fits".into(), more.map_or_else(|| "".into(), Value::from));
                         row.insert("marks".into(), mark.join("; ").into());
-                        rows.push(row);
-                    } else {
+                        let table = if is_unsure { &mut unsure } else { &mut rows };
+                        table.push(row);
+                    } else if !others.contains(&row) {
                         others.push(row);
                     }
                 }
@@ -430,6 +404,8 @@ impl Search {
                 "value",
                 "links_to",
                 "stale",
+                "unsure",
+                "why",
                 "scope",
                 "by",
                 "at",
@@ -440,30 +416,22 @@ impl Search {
             shown::filled(rows, &may_go)
         };
         let mut told = Shown::new(cli.out.steps());
-        let is_empty = rows.is_empty();
-        let is_cut = rows.len() < found.count;
-        if is_cut || (!found.counted_all && !is_empty) {
-            told.put(
-                "found_count",
-                match found.counted_all {
-                    true => found.count.into(),
-                    false => Value::from(format!("at least {}", found.count)),
-                },
-            );
+        let is_cut = rows.len() < found.count.most || unsure.len() < found.unsure.most;
+        let is_empty = rows.is_empty() && unsure.is_empty();
+        let first = rows.first().or(unsure.first()).map(|row| row["datum"].clone());
+        let none = self.found_nothing(found.count.is_all, !unsure.is_empty());
+        if let Some(count) = found.count.beside(rows.len()) {
+            told.put("found_count", count);
         }
-        let first = rows.first().map(|row| row["datum"].clone());
-        told.list("found", columns(rows), &self.found_nothing(found.counted_all));
+        told.list("found", columns(rows), &none);
+        if let Some(count) = found.unsure.beside(unsure.len()) {
+            told.put("unsure_count", count);
+        }
+        if !unsure.is_empty() {
+            told.put("unsure", columns(unsure));
+        }
         if !others.is_empty() {
             told.put("also_fits", columns(others));
-        }
-        let untold = found.untold;
-        if untold > 0 {
-            let things = if untold == 1 {
-                "thing or note"
-            } else {
-                "things or notes"
-            };
-            told.put("cannot_tell", format!("{untold} {things}"));
         }
         if let Some(note) = note {
             told.put("note", note);
@@ -484,9 +452,6 @@ impl Search {
                 .command(&facts::asked_in(show, &self.asked, &self.asked.scopes), Some(&view));
         }
         let parts = self.parts();
-        if untold > 0 {
-            told.steps.command(&self.in_state(&parts, "--cannot-tell"), Some(&view));
-        }
         for scope in found.also_in.iter().filter_map(Value::as_str) {
             told.steps
                 .command(&self.typed(&parts, self.history, &[scope.to_owned()]), Some(&view));
@@ -593,17 +558,49 @@ impl Search {
     }
 }
 
+/// How many there are, or at least are when DNA did not look at all.
+struct Count {
+    most: usize,
+    is_all: bool,
+}
+
+impl Count {
+    fn of<'v>(lists: impl Iterator<Item = &'v Value>) -> Self {
+        let mut all = Count { most: 0, is_all: true };
+        for list in lists {
+            let count = list["count"].as_u64().unwrap_or(0);
+            all.most += usize::try_from(count).unwrap_or(usize::MAX);
+            all.is_all &= list["counted_all"] == true;
+        }
+        all
+    }
+
+    /// What is said beside a table with so many rows, when the rows do not say it.
+    fn beside(&self, shown: usize) -> Option<Value> {
+        match self.is_all {
+            true => (shown < self.most).then(|| self.most.into()),
+            false => (shown > 0).then(|| format!("at least {}", self.most).into()),
+        }
+    }
+}
+
 /// What was found, and what is said of each kept answer in it.
 struct Answer {
     answer: Value,
-    /// What is told of each datum that fitted and is a kept answer, in the order of the answer.
-    stale: Vec<stale::Told>,
-    count: usize,
-    counted_all: bool,
-    /// How many fit but for that DNA cannot tell whether they are stale.
-    untold: usize,
+    /// What is told of each datum that fitted and is a kept answer, in the order of `lists`.
+    told: Vec<stale::Told>,
+    count: Count,
+    /// Those of which DNA cannot tell whether they are stale.
+    unsure: Count,
     history_dropped: bool,
     also_in: Vec<Value>,
+}
+
+/// The lists of an answer to a search: of each scope what was found, and then what DNA is unsure of.
+fn lists(answer: &Value) -> impl Iterator<Item = (&Value, &Value, bool)> {
+    let scopes = || each(&answer["answers"]);
+    let unsure = scopes().map(|scope| (scope, &scope["unsure"], true));
+    scopes().map(|scope| (scope, scope, false)).chain(unsure)
 }
 
 fn each(all: &Value) -> impl Iterator<Item = &Value> {
@@ -611,54 +608,57 @@ fn each(all: &Value) -> impl Iterator<Item = &Value> {
 }
 
 impl Answer {
+    fn lists(&self) -> impl Iterator<Item = (&Value, &Value, bool)> {
+        lists(&self.answer)
+    }
+
     fn read(names: &Names<'_>, asked: &Value, answer: Value) -> Result<Self, Stop> {
-        let fits = each(&answer["answers"])
-            .flat_map(|scope| each(&scope["datums"]))
+        let fits = lists(&answer)
+            .flat_map(|(_, list, _)| each(&list["datums"]))
             .flat_map(|thing| each(&thing["fits"]));
         let reports = fits.filter(|fit| fit["state"].is_string()).map(|fit| Report {
             id: fit["id"].as_str().unwrap_or_default().to_owned(),
             state: fit["state"].clone(),
             because: fit["because"].clone(),
         });
-        let stale = stale::told(names, asked, reports.collect())?;
+        let told = stale::told(names, asked, reports.collect())?;
         let scopes = || each(&answer["answers"]);
-        let count = |scope: &Value, name: &str| {
-            let count = scope[name].as_u64().unwrap_or(0);
-            usize::try_from(count).unwrap_or(usize::MAX)
-        };
         let mut also_in: Vec<Value> = vec![];
         for one in scopes().flat_map(|scope| each(&scope["also_in"])) {
             if !also_in.contains(one) && !scopes().any(|scope| scope["scope"] == *one) {
                 also_in.push(one.clone());
             }
         }
-        let untold = scopes().map(|scope| count(scope, "unknown_count")).sum();
-        let count = scopes().map(|scope| count(scope, "count")).sum();
-        let counted_all = scopes().all(|scope| scope["counted_all"] == true);
+        let count = Count::of(scopes());
+        let unsure = Count::of(scopes().map(|scope| &scope["unsure"]).filter(|list| list.is_object()));
         let history_dropped = scopes().any(|scope| scope["history_dropped"] == true);
         Ok(Answer {
             count,
-            counted_all,
-            untold,
+            unsure,
             history_dropped,
             also_in,
-            stale,
+            told,
             answer,
         })
     }
 
     fn json(mut self, cli: &Cli<'_>, note: Option<String>) {
-        let mut stale = self.stale.iter();
-        for scope in self.answer["answers"].as_array_mut().into_iter().flatten() {
-            for thing in scope["datums"].as_array_mut().into_iter().flatten() {
+        let mut told = self.told.iter();
+        let mut tell = |list: &mut Value| {
+            for thing in list["datums"].as_array_mut().into_iter().flatten() {
                 for fit in thing["fits"].as_array_mut().into_iter().flatten() {
                     if let (true, Some(fit)) = (fit["state"].is_string(), fit.as_object_mut()) {
-                        if let Some(told) = stale.next() {
+                        if let Some(told) = told.next() {
                             told.put(fit);
                         }
                     }
                 }
             }
+        };
+        if let Some(scopes) = self.answer["answers"].as_array_mut() {
+            scopes.iter_mut().for_each(&mut tell);
+            let unsure = scopes.iter_mut().filter_map(|scope| scope.get_mut("unsure"));
+            unsure.for_each(&mut tell);
         }
         if let Some(note) = note {
             self.answer["note"] = note.into();
@@ -673,14 +673,18 @@ fn of_alias(field: &str) -> bool {
 }
 
 /// The answer to a search that nothing can fit, as DNA would give it.
-fn nothing(names: &Names<'_>, asked: &Value) -> Result<Value, Stop> {
+fn nothing(names: &Names<'_>, asked: &Value, stale: bool) -> Result<Value, Stop> {
     // The settings are looked at all the same.
     names.ask(&json!({ "do": "alias", "alias": "", "asked": asked }))?;
     let scopes = asked["scopes"].as_array().cloned().unwrap_or_else(|| vec![Value::Null]);
     let answers = scopes.into_iter().map(|scope| {
-        json!({
+        let mut answer = json!({
             "scope": scope, "count": 0, "counted_all": true, "datums": [], "also_in": [], "history_dropped": false,
-        })
+        });
+        if stale {
+            answer["unsure"] = json!({ "count": 0, "counted_all": true, "datums": [] });
+        }
+        answer
     });
     Ok(json!({ "answers": answers.collect::<Vec<_>>(), "names": {} }))
 }

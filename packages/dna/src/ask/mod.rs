@@ -18,7 +18,7 @@ pub use left::{Condition, Only};
 pub use newest::{Made, Which};
 pub use reader::{Moment, Reader};
 pub use schema::Schema;
-pub use search::{Found, FoundIn, Is, Kept, Search};
+pub use search::{Found, FoundIn, Is, Kept, Search, MOST_SCOPES};
 pub use sets::Aliased;
 pub use sets::{Member, Members, MembersPart, Thread};
 pub use state::{FieldState, Other, Others, Reading, Standing};

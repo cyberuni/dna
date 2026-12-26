@@ -547,9 +547,11 @@ impl Show {
         if let Some(told) = told {
             match reading.cli.out.is_json() {
                 true => told.put(&mut head),
-                false => drop(Some(told.words(reading.cli)).filter(|words| words != "").map(|words| {
-                    head.insert("stale".into(), words);
-                })),
+                false => {
+                    let columns = told.columns(reading.cli).into_iter();
+                    let columns = columns.filter(|(_, words)| words != "");
+                    head.extend(columns.map(|(name, words)| (name.to_owned(), words)));
+                }
             }
         }
         let mut put = |name: &str, value: Value| {
@@ -584,7 +586,7 @@ impl Show {
                     "into" => strings(value).join(" ").into(),
                     "marks" => strings(value).join("; ").into(),
                     // It is short already.
-                    "stale" => value.clone(),
+                    "stale" | "unsure" => value.clone(),
                     _ => cli.out.cut(value.clone()),
                 },
             );

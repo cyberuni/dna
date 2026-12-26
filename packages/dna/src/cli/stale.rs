@@ -30,9 +30,39 @@ pub struct Told {
     lines: Vec<(String, String)>,
 }
 
+/// The two states that are told, as a person reads them.
+const STATES: [&str; 2] = ["stale", "unsure"];
+
+/// The columns of a table for one that is no kept answer.
+pub fn untold() -> [(&'static str, Value); 2] {
+    STATES.map(|state| (state, "".into()))
+}
+
 impl Told {
-    /// The words of a column or a line: the first reasons, or all of them.
-    pub fn words(&self, cli: &Cli<'_>) -> Value {
+    /// The state as a person reads it. Programs have `unknown` for `unsure`.
+    fn state(&self) -> &str {
+        match self.state.as_str() {
+            Some("unknown") => "unsure",
+            state => state.unwrap_or_default(),
+        }
+    }
+
+    /// The columns `stale` and `unsure` of a table, of which one at most has words.
+    pub fn columns(&self, cli: &Cli<'_>) -> [(&'static str, Value); 2] {
+        STATES.map(|state| {
+            (
+                state,
+                if state == self.state() {
+                    self.words(cli)
+                } else {
+                    "".into()
+                },
+            )
+        })
+    }
+
+    /// The first reasons, or all of them.
+    fn words(&self, cli: &Cli<'_>) -> Value {
         if cli.out.full {
             return Some(self.whole())
                 .filter(|all| !all.is_null())
@@ -57,8 +87,15 @@ impl Told {
 
     /// Puts what JSON has of it into a row or an answer.
     pub fn put(&self, row: &mut Map<String, Value>) {
-        row.insert("stale".into(), self.whole());
-        row.insert("state".into(), self.state.clone());
+        for state in STATES {
+            let words = if state == self.state() {
+                self.whole()
+            } else {
+                Value::Null
+            };
+            row.insert(state.into(), words);
+        }
+        row.insert("state".into(), self.state().into());
         row.insert("because".into(), self.because.clone());
     }
 }
@@ -321,18 +358,10 @@ impl<'n, 'a> Known<'n, 'a> {
                         Some((thing, field, _)) => (thing, self.name(&field)),
                         None => ((*one).to_owned(), self.told(one)),
                     };
-                    let words = match (is_unknown, thing == own || thing == *one) {
-                        (false, _) => format!("{name} is stale itself"),
-                        (true, true) => format!("cannot tell: nor can it be told of {name}"),
-                        (true, false) => {
-                            format!(
-                                "cannot tell: nor can it be told of {name} of {}",
-                                short(&self.name(&thing))
-                            )
-                        }
-                    };
+                    let state = if is_unknown { "unsure" } else { "stale" };
+                    let words = format!("{name} is {state} itself");
                     Line {
-                        is_named: is_unknown || thing == *one,
+                        is_named: thing == *one,
                         ..said(&thing, words)
                     }
                 })
@@ -345,7 +374,7 @@ impl<'n, 'a> Known<'n, 'a> {
                 };
                 vec![Line {
                     is_named: true,
-                    ..said(&about, format!("cannot tell: {}", why(&reason["why"], &name)))
+                    ..said(&about, why(&reason["why"], &name))
                 }]
             }
             cause => self.differs(source, &about, cause == "corrected", (&was, &now), &reason["totals"])?,

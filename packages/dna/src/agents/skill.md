@@ -97,7 +97,7 @@ dna thread post thread:plans 'Yes' --answers <message>
 
 ### Keep what you worked out
 
-Say which facts a text was worked out from, by `fact` in `fact show`:
+Name the facts a text is derived from, by `fact` in `fact show`:
 
 ```sh
 dna fact add server:web summary='Runs Ubuntu 24.04' --derived-from <fact>
@@ -105,9 +105,9 @@ dna datum search --stale
 dna fact change server:web summary='Runs Ubuntu 26.04'
 ```
 
-A text derived from a whole thing becomes stale with each new fact about it.
+A text derived from a whole thing goes stale with each new fact about it.
 
-`stale` says why a text is stale, such as `Ubuntu version was 24.04, now 26.04`. Say it again with `fact change`, which bases it on what holds now.
+`stale` says why: `Ubuntu version was 24.04, now 26.04`. For `unsure`, look yourself. Say it again with `fact change`: its sources are then what holds now.
 
 ### Look further
 

@@ -1,11 +1,11 @@
 ---
-title: Know when a summary is out of date
-description: Keep a summary with what it was made from, and ask DNA which summaries no longer hold.
+title: Know when a summary is stale
+description: Keep a summary with what it was derived from, and ask DNA which summaries are stale.
 ---
 
 **The need.** An agent wrote a good summary last month. Since then something under it changed. Nobody knows which summaries to write again.
 
-**What you get.** Each summary names what it came from. When that changes, DNA lists the summary as stale, and says why.
+**What you get.** Each summary names its sources. When one changes, DNA lists the summary as stale, and says why.
 
 You need the `dna` program, from [step 1 of the tutorial](/dna/start/#1-install-the-program), and a terminal with bash or zsh.
 
@@ -19,13 +19,13 @@ dna datum add "web server" os="Ubuntu 24.04" "ssh port"=2222 --alias web-server
 
 ## 2. Keep the summary
 
-Say what the summary was made from, with `--derived-from`. Name it once for each thing:
+Say what the summary was derived from, which means worked out from, with `--derived-from`. Name it once for each thing:
 
 ```sh
 dna fact add web-server summary="Runs Ubuntu 24.04 and takes ssh on port 2222." --derived-from web-server --by helper
 ```
 
-The summary is a fact of the web server, as its version is. This one sums up all that is known of the server, so it names the server, and each new fact about it makes the summary stale. For a text that rests on one fact, name that fact, as `dna fact show web-server os` gives it in the column `fact`.
+The summary is a fact of the web server, as its version is. This one sums up all that is known of the server, so it names the server, and each new fact about it makes the summary stale. For a text that was derived from one fact, name that fact, as `dna fact show web-server os` gives it in the column `fact`.
 
 ## 3. Something changes
 
@@ -52,7 +52,7 @@ dna datum search --stale
 found: nothing is stale
 ```
 
-The new summary is based on what holds now about the web server, and you need not name it again. The old one is in the history: `dna fact show web-server summary --history`.
+The new summary is derived from what holds now about the web server, and you need not name it again. The old one is in the history: `dna fact show web-server summary --history`.
 
 ## 5. Let an agent use it
 
@@ -77,4 +77,4 @@ We tried an earlier form of this on 2026-12-24 with a small model, Claude Haiku.
 
 ## Next
 
-- Read how [kept answers](/dna/concepts/kept-answers/) work.
+- Read how [derived texts](/dna/concepts/kept-answers/) work.

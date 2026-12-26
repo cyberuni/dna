@@ -108,7 +108,7 @@ export interface Requests {
 		value?: Id
 		meaning?: 'happened' | 'recorded wrongly'
 		starts?: string
-		/** What the new value was worked out from. Without it, what happened is based on what holds now in the place of the old ones. */
+		/** What the new value was derived from. Without it, what happened is derived from what holds now in the place of the old ones. */
 		derived_from?: Id[]
 		view?: string
 		by: Id
@@ -142,12 +142,10 @@ export interface Requests {
 		words?: string
 		/** Facts that hold: a content, or a datum as `value`. The field `alias` with a text finds by an alias. */
 		facts?: { field: Id; content?: Content; value?: Id }[]
-		/** Only what was worked out from each of these, directly or through others. */
+		/** Only what was derived from each of these, directly or through others. */
 		derived_from?: Id[]
-		/** Only what is stale. */
+		/** Only what is stale. The answer has what is `unknown` beside it, as `unsure`. */
 		stale?: boolean
-		/** Only what DNA cannot tell of. Not with `stale`. */
-		unknown?: boolean
 		/** Also by what was corrected or removed, what ended, and what starts later. */
 		history_too?: boolean
 		/** For each scope. 30 without it, and 1000 at most. */
@@ -357,7 +355,7 @@ export interface Said extends Datum {
 	recording: Recording | null
 }
 
-/** `unknown` means that DNA cannot tell. */
+/** `unknown` means that DNA cannot tell. People read `unsure`. */
 export type Freshness = 'fresh' | 'stale' | 'unknown'
 /** Why nothing holds in the place of a datum. */
 export type Gone = 'erased' | 'removed' | 'ended' | 'not-counted'
@@ -479,6 +477,8 @@ export interface Answers {
 			count: number
 			counted_all: boolean
 			datums: Found[]
+			/** With `stale`: those of which DNA cannot tell whether they are stale. `most` holds for them by themselves. */
+			unsure?: { count: number; counted_all: boolean; datums: Found[] }
 			/** Other scopes in which something fits. */
 			also_in: Id[]
 			/** A fact that would have been a match, had it held what was asked for, is dropped. */

@@ -331,7 +331,8 @@ struct Asked {
     words: Option<&'static str>,
     facts: Vec<(Id, Is)>,
     from: Vec<Id>,
-    stale: bool,
+    /// `stale`, or what DNA cannot tell of, which it gives beside it (R1088).
+    state: Option<State>,
     history_too: bool,
 }
 
@@ -658,12 +659,15 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
             };
             parts.push(self.part(scope, &fits, &|_| true));
         }
-        if let (Some(judge), true) = (&self.judge, self.asked.stale || !self.asked.from.is_empty()) {
+        if let (Some(judge), true) = (&self.judge, self.asked.state.is_some() || !self.asked.from.is_empty()) {
             let derived: Vec<BTreeSet<Id>> = self.asked.from.iter().map(|from| self.worked_out(*from)).collect();
             let fits = |one: &Datum| {
                 !self.sources(one.id).is_empty() && derived.iter().all(|derived| derived.contains(&one.id))
             };
-            let is_stale = |id| !self.asked.stale || judge.borrow_mut().report(id).unwrap().state == State::Stale;
+            let is_stale = |id| {
+                let is = |state| judge.borrow_mut().report(id).unwrap().state == state;
+                self.asked.state.is_none_or(is)
+            };
             parts.push(self.part(scope, &fits, &is_stale));
         }
         let mut found = BTreeMap::new();
@@ -692,11 +696,9 @@ fn searched<'n>(
         limits,
         kept: None,
     };
-    if asked.stale || !asked.from.is_empty() {
+    if asked.state.is_some() || !asked.from.is_empty() {
         let judge = Rc::new(RefCell::new(Judge::new(&reader).unwrap()));
-        let state = asked.stale.then_some(State::Stale);
-        let met = Rc::new(RefCell::new(HashSet::new()));
-        let kept = derive::kept(&judge, &asked.from, state, &met, limits.proposed).unwrap();
+        let kept = derive::kept(&judge, &asked.from, asked.state, limits.proposed).unwrap();
         search.kept = Some(RefCell::new(kept));
     }
     let found = reader.search(&search).unwrap();
@@ -741,7 +743,7 @@ fn compare(
     }
     all.sort_by_key(|one| one.id);
     all.dedup_by_key(|one| one.id);
-    let needs_judge = asked.stale || !asked.from.is_empty();
+    let needs_judge = asked.state.is_some() || !asked.from.is_empty();
     let judge = needs_judge.then(|| Rc::new(RefCell::new(Judge::new(&reader).unwrap())));
     let plain = Plain {
         reader: &reader,
@@ -896,6 +898,7 @@ fn check(steps: &[Step], seed: usize) -> Result<(), TestCaseError> {
             };
             (field, is)
         };
+        let state = if at / 18 % 3 == 0 { State::Unknown } else { State::Stale };
         let mut asked = Asked {
             history_too: at.is_multiple_of(5),
             ..Default::default()
@@ -907,11 +910,11 @@ fn check(steps: &[Step], seed: usize) -> Result<(), TestCaseError> {
                 asked.words = Some(pick(&texts, at / 9));
                 asked.facts = vec![fact(at / 11)];
             }
-            3 => asked.stale = true,
+            3 => asked.state = Some(state),
             4 => asked.from = vec![pick(&world.all, at / 9)],
             5 => {
                 asked.from = vec![pick(&world.things, at / 9 % 7)];
-                asked.stale = at.is_multiple_of(2);
+                asked.state = at.is_multiple_of(2).then_some(state);
             }
             6 => {
                 asked.from = vec![pick(&world.things, at / 9 % 7)];
@@ -920,7 +923,7 @@ fn check(steps: &[Step], seed: usize) -> Result<(), TestCaseError> {
             7 => asked.facts = vec![fact(at / 9), fact(at / 13)],
             _ => {
                 asked.words = Some(pick(&texts, at / 9));
-                asked.stale = at.is_multiple_of(2);
+                asked.state = at.is_multiple_of(2).then_some(state);
             }
         }
         let mut settings = Settings::of(world.view, NOW);
@@ -941,7 +944,7 @@ fn check(steps: &[Step], seed: usize) -> Result<(), TestCaseError> {
                 settings.recorded_by = Some(RecordedBy::Datum(point));
             }
         }
-        if (at / 11).is_multiple_of(4) && !asked.stale && asked.from.is_empty() {
+        if (at / 11).is_multiple_of(4) && asked.state.is_none() && asked.from.is_empty() {
             settings.world_time = Some(WorldTime::Time(moment::parse("2041-01-01").unwrap()));
         }
         hits += compare(&memory, &file, &world, &settings, &asked)?;
@@ -974,7 +977,7 @@ fn a_remark_at_the_end_of_a_long_chain_tells_of_its_thing() {
         words: Some("zebra"),
         facts: vec![],
         from: vec![],
-        stale: false,
+        state: None,
         history_too: false,
     };
     let settings = Settings::of(world.view, NOW);
@@ -1017,7 +1020,7 @@ fn a_search_over_a_long_chain_of_changes_ends() {
                 words,
                 facts: vec![],
                 from,
-                stale,
+                state: stale.then_some(State::Stale),
                 history_too,
             };
             let found = searched(&store, &settings, &asked, Limits::default()).0.remove(0);
@@ -1112,12 +1115,12 @@ fn more_than_a_search_looks_at_is_told_and_an_exact_name_is_found() {
     file.capture(&wrong, NOW).unwrap();
     let settings = Settings::of(world.view, NOW);
     let nurse = || vec![(job, Is::Content(Content::Text("nurse".into())))];
-    let ask = |words, facts, stale| {
+    let ask = |words, facts, stale: bool| {
         let asked = Asked {
             words,
             facts,
             from: vec![],
-            stale,
+            state: stale.then_some(State::Stale),
             history_too: false,
         };
         searched(&file, &settings, &asked, Limits::default()).0.remove(0)

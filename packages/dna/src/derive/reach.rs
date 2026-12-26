@@ -139,7 +139,6 @@ pub fn kept<'k, N: Network + ?Sized>(
     judge: &Rc<RefCell<Judge<'k, N>>>,
     from: &[Id],
     state: Option<State>,
-    met: &Rc<RefCell<HashSet<State>>>,
     most: usize,
 ) -> Result<Kept<'k>, Refusal> {
     let (proposed, is_all) = match from {
@@ -147,17 +146,14 @@ pub fn kept<'k, N: Network + ?Sized>(
         from => (judge.borrow().from_each(from)?.into_iter().rev().collect(), true),
     };
     let known: Option<HashSet<Id>> = (!from.is_empty()).then(|| proposed.iter().copied().collect());
-    let (judge, met) = (Rc::clone(judge), Rc::clone(met));
+    let judge = Rc::clone(judge);
     let fits = move |id| {
         if known.as_ref().is_some_and(|known| !known.contains(&id)) {
             return Ok(false);
         }
         let Some(state) = state else { return Ok(true) };
         match judge.borrow_mut().report(id) {
-            Ok(report) => {
-                met.borrow_mut().insert(report.state);
-                Ok(report.state == state)
-            }
+            Ok(report) => Ok(report.state == state),
             Err(FreshRefusal::NotDerived(_)) => Ok(false),
             Err(FreshRefusal::Asking(refusal)) => Err(refusal),
         }

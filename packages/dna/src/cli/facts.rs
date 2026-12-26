@@ -72,7 +72,7 @@ pub struct Add {
     /// A datum that is why
     #[arg(long, value_name = "DATUM")]
     because: Vec<String>,
-    /// A datum that the text was worked out from. DNA says when it needs another look. Name the one fact that you used:
+    /// A source: a datum that the text was derived from, which means worked out from. DNA says when the text is stale. Name the one fact that you used:
     /// after a whole thing, each new fact about it makes the text stale
     #[arg(long, value_name = "DATUM")]
     derived_from: Vec<String>,
@@ -97,8 +97,8 @@ pub struct Change {
     since: Option<String>,
     #[arg(long, alias = "start", hide = true, conflicts_with = "since")]
     starts: Option<String>,
-    /// A datum that the new text was worked out from, best the one fact that you used. Without it, a changed text
-    /// is based on what holds now of what it had
+    /// A source: a datum that the new text was derived from, best the one fact that you used. Without it, a changed
+    /// text is derived from what holds now in the place of its sources
     #[arg(long, value_name = "DATUM")]
     derived_from: Vec<String>,
     /// Who says it
@@ -1382,7 +1382,7 @@ impl Change {
                 ),
                 // Those that had ended were refused before, so this one is the fact that is changed.
                 Some("source-ended") => {
-                    let message = "a text is not worked out from the fact that it takes the place of";
+                    let message = "a text is not derived from the fact that it takes the place of";
                     let refused = json!({ "cause": "source-ended", "message": message });
                     let offered = self.typed_from(verb, &words, &[]);
                     Stop::offered(refused, Told::Commands(vec![offered], Some(view.clone())))

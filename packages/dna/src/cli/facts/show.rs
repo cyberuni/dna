@@ -600,8 +600,8 @@ impl Now {
         let told = stale::of(names, asked, &self.kept)?;
         let of = |row: &Value| row.as_str().and_then(|id| told.get(id));
         for row in &mut self.rows {
-            let words = of(&row["fact"]).map_or_else(|| "".into(), |told| told.words(cli));
-            row.insert("stale".into(), words);
+            let columns = of(&row["fact"]).map_or_else(stale::untold, |told| told.columns(cli));
+            row.extend(columns.map(|(name, words)| (name.to_owned(), words)));
         }
         for row in &mut self.detail {
             if let (Some(told), Some(row)) = (of(&row["fact"]), row.as_object_mut()) {
@@ -776,7 +776,10 @@ pub fn labelled(
         }
     }
     links::parted(&mut rows);
-    Ok(shown::filled(rows, &["since", "by", "fact", "marks", "stale"]))
+    Ok(shown::filled(
+        rows,
+        &["since", "by", "fact", "marks", "stale", "unsure"],
+    ))
 }
 
 /// The other scopes that the state of a thing names.
@@ -1095,10 +1098,9 @@ fn items(cli: &Cli<'_>, people: &Value, rows: &[Row], with_field: bool, history:
             }
             put("fact", row.fact.clone().into());
             put("marks", row.marks.join("; ").into());
-            put(
-                "stale",
-                row.stale.as_ref().map_or_else(|| "".into(), |told| told.words(cli)),
-            );
+            for (name, words) in row.stale.as_ref().map_or_else(stale::untold, |told| told.columns(cli)) {
+                put(name, words);
+            }
             if !row.scope.is_null() {
                 put("scope", row.scope.clone());
             }
@@ -1111,7 +1113,10 @@ fn items(cli: &Cli<'_>, people: &Value, rows: &[Row], with_field: bool, history:
         }
     }
     links::parted(&mut items);
-    shown::filled(items, &["since", "until", "into", "by", "removed_by", "marks", "stale"])
+    shown::filled(
+        items,
+        &["since", "until", "into", "by", "removed_by", "marks", "stale", "unsure"],
+    )
 }
 
 /// Writes what was asked about the past of a thing, a field, or one fact.

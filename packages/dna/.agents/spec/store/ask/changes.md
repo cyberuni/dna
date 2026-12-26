@@ -1074,11 +1074,15 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 
 Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: text.
 
+Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
+
 ## UC49.1
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
 
 Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: text.
+
+Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
 
 ## UC49.2
 
@@ -1100,6 +1104,8 @@ Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: 
 
 Revised on 2026-12-26: a text that was said again could keep a source that had ended, and then nobody was told any more (decisions#D150). Updated: text.
 
+Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
+
 ## R1062
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
@@ -1109,6 +1115,8 @@ Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: 
 Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
 
 Revised on 2026-12-26: a text that was said again could keep a source that had ended, and then nobody was told any more (decisions#D150). Updated: text.
+
+Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
 
 ## R1063
 
@@ -1135,6 +1143,8 @@ Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: 
 Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
 
 Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: text.
+
+Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
 
 ## R1067
 
@@ -1172,6 +1182,10 @@ A cold judge of the spec found the refusal missing, 2026-12-25 (decisions#D150).
 
 Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: text.
 
+Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
+
 ## R1088
 
 Found on 2026-12-26, when a text that was said again kept a source that had ended (decisions#D150). The coordinating agent asked for it, and the form is the agent's choice. Added.
+
+Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.

@@ -1,9 +1,9 @@
 ---
-title: Kept answers
-description: An answer can be kept as a datum that names what it was worked out from, so DNA can tell whether it still stands.
+title: Derived texts
+description: A text can name what it was derived from, so DNA can tell when it is stale.
 ---
 
-A summary, an index entry and an agent's conclusion are all worked out from something else. When you record one, name its **sources** with `--derived-from`. When a source changes, DNA says that the text is stale, and why:
+A summary, an index entry and an agent's conclusion are all **derived from** something else, which means worked out from it. When you record such a text, name its **sources** with `--derived-from`. When a source changes, DNA says that the text is stale, and why:
 
 ```sh
 dna fact show trip hotel               # the column `fact` has the identity of the fact
@@ -11,28 +11,28 @@ dna fact add trip summary="Two nights at the Hilton" --derived-from <fact>
 dna fact change trip hotel=Ritz
 dna datum show trip                    # says: hotel was Hilton, now Ritz
 dna datum search --stale               # what in the store is stale?
-dna datum search --derived-from trip   # what was worked out from this, or a fact about it?
+dna datum search --derived-from trip   # what was derived from this, or a fact about it?
 ```
 
-Name the facts that you used. A text that was worked out from a whole thing becomes stale with each new fact about that thing, so name a thing only when the text sums up all of it.
+Name the facts that you used. A text that was derived from a whole thing becomes stale with each new fact about that thing, so name a thing only when the text sums up all of it.
 
-`datum add`, `fact add`, `fact change` and `fact correct` take `--derived-from`, once for each source. In the data, the kept answer connects each source in the role `derived from`.
+`datum add`, `fact add`, `fact change` and `fact correct` take `--derived-from`, once for each source. In the data, the text connects each source in the role `derived from`. The specification and the requests of programs call such a text a **kept answer**. The two are the same.
 
-## Fresh, stale or unknown
+## Fresh, stale or unsure
 
 | DNA says | When |
 | --- | --- |
-| **Stale** | A source was corrected or erased, came to be in doubt, or gives something else now than when it was read. So is an answer that rests on a stale one |
-| **Unknown** | DNA cannot tell, such as when a source is by someone whose datums do not count, or is a version of something in another store |
+| **Stale** | A source was corrected or erased, came to be in doubt, or gives something else now than when it was read. So is a text that was derived from a stale one |
+| **Unsure** | DNA cannot tell, such as when a source is by someone whose datums do not count, or is a version of something in another store |
 | **Fresh** | Otherwise |
 
-Nothing is marked when a source changes. DNA compares each source as it was when it was read with how it is now, each time you ask. So an answer can also go stale because time passed, and you can ask what was stale last week.
+Nothing is marked when a source changes. DNA compares each source as it was when it was read with how it is now, each time you ask. So a text can also go stale because time passed, and you can ask what was stale last week.
 
-`datum show`, `fact show` and `datum search` say it in words, in the column or line `stale`. A change of another thing begins with its name, such as `Cleo: job was nurse, now doctor`. As JSON, each kept answer has its `state`, and one that is not fresh comes with `because`: which source, the `cause`, and what that source gave only then (`was`) and only now (`now`). When a field is read as a sum, `totals` gives the total then and the total now.
+`datum show`, `fact show` and `datum search` say it in words, in the column or line `stale` or `unsure`. A change of another thing begins with its name, such as `Cleo: job was nurse, now doctor`. As JSON, each such text has its `state`, and one that is not fresh comes with `because`: which source, the `cause`, and what that source gave only then (`was`) and only now (`now`). When a field is read as a sum, `totals` gives the total then and the total now.
 
 ## What to name as a source
 
-| Name | And the answer goes stale when |
+| Name | And the text goes stale when |
 | --- | --- |
 | A fact | That fact is corrected or ends |
 | A thing, such as a person | Any fact about it changes, or a new one is added |
@@ -51,7 +51,7 @@ A reading is a small datum that stands for one part of a thing. This one stands 
 }
 ```
 
-The `part` is a field, or a role. With `"part": "because"` and a battle, the reading stands for everything the battle caused, and a new effect makes the answer stale. For a story, add `claimed in`, and `starts at` for a point on its timeline: who Ann is at chapter 10 stays fresh when chapter 12 is written.
+The `part` is a field, or a role. With `"part": "because"` and a battle, the reading stands for everything the battle caused, and a new effect makes the text stale. For a story, add `claimed in`, and `starts at` for a point on its timeline: who Ann is at chapter 10 stays fresh when chapter 12 is written.
 
 ## Write it again
 
@@ -61,15 +61,15 @@ Say a stale text again with `fact change`:
 dna fact change trip summary="Two nights at the Ritz"
 ```
 
-It is then based on what holds now. A source that had ended gives way to the fact that took its place, and the answer lists both under `sources_moved`. A source that was removed or erased, with nothing in its place, is left out and listed under `sources_left_out`. Name others with `--derived-from`, and they take the place of the old ones. A fact that no longer holds is refused there, with the command that names the one that does.
+It is then derived from what holds now. A source that had ended gives way to the fact that took its place, and the command lists both under `sources_moved`. A source that was removed or erased, with nothing in its place, is left out and listed under `sources_left_out`. Name others with `--derived-from`, and they take the place of the old ones. A fact that no longer holds is refused there, with the command that names the one that does.
 
 `fact correct` is for a text that was worded wrongly. It keeps the sources as they were read, so a stale text stays stale.
 
-Of some texts DNA cannot tell, such as one that rests on a thing of which nothing is recorded. `datum search --stale` counts them as `cannot_tell`, and `datum search --cannot-tell` lists them.
+Of some texts DNA is unsure, such as one that was derived from a thing of which nothing is recorded. `datum search --stale` lists them after the stale ones, in a table `unsure` that says why. Programs get the state `unknown` for these.
 
 ## Through others
 
-What rests on a stale answer is stale too. `datum search --derived-from` also finds what was worked out from the datum through another answer, and `datum show` says how many things and notes have such a text under `derived_from_it`, and how many of these have a stale one under `stale_from_it`.
+What was derived from a stale text is stale too. `datum search --derived-from` also finds what was derived from the datum through another text, and `datum show` says how many things and notes have such a text under `derived_from_it`, and how many of these have a stale one under `stale_from_it`.
 
 ## Say when you read it
 
@@ -77,7 +77,7 @@ An agent can read, think for minutes, and only then capture. To have DNA notice 
 
 ## After a change
 
-A program that follows the changes of a store can hand all the datums of one change to the request `derived`, and gets every answer that it reached. A change of whose datums count, or of the order of a timeline, is the exception: ask without naming a datum then.
+A program that follows the changes of a store can hand all the datums of one change to the request `derived`, and gets every text that it reached. A change of whose datums count, or of the order of a timeline, is the exception: ask without naming a datum then.
 
 ## Mentioning is not deriving
 
@@ -85,7 +85,7 @@ A scene that mentions Ann is not stale when her age is corrected. A summary of w
 
 ## Not built yet
 
-DNA cannot look into other stores, so an answer that rests on a version of a file or an issue there is `unknown`. Copy what you need into DNA as facts, as the [GitHub example](https://github.com/cyberuni/dna/tree/main/packages/dna/examples) does. An answer also cannot name the question it answers yet, because questions are not datums yet.
+DNA cannot look into other stores, so a text that was derived from a version of a file or an issue there is `unsure`. Copy what you need into DNA as facts, as the [GitHub example](https://github.com/cyberuni/dna/tree/main/packages/dna/examples) does. A text also cannot name the question it answers yet, because questions are not datums yet.
 
 ## In the specification
 

@@ -116,11 +116,9 @@ pub enum Request {
         /// Worked out from every one of these.
         #[serde(default)]
         derived_from: Vec<String>,
+        /// The answer then also has those of which DNA cannot tell, as `unsure`.
         #[serde(default)]
         stale: bool,
-        /// Only those of which DNA cannot tell whether they are stale. Not with `stale`.
-        #[serde(default)]
-        unknown: bool,
         /// Also by what was corrected or removed, what ended, and what starts later.
         #[serde(default)]
         history_too: bool,

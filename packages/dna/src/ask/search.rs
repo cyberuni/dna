@@ -67,7 +67,7 @@ const OF_A_REASON: usize = 100;
 /// The most datums that are given to say why one thing fits (R1066).
 const MOST_FITS: usize = 10;
 /// The most scopes that are named (R1069).
-const MOST_SCOPES: usize = 5;
+pub const MOST_SCOPES: usize = 5;
 
 /// What is asked. At least one part of it has to be there.
 #[derive(Default)]

@@ -8,3 +8,9 @@
 | Spec | Sections | Judge | Date | Commit | Inputs |
 | --- | --- | --- | --- | --- | --- |
 | README.md | all | claude-sonnet-5-6 | 2026-12-26 | 1aad066 | README.md@2372bfac2d20 |
+
+## Review rounds
+
+| Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| README.md | 0 |  | claude-sonnet-5-6 |  |  |  | 7504e5869d99 | 2026-12-26 | a35feab |

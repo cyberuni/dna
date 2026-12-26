@@ -287,7 +287,7 @@ enum DatumDo {
     Add(new_datum::Add),
     /// Show all about one datum: a thing, a note, or a fact. Its name, aliases and facts, who recorded it, and what links to it
     Show(datum_show::Show),
-    /// Find things and notes by words, by facts, and by what they were worked out from
+    /// Find things and notes by words, by facts, and by what they were derived from
     ///
     /// All that is given has to fit, and each result says what fitted. Those that are called so come first, and then the
     /// newest. Everything after `--` is words, also `a=b`.

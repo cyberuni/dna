@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useApp, useDna } from './app.ts'
-import { datumSearch, type Page, type Summary } from './dna/index.ts'
+import { datumSearch, draftTerminal, type Page, type Summary } from './dna/index.ts'
 import { datumHref } from './route.ts'
 
 export function Name({ of }: { of: { id: string; name: string } }) {
@@ -94,6 +94,114 @@ export function Confirm({
 				</button>
 			</span>
 		</form>
+	)
+}
+
+/**
+ * A confirmation with the code that only the terminal shows. A refusal stays in the dialog.
+ */
+export function CodeConfirm({
+	action,
+	onConfirm,
+	onCancel,
+}: {
+	action: string
+	onConfirm: (code: string) => Promise<unknown>
+	onCancel: () => void
+}) {
+	const [code, setCode] = useState('')
+	const [refused, setRefused] = useState<string>()
+	const terminal = draftTerminal()
+	return (
+		<form
+			onSubmit={async (event: FormEvent) => {
+				event.preventDefault()
+				setRefused(undefined)
+				try {
+					await onConfirm(code)
+				} catch (error) {
+					setRefused((error as Error).message)
+					setCode('')
+				}
+			}}
+		>
+			<p>
+				Run <code>dna open code</code> in your terminal, and type the code it shows. A program that only controls this
+				browser cannot read it.
+			</p>
+			{terminal && (
+				<figure className="sample">
+					<figcaption>
+						Sample for this draft: what your terminal would print. The real portal never gets the code.
+					</figcaption>
+					<pre data-testid="terminal">{terminal}</pre>
+				</figure>
+			)}
+			<label>
+				Code from your terminal
+				<input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" spellCheck={false} />
+			</label>
+			<Refusal error={refused} />
+			<span className="buttons">
+				<button type="submit" className="danger" disabled={code.trim().length !== 6}>
+					{action}
+				</button>
+				<button type="button" onClick={onCancel}>
+					Cancel
+				</button>
+			</span>
+		</form>
+	)
+}
+
+/**
+ * The buttons of a row, in one of two ways. `always` shows them all. `quiet` shows them on the row that has the
+ * pointer or the focus, keeps what deletes in a menu, and on a phone shows one button that opens them.
+ * Quiet buttons are only unseen, so the keyboard and a screen reader always reach them.
+ */
+export function RowActions({ what, children, erase }: { what: string; children?: ReactNode; erase?: ReactNode }) {
+	const { buttons } = useApp()
+	const [open, setOpen] = useState(false)
+	if (!children && !erase) return null
+	if (buttons === 'always') {
+		return (
+			<span className="buttons">
+				{children}
+				{erase}
+			</span>
+		)
+	}
+	return (
+		<div className="quiet">
+			<button
+				type="button"
+				className="opener"
+				aria-expanded={open}
+				aria-label={`Actions for ${what}`}
+				onClick={() => setOpen(!open)}
+			>
+				Actions
+			</button>
+			<span className="buttons">
+				{children}
+				{erase && (
+					<details
+						className="rowmenu"
+						onKeyDown={(e) => {
+							if (e.key !== 'Escape') return
+							e.currentTarget.open = false
+							e.currentTarget.querySelector('summary')?.focus()
+						}}
+						onBlur={(e) => {
+							if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false
+						}}
+					>
+						<summary aria-label={`More for ${what}`}>⋯</summary>
+						<div>{erase}</div>
+					</details>
+				)}
+			</span>
+		</div>
 	)
 }
 

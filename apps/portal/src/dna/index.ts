@@ -61,6 +61,7 @@ export const followed = () => version
 export function loadSample(options: { bulk?: number; empty?: boolean } = {}) {
 	state = options.empty ? emptyState() : sampleState(options.bulk ?? BULK)
 	backups = []
+	pending = undefined
 	if (!options.empty) {
 		keep('dna-2026-12-01.dna', false, '2026-12-01T08:00:00.000Z')
 		// Something recorded after that backup, so a restore has something to lose.
@@ -69,6 +70,36 @@ export function loadSample(options: { bulk?: number; empty?: boolean } = {}) {
 	}
 	changed()
 }
+
+// The code of the terminal (Q57). DNA makes one for one action, and only the terminal shows it.
+// It holds for 5 minutes, works once, and ends after 3 wrong tries. No answer to a page carries it.
+
+const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+let pending: { action: string; what: string; code: string; until: number; tries: number } | undefined
+
+function challenge(action: string, what: string) {
+	if (pending?.action === action && Date.now() < pending.until) return
+	const code = [...crypto.getRandomValues(new Uint8Array(6))].map((n) => CODE_LETTERS[n % CODE_LETTERS.length]).join('')
+	pending = { action, what, code, until: Date.now() + 5 * 60_000, tries: 3 }
+}
+
+function confirmed(action: string, code: string | undefined) {
+	if (!pending || pending.action !== action || Date.now() >= pending.until)
+		throw new Refused('That code no longer holds. Close this and start again.')
+	if (code?.trim().toUpperCase() !== pending.code) {
+		pending.tries--
+		if (!pending.tries) pending = undefined
+		throw new Refused(
+			pending ? 'That is not the code. Nothing was changed.' : 'Three wrong codes. Close this and start again.',
+		)
+	}
+	pending = undefined
+}
+
+/** Only for the draft, which has no terminal: a sample of what the terminal would print. */
+export const draftTerminal = () =>
+	pending &&
+	`$ dna open code\nTo ${pending.what}, type this in the portal: ${pending.code}\nIt works once, for 5 minutes.`
 
 // Reading
 
@@ -378,7 +409,7 @@ export async function datumRemove(target: Id, acting: Acting) {
 /** `datum erase <datum> [--field] --yes`. Without `yes` it deletes nothing and says what it would delete. */
 export async function datumErase(
 	id: Id,
-	options: { field?: string; fact?: Id; yes?: boolean },
+	options: { field?: string; fact?: Id; yes?: boolean; code?: string },
 	acting: Acting,
 ): Promise<ErasePlan> {
 	const d = raw(id)
@@ -399,7 +430,13 @@ export async function datumErase(
 		'DNA cannot find it in other texts.',
 	]
 	const what = part ? `${options.field ?? facts[0]?.field} of ${d.name}` : d.name
-	if (!options.yes) return { what, deletes, leaves, done: false }
+	// A whole thing needs the code of the terminal. One fact does not.
+	const action = `erase ${id}`
+	if (!options.yes) {
+		if (!part) challenge(action, `erase ${d.name} for good`)
+		return { what, deletes, leaves, done: false }
+	}
+	if (!part) confirmed(action, options.code)
 
 	const gone = new Set(facts.map((f) => f.id))
 	const texts = new Set(facts.map((f) => f.value))
@@ -819,7 +856,7 @@ export async function storeBackup(): Promise<Backup> {
 }
 
 /** `store restore <file> --yes`. Without `yes` it says what would be lost and changes nothing. */
-export async function storeRestore(name: string, yes: boolean): Promise<RestorePlan> {
+export async function storeRestore(name: string, yes: boolean, code?: string): Promise<RestorePlan> {
 	const backup = backups.find((b) => b.info.name === name)
 	if (!backup) throw new Refused(`No backup is called ${name}.`)
 	const last = backup.state.nextSeq
@@ -837,7 +874,11 @@ export async function storeRestore(name: string, yes: boolean): Promise<RestoreP
 		latest: since.slice(-10).reverse().map(shownStep),
 		comesBack,
 	}
-	if (!yes) return { ...plan, done: false }
+	if (!yes) {
+		challenge(`restore ${name}`, `restore ${name}`)
+		return { ...plan, done: false }
+	}
+	confirmed(`restore ${name}`, code)
 	keep(freeName(`replaced-${now().slice(0, 10)}`), true)
 	state = copy(backup.state)
 	changed()

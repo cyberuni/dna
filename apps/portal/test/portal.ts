@@ -22,4 +22,7 @@ export const heading = (name: string | RegExp) => screen.findByRole('heading', {
 export const status = () => screen.getByRole('status')
 export const openDatumMore = (user: ReturnType<typeof userEvent.setup>) =>
 	user.click(within(screen.getByRole('region', { name: 'The datum itself' })).getByText('More'))
+/** The code, as a person reads it in the terminal. */
+export const terminalCode = async () =>
+	/type this in the portal: (\w{6})/.exec((await screen.findByTestId('terminal')).textContent ?? '')?.[1] as string
 export const table = (name: string | RegExp) => screen.findByRole('table', { name })

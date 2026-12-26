@@ -17,7 +17,7 @@ import {
 	list,
 	listChange,
 } from '../dna/index.ts'
-import { Cell, Confirm, Dialog, Name, Pager, Picker, Refusal } from '../parts.tsx'
+import { Cell, CodeConfirm, Confirm, Dialog, Name, Pager, Picker, Refusal, RowActions } from '../parts.tsx'
 import { listHref } from '../route.ts'
 
 type Erasing = { field?: string; fact?: string }
@@ -157,7 +157,7 @@ export function DatumPage({ id }: { id: string }) {
 					</div>
 				</details>
 			</section>
-			{erasing && <Erase id={id} name={datum.name} what={erasing} close={() => setErasing(undefined)} />}
+			{erasing && <Erase id={id} what={erasing} close={() => setErasing(undefined)} />}
 		</>
 	)
 }
@@ -315,8 +315,23 @@ function FactRow({ fact, erase }: { fact: Fact; erase: (what: Erasing) => void }
 			<Cell label="Said by">
 				{fact.by.name} <small>{day(fact.at)}</small>
 			</Cell>
-			<Cell label="Actions">
-				<span className="buttons">
+			<Cell label="">
+				<RowActions
+					what={said}
+					erase={
+						!fact.erased &&
+						!mode && (
+							<button
+								type="button"
+								className="danger"
+								aria-label={`Erase ${said}`}
+								onClick={() => erase({ fact: fact.id })}
+							>
+								Erase…
+							</button>
+						)
+					}
+				>
 					{!fact.ended && !mode && (
 						<>
 							<button type="button" aria-label={`Change ${said}`} onClick={() => open('change')}>
@@ -334,17 +349,7 @@ function FactRow({ fact, erase }: { fact: Fact; erase: (what: Erasing) => void }
 							</button>
 						</>
 					)}
-					{!fact.erased && !mode && (
-						<button
-							type="button"
-							className="danger"
-							aria-label={`Erase ${said}`}
-							onClick={() => erase({ fact: fact.id })}
-						>
-							Erase…
-						</button>
-					)}
-				</span>
+				</RowActions>
 			</Cell>
 		</tr>
 	)
@@ -426,7 +431,7 @@ function PutOnList({ datum }: { datum: Datum }) {
 }
 
 /** `datum erase`: first what it deletes and leaves, then a confirmation. */
-function Erase({ id, name, what, close }: { id: string; name: string; what: Erasing; close: () => void }) {
+function Erase({ id, what, close }: { id: string; what: Erasing; close: () => void }) {
 	const { acting, run } = useApp()
 	const { data: plan, error } = useDna<ErasePlan>(() => datumErase(id, what, acting), [id])
 	const whole = what.fact === undefined
@@ -450,15 +455,27 @@ function Erase({ id, name, what, close }: { id: string; name: string; what: Eras
 							<li key={line}>{line}</li>
 						))}
 					</ul>
-					<Confirm
-						word={whole ? name : 'erase'}
-						action="Erase for good"
-						onCancel={close}
-						onConfirm={async () => {
-							await run(() => datumErase(id, { ...what, yes: true }, acting), `Erased ${plan.what}.`)
-							close()
-						}}
-					/>
+					{whole ? (
+						<CodeConfirm
+							action="Erase for good"
+							onCancel={close}
+							onConfirm={async (code) => {
+								await datumErase(id, { ...what, yes: true, code }, acting)
+								await run(async () => {}, `Erased ${plan.what}.`)
+								close()
+							}}
+						/>
+					) : (
+						<Confirm
+							word="erase"
+							action="Erase for good"
+							onCancel={close}
+							onConfirm={async () => {
+								await run(() => datumErase(id, { ...what, yes: true }, acting), `Erased ${plan.what}.`)
+								close()
+							}}
+						/>
+					)}
 				</>
 			)}
 		</Dialog>

@@ -9,7 +9,7 @@ import {
 	storeRestore,
 	storeShow,
 } from '../dna/index.ts'
-import { Cell, Confirm, Dialog, Pager, Refusal } from '../parts.tsx'
+import { Cell, CodeConfirm, Dialog, Pager, Refusal, RowActions } from '../parts.tsx'
 import { go } from '../route.ts'
 
 const size = (bytes: number) => `${(bytes / 1_000_000).toFixed(1)} MB`
@@ -74,14 +74,16 @@ export function StorePage() {
 										<Cell label="Holds">
 											{count(backup.datums, 'datum')}, {size(backup.bytes)}
 										</Cell>
-										<Cell label="Actions">
-											<button
-												type="button"
-												aria-label={`Restore ${backup.name}`}
-												onClick={async () => setPlan(await storeRestore(backup.name, false))}
-											>
-												Restore…
-											</button>
+										<Cell label="">
+											<RowActions what={backup.name}>
+												<button
+													type="button"
+													aria-label={`Restore ${backup.name}`}
+													onClick={async () => setPlan(await storeRestore(backup.name, false))}
+												>
+													Restore…
+												</button>
+											</RowActions>
 										</Cell>
 									</tr>
 								))}
@@ -161,12 +163,12 @@ function Restore({ plan, close }: { plan: RestorePlan; close: () => void }) {
 				</>
 			)}
 			<p>The store of now is kept as a backup.</p>
-			<Confirm
-				word="restore"
+			<CodeConfirm
 				action="Restore"
 				onCancel={close}
-				onConfirm={async () => {
-					await run(() => storeRestore(plan.backup.name, true), `Restored ${plan.backup.name}.`)
+				onConfirm={async (code) => {
+					await storeRestore(plan.backup.name, true, code)
+					await run(async () => {}, `Restored ${plan.backup.name}.`)
 					close()
 				}}
 			/>

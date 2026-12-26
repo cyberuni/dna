@@ -17,6 +17,9 @@ It opens in the browser. Add `?empty` to the address to see a store with nothing
 
 One list, Seed catalogue, has 100,000 items.
 
+Under More, at the top, Buttons of a row switches between two ways of showing them.
+Restoring, and erasing a whole thing, ask for a code from the terminal. The draft has no terminal, so the dialog shows a sample.
+
 ## Other commands
 
 | Command | What it does |

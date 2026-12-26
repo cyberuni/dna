@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { goTo, heading, open, openDatumMore, search, status, table } from './portal.ts'
+import { goTo, heading, open, openDatumMore, search, status, table, terminalCode } from './portal.ts'
 
 describe('views', () => {
 	it('shows whom each includes, and changes it, also for what is read', async () => {
@@ -59,7 +59,7 @@ describe('the store', () => {
 		expect(dialog).toHaveTextContent('1 step recorded since then would be lost')
 		expect(dialog).toHaveTextContent('Ada added Books')
 		expect(within(dialog).getByRole('button', { name: 'Restore' })).toBeDisabled()
-		await user.type(within(dialog).getByLabelText(/To confirm/), 'restore')
+		await user.type(within(dialog).getByLabelText('Code from your terminal'), await terminalCode())
 		await user.click(within(dialog).getByRole('button', { name: 'Restore' }))
 		await waitFor(() => expect(status()).toHaveTextContent('Restored'))
 		expect(screen.getByText('replaced by a restore')).toBeVisible()
@@ -76,7 +76,7 @@ describe('the store', () => {
 		await heading('Idea: a shelf for tools')
 		await openDatumMore(user)
 		await user.click(screen.getByRole('button', { name: 'Erase for good…' }))
-		await user.type(await screen.findByLabelText(/To confirm/), 'Idea: a shelf for tools')
+		await user.type(await screen.findByLabelText('Code from your terminal'), await terminalCode())
 		await user.click(screen.getByRole('button', { name: 'Erase for good' }))
 		await goTo(user, 'Store')
 		await user.click(await screen.findByRole('button', { name: 'Back up now' }))

@@ -183,6 +183,8 @@ td {
 	overflow-wrap: anywhere;
 }
 th {
+	/* A heading of one word stays on one line. */
+	white-space: nowrap;
 	font-weight: 600;
 	color: var(--soft);
 }
@@ -311,6 +313,76 @@ dialog form {
 	overflow: hidden;
 	clip-path: inset(50%);
 	white-space: nowrap;
+}
+
+td[data-label="When"] {
+	white-space: nowrap;
+}
+
+/* Quiet buttons: unseen until the row has the pointer or the focus. Unseen, and still there to reach. */
+.quiet .opener {
+	display: none;
+}
+.quiet > .buttons {
+	opacity: 0;
+}
+tr:hover .quiet > .buttons,
+tr:focus-within .quiet > .buttons,
+tr:has([aria-expanded="true"]) .quiet > .buttons {
+	opacity: 1;
+}
+.rowmenu {
+	position: relative;
+}
+.rowmenu > summary {
+	list-style: none;
+	cursor: pointer;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	padding: 0.3rem 0.6rem;
+}
+.rowmenu > div {
+	position: absolute;
+	white-space: nowrap;
+	right: 0;
+	z-index: 2;
+	padding: 0.4rem;
+	background: var(--raised);
+	border: 1px solid var(--line);
+	border-radius: 8px;
+}
+/* Where nothing hovers, one button per row opens its actions. */
+@media (hover: none), (max-width: 40rem) {
+	.quiet .opener {
+		display: inline-block;
+	}
+	.quiet > .buttons {
+		display: none;
+		opacity: 1;
+		margin-top: 0.4rem;
+	}
+	.quiet > .opener[aria-expanded="true"] + .buttons {
+		display: flex;
+	}
+	.rowmenu > div {
+		right: auto;
+		left: 0;
+	}
+}
+
+.sample {
+	margin: 0;
+	border: 1px dashed var(--line);
+	border-radius: 8px;
+	padding: 0.5rem 0.75rem;
+}
+.sample figcaption {
+	color: var(--soft);
+	font-size: 0.875rem;
+}
+.sample pre {
+	margin: 0.4rem 0 0;
+	white-space: pre-wrap;
 }
 
 /* A phone: each row of a table is a card, with the name of each column in front. */

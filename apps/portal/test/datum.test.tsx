@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { goTo, heading, open, openDatumMore, search, status, table } from './portal.ts'
+import { goTo, heading, open, openDatumMore, search, status, table, terminalCode } from './portal.ts'
 
 async function openAnn() {
 	const user = await open()
@@ -122,6 +122,25 @@ describe('one datum', () => {
 	})
 })
 
+describe('quiet buttons', () => {
+	it('can be chosen under More, keeps every action in reach, and puts erasing in a menu of the row', async () => {
+		const user = await openAnn()
+		await user.selectOptions(screen.getByLabelText('Buttons of a row'), 'quiet')
+		// Unseen is a matter of looks: a keyboard and a screen reader still find each button.
+		expect(screen.getByRole('button', { name: 'Change likes tea' })).toBeInTheDocument()
+		const opener = screen.getByRole('button', { name: 'Actions for likes tea' })
+		await user.click(opener)
+		expect(opener).toHaveAttribute('aria-expanded', 'true')
+		const menu = screen.getByLabelText('More for likes tea')
+		expect(menu.closest('details')).toContainElement(
+			screen.getByRole('button', { name: 'Erase likes tea', hidden: true }),
+		)
+		await user.click(menu)
+		await user.click(screen.getByRole('button', { name: 'Erase likes tea' }))
+		expect(await screen.findByRole('dialog')).toHaveTextContent('likes: tea')
+	})
+})
+
 describe('erasing', () => {
 	it('says what will be lost, and does nothing without the typed confirmation', async () => {
 		const user = await openAnn()
@@ -137,11 +156,29 @@ describe('erasing', () => {
 		await heading('Ann')
 
 		await user.click(screen.getByRole('button', { name: 'Erase for good…' }))
-		await user.type(await screen.findByLabelText(/To confirm/), 'Ann')
+		const code = await screen.findByLabelText('Code from your terminal')
+		await user.type(code, 'aaaaaa')
+		await user.click(screen.getByRole('button', { name: 'Erase for good' }))
+		expect(await screen.findByRole('alert')).toHaveTextContent('That is not the code. Nothing was changed.')
+		await user.type(code, (await terminalCode()).toLowerCase())
 		await user.click(screen.getByRole('button', { name: 'Erase for good' }))
 		await heading(/^erased/)
 		await goTo(user, 'Log')
 		expect(await table('Steps, newest first')).not.toHaveTextContent('head nurse')
+	})
+
+	it('ends the code after three wrong tries, so nothing is erased', async () => {
+		const user = await openAnn()
+		await openDatumMore(user)
+		await user.click(screen.getByRole('button', { name: 'Erase for good…' }))
+		const right = await terminalCode()
+		for (const wrong of ['AAAAAA', 'BBBBBB', 'CCCCCC', right]) {
+			await user.type(screen.getByLabelText('Code from your terminal'), wrong)
+			await user.click(screen.getByRole('button', { name: 'Erase for good' }))
+		}
+		expect(await screen.findByRole('alert')).toHaveTextContent('That code no longer holds.')
+		await user.click(screen.getByRole('button', { name: 'Cancel' }))
+		expect(screen.getByText('head nurse')).toBeVisible()
 	})
 
 	it('erases one fact and leaves the rest', async () => {

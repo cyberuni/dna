@@ -38,6 +38,13 @@ function Groceries() {
 export const Search: StoryObj = { render: () => <SearchPage words="" /> }
 export const NothingFound: StoryObj = { render: () => <SearchPage words="zzzz" /> }
 export const Datum: StoryObj = { render: () => <Ann /> }
+export const DatumQuiet: StoryObj = {
+	render: () => (
+		<Frame buttons="quiet">
+			<Ann />
+		</Frame>
+	),
+}
 export const Lists: StoryObj = { render: () => <ListsPage /> }
 export const List: StoryObj = { render: () => <Groceries /> }
 export const Views: StoryObj = { render: () => <ViewsPage /> }

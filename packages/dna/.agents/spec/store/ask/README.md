@@ -172,6 +172,18 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
   - **UC45.5** (assumed) A dropped fact could have been a match: the answer says that history was dropped (E879).
     <!-- ail sdd.from: UC45 -->
 
+### **UC48** (assumed) — See the things and notes that were recorded last (A6.1, A11.2)
+<!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D148; sdd.serves: store#{A6.1, A11.2} -->
+
+- **Trigger:** an actor comes to a store, or back to one, and wants to see what was put there last.
+- **Entry node:** `T` for the question.
+- **Entry points:** the local service (primary); the command line; the endpoint for agents.
+- **Inputs:** how many, and, when wanted, a datum to go on before; the fields to give with each; and, when wanted, the view in use and any of the settings that UC45 takes but for a scope and a world time.
+- **Success:** the things and notes, the one recorded last first, each with its recording and the state of the fields.
+- **Extensions:**
+  - **UC48.1** (assumed) There is none: the answer says so (E897).
+    <!-- ail sdd.from: UC48 -->
+
 ## Decision graph
 
 ```mermaid
@@ -236,6 +248,9 @@ flowchart TD
   S -->|E878: a datum that says the words was erased or dropped| s4[It is not given]
   S -->|E879: a dropped fact could have been a match| s5[Told that history was dropped]
   S -->|E880: the store holds datums captured before DNA kept anything to find them by| s6[The same answer, while DNA prepares them and after]
+  T([A question for what was recorded last])
+  T -->|E896: there are things or notes| t1[Each is given, the one recorded last first, in parts]
+  T -->|E897: there is none| t2[Told that there is none]
 ```
 
 ## Criteria
@@ -439,6 +454,10 @@ flowchart TD
   <!-- ail sdd.from: UC11, UC45; sdd.decided-by: decisions#D147 -->
 - **R262** (assumed) A question for what connects a datum that nothing matches is answered as having no match (E227).
   <!-- ail sdd.from: UC11 -->
+- **R1038** (assumed) A question for what connects one datum in one named role can ask how many matches there are in all, and up to how many datums DNA looks at for it, in each scope apart. The answer then gives, beside the matches or the part asked for, for each scope, the number of matches, and whether DNA looked at all that there are. When DNA looked at all, it is the number that the whole question would give. Else it is the number of matches among those that it looked at. A question that names several datums, or no role, or that wants corrected datums too, is refused as `cannot-count` when it asks so (E226, E227, E233).
+  <!-- ail sdd.from: UC11; sdd.decided-by: decisions#D148 -->
+- **R1040** (assumed) A question for what connects a datum can leave out what names a field. It then gives, and counts, only the datums that connect it so and name no field, such as a note about it (E226, E239).
+  <!-- ail sdd.from: UC11; sdd.decided-by: decisions#D148 -->
 - **R270** (assumed) A question for a part of what connects a datum gives, for each scope it asks about, the number it asks for, or all that remain in that direction when they are fewer, forward from the first recorded or back from the last recorded, in recorded order (K25), or on from a continuation (K32) of such a part in the same direction (E233).
   <!-- ail sdd.from: UC11, store#{K25, K32}; sdd.decided-by: decisions#D57 -->
 - **R290** (assumed) A question for what connects a datum that names no datum is answered as having no match (E227).
@@ -504,6 +523,15 @@ flowchart TD
   <!-- ail sdd.from: UC45; sdd.decided-by: decisions#D127 -->
 - **R942** (assumed) On the reference machine (K13), in a store of about 2 million datums from which nothing was dropped, 1 million of them texts of 4 to 20 words, all captured by a DNA that can find by words, 99 of every 100 single questions, asked one at a time, for the first 100 matches of one or two words, or for a part that goes on, are answered within 50 ms, also for a word of one letter and for a word whose authors do not count (E875).
   <!-- ail sdd.from: UC45, store#K13; sdd.decided-by: decisions#D127 -->
+
+### UC48
+
+- **R1039** (assumed) A question for the newest things and notes gives the datums that somebody recorded for themselves, the one recorded last first (K25). A thing is a datum that connects nothing. A note is a datum with a text that connects something, such as what it is about, what it was derived from, or what it replaces, and a datum that answers another. A datum that says something of another one, or that was made only to be part of another, is neither, whatever text it has: a fact, a membership, the connection and the text of an alias, a merge, a withdrawal, a removal, a confirmation, a recording, a reason that was recorded together with what it is the reason for, what says that a datum has a type, a date that something starts or ends at, a field, a view, the rules of a view, and what DNA records of an erasure, a drop, or a copy. Any other datum that connects something and has no text is neither too. An erased or dropped datum is not given. With a view, only what counts there, is not corrected, and is not removed is given, in whatever scope, with the state of each field that is asked for. Without a view everybody counts, and no state is given (E896, E897).
+  <!-- ail sdd.from: UC48; sdd.decided-by: decisions#D148 -->
+- **R1052** (assumed) The answer for the newest things and notes says whether there are more, and gives the one to go on before. It gives 100 when the question names no number. A question can go on before any datum of the store, also one that is no thing or note. Read so to the end in a store that does not change, each is given once and none is left out (E896).
+  <!-- ail sdd.from: UC48; sdd.decided-by: decisions#D148 -->
+- **R1053** (assumed) On a store of a DNA from before this question, it gives from the first request on the same answer as on a store that was made since (E896).
+  <!-- ail sdd.from: UC48; sdd.decided-by: decisions#D148 -->
 
 ## Open questions
 

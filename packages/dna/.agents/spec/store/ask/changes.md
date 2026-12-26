@@ -987,3 +987,39 @@ A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The m
 ## R1035
 
 A search for old words that left out a removed value would hide it, 2026-12-25 (decisions#D147). The agent chose to give it with what was corrected, and marked apart. Added.
+
+## UC48
+
+`dna datum` alone listed every datum that was stored, such as the text of an alias, and the owner approved that it shows the newest things and notes, 2026-12-25 (decisions#D148). What counts as one is the agent's choice. Added.
+
+## UC48.1
+
+From the decision graph: a store with no thing and no note, 2026-12-25 (decisions#D148). Added.
+
+## R1039
+
+`dna datum` alone listed every datum that was stored, such as the text of an alias, and the owner approved that it shows the newest things and notes, 2026-12-25 (decisions#D148). What counts as one is the agent's choice. Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+## R1052
+
+`dna datum` alone listed every datum that was stored, such as the text of an alias, and the owner approved that it shows the newest things and notes, 2026-12-25 (decisions#D148). What counts as one is the agent's choice. Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+## R1053
+
+`dna datum` alone listed every datum that was stored, such as the text of an alias, and the owner approved that it shows the newest things and notes, 2026-12-25 (decisions#D148). What counts as one is the agent's choice. Added.
+
+## R1038
+
+`datum show` says how many datums link to one, and reading each of 100,000 took seconds, 2026-12-25 (decisions#D148). The form is the agent's choice. Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+## R1040
+
+A thing with many facts can have a few notes about it, and they were found only by reading every fact, 2026-12-25 (decisions#D148). The form is the agent's choice. Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.

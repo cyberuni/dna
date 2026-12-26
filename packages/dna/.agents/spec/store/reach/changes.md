@@ -300,6 +300,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge: which commands
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). The commands have new names. Updated: text.
 
+The owner approved that the first word of `datum add` is the name, and `@` for a link, 2026-12-25 (decisions#D148). Updated: text.
+
 ## R526
 
 Both eras are in use, and many agents still open with a handshake. The versions are named because a program of another version cannot connect. D51 is the evidence.
@@ -638,6 +640,8 @@ The owner approved that `fact show` takes the place of `fact history` and of `da
 
 The owner approved that `drop-replaced` leaves the command line, 2026-12-25 (decisions#D147). Updated: text.
 
+The owner approved that `datum show` takes the place of `get` and `connections`, and that a program captures with `do`, 2026-12-25 (decisions#D148). Updated: text.
+
 ## R575
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). cyberuni/dna#32 proposes the defaults in a table.
@@ -665,6 +669,10 @@ The owner approved `alias` for the connection and what a person types, in place 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Updated: text.
 
 A judge of the text found that the JSON of some commands holds more than DNA answered, 2026-12-25 (decisions#D147). The text follows the program, as the agent chose. Updated: text.
+
+`datum show` answers several questions at once, 2026-12-25 (decisions#D148). Updated: text.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
 
 ## R577
 
@@ -698,6 +706,10 @@ The owner approved `alias` for the connection and what a person types, in place 
 
 A judge of the text found that several values with no rule set are not marked as a disagreement, 2026-12-25 (decisions#D147). The text follows the program, as the agent chose. Updated: text.
 
+`datum get` went, 2026-12-25 (decisions#D148). Updated: text.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
 ## R579
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -724,6 +736,10 @@ Agent's choice, 2026-12-24 (decisions#D127). Added `datum search`. Updated throu
 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Updated: text.
 
+`datum show` has a list of what links to a datum, 2026-12-25 (decisions#D148). Updated: text.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
 ## R582
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Q3 of cyberuni/dna#32.
@@ -748,6 +764,8 @@ A second independent review found that an offered command dropped `--scope`, `--
 
 The option `--starts` is now `--since`, 2026-12-25 (decisions#D147). Updated: text.
 
+`datum add`, `datum show`, and `datum` alone use the only view of a store, 2026-12-25 (decisions#D148). Updated: text.
+
 ## R584
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -759,6 +777,8 @@ Agent's choice, 2026-12-24 (decisions#D123). `derived` is now `answer`. Updated 
 Agent's choice, 2026-12-24 (decisions#D123). The set commands and `fact withdraw`, from trying a todo list, linked notes and a mind map. Updated through the command: text.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner approved that `dna datum` shows the newest things and notes, 2026-12-25 (decisions#D148). Updated: text.
 
 ## R585
 
@@ -814,6 +834,8 @@ The owner approved that every place which takes a datum takes its id, its alias,
 
 Letter case is read as R1002 says, and `datum find` is gone (decisions#D146). Updated: text.
 
+`datum capture` went, 2026-12-25 (decisions#D148). Updated: text.
+
 ## R881
 
 Agent's choice, 2026-12-24 (decisions#D123). A wrong or a shared handle must not change, or erase, some other datum.
@@ -848,6 +870,8 @@ Letter case (decisions#D146). Updated: text.
 
 An exact alias or name of a datum that is not included is not passed over (decisions#D146). Updated: text.
 
+`datum capture` went, 2026-12-25 (decisions#D148). Updated: text.
+
 ## R883
 
 Agent's choice, 2026-12-24 (decisions#D123). A handle and a voice are read in an instance, so each command that reads one must be able to name it.
@@ -861,6 +885,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
 The owner approved that `drop-replaced` leaves the command line, 2026-12-25 (decisions#D147). Updated: text.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
 
 ## R884
 
@@ -876,6 +902,8 @@ Agent's choice, 2026-12-24 (decisions#D123). Naming a new thing needed hand-writ
 
 The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
+The owner approved that the name comes first, that more facts follow, and that `--name` and `--connect` go, 2026-12-25 (decisions#D148). Updated: text.
+
 ## R886
 
 Agent's choice, 2026-12-24 (decisions#D123). A handle that leads to two things is refused everywhere it is used.
@@ -890,6 +918,8 @@ The owner approved `alias` for the connection and what a person types, in place 
 
 Letter case (decisions#D146). Updated: text.
 
+`datum get` went, 2026-12-25 (decisions#D148). Updated: text.
+
 ## R887
 
 Agent's choice, 2026-12-24 (decisions#D123). Saying something about a thing needed hand-written JSON.
@@ -901,6 +931,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). Several `field=value` in one command. Updated: text.
 
 The owner approved that `--starts` becomes `--since`, the word that the history uses, 2026-12-25 (decisions#D147). Updated: text.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
 
 ## R888
 
@@ -932,6 +964,8 @@ The owner approved the new fact commands, 2026-12-25 (decisions#D147). `fact add
 
 A fourth independent review found that a list had no end, 2026-12-25 (decisions#D147). Updated: text.
 
+A value can be a link, 2026-12-25 (decisions#D148). Updated: text.
+
 ## R890
 
 Agent's choice, 2026-12-24 (decisions#D123). An edit needed the identity of the fact.
@@ -945,6 +979,8 @@ The owner approved that `--starts` becomes `--since`, 2026-12-25 (decisions#D147
 A fourth independent review found that a start that is no date was called no identity, 2026-12-25 (decisions#D147). Updated: text.
 
 A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The meaning is the same. Updated: text.
+
+A new value can be a link (R1041), 2026-12-25 (decisions#D148). Updated: text.
 
 ## R891
 
@@ -1170,6 +1206,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 A search leads to the datum (decisions#D146). Updated: text.
 
+`datum connections` went, 2026-12-25 (decisions#D148). Updated: text.
+
 ## R944
 
 Agent's choice, 2026-12-24 (decisions#D127). In the trial, `datum show` refused a text that was exactly the name of one thing, and agents then read the list of changes. R882 then let only a voice be named. Since decisions#D145 a name finds any datum, and the search is offered for a text that leads to none.
@@ -1216,6 +1254,8 @@ The owner approved `alias add` as the command, 2026-12-25 (decisions#D145). Adde
 
 The owner approved that an alias leads to one datum, and what is refused, 2026-12-25, and `alias remove` is offered (decisions#D145). Added. Names the datum (decisions#D145).
 
+`datum get` went, 2026-12-25 (decisions#D148). Updated: text.
+
 ## R986
 
 What cannot be an alias, approved 2026-12-25 (decisions#D145). Added. Holds for `alias change` too (decisions#D145). `field:` is for fields (decisions#D145).
@@ -1228,6 +1268,8 @@ The agent's choice (decisions#D145): the alias would not count, and no command w
 
 So that two of one name can be told apart without another option (decisions#D145). Added. Offers `alias add` (decisions#D145).
 
+`datum get` went, 2026-12-25 (decisions#D148). Updated: text.
+
 ## R989
 
 A mistyped name silently made a datum (decisions#D145). Added. Also tells what was there before (decisions#D145).
@@ -1239,6 +1281,8 @@ The names that `handle` had are refused as those of the rename before are (decis
 ## R992
 
 So that a refusal does not say that nobody has a name that a datum has (decisions#D145). Added.
+
+`datum get` went, 2026-12-25 (decisions#D148). Updated: text.
 
 ## R993
 
@@ -1274,6 +1318,8 @@ Added (decisions#D145).
 
 Letter case (decisions#D146). Updated: text.
 
+`--name` of `datum add` went, 2026-12-25 (decisions#D148). Updated: text.
+
 ## R1000
 
 Added (decisions#D145). Merged datums, and who gave what was connected again (decisions#D145).
@@ -1296,6 +1342,8 @@ The owner approved that a new alias that differs only by case is refused and tha
 
 Independent review, 2026-12-25 (decisions#D146). Two aliases of one command lead nowhere yet, so the refusal names the two texts. The alias that is changed does not stand in its own way. Updated: text.
 
+`--name` of `datum add` went, 2026-12-25 (decisions#D148). Updated: text.
+
 ## R1006
 
 The owner approved that `datum find` goes, 2026-12-25 (decisions#D146). Added.
@@ -1311,6 +1359,8 @@ Independent review, 2026-12-25 (decisions#D146). A part could show no row while 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
 
 A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The meaning is the same. Updated: text.
+
+`datum add` takes the name first, 2026-12-25 (decisions#D148). Updated: text.
 
 ## R1011
 
@@ -1374,6 +1424,8 @@ The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
 
 A list showed what another added under the name of who posted, found by a review, 2026-12-25 (decisions#D147). Updated: text.
 
+`datum get` went, 2026-12-25 (decisions#D148). Updated: text.
+
 ## R1023
 
 The owner approved `fact remove` as no longer holds, with nothing in its place, and the first build brought an earlier value back, 2026-12-25 (decisions#D147). Added.
@@ -1388,6 +1440,8 @@ A value that was planned for later could be neither seen nor cancelled, 2026-12-
 
 A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The meaning is the same. Updated: text.
 
+A link and a word are not one kind of data, 2026-12-25 (decisions#D148). Updated: text.
+
 ## R1025
 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
@@ -1400,15 +1454,21 @@ The owner approved that `fact show` takes the place of `fact history` and of `da
 
 A value that was planned for later could be neither seen nor cancelled, 2026-12-25 (decisions#D147). The brief of the work asked for both. Updated: text.
 
+A link and a word are not one kind of data, 2026-12-25 (decisions#D148). Updated: text.
+
 ## R1027
 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
+
+A link and a word are not one kind of data, 2026-12-25 (decisions#D148). Updated: text.
 
 ## R1028
 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
 
 A value that was planned for later could be neither seen nor cancelled, 2026-12-25 (decisions#D147). The brief of the work asked for both. Updated: text.
+
+A link and a word are not one kind of data, 2026-12-25 (decisions#D148). Updated: text.
 
 ## R1029
 
@@ -1423,3 +1483,65 @@ The owner approved that `fact show` takes the place of `fact history` and of `da
 ## R1031
 
 Found by a review: `job = nurse` made a field with a space at its end, 2026-12-25 (decisions#D147). Added.
+
+## R1041
+
+The owner approved `@` for a link, 2026-12-25 (decisions#D148). What each form means was written down before the build, and is tested over all short values. Added.
+
+## R1042
+
+The owner approved `@` for a link, 2026-12-25 (decisions#D148). What is refused and offered is the agent's choice. Added.
+
+## R1043
+
+The owner approved that the answer says when a word is also an alias or a name, 2026-12-25 (decisions#D148). Where it stays silent is the agent's choice. Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+## R1044
+
+The owner asked that data are separated by structure, 2026-12-25 (decisions#D148). The column is the agent's choice. Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+## R1045
+
+The owner approved that a name can be given twice, and that the answer says so, 2026-12-25 (decisions#D148). Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+## R1046
+
+The owner approved one command that shows all about a datum, 2026-12-25 (decisions#D148). The tables are the agent's choice. Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+## R1047
+
+The brief of the work asked that a long list stops at 30 with the total, 2026-12-25 (decisions#D148). The limits of the count and of JSON are the agent's choice. Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+## R1048
+
+The owner settled that the only view of a store is used without naming it, 2026-12-25 (decisions#D148). What is shown without a view is the agent's choice. Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+## R1049
+
+The owner approved that `dna datum` shows the newest things and notes, 2026-12-25 (decisions#D148). Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+## R1050
+
+The owner approved that the old forms go, and that each is refused with the new one, 2026-12-25 (decisions#D148). Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+## R1051
+
+The brief of the work set this limit, 2026-12-25 (decisions#D148). Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.

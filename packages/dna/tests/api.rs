@@ -1675,3 +1675,60 @@ fn an_edit_keeps_what_a_text_was_worked_out_from() {
     let (_, sources) = edit(&wrong[0], json!({ "meaning": "happened" }));
     assert_eq!(sources, [json!([ada, ben])], "R1074: through what it replaced");
 }
+
+#[test]
+fn a_text_that_is_changed_with_its_source_is_based_on_the_new_one() {
+    let (mut store, me, keys) = searchable();
+    let ada = &keys["ada"];
+    let made = ok(
+        &mut store,
+        json!({ "do": "capture", "by": me, "datums": [
+            { "key": "job", "content": "nurse", "connects": { "subject": ada, "field": keys["job"] } },
+            { "key": "text", "content": "A nurse", "connects": { "subject": ada, "field": "text", "derived from": "#job" } },
+        ] }),
+    );
+    let (text, job) = (&made["keys"]["text"], &made["keys"]["job"]);
+    let edit = |more: Value| {
+        let mut request = json!({ "do": "edit", "by": me, "view": "work", "meaning": "happened" });
+        request
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        request
+    };
+    // It cannot rest on itself, nor on what the same edit ends.
+    let itself = edit(json!({ "fact": text, "content": "x", "derived_from": [text] }));
+    assert_eq!(refused(&mut store, itself)["cause"], "source-ended", "R1087");
+    let done = ok(
+        &mut store,
+        edit(json!({ "fact": text, "content": "A pilot", "also": [{ "fact": job, "content": "pilot" }] })),
+    );
+    let (new, new_job) = (&done["fact"], &done["also"][0]);
+    assert_eq!(
+        done["sources_moved"],
+        json!([{ "datum": job, "now": [new_job] }]),
+        "R1074"
+    );
+    assert!(done.get("sources_left_out").is_none(), "R1074");
+    let asked = json!({ "view": "work" });
+    let state = |store: &mut Memory| {
+        let told = ok(store, json!({ "do": "fresh", "answers": [new], "asked": asked }));
+        told["answers"][0]["state"].clone()
+    };
+    assert_eq!(state(&mut store), "fresh", "R1074");
+    let holding = ok(
+        &mut store,
+        json!({ "do": "holding", "datums": [job, new_job, ada], "asked": asked }),
+    );
+    let told = |datum: &Value, now: &Value| json!({ "datum": datum, "now": [now] });
+    assert_eq!(
+        holding["holding"],
+        json!([told(job, new_job), told(new_job, new_job), told(ada, ada)]),
+        "derive#R1086"
+    );
+    // Named by itself, a source that has ended is refused, with what holds now.
+    let named = edit(json!({ "fact": new, "content": "x", "derived_from": [job] }));
+    assert_eq!(refused(&mut store, named)["cause"], "source-ended", "R1087");
+    ok(&mut store, edit(json!({ "fact": new_job, "content": "vet" })));
+    assert_eq!(state(&mut store), "stale", "R1074");
+}

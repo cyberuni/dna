@@ -108,7 +108,7 @@ export interface Requests {
 		value?: Id
 		meaning?: 'happened' | 'recorded wrongly'
 		starts?: string
-		/** What the new value was worked out from. Without it, what happened keeps the sources of the old value, but for erased ones. */
+		/** What the new value was worked out from. Without it, what happened is based on what holds now in the place of the old ones. */
 		derived_from?: Id[]
 		view?: string
 		by: Id
@@ -146,6 +146,8 @@ export interface Requests {
 		derived_from?: Id[]
 		/** Only what is stale. */
 		stale?: boolean
+		/** Only what DNA cannot tell of. Not with `stale`. */
+		unknown?: boolean
 		/** Also by what was corrected or removed, what ended, and what starts later. */
 		history_too?: boolean
 		/** For each scope. 30 without it, and 1000 at most. */
@@ -176,6 +178,8 @@ export interface Requests {
 	newest: { before?: Id; most?: number; fields?: Id[]; asked?: Omit<Asked, 'at' | 'scopes'> }
 	steps: { from: Id; ways: Way[]; steps?: number; most?: number; asked?: Asked }
 	/** Whether kept answers still stand. Each must name what it was `derived from`. */
+	/** What holds now in the place of each datum: itself, or what took its place. */
+	holding: { datums: Id[]; asked?: Omit<Asked, 'at'> }
 	fresh: { answers: Id[]; asked?: Omit<Asked, 'at'> }
 	derived: {
 		/** What changed, such as every datum of a change. Without it, every kept answer is looked at. */
@@ -355,6 +359,8 @@ export interface Said extends Datum {
 
 /** `unknown` means that DNA cannot tell. */
 export type Freshness = 'fresh' | 'stale' | 'unknown'
+/** Why nothing holds in the place of a datum. */
+export type Gone = 'erased' | 'removed' | 'ended' | 'not-counted'
 
 /** One source that makes a kept answer stale or unknown. */
 export interface Reason {
@@ -421,8 +427,10 @@ export interface Answers {
 	edit: {
 		fact: Id
 		also?: Id[]
-		/** The sources of the old value that the new one does not have. */
-		sources_left_out?: { datum: Id; why: 'erased' }[]
+		/** The sources of the old value that no longer hold, with what the new one names in their place. */
+		sources_moved?: { datum: Id; now: Id[] }[]
+		/** Those in whose place nothing holds. */
+		sources_left_out?: { datum: Id; why: Gone }[]
 		point: Id
 	}
 	get: {
@@ -501,6 +509,8 @@ export interface Answers {
 			history_dropped: boolean
 		}[]
 	} & Named
+	/** `why` is there when `now` is empty. */
+	holding: { holding: { datum: Id; now: Id[]; why?: Gone }[] } & Named
 	fresh: { answers: KeptAnswer[] } & Named
 	/** Go on while there is a `next`, also when a part has no answer: DNA looks at 1,000 at once. */
 	derived: {

@@ -437,6 +437,43 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(ended)
     }
 
+    /// What took the place of a datum directly: what replaced or followed it, or what it replaced, and the fact of its
+    /// line that ended it. Some of it may not count, or hold.
+    pub(crate) fn taken_over_by(&self, datum: &Datum, scope: Option<Id>) -> Result<Vec<Id>, Refusal> {
+        let mut found = vec![];
+        for one in &self.taken(datum.id)?.chain {
+            for role in [v::REPLACES, v::FOLLOWS] {
+                found.extend(self.attached(*one, role)?);
+            }
+        }
+        found.extend(self.ended_in_its_line(datum, scope)?);
+        found.retain(|one| *one != datum.id);
+        Ok(found)
+    }
+
+    /// The fact of its line that has ended a fact by now, or for one that is planned, by when it starts (R213).
+    fn ended_in_its_line(&self, datum: &Datum, scope: Option<Id>) -> Result<Option<Id>, Refusal> {
+        let (Some(thing), Some(field)) = (datum.one(v::SUBJECT), datum.one(v::FIELD)) else {
+            return Ok(None);
+        };
+        if self.schema.rule(field).0 != v::CURRENT {
+            return Ok(None);
+        }
+        let starts = self.span(datum.id, scope)?.map_or(i64::MIN, |span| span.starts);
+        let placed = self.left(thing, field, scope)?.placed;
+        let ended = self.ended_by_later(&placed, scope, self.at(scope)?.max(starts), false)?;
+        Ok(ended.get(&datum.id).map(|(by, _)| *by))
+    }
+
+    /// Whether a datum that stands is still to come there, and nothing cancelled or took the place of it.
+    pub(crate) fn is_still_to_come(&self, datum: &Datum, scope: Option<Id>, span: Span) -> Result<bool, Refusal> {
+        let id = datum.id;
+        Ok(!span.started(self.at(scope)?)
+            && !self.is_removed(id, scope, span.starts)?
+            && self.followers(id, scope, span.starts, 1)?.is_empty()
+            && self.ended_in_its_line(datum, scope)?.is_none())
+    }
+
     /// The facts that currently hold for a field, as "what connects this?" needs them.
     pub(super) fn currently(&self, thing: Id, field: Id, scope: Option<Id>) -> Result<Rc<HashSet<Id>>, Refusal> {
         let key = (thing, field, scope);

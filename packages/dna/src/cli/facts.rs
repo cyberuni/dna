@@ -97,8 +97,8 @@ pub struct Change {
     since: Option<String>,
     #[arg(long, alias = "start", hide = true, conflicts_with = "since")]
     starts: Option<String>,
-    /// A datum that the new text was worked out from, best the one fact that you used. Without it, a changed text keeps
-    /// those it had, but for the erased ones
+    /// A datum that the new text was worked out from, best the one fact that you used. Without it, a changed text
+    /// is based on what holds now of what it had
     #[arg(long, value_name = "DATUM")]
     derived_from: Vec<String>,
     /// Who says it
@@ -278,6 +278,52 @@ pub fn with_sources(mut words: Vec<Word>, from: &[String]) -> Vec<Word> {
     words
 }
 
+/// The datums that a text is said to be worked out from. One that no longer holds is refused, with the command that names
+/// what holds in its place, because DNA could never tell of such a text (R1087). `again` is that command with other
+/// sources.
+pub fn sources(
+    names: &Names<'_>,
+    typed: &[String],
+    again: &dyn Fn(&[String]) -> Vec<Word>,
+) -> Result<Vec<String>, Stop> {
+    let ids = names.datums(typed)?;
+    if ids.is_empty() {
+        return Ok(ids);
+    }
+    let answer = names.ask(&json!({ "do": "holding", "datums": ids, "asked": { "view": names.view_if_any() } }))?;
+    let (mut instead, mut lines) = (vec![], vec![]);
+    for ((typed, id), one) in typed
+        .iter()
+        .zip(&ids)
+        .zip(answer["holding"].as_array().into_iter().flatten())
+    {
+        let now = one["now"].as_array().into_iter().flatten();
+        let now: Vec<String> = now.filter_map(Value::as_str).map(str::to_owned).collect();
+        // Of one that the view does not count, DNA says that it cannot tell.
+        if now.contains(id) || one["why"] == "not-counted" {
+            instead.push(typed.clone());
+            continue;
+        }
+        lines.push(match (now.as_slice(), one["why"].as_str()) {
+            ([], Some("erased")) => format!("{typed} was erased, and nothing holds in its place"),
+            ([], Some("removed")) => format!("{typed} was removed, and nothing holds in its place"),
+            ([], _) => format!("{typed} does not hold any more, and nothing holds in its place"),
+            ([one], _) => format!("{typed} does not hold any more. {one} holds in its place"),
+            (all, _) => format!(
+                "{typed} does not hold any more. {} hold in its place",
+                all.join(" and ")
+            ),
+        });
+        instead.extend(now);
+    }
+    if lines.is_empty() {
+        return Ok(ids);
+    }
+    let refused = json!({ "cause": "source-ended", "message": lines.join(". ") });
+    let view = names.view_if_any().map(str::to_owned);
+    Err(Stop::offered(refused, Told::Commands(vec![again(&instead)], view)))
+}
+
 pub fn with_by(mut words: Vec<Word>, by: &str) -> Vec<Word> {
     words.extend(command(&["--by", by]));
     words
@@ -338,20 +384,24 @@ impl Add {
     }
 
     fn typed(&self, thing: &str, pairs: &[String]) -> Vec<Word> {
+        self.typed_from(thing, pairs, &self.derived_from)
+    }
+
+    fn typed_from(&self, thing: &str, pairs: &[String], from: &[String]) -> Vec<Word> {
         let mut words = command(&["fact", "add"]);
         words.push(steps::written(thing));
         words.extend(pairs.iter().map(|word| steps::written(word)));
-        self.with_options(words)
+        self.with_options(words, from)
     }
 
-    fn with_options(&self, mut words: Vec<Word>) -> Vec<Word> {
+    fn with_options(&self, mut words: Vec<Word>, from: &[String]) -> Vec<Word> {
         if let Some(since) = self.since() {
             words.extend(command(&["--since", since]));
         }
         for because in &self.because {
             words.extend(command(&["--because", because]));
         }
-        with_by(with_sources(words, &self.derived_from), &self.by)
+        with_by(with_sources(words, from), &self.by)
     }
 
     /// Refuses a command that names nothing for the facts to be about.
@@ -371,7 +421,7 @@ impl Add {
                 let pairs = [std::slice::from_ref(&self.thing), &self.pairs[..]].concat();
                 let pairs = links::settled(names, &pairs, Reads::Pairs)?;
                 words.extend(pairs.iter().map(|word| steps::written(word)));
-                offered.push(self.with_options(words));
+                offered.push(self.with_options(words, &self.derived_from));
                 "fact add takes what the facts are about, and then field=value"
             }
             None => {
@@ -380,7 +430,7 @@ impl Add {
                     let mut words = command(&["fact", "add"]);
                     words.extend(written(&[thing]));
                     words.push(format!("{FIELD}={VALUE}").into());
-                    offered.push(self.with_options(words));
+                    offered.push(self.with_options(words, &self.derived_from));
                 }
                 "fact add takes what the facts are about, and then field=value. `datum add` keeps a name that stands \
                  alone"
@@ -438,7 +488,8 @@ impl Add {
             }
             let because = names.datums(&self.because)?;
             let since = self.since().map(|since| start(&names, since)).transpose()?;
-            let from = names.datums(&self.derived_from)?;
+            let again = |from: &[String]| self.typed_from(&self.thing, &self.pairs, from);
+            let from = sources(&names, &self.derived_from, &again)?;
             Facts::read(&names, &thing, pairs, Reasons { because, from }, since)
         };
         links::all_lead(
@@ -1030,12 +1081,16 @@ impl Change {
     }
 
     fn typed(&self, verb: &str, words: &[&str]) -> Vec<Word> {
+        self.typed_from(verb, words, &self.derived_from)
+    }
+
+    fn typed_from(&self, verb: &str, words: &[&str], from: &[String]) -> Vec<Word> {
         let mut all = command(&["fact", verb]);
         all.extend(written(words));
         if let Some(since) = self.since() {
             all.extend(command(&["--since", since]));
         }
-        with_by(with_sources(all, &self.derived_from), &self.by)
+        with_by(with_sources(all, from), &self.by)
     }
 
     fn run(&self, cli: &Cli<'_>, verb: &str) -> Result<(), Stop> {
@@ -1294,7 +1349,8 @@ impl Change {
         folded: Vec<String>,
     ) -> Result<(), Stop> {
         let view = names.view()?.to_owned();
-        let from = names.datums(&self.derived_from)?;
+        let words: Vec<&str> = self.words.iter().map(String::as_str).collect();
+        let from = sources(names, &self.derived_from, &|from| self.typed_from(verb, &words, from))?;
         let meaning = match verb {
             "correct" => "recorded wrongly",
             _ => "happened",
@@ -1319,12 +1375,19 @@ impl Change {
                 Some(since) => no_start(stop, since),
                 None => stop,
             };
-            stop.map_refused(|refused| match refused["cause"] == "removed" {
-                true => Stop::refused(
+            stop.map_refused(|refused| match refused["cause"].as_str() {
+                Some("removed") => Stop::refused(
                     "not-holding",
                     "the fact was removed while this command ran. Nothing was recorded",
                 ),
-                false => refused.into(),
+                // Those that had ended were refused before, so this one is the fact that is changed.
+                Some("source-ended") => {
+                    let message = "a text is not worked out from the fact that it takes the place of";
+                    let refused = json!({ "cause": "source-ended", "message": message });
+                    let offered = self.typed_from(verb, &words, &[]);
+                    Stop::offered(refused, Told::Commands(vec![offered], Some(view.clone())))
+                }
+                _ => refused.into(),
             })
         })?;
         let mut steps = cli.out.steps();
@@ -1384,6 +1447,13 @@ impl Change {
             _ => told.put("used_fields", cli.labels(names, &folded)?),
         }
         told.put("was", said_by(cli, names, was)?);
+        if let Some(moved) = answer["sources_moved"].as_array() {
+            let rows = moved.iter().flat_map(|one| {
+                let now = one["now"].as_array().into_iter().flatten();
+                now.map(|now| json!({ "datum": one["datum"], "now": now }))
+            });
+            told.put("sources_moved", rows.collect::<Vec<_>>());
+        }
         if let Some(gone) = answer.get("sources_left_out") {
             told.put("sources_left_out", gone.clone());
         }

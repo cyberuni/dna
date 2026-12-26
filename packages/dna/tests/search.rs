@@ -694,7 +694,9 @@ fn searched<'n>(
     };
     if asked.stale || !asked.from.is_empty() {
         let judge = Rc::new(RefCell::new(Judge::new(&reader).unwrap()));
-        let kept = derive::kept(&judge, &asked.from, asked.stale, limits.proposed).unwrap();
+        let state = asked.stale.then_some(State::Stale);
+        let met = Rc::new(RefCell::new(HashSet::new()));
+        let kept = derive::kept(&judge, &asked.from, state, &met, limits.proposed).unwrap();
         search.kept = Some(RefCell::new(kept));
     }
     let found = reader.search(&search).unwrap();

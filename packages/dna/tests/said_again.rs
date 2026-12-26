@@ -1,0 +1,324 @@
+//! What must be true of a text that is said again (capture#R1074, derive#R1086), over random histories of the text and of
+//! the fact that it was worked out from.
+//!
+//! Right after it is said again it is fresh, whatever happened to its source, and the next change of what it rests on
+//! makes it stale.
+
+use dna::{
+    ask::*,
+    capture::*,
+    datum::{vocabulary as v, *},
+    derive::*,
+    forget,
+    memory::Memory,
+    store::Store,
+};
+use proptest::prelude::*;
+use std::collections::BTreeSet;
+
+const NOW: i64 = 1_800_000_000_000_000;
+const YEAR: i64 = 365 * 86_400_000_000;
+/// It is still to come, until time passes.
+const LATER: &str = "2031-01-01";
+
+/// The first number is who does it, and the second says which of the facts that hold or are planned is meant.
+#[derive(Clone, Copy, Debug)]
+enum Step {
+    Plain(usize, bool),
+    Beside(usize),
+    Change(usize, usize),
+    Correct(usize, usize),
+    Remove(usize, usize),
+    Plan(usize, usize),
+    Erase(usize),
+    /// The second thing, which has a fact of the same field, is one with the first.
+    Merge(usize),
+    Pass,
+    SayAgain(usize),
+    CorrectTheText(usize),
+}
+
+struct World {
+    store: Memory,
+    view: Id,
+    people: [Id; 2],
+    things: [Id; 2],
+    field: Id,
+    now: i64,
+    facts: Vec<Id>,
+    text: Id,
+    said: i64,
+}
+
+impl World {
+    fn new(of_the_thing: bool) -> Self {
+        let mut store = Memory::default();
+        let names = ["ada", "bob", "cleo", "cleo again", "job", "dan", "plan"];
+        let capture = Capture {
+            datums: names.iter().map(|name| NewDatum::saying(*name)).collect(),
+            by: Some(Ref::New(0)),
+            ..Default::default()
+        };
+        let ids = store.capture(&capture, NOW).unwrap().ids();
+        let view = NewView {
+            name: "all".into(),
+            by: Some(Who::Held(ids[0])),
+            include: ids[..2].iter().map(|id| Who::Held(*id)).collect(),
+            ..Default::default()
+        };
+        let view = view.capture(&store).unwrap();
+        let mut world = World {
+            view: store.capture(&view, NOW + 1).unwrap().ids()[0],
+            store,
+            people: [ids[0], ids[1]],
+            things: [ids[2], ids[3]],
+            field: ids[4],
+            now: NOW + 1_000_000,
+            facts: vec![],
+            text: ids[0],
+            said: 0,
+        };
+        for thing in world.things {
+            let fact = world.put(0, NewDatum::fact(thing, world.field).with("nurse"));
+            world.facts.push(fact);
+        }
+        let source = if of_the_thing { ids[2] } else { world.facts[0] };
+        world.text = world.put(
+            0,
+            NewDatum::fact(ids[5], ids[6])
+                .with("ask the nurse")
+                .link(v::DERIVED_FROM, source),
+        );
+        world
+    }
+
+    fn put(&mut self, by: usize, datum: NewDatum) -> Id {
+        self.keep(Capture {
+            datums: vec![datum],
+            by: Some(self.people[by].into()),
+            ..Default::default()
+        })
+    }
+
+    fn keep(&mut self, capture: Capture) -> Id {
+        self.now += 1_000_000;
+        let id = self.store.capture(&capture, self.now).unwrap().ids()[0];
+        self.now += 1_000_000;
+        id
+    }
+
+    fn settings(&self) -> Settings {
+        Settings::of(self.view, self.now)
+    }
+
+    fn reader(&self) -> Reader<'_, Memory> {
+        Reader::new(&self.store, &self.settings()).unwrap()
+    }
+
+    /// The facts that hold now, and with them the planned ones.
+    fn open(&self) -> (Vec<Id>, Vec<Id>) {
+        let reader = self.reader();
+        let (mut holds, mut planned) = (BTreeSet::new(), BTreeSet::new());
+        for thing in self.things {
+            for state in reader.field(thing, self.field).unwrap() {
+                for other in reader.others(thing, &state).unwrap().facts {
+                    let is_left = other.corrected_by.is_empty() && other.removed_by.is_empty();
+                    if other.starts_later && is_left && other.ended_by.is_empty() {
+                        planned.insert(other.fact.id);
+                    }
+                }
+                if let Reading::Facts(facts) = state.reading {
+                    holds.extend(facts.into_iter().map(|one| one.fact.id));
+                }
+            }
+        }
+        (holds.into_iter().collect(), planned.into_iter().collect())
+    }
+
+    fn edit(&mut self, by: usize, fact: Id, meaning: Meaning, start: Option<Start>) -> Id {
+        self.said += 1;
+        let mut edit = Edit::of(fact, self.people[by]).to(self.said).meaning(meaning);
+        edit.start = start;
+        let capture = edit.capture(&self.store, &self.settings()).unwrap();
+        self.keep(capture)
+    }
+
+    fn take(&mut self, step: Step) {
+        let (holds, planned) = self.open();
+        let all = [holds, planned].concat();
+        let one = |which: usize| (!all.is_empty()).then(|| all[which % all.len()]);
+        self.said += 1;
+        let fact = |world: &World, thing: usize| NewDatum::fact(world.things[thing], world.field).with(world.said);
+        match step {
+            Step::Plain(by, second) => {
+                let id = self.put(by, fact(self, usize::from(second)));
+                self.facts.push(id);
+            }
+            Step::Beside(by) => {
+                let id = self.put(by, fact(self, 0).link(v::ADDED_BESIDE, self.field));
+                self.facts.push(id);
+            }
+            Step::Change(by, which) | Step::Correct(by, which) | Step::Plan(by, which) => {
+                let Some(named) = one(which) else { return };
+                let (meaning, start) = match step {
+                    Step::Correct(..) => (Meaning::RecordedWrongly, None),
+                    Step::Plan(..) => (Meaning::Happened, Some(Start::Date(LATER.into()))),
+                    _ => (Meaning::Happened, None),
+                };
+                let id = self.edit(by, named, meaning, start);
+                self.facts.push(id);
+            }
+            Step::Remove(by, which) => {
+                let Some(named) = one(which) else { return };
+                let removal = NewDatum::new().link(v::REMOVES, named);
+                self.put(by, removal.link(v::STARTS_AT, Ref::Recording));
+            }
+            Step::Erase(which) => {
+                let Some(named) = one(which) else { return };
+                let request = forget::Request {
+                    datums: vec![named],
+                    fields: vec![],
+                    by: self.store.recording(named).unwrap().unwrap().by,
+                    why: None,
+                    view: None,
+                };
+                self.now += 1_000_000;
+                self.store.erase(&request, self.now).unwrap();
+                self.now += 1_000_000;
+            }
+            Step::Merge(by) => {
+                let merge = NewDatum::new().link(v::DUPLICATE, self.things[1]);
+                self.put(by, merge.link(v::OF, self.things[0]));
+            }
+            Step::Pass => self.now += 5 * YEAR,
+            Step::SayAgain(by) => self.text = self.edit(by, self.text, Meaning::Happened, None),
+            Step::CorrectTheText(by) => self.text = self.edit(by, self.text, Meaning::RecordedWrongly, None),
+        }
+    }
+
+    fn sources(&self) -> Vec<Id> {
+        sources_of(&self.reader(), self.text).unwrap()
+    }
+
+    fn report(&self) -> Report {
+        Judge::new(&self.reader()).unwrap().report(self.text).unwrap()
+    }
+
+    /// Everything that a fact came from, by what it replaced and followed.
+    fn before(&self, fact: Id) -> BTreeSet<Id> {
+        let (mut open, mut found) = (vec![fact], BTreeSet::new());
+        while let Some(at) = open.pop() {
+            let datum = self.store.find(at).unwrap().unwrap();
+            for role in [v::REPLACES, v::FOLLOWS] {
+                open.extend(datum.all(role).filter(|one| found.insert(*one)).collect::<Vec<_>>());
+            }
+        }
+        found
+    }
+}
+
+fn step() -> impl Strategy<Value = Step> {
+    let (who, which) = (0..2usize, 0..4usize);
+    let both = || (0..2usize, 0..4usize);
+    prop_oneof![
+        2 => (who.clone(), any::<bool>()).prop_map(|(by, second)| Step::Plain(by, second)),
+        1 => who.clone().prop_map(Step::Beside),
+        4 => both().prop_map(|(by, which)| Step::Change(by, which)),
+        2 => both().prop_map(|(by, which)| Step::Correct(by, which)),
+        2 => both().prop_map(|(by, which)| Step::Remove(by, which)),
+        2 => both().prop_map(|(by, which)| Step::Plan(by, which)),
+        1 => which.prop_map(Step::Erase),
+        1 => who.clone().prop_map(Step::Merge),
+        1 => Just(Step::Pass),
+        4 => who.clone().prop_map(Step::SayAgain),
+        1 => who.prop_map(Step::CorrectTheText),
+    ]
+}
+
+fn after(of_the_thing: bool, steps: &[Step]) -> World {
+    let mut world = World::new(of_the_thing);
+    for step in steps {
+        world.take(*step);
+    }
+    world
+}
+
+fn check(of_the_thing: bool, steps: &[Step]) -> Result<(), TestCaseError> {
+    let mut world = World::new(of_the_thing);
+    // It is said again at the end of each history too.
+    let steps: Vec<Step> = steps.iter().copied().chain([Step::SayAgain(0)]).collect();
+    for (nth, step) in steps.iter().copied().enumerate() {
+        let had = world.sources();
+        world.take(step);
+        let sources = world.sources();
+        if let Step::CorrectTheText(_) = step {
+            prop_assert_eq!(&sources, &had, "R1074");
+            let ended = Cause::CannotTell(Why::EndedBefore);
+            if !world.sources().is_empty() {
+                prop_assert!(!world.report().because.iter().any(|one| one.cause == ended), "R1074");
+            }
+        }
+        if !matches!(step, Step::SayAgain(_)) {
+            continue;
+        }
+        let (holds, planned) = world.open();
+        // What holds and came from a source is what the text rests on now.
+        for fact in &holds {
+            let is_erased = world.store.find(*fact).unwrap().unwrap().is_erased();
+            let before = world.before(*fact);
+            if !is_erased && had.iter().any(|one| before.contains(one) || one == fact) {
+                prop_assert!(sources.contains(fact), "R1086: {} of {:?} in {:?}", fact, had, sources);
+            }
+        }
+        let open = [&holds[..], &planned].concat();
+        if sources.is_empty() {
+            prop_assert!(!is_kept(&world.reader(), world.text).unwrap(), "R1074");
+            continue;
+        }
+        let report = world.report();
+        prop_assert_eq!(report.state, State::Fresh, "R1074: {:?}", report);
+        // A plan that comes true is no change.
+        if sources.iter().all(|source| planned.contains(source)) {
+            let mut then = after(of_the_thing, &steps[..=nth]);
+            then.take(Step::Pass);
+            prop_assert_eq!(then.report().state, State::Fresh, "R1089");
+        }
+        // The next change of what it rests on makes it stale.
+        for source in sources {
+            for how in 0..3 {
+                let mut then = after(of_the_thing, &steps[..=nth]);
+                if source == then.things[0] {
+                    then.take(Step::Beside(how % 2));
+                } else {
+                    prop_assert!(open.contains(&source), "R1086: {}", source);
+                    match how {
+                        0 => drop(then.edit(0, source, Meaning::Happened, None)),
+                        1 => drop(then.edit(1, source, Meaning::RecordedWrongly, None)),
+                        _ => {
+                            let removal = NewDatum::new().link(v::REMOVES, source);
+                            then.put(0, removal.link(v::STARTS_AT, Ref::Recording));
+                        }
+                    }
+                }
+                prop_assert_eq!(then.report().state, State::Stale, "R837, R1089: {} {}", source, how);
+            }
+        }
+    }
+    Ok(())
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: std::env::var("CASES").ok().and_then(|cases| cases.parse().ok()).unwrap_or(400),
+        failure_persistence: None,
+        ..Default::default()
+    })]
+
+    #[test]
+    fn a_text_that_is_said_again_rests_on_what_holds_now(
+        of_the_thing in prop::bool::weighted(0.2),
+        steps in prop::collection::vec(step(), 4..=6),
+    ) {
+        check(of_the_thing, &steps)?;
+    }
+}

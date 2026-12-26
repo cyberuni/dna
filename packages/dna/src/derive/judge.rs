@@ -2,7 +2,8 @@
 
 use super::{
     given::Given,
-    is_reading,
+    in_its_place, is_reading,
+    place::stands_in,
     source::{read_at, sources, Read, Sources},
     Cause, FreshRefusal, Reason, State, Why,
 };
@@ -301,15 +302,18 @@ impl<N: Network + ?Sized> Twice<'_, N> {
         if !self.itself(id, own)? {
             return Ok(());
         }
+        let (mut stood, mut had_ended) = (false, false);
         for scope in scopes {
             let (then, now) = (gives(&self.then, fact, *scope)?, gives(&self.now, fact, *scope)?);
             match (then, now) {
-                (true, true) => {}
+                (true, true) => stood = true,
                 (true, false) => {
                     let now = self.field_now(fact, scopes)?;
                     own.reasons.push(changed(id, vec![id], now));
                     return Ok(());
                 }
+                // It was still to come, and has started as it was recorded (R1089).
+                (false, true) if stands_in(&self.then, fact, *scope)? => stood = true,
                 (false, true) => {
                     own.reasons.push(changed(id, vec![], vec![id]));
                     return Ok(());
@@ -319,12 +323,20 @@ impl<N: Network + ?Sized> Twice<'_, N> {
                         Some(span) => span.started(self.then.at(*scope)?),
                         None => false,
                     };
-                    if started && !self.read.is_named {
-                        own.reasons.push(cannot_tell(id, Why::EndedBefore));
+                    had_ended |= started && !self.read.is_named;
+                    // It was still to come, and now it never will (R1089).
+                    if !started && stands_in(&self.then, fact, *scope)? && !stands_in(&self.now, fact, *scope)? {
+                        let now = in_its_place(&self.now, id)?.now;
+                        own.reasons.push(changed(id, vec![id], now));
                         return Ok(());
                     }
                 }
             }
+        }
+        // One that still held in another of its scopes was no mistake to rest on (R820).
+        if had_ended && !stood {
+            own.reasons.push(cannot_tell(id, Why::EndedBefore));
+            return Ok(());
         }
         if doubted(&self.now, id)? && !doubted(&self.then, id)? {
             own.reasons.push(in_doubt(id, vec![id]));
@@ -452,7 +464,11 @@ impl<N: Network + ?Sized> Twice<'_, N> {
 }
 
 /// Whether a fact is in the state of its field, or counts in the total of a sum.
-fn gives<N: Network + ?Sized>(reader: &Reader<'_, N>, fact: &Datum, scope: Option<Id>) -> Result<bool, Refusal> {
+pub(super) fn gives<N: Network + ?Sized>(
+    reader: &Reader<'_, N>,
+    fact: &Datum,
+    scope: Option<Id>,
+) -> Result<bool, Refusal> {
     let id = fact.id;
     if !reader.stands(id)? || !reader.in_scope(id, scope)? {
         return Ok(false);

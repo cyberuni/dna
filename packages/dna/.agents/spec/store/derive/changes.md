@@ -168,6 +168,8 @@ Either the answer is about the past, or the fact ended while its author was thin
 
 Finding of the cold judge, second round, 2026-12-22. A fact that ended between the named moment and the capture makes the answer stale (R802).
 
+Revised on 2026-12-26: a text that was said again could keep a source that had ended, and then nobody was told any more (decisions#D150). Updated: text.
+
 ## R821
 
 A capture is never refused for what it says, so asking has to say it.
@@ -297,3 +299,29 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: text.
 
 Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
+
+Revised on 2026-12-26: a text that was said again could keep a source that had ended, and then nobody was told any more (decisions#D150). Updated: text.
+
+## R1089
+
+Found on 2026-12-26, when a text that was said again kept a source that had ended (decisions#D150). The coordinating agent asked for it, and the form is the agent's choice. Added.
+
+## R1086
+
+Found on 2026-12-26, when a text that was said again kept a source that had ended (decisions#D150). The coordinating agent asked for it, and the form is the agent's choice. Added.
+
+## UC50
+
+Asked for by a cold judge of the spec, 2026-12-26 (decisions#D150). The form is the agent's choice. Added.
+
+## UC50.1
+
+Asked for by a cold judge of the spec, 2026-12-26 (decisions#D150). The form is the agent's choice. Added.
+
+## UC50.2
+
+Asked for by a cold judge of the spec, 2026-12-26 (decisions#D150). The form is the agent's choice. Added.
+
+## R1090
+
+Asked for by a cold judge of the spec, 2026-12-26 (decisions#D150). The form is the agent's choice. Added.

@@ -133,11 +133,13 @@ impl<N: Network + ?Sized> Judge<'_, N> {
     }
 }
 
-/// The kept answers that a search asks for: worked out from every one of these datums, stale, or both.
+/// The kept answers that a search asks for: worked out from every one of these datums, in a state, or both. `met` gets
+/// each state that one of those that were judged is in.
 pub fn kept<'k, N: Network + ?Sized>(
     judge: &Rc<RefCell<Judge<'k, N>>>,
     from: &[Id],
-    stale: bool,
+    state: Option<State>,
+    met: &Rc<RefCell<HashSet<State>>>,
     most: usize,
 ) -> Result<Kept<'k>, Refusal> {
     let (proposed, is_all) = match from {
@@ -145,16 +147,17 @@ pub fn kept<'k, N: Network + ?Sized>(
         from => (judge.borrow().from_each(from)?.into_iter().rev().collect(), true),
     };
     let known: Option<HashSet<Id>> = (!from.is_empty()).then(|| proposed.iter().copied().collect());
-    let judge = Rc::clone(judge);
+    let (judge, met) = (Rc::clone(judge), Rc::clone(met));
     let fits = move |id| {
         if known.as_ref().is_some_and(|known| !known.contains(&id)) {
             return Ok(false);
         }
-        if !stale {
-            return Ok(true);
-        }
+        let Some(state) = state else { return Ok(true) };
         match judge.borrow_mut().report(id) {
-            Ok(report) => Ok(report.state == State::Stale),
+            Ok(report) => {
+                met.borrow_mut().insert(report.state);
+                Ok(report.state == state)
+            }
             Err(FreshRefusal::NotDerived(_)) => Ok(false),
             Err(FreshRefusal::Asking(refusal)) => Err(refusal),
         }
@@ -163,7 +166,7 @@ pub fn kept<'k, N: Network + ?Sized>(
         proposed,
         is_all,
         fits: Box::new(fits),
-        is_slow: stale,
+        is_slow: state.is_some(),
     })
 }
 

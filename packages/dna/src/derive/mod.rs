@@ -3,10 +3,12 @@
 
 mod given;
 mod judge;
+mod place;
 mod reach;
 mod source;
 
 pub use judge::{Judge, Report};
+pub use place::{in_its_place, Gone, Place};
 pub use reach::{kept, Derived, Wanted};
 pub use source::{is_kept, sources_of};
 

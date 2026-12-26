@@ -55,6 +55,20 @@ An answer is kept by capturing it (UC3) with its sources (K39). This spec says w
   - **UC35.3** (assumed) The question names a datum that the store does not hold and has not dropped, or a world time: refused (E817).
     <!-- ail -->
 
+### **UC50** (assumed) — Learn what holds in the place of a source (A2.2)
+<!-- ail sdd.from: UC34; sdd.decided-by: decisions#D150; sdd.serves: store#{A2.2} -->
+
+- **Trigger:** an actor is about to say again what was worked out from a datum, or to name a source, and the datum may have ended.
+- **Entry node:** `H` for the question.
+- **Entry points:** the local service (primary). The command line asks it for `--derived-from` (reach#R1080) and has no command for it.
+- **Inputs:** one or more datums; the view in use; and, of the settings of a question, what it is recorded by and whose datums count.
+- **Success:** for each datum, what holds now in its place, which can be the datum itself.
+- **Extensions:**
+  - **UC50.1** (assumed) Nothing holds in its place: the answer says so, and why (E905).
+    <!-- ail -->
+  - **UC50.2** (assumed) The question names a datum that the store does not hold or has dropped, or a world time: refused (E906).
+    <!-- ail -->
+
 ## Decision graph
 
 ```mermaid
@@ -81,6 +95,10 @@ flowchart TD
   D -->|E814: kept answers in a wanted state| d1[Each of them, as reported]
   D -->|E815: none| d2[Told that there is none]
   D -->|E816: more than asked for, or more than are looked at at once| d3[A part, and where to go on]
+  H([A question for what holds in the place of a datum])
+  H -->|E904: the datum holds, or what took its place does| h1[What holds]
+  H -->|E905: nothing does| h2[Told that there is nothing, and why]
+  H -->|E906: it names a datum the store does not hold or has dropped, or a world time| h3[Refused, saying why]
 ```
 
 ## Criteria
@@ -131,8 +149,10 @@ flowchart TD
   <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D96 -->
 - **R819** (assumed) A kept answer is unknown, when nothing makes it stale, for each source that names a version or what it observed in another store (E806, E808).
   <!-- ail sdd.from: UC34, store#K6; sdd.decided-by: decisions#D96 -->
-- **R820** (assumed) A kept answer that names no moment read is unknown, when nothing makes it stale, for each source that is a fact that had started and no longer held when the answer was captured. When the answer or a reading names a moment read, and the fact had ended by then already, that source leaves the answer as it is (E800, E806).
+- **R820** (assumed) A kept answer that names no moment read is unknown, when nothing makes it stale, for each source that is a fact that had started and no longer held when the answer was captured. When the answer or a reading names a moment read, and the fact had ended by then already, that source leaves the answer as it is. A fact of several scopes that still held in one of them then does not make the answer unknown (E800, E806).
   <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D95 -->
+- **R1089** (assumed) A kept answer is stale when a source is a fact that was still to come at the moment read, and that would have held from its start on, and now would not any more, because it was removed, changed, or overtaken (ask#R1019) before it started. The report gives that fact as what the source gave then, and what holds in its place (R1086) as what it gives now. When it starts as it was recorded, it leaves the answer as it is, though by K41 it gives itself only from then on, since the answer was worked out from the plan (E800, E802, E807).
+  <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D150 -->
 - **R821** (assumed) A kept answer is unknown, when nothing makes it stale, when the moment read that it or a reading names is neither a point of this store nor a date, or is later than its capture, and for each reading whose start is not on the timeline of its scope (E806, E808).
   <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D96 -->
 - **R822** (assumed) The report of a kept answer that is stale or unknown names every source that makes it so, apart by the causes E801 to E806, and, where the facts or other datums that it gives differ, those given only then and those given only now. For a source that gives a total (ask#R218), it gives the total then and the total now (E807, E808).
@@ -166,10 +186,17 @@ flowchart TD
   <!-- ail sdd.from: UC35; sdd.decided-by: decisions#D98 -->
 - **R835** (assumed) Going on after the one that each part names, until none is left, gives every kept answer in a wanted state that nothing changed meanwhile, each once (E816).
   <!-- ail sdd.from: UC35 -->
-- **R1073** (assumed) What a search finds by `derived_from` are the kept answers that were worked out from the datum that it names. These are the ones of which a source is that datum or one merged with it by a merge that counts for the question (ask#R255), a reading of it, or a fact about it. When the datum itself says something of another, they are also the ones of which a source can give it: what it is about, a set that it puts something in, or a reading of what it connects that names no part, or the part that it is. And they are the ones that were worked out in the same way from one of these, through any number of steps. When the datum was dropped, only those are promised of which it, or a reading of it, is a source, and those worked out from them. A search gives no other than all these, though a question of UC35 may (R829). By `stale` it finds those that R833 reports as stale. Which of them count for the search, with history and without, ask#R1064 and ask#R1067 say, as for any other fact or text, so one that ended or was corrected is found only with history. Such a search that names a world time is refused, as a question of UC35 is (R826) (E814, E817).
+- **R1073** (assumed) What a search finds by `derived_from` are the kept answers that were worked out from the datum that it names. These are the ones of which a source is that datum or one merged with it by a merge that counts for the question (ask#R255), a reading of it, or a fact about it. When the datum itself says something of another, they are also the ones of which a source can give it: what it is about, a set that it puts something in, or a reading of what it connects that names no part, or the part that it is. And they are the ones that were worked out in the same way from one of these, through any number of steps. When the datum was dropped, only those are promised of which it, or a reading of it, is a source, and those worked out from them. A search gives no other than all these, though a question of UC35 may (R829). By `stale` it finds those that R833 reports as stale, and by `unknown` those that it reports as unknown. Which of them count for the search, with history and without, ask#R1064 and ask#R1067 say, as for any other fact or text, so one that ended or was corrected is found only with history. Such a search that names a world time is refused, as a question of UC35 is (R826) (E814, E817).
   <!-- ail sdd.from: UC35, ask#UC49; sdd.decided-by: decisions#D150 -->
 - **R836** (assumed) When a question for what was derived has no kept answer to give, because nothing was derived from the datums, or nothing that is in a state the question wants, it is answered as having none (E815).
   <!-- ail sdd.from: UC35 -->
+
+### UC50
+
+- **R1086** (assumed) What holds in the place of a datum, for a view and the present, is found so. The datum itself does when it was not erased and one of these is true: it is a reading (K39); it connects nothing and was neither corrected nor removed; or it counts, was not corrected, and holds now, or is still to come and will hold when it starts, as recorded so far. A fact in a field that is read as `every` or as a sum holds while it counts there. Otherwise, each datum that took its place directly is looked at in the same way, through any number of steps: one that replaced it, one that follows it, and the fact of its line (ask#R1019) that ended it by ask#R213, also when it was removed before. A datum of several scopes is looked at in each of them, so it can hold itself beside what took its place in another scope. A question `holding` gives this for each datum that it names, as `datum`, with the list `now`. When nothing holds in its place, `now` is empty, and `why` says what became of those that were looked at and that nothing took the place of: `erased` when one of them was; else `removed` when one was removed or withdrawn; else `ended` when one reached its end; and else `not-counted`, since the view does not count who recorded them (E904, E905).
+  <!-- ail sdd.from: UC50, UC34; sdd.decided-by: decisions#D150 -->
+- **R1090** (assumed) A question `holding` that names a datum which the store does not hold or has dropped, or a world time, is refused, saying why. It takes the view in use, what it is recorded by, and whose datums count, and it changes nothing in the store (E906).
+  <!-- ail sdd.from: UC50; sdd.decided-by: decisions#D150 -->
 
 ## Open questions
 

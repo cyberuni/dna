@@ -2,7 +2,7 @@
 
 use super::{
     alias::tell_also_name_of,
-    facts::{command, joined, pair, spaced, unspaced, with_by, with_sources, written, Facts, Reasons},
+    facts::{command, joined, pair, sources, spaced, unspaced, with_by, with_sources, written, Facts, Reasons},
     links::{self, Kept, Reads},
     names::{is_identity, Names},
     run::{content, Cli, Stop, Told, SHOWN},
@@ -212,6 +212,10 @@ pub struct Add {
 impl Add {
     /// This command with another name and other facts. Without a name, a placeholder stands for it.
     fn typed(&self, name: Option<&str>, pairs: &[String]) -> Vec<Word> {
+        self.typed_from(name, pairs, &self.derived_from)
+    }
+
+    fn typed_from(&self, name: Option<&str>, pairs: &[String], from: &[String]) -> Vec<Word> {
         let mut words = command(&["datum", "add"]);
         words.push(name.map_or(NAME.into(), steps::written));
         words.extend(pairs.iter().map(|word| steps::written(word)));
@@ -219,7 +223,7 @@ impl Add {
             words.extend(command(&["--alias"]));
             words.push(steps::written(alias));
         }
-        with_by(with_sources(words, &self.derived_from), &self.by)
+        with_by(with_sources(words, from), &self.by)
     }
 
     fn misread(&self, message: &str, offered: Vec<Word>) -> Stop {
@@ -315,7 +319,9 @@ impl Add {
             names.view()?;
         }
         let by = names.person(&self.by)?;
-        let from = names.datums(&self.derived_from)?;
+        let from = sources(&names, &self.derived_from, &|from| {
+            self.typed_from(Some(name), &self.pairs, from)
+        })?;
         // The facts name what they were worked out from, and the name does when there is none.
         let (of_name, of_facts) = match self.pairs.is_empty() {
             true => (from, vec![]),

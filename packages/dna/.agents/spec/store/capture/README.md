@@ -60,14 +60,14 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Trigger:** an actor gives a fact a new value.
 - **Entry node:** `X`
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** the fact the actor saw; the new value; the view in use; the author; and, when known, where it comes from and why; and, when the actor says so, whether something happened or was recorded wrongly, and from which point.
+- **Inputs:** the fact the actor saw; the new value; the view in use; the author; and, when known, where it comes from and why; and, when the actor says so, whether something happened or was recorded wrongly, and from which point; and, when the new value was worked out from others, these.
 - **Success:** a new fact that either follows the named fact or replaces it, as the actor or the schema says.
 - **Extensions:**
   - **UC5.1** (assumed) Neither the actor nor the schema says which of the two it is: refused (E109).
     <!-- ail -->
   - **UC5.2** (assumed) Something happened in a story, and no start is given: refused (E110).
     <!-- ail -->
-  - **UC5.3** (assumed) The datum named is not a fact the store holds, or was dropped or removed: refused (E111).
+  - **UC5.3** (assumed) The datum named is not a fact the store holds, or was dropped or removed, or a source that is named for the new value does not hold: refused (E111).
     <!-- ail -->
   - **UC5.4** (assumed) Someone else edited the same fact first: both edits are kept (E107, E108).
     <!-- ail -->
@@ -92,7 +92,7 @@ flowchart TD
   X -->|E108: it was recorded wrongly| replaces[A new fact replaces the named one]
   X -->|E109: neither the actor nor the schema says which| which[Refused, asking which]
   X -->|E110: something happened in a story, with no start given| start[Refused, asking when]
-  X -->|E111: the datum named is no fact the store holds, or was dropped or removed| nofact[Refused, naming it]
+  X -->|E111: the datum named is no fact the store holds, or was dropped or removed, or a source named for it does not hold| nofact[Refused, naming it]
 ```
 
 ## Criteria
@@ -197,7 +197,9 @@ flowchart TD
   <!-- ail sdd.from: UC5; sdd.decided-by: decisions#D147 -->
 - **R1022** (assumed) An edit can name further facts, each with its new value, under `also`, with one meaning, start, and author for all. All are edited in one capture, or none is when one of them is refused (E101, E107, E108).
   <!-- ail sdd.from: UC5; sdd.decided-by: decisions#D147 -->
-- **R1074** (assumed) An edit of a kept answer (K38) that says that something happened makes a fact that names in the role `derived from` the same sources as the named fact, or, when that names none, as what it replaced, but for each source that was erased itself. When all of them were, it names none, and is no kept answer. The answer gives each one that was left out so in `sources_left_out`, with its identity as `datum` and `erased` as `why`, once for all facts of the capture, and has no `sources_left_out` when there is none. The sources that the new fact names so count as read at its capture, unless a source names the moment itself (K40). An edit can name others as `derived_from`, and then has only those. An edit that says that it was recorded wrongly names only sources that are given as `derived_from`, and otherwise keeps those of what it replaces, read when that was captured (K38). `derived_from` holds for each fact that an edit names under `also` (R1022) (E107, E108).
+- **R1074** (assumed) An edit of a kept answer (K38) that says that something happened, and that is given no `derived_from`, makes a fact that is based on what holds now. It names in the role `derived from`, for each source of the named fact, or, when that names none, of what it replaced, what holds in the place of that source (derive#R1086), each once. A source in whose place nothing holds is left out, and when all are, the new fact names none and is no kept answer. The sources that the new fact names so count as read at its capture, unless a source names the moment itself (K40). A fact that the same capture edits too, and that does not hold on after it, holds no more: in its place comes its new fact, and the fact that this very edit makes never names itself. The answer gives in `sources_moved` each source in whose place the new fact names another datum, or another beside it, as `datum`, with all that it names there as `now`; and in `sources_left_out` each one that was left out, as `datum`, with the word of derive#R1086 as `why`. Each is given once for all facts of the capture, and a list with nothing in it is left out. An edit can name others as `derived_from`, and then has only those (R1087). An edit that says that it was recorded wrongly names only sources that are given as `derived_from`, and otherwise keeps those of what it replaces, read when that was captured (K38), so what made the text stale is not hidden by another wording. The exception is a text that is unknown because a source had ended before it was captured (derive#R820). DNA could never tell of it again, so a correction of it names its sources as an edit does that says that something happened. When nothing holds in the place of any source of it, the correction names none, and keeps those of what it replaces after all. `derived_from` holds for each fact that an edit names under `also` (R1022) (E107, E108).
+  <!-- ail sdd.from: UC5, derive#UC34; sdd.decided-by: decisions#D150 -->
+- **R1087** (assumed) An edit that is given a source under `derived_from` which does not hold, so that the list of derive#R1086 for it does not have the source itself, is refused with the cause `source-ended`, naming that source and what holds in its place, if anything does, and nothing is captured. So is one that names the fact that it edits, unless that fact holds on because the new one starts later, and then nothing is named to take its place. A source that another edit of the same capture takes the place of is not refused, and the new fact of that edit is named for it. A source that the view in use does not count is not refused either, and DNA says of the new fact that it cannot tell (derive#R816). A capture that is no edit takes any source, because it can say when it was read (K40) (E111).
   <!-- ail sdd.from: UC5, derive#UC34; sdd.decided-by: decisions#D150 -->
 - **R1034** (assumed) An edit of a fact that was removed (ask#R1032), as the view in use counts it, is refused with a cause of its own, so of a removal and an edit that do not know of each other, the later one is not kept without a word (E111).
   <!-- ail sdd.from: UC5; sdd.decided-by: decisions#D147 -->

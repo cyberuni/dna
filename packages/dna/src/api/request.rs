@@ -118,6 +118,9 @@ pub enum Request {
         derived_from: Vec<String>,
         #[serde(default)]
         stale: bool,
+        /// Only those of which DNA cannot tell whether they are stale. Not with `stale`.
+        #[serde(default)]
+        unknown: bool,
         /// Also by what was corrected or removed, what ended, and what starts later.
         #[serde(default)]
         history_too: bool,
@@ -153,6 +156,12 @@ pub enum Request {
         ways: Vec<AskedWay>,
         steps: Option<NonZeroUsize>,
         most: Option<NonZeroUsize>,
+        #[serde(default)]
+        asked: Asked,
+    },
+    /// What holds now in the place of each datum: itself, or what took its place.
+    Holding {
+        datums: Vec<String>,
         #[serde(default)]
         asked: Asked,
     },

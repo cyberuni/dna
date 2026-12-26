@@ -120,7 +120,7 @@ A time that is not known is left empty. One fact that is shown by itself can als
 | To | Command |
 | --- | --- |
 | Record a text with what it was worked out from | `dna fact add <thing> <field>=<value> --derived-from <datum>`, or `dna datum add <text> --derived-from <datum>`. Best name the one fact that you used |
-| Say a stale text again | `dna fact change <thing> <field>=<value>`. It keeps the sources, but for erased ones, unless you name others with `--derived-from` |
+| Say a stale text again | `dna fact change <thing> <field>=<value>`. It is based on what holds now in the place of its sources, unless you name others with `--derived-from` |
 | Find what is [stale](/dna/concepts/kept-answers/) | `dna datum search --stale` |
 | Find what was worked out from something | `dna datum search --derived-from <datum>`. Add `--stale` for those that need another look |
 
@@ -225,6 +225,7 @@ This finds each thing and each note that fits all that you give, once: those tha
 | Words that hold an `=` | `-- a=b`. All after `--` is searched as words |
 | What it was worked out from | `--derived-from <datum>` |
 | A text that needs another look | `--stale` |
+| A text of which DNA cannot tell whether it does | `--cannot-tell` |
 
 How words match:
 
@@ -364,7 +365,7 @@ A check cannot find content that was changed into other content that can be read
 | Option | Example |
 | --- | --- |
 | `--view` | `--view notebook` |
-| `--at` | `--at 2026-03-01`, or a point on a story's timeline. Not with `datum search --stale` or `--derived-from` |
+| `--at` | `--at 2026-03-01`, or a point on a story's timeline. Not with `datum search --stale`, `--cannot-tell`, or `--derived-from` |
 | `--recorded-by` | `--recorded-by 2026-12-01`, or a point from an earlier answer |
 | `--scope` | `--scope <story>`, with the identity of the story. Give it again for another story, or `--scope none` for the facts that belong to none |
 | `--only` | `--only Ada`, to count just these in place of what the view includes. Give it again for another |

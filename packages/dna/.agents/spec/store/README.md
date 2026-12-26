@@ -320,7 +320,7 @@ The goals of an actor are under it.
 | [capture](capture/README.md) | Whatever an actor captures stays in DNA as it was captured. | UC3 to UC5 |
 | [ask](ask/README.md) | An actor learns what holds, as of any moment it names. | UC6 to UC11, UC15, UC31, UC45, UC48, UC49 |
 | [follow](follow/README.md) | An application sees every change to the store once, in order. | UC12, UC16 |
-| [derive](derive/README.md) | An actor learns which of the answers it kept a change has reached. | UC34, UC35 |
+| [derive](derive/README.md) | An actor learns which of the answers it kept a change has reached. | UC34, UC35, UC50 |
 | [forget](forget/README.md) | What must go leaves DNA without a silent gap. | UC13, UC14 |
 | [reach](reach/README.md) | The programs and people of one user, and only they, reach a store that nobody has to look after. | UC17 to UC22, UC36, UC40 |
 | [browse](browse/README.md) | People work with what a store holds without writing requests. | UC23 to UC28, UC33 |

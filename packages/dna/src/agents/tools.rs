@@ -289,7 +289,7 @@ pub fn all() -> Vec<Value> {
                 "by": by(),
                 "from": text("Where it comes from: an identity"),
                 "why": text("Why: the identity of what led to it"),
-                "derived_from": texts("What the new value was worked out from. Without it, what happened keeps the sources of the old value, but for erased ones, which the answer gives as `sources_left_out`"),
+                "derived_from": texts("What the new value was worked out from. Without it, what happened is based on what holds now in the place of the old sources. The answer tells of others as `sources_moved` and `sources_left_out`. A source that no longer holds is refused"),
                 "also": { "type": "array", "description": "Further facts to edit with the same meaning: all or none", "items": {
                     "type": "object",
                     "properties": { "fact": text("The identity of the fact"), "content": content("The new value"), "value": text("The new value when it is a datum: its identity") },
@@ -362,7 +362,8 @@ pub fn all() -> Vec<Value> {
                     "additionalProperties": false
                 } },
                 "derived_from": texts("Only what was worked out from each of these, directly or through others"),
-                "stale": { "type": "boolean", "description": "Only what is stale. `because` says why" },
+                "stale": { "type": "boolean", "description": "Only what is stale. `because` says why. `unknown_count` says of how many DNA cannot tell" },
+                "unknown": { "type": "boolean", "description": "Only those of which DNA cannot tell whether they are stale. Not with `stale`" },
                 "history_too": { "type": "boolean", "description": "Also by what was corrected or removed, what ended, and what starts later" },
                 "most": { "type": "integer", "minimum": 1, "description": "At most this many in each scope. 30 by default, and 1000 at most. `count` says how many there are" },
                 "asked": asked()

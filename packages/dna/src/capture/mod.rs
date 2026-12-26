@@ -4,7 +4,7 @@ mod edit;
 mod unless;
 mod view;
 
-pub use edit::{Edit, Meaning, Start};
+pub use edit::{Edit, Edited, Meaning, Start};
 pub use unless::{Question, Unless};
 pub use view::{runner, views, NewView, Who};
 
@@ -22,6 +22,16 @@ pub enum Ref {
     New(usize),
     /// The recording that this capture gets.
     Recording,
+}
+
+impl Ref {
+    /// The datum, when the store holds it already.
+    pub fn held(self) -> Option<Id> {
+        match self {
+            Ref::Held(id) => Some(id),
+            _ => None,
+        }
+    }
 }
 
 impl From<Id> for Ref {
@@ -108,6 +118,11 @@ pub enum CaptureRefusal {
     NotAFact(Id),
     /// The fact to edit was removed (R1034).
     Removed(Id),
+    /// A source that is named no longer holds, or this edit ends it, and these hold in its place (R1087).
+    SourceEnded {
+        source: Id,
+        now: Vec<Id>,
+    },
     NothingIncluded,
     NameInUse(Id),
     /// This question, which must find nothing, found these, or a total.

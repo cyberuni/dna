@@ -193,6 +193,14 @@ impl From<CaptureRefusal> for Failure {
                 "{} was removed, so there is nothing to change. Capture a new fact",
                 &[id],
             ),
+            CaptureRefusal::SourceEnded { source, now } => {
+                let instead = match now.is_empty() {
+                    true => "Nothing holds in its place".to_owned(),
+                    false => format!("In its place holds {}", vec!["{}"; now.len()].join(" and ")),
+                };
+                let message = format!("{{}} does not hold, or ends with this edit, so it is no source. {instead}");
+                Failure::about("source-ended", &message, &[vec![source], now].concat())
+            }
             CaptureRefusal::NothingIncluded => {
                 Failure::new("nothing-included", "a view needs to include at least one datum")
             }

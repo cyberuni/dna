@@ -4,7 +4,7 @@ use super::{names::Names, Failure};
 use crate::{
     ask::{moment, FieldState, Found, Member, Network, Other, Reader, Reading},
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
-    derive::{self, Cause, Judge, Reason, Report, State, Why},
+    derive::{self, Cause, Gone, Judge, Reason, Report, State, Why},
     follow::{Change, Kind},
 };
 use serde_json::{json, Map, Value};
@@ -288,4 +288,14 @@ pub fn change(names: &Names<'_>, change: &Change, within: Option<usize>) -> Valu
         "count": change.datums.len(),
         "datums": shown.map(|one| datum(names, one)).collect::<Vec<_>>(),
     })
+}
+
+/// Why nothing holds in the place of a source (R1086).
+pub fn gone(why: Gone) -> &'static str {
+    match why {
+        Gone::Erased => "erased",
+        Gone::Removed => "removed",
+        Gone::Ended => "ended",
+        Gone::NotCounted => "not-counted",
+    }
 }

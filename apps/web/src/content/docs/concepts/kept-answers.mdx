@@ -55,13 +55,17 @@ The `part` is a field, or a role. With `"part": "because"` and a battle, the rea
 
 ## Write it again
 
-Say a stale text again with `fact change`. When it was worked out from a fact that ended, name the one that holds now:
+Say a stale text again with `fact change`:
 
 ```sh
-dna fact change trip summary="Two nights at the Ritz" --derived-from <new fact>
+dna fact change trip summary="Two nights at the Ritz"
 ```
 
-What you name takes the place of the old sources. Without `--derived-from` the text keeps them, which is right for a thing or a set, and it is fresh from then on. A source that was erased is left out, and the answer lists it as `sources_left_out`. `fact correct` keeps the sources as they were read for the old text, so a text that was stale stays stale until you name them again.
+It is then based on what holds now. A source that had ended gives way to the fact that took its place, and the answer lists both under `sources_moved`. A source that was removed or erased, with nothing in its place, is left out and listed under `sources_left_out`. Name others with `--derived-from`, and they take the place of the old ones. A fact that no longer holds is refused there, with the command that names the one that does.
+
+`fact correct` is for a text that was worded wrongly. It keeps the sources as they were read, so a stale text stays stale.
+
+Of some texts DNA cannot tell, such as one that rests on a thing of which nothing is recorded. `datum search --stale` counts them as `cannot_tell`, and `datum search --cannot-tell` lists them.
 
 ## Through others
 

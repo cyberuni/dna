@@ -27,6 +27,9 @@ pub struct Search {
     /// Only what was worked out from something that has changed since, so that it needs another look
     #[arg(long)]
     stale: bool,
+    /// Only what was worked out from something of which DNA cannot tell whether it has changed since
+    #[arg(long)]
+    cannot_tell: bool,
     /// Only what was worked out from this datum. Given several times, from each of them
     #[arg(long, value_name = "DATUM")]
     derived_from: Vec<String>,
@@ -101,8 +104,10 @@ impl Search {
         let (plain, others): (Vec<&Part>, Vec<&Part>) = parts.iter().partition(is_plain);
         let mut all = command(&["datum", "search"]);
         all.extend(plain.into_iter().map(Part::written));
-        if self.stale {
-            all.extend(command(&["--stale"]));
+        for (flag, is_typed) in [("--stale", self.stale), ("--cannot-tell", self.cannot_tell)] {
+            if is_typed {
+                all.extend(command(&[flag]));
+            }
         }
         for from in &self.derived_from {
             all.extend(command(&["--derived-from", from]));
@@ -130,6 +135,46 @@ impl Search {
 
     fn again(&self, parts: &[Part]) -> Vec<Word> {
         self.typed(parts, self.history, &self.asked.scopes)
+    }
+
+    /// The same with this one of the two states.
+    fn in_state(&self, parts: &[Part], state: &'static str) -> Vec<Word> {
+        let is_state = |word: &Word| word == "--stale" || word == "--cannot-tell";
+        let mut all = self.again(parts);
+        // A word to search for can be written so too, but only after these.
+        if let Some(at) = all.iter().position(is_state) {
+            all[at] = state.into();
+            if self.stale && self.cannot_tell {
+                all.remove(at + 1);
+            }
+        }
+        all
+    }
+
+    fn asks_state(&self) -> bool {
+        self.stale || self.cannot_tell
+    }
+
+    /// The words for a search that found nothing. When only a state was asked for, they say it plainly.
+    fn found_nothing(&self, counted_all: bool) -> String {
+        let of = match self.derived_from.as_slice() {
+            [] => String::new(),
+            [from] => format!(" that was worked out from {from}"),
+            _ => return self.nothing_fits(counted_all),
+        };
+        match (self.stale, self.cannot_tell, self.parts().is_empty()) {
+            (true, _, true) if counted_all => format!("nothing{of} is stale"),
+            (true, _, true) => format!("nothing{of} was found to be stale among the newest that DNA looked at"),
+            (_, true, true) if counted_all => format!("DNA can tell of everything{of} whether it is stale"),
+            _ => self.nothing_fits(counted_all),
+        }
+    }
+
+    fn nothing_fits(&self, counted_all: bool) -> String {
+        match counted_all {
+            true => format!("0 things or notes fit: {}", self.said()),
+            false => format!("nothing found among the newest that DNA looked at: {}", self.said()),
+        }
     }
 
     fn at_a_moment(&self) -> bool {
@@ -185,9 +230,18 @@ impl Search {
                 ));
             }
         }
+        if self.stale && self.cannot_tell {
+            let message =
+                "`--stale` finds what is stale, and `--cannot-tell` what DNA cannot tell of. Give one of them";
+            return Err(self.misread(
+                message,
+                vec![self.in_state(&all, "--stale"), self.in_state(&all, "--cannot-tell")],
+            ));
+        }
         let words = self.words();
         let has_words = words.iter().any(|word| has_word(word));
-        let asks_nothing = words.is_empty() && self.facts().is_empty() && !self.stale && self.derived_from.is_empty();
+        let asks_nothing =
+            words.is_empty() && self.facts().is_empty() && !self.asks_state() && self.derived_from.is_empty();
         if asks_nothing || (!words.is_empty() && !has_words) {
             let message = match asks_nothing {
                 true => {
@@ -239,7 +293,7 @@ impl Search {
                 names.ask(&json!({
                     "do": "search",
                     "words": (!words.is_empty()).then(|| words.join(" ")),
-                    "facts": facts, "derived_from": from, "stale": self.stale, "history_too": self.history,
+                    "facts": facts, "derived_from": from, "stale": self.stale, "unknown": self.cannot_tell, "history_too": self.history,
                     "most": if cli.out.is_json() || cli.out.full { LISTED } else { SHOWN },
                     "asked": asked,
                 }))?
@@ -300,6 +354,9 @@ impl Search {
         }
         if self.stale {
             all.push("--stale".into());
+        }
+        if self.cannot_tell {
+            all.push("--cannot-tell".into());
         }
         all.extend(self.derived_from.iter().map(|from| format!("--derived-from {from}")));
         all.join(" ")
@@ -395,16 +452,18 @@ impl Search {
             );
         }
         let first = rows.first().map(|row| row["datum"].clone());
-        told.list(
-            "found",
-            columns(rows),
-            &match found.counted_all {
-                true => format!("0 things or notes fit: {}", self.said()),
-                false => format!("nothing found among the newest that DNA looked at: {}", self.said()),
-            },
-        );
+        told.list("found", columns(rows), &self.found_nothing(found.counted_all));
         if !others.is_empty() {
             told.put("also_fits", columns(others));
+        }
+        let untold = found.untold;
+        if untold > 0 {
+            let things = if untold == 1 {
+                "thing or note"
+            } else {
+                "things or notes"
+            };
+            told.put("cannot_tell", format!("{untold} {things}"));
         }
         if let Some(note) = note {
             told.put("note", note);
@@ -425,13 +484,17 @@ impl Search {
                 .command(&facts::asked_in(show, &self.asked, &self.asked.scopes), Some(&view));
         }
         let parts = self.parts();
+        if untold > 0 {
+            told.steps.command(&self.in_state(&parts, "--cannot-tell"), Some(&view));
+        }
         for scope in found.also_in.iter().filter_map(Value::as_str) {
             told.steps
                 .command(&self.typed(&parts, self.history, &[scope.to_owned()]), Some(&view));
         }
         if is_empty {
             // What is in a field that nobody made was never there either.
-            let can_have_been = !self.history && !self.at_a_moment() && !is_unknown;
+            let asks_only_state = parts.is_empty() && self.derived_from.is_empty();
+            let can_have_been = !asks_only_state && !self.history && !self.at_a_moment() && !is_unknown;
             for words in self.instead(names, &parts, can_have_been)? {
                 told.steps.command(&words, Some(&view));
             }
@@ -537,6 +600,8 @@ struct Answer {
     stale: Vec<stale::Told>,
     count: usize,
     counted_all: bool,
+    /// How many fit but for that DNA cannot tell whether they are stale.
+    untold: usize,
     history_dropped: bool,
     also_in: Vec<Value>,
 }
@@ -557,8 +622,8 @@ impl Answer {
         });
         let stale = stale::told(names, asked, reports.collect())?;
         let scopes = || each(&answer["answers"]);
-        let count = |scope: &Value| {
-            let count = scope["count"].as_u64().unwrap_or(0);
+        let count = |scope: &Value, name: &str| {
+            let count = scope[name].as_u64().unwrap_or(0);
             usize::try_from(count).unwrap_or(usize::MAX)
         };
         let mut also_in: Vec<Value> = vec![];
@@ -567,12 +632,14 @@ impl Answer {
                 also_in.push(one.clone());
             }
         }
-        let count = scopes().map(count).sum();
+        let untold = scopes().map(|scope| count(scope, "unknown_count")).sum();
+        let count = scopes().map(|scope| count(scope, "count")).sum();
         let counted_all = scopes().all(|scope| scope["counted_all"] == true);
         let history_dropped = scopes().any(|scope| scope["history_dropped"] == true);
         Ok(Answer {
             count,
             counted_all,
+            untold,
             history_dropped,
             also_in,
             stale,

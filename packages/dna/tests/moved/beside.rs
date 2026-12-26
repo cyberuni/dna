@@ -581,3 +581,60 @@ fn a_log_has_one_service_at_a_time() {
         }
     });
 }
+
+/// Something is to be put into the file, and another program reads. Whoever asks does not wait for that program.
+///
+/// copy#R1116
+#[test]
+fn questions_do_not_wait_for_another_program() {
+    let (place, _) = Place::new();
+    place.stop();
+    let reader = reads(&place, "a/x.dna");
+    place.dna("a/x.dna", &["service", "start"]).unwrap();
+    let place = &place;
+    thread::scope(|scope| {
+        let refused = scope.spawn(|| place.say("a/x.dna", "lost", 1).unwrap_err());
+        thread::sleep(Duration::from_millis(500));
+        let since = Instant::now();
+        while !refused.is_finished() {
+            let asked = Instant::now();
+            place.dna("a/x.dna", &["change", "list"]).unwrap();
+            assert!(asked.elapsed() < Duration::from_secs(3), "{:?}", asked.elapsed());
+        }
+        assert!(since.elapsed() > Duration::from_secs(3), "it waited meanwhile");
+        assert_eq!(refused.join().unwrap()["cause"], "in-use");
+    });
+    drop(reader);
+}
+
+/// A service is asked to leave because its file is at another place, and the file is back before it looks. It was moved all
+/// the same, and nobody gets a new store when it is moved once more.
+///
+/// reach#R1107
+#[cfg(target_os = "linux")]
+#[test]
+fn a_store_that_is_back_already_was_moved() {
+    let (place, mut said) = Place::new();
+    let process = place.process("a/x.dna");
+    let signals = |what: &str| {
+        let mut kill = Command::new("kill");
+        assert!(kill.args([what, &process.to_string()]).status().unwrap().success());
+    };
+    signals("-STOP");
+    place.moves("a/x.dna", "b/x.dna", FILE);
+    thread::scope(|scope| {
+        let asks = scope.spawn(|| place.say("b/x.dna", "in b", 1));
+        thread::sleep(Duration::from_secs(2));
+        place.moves("b/x.dna", "a/x.dna", FILE);
+        signals("-CONT");
+        said.extend(asks.join().unwrap().unwrap_or_default());
+    });
+    ends(process);
+    place.moves("a/x.dna", "b/x.dna", FILE);
+    let refused = place
+        .dna("a/x.dna", &["view", "new", "home", "--by", "Ada"])
+        .unwrap_err();
+    assert_eq!(refused["cause"], "store-moved", "{refused}");
+    assert!(fs::metadata(place.at("a/x.dna")).is_err());
+    place.holds("b/x.dna", &said);
+}

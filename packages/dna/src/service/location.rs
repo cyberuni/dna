@@ -227,6 +227,12 @@ impl Kept {
         is_moved
     }
 
+    /// Another process found the file under another name. One with two names was not moved.
+    pub fn is_found_elsewhere(&self) {
+        let is_moved = self.is_moved() || self.names() == 1;
+        self.was_moved.fetch_or(is_moved, Ordering::SeqCst);
+    }
+
     pub fn was_moved(&self) -> bool {
         self.is_moved() || self.was_moved.load(Ordering::SeqCst)
     }

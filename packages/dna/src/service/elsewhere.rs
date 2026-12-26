@@ -21,6 +21,9 @@ const PATIENCE: Duration = Duration::from_secs(10);
 /// How often it is looked whether they did. A service that ends lets go of the file a moment after its lock.
 const SOON_GONE: Duration = Duration::from_millis(5);
 
+/// Asks a service to leave because the file of its store is under another name now.
+const ELSEWHERE: &str = "/leave?after_copies=true&is_elsewhere=true";
+
 /// A process that has the file open.
 enum Holder {
     /// The service of a store at another place, and its door.
@@ -40,10 +43,10 @@ pub fn is_alone(file: &File, store: &Path) -> bool {
     holders.all(|process| known(process, file, store).is_none())
 }
 
-fn asks_to_leave(door: &Door, until: Instant) {
+fn asks_to_leave(door: &Door, path: &str, until: Instant) {
     if let Ok(line) = door.line(until) {
         // It goes on while it makes a copy, and is asked again.
-        let _ = send(door, line, "/leave?after_copies=true", "{}", until, Some(until));
+        let _ = send(door, line, path, "{}", until, Some(until));
     }
 }
 
@@ -63,7 +66,7 @@ pub fn make_way(store: &Path) -> Result<(), Failure> {
             return Err(in_use(store, process, holder));
         }
         if let Holder::Service(place, door) = holder {
-            asks_to_leave(&door, until);
+            asks_to_leave(&door, ELSEWHERE, until);
             before = Some(place);
         }
         std::thread::sleep(SOON_GONE);
@@ -166,7 +169,7 @@ pub fn own_log(store: &Path) -> Result<Option<File>, Failure> {
             return Err(in_use(&place, process, holder.unwrap_or(Holder::Unseen)));
         }
         if let Some(Holder::Service(_, door)) = holder {
-            asks_to_leave(&door, until);
+            asks_to_leave(&door, "/leave?after_copies=true", until);
         }
         std::thread::sleep(SOON_GONE);
     }
@@ -315,7 +318,7 @@ pub fn leaves(door: &Door, until: Instant) -> bool {
     let Ok(line) = door.line(until) else {
         return true;
     };
-    match send(door, line, "/leave?after_copies=true", "{}", until, Some(until)) {
+    match send(door, line, ELSEWHERE, "{}", until, Some(until)) {
         Ok(super::client::Heard::Answer(status, _)) => status != 409,
         Ok(super::client::Heard::NotTaken) => false,
         Err(refusal) => refusal["cause"] == "result-not-known",

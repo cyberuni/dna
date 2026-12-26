@@ -29,6 +29,8 @@ pub const TABLE: &str = "create table if not exists fold (place text not null, n
 const MANY: i64 = 1000;
 /// With so many, it waits for whoever reads.
 const TOO_MANY: i64 = 4 * MANY;
+/// How long nobody of this process reads while another program is waited for that began just now.
+const SHORT: Duration = Duration::from_millis(20);
 /// How long it waits for them.
 pub const PATIENCE: Duration = Duration::from_secs(5);
 
@@ -464,8 +466,6 @@ impl Sqlite {
         // Not even when a service of before left a note. An older copy of the log would fit that one.
         if self.fold_whole(folding, Instant::now() + PATIENCE)?.is_none() {
             let process = folding.reads_earlier(i64::MAX).unwrap_or(0);
-            // Nothing was confirmed, so whoever copies the store now lacks nothing.
-            self.end_note_now()?;
             return Err(Refusal::Read(process));
         }
         self.hold(folding)
@@ -501,15 +501,25 @@ impl Sqlite {
             .inspect_err(|_| drop(self.file.execute_batch("rollback")))
     }
 
-    /// Puts everything into the file, together with a note that it needs its log. Nothing is confirmed until the note is
-    /// taken back in the log. A file that is written only in part has a note all the same, the one of before or this one.
-    /// `None` when somebody still reads an earlier state after `until`.
+    /// Puts everything into the file, together with a note that it needs its log. `None` when another program still reads
+    /// after `until`. Questions are answered while it waits for that.
     fn fold_whole<'a>(&'a self, folding: &Folding, until: Instant) -> Result<Option<Closed<'a>>, Refusal> {
-        // Left alone as long as it could not be done, because the file has a note.
-        if folding.held.borrow().is_some() && folding.reads_earlier(self.parts().0).is_some() && Instant::now() >= until
-        {
-            return Ok(None);
+        loop {
+            if folding.reads_earlier(i64::MAX).is_none() {
+                if let Some(closed) = self.fold_now(folding, until)? {
+                    return Ok(Some(closed));
+                }
+            }
+            if Instant::now() >= until || folding.is_written_over() {
+                return Ok(None);
+            }
+            std::thread::sleep(Duration::from_millis(5));
         }
+    }
+
+    /// Nothing is confirmed until the note is taken back in the log. A file that is written only in part has a note all the
+    /// same, the one of before or this one. `None` when somebody began to read just now.
+    fn fold_now<'a>(&'a self, folding: &Folding, until: Instant) -> Result<Option<Closed<'a>>, Refusal> {
         // The readers of this process are done soon, and without the note nothing can be captured.
         let is_wanted = folding.held.borrow().is_none();
         let Some(closed) = self.gate.close(if is_wanted { until + 12 * PATIENCE } else { until }) else {
@@ -533,13 +543,10 @@ impl Sqlite {
             )
             .and_then(|_| self.file.execute_batch("commit"))
             .inspect_err(|_| drop(self.file.execute_batch("rollback")))?;
-        let end = self.parts().0;
-        loop {
+        let (end, until) = (self.parts().0, Instant::now() + SHORT);
+        while !folding.is_written_over() {
             if folding.reads_earlier(end).is_none() {
                 folding.held.take();
-                if folding.is_written_over() {
-                    return Ok(None);
-                }
                 let told = |row: &rusqlite::Row<'_>| Ok((row.get::<_, i64>(1)?, row.get::<_, i64>(2)?));
                 let (all, folded) = self.file.query_row("pragma wal_checkpoint(passive)", [], told)?;
                 folding.is_folded();
@@ -548,10 +555,13 @@ impl Sqlite {
                 }
             }
             if Instant::now() >= until {
-                return Ok(None);
+                break;
             }
             std::thread::sleep(Duration::from_millis(1));
         }
+        // Before anybody reads again, so that no state with the note is copied.
+        self.end_note_now()?;
+        Ok(None)
     }
 
     /// Does so again once the log is long, as SQLite does by itself for other programs.
@@ -588,7 +598,6 @@ impl Sqlite {
             return Ok(false);
         }
         let Some(_closed) = self.fold_whole(folding, until)? else {
-            self.end_note_now()?;
             return Ok(false);
         };
         // Only this is left to be written. It is in one piece, so the file is never without a part and without a note.

@@ -120,6 +120,9 @@ struct Leaving {
     /// Stay as long as a copy is being made. Without it, that copy ends as one that cannot be finished.
     #[serde(default)]
     after_copies: bool,
+    /// Whoever asks has found the file of the store under another name.
+    #[serde(default)]
+    is_elsewhere: bool,
 }
 
 /// Serves a store until nobody has used it for `idle`. Returns at once when another process already does.
@@ -147,6 +150,7 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
     if how.is_ok() && is_new {
         keep_private(&store)?;
     } else if how.is_ok() && !store.exists() {
+        Door::says_moved(&store);
         return Err(moved_just_now(&store));
     }
     // Before the store is opened, so that a file that takes its place meanwhile is noticed.
@@ -178,6 +182,9 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
         }
     }
     .inspect_err(|failure| {
+        if !is_new && !store.exists() {
+            Door::says_moved(&store);
+        }
         // After any other trouble it may have a newer form.
         if failure.cause != "trouble" {
             listed::remove(&store);
@@ -441,8 +448,10 @@ async fn leave(State(service): State<Service>, Query(asked): Query<Leaving>, hea
     if let Err(refusal) = service.admits(&headers) {
         return refusal;
     }
-    // Whoever has the file under another name asks this, so it is seen here first.
-    service.file.is_moved();
+    // It can be back at its place already when this is read.
+    if asked.is_elsewhere {
+        service.file.is_found_elsewhere();
+    }
     let copying = &service.engine.copying;
     let is_copying = || copying.now.load(Ordering::SeqCst) > 0;
     if !service.life.leave(|_| !(asked.after_copies && is_copying())) {

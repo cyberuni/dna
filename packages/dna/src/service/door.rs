@@ -176,6 +176,15 @@ impl Door {
         Door::find(store).is_some_and(|door| door.process == std::process::id())
     }
 
+    /// For a service that ends before it has a door, because the store was moved away just now. Without this, the next one
+    /// would make a new store there.
+    pub fn says_moved(store: &Path) {
+        if Door::find(store).is_none() {
+            let _ = Door::new(0, String::new(), String::new()).put_up(store, || false);
+            Door::leave(store, Left::Moved);
+        }
+    }
+
     /// Notes in the door of this process, when it is still there, why the service ends.
     pub fn leave(store: &Path, left: Left) {
         let mine = Door::find(store).filter(|door| door.process == std::process::id());

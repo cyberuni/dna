@@ -67,8 +67,16 @@ impl Place {
     pub fn say(&self, store: &str, what: &str, many: usize) -> Result<Said, Value> {
         let texts = (0..many).map(|at| format!("{what} {at}."));
         let said = texts.map(|text| {
-            self.dna(store, &["datum", "add", &text, "--by", "Ada"])?;
-            Ok(text)
+            let add = || self.dna(store, &["datum", "add", &text, "--by", "Ada"]);
+            // A machine with much to do can take longer than DNA waits for a service. Nothing was asked of one then.
+            let is_late = |told: &Result<Value, Value>| told.as_ref().is_err_and(|why| why["cause"] == "not-reached");
+            let mut told = add();
+            for _ in 0..4 {
+                if is_late(&told) {
+                    told = add();
+                }
+            }
+            told.map(|_| text)
         });
         said.collect()
     }

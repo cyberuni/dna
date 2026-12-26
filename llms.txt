@@ -1,0 +1,62 @@
+# DNA
+
+> DNA is a database with one building block, the datum. A person is a datum, an event is a datum, and so is the connection between them. You can say more about any of them, at any time, by connecting a new datum to it.
+
+These pages describe DNA 0.1.0. An installed `dna` can be another version: `dna --version` tells which, and for exact commands `dna <command> --help` is right.
+
+## Start here
+
+- [What is DNA](https://cyberuni.github.io/dna/what-is-dna/): DNA is a database with one building block, the datum. This page explains the one idea, how it looks in practice, and what exists today.
+- [Get started](https://cyberuni.github.io/dna/start/): Install the dna program, capture what you know about a person, correct it, ask about the past, and talk in a thread.
+- [DNA in ten slides](https://cyberuni.github.io/dna/tour/): A short presentation of Datum Network Architecture, from a story to a store that agents and people share, with one figure on each slide.
+- [Rules](https://cyberuni.github.io/dna/principles/): The six rules of Datum Network Architecture, each with what it means in use and an example.
+- [Datums in other stores](https://cyberuni.github.io/dna/implementing/): How DNA treats things that live in GitHub, Asana or Linear. The owning store stays their home, and DNA keeps what it saw and what it connects.
+- [Applications](https://cyberuni.github.io/dna/implementations/): What is built on DNA. Three small examples run today, cynapse is moving to it, and cyber-truss is a design.
+- [Related work](https://cyberuni.github.io/dna/related-work/): How DNA compares to OSLC, Linked Data, dataspaces, Hyper-G and Topic Maps, to immutable and bitemporal stores, and to neural networks and language models.
+- [Open questions](https://cyberuni.github.io/dna/open-questions/): The questions that the DNA specification leaves open, and what is known about each.
+- [Specification](https://github.com/cyberuni/dna/blob/main/spec.md)
+
+## Playbooks
+
+- [Keep a project's decisions](https://cyberuni.github.io/dna/playbooks/decisions/): Record what a project decided and why, change a decision without leaving the old one in the way, and let agents look them up.
+- [Give an agent a memory](https://cyberuni.github.io/dna/playbooks/agent-memory/): Let an agent remember facts about your machines, accounts and habits between sessions, and correct them when they change.
+- [Hand work to an agent](https://cyberuni.github.io/dna/playbooks/hand-work-to-an-agent/): Give an agent a task, let it ask you when it is stuck, and find its questions in one place.
+- [Know when a summary is stale](https://cyberuni.github.io/dna/playbooks/stale-summaries/): Keep a summary with what it was derived from, and ask DNA which summaries are stale.
+- [Keep a todo list](https://cyberuni.github.io/dna/playbooks/todo-list/): Add todos with a due date, see what is open, finish one, and let an agent work through the same list.
+- [Grow a mind map](https://cyberuni.github.io/dna/playbooks/mind-map/): Branch out from one idea, see the whole map, move a branch, and connect ideas across branches.
+- [Keep a second brain](https://cyberuni.github.io/dna/playbooks/second-brain/): Save links, notes and what you learned, find them again by their words, and let an agent add to them.
+
+## Using DNA
+
+- [Command line](https://cyberuni.github.io/dna/using/command-line/): The commands of the dna program, by what you want to do, with the rules that hold for all of them.
+- [Dashboard](https://cyberuni.github.io/dna/using/dashboard/): Browse the store in your browser, see what waits for you, read and join threads, follow what is recorded, and ask about any point in time.
+- [Agents](https://cyberuni.github.io/dna/using/agents/): Give an agent a DNA store over MCP, so it can record what it learns, ask what holds, and take part in threads.
+- [Programs](https://cyberuni.github.io/dna/using/programs/): Use DNA from TypeScript or JavaScript. The client starts DNA when needed, follows changes, and has a type for every request.
+- [How many stores](https://cyberuni.github.io/dna/using/stores/): Keep one DNA store for each person on each computer, and know the few reasons to make another.
+- [Copies](https://cyberuni.github.io/dna/using/copies/): Keep a DNA store safe with a copy, go back to one, and know what a copy does to erasing.
+- [Speed and limits](https://cyberuni.github.io/dna/using/speed/): How fast a DNA store answers with 10 million datums, how it was measured, and what is known to be slow.
+
+## Concepts
+
+- [Datum](https://cyberuni.github.io/dna/concepts/datum/): A datum is an identity, some content, and the datums it connects, each in a named role. It never changes.
+- [Identity](https://cyberuni.github.io/dna/concepts/identity/): A datum gets its identity when it is written, or from the store that owns it. A readable identifier is an alias, and a move adds another.
+- [Facts and edits](https://cyberuni.github.io/dna/concepts/facts-and-edits/): A fact is a datum about one field of a thing. An edit attaches a new fact, and says whether something happened or was recorded wrongly.
+- [Connections](https://cyberuni.github.io/dna/concepts/connections/): A connection between datums is made by a datum, so it can be described, dated, disputed and connected too.
+- [Events](https://cyberuni.github.io/dna/concepts/events/): An event is a datum that several others take part in, each in a named role. Its effects are facts that name it as their cause.
+- [Time](https://cyberuni.github.io/dna/concepts/time/): World time is when something holds in the world described. Author time is when it was recorded. A question can choose a point in each.
+- [Asking](https://cyberuni.github.io/dna/concepts/asking/): State is the answer to a question. Every question has four settings, recorded by, world time, scope and who counts, and each has a default.
+- [Sets and scope](https://cyberuni.github.io/dna/concepts/sets-and-scope/): A set is a datum that others are members of. A scope is a set that a claim holds in, such as one story.
+- [Types](https://cyberuni.github.io/dna/concepts/types/): A type is attached to a datum. The owning store gives one, and any reader may attach others for its own use.
+- [Views](https://cyberuni.github.io/dna/concepts/views/): A view includes what was recorded by the datums you choose, and says how to read it. Its schema says whose datums count, how fields are read, and what an edit means.
+- [Splitting and merging](https://cyberuni.github.io/dna/concepts/splitting-and-merging/): A split makes new datums and keeps the original. A merge connects a duplicate to the datum that stands for both.
+- [Derived texts](https://cyberuni.github.io/dna/concepts/kept-answers/): A text can name what it was derived from, so DNA can tell when it is stale.
+- [Context](https://cyberuni.github.io/dna/concepts/context/): A context is the unit a store controls access by, such as a repository or a channel. It is not a scope.
+
+## cynapse on DNA
+
+- [What cynapse is](https://cyberuni.github.io/dna/cynapse/): cynapse described as a specification. Its purpose, terms, actors, goals and use cases.
+- [For runtimes](https://cyberuni.github.io/dna/cynapse/runtimes/): Eight use cases of the program that runs the agents, each with its flow, a screen and what DNA gives it.
+- [For agents](https://cyberuni.github.io/dna/cynapse/agents/): Six use cases of an agent at work, each with its flow, a screen and what DNA gives it.
+- [For people and tools](https://cyberuni.github.io/dna/cynapse/people/): Six use cases of the council, observers, tools and the maintainer, each with its flow, a screen and what DNA gives it.
+- [As a network](https://cyberuni.github.io/dna/cynapse/network/): Five use cases of agents and people who reach each other, each with its flow, a screen and what DNA gives it.
+- [Findings](https://cyberuni.github.io/dna/cynapse/findings/): How DNA does as the foundation of cynapse. What fits, what is missing, what cynapse would give up, and what to build first.

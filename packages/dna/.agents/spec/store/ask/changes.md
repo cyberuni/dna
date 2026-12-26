@@ -1210,12 +1210,18 @@ To tell of one fact, or of what is planned, a command read all that a field ever
 
 Cold judge, 2026-12-26. It could be read two ways which facts are left out, and when a corrected one is planned. Updated: text.
 
+Second cold judge, 2026-12-26. It did not say which fields are given, and what a sum gives. It says what the program does already. Updated: text.
+
 ## R1112
 
 `datum show` read every fact of a thing to show 30, 2026-12-26 ([dna#113](https://github.com/cyberuni/dna/issues/113), decisions#D153). The brief of the work asked for the speed. The form is the agent's choice. Added.
 
 Cold judge, 2026-12-26. It could be read two ways whether ended facts are counted, and whether named ones go with the most. Updated: text.
 
+Second cold judge, 2026-12-26. It did not say the order, whether it is for each scope, and what is counted. It says what the program does already. Updated: text.
+
 ## R1113
 
 Some shapes of data took time that grew with the square of their size, and held up everybody who used the service, 2026-12-26 ([dna#118](https://github.com/cyberuni/dna/issues/118), decisions#D153). The brief of the work asked for the speed. The form is the agent's choice. Added.
+
+Second cold judge, 2026-12-26. It did not say how large the store is. It names the one that the bench `shapes` makes. Updated: text.

@@ -4,7 +4,7 @@
 use super::{Network, Reader, Refusal};
 use crate::datum::{vocabulary as v, Id};
 use std::{
-    cmp::Ordering,
+    cmp::{Ordering, Reverse},
     collections::{BTreeMap, HashMap, HashSet},
     rc::Rc,
 };
@@ -91,6 +91,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     pub(super) fn removed_with(&self, id: Id) -> Result<Vec<Id>, Refusal> {
         let mut found = self.chain_where(id, |taken| taken.removed)?;
         let mut seen: HashSet<Id> = found.iter().copied().collect();
+        let chain = found.len();
         let (mut open, mut forks) = (vec![id], HashSet::new());
         while let Some(at) = open.pop() {
             let mut next = self.taken(at)?.forked;
@@ -107,6 +108,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 next = self.before(fork)?.and_then(|before| before.forked);
             }
         }
+        found[chain..].sort_unstable_by_key(|one| Reverse(*one));
         Ok(found)
     }
 

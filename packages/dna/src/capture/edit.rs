@@ -7,7 +7,7 @@ use crate::{
     derive::{in_its_place, sources_of, Cause, Gone, Judge, State, Why},
 };
 use std::{
-    collections::{BTreeSet, HashMap, HashSet},
+    collections::{hash_map::Entry, BTreeSet, HashMap, HashSet},
     hash::Hash,
 };
 
@@ -317,6 +317,37 @@ impl Edited {
         Ok(by)
     }
 
+    /// The other edits that make what holds in the place of a source, because they name it, a datum on the way from it, or
+    /// one that such a datum replaced. Of several that name the same one it is the last. An edit that names such a datum
+    /// itself has none, or two could rest on each other.
+    fn made_of<N: Network + ?Sized>(
+        &self,
+        reader: &Reader<'_, N>,
+        settings: &Settings,
+        edits: &[Edit],
+        nth: usize,
+        passed: &[Id],
+    ) -> Result<BTreeSet<usize>, CaptureRefusal> {
+        let mut on_the_way = HashSet::new();
+        for one in passed {
+            let mut next = Some(*one);
+            while let Some(one) = next.filter(|one| on_the_way.insert(*one)) {
+                next = reader.taken(one)?.before;
+            }
+        }
+        if on_the_way.contains(&edits[nth].fact) {
+            return Ok(BTreeSet::new());
+        }
+        let mut last = HashMap::new();
+        for (other, edit) in edits.iter().enumerate() {
+            let ends = self.is_correction(self.at[other]) || !edit.is_planned(reader, settings.now)?;
+            if ends && on_the_way.contains(&edit.fact) {
+                last.insert(edit.fact, other);
+            }
+        }
+        Ok(last.into_values().filter(|other| *other != nth).collect())
+    }
+
     fn name_sources<N: Network + ?Sized>(
         &mut self,
         network: &N,
@@ -334,7 +365,7 @@ impl Edited {
             None => sources_of(reader, edit.fact)?,
         };
         let (mut named, mut moved, mut left_out) = (vec![], vec![], vec![]);
-        let mut wholes: HashMap<BTreeSet<Id>, Reader<'_, N>> = HashMap::new();
+        let mut wholes: HashMap<Option<Id>, Reader<'_, N>> = HashMap::new();
         for source in sources {
             let place = in_its_place(reader, source)?;
             let (mut now, mut gone) = (vec![], place.gone);
@@ -347,38 +378,27 @@ impl Edited {
             }
             // What the view does not count is named, and DNA says that it cannot tell. Other views still can.
             if now.is_empty() && place.gone == Some(Gone::NotCounted) {
-                // An edit can name it all the same, and then the new fact is what holds in every view. Which one the edit
-                // names depends on whose datums somebody saw. So another edit is looked for that ends what holds for who
-                // counts the author of the source too, or for who counts everybody on the way from there, or where the
-                // way ends. Without one, the first of these that there is tells whether this edit ends it.
-                let author = |id: Id| Ok::<_, Refusal>(reader.recording(id)?.map(|recording| recording.by));
-                let its_own: BTreeSet<Id> = author(source)?.into_iter().collect();
-                let mut everybody = BTreeSet::new();
-                for one in &place.passed {
-                    everybody.extend(author(*one)?);
-                }
-                let mut ended: Vec<Option<usize>> = vec![];
-                for (authors, is_last) in [(&its_own, false), (&everybody, false), (&everybody, true)] {
-                    if !wholes.contains_key(authors) {
-                        let settings = counting_too(reader, settings, authors);
-                        wholes.insert(authors.clone(), Reader::new(network, &settings)?);
+                // The capture can end it all the same, and then the new fact is what holds in every view. So what would
+                // hold for who counts its author too is looked at, or else what the way through all that took its place
+                // ends in.
+                let author = reader.recording(source)?.map(|recording| recording.by);
+                let whole = match wholes.entry(author) {
+                    Entry::Occupied(whole) => whole.into_mut(),
+                    Entry::Vacant(place) => {
+                        place.insert(Reader::new(network, &counting_too(reader, settings, author))?)
                     }
-                    let whole = &wholes[authors];
-                    let there = match is_last {
-                        true => place.last.clone(),
-                        false => in_its_place(whole, source)?.now,
-                    };
-                    let by = there.iter().map(|one| self.ended_by(whole, settings, edits, *one));
-                    let by = by.collect::<Result<Vec<_>, _>>()?;
-                    let is_by_another = by.iter().flatten().any(|by| *by != nth);
-                    if is_by_another || (ended.is_empty() && (authors == &its_own || is_last)) {
-                        ended = by;
-                    }
-                    if is_by_another {
-                        break;
+                };
+                let holds = in_its_place(whole, source)?.now;
+                let at_the_end = if holds.is_empty() { place.last } else { holds };
+                let by = at_the_end.iter().map(|one| self.ended_by(whole, settings, edits, *one));
+                let mut ended = by.collect::<Result<Vec<_>, _>>()?;
+                // What the other edits name on the way says it better, unless this edit ends some of it itself.
+                if !ended.contains(&Some(nth)) {
+                    let made = self.made_of(reader, settings, edits, nth, &place.passed)?;
+                    if !made.is_empty() {
+                        ended = made.into_iter().map(Some).collect();
                     }
                 }
-                // What none of them ends is still there, and so it is when none was found.
                 let is_left = ended.is_empty() || ended.contains(&None);
                 for by in ended.into_iter().flatten() {
                     match by == nth {
@@ -424,13 +444,13 @@ fn add_new<T: Clone + Eq + Hash>(all: &mut Vec<T>, more: impl IntoIterator<Item 
     all.extend(more.into_iter().filter(|one| known.insert(one.clone())));
 }
 
-/// The same question, for who also counts these authors.
-fn counting_too<N: Network + ?Sized>(reader: &Reader<'_, N>, settings: &Settings, authors: &BTreeSet<Id>) -> Settings {
+/// The same question, for who also counts this author.
+fn counting_too<N: Network + ?Sized>(reader: &Reader<'_, N>, settings: &Settings, author: Option<Id>) -> Settings {
     let mut counts: Vec<Id> = match &settings.whose {
         Whose::Only(only) => only.clone(),
         _ => reader.schema().includes.iter().copied().collect(),
     };
-    counts.extend(authors);
+    counts.extend(author);
     Settings {
         whose: Whose::Only(counts),
         ..settings.clone()

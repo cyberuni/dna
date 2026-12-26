@@ -410,6 +410,8 @@ Cold judge, 2026-12-26. It was not clear when the next place is looked at, and w
 
 Second cold judge, 2026-12-26. It now uses the words of derive#R1086 and of the rule below it in place of its own. Updated: text.
 
+A second independent review, 2026-12-26 (decisions#D154). An edit could rest on what itself ended, and a text on a source that the same person had changed. What the other edits name is looked at first now, in place of three questions. Updated: text.
+
 ## R1087
 
 Found on 2026-12-26, when a text that was said again kept a source that had ended (decisions#D150). The coordinating agent asked for it, and the form is the agent's choice. Added.

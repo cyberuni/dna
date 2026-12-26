@@ -232,19 +232,19 @@ flowchart TD
 
 ### UC51
 
-- **R1130** (assumed) A request to remove a datum captures, as said by the author, one removal (ask#R1032) that names it and starts at its own recording. Nothing else is recorded, and nothing is deleted (E910).
+- **R1130** (assumed) A request to remove a datum captures, as said by the author, one removal (ask#R1032) that names it and starts at its own recording. Beside its recording, with the reason when one is given, nothing else is recorded, and nothing is deleted (E910).
   <!-- ail sdd.from: UC51, dna-spec; sdd.decided-by: decisions#D151 -->
 - **R1131** (assumed) When the datum is merged with others in the view in use, the one removal names each of them that is not removed, so that the whole is removed, and one identity brings it back (E910).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
-- **R1132** (assumed) A request to remove a removal brings back what that removal took away, as far as nothing else removes it. When the removal had itself brought something back, that is removed again. The answer says which datums are there again and which are removed, and by what those still are (E910).
+- **R1132** (assumed) A request to remove a removal brings back what that removal took away, as far as nothing else removes it. When the removal had itself brought something back, that is removed again. Of several merged datums of which one was erased as a whole since, the others come back, and the erased one stays removed. The answer says which datums are there again and which are removed, and by what those still are (E910).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
 - **R1133** (assumed) Anyone can remove what somebody else recorded. The removal counts for the questions that count its author, as a correction does, and for no others. So a removal by somebody whom the view in use does not include is recorded and changes nothing there, and the answer says so (E910).
   <!-- ail sdd.from: UC51, ask#R1032; sdd.decided-by: decisions#D151 -->
 - **R1134** (assumed) A request to remove is refused for a word of the starting vocabulary, a recording, a record of an erasure, a drop, or a copy (K35 of the parent), a merge, a part of a view, and a withdrawal. The refusal names the cause (E911).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
-- **R1135** (assumed) A request to remove a datum that is in use as a field is refused. It is in use while some view reads it by a rule, or some fact in that field is neither corrected nor removed and is about something that is not removed, whoever recorded these and in whatever scope (E911).
+- **R1135** (assumed) A request to remove a datum that is in use as a field is refused. It is in use while some view reads it by a rule, or some fact in that field is there that nobody corrected or removed, about something that nobody removed. This counts whoever recorded the fact, and in whatever scope (E911).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
-- **R1136** (assumed) A request to remove what is removed already in the view in use is refused, and names each removal with who recorded it and when. A request to remove a removal that is itself removed is refused in the same way. One for a datum that was corrected is refused, naming what is in its place, and so is one for what is only in a scope that has a timeline of its own, because it cannot end now (E912).
+- **R1136** (assumed) A request to remove what is removed already in the view in use is refused, and names each removal with who recorded it and when. A request to remove a removal that is itself removed is refused in the same way. One for a datum that was corrected is refused, naming what is in its place. One for a datum that is in a scope with a timeline of its own is refused, because it cannot end now (E912).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
 - **R1137** (assumed) A view is removed (ask#R1147) only by somebody whom that view itself includes. A request by anyone else is refused. So is a request to remove the view in use, so the last view of a store stays (E913).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->

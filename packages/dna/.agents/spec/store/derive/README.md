@@ -155,7 +155,7 @@ flowchart TD
   <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D150 -->
 - **R1152** (assumed) A kept answer is stale when a source, or a thing that a source which is a fact or a reading tells of, is removed (K60) and was not at the moment read. The report gives that thing as what the source gave then, and nothing as what it gives now. A source that was erased is told only as erased (E803). It is fresh again for that source once the thing is brought back. A thing that was removed at the moment read already makes nothing stale (E802, E807).
   <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D151 -->
-- **R1153** (assumed) A question for what was derived from something (UC35) gives no kept answer that is removed, or that only tells of something removed. A question that names such a kept answer is answered (E814).
+- **R1153** (assumed) A question for what was derived from something (UC35) gives no kept answer that is removed, or that goes with something removed (ask#R1141), such as a kept fact about it. A question that names such a kept answer is answered (E814).
   <!-- ail sdd.from: UC35; sdd.decided-by: decisions#D151 -->
 - **R821** (assumed) A kept answer is unknown, when nothing makes it stale, when the moment read that it or a reading names is neither a point of this store nor a date, or is later than its capture, and for each reading whose start is not on the timeline of its scope (E806, E808).
   <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D96 -->

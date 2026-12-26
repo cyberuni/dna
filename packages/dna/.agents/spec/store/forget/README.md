@@ -24,7 +24,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Entry node:** `Z` for the request, `Y` once it is accepted, and `V` for what is asked later.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
 - **Inputs:** the datums to erase; the fields, if any, whose facts about them go too, such as the text of a message; who asks; when known, why; and, when a view is what allows it, that view.
-- **Success:** the content is gone from every file DNA controls, and the actor knows which copies (K35) may still hold it and which datums attached to them are left with something to read (R432). The datums, what they connect, what is attached to them, and a record of the erasure stay.
+- **Success:** the content is gone from every file DNA controls, and the actor knows which copies (K35) may still hold it and which datums attached to them are left with something to read (R432). The datums, what they connect, what is attached to them, and a record of the erasure stay, except for what goes with the whole of a datum (R1160, R1161).
 - **Extensions:**
   - **UC13.1** (induced) The actor may not erase the datum: refused (E401).
     <!-- ail sdd.from: dna-spec -->
@@ -91,7 +91,7 @@ flowchart TD
   <!-- ail sdd.from: UC13, dna-spec; sdd.decided-by: decisions#D25 -->
 - **R403** (induced) Erasing the content of a datum changes neither its identity nor what it connects, except for what R1160 names (E400).
   <!-- ail sdd.from: UC13, dna-spec; sdd.decided-by: decisions#D25 -->
-- **R404** (directed) Erasing a datum removes and changes nothing that is attached to it (E400).
+- **R404** (directed) Erasing a datum removes and changes nothing that is attached to it, except as R1161 and R1162 say (E400).
   <!-- ail sdd.from: UC13, dna-spec; sdd.decided-by: Council 2026-12-22, decisions#D25 -->
 - **R405** (induced) Erasing the content of a replacement does not bring back the fact it replaced: the state returns the replacement, as erased (E410).
   <!-- ail sdd.from: UC13, dna-spec; sdd.decided-by: decisions#D25 -->
@@ -123,11 +123,11 @@ flowchart TD
   <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D85 -->
 - **R432** (assumed) The answer to a request to erase that is not refused names what is left: each datum that connects a datum the request names, that is neither erased nor dropped once the request is done, and that has content or connects a datum in the role value. Each is named with the role it connects the datum in and, for a fact, its field. The answer leaves out recordings, records of an erasure, a drop, or a copy (K35), and memberships, whose content is a place. When more than 10,000 datums connect the datums named, it looks at 10,000 of them, and says that there may be more. Of those it looks at, it names all that are left when they are at most 100, and otherwise 100 of them and that there may be more (E400, E403).
   <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D85 -->
-- **R1160** (assumed) The datum that a fact connects as its value is part of what the fact says, and so is the text that an alias connects. An erasure of the fact, or of the datum that connects the alias, takes that connection away too. It is then in no answer and in no file that DNA controls. Where an earlier DNA erased the datum, it goes when a request names that datum again (E400).
+- **R1160** (assumed) The datum that a fact connects as its value is part of what the fact says, and so is the text that an alias connects. An erasure of the fact, or of the datum that connects the alias, takes that connection away too. It is then in no answer and in no file that DNA controls. Where an earlier DNA erased the datum, the connection goes when a request names that fact or that alias again (E400).
   <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D151 -->
-- **R1161** (assumed) A request to erase can ask for the whole of a datum. It then erases, as far as the actor may erase each: the datum; every fact about it in any version, and every fact about such a fact; every datum that connects an alias to it, in any version; and the text of each such alias, unless something else connects that text. What the actor may not erase stays, does not have the request refused, and is named as R432 says, but when it is the datum itself the request is refused (E400, E401).
+- **R1161** (assumed) A request to erase can ask for the whole of a datum. It then erases, as far as the actor may erase each: the datum; every fact about it in any version, and every fact about such a fact, through any number of steps; every datum that connects an alias to it, in any version; and the text of each such alias, unless something else connects that text. What the actor may not erase stays, does not have the request refused, and is named as R432 says, but when it is the datum itself the request is refused (E400, E401).
   <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D151 -->
-- **R1162** (assumed) When a thing or a note was erased as a whole, it is removed from then on (K60) in every view and at every world time, and a request to bring it back is refused. This is so too when its content was erased before, and that request is recorded as well (R413). Its identity still leads to it, as erased, with who erased it and when. A fact that is erased as a whole stays in the state of its field, as erased (R405) (E400, E410).
+- **R1162** (assumed) When a thing or a note was erased as a whole, it is removed from then on (K60) in every view and at every world time, and a request to remove it, or to remove the record of the erasure, is refused. This is so too when its content was erased before, and that first request for the whole is recorded as well, as an exception to R413. Its identity still leads to it, as erased, with who erased it and when. A fact that is erased as a whole stays in the state of its field, as erased (R405) (E400, E410).
   <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D151 -->
 - **R1163** (assumed) A request to erase can ask for only the facts in the fields that it names, and then the datum itself stays as it is (E400).
   <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D151 -->

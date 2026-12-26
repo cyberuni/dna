@@ -139,7 +139,7 @@ into DNA owes its actor. Each capability has a spec of its own, listed under Use
   <!-- ail sdd.from: client-issue; sdd.decided-by: decisions#D130 -->
 - **K59** (assumed) Published: a version of the client (K58) is published once the npm registry gives it, with the client in it, to anyone who asks for it.
   <!-- ail sdd.from: client-issue; sdd.decided-by: decisions#D131 -->
-- **K60** (assumed) Removed: a datum that is no fact is removed, for a question, while a counted removal (ask#R1032) names it, is not removed itself, and is in effect. A removal is in effect as far as the timeline of dates goes, also for a question about a story. Where the question asks about a point of a story, a removal is in effect once it was recorded. Datums that are merged are one, so they are removed when each of them is. The word is used for a fact in the sense of ask#R1032. Something is brought back when what removed it is removed.
+- **K60** (assumed) Removed: a datum that is no fact is removed, for a question, while a counted removal (ask#R1032) names it, or one that it replaced, is not removed itself, and is in effect. A removal is in effect as far as the timeline of dates goes, also for a question about a story. Where the question asks about a point of a story, a removal is in effect once it was recorded. Datums that are merged are one, so they are removed when each of them is. The word is used for a fact in the sense of ask#R1032. Something is brought back when every removal of it is removed. A view is removed as ask#R1147 says, and what was erased as a whole as forget#R1162 says.
   <!-- ail sdd.decided-by: decisions#D151 -->
 
 ## Goals

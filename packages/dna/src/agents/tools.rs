@@ -216,7 +216,8 @@ pub fn all() -> Vec<Value> {
              others go on, connect the field as `added beside` too. To change a value, use dna_edit. To say that a fact \
              holds no longer, with nothing in its place, capture {\"connects\":{\"removes\":\"<fact>\",\"starts at\":\"#recording\"}}. \
              When you keep something you worked out, such as a summary, connect what you read in the role `derived from`, \
-             so dna_fresh can tell when it is out of date. Name facts, things or sets. For one field of a thing, or what \
+             so dna_fresh can tell when it is out of date. Name the facts that you used. A thing or a set can be named too, but \
+             then each new fact about the thing, or new member, puts it out of date. For one field of a thing, or what \
              connects it in one role, name a datum such as {\"key\":\"read\",\"connects\":{\"of\":\"<thing>\",\"part\":\"<field or role>\"}}. \
              Before you start to read, take the `last.id` of dna_about, and connect it in the role `seen at`, so a change \
              made while you were thinking is noticed.",
@@ -288,7 +289,7 @@ pub fn all() -> Vec<Value> {
                 "by": by(),
                 "from": text("Where it comes from: an identity"),
                 "why": text("Why: the identity of what led to it"),
-                "derived_from": texts("What the new value was worked out from. Without it, what happened keeps the sources of the old value"),
+                "derived_from": texts("What the new value was worked out from. Without it, what happened keeps the sources of the old value, but for erased ones, which the answer gives as `sources_left_out`"),
                 "also": { "type": "array", "description": "Further facts to edit with the same meaning: all or none", "items": {
                     "type": "object",
                     "properties": { "fact": text("The identity of the fact"), "content": content("The new value"), "value": text("The new value when it is a datum: its identity") },
@@ -353,10 +354,10 @@ pub fn all() -> Vec<Value> {
              called so first, and then the newest. `stale` finds what was worked out from something that changed since.",
             &[],
             json!({
-                "words": text("Words, such as: nurse rome. Each has to fit, in any order. A word also finds longer words that begin with it"),
+                "words": text("Words, such as: nurse rome. Each has to fit, in any order. A word also finds longer words that begin with it, and a number finds that number"),
                 "facts": { "type": "array", "description": "Facts that have to hold", "items": {
                     "type": "object",
-                    "properties": { "field": text("The identity of the field"), "content": content("What it holds"), "value": text("What it holds when it is a datum: its identity") },
+                    "properties": { "field": text("The identity of the field, or `alias`"), "content": content("What it holds"), "value": text("What it holds when it is a datum: its identity") },
                     "required": ["field"],
                     "additionalProperties": false
                 } },

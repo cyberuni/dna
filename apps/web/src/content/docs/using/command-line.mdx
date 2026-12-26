@@ -119,8 +119,8 @@ A time that is not known is left empty. One fact that is shown by itself can als
 
 | To | Command |
 | --- | --- |
-| Record a text with what it was worked out from | `dna fact add <thing> <field>=<value> --derived-from <datum>`, or `dna datum add <text> --derived-from <datum>` |
-| Say a stale text again | `dna fact change <thing> <field>=<value>`. It keeps the sources, unless you name others |
+| Record a text with what it was worked out from | `dna fact add <thing> <field>=<value> --derived-from <datum>`, or `dna datum add <text> --derived-from <datum>`. Best name the one fact that you used |
+| Say a stale text again | `dna fact change <thing> <field>=<value>`. It keeps the sources, but for erased ones, unless you name others with `--derived-from` |
 | Find what is [stale](/dna/concepts/kept-answers/) | `dna datum search --stale` |
 | Find what was worked out from something | `dna datum search --derived-from <datum>`. Add `--stale` for those that need another look |
 
@@ -215,12 +215,13 @@ dna datum search nurse city=Rome friend=@ann
 dna datum search --derived-from trip --stale
 ```
 
-This finds each thing and each note that fits all that you give, once: those that are called so first, and then the newest. The row says which field fitted, and with what. When several facts of one thing fitted, the others are in the table `also_fits`.
+This finds each thing and each note that fits all that you give, once: those that are called so first, and then the newest. The row says which field fitted, and with what. When you gave several words or facts and they fitted different facts of one thing, the others are in the table `also_fits`. So is each further text that `--stale` or `--derived-from` found on one thing. What else would fit the same word is not listed: `datum show` has it.
 
 | To find by | Type |
 | --- | --- |
 | Words, anywhere in what it says, is called, or has as an alias | `sourdough starter` |
 | A fact that holds | `job=nurse`, or `friend=@ann` for a link |
+| An alias | `alias=ann` |
 | Words that hold an `=` | `-- a=b`. All after `--` is searched as words |
 | What it was worked out from | `--derived-from <datum>` |
 | A text that needs another look | `--stale` |
@@ -232,11 +233,11 @@ How words match:
 - Capital letters and accents make no difference. `cafe` finds "CAFÉ".
 - Anything that is no letter or number ends a word, so `cyberuni/dna#12` is three words. Emoji are no words.
 - Japanese, Chinese, Thai, Lao, Khmer and Burmese are written without spaces, so there a word is found anywhere: `会議` finds "東京で会議室を予約した". Korean writes spaces, so there a word is found at its beginning.
-- A number that was recorded as a number is not found as a word. Use `<field>=<value>`.
+- A number finds that number in any field: `42` finds `age=42`, and not 420. `<field>=<value>` finds it in one field.
 
 What no longer holds is not found. Add `--history` to find it too, and `became` says what became of it, in the words of `fact show --history`. What was erased or dropped is never found. When a dropped fact could have been a match, the answer says `history_dropped`, because DNA no longer has its words.
 
-The answer shows 30, and `found_count` says how many there are. `--full` shows up to 100. Give one more word or fact to find fewer. When very many datums hold a word, DNA does not look at all of them, and the count then says "at least".
+The answer shows 30, and `found_count` says how many there are. `--full` shows up to 100. Give one more word or fact to find fewer. When very many datums hold a word, DNA does not look at all of them, and the count then says "at least". When it found nothing among those that it looked at, it says that, and not that nothing fits.
 
 A store that an earlier DNA wrote is prepared for this while you use it. Answers are right from the first one, and only slower until it is done. An earlier DNA cannot read the store after that.
 
@@ -368,6 +369,8 @@ A check cannot find content that was changed into other content that can be read
 | `--scope` | `--scope <story>`, with the identity of the story. Give it again for another story, or `--scope none` for the facts that belong to none |
 | `--only` | `--only Ada`, to count just these in place of what the view includes. Give it again for another |
 | `--include-all` | `--include-all`, to count everyone. Not with `--only` |
+
+A name, an alias or a field is read as the view has it. When it leads nowhere there, `--only` and `--include-all` read it as those people use it.
 
 A fact that holds only in a story is not among the facts of the ordinary world. `datum show` and `fact show` then name the story under `also_holds_in`, and a `help` line gives the command with `--scope`.
 

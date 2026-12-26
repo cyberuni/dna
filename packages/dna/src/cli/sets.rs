@@ -307,9 +307,9 @@ impl Move {
 impl Show {
     fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = cli.names(self.asked.view.as_deref());
+        let asked = self.asked.resolved(&names)?;
         let set = names.datum(&self.set)?;
         let fields = names.fields(&self.fields)?;
-        let asked = self.asked.resolved(&names)?;
         let mut request = json!({
             "do": "members", "set": set, "fields": fields, "part": self.part.json(), "asked": asked,
         });
@@ -330,11 +330,11 @@ impl Show {
 impl Read {
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = cli.names(self.asked.view.as_deref());
+        let asked = self.asked.resolved(&names)?;
         let thread = names.datum(&self.thread)?;
         let after = names.optional(self.after.as_ref())?;
         let request = json!({
-            "do": "members", "set": thread, "part": self.part.json(), "after": after,
-            "asked": self.asked.resolved(&names)?,
+            "do": "members", "set": thread, "part": self.part.json(), "after": after, "asked": asked,
         });
         cli.answer(request, &names, true)
     }

@@ -543,7 +543,11 @@ fn what_dna_did_not_look_at_is_said_or_offered() {
     ada.add(&["Ann"]);
     let kept = ada.add(&["Ann is well", "--derived-from", "Ann"]);
     let told = ada.run(&["datum", "show", "Ann"]);
-    assert!(told.out.contains("derived_from_it: 1"), "R1082: {}", told.out);
+    assert!(
+        told.out.contains("derived_from_it: 1 thing or note"),
+        "R1082: {}",
+        told.out
+    );
     ada.follow_all(&told);
     ada.follow_all(&ada.run(&["datum", "show", &kept]));
     assert!(ada.done(&["datum"]).contains("Ann is well"), "R1039");
@@ -998,7 +1002,7 @@ fn a_new_wording_of_a_kept_answer_is_told_as_one() {
     ada.done(&["fact", "add", "Ann", "mood=low"]);
     let told = ada.run(&["datum", "show", &new]);
     assert!(
-        told.out.contains("\nstale: \"mood was nothing, now low\"\n"),
+        told.out.contains("\nstale: \"Ann: mood was nothing, now low\"\n"),
         "R1081: {}",
         told.out
     );

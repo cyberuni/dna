@@ -28,14 +28,17 @@ const BYTES: usize = 5;
 const MAKES_A_PART: [Id; 7] = [v::ALIAS, v::FIELD, v::STARTS_AT, v::ENDS_AT, v::READS, v::VIEW, v::WHY];
 
 /// `stating` holds the facts by their field and their value, with small ASCII letters. SQLite knows no other letters, so
-/// the texts with others are in `stating_beyond` too, and are compared one by one. Like `derivation`, they need no later
-/// form, and an older DNA keeps them up without knowing them.
+/// the texts with others are in `stating_beyond` too, and are compared one by one. `amounting` holds the numbers in any
+/// field, for a number that is searched for as a word. Like `derivation`, they need no later form, and an older DNA keeps
+/// them up without knowing them.
 pub(super) fn indexes() -> String {
     let (field, value, is_stating) = (field(), value(), is_stating());
     format!(
         "create index if not exists stating on datum ({field}, kind, {value}) where {is_stating};
-         create index if not exists stating_beyond on datum ({field}) where {is_stating} and {}",
+         create index if not exists stating_beyond on datum ({field}) where {is_stating} and {};
+         create index if not exists amounting on datum (content) where {}",
         is_beyond_ascii(),
+        is_number(),
     )
 }
 
@@ -46,6 +49,15 @@ fn is_stating() -> String {
         "kind in ({TEXT}, {WHOLE}, {FRACTION}, {TRUTH}) and substr(links, 1, 1) in (x'{:02x}', x'{:02x}')",
         byte(v::SUBJECT),
         byte(v::FIELD)
+    )
+}
+
+/// Whether its content is a number, and it does not begin as what puts something into a set does.
+fn is_number() -> String {
+    format!(
+        "kind in ({WHOLE}, {FRACTION}) and substr(links, 1, 1) not in (x'{:02x}', x'{:02x}')",
+        byte(v::MEMBER),
+        byte(v::SET)
     )
 }
 
@@ -69,6 +81,32 @@ fn field() -> String {
         )
     });
     format!("iif(substr(links, 1, 1) = x'{field:02x}', {}, {second})", number_at(2))
+}
+
+/// A number or a truth as the store keeps it, in each way that is equal to it, with the kind.
+fn as_kept(content: &Content) -> Vec<(i64, Value)> {
+    let fraction = |number: f64| (FRACTION, Value::Blob(number.to_be_bytes().to_vec()));
+    let mut kept: Vec<(i64, Value)> = match content {
+        Content::Text(_) => vec![],
+        Content::Whole(whole) => {
+            let same = *whole as f64;
+            let is_same = as_whole(same) == Some(*whole);
+            [(WHOLE, (*whole).into())]
+                .into_iter()
+                .chain(is_same.then(|| fraction(same)))
+                .collect()
+        }
+        Content::Fraction(number) => [fraction(*number)]
+            .into_iter()
+            .chain(as_whole(*number).map(|whole| (WHOLE, whole.into())))
+            .collect(),
+        Content::Truth(truth) => vec![(TRUTH, i64::from(*truth).into())],
+    };
+    // Both zeros are one amount.
+    if kept.contains(&(WHOLE, 0.into())) {
+        kept.extend([fraction(0.0), fraction(-0.0)]);
+    }
+    kept
 }
 
 /// The number of a datum as the links have it.
@@ -151,6 +189,30 @@ impl Sqlite {
         Ok(proposed.collect())
     }
 
+    pub(super) fn find_amounting(&self, content: &Content, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        let sql = format!(
+            "select id from datum where content = ? and {} and id < ? order by id desc limit ?",
+            is_number()
+        );
+        let mut find = self.file.prepare_cached(&sql)?;
+        let mut found = vec![];
+        for (_, value) in as_kept(content) {
+            let asked = [
+                value,
+                stored(before).into(),
+                i64::try_from(most).unwrap_or(i64::MAX).into(),
+            ];
+            for id in find.query_map(params_from_iter(asked), |row| number(row, 0))? {
+                found.push(id?);
+            }
+        }
+        found.sort_unstable();
+        found.dedup();
+        found.reverse();
+        found.truncate(most);
+        Ok(found)
+    }
+
     /// Adds the facts of a field that have a value, as far as the indexes know them.
     fn with_value(
         &self,
@@ -162,7 +224,6 @@ impl Sqlite {
     ) -> Result<(), Refusal> {
         let (key, is_stating) = (self::field(), is_stating());
         let mut asked: Vec<(i64, Value)> = vec![];
-        let fraction = |number: f64| (FRACTION, Value::Blob(number.to_be_bytes().to_vec()));
         let mut certain = true;
         match content {
             Content::Text(text) => {
@@ -171,22 +232,7 @@ impl Sqlite {
                 certain = text.is_ascii() && short.len() < LONGEST;
                 asked.push((TEXT, short.into()));
             }
-            Content::Whole(whole) => {
-                asked.push((WHOLE, (*whole).into()));
-                let same = *whole as f64;
-                if as_whole(same) == Some(*whole) {
-                    asked.push(fraction(same));
-                }
-            }
-            Content::Fraction(number) => {
-                asked.push(fraction(*number));
-                asked.extend(as_whole(*number).map(|whole| (WHOLE, whole.into())));
-            }
-            Content::Truth(truth) => asked.push((TRUTH, i64::from(*truth).into())),
-        }
-        // Both zeros are one amount.
-        if asked.contains(&(WHOLE, 0.into())) {
-            asked.extend([fraction(0.0), fraction(-0.0)]);
+            number => asked = as_kept(number),
         }
         let sql = format!(
             "select id from datum where {key} = ? and kind = ? and {} = ? and {is_stating} and id < ?

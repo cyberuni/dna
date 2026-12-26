@@ -217,6 +217,7 @@ pub fn found<N: Network + ?Sized>(
         fits.push(shown);
     }
     thing["fits"] = fits.into();
+    thing["more_fits"] = found.more_fits.into();
     Ok(thing)
 }
 

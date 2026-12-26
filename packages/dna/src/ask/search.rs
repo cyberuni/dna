@@ -97,6 +97,8 @@ pub struct Found {
     /// Its names hold every word that is asked for.
     pub by_name: bool,
     pub fits: Vec<Fit>,
+    /// Kept answers that were asked for and fit too, and are not among `fits`.
+    pub more_fits: usize,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -114,7 +116,10 @@ pub struct FoundIn {
 
 /// One part of what is asked.
 enum Part<'s, 'k> {
-    Word(Words),
+    /// A word, and the numbers that a piece with this word is.
+    Word(Words, Vec<Content>),
+    /// The text of an alias, or something that no alias can be.
+    Alias(&'s Is),
     /// A field, and the content, or the datums that count as the one that is linked to.
     Fact(Id, &'s Is, Vec<Id>),
     Kept(&'s RefCell<Kept<'k>>),
@@ -192,10 +197,15 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let count = fitting.len();
         let mut found: Vec<Found> = fitting
             .into_iter()
-            .map(|(datum, fitting)| Found {
-                datum,
-                by_name: is_by_name(&parts, &fitting),
-                fits: reasons(fitting),
+            .map(|(datum, fitting)| {
+                let by_name = is_by_name(&parts, &fitting);
+                let (fits, more_fits) = reasons(&parts, fitting);
+                Found {
+                    datum,
+                    by_name,
+                    fits,
+                    more_fits,
+                }
             })
             .collect();
         found.sort_unstable_by_key(|one| std::cmp::Reverse((one.by_name, one.datum)));
@@ -222,10 +232,22 @@ impl<N: Network + ?Sized> Reader<'_, N> {
 
     fn parts<'s, 'k>(&self, search: &'s Search<'k>) -> Result<Vec<Part<'s, 'k>>, Refusal> {
         let mut parts = vec![];
-        for word in search.words.iter().flat_map(|(_, words)| words.each()) {
-            parts.push(Part::Word(word));
+        if let Some((text, words)) = &search.words {
+            let numbers: Vec<(Words, Content)> = text
+                .split_whitespace()
+                .filter_map(|piece| Words::of(piece).zip(number_in(piece)))
+                .collect();
+            for word in words.each() {
+                let is_in = |(piece, _): &&(Words, Content)| piece.each().any(|one| one == word);
+                let its = numbers.iter().filter(is_in).map(|(_, number)| number.clone()).collect();
+                parts.push(Part::Word(word, its));
+            }
         }
         for (field, is) in &search.facts {
+            if *field == v::ALIAS {
+                parts.push(Part::Alias(is));
+                continue;
+            }
             let linked = match is {
                 Is::Datum(to) => self.merged(*to)?,
                 Is::Content(_) => vec![],
@@ -253,7 +275,11 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         }
         // The part that the fewest datums may fit says where to look, and best one of which all are at hand.
         let mut order: Vec<usize> = (0..parts.len()).collect();
-        order.sort_by_key(|at| (!proposed[*at].1, proposed[*at].0.len()));
+        // Of two that too many may fit, the rarer one reaches further back with as many.
+        order.sort_by_key(|at| {
+            let (found, is_all) = &proposed[*at];
+            (!is_all, found.len(), found.last().map(|one| one.datum))
+        });
         let mut things: HashMap<Id, Fitting> = HashMap::new();
         let mut later = vec![];
         for (nth, &at) in order.iter().enumerate() {
@@ -309,7 +335,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let mut all: Vec<Id> = things.keys().copied().collect();
         all.sort_unstable();
         all.reverse();
-        // What fits a part of which all are at hand, once a thing was too large to be looked at itself.
+        // What fits a part, once a thing is not looked at itself: it was too large, or there were too many before it.
         let mut told: HashMap<usize, HashMap<Id, Vec<Evidence>>> = HashMap::new();
         for (nth, thing) in all.into_iter().enumerate() {
             let is_beyond = nth >= work.limits.things;
@@ -317,23 +343,21 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 true => None,
                 false => self.what_tells_of(thing, work.limits.of_a_thing)?,
             };
-            let mut fits = !is_beyond;
-            work.whole &= fits;
+            let mut fits = true;
             for &at in later {
                 if !fits {
                     break;
                 }
                 let found = match &of_it {
                     Some(of_it) => self.those_that_fit(&parts[at], of_it, thing, work)?,
-                    None if proposed[at].1 => {
+                    None => {
                         if let std::collections::hash_map::Entry::Vacant(place) = told.entry(at) {
                             place.insert(self.telling_of(&parts[at], &proposed[at].0, work)?);
                         }
-                        told[&at].get(&thing).cloned().unwrap_or_default()
-                    }
-                    None => {
-                        work.whole = false;
-                        vec![]
+                        let found = told[&at].get(&thing).cloned().unwrap_or_default();
+                        // It can be fitted by one that is not at hand.
+                        work.whole &= !found.is_empty() || proposed[at].1;
+                        found
                     }
                 };
                 fits = !found.is_empty();
@@ -394,13 +418,31 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     fn proposed(&self, part: &Part<'_, '_>, most: usize) -> Result<(Vec<Proposed>, bool), Refusal> {
         let before = self.cut.later(1);
         Ok(match part {
-            Part::Word(word) => {
+            Part::Word(word, numbers) => {
                 let way = super::Toward::Start;
-                (
-                    self.network.holding(word, Some(before), way, most.saturating_add(1))?,
-                    true,
-                )
+                let mut found = self.network.holding(word, Some(before), way, most.saturating_add(1))?;
+                for number in numbers {
+                    found.extend(
+                        self.network
+                            .amounting(number, before, most.saturating_add(1))?
+                            .into_iter()
+                            .map(unsure),
+                    );
+                }
+                if !numbers.is_empty() {
+                    found.sort_unstable_by_key(|one| std::cmp::Reverse(one.datum));
+                    found.dedup_by_key(|one| one.datum);
+                }
+                (found, true)
             }
+            Part::Alias(Is::Content(Content::Text(text))) => {
+                let mut found = self.network.aliases_in_any_case(text)?;
+                found.retain(|id| *id < before);
+                found.sort_unstable();
+                found.dedup();
+                (found.into_iter().rev().map(unsure).collect(), true)
+            }
+            Part::Alias(_) => (vec![], true),
             Part::Fact(field, Is::Datum(_), linked) => {
                 let mut found = vec![];
                 for to in linked {
@@ -416,13 +458,12 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             Part::Fact(field, is, _) => (self.network.stating(*field, is, before, most.saturating_add(1))?, true),
             Part::Kept(kept) => {
                 let kept = kept.borrow();
-                let one = |datum: &Id| Proposed {
-                    datum: *datum,
-                    by: None,
-                    certain: false,
-                };
                 (
-                    kept.proposed.iter().filter(|id| **id < before).map(one).collect(),
+                    kept.proposed
+                        .iter()
+                        .filter(|id| **id < before)
+                        .map(|id| unsure(*id))
+                        .collect(),
                     kept.is_all,
                 )
             }
@@ -502,6 +543,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         };
         let mut told = vec![];
         self.tells_of(&datum, work, &mut HashSet::new(), &mut told)?;
+        if matches!(part, Part::Alias(_)) {
+            told.retain(|one| one.alias.is_some());
+        }
         let mut found: Vec<(Id, Evidence)> = vec![];
         for one in told {
             let holds = holds && one.holds;
@@ -817,7 +861,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         self.dropped_that(|id| {
             let datum = self.held(id)?;
             let may_fit = parts.iter().any(|part| match part {
-                Part::Word(_) => true,
+                Part::Word(..) => true,
+                Part::Alias(_) => false,
                 Part::Fact(field, Is::Content(_), _) => datum.connects(Some(v::FIELD), *field),
                 Part::Fact(field, Is::Datum(_), linked) => {
                     datum.connects(Some(v::FIELD), *field) && datum.all(v::VALUE).any(|to| linked.contains(&to))
@@ -912,7 +957,16 @@ fn is_of_every_scope(datum: &Datum) -> bool {
 /// Whether a datum fits a part by what it says itself. Of a kept answer that is asked for later.
 fn may_fit(part: &Part<'_, '_>, datum: &Datum) -> bool {
     match part {
-        Part::Word(word) => matches!(datum.content(), Some(Content::Text(text)) if word.held_by(text)),
+        Part::Word(word, numbers) => match datum.content() {
+            Some(Content::Text(text)) => word.held_by(text),
+            // The number of a membership is only a place in a set.
+            Some(held) if datum.links.is_empty() || Made::of_datum(datum) == Made::Fact => {
+                numbers.iter().any(|number| is_equal(held, number))
+            }
+            _ => false,
+        },
+        Part::Alias(Is::Content(asked @ Content::Text(_))) => datum.content().is_some_and(|held| is_equal(held, asked)),
+        Part::Alias(_) => false,
         Part::Fact(field, is, linked) => {
             Made::of_datum(datum) == Made::Fact
                 && datum.connects(Some(v::FIELD), *field)
@@ -936,6 +990,25 @@ pub fn is_equal(one: &Content, other: &Content) -> bool {
     }
 }
 
+fn unsure(datum: Id) -> Proposed {
+    Proposed {
+        datum,
+        by: None,
+        certain: false,
+    }
+}
+
+/// The number that a text is, when it is written as DNA writes that number.
+pub fn number_in(text: &str) -> Option<Content> {
+    if let Some(whole) = text.parse::<i64>().ok().filter(|whole| whole.to_string() == text) {
+        return Some(Content::Whole(whole));
+    }
+    let fraction = text.parse::<f64>().ok().filter(|number| number.is_finite());
+    fraction
+        .filter(|number| format!("{number:?}") == text)
+        .map(Content::Fraction)
+}
+
 /// The whole number that a fraction is, if it is one that is kept exactly.
 pub fn as_whole(fraction: f64) -> Option<i64> {
     let is_whole = fraction.fract() == 0.0 && (-9.2e18..9.2e18).contains(&fraction);
@@ -946,13 +1019,14 @@ fn is_by_name(parts: &[Part<'_, '_>], fitting: &Fitting) -> bool {
     let mut words = parts
         .iter()
         .zip(fitting)
-        .filter(|(part, _)| matches!(part, Part::Word(_)))
+        .filter(|(part, _)| matches!(part, Part::Word(..)))
         .peekable();
     words.peek().is_some() && words.all(|(_, fits)| fits.iter().any(|one| one.is_name && one.holds))
 }
 
-/// As few datums as say why a thing fits every part (R1066).
-fn reasons(fitting: Fitting) -> Vec<Fit> {
+/// The datums that say why a thing fits every part, few of them, and after these the other kept answers that were asked
+/// for. Then how many of those are left out (R1066).
+fn reasons(asked: &[Part<'_, '_>], fitting: Fitting) -> (Vec<Fit>, usize) {
     let mut all: HashMap<Id, (Evidence, Vec<usize>)> = HashMap::new();
     for (part, fits) in fitting.iter().enumerate() {
         for one in fits {
@@ -962,17 +1036,22 @@ fn reasons(fitting: Fitting) -> Vec<Fit> {
     let mut all: Vec<_> = all.into_values().collect();
     all.sort_unstable_by_key(|(one, parts)| std::cmp::Reverse((one.holds, parts.len(), one.is_name, one.datum)));
     let mut open: BTreeSet<usize> = (0..fitting.len()).collect();
-    let mut reasons = vec![];
+    let (mut reasons, mut others) = (vec![], vec![]);
     for (one, parts) in all {
         let before = open.len();
         open.retain(|part| !parts.contains(part));
         if open.len() < before && reasons.len() < MOST_FITS {
-            reasons.push(Fit {
-                datum: one.datum,
-                alias: one.alias,
-                holds: one.holds,
-            });
+            reasons.push(one);
+        } else if parts.iter().any(|part| matches!(asked[*part], Part::Kept(_))) {
+            others.push(one);
         }
     }
-    reasons
+    let left = others.len().saturating_sub(MOST_FITS - reasons.len());
+    others.truncate(MOST_FITS - reasons.len());
+    let fits = reasons.into_iter().chain(others).map(|one| Fit {
+        datum: one.datum,
+        alias: one.alias,
+        holds: one.holds,
+    });
+    (fits.collect(), left)
 }

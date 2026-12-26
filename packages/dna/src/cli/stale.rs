@@ -15,6 +15,8 @@ const LONGEST: usize = 60;
 
 /// What DNA says of one kept answer.
 pub struct Report {
+    /// The kept answer, by its identity.
+    pub id: String,
     pub state: Value,
     pub because: Value,
 }
@@ -75,7 +77,9 @@ pub fn of(names: &Names<'_>, asked: &Value, ids: &[String]) -> Result<HashMap<St
     let answer = names.ask(&json!({ "do": "fresh", "answers": ids, "asked": asked }))?;
     let reports = answer["answers"].as_array().into_iter().flatten();
     let reports: Vec<Report> = reports
-        .map(|one| Report {
+        .zip(ids)
+        .map(|(one, id)| Report {
+            id: id.clone(),
             state: one["state"].clone(),
             because: one["because"].clone(),
         })
@@ -89,7 +93,7 @@ pub fn told(names: &Names<'_>, asked: &Value, reports: Vec<Report>) -> Result<Ve
     reports
         .into_iter()
         .map(|report| {
-            let lines = known.lines(&report.because, report.state == "unknown")?;
+            let lines = known.lines(&report)?;
             Ok(Told {
                 state: report.state,
                 because: report.because,
@@ -123,13 +127,19 @@ struct Known<'n, 'a> {
 /// One reason in words: the thing that it is about, and the words, short and whole.
 struct Line {
     thing: String,
+    /// The words name the thing already.
+    is_named: bool,
     short: String,
     whole: String,
 }
 
 impl<'n, 'a> Known<'n, 'a> {
     fn of(names: &'n Names<'a>, asked: &'n Value, reports: &[Report]) -> Result<Self, Stop> {
-        let mut ids: Vec<&str> = vec![];
+        let mut ids: Vec<&str> = reports
+            .iter()
+            .filter(|report| each(&report.because).next().is_some())
+            .map(|report| report.id.as_str())
+            .collect();
         for because in reports.iter().flat_map(|report| each(&report.because)) {
             ids.extend(because["source"].as_str());
             ids.extend(strings(&because["was"]));
@@ -240,16 +250,19 @@ impl<'n, 'a> Known<'n, 'a> {
     }
 
     /// The reasons in words, each once.
-    fn lines(&mut self, because: &Value, is_unknown: bool) -> Result<Vec<(String, String)>, Stop> {
+    fn lines(&mut self, report: &Report) -> Result<Vec<(String, String)>, Stop> {
         let mut all: Vec<Line> = vec![];
-        for reason in each(because) {
-            all.extend(self.reason(reason, is_unknown)?);
+        let is_unknown = report.state == "unknown";
+        // What the text itself is about needs no name, as the text stands beside it.
+        let own = self.connects(&report.id, "subject").unwrap_or(&report.id).to_owned();
+        for reason in each(&report.because) {
+            all.extend(self.reason(reason, is_unknown, &own)?);
         }
         let things: HashSet<&str> = all.iter().map(|line| line.thing.as_str()).collect();
-        let is_one = things.len() < 2;
+        let is_own = things.iter().all(|thing| *thing == own);
         let mut lines: Vec<(String, String)> = vec![];
         for line in &all {
-            let with = |words: &str, long: bool| match is_one {
+            let with = |words: &str, long: bool| match is_own || line.is_named {
                 true => words.to_owned(),
                 false => {
                     let name = self.name(&line.thing);
@@ -264,7 +277,7 @@ impl<'n, 'a> Known<'n, 'a> {
         Ok(lines)
     }
 
-    fn reason(&mut self, reason: &Value, is_unknown: bool) -> Result<Vec<Line>, Stop> {
+    fn reason(&mut self, reason: &Value, is_unknown: bool, own: &str) -> Result<Vec<Line>, Stop> {
         let source = reason["source"].as_str().unwrap_or_default();
         // A fact, or a reading, is about another datum than itself.
         let about = self.connects(source, "subject").or_else(|| self.connects(source, "of"));
@@ -272,6 +285,7 @@ impl<'n, 'a> Known<'n, 'a> {
         let (was, now): (Vec<&str>, Vec<&str>) = (strings(&reason["was"]).collect(), strings(&reason["now"]).collect());
         let said = |thing: &str, words: String| Line {
             thing: thing.to_owned(),
+            is_named: false,
             short: words.clone(),
             whole: words,
         };
@@ -280,7 +294,10 @@ impl<'n, 'a> Known<'n, 'a> {
                 .iter()
                 .map(|one| match self.field_of(one) {
                     Some((thing, field, _)) => said(&thing, format!("{} was erased", self.name(&field))),
-                    None if *one == source => said(&about, format!("{one} was erased")),
+                    None if *one == source => Line {
+                        is_named: *one == about,
+                        ..said(&about, format!("{} was erased", self.told(one)))
+                    },
                     None => said(&about, format!("the value {one} was erased")),
                 })
                 .collect(),
@@ -291,7 +308,10 @@ impl<'n, 'a> Known<'n, 'a> {
                         let value = self.datums.get(*one).map(|one| self.value(one)).unwrap_or_default();
                         self.line(&thing, &field, |value| format!("{value} is in doubt"), &value)
                     }
-                    None => said(&about, format!("{} is in doubt", self.told(one))),
+                    None => Line {
+                        is_named: *one == about,
+                        ..said(&about, format!("{} is in doubt", self.told(one)))
+                    },
                 })
                 .collect(),
             "derived" => now
@@ -299,19 +319,35 @@ impl<'n, 'a> Known<'n, 'a> {
                 .map(|one| {
                     let (thing, name) = match self.field_of(one) {
                         Some((thing, field, _)) => (thing, self.name(&field)),
-                        None => (about.clone(), self.told(one)),
+                        None => ((*one).to_owned(), self.told(one)),
                     };
-                    let words = match is_unknown {
-                        true => format!("cannot tell: nor can it be told of {name}"),
-                        false => format!("{name} is stale itself"),
+                    let words = match (is_unknown, thing == own || thing == *one) {
+                        (false, _) => format!("{name} is stale itself"),
+                        (true, true) => format!("cannot tell: nor can it be told of {name}"),
+                        (true, false) => {
+                            format!(
+                                "cannot tell: nor can it be told of {name} of {}",
+                                short(&self.name(&thing))
+                            )
+                        }
                     };
-                    said(&thing, words)
+                    Line {
+                        is_named: is_unknown || thing == *one,
+                        ..said(&thing, words)
+                    }
                 })
                 .collect(),
-            "cannot-tell" => vec![said(
-                &about,
-                format!("cannot tell: {}", why(&reason["why"], &self.told(source))),
-            )],
+            "cannot-tell" => {
+                let of_another = self.connects(source, "subject").is_some_and(|thing| thing != own);
+                let name = match of_another {
+                    true => format!("{} of {}", self.told(source), short(&self.name(&about))),
+                    false => self.told(source),
+                };
+                vec![Line {
+                    is_named: true,
+                    ..said(&about, format!("cannot tell: {}", why(&reason["why"], &name)))
+                }]
+            }
             cause => self.differs(source, &about, cause == "corrected", (&was, &now), &reason["totals"])?,
         })
     }
@@ -337,6 +373,7 @@ impl<'n, 'a> Known<'n, 'a> {
         let field = self.name(field);
         Line {
             thing: thing.to_owned(),
+            is_named: false,
             short: format!("{field} {}", words(&short(value))),
             whole: format!("{field} {}", words(value)),
         }
@@ -399,6 +436,7 @@ impl<'n, 'a> Known<'n, 'a> {
                 let name = self.name(&field.1);
                 lines.push(Line {
                     thing: field.0,
+                    is_named: false,
                     short: format!("{name} {words}"),
                     whole: format!("{name} {whole}"),
                 });
@@ -408,6 +446,7 @@ impl<'n, 'a> Known<'n, 'a> {
             let words = |cut: bool| format!("{name} was {}, now {}", joined(&was, cut), joined(&now, cut));
             lines.push(Line {
                 thing: field.0,
+                is_named: false,
                 short: words(true),
                 whole: words(false),
             });
@@ -458,6 +497,7 @@ impl<'n, 'a> Known<'n, 'a> {
             };
             return Line {
                 thing: set.to_owned(),
+                is_named: true,
                 short: words(&self.told(set), &self.told(member)),
                 whole: words(&self.label(set), &self.label(member)),
             };
@@ -472,6 +512,7 @@ impl<'n, 'a> Known<'n, 'a> {
         };
         Line {
             thing: about.to_owned(),
+            is_named: one == about || self.connects(one, "of") == Some(about),
             short: words(&self.told(one)),
             whole: words(&self.label(one)),
         }

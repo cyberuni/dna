@@ -191,7 +191,8 @@ pub struct Add {
     /// A text that finds the datum again, such as `acme/shop#12`
     #[arg(long = "alias", value_name = "ALIAS")]
     aliases: Vec<String>,
-    /// A datum that the text was worked out from, such as those that a summary sums up. DNA says when it needs another look
+    /// A datum that the text was worked out from. DNA says when it needs another look. Name the one fact that you used:
+    /// after a whole thing, each new fact about it makes the text stale
     #[arg(long, value_name = "DATUM")]
     derived_from: Vec<String>,
     /// The name, as 0.1.0 took it.

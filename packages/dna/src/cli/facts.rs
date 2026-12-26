@@ -72,7 +72,8 @@ pub struct Add {
     /// A datum that is why
     #[arg(long, value_name = "DATUM")]
     because: Vec<String>,
-    /// A datum that the text was worked out from, such as those that a summary sums up. DNA says when it needs another look
+    /// A datum that the text was worked out from. DNA says when it needs another look. Name the one fact that you used:
+    /// after a whole thing, each new fact about it makes the text stale
     #[arg(long, value_name = "DATUM")]
     derived_from: Vec<String>,
     /// Who says it
@@ -96,7 +97,8 @@ pub struct Change {
     since: Option<String>,
     #[arg(long, alias = "start", hide = true, conflicts_with = "since")]
     starts: Option<String>,
-    /// A datum that the new text was worked out from. Without it, a changed text keeps those it had
+    /// A datum that the new text was worked out from, best the one fact that you used. Without it, a changed text keeps
+    /// those it had, but for the erased ones
     #[arg(long, value_name = "DATUM")]
     derived_from: Vec<String>,
     /// Who says it
@@ -1382,6 +1384,9 @@ impl Change {
             _ => told.put("used_fields", cli.labels(names, &folded)?),
         }
         told.put("was", said_by(cli, names, was)?);
+        if let Some(gone) = answer.get("sources_left_out") {
+            told.put("sources_left_out", gone.clone());
+        }
         for (name, rows) in linked {
             told.put(name, rows);
         }

@@ -6,12 +6,15 @@ description: An answer can be kept as a datum that names what it was worked out 
 A summary, an index entry and an agent's conclusion are all worked out from something else. When you record one, name its **sources** with `--derived-from`. When a source changes, DNA says that the text is stale, and why:
 
 ```sh
-dna fact add trip summary="Two nights at the Hilton" --derived-from trip
+dna fact show trip hotel               # the column `fact` has the identity of the fact
+dna fact add trip summary="Two nights at the Hilton" --derived-from <fact>
 dna fact change trip hotel=Ritz
 dna datum show trip                    # says: hotel was Hilton, now Ritz
 dna datum search --stale               # what in the store is stale?
-dna datum search --derived-from trip   # what was worked out from this?
+dna datum search --derived-from trip   # what was worked out from this, or a fact about it?
 ```
+
+Name the facts that you used. A text that was worked out from a whole thing becomes stale with each new fact about that thing, so name a thing only when the text sums up all of it.
 
 `datum add`, `fact add`, `fact change` and `fact correct` take `--derived-from`, once for each source. In the data, the kept answer connects each source in the role `derived from`.
 
@@ -25,7 +28,7 @@ dna datum search --derived-from trip   # what was worked out from this?
 
 Nothing is marked when a source changes. DNA compares each source as it was when it was read with how it is now, each time you ask. So an answer can also go stale because time passed, and you can ask what was stale last week.
 
-`datum show`, `fact show` and `datum search` say it in words, in the column or line `stale`. As JSON, each kept answer has its `state`, and one that is not fresh comes with `because`: which source, the `cause`, and what that source gave only then (`was`) and only now (`now`). When a field is read as a sum, `totals` gives the total then and the total now.
+`datum show`, `fact show` and `datum search` say it in words, in the column or line `stale`. A change of another thing begins with its name, such as `Cleo: job was nurse, now doctor`. As JSON, each kept answer has its `state`, and one that is not fresh comes with `because`: which source, the `cause`, and what that source gave only then (`was`) and only now (`now`). When a field is read as a sum, `totals` gives the total then and the total now.
 
 ## What to name as a source
 
@@ -52,17 +55,17 @@ The `part` is a field, or a role. With `"part": "because"` and a battle, the rea
 
 ## Write it again
 
-Say a stale text again with `fact change`. It keeps the sources, and is fresh from then on:
+Say a stale text again with `fact change`. When it was worked out from a fact that ended, name the one that holds now:
 
 ```sh
-dna fact change trip summary="Two nights at the Ritz"
+dna fact change trip summary="Two nights at the Ritz" --derived-from <new fact>
 ```
 
-Name others with `--derived-from`, and they take the place of the old ones. `fact correct` keeps the sources as they were read for the old text, so a text that was stale stays stale until you name them again.
+What you name takes the place of the old sources. Without `--derived-from` the text keeps them, which is right for a thing or a set, and it is fresh from then on. A source that was erased is left out, and the answer lists it as `sources_left_out`. `fact correct` keeps the sources as they were read for the old text, so a text that was stale stays stale until you name them again.
 
 ## Through others
 
-What rests on a stale answer is stale too. `datum search --derived-from` also finds what was worked out from the datum through another answer, and `datum show` counts all of it under `derived_from_it`, and those that are stale under `stale_from_it`.
+What rests on a stale answer is stale too. `datum search --derived-from` also finds what was worked out from the datum through another answer, and `datum show` says how many things and notes have such a text under `derived_from_it`, and how many of these have a stale one under `stale_from_it`.
 
 ## Say when you read it
 

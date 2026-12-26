@@ -1047,6 +1047,10 @@ impl Network for Sqlite {
         self.find_holding(words, after, way, most)
     }
 
+    fn amounting(&self, number: &Content, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.find_amounting(number, before, most)
+    }
+
     fn linking(&self, to: Id, role: Id, most: usize, which: Option<Which>) -> Result<(Vec<Linking>, bool), Refusal> {
         self.find_linking(to, role, most, which)
     }

@@ -236,7 +236,7 @@ fn skill_prints_the_instructions() {
         "dna inbox",
         "--derived-from",
         "dna datum search --stale",
-        "which keeps its sources",
+        "Say it again from the facts that hold now",
         "dna docs --find",
         "--help",
         "website describes the newest",

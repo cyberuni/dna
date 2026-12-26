@@ -135,7 +135,11 @@ fn a_source_that_is_nobody_is_refused_and_a_step_keeps_the_option() {
 fn a_text_says_that_it_is_stale_and_why() {
     let (ada, trip) = trip();
     let told = ada.run(&["datum", "show", "trip"]);
-    assert!(told.out.contains("\nderived_from_it: 1\n"), "R1082: {}", told.out);
+    assert!(
+        told.out.contains("\nderived_from_it: 1 thing or note\n"),
+        "R1082: {}",
+        told.out
+    );
     assert!(!told.out.contains("stale"), "R1081: {}", told.out);
     assert!(!told.help().iter().any(|one| one.contains("--stale")), "R1082");
     assert_eq!(stale(&ada, "trip", "summary"), Value::Null, "R1081");
@@ -165,7 +169,8 @@ fn a_text_says_that_it_is_stale_and_why() {
     assert_eq!(found(&ada), [trip.as_str()], "R1077");
     let told = ada.run(&["datum", "show", "trip"]);
     assert!(
-        told.out.contains("\nderived_from_it: 1\nstale_from_it: 1\n"),
+        told.out
+            .contains("\nderived_from_it: 1 thing or note\nstale_from_it: 1 thing or note\n"),
         "R1082: {}",
         told.out
     );
@@ -251,8 +256,8 @@ fn the_reasons_name_what_changed() {
     ada.done(&["fact", "correct", "Two", "size=2"]);
     assert_eq!(
         stale(&ada, "Both", "sum"),
-        "size was 1, now 2",
-        "R1081: one thing needs no name"
+        "Two: size was 1, now 2",
+        "R1081: another thing is named"
     );
     ada.done(&["fact", "change", "One", "size=3"]);
     let told = stale(&ada, "Both", "sum");
@@ -286,7 +291,7 @@ fn members_corrections_and_erasure_are_told_apart() {
     ada.done(&["datum", "add", "Of the secret", "says=x", "--derived-from", "Secret"]);
     let code = ada.json(&["fact", "show", "Secret", "code"])["facts"][0]["fact"].clone();
     ada.done(&["datum", "erase", code.as_str().unwrap()]);
-    assert_eq!(stale(&ada, "Of the secret", "says"), "code was erased", "R1081");
+    assert_eq!(stale(&ada, "Of the secret", "says"), "Secret: code was erased", "R1081");
 
     // What DNA cannot tell.
     let eve = ada.add(&["Eve"]);
@@ -296,7 +301,7 @@ fn members_corrections_and_erasure_are_told_apart() {
     let shown = ada.json(&["fact", "show", "Of Eve", "says"]);
     assert_eq!(shown["facts"][0]["state"], "unknown", "R1081: {shown}");
     assert_eq!(
-        shown["facts"][0]["stale"], "cannot tell: the view does not include who recorded mood low",
+        shown["facts"][0]["stale"], "cannot tell: the view does not include who recorded mood low of Team",
         "R1081"
     );
 }
@@ -322,14 +327,14 @@ fn a_datum_whose_name_or_text_was_worked_out_has_a_line() {
     for id in [best.as_str(), note] {
         let told = ada.run(&["datum", "show", id]);
         assert!(
-            told.out.contains("\nstale: \"spring was 9, now 2\"\n"),
+            told.out.contains("\nstale: \"Sales: spring was 9, now 2\"\n"),
             "R1081: {}",
             told.out
         );
         ada.follow_all(&told);
         assert_eq!(
             ada.json(&["datum", "show", id])["stale"],
-            "spring was 9, now 2",
+            "Sales: spring was 9, now 2",
             "R1081"
         );
     }

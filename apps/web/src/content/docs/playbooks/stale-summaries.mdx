@@ -25,7 +25,7 @@ Say what the summary was made from, with `--derived-from`. Name it once for each
 dna fact add web-server summary="Runs Ubuntu 24.04 and takes ssh on port 2222." --derived-from web-server --by helper
 ```
 
-The summary is a fact of the web server, as its version is.
+The summary is a fact of the web server, as its version is. This one sums up all that is known of the server, so it names the server, and each new fact about it makes the summary stale. For a text that rests on one fact, name that fact, as `dna fact show web-server os` gives it in the column `fact`.
 
 ## 3. Something changes
 

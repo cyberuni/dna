@@ -169,6 +169,22 @@ impl Search {
         }) {
             return Err(Stop::refused("not-named", "a field needs a text"));
         }
+        for word in self.facts() {
+            let Some(alias) = pair(&word).and_then(|(field, value)| of_alias(field).then_some(value)) else {
+                continue;
+            };
+            if let Some(alias) = alias.strip_prefix('@').filter(|rest| !rest.starts_with('@')) {
+                let facts = self.facts().into_iter().map(|one| match one == word {
+                    true => format!("alias={alias}"),
+                    false => one,
+                });
+                let offered = self.again(&self.with_facts(&facts.collect::<Vec<_>>()));
+                return Err(self.misread(
+                    "an alias is a text and links to nothing, so it is written without `@`",
+                    vec![offered],
+                ));
+            }
+        }
         let words = self.words();
         let has_words = words.iter().any(|word| has_word(word));
         let asks_nothing = words.is_empty() && self.facts().is_empty() && !self.stale && self.derived_from.is_empty();
@@ -231,9 +247,14 @@ impl Search {
             true => nothing(&names, &asked)?,
         };
         let found = Answer::read(&names, &asked, answer)?;
+        let is_unknown = note.is_some();
+        let note = note.or_else(|| {
+            let is_open = found.count == 0 && !found.counted_all;
+            is_open.then(|| "DNA did not look at everything. One more word or fact helps".to_owned())
+        });
         match cli.out.is_json() {
             true => found.json(cli, note),
-            false => self.shown(cli, &names, &asked, found, note)?,
+            false => self.shown(cli, &names, &asked, found, (note, is_unknown))?,
         }
         Ok(())
     }
@@ -256,6 +277,8 @@ impl Search {
             };
             let mut fact = json!({ "field": field });
             match links::meant(names, Some(&field), value)? {
+                // An alias is always a text, also 42.
+                Ok(Meant::Holds(content)) if field == "alias" && !content.is_string() => fact["content"] = value.into(),
                 Ok(Meant::Holds(content)) => fact["content"] = content,
                 Ok(Meant::Links(to)) => fact["value"] = to.into(),
                 Err(_) => return Err(Stop::refused("no-link", format!("{word:?} does not link"))),
@@ -288,7 +311,7 @@ impl Search {
         names: &Names<'_>,
         asked: &Value,
         found: Answer,
-        note: Option<String>,
+        (note, is_unknown): (Option<String>, bool),
     ) -> Result<(), Stop> {
         let view = names.view()?.to_owned();
         let tells_scope = self.asked.scopes.len() > 1;
@@ -321,6 +344,8 @@ impl Search {
                         row.insert("fact".into(), fit["id"].clone());
                     }
                     if at == 0 {
+                        let more = thing["more_fits"].as_u64().filter(|more| *more > 0);
+                        row.insert("more_fits".into(), more.map_or_else(|| "".into(), Value::from));
                         row.insert("marks".into(), mark.join("; ").into());
                         rows.push(row);
                     } else {
@@ -344,14 +369,23 @@ impl Search {
                 *cell = "".into();
             }
             let may_go = [
-                "field", "value", "links_to", "stale", "scope", "by", "at", "fact", "marks",
+                "field",
+                "value",
+                "links_to",
+                "stale",
+                "scope",
+                "by",
+                "at",
+                "fact",
+                "more_fits",
+                "marks",
             ];
             shown::filled(rows, &may_go)
         };
         let mut told = Shown::new(cli.out.steps());
         let is_empty = rows.is_empty();
         let is_cut = rows.len() < found.count;
-        if is_cut || !found.counted_all {
+        if is_cut || (!found.counted_all && !is_empty) {
             told.put(
                 "found_count",
                 match found.counted_all {
@@ -364,12 +398,14 @@ impl Search {
         told.list(
             "found",
             columns(rows),
-            &format!("0 things or notes fit: {}", self.said()),
+            &match found.counted_all {
+                true => format!("0 things or notes fit: {}", self.said()),
+                false => format!("nothing found among the newest that DNA looked at: {}", self.said()),
+            },
         );
         if !others.is_empty() {
             told.put("also_fits", columns(others));
         }
-        let is_unknown = note.is_some();
         if let Some(note) = note {
             told.put("note", note);
         }
@@ -413,9 +449,9 @@ impl Search {
         for (at, part) in parts.iter().enumerate() {
             let Part::Fact(word) = part else { continue };
             let (field, value) = pair(word).unwrap_or_default();
-            // The fields `name` and `text` hold words, and what already links does not need an `@`.
+            // The fields `name` and `text` hold words, an alias is one, and what already links does not need an `@`.
             let field_id = names.field_if_any(field)?;
-            if value.starts_with('@') || matches!(field_id.as_deref(), None | Some("name" | "text")) {
+            if value.starts_with('@') || matches!(field_id.as_deref(), None | Some("name" | "text" | "alias")) {
                 continue;
             }
             let could_be = names.could_be(value)?;
@@ -515,6 +551,7 @@ impl Answer {
             .flat_map(|scope| each(&scope["datums"]))
             .flat_map(|thing| each(&thing["fits"]));
         let reports = fits.filter(|fit| fit["state"].is_string()).map(|fit| Report {
+            id: fit["id"].as_str().unwrap_or_default().to_owned(),
             state: fit["state"].clone(),
             because: fit["because"].clone(),
         });
@@ -561,6 +598,11 @@ impl Answer {
         }
         cli.out.json(&self.answer);
     }
+}
+
+/// Whether a field that was typed is the word of DNA for an alias.
+fn of_alias(field: &str) -> bool {
+    field.trim().eq_ignore_ascii_case("alias")
 }
 
 /// The answer to a search that nothing can fit, as DNA would give it.

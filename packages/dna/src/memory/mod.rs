@@ -1,6 +1,6 @@
 //! A store in memory: the plainest thing that satisfies the ports. The SQLite store must agree with it.
 
-use crate::ask::{newest::is_for_itself, words::caseless};
+use crate::ask::{newest::is_for_itself, search::is_equal, words::caseless, Made};
 use crate::{
     ask::{Network, Proposed, Refusal, Toward, Words},
     capture::{prepare, Capture, CaptureRefusal, Written},
@@ -300,6 +300,14 @@ impl Network for Memory {
             .into_iter()
             .map(proposed)
             .collect())
+    }
+
+    fn amounting(&self, number: &Content, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        let earlier = self.datums.range(..before).rev();
+        let fits = earlier.filter(|(_, one)| {
+            Made::of_datum(one) != Made::Membership && one.content().is_some_and(|held| is_equal(held, number))
+        });
+        Ok(fits.map(|(id, _)| *id).take(most).collect())
     }
 
     fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {

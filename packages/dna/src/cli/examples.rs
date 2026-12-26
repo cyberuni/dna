@@ -85,7 +85,7 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
         &[
             "dna fact add <thing> job=nurse city=Rome --by <you> --view <view>",
             "dna fact add <thing> friend=@<datum> --since 2025-03-01 --by <you> --view <view>",
-            "dna fact add <thing> summary='Fly at 10' --derived-from <thing> --by <you> --view <view>",
+            "dna fact add <thing> summary='Fly at 10' --derived-from <fact> --by <you> --view <view>",
         ],
     ),
     (

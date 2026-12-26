@@ -22,7 +22,7 @@ dna view change <view> --include <you> --by <user>
 
 Then set `DNA_VIEW` to the view and `DNA_BY` to your name, or add `--view <view>` and `--by <you>` to the commands. Only commands that record something take `--by`. A new shell may forget a variable. The commands below leave both out.
 
-`dna view list` names who each view includes, and each is a datum already. Where a command takes a person, such as `--by` or `--awaits`, name one that the view includes by name or identity, or by its alias. Where it takes any other datum, its name, alias, or identity will do. Never add one of them again with `datum add` or `set add`.
+`dna view list` names who each view includes, and each is a datum already. Where a command takes a person, such as `--by` or `--awaits`, name one that the view includes by name or identity, or by its alias. Where it takes any other datum, its name, alias, or identity will do.
 
 ### Look before you add
 
@@ -35,7 +35,7 @@ dna change recent --most 50
 
 `datum search` comes first. It finds each thing and note that fits all that you give. A word also finds longer words that begin with it. `field=value` finds by a fact: `dna datum search ship owner=@ann`. `--history` also finds what held before.
 
-`dna datum show <thing>` shows all about it. `dna datum` lists the newest things and notes. A command takes an identity, such as `7f3k9m2q/1042`, an alias, or a name. A name is what the field `name` holds. An exact match comes first. Without one, letter case is not regarded. When a name leads to several, give one an alias with `dna alias add <identity> <alias>`. `dna alias change` and `dna alias remove` take it from there.
+`dna datum show <thing>` shows all about it. `dna datum` lists the newest things and notes. A command takes an identity, such as `7f3k9m2q/1042`, an alias, or a name. A name is what the field `name` holds. An exact match comes first. Without one, letter case is not regarded. When a name leads to several, give one an alias with `dna alias add <identity> <alias>`.
 
 ### Record a thing and facts about it
 
@@ -97,15 +97,17 @@ dna thread post thread:plans 'Yes' --answers <message>
 
 ### Keep what you worked out
 
-Say what a text was worked out from:
+Say which facts a text was worked out from, by `fact` in `fact show`:
 
 ```sh
-dna fact add server:web summary='Runs Ubuntu 24.04' --derived-from server:web
+dna fact add server:web summary='Runs Ubuntu 24.04' --derived-from <fact>
 dna datum search --stale
-dna fact change server:web summary='Runs Ubuntu 26.04'
+dna fact change server:web summary='Runs Ubuntu 26.04' --derived-from <new fact>
 ```
 
-`stale` says why a text is stale, such as `Ubuntu version was 24.04, now 26.04`. Do not trust it. Say it again with `fact change`, which keeps its sources.
+A text derived from a whole thing becomes stale with each new fact about it.
+
+`stale` says why a text is stale, such as `Ubuntu version was 24.04, now 26.04`. Say it again from the facts that hold now.
 
 ### Look further
 

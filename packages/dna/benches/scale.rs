@@ -1040,6 +1040,13 @@ fn search(folder: &Path, count: usize, program: Option<&str>) {
             ),
             vec!["job=nurse", "city=city7"],
         ),
+        // Nothing fits both, and too many may fit each.
+        (
+            "two common ones that share nothing",
+            format!(r#""words": "thing", "facts": [{{"field": "{job}", "content": "nurse"}}]"#),
+            vec!["thing", "job=nurse"],
+        ),
+        ("a number", r#""words": "50200""#.into(), vec!["50200"]),
         ("stale", r#""stale": true"#.into(), vec!["--stale"]),
         (
             "derived from what 1,000 rest on",

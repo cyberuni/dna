@@ -236,6 +236,20 @@ impl Linking {
         self.datums.truncate(most);
     }
 
+    /// The number of them with what is counted: a thing can have several texts that were worked out from one datum.
+    fn told_things(&self) -> Value {
+        let what = if self.count == 1 {
+            "thing or note"
+        } else {
+            "things or notes"
+        };
+        match (self.count, self.counted_all) {
+            (0, false) => "none found, but DNA did not look at all of them".into(),
+            (count, true) => format!("{count} {what}").into(),
+            (count, false) => format!("at least {count} {what}").into(),
+        }
+    }
+
     /// The number of them, as a line of TOON or text.
     fn told(&self) -> Value {
         match self.counted_all {
@@ -348,8 +362,9 @@ impl Show {
             return self.as_captured(cli);
         };
         let names = cli.names(Some(&view));
-        let id = names.datum(&self.thing)?;
+        // Whose datums are read says how a name is read, so it comes first.
         let mut asked = self.asked.resolved(&names)?;
+        let id = names.datum(&self.thing)?;
         asked["view"] = view.as_str().into();
         let got = names.ask(&json!({ "do": "get", "ids": [id], "view": view }))?;
         let datum = &got["datums"][0];
@@ -634,7 +649,7 @@ impl Show {
             let mut search = command(&["datum", "search", "--derived-from", &typed]);
             for (name, linking) in [("derived_from_it", derived), ("stale_from_it", stale)] {
                 if linking.count > 0 || !linking.counted_all {
-                    told.put(name, linking.told());
+                    told.put(name, linking.told_things());
                 }
                 if linking.count > 0 {
                     searches.push(self.asked_as_then(search.clone()));

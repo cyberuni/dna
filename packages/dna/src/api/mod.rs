@@ -127,11 +127,20 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                 capture.and(edit.capture(store, &settings)?);
             }
             let written = store.capture(&capture, now)?;
+            let mut left_out: Vec<Id> = vec![];
+            for (edit, at) in edits.iter().zip(&at) {
+                let gone = edit.sources_left_out(&*store, &settings, &written.datums[*at])?;
+                left_out.extend(gone.into_iter().filter(|id| !left_out.contains(id)).collect::<Vec<_>>());
+            }
             let names = Names::of(store)?;
             let ids = written.ids();
             let mut told = json!({ "fact": names.text(ids[0]), "point": names.text(written.recording.id) });
             if at.len() > 1 {
                 told["also"] = at[1..].iter().map(|at| names.text(ids[*at])).collect::<Vec<_>>().into();
+            }
+            if !left_out.is_empty() {
+                let one = |id: &Id| json!({ "datum": names.text(*id), "why": "erased" });
+                told["sources_left_out"] = left_out.iter().map(one).collect();
             }
             Ok(told)
         }

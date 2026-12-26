@@ -108,7 +108,7 @@ export interface Requests {
 		value?: Id
 		meaning?: 'happened' | 'recorded wrongly'
 		starts?: string
-		/** What the new value was worked out from. Without it, what happened keeps the sources of the old value. */
+		/** What the new value was worked out from. Without it, what happened keeps the sources of the old value, but for erased ones. */
 		derived_from?: Id[]
 		view?: string
 		by: Id
@@ -140,7 +140,7 @@ export interface Requests {
 	 */
 	search: {
 		words?: string
-		/** Facts that hold: a content, or a datum as `value`. */
+		/** Facts that hold: a content, or a datum as `value`. The field `alias` with a text finds by an alias. */
 		facts?: { field: Id; content?: Content; value?: Id }[]
 		/** Only what was worked out from each of these, directly or through others. */
 		derived_from?: Id[]
@@ -332,7 +332,10 @@ export interface Found extends Datum, BecameOf {
 	recording: Recording | null
 	/** Whether it is called so. These come first. */
 	by_name: boolean
+	/** At most 10. With `derived_from` or `stale`, all kept answers that fit are among them, as far as there is room. */
 	fits: Fit[]
+	/** Kept answers that fit too, and had no room in `fits`. */
+	more_fits: number
 }
 
 /** A datum that says the words that were asked for. */
@@ -415,7 +418,13 @@ export interface Answers {
 	'new-view': { view: Id; by: Id; point: Id }
 	capture: { ids: Id[]; keys: Record<string, Id>; point: Id; at: string }
 	post: { message: Id; by: Id; point: Id; at: string }
-	edit: { fact: Id; also?: Id[]; point: Id }
+	edit: {
+		fact: Id
+		also?: Id[]
+		/** The sources of the old value that the new one does not have. */
+		sources_left_out?: { datum: Id; why: 'erased' }[]
+		point: Id
+	}
 	get: {
 		datums: (Datum & {
 			recording: Recording | null

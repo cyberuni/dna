@@ -18,7 +18,7 @@ use dna::{
 };
 use proptest::prelude::*;
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::{BTreeMap, BTreeSet, HashSet},
     rc::Rc,
 };
@@ -343,7 +343,8 @@ fn made(datum: &Datum) -> Made {
 struct Plain<'r, 'n, N: Network + ?Sized> {
     reader: &'r Reader<'n, N>,
     judge: Option<Rc<RefCell<Judge<'n, N>>>>,
-    derived: BTreeSet<Id>,
+    /// Whether a text is only read as an alias.
+    aliases_only: Cell<bool>,
     asked: &'r Asked,
     all: Vec<Datum>,
     /// Each recording with the reason that it names.
@@ -376,6 +377,9 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
             Made::Held => datum.all(v::OF).chain(datum.all(v::TYPED)).collect(),
             Made::Other => return self.tells_of_text(&datum, scope, seen),
         };
+        if self.aliases_only.get() {
+            return vec![];
+        }
         let is_name = datum.connects(Some(v::FIELD), v::NAME);
         let mut told = vec![];
         for to in to {
@@ -400,6 +404,9 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
                 let holds = !self.reader.is_corrected(alias.id).unwrap() && self.in_time(alias.id, None);
                 told.extend(alias.all(v::OF).map(|of| (of, true, holds)));
             }
+        }
+        if self.aliases_only.get() {
+            return told;
         }
         let is_alias = self
             .beside(v::ALIAS, id)
@@ -526,6 +533,76 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
         found
     }
 
+    /// The sources that a kept answer names, or that the first of those that it replaced names.
+    fn sources(&self, id: Id) -> Vec<Id> {
+        let mut at = Some(id);
+        while let Some(datum) = at.map(|id| self.find(id)) {
+            let named: Vec<Id> = datum.all(v::DERIVED_FROM).collect();
+            if !named.is_empty() {
+                return named;
+            }
+            at = datum.one(v::REPLACES);
+        }
+        vec![]
+    }
+
+    /// The sources of which one makes an answer worked out from this datum (R1073).
+    fn touched_by(&self, id: Id) -> BTreeSet<Id> {
+        let merged = |id: Id| self.reader.merged(id).unwrap();
+        let readings = |of: Id, fits: &dyn Fn(Vec<Id>) -> bool| -> Vec<Id> {
+            let is = |one: &&Datum| {
+                let is_reading = !one
+                    .links
+                    .iter()
+                    .any(|link| [v::ALIAS, v::DUPLICATE].contains(&link.role));
+                is_reading && fits(one.all(v::PART).collect())
+            };
+            self.beside(v::OF, of).filter(is).map(|one| one.id).collect()
+        };
+        let mut touched = BTreeSet::from([id]);
+        for one in merged(id) {
+            touched.insert(one);
+            touched.extend(readings(one, &|_| true));
+            touched.extend(self.beside(v::SUBJECT, one).map(|one| one.id));
+        }
+        let datum = self.find(id);
+        for about in datum.all(v::SUBJECT).flat_map(merged) {
+            touched.insert(about);
+            let is_of_field = |part: &Id| datum.connects(Some(v::FIELD), *part);
+            touched.extend(readings(about, &|parts| {
+                parts.is_empty() || parts.iter().any(is_of_field)
+            }));
+        }
+        touched.extend(datum.all(v::SET));
+        for link in &datum.links {
+            let is_its = |parts: Vec<Id>| match parts.is_empty() {
+                true => link.role == v::SET,
+                false => parts.contains(&link.role),
+            };
+            touched.extend(readings(link.to, &is_its));
+        }
+        touched
+    }
+
+    /// Everything that was worked out from a datum.
+    fn worked_out(&self, from: Id) -> BTreeSet<Id> {
+        let answers: Vec<(Id, Vec<Id>)> = self.all.iter().map(|one| (one.id, self.sources(one.id))).collect();
+        let mut touched = self.touched_by(from);
+        let mut found = BTreeSet::new();
+        loop {
+            let is_new =
+                |(id, sources): &&(Id, Vec<Id>)| !found.contains(id) && sources.iter().any(|one| touched.contains(one));
+            let new: Vec<Id> = answers.iter().filter(is_new).map(|(id, _)| *id).collect();
+            if new.is_empty() {
+                return found;
+            }
+            for one in &new {
+                touched.extend(self.touched_by(*one));
+            }
+            found.extend(new);
+        }
+    }
+
     /// Every thing that fits, with what fits each part, and whether it is found by name.
     fn search(&self, scope: Option<Id>) -> BTreeMap<Id, (bool, Vec<Why>)> {
         let mut parts = vec![];
@@ -537,7 +614,16 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
             .iter()
             .flat_map(|words| words.each())
         {
-            let holds = |one: &Datum| matches!(one.content(), Some(Content::Text(text)) if word.held_by(text));
+            let pieces = self.asked.words.unwrap().split(' ');
+            let its = pieces.filter(|piece| Words::of(piece).unwrap().each().any(|one| one == word));
+            let numbers: Vec<f64> = its.filter_map(|piece| piece.parse().ok()).collect();
+            let is_said = |one: &Datum| one.links.is_empty() || made(one) == Made::Fact;
+            let holds = |one: &Datum| match one.content() {
+                Some(Content::Text(text)) => word.held_by(text),
+                Some(Content::Whole(whole)) => is_said(one) && numbers.contains(&(*whole as f64)),
+                Some(Content::Fraction(fraction)) => is_said(one) && numbers.contains(fraction),
+                _ => false,
+            };
             let part = self.part(scope, &holds, &|_| true);
             let is_named = |why: &Why| why.values().any(|(holds, is_name)| *holds && *is_name);
             let named: BTreeSet<Id> = part
@@ -549,6 +635,16 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
             parts.push(part);
         }
         for (field, is) in &self.asked.facts {
+            if *field == v::ALIAS {
+                let fits = |one: &Datum| match is {
+                    Is::Content(asked @ Content::Text(_)) => one.content().is_some_and(|held| is_equal(held, asked)),
+                    _ => false,
+                };
+                self.aliases_only.set(true);
+                parts.push(self.part(scope, &fits, &|_| true));
+                self.aliases_only.set(false);
+                continue;
+            }
             let fits = |one: &Datum| {
                 made(one) == Made::Fact
                     && one.connects(Some(v::FIELD), *field)
@@ -563,8 +659,10 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
             parts.push(self.part(scope, &fits, &|_| true));
         }
         if let (Some(judge), true) = (&self.judge, self.asked.stale || !self.asked.from.is_empty()) {
-            let is_kept = |one: &Datum| derive::is_kept(self.reader, one.id).unwrap();
-            let fits = |one: &Datum| is_kept(one) && (self.asked.from.is_empty() || self.derived.contains(&one.id));
+            let derived: Vec<BTreeSet<Id>> = self.asked.from.iter().map(|from| self.worked_out(*from)).collect();
+            let fits = |one: &Datum| {
+                !self.sources(one.id).is_empty() && derived.iter().all(|derived| derived.contains(&one.id))
+            };
             let is_stale = |id| !self.asked.stale || judge.borrow_mut().report(id).unwrap().state == State::Stale;
             parts.push(self.part(scope, &fits, &is_stale));
         }
@@ -584,7 +682,7 @@ fn searched<'n>(
     settings: &Settings,
     asked: &Asked,
     limits: Limits,
-) -> (Vec<FoundIn>, Reader<'n, dyn Store + 'n>, Option<BTreeSet<Id>>) {
+) -> (Vec<FoundIn>, Reader<'n, dyn Store + 'n>) {
     let reader = Reader::new(store, settings).unwrap();
     let mut search = Search {
         words: asked.words.map(|words| (words.to_owned(), Words::of(words).unwrap())),
@@ -594,16 +692,14 @@ fn searched<'n>(
         limits,
         kept: None,
     };
-    let mut derived = None;
     if asked.stale || !asked.from.is_empty() {
         let judge = Rc::new(RefCell::new(Judge::new(&reader).unwrap()));
         let kept = derive::kept(&judge, &asked.from, asked.stale, limits.proposed).unwrap();
-        derived = (!asked.from.is_empty()).then(|| kept.proposed.iter().copied().collect());
         search.kept = Some(RefCell::new(kept));
     }
     let found = reader.search(&search).unwrap();
     drop(search);
-    (found, reader, derived)
+    (found, reader)
 }
 
 /// So few that every one of them is reached.
@@ -625,7 +721,7 @@ fn compare(
     asked: &Asked,
 ) -> Result<usize, TestCaseError> {
     let of = format!("{asked:?} {settings:?}");
-    let (found, reader, derived) = searched(memory, settings, asked, Limits::default());
+    let (found, reader) = searched(memory, settings, asked, Limits::default());
     let (in_file, ..) = searched(file, settings, asked, Limits::default());
     prop_assert_eq!(&in_file, &found, "both stores alike: {}", of);
     let cut = reader.moment_cut();
@@ -648,7 +744,7 @@ fn compare(
     let plain = Plain {
         reader: &reader,
         judge,
-        derived: derived.unwrap_or_default(),
+        aliases_only: Cell::new(false),
         asked,
         all,
         reasons,
@@ -666,11 +762,26 @@ fn compare(
         for one in &one.found {
             let parts = &whole[&one.datum].1;
             let mut open: BTreeSet<usize> = (0..parts.len()).collect();
+            // Every kept answer that was asked for is given or counted.
+            if needs_judge {
+                let kept = &parts[parts.len() - 1];
+                let given = one.fits.iter().filter(|fit| kept.contains_key(&fit.datum)).count();
+                prop_assert_eq!(given + one.more_fits, kept.len(), "R1066: {} {:?}", of, one);
+                prop_assert!(one.more_fits == 0 || one.fits.len() == 10, "R1066: {}", of);
+            } else {
+                prop_assert_eq!(one.more_fits, 0);
+            }
             for fit in &one.fits {
                 let its: Vec<usize> = (0..parts.len())
                     .filter(|at| parts[*at].contains_key(&fit.datum))
                     .collect();
-                prop_assert!(its.iter().any(|at| open.remove(at)), "R1066: {} {:?}", of, one);
+                let is_kept = needs_judge && its.contains(&(parts.len() - 1));
+                prop_assert!(
+                    its.iter().any(|at| open.remove(at)) || open.is_empty() && is_kept,
+                    "R1066: {} {:?}",
+                    of,
+                    one
+                );
                 open.retain(|at| !its.contains(at));
                 prop_assert!(
                     its.iter().all(|at| parts[*at][&fit.datum].0 == fit.holds),
@@ -758,7 +869,17 @@ fn check(steps: &[Step], seed: usize) -> Result<(), TestCaseError> {
             _ => {}
         }
     }
-    let texts = ["nurse", "ada", "Ada Nurse", "éclair", "a", "nur ecl"];
+    let texts = [
+        "nurse",
+        "ada",
+        "Ada Nurse",
+        "éclair",
+        "a",
+        "nur ecl",
+        "2",
+        "0.5 nurse",
+        "0",
+    ];
     let mut hits = 0;
     for at in 0..24 {
         let at = seed.wrapping_mul(31).wrapping_add(at * 7919);
@@ -767,7 +888,11 @@ fn check(steps: &[Step], seed: usize) -> Result<(), TestCaseError> {
                 0 => Is::Datum(pick(&world.things, at / 3 % 7)),
                 _ => Is::Content(pick(&contents()[1..], at / 3).unwrap()),
             };
-            (pick(&world.fields, at / 7), is)
+            let field = match at / 7 % 9 {
+                8 => v::ALIAS,
+                _ => pick(&world.fields, at / 7),
+            };
+            (field, is)
         };
         let mut asked = Asked {
             history_too: at.is_multiple_of(5),

@@ -209,6 +209,9 @@ pub trait Network {
     /// None that holds them is left out. Gives fewer than `most` only when there are no more. Recordings and the words
     /// of the vocabulary are never among them.
     fn holding(&self, words: &Words, after: Option<Id>, way: Toward, most: usize) -> Result<Vec<Proposed>, Refusal>;
+    /// Datums whose content is a number of this amount, the newest first, before one. None is left out but one that puts
+    /// something into a set, whose number is a place.
+    fn amounting(&self, number: &Content, before: Id, most: usize) -> Result<Vec<Id>, Refusal>;
     /// The datums that connect `to` in a role, each once, in any order, and whether that is all. It looks at no more than so
     /// many. With `which` it gives only those kinds. A store that cannot tell quickly which are plain says of none
     /// that it is.

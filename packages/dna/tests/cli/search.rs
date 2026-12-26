@@ -1,6 +1,6 @@
 //! `dna datum search`: `.agents/spec/store/reach` R1075 to R1079, R578, R581, R583.
 
-use super::names::Ada;
+use super::{names::Ada, Place};
 use serde_json::{json, Value};
 
 /// The rows of a table.
@@ -377,4 +377,300 @@ fn the_only_view_needs_no_name_and_two_do() {
         "R1075: {}",
         told.out
     );
+}
+
+#[test]
+fn a_reason_names_the_thing_whose_fact_changed() {
+    let World { ada, cleo, .. } = world();
+    ada.add(&["Dan", "job=pilot", "--alias", "dan"]);
+    ada.done(&["fact", "add", "dan", "plan=Ask the nurse", "--derived-from", &cleo]);
+    ada.done(&["fact", "change", &cleo, "job=doctor"]);
+    for typed in [
+        &["datum", "show", "dan"][..],
+        &["fact", "show", "dan"],
+        &["datum", "search", "--stale"],
+        &["datum", "search", "ask", "nurse"],
+    ] {
+        let out = ada.done(typed);
+        assert!(out.contains("\"Cleo: job was nurse, now doctor\""), "R1081: {out}");
+    }
+    let json = ada.json(&["fact", "show", "dan", "plan"]);
+    assert_eq!(json["facts"][0]["stale"], "Cleo: job was nurse, now doctor", "R1081");
+    // One step further, it is the text of Dan that is stale.
+    let plan = json["facts"][0]["fact"].as_str().unwrap().to_owned();
+    let note = ada.add(&["Note", "text=As planned", "--derived-from", &plan]);
+    let out = ada.done(&["datum", "show", &note]);
+    assert!(out.contains("\"Dan: plan is stale itself\""), "R1081: {out}");
+    // What changed about the thing of the text itself needs no name, nor does a thing that the words name.
+    ada.done(&["fact", "add", "dan", "badge=Pilot Dan", "--derived-from", "dan"]);
+    ada.done(&["fact", "change", "dan", "job=cook"]);
+    let out = ada.done(&["fact", "show", "dan", "badge"]);
+    assert!(
+        out.contains(",\"job was pilot, now cook; plan is stale itself\""),
+        "R1081: {out}"
+    );
+    let gone = ada.add(&["Gone"]);
+    let about = ada.add(&["About", "text=it", "--derived-from", &gone]);
+    ada.done(&["datum", "erase", &gone]);
+    let out = ada.done(&["datum", "show", &about]);
+    assert!(out.contains(",Gone was erased"), "R1081: {out}");
+}
+
+#[test]
+fn every_stale_text_of_a_thing_is_shown_or_counted() {
+    let World { ada, trip, .. } = world();
+    for at in 0..2 {
+        ada.done(&[
+            "fact",
+            "add",
+            &trip,
+            &format!("advice{at}=Go {at}"),
+            "--derived-from",
+            &trip,
+        ]);
+    }
+    ada.done(&["fact", "change", &trip, "hotel=Ritz"]);
+    let told = ada.run(&["datum", "search", "--stale"]);
+    assert_eq!(found(&told.out), [trip.as_str()], "R1076: {}", told.out);
+    assert_eq!(rows(&told.out, "also_fits").len(), 1, "R1076: {}", told.out);
+    assert!(
+        told.out.contains("Go 0") && told.out.contains("Go 1"),
+        "R1076: {}",
+        told.out
+    );
+    assert_eq!(told.out.matches("hotel was Hilton, now Ritz").count(), 2, "R1076");
+    let show = ada.done(&["datum", "show", &trip]);
+    assert!(
+        show.contains("\nderived_from_it: 1 thing or note\nstale_from_it: 1 thing or note\n"),
+        "R1082: {show}"
+    );
+    for at in 2..12 {
+        ada.done(&[
+            "fact",
+            "add",
+            &trip,
+            &format!("advice{at}=Go {at}"),
+            "--derived-from",
+            &trip,
+        ]);
+    }
+    let told = ada.run(&["datum", "search", "--derived-from", &trip]);
+    assert_eq!(rows(&told.out, "also_fits").len(), 9, "R1076: {}", told.out);
+    assert!(told.out.contains(",more_fits"), "R1076: {}", told.out);
+    assert!(rows(&told.out, "found")[0].ends_with(",2"), "R1076: {}", told.out);
+    let json = ada.json(&["datum", "search", "--derived-from", &trip]);
+    let one = &json["answers"][0]["datums"][0];
+    assert_eq!(
+        (one["fits"].as_array().unwrap().len(), &one["more_fits"]),
+        (10, &json!(2)),
+        "ask#R1066"
+    );
+}
+
+#[test]
+fn what_only_others_named_is_found_when_their_datums_are_read() {
+    let World { ada, .. } = world();
+    ada.done(&["view", "new", "solo", "--by", "Zed", "--include", "Zed"]);
+    let zed = |typed: &[&str]| {
+        let mut command = ada.command(typed);
+        command.env("DNA_VIEW", "solo").env("DNA_BY", "Zed");
+        Place::told(command).done()
+    };
+    zed(&["datum", "add", "Car", "colour=red", "--alias", "car"]);
+    zed(&["datum", "add", "Garage", "--alias", "garage"]);
+    zed(&["set", "add", "garage", "car"]);
+    let view = ada.json(&["view", "list"]);
+    let by = view["views"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|one| one["name"] == "solo")
+        .unwrap()["includes"][0]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for whose in [&["--include-all"][..], &["--only", &by]] {
+        for typed in [
+            &["datum", "search", "colour=red"][..],
+            &["datum", "show", "car"],
+            &["fact", "show", "car", "colour"],
+        ] {
+            let told = ada.run(&[typed, whose].concat());
+            assert!(
+                told.status == 0 && told.out.contains("red") && !told.out.contains("nothing fits"),
+                "R1085: {typed:?} {}",
+                told.out
+            );
+            ada.follow_all(&told);
+        }
+        let told = ada.run(&[&["set", "show", "garage"], whose].concat());
+        assert!(told.status == 0 && told.out.contains("Car"), "R1085: {}", told.out);
+    }
+    // Without the option it stays unknown, and the view in use comes first.
+    let out = ada.done(&["datum", "search", "colour=red"]);
+    assert!(out.contains("no field has the alias or the name"), "R1075: {out}");
+    let own = ada.add(&["Our car", "colour=blue", "--alias", "car"]);
+    let out = ada.done(&["datum", "show", "car", "--include-all"]);
+    assert!(out.contains(&format!("datum: {own}")), "R1085: {out}");
+}
+
+#[test]
+fn a_number_is_found_as_a_word_and_an_alias_as_a_field() {
+    let World { ada, ben, .. } = world();
+    let bill = ada.add(&[
+        "Water bill",
+        "invoice=20117",
+        "share=3.14",
+        "left=-5",
+        "--alias",
+        "Bill 7",
+    ]);
+    for (typed, ids) in [
+        (&["20117"][..], &[&bill][..]),
+        (&["2011"], &[]),
+        (&["water", "20117"], &[&bill]),
+        (&["3.14"], &[&bill]),
+        (&["3.1"], &[]),
+        (&["--", "-5"], &[&bill]),
+        (&["5"], &[]),
+        (&["42"], &[&ben]),
+        (&["42.0"], &[&ben]),
+        (&["420"], &[]),
+        (&["alias=bill 7"], &[&bill]),
+        (&["alias=BEN"], &[&ben]),
+        (&["alias=ben", "nurse"], &[&ben]),
+        (&["alias=nurse"], &[]),
+        (&["alias=7"], &[]),
+        (&["alias=water bill"], &[]),
+    ] {
+        let told = ada.run(&[&["datum", "search"], typed].concat());
+        assert_eq!(
+            found(&told.out),
+            ids.iter().map(|id| id.as_str()).collect::<Vec<_>>(),
+            "ask#R1062: {typed:?}"
+        );
+        ada.follow_all(&told);
+    }
+    let told = ada.run(&["datum", "search", "alias=@ben"]);
+    assert!(
+        told.status == 2 && told.out.contains("written without `@`"),
+        "R1075: {}",
+        told.out
+    );
+    assert_eq!(found(&ada.follow(&told.help()[0]).done()), [ben.as_str()], "R1075");
+    // The place of a member is no number that is said of it.
+    let place = json!({ "do": "capture", "by": ada.me,
+        "datums": [{ "content": 77, "connects": { "member": ben, "set": bill } }] });
+    ada.done(&["do", &place.to_string()]);
+    assert!(found(&ada.done(&["datum", "search", "77"])).is_empty(), "ask#R1062");
+}
+
+#[test]
+fn an_erased_source_is_left_out_when_the_text_is_said_again() {
+    let World { ada, trip, .. } = world();
+    let gone = ada.add(&["Gone"]);
+    let both = ada.add(&[
+        "Report",
+        "text=of both",
+        "--derived-from",
+        &gone,
+        "--derived-from",
+        &trip,
+    ]);
+    let one = ada.add(&["Leaflet", "text=of one", "--derived-from", &gone]);
+    ada.done(&["datum", "erase", &gone]);
+    for id in [&both, &one] {
+        let out = ada.done(&["fact", "change", id, "text=said again"]);
+        assert!(
+            out.contains(&format!("sources_left_out[1]{{datum,why}}:\n  {gone},erased\n")),
+            "R1080: {out}"
+        );
+    }
+    let out = ada.done(&["datum", "search", "--stale"]);
+    assert!(found(&out).is_empty(), "capture#R1074: {out}");
+    assert_eq!(
+        found(&ada.done(&["datum", "search", "--derived-from", &trip])),
+        [both.as_str()],
+        "capture#R1074"
+    );
+    let out = ada.done(&["fact", "change", &both, "text=and again"]);
+    assert!(!out.contains("sources_left_out"), "R1080: {out}");
+    ada.done(&["fact", "change", &trip, "hotel=Ritz"]);
+    let out = ada.done(&["datum", "search", "--stale"]);
+    assert_eq!(found(&out), [both.as_str()], "capture#R1074: {out}");
+}
+
+#[test]
+fn a_merge_that_does_not_count_joins_nothing_that_was_worked_out() {
+    let World { ada, ben, trip, .. } = world();
+    let note = ada.add(&["Summary", "text=Two nights", "--derived-from", &trip]);
+    let eve = ada.add(&["Eve"]);
+    let merge = |by: &str| {
+        let merge = json!({ "do": "capture", "by": by, "datums": [{ "connects": { "duplicate": trip, "of": ben } }] });
+        ada.done(&["do", &merge.to_string()]);
+    };
+    merge(&eve);
+    let out = ada.done(&["datum", "search", "--derived-from", &ben]);
+    assert!(found(&out).is_empty(), "derive#R1073: {out}");
+    merge(&ada.me);
+    let out = ada.done(&["datum", "search", "--derived-from", &ben]);
+    assert_eq!(found(&out), [note.as_str()], "derive#R1073: {out}");
+}
+
+/// More than 10,000 datums may fit each of both parts, and the one thing that fits both is older than all of them.
+#[test]
+fn nothing_found_among_very_many_is_not_said_to_be_nothing() {
+    use dna::{capture::*, datum::vocabulary as v, sqlite::Sqlite, store::Store};
+    let place = Place::new();
+    let mut store = Sqlite::open(&place.store()).unwrap();
+    let view = NewView {
+        name: "main".into(),
+        by: Some(Who::Named("Ada".into())),
+        include: vec![Who::Named("Ada".into())],
+        ..Default::default()
+    };
+    let by = store.capture(&view.capture(&store).unwrap(), 1).unwrap().recording.by;
+    let put = |store: &mut Sqlite, datums: Vec<NewDatum>| {
+        let capture = Capture {
+            datums,
+            by: Some(by.into()),
+            ..Default::default()
+        };
+        store.capture(&capture, 1).unwrap().ids()
+    };
+    let alias = NewDatum::new().link(v::ALIAS, Ref::New(1)).link(v::OF, Ref::New(0));
+    let field = put(
+        &mut store,
+        vec![NewDatum::saying("state"), NewDatum::saying("field:state"), alias],
+    )[0];
+    let thing = |at: usize, name: &str, state: &str| {
+        let about = Ref::New(at * 3);
+        [
+            NewDatum::new(),
+            NewDatum::fact(about, v::NAME).with(name),
+            NewDatum::fact(about, field).with(state),
+        ]
+    };
+    put(&mut store, thing(0, "Old ward plan", "open").into());
+    for (name, state) in [("ward", "closed"), ("item", "open")] {
+        put(&mut store, (0..10_100).flat_map(|at| thing(at, name, state)).collect());
+    }
+    drop(store);
+    let told = place.run(&["datum", "search", "ward", "state=open"]);
+    assert!(
+        told.out
+            .starts_with("found: \"nothing found among the newest that DNA looked at: ward state=open\"\n")
+            && told
+                .out
+                .contains("note: DNA did not look at everything. One more word or fact helps")
+            && !told.out.contains("0 things")
+            && !told.out.contains("at least 0"),
+        "R1077: {}",
+        told.out
+    );
+    let json = place.json(&["datum", "search", "ward", "state=open"]);
+    assert_eq!(json["answers"][0]["counted_all"], false, "R1078");
+    assert!(json["note"].as_str().unwrap().contains("did not look"), "R1078");
+    let out = place.run(&["datum", "search", "ward", "state=open", "plan"]).done();
+    assert_eq!(found(&out).len(), 1, "R1077: {out}");
 }

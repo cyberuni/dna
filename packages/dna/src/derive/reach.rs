@@ -190,7 +190,7 @@ fn reached<N: Network + ?Sized>(reader: &Reader<'_, N>, from: &[Id]) -> Result<B
     let mut touched = BTreeSet::new();
     for id in concerned(reader, from)? {
         let datum = reader.held(id)?;
-        touched.extend(givers(reader, &datum)?);
+        touched.extend(givers(reader, &datum, &joined)?);
         for thing in joined(reader, id)? {
             touched.insert(thing);
             touched.extend(readings(reader, thing, |_| true)?);
@@ -202,28 +202,44 @@ fn reached<N: Network + ?Sized>(reader: &Reader<'_, N>, from: &[Id]) -> Result<B
                 for field in datum.all(v::FIELD) {
                     let named = [(Some(v::SUBJECT), thing), (Some(v::FIELD), field)];
                     for fact in reader.network().together(&named)? {
-                        touched.extend(givers(reader, &*reader.held(fact)?)?);
+                        touched.extend(givers(reader, &*reader.held(fact)?, &joined)?);
                     }
                 }
             }
         }
     }
-    resting_on(reader, touched)
+    resting_on(reader, touched, |answer| {
+        givers(reader, &*reader.held(answer)?, &joined)
+    })
 }
 
-/// The answers that were worked out from a datum, and from those in turn (R1073). Unlike `reached` it gives no other.
+/// The answers that were worked out from a datum, and from those in turn (R1073). Unlike `reached` it gives no other, so
+/// only a merge that counts joins two things.
 fn worked_out<N: Network + ?Sized>(reader: &Reader<'_, N>, from: Id) -> Result<BTreeSet<Id>, Refusal> {
-    let mut touched: BTreeSet<Id> = givers(reader, &*reader.held(from)?)?.into_iter().collect();
-    for thing in joined(reader, from)? {
-        touched.insert(thing);
-        touched.extend(readings(reader, thing, |_| true)?);
-        touched.extend(reader.attached(thing, v::SUBJECT)?);
-    }
-    resting_on(reader, touched)
+    let cut = reader.moment_cut();
+    let touching = |id: Id| {
+        // What was recorded after the point that is asked about joins nothing before it.
+        if id > cut {
+            return Ok(vec![]);
+        }
+        let mut touched = givers(reader, &*reader.held(id)?, &|reader, thing| reader.merged(thing))?;
+        for thing in reader.merged(id)? {
+            touched.push(thing);
+            touched.extend(readings(reader, thing, |_| true)?);
+            touched.extend(reader.attached(thing, v::SUBJECT)?);
+        }
+        Ok(touched)
+    };
+    resting_on(reader, touching(from)?.into_iter().collect(), touching)
 }
 
-/// The answers of which one of these is a source, and those that rest on them in turn.
-fn resting_on<N: Network + ?Sized>(reader: &Reader<'_, N>, mut touched: BTreeSet<Id>) -> Result<BTreeSet<Id>, Refusal> {
+/// The answers of which one of these is a source, and those that rest on them in turn. `touching` gives the sources that
+/// an answer touches.
+fn resting_on<N: Network + ?Sized>(
+    reader: &Reader<'_, N>,
+    mut touched: BTreeSet<Id>,
+    touching: impl Fn(Id) -> Result<Vec<Id>, Refusal>,
+) -> Result<BTreeSet<Id>, Refusal> {
     let mut found = BTreeSet::new();
     let mut open: Vec<Id> = touched.iter().copied().collect();
     while let Some(source) = open.pop() {
@@ -232,7 +248,7 @@ fn resting_on<N: Network + ?Sized>(reader: &Reader<'_, N>, mut touched: BTreeSet
                 continue;
             }
             for version in versions(reader, named_by)? {
-                for giver in givers(reader, &*reader.held(version)?)? {
+                for giver in touching(version)? {
                     if touched.insert(giver) {
                         open.push(giver);
                     }
@@ -284,8 +300,15 @@ fn concerned<N: Network + ?Sized>(reader: &Reader<'_, N>, from: &[Id]) -> Result
     Ok(all)
 }
 
+/// Gives a thing with all that are one with it.
+type Joined<'j, N> = dyn Fn(&Reader<'_, N>, Id) -> Result<Vec<Id>, Refusal> + 'j;
+
 /// The sources that can give a datum: itself, the thing or the set it is about, and readings of what it connects.
-fn givers<N: Network + ?Sized>(reader: &Reader<'_, N>, datum: &Datum) -> Result<Vec<Id>, Refusal> {
+fn givers<N: Network + ?Sized>(
+    reader: &Reader<'_, N>,
+    datum: &Datum,
+    joined: &Joined<'_, N>,
+) -> Result<Vec<Id>, Refusal> {
     let mut found = vec![datum.id];
     for subject in datum.all(v::SUBJECT) {
         for thing in joined(reader, subject)? {

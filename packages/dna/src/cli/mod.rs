@@ -484,15 +484,16 @@ impl Asked {
     /// The settings with each scope and person named by identity. The point and the date are no datums.
     fn resolved(&self, names: &Names<'_>) -> Result<Value, Stop> {
         let mut asked = self.json();
+        if !self.only.is_empty() {
+            asked["only"] = names.people(&self.only)?.into();
+        }
+        names.also_by(&asked["only"]);
         if !self.scopes.is_empty() {
             let scope = |scope: &String| match scope == "none" {
                 true => Ok(Value::Null),
                 false => names.datum(scope).map(Value::from),
             };
             asked["scopes"] = self.scopes.iter().map(scope).collect::<Result<Vec<_>, Stop>>()?.into();
-        }
-        if !self.only.is_empty() {
-            asked["only"] = names.people(&self.only)?.into();
         }
         Ok(asked)
     }

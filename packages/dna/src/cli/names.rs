@@ -7,7 +7,7 @@ use super::run::{Stop, Told};
 use crate::service::{caseless, has_word, renamed, Client};
 use serde_json::{json, Value};
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::{HashMap, HashSet},
     time::Duration,
 };
@@ -21,6 +21,10 @@ pub struct Names<'a> {
     typed: RefCell<HashMap<String, String>>,
     /// The fields that were named only when letter case is not regarded.
     folded: RefCell<HashSet<String>>,
+    /// Whose datums the command reads, when it names others than the view does.
+    whose: RefCell<Option<Value>>,
+    /// Whether names are read by these at the moment.
+    is_wider: Cell<bool>,
 }
 
 /// An identity is a mark, a slash, and the number that a store gave. Anything else is not taken for one.
@@ -45,6 +49,8 @@ impl<'a> Names<'a> {
             view: view.map(Into::into),
             typed: RefCell::default(),
             folded: RefCell::default(),
+            whose: RefCell::default(),
+            is_wider: Cell::default(),
         }
     }
 
@@ -63,7 +69,28 @@ impl<'a> Names<'a> {
 
     /// The settings of a question about the present, in the view in use.
     pub fn now(&self) -> Result<Value, Stop> {
-        Ok(json!({ "view": self.view()? }))
+        let mut asked = json!({ "view": self.view()? });
+        if let (true, Some(whose)) = (self.is_wider.get(), &*self.whose.borrow()) {
+            asked["only"] = whose.clone();
+        }
+        Ok(asked)
+    }
+
+    /// Reads what names nothing in the view by those whose datums the command reads as well (reach#R1085).
+    pub fn also_by(&self, whose: &Value) {
+        *self.whose.borrow_mut() = Some(whose.clone()).filter(|whose| !whose.is_null());
+    }
+
+    /// What a text leads to in the view in use, and else what it leads to for those whose datums the command reads.
+    fn wider(&self, read: impl Fn() -> Result<Option<String>, Stop>) -> Result<Option<String>, Stop> {
+        let found = read()?;
+        if found.is_some() || self.is_wider.get() || self.whose.borrow().is_none() {
+            return Ok(found);
+        }
+        self.is_wider.set(true);
+        let found = read();
+        self.is_wider.set(false);
+        found
     }
 
     /// How a datum was named by the command, or its identity.
@@ -341,16 +368,20 @@ impl<'a> Names<'a> {
 
     /// The datum that a text stands for, also by its name.
     pub fn datum(&self, text: &str) -> Result<String, Stop> {
+        self.wider(|| self.led(text))?.ok_or_else(|| self.none(text))
+    }
+
+    fn led(&self, text: &str) -> Result<Option<String>, Stop> {
         if let Some(id) = self.found(text)? {
-            return Ok(id);
+            return Ok(Some(id));
         }
         if let Some(id) = self.by_name(text, false)? {
-            return Ok(id);
+            return Ok(Some(id));
         }
         if let Some(id) = self.found_in_any_case(text)? {
-            return Ok(id);
+            return Ok(Some(id));
         }
-        self.by_name(text, true)?.ok_or_else(|| self.none(text))
+        self.by_name(text, true)
     }
 
     /// The one datum that has this name, when there is one.
@@ -382,6 +413,10 @@ impl<'a> Names<'a> {
 
     /// The field that a text stands for, or `None` when there is none yet.
     pub fn field_if_any(&self, text: &str) -> Result<Option<String>, Stop> {
+        self.wider(|| self.field_led(text))
+    }
+
+    fn field_led(&self, text: &str) -> Result<Option<String>, Stop> {
         let alias = format!("field:{text}");
         if is_identity(text) || self.word(text)?.is_some() {
             let id = self.found(text)?;

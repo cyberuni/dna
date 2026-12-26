@@ -3,7 +3,7 @@
 use super::{Capture, CaptureRefusal, NewDatum, Ref};
 use crate::{
     ask::{moment, Network, Reader, Refusal, Settings, Starts, Taking},
-    datum::{vocabulary as v, Content, Id},
+    datum::{vocabulary as v, Content, Datum, Id},
     derive::sources_of,
 };
 
@@ -81,6 +81,31 @@ impl Edit {
         self
     }
 
+    /// The sources of the fact before that are still there, and those that were erased.
+    fn sources<N: Network + ?Sized>(&self, reader: &Reader<'_, N>) -> Result<(Vec<Id>, Vec<Id>), Refusal> {
+        let (mut left, mut erased) = (vec![], vec![]);
+        for source in sources_of(reader, self.fact)? {
+            match reader.held(source)?.is_erased() {
+                true => erased.push(source),
+                false => left.push(source),
+            }
+        }
+        Ok((left, erased))
+    }
+
+    /// The sources of the fact before that the new one does not have, because they were erased.
+    pub fn sources_left_out<N: Network + ?Sized>(
+        &self,
+        network: &N,
+        settings: &Settings,
+        made: &Datum,
+    ) -> Result<Vec<Id>, Refusal> {
+        if self.derived_from.is_some() || made.one(v::REPLACES).is_some() {
+            return Ok(vec![]);
+        }
+        Ok(self.sources(&Reader::new(network, settings)?)?.1)
+    }
+
     /// The capture that this edit is. The new fact is its first datum.
     pub fn capture<N: Network + ?Sized>(&self, network: &N, settings: &Settings) -> Result<Capture, CaptureRefusal> {
         let by = self.by.ok_or(CaptureRefusal::NoAuthor)?;
@@ -113,7 +138,8 @@ impl Edit {
         // A correction that names no sources keeps those of what it replaces, as they were read then (K38).
         let derived_from = match &self.derived_from {
             Some(named) => named.clone(),
-            None if meaning == Meaning::Happened => sources_of(&reader, self.fact)?,
+            // An erased source would keep it stale for ever, so it is left out (R1074).
+            None if meaning == Meaning::Happened => self.sources(&reader)?.0,
             None => vec![],
         };
         for source in derived_from {

@@ -212,7 +212,10 @@ impl Search {
         let (facts, unknown) = self.read(&names, &typed)?;
         let note = (!unknown.is_empty()).then(|| {
             let all: Vec<String> = unknown.iter().map(|field| format!("{field:?}")).collect();
-            format!("no field has the alias or the name {}, so nothing fits", all.join(" or "))
+            format!(
+                "no field has the alias or the name {}, so nothing fits",
+                all.join(" or ")
+            )
         });
         let answer = match note.is_some() {
             false => {

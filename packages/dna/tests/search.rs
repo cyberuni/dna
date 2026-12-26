@@ -346,6 +346,8 @@ struct Plain<'r, 'n, N: Network + ?Sized> {
     derived: BTreeSet<Id>,
     asked: &'r Asked,
     all: Vec<Datum>,
+    /// Each recording with the reason that it names.
+    reasons: Vec<(Id, Id)>,
     listed: Vec<Id>,
 }
 
@@ -405,7 +407,10 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
         let is_used = self.all.iter().any(|one| {
             let connects = one.links.iter().any(|link| link.to == id && link.role != v::ALIAS);
             connects && self.stands(one.id, scope)
-        });
+        }) || self
+            .reasons
+            .iter()
+            .any(|(by, why)| *why == id && self.stands(*by, scope));
         if is_alias && datum.links.is_empty() && !is_used || !is_for_itself(datum) {
             return told;
         }
@@ -625,7 +630,15 @@ fn compare(
     prop_assert_eq!(&in_file, &found, "both stores alike: {}", of);
     let cut = reader.moment_cut();
     let mut all: Vec<Datum> = vec![];
+    let mut reasons = vec![];
     for change in memory.changes(BEGINNING, 9999).unwrap() {
+        let recording = &change.recording;
+        reasons.extend(
+            recording
+                .why
+                .filter(|_| recording.id <= cut)
+                .map(|why| (recording.id, why)),
+        );
         all.extend(change.datums.iter().filter(|one| one.id <= cut).cloned());
     }
     all.sort_by_key(|one| one.id);
@@ -638,6 +651,7 @@ fn compare(
         derived: derived.unwrap_or_default(),
         asked,
         all,
+        reasons,
         listed: reader.newest(None, 9999).unwrap(),
     };
     let mut every = 0;
@@ -885,6 +899,41 @@ fn a_search_over_a_long_chain_of_changes_ends() {
                 "R1063: {asked:?}"
             );
         }
+    }
+}
+
+/// The index holds only the beginning of a long text, and a limit is of those that are equal (R1068).
+#[test]
+fn long_texts_that_begin_alike_are_told_apart_before_they_are_counted() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut file = Sqlite::open(&folder.path().join("a.dna")).unwrap();
+    let world = new_world(&mut file);
+    let long = |end: &str| format!("{} {end}", "word ".repeat(30));
+    let mut capture = Capture {
+        by: Some(world.people[0].into()),
+        ..Default::default()
+    };
+    for at in 0..40 {
+        let thing = capture.datums.len();
+        let end = if at < 2 { "same" } else { "other" };
+        capture.datums.push(NewDatum::new());
+        capture
+            .datums
+            .push(NewDatum::fact(Ref::New(thing), world.fields[0]).with(long(end).as_str()));
+    }
+    file.capture(&capture, NOW).unwrap();
+    let asked = Asked {
+        facts: vec![(world.fields[0], Is::Content(Content::Text(long("same"))))],
+        ..Default::default()
+    };
+    let settings = Settings::of(world.view, NOW);
+    for (proposed, count, is_all) in [(1, 1, false), (2, 2, true)] {
+        let limits = Limits {
+            proposed,
+            ..Limits::default()
+        };
+        let found = searched(&file, &settings, &asked, limits).0.remove(0);
+        assert_eq!((found.count, found.counted_all), (count, is_all), "R1068: {proposed}");
     }
 }
 

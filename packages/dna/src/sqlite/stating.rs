@@ -200,8 +200,10 @@ impl Sqlite {
                 kind.into(),
                 value,
                 before.into(),
-                limit.into(),
+                // Of those that only may be it, any number can be passed over.
+                if certain { limit } else { -1 }.into(),
             ];
+            let mut left = limit;
             for id in find.query_map(params_from_iter(asked), |row| number(row, 0))? {
                 let id = id?;
                 let is_it = |id| -> Result<bool, Refusal> {
@@ -210,6 +212,10 @@ impl Sqlite {
                 };
                 if certain || is_it(id)? {
                     found.push((id, true));
+                    left -= 1;
+                    if left == 0 {
+                        break;
+                    }
                 }
             }
         }

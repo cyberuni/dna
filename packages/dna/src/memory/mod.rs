@@ -1,6 +1,6 @@
 //! A store in memory: the plainest thing that satisfies the ports. The SQLite store must agree with it.
 
-use crate::ask::{newest::is_for_itself, words::caseless};
+use crate::ask::{newest::is_for_itself, search::is_equal, words::caseless, Made};
 use crate::{
     ask::{Network, Proposed, Refusal, Toward, Words},
     capture::{prepare, Capture, CaptureRefusal, Written},
@@ -180,13 +180,12 @@ impl Network for Memory {
         Ok(found)
     }
 
-    fn derivations(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
-        let later = self
+    fn derivations(&self, after: Option<Id>, way: Toward, most: usize) -> Result<Vec<Id>, Refusal> {
+        let derived = self
             .datums
-            .iter()
-            .filter(|(id, _)| after.is_none_or(|after| **id > after));
-        let derived = later.filter(|(_, datum)| datum.one(v::DERIVED_FROM).is_some());
-        Ok(derived.map(|(id, _)| *id).take(most).collect())
+            .values()
+            .filter(|datum| datum.one(v::DERIVED_FROM).is_some());
+        way.part(derived.map(|datum| datum.id).collect(), after, most, Id::cmp)
     }
 
     /// A recording comes right after the datums it records.
@@ -301,6 +300,14 @@ impl Network for Memory {
             .into_iter()
             .map(proposed)
             .collect())
+    }
+
+    fn amounting(&self, number: &Content, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        let earlier = self.datums.range(..before).rev();
+        let fits = earlier.filter(|(_, one)| {
+            Made::of_datum(one) != Made::Membership && one.content().is_some_and(|held| is_equal(held, number))
+        });
+        Ok(fits.map(|(id, _)| *id).take(most).collect())
     }
 
     fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {

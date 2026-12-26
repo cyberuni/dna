@@ -2,10 +2,14 @@
 
 use super::{given::joined, is_reading, FreshRefusal, Judge, Report, State};
 use crate::{
-    ask::{Network, Reader, Refusal},
+    ask::{Kept, Network, Reader, Refusal, Toward},
     datum::{vocabulary as v, Datum, Id},
 };
-use std::collections::BTreeSet;
+use std::{
+    cell::RefCell,
+    collections::{BTreeSet, HashSet},
+    rc::Rc,
+};
 
 /// How many answers are looked at for one part (R834).
 const LOOKED_AT: usize = 1000;
@@ -40,7 +44,10 @@ impl<N: Network + ?Sized> Judge<'_, N> {
         }
         // One more than are looked at shows whether there is more.
         let mut found = match &wanted.from {
-            None => self.now().network().derivations(wanted.after, LOOKED_AT + 1)?,
+            None => self
+                .now()
+                .network()
+                .derivations(wanted.after, Toward::End, LOOKED_AT + 1)?,
             Some(from) => {
                 let mut found: Vec<Id> = reached(self.now(), from)?.into_iter().collect();
                 found.retain(|id| wanted.after.is_none_or(|after| *id > after));
@@ -80,6 +87,41 @@ impl<N: Network + ?Sized> Judge<'_, N> {
         Ok(derived)
     }
 
+    /// What was worked out from every one of these datums, whether or not it counts or holds.
+    pub fn from_each(&self, from: &[Id]) -> Result<BTreeSet<Id>, Refusal> {
+        let mut all: Option<BTreeSet<Id>> = None;
+        for id in from {
+            match self.now().named(*id) {
+                Err(Refusal::Dropped(_)) => {}
+                held => drop(held?),
+            }
+            let mut found = BTreeSet::new();
+            for named_by in worked_out(self.now(), *id)? {
+                found.extend(versions(self.now(), named_by)?);
+            }
+            all = Some(match all {
+                Some(all) => &all & &found,
+                None => found,
+            });
+        }
+        Ok(all.unwrap_or_default())
+    }
+
+    /// The kept answers that were recorded last, the newest first, and whether that is all of them.
+    pub fn newest(&self, most: usize) -> Result<(Vec<Id>, bool), Refusal> {
+        let after = self.now().moment_cut().later(1);
+        let named_by = self
+            .now()
+            .network()
+            .derivations(Some(after), Toward::Start, most.saturating_add(1))?;
+        let is_all = named_by.len() <= most;
+        let mut found = BTreeSet::new();
+        for one in named_by.into_iter().take(most) {
+            found.extend(versions(self.now(), one)?);
+        }
+        Ok((found.into_iter().rev().collect(), is_all))
+    }
+
     /// Counted, neither corrected nor removed, and of a scope that the question asks about.
     fn is_given(&self, id: Id) -> Result<bool, Refusal> {
         let now = self.now();
@@ -91,15 +133,66 @@ impl<N: Network + ?Sized> Judge<'_, N> {
     }
 }
 
+/// The kept answers that a search asks for: worked out from every one of these datums, in a state, or both.
+pub fn kept<'k, N: Network + ?Sized>(
+    judge: &Rc<RefCell<Judge<'k, N>>>,
+    from: &[Id],
+    state: Option<State>,
+    most: usize,
+) -> Result<Kept<'k>, Refusal> {
+    let (proposed, is_all) = match from {
+        [] => judge.borrow().newest(most)?,
+        from => (judge.borrow().from_each(from)?.into_iter().rev().collect(), true),
+    };
+    Ok(among(judge, from, state, (proposed, is_all)))
+}
+
+/// The same in another state, among those that were looked up already.
+pub fn kept_in<'k, N: Network + ?Sized>(
+    judge: &Rc<RefCell<Judge<'k, N>>>,
+    from: &[Id],
+    state: State,
+    before: Kept<'k>,
+) -> Kept<'k> {
+    among(judge, from, Some(state), (before.proposed, before.is_all))
+}
+
+fn among<'k, N: Network + ?Sized>(
+    judge: &Rc<RefCell<Judge<'k, N>>>,
+    from: &[Id],
+    state: Option<State>,
+    (proposed, is_all): (Vec<Id>, bool),
+) -> Kept<'k> {
+    let known: Option<HashSet<Id>> = (!from.is_empty()).then(|| proposed.iter().copied().collect());
+    let judge = Rc::clone(judge);
+    let fits = move |id| {
+        if known.as_ref().is_some_and(|known| !known.contains(&id)) {
+            return Ok(false);
+        }
+        let Some(state) = state else { return Ok(true) };
+        match judge.borrow_mut().report(id) {
+            Ok(report) => Ok(report.state == state),
+            Err(FreshRefusal::NotDerived(_)) => Ok(false),
+            Err(FreshRefusal::Asking(refusal)) => Err(refusal),
+        }
+    };
+    Kept {
+        proposed,
+        is_all,
+        fits: Box::new(fits),
+        is_slow: state.is_some(),
+    }
+}
+
 /// An answer, and those that replaced it and name no source of their own.
 fn versions<N: Network + ?Sized>(reader: &Reader<'_, N>, named_by: Id) -> Result<Vec<Id>, Refusal> {
-    let mut all = vec![named_by];
+    let (mut all, mut seen) = (vec![named_by], HashSet::from([named_by]));
     let mut next = 0;
     while next < all.len() {
         for by in reader.attached(all[next], v::REPLACES)? {
             let datum = reader.held(by)?;
             // A datum that replaces several has the sources of the first.
-            if datum.one(v::DERIVED_FROM).is_none() && datum.one(v::REPLACES) == Some(all[next]) && !all.contains(&by) {
+            if datum.one(v::DERIVED_FROM).is_none() && datum.one(v::REPLACES) == Some(all[next]) && seen.insert(by) {
                 all.push(by);
             }
         }
@@ -114,7 +207,7 @@ fn reached<N: Network + ?Sized>(reader: &Reader<'_, N>, from: &[Id]) -> Result<B
     let mut touched = BTreeSet::new();
     for id in concerned(reader, from)? {
         let datum = reader.held(id)?;
-        touched.extend(givers(reader, &datum)?);
+        touched.extend(givers(reader, &datum, &joined)?);
         for thing in joined(reader, id)? {
             touched.insert(thing);
             touched.extend(readings(reader, thing, |_| true)?);
@@ -126,12 +219,44 @@ fn reached<N: Network + ?Sized>(reader: &Reader<'_, N>, from: &[Id]) -> Result<B
                 for field in datum.all(v::FIELD) {
                     let named = [(Some(v::SUBJECT), thing), (Some(v::FIELD), field)];
                     for fact in reader.network().together(&named)? {
-                        touched.extend(givers(reader, &*reader.held(fact)?)?);
+                        touched.extend(givers(reader, &*reader.held(fact)?, &joined)?);
                     }
                 }
             }
         }
     }
+    resting_on(reader, touched, |answer| {
+        givers(reader, &*reader.held(answer)?, &joined)
+    })
+}
+
+/// The answers that were worked out from a datum, and from those in turn (R1073). Unlike `reached` it gives no other, so
+/// only a merge that counts joins two things.
+fn worked_out<N: Network + ?Sized>(reader: &Reader<'_, N>, from: Id) -> Result<BTreeSet<Id>, Refusal> {
+    let cut = reader.moment_cut();
+    let touching = |id: Id| {
+        // What was recorded after the point that is asked about joins nothing before it.
+        if id > cut {
+            return Ok(vec![]);
+        }
+        let mut touched = givers(reader, &*reader.held(id)?, &|reader, thing| reader.merged(thing))?;
+        for thing in reader.merged(id)? {
+            touched.push(thing);
+            touched.extend(readings(reader, thing, |_| true)?);
+            touched.extend(reader.attached(thing, v::SUBJECT)?);
+        }
+        Ok(touched)
+    };
+    resting_on(reader, touching(from)?.into_iter().collect(), touching)
+}
+
+/// The answers of which one of these is a source, and those that rest on them in turn. `touching` gives the sources that
+/// an answer touches.
+fn resting_on<N: Network + ?Sized>(
+    reader: &Reader<'_, N>,
+    mut touched: BTreeSet<Id>,
+    touching: impl Fn(Id) -> Result<Vec<Id>, Refusal>,
+) -> Result<BTreeSet<Id>, Refusal> {
     let mut found = BTreeSet::new();
     let mut open: Vec<Id> = touched.iter().copied().collect();
     while let Some(source) = open.pop() {
@@ -140,7 +265,7 @@ fn reached<N: Network + ?Sized>(reader: &Reader<'_, N>, from: &[Id]) -> Result<B
                 continue;
             }
             for version in versions(reader, named_by)? {
-                for giver in givers(reader, &*reader.held(version)?)? {
+                for giver in touching(version)? {
                     if touched.insert(giver) {
                         open.push(giver);
                     }
@@ -196,8 +321,15 @@ fn concerned<N: Network + ?Sized>(reader: &Reader<'_, N>, from: &[Id]) -> Result
     Ok(all)
 }
 
+/// Gives a thing with all that are one with it.
+type Joined<'j, N> = dyn Fn(&Reader<'_, N>, Id) -> Result<Vec<Id>, Refusal> + 'j;
+
 /// The sources that can give a datum: itself, the thing or the set it is about, and readings of what it connects.
-fn givers<N: Network + ?Sized>(reader: &Reader<'_, N>, datum: &Datum) -> Result<Vec<Id>, Refusal> {
+fn givers<N: Network + ?Sized>(
+    reader: &Reader<'_, N>,
+    datum: &Datum,
+    joined: &Joined<'_, N>,
+) -> Result<Vec<Id>, Refusal> {
     let mut found = vec![datum.id];
     for subject in datum.all(v::SUBJECT) {
         for thing in joined(reader, subject)? {

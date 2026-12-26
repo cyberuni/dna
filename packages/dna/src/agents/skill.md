@@ -22,7 +22,7 @@ dna view change <view> --include <you> --by <user>
 
 Then set `DNA_VIEW` to the view and `DNA_BY` to your name, or add `--view <view>` and `--by <you>` to the commands. Only commands that record something take `--by`. A new shell may forget a variable. The commands below leave both out.
 
-`dna view list` names who each view includes, and each is a datum already. Where a command takes a person, such as `--by` or `--awaits`, name one that the view includes by name or identity, or by its alias. Where it takes any other datum, its name, alias, or identity will do. Never add one of them again with `datum add` or `set add`.
+`dna view list` names who each view includes, and each is a datum already. Where a command takes a person, such as `--by` or `--awaits`, name one that the view includes by name or identity, or by its alias. Where it takes any other datum, its name, alias, or identity will do.
 
 ### Look before you add
 
@@ -33,9 +33,9 @@ dna thread list
 dna change recent --most 50
 ```
 
-`datum search` comes first. It finds the datums whose own text holds every word you give. A word also finds longer words that begin with it, so give a short beginning. For a fact, the row also names the thing. A word of an alias or a name finds the thing itself, once.
+`datum search` comes first. It finds each thing and note that fits all that you give. A word also finds longer words that begin with it. `field=value` finds by a fact: `dna datum search ship owner=@ann`. `--history` also finds what held before.
 
-`dna datum show <thing>` shows all about it, with what links to it. `dna datum` lists the newest things and notes. A command takes an identity, such as `7f3k9m2q/1042`, an alias, or a name. A name is what the field `name` holds. An exact match comes first. Without one, letter case is not regarded. When a name leads to several, give one of them an alias with `dna alias add <identity> <alias>`. `dna alias change` and `dna alias remove` take it from there.
+`dna datum show <thing>` shows all about it. `dna datum` lists the newest things and notes. A command takes an identity, such as `7f3k9m2q/1042`, an alias, or a name. A name is what the field `name` holds. An exact match comes first. Without one, letter case is not regarded. When a name leads to several, give one an alias with `dna alias add <identity> <alias>`.
 
 ### Record a thing and facts about it
 
@@ -95,24 +95,25 @@ dna thread post thread:plans 'Yes' --answers <message>
 
 `inbox` lists what waits for you. `--direction` on a post asks agents to act. To end a wait without an answer, run `dna datum show <message>`, take the identity under `fact` in the row whose field is `awaits`, and run `dna fact add <fact> 'dealt with'=true`.
 
-### Keep an answer
+### Keep what you worked out
 
-Keep what you worked out from what you read, and name each source:
+Name the facts a text is derived from, by `fact` in `fact show`:
 
 ```sh
-dna answer keep 'The web server runs Ubuntu 24.04' --from server:web
-dna answer list --state stale
-dna answer check <answer>
-dna answer keep 'The web server runs Ubuntu 26.04' --replaces <answer> --from server:web
+dna fact add server:web summary='Runs Ubuntu 24.04' --derived-from <fact>
+dna datum search --stale
+dna fact change server:web summary='Runs Ubuntu 26.04'
 ```
 
-Read `dna answer list --state stale` before you trust a kept answer. Write a stale one again with `--replaces <answer>`.
+A text derived from a whole thing goes stale with each new fact about it.
+
+`stale` says why: `Ubuntu version was 24.04, now 26.04`. For `unsure`, look yourself. Say it again with `fact change`: its sources are then what holds now.
 
 ### Look further
 
 ```sh
 dna docs
-dna docs --find 'kept answers'
+dna docs --find stale
 dna docs <topic>
 dna <command> --help
 ```

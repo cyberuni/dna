@@ -541,14 +541,15 @@ fn a_reason_is_no_note() {
 fn what_dna_did_not_look_at_is_said_or_offered() {
     let ada = Ada::new();
     ada.add(&["Ann"]);
-    let kept = text(&ada.json(&["answer", "keep", "Ann is well", "--from", "Ann"])["ids"][0]);
-    let told = ada.run(&["datum", "show", &kept]);
+    let kept = ada.add(&["Ann is well", "--derived-from", "Ann"]);
+    let told = ada.run(&["datum", "show", "Ann"]);
     assert!(
-        told.help().iter().any(|one| one.contains("answer check")),
-        "R1046: {}",
+        told.out.contains("derived_from_it: 1 thing or note"),
+        "R1082: {}",
         told.out
     );
     ada.follow_all(&told);
+    ada.follow_all(&ada.run(&["datum", "show", &kept]));
     assert!(ada.done(&["datum"]).contains("Ann is well"), "R1039");
     ada.done(&["view", "new", "second", "--by", &ada.me]);
     let told = ada.place.run(&["datum", "add", "Ann", "--by", &ada.me]).done();
@@ -990,16 +991,19 @@ fn a_thing_that_was_merged_into_two_others_is_listed_once() {
 
 /// R1046: what replaced a kept answer is one too, also when it does not say what it was made from.
 #[test]
-fn a_new_wording_of_a_kept_answer_can_be_checked() {
+fn a_new_wording_of_a_kept_answer_is_told_as_one() {
     let ada = Ada::new();
-    ada.add(&["Ann"]);
-    let kept = text(&ada.json(&["answer", "keep", "Ann is well", "--from", "Ann"])["ids"][0]);
+    let ann = ada.add(&["Ann"]);
+    let kept = json!({ "by": ada.me, "datums": [{ "content": "Ann is well", "connects": { "derived from": ann } }] });
+    let kept = text(&ada.json(&["do", &captured(&kept.to_string())])["ids"][0]);
     let new = json!({ "by": ada.me, "datums": [{ "content": "Ann is fine", "connects": { "replaces": kept } }] });
     let new = text(&ada.json(&["do", &captured(&new.to_string())])["ids"][0]);
+    assert_eq!(ada.json(&["datum", "show", &new])["state"], "fresh", "R1081");
+    ada.done(&["fact", "add", "Ann", "mood=low"]);
     let told = ada.run(&["datum", "show", &new]);
     assert!(
-        told.help().iter().any(|one| one.contains("answer check")),
-        "R1046: {}",
+        told.out.contains("\nstale: \"Ann: mood was nothing, now low\"\n"),
+        "R1081: {}",
         told.out
     );
     ada.follow_all(&told);

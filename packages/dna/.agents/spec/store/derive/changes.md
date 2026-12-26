@@ -168,6 +168,10 @@ Either the answer is about the past, or the fact ended while its author was thin
 
 Finding of the cold judge, second round, 2026-12-22. A fact that ended between the named moment and the capture makes the answer stale (R802).
 
+Revised on 2026-12-26: a text that was said again could keep a source that had ended, and then nobody was told any more (decisions#D150). Updated: text.
+
+Revised on 2026-12-26 after an independent review found texts that were fresh for good, or lost a source (decisions#D150). Updated: text.
+
 ## R821
 
 A capture is never refused for what it says, so asking has to say it.
@@ -289,3 +293,45 @@ The general rule, added for a finding of the cold judge, 2026-12-22: a merge or 
 Finding of the cold judge, 2026-12-22: dropped history was not covered. Only replaced facts are dropped, so the source gives something else now.
 
 Finding of the cold judge, second round, 2026-12-22. It no longer needs both to be hidden.
+
+## R1073
+
+The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: text.
+
+Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
+
+Revised on 2026-12-26: a text that was said again could keep a source that had ended, and then nobody was told any more (decisions#D150). Updated: text.
+
+Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
+
+## R1089
+
+Found on 2026-12-26, when a text that was said again kept a source that had ended (decisions#D150). The coordinating agent asked for it, and the form is the agent's choice. Added.
+
+Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: text.
+
+## R1086
+
+Found on 2026-12-26, when a text that was said again kept a source that had ended (decisions#D150). The coordinating agent asked for it, and the form is the agent's choice. Added.
+
+Revised on 2026-12-26 after an independent review found texts that were fresh for good, or lost a source (decisions#D150). Updated: text.
+
+## UC50
+
+Asked for by a cold judge of the spec, 2026-12-26 (decisions#D150). The form is the agent's choice. Added.
+
+## UC50.1
+
+Asked for by a cold judge of the spec, 2026-12-26 (decisions#D150). The form is the agent's choice. Added.
+
+## UC50.2
+
+Asked for by a cold judge of the spec, 2026-12-26 (decisions#D150). The form is the agent's choice. Added.
+
+## R1090
+
+Asked for by a cold judge of the spec, 2026-12-26 (decisions#D150). The form is the agent's choice. Added.
+
+Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: text.

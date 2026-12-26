@@ -152,6 +152,11 @@ impl Words {
         (!words.is_empty()).then_some(Words(words))
     }
 
+    /// Each word as a question of its own.
+    pub fn each(&self) -> impl Iterator<Item = Words> + '_ {
+        self.0.iter().map(|word| Words(vec![word.clone()]))
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = Word<'_>> {
         self.0.iter().map(|(text, anywhere)| Word {
             text,

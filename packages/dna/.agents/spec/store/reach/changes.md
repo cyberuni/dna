@@ -642,6 +642,8 @@ The owner approved that `drop-replaced` leaves the command line, 2026-12-25 (dec
 
 The owner approved that `datum show` takes the place of `get` and `connections`, and that a program captures with `do`, 2026-12-25 (decisions#D148). Updated: text.
 
+The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
+
 ## R575
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). cyberuni/dna#32 proposes the defaults in a table.
@@ -673,6 +675,8 @@ A judge of the text found that the JSON of some commands holds more than DNA ans
 `datum show` answers several questions at once, 2026-12-25 (decisions#D148). Updated: text.
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
 
 ## R577
 
@@ -710,6 +714,8 @@ A judge of the text found that several values with no rule set are not marked as
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
 
+The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text, after a cold judge of the spec.
+
 ## R579
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -728,6 +734,8 @@ Revised on 2026-12-24 after the cold judge's first round. Updated through the co
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
+
 ## R581
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Q3 of cyberuni/dna#32.
@@ -743,6 +751,10 @@ The owner approved that `fact show` takes the place of `fact history` and of `da
 `datum show` has a list of what links to a datum, 2026-12-25 (decisions#D148). Updated: text.
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
+
+Revised on 2026-12-25 after the second round of a cold judge of the spec (decisions#D150). Updated: text.
 
 ## R582
 
@@ -784,6 +796,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 The owner approved that `dna datum` shows the newest things and notes, 2026-12-25 (decisions#D148). Updated: text.
 
+The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
+
 ## R585
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -795,6 +809,8 @@ Agent's choice, 2026-12-24 (decisions#D123). `derived` is now `answer`. Updated 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 Independent spec judge, 2026-12-25, after the rename (decisions#D144). It did not say that the old variable is refused here too.
+
+The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
 
 ## R586
 
@@ -908,6 +924,8 @@ The owner approved `alias` for the connection and what a person types, in place 
 
 The owner approved that the name comes first, that more facts follow, and that `--name` and `--connect` go, 2026-12-25 (decisions#D148). Updated: text.
 
+The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
+
 ## R886
 
 Agent's choice, 2026-12-24 (decisions#D123). A handle that leads to two things is refused everywhere it is used.
@@ -937,6 +955,8 @@ The owner approved the new fact commands, 2026-12-25 (decisions#D147). Several `
 The owner approved that `--starts` becomes `--since`, the word that the history uses, 2026-12-25 (decisions#D147). Updated: text.
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
 
 ## R888
 
@@ -986,6 +1006,8 @@ A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The m
 
 A new value can be a link (R1041), 2026-12-25 (decisions#D148). Updated: text.
 
+The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
+
 ## R891
 
 Agent's choice, 2026-12-24 (decisions#D123). What a thing was before could only be worked out by hand.
@@ -1013,10 +1035,6 @@ Agent's choice, 2026-12-24 (decisions#D123). Only the dashboard showed what wait
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
-
-## R893
-
-Agent's choice, 2026-12-24 (decisions#D123). Keeping what was worked out needed the role typed by hand.
 
 ## R894
 
@@ -1180,37 +1198,9 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
-## R908
-
-Agent's choice, 2026-12-24 (decisions#D123). A stale answer that was written again stayed in the list beside the new one.
-
-Agent's choice, 2026-12-24 (decisions#D123). The judge failed the clause: a question asked in the capture cannot see a replacement that was itself replaced since. Updated through the command: text.
-
-Agent's choice, 2026-12-24 (decisions#D125). Without them the capture would be refused (capture#R911). Updated through the command: text; added sdd.decided-by decisions#D125.
-
-The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
-
-The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
-
-## R909
-
-Agent's choice, 2026-12-24 (decisions#D123). The next thing to do with a stale answer is to write it again in its place.
-
 ## UC20.7
 
 Agent's choice, 2026-12-24 (decisions#D123). From the decision graph.
-
-## R943
-
-Agent's choice, 2026-12-24 (decisions#D127). The trial's agents typed `dna datum search` 8 times. `datum find` stays for a handle, which leads to one thing.
-
-Updated through the command: text; added sdd.from ask#R935; removed sdd.from ask#UC45.
-
-The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
-
-A search leads to the datum (decisions#D146). Updated: text.
-
-`datum connections` went, 2026-12-25 (decisions#D148). Updated: text.
 
 ## R944
 
@@ -1221,6 +1211,8 @@ The independent spec judge, 2026-12-24, accepted by the coordinating agent. Simp
 A name now stands for a datum that the view includes (R880), so the old reason was no longer true (decisions#D145). Updated: text.
 
 `datum find` is gone (decisions#D146). Updated: text.
+
+The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
 
 ## R960
 
@@ -1352,11 +1344,7 @@ Independent review, 2026-12-25 (decisions#D146). Two aliases of one command lead
 
 The owner approved that `datum find` goes, 2026-12-25 (decisions#D146). Added.
 
-## R1007
-
-The owner approved that a search leads to the datum, 2026-12-25 (decisions#D146). The rows are the agent's choice. Added.
-
-Independent review, 2026-12-25 (decisions#D146). A part could show no row while a datum matched, and two items of `--full` could not be told apart. Updated: text.
+The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
 
 ## R1010
 
@@ -1446,6 +1434,8 @@ A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The m
 
 A link and a word are not one kind of data, 2026-12-25 (decisions#D148). Updated: text.
 
+The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
+
 ## R1025
 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
@@ -1460,6 +1450,8 @@ A value that was planned for later could be neither seen nor cancelled, 2026-12-
 
 A link and a word are not one kind of data, 2026-12-25 (decisions#D148). Updated: text.
 
+The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
+
 ## R1027
 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
@@ -1468,6 +1460,8 @@ A link and a word are not one kind of data, 2026-12-25 (decisions#D148). Updated
 
 A fact of a story says where it holds, 2026-12-25 (decisions#D148). Updated: text.
 
+The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
+
 ## R1028
 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
@@ -1475,6 +1469,8 @@ The owner approved that `fact show` takes the place of `fact history` and of `da
 A value that was planned for later could be neither seen nor cancelled, 2026-12-25 (decisions#D147). The brief of the work asked for both. Updated: text.
 
 A link and a word are not one kind of data, 2026-12-25 (decisions#D148). Updated: text.
+
+The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
 
 ## R1029
 
@@ -1534,6 +1530,8 @@ Revised again on 2026-12-25 after a third cold judge (decisions#D148). Updated: 
 
 Revised on 2026-12-25 after a last cold judge and the test over random stores (decisions#D148). Updated: text.
 
+The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
+
 ## R1047
 
 The brief of the work asked that a long list stops at 30 with the total, 2026-12-25 (decisions#D148). The limits of the count and of JSON are the agent's choice. Added.
@@ -1555,6 +1553,8 @@ The owner settled that the only view of a store is used without naming it, 2026-
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
 
 The table `connects` had no limit, found by an independent review, 2026-12-25 (decisions#D148). Updated: text.
+
+The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
 
 ## R1049
 
@@ -1599,3 +1599,89 @@ Revised on 2026-12-25 after a last cold judge and the test over random stores (d
 ## R1058
 
 Each look-up by name read every name of the store, found by an independent review, 2026-12-25 (decisions#D149). The numbers are the agent's choice. Added.
+
+## R1075
+
+The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
+
+Revised on 2026-12-26: a text that was said again could keep a source that had ended, and then nobody was told any more (decisions#D150). Updated: text.
+
+Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
+
+## R1076
+
+The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: text.
+
+Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
+
+Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: text.
+
+Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
+
+## R1077
+
+The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: text.
+
+Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
+
+Revised on 2026-12-26: a text that was said again could keep a source that had ended, and then nobody was told any more (decisions#D150). Updated: text.
+
+Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
+
+Revised on 2026-12-26 after a cold judge of the spec, and to say `derived from` as the option does (decisions#D150). Updated: text.
+
+## R1078
+
+The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
+
+Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
+
+## R1079
+
+The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+## R1080
+
+The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
+
+Revised on 2026-12-26: a text that was said again could keep a source that had ended, and then nobody was told any more (decisions#D150). Updated: text.
+
+Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: text.
+
+## R1081
+
+The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: text.
+
+Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
+
+Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
+
+## R1082
+
+The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
+
+## R1083
+
+The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+## R1084
+
+The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+## R1085
+
+An independent review of the work found that a field that only others use was not found, 2026-12-26 (decisions#D150). Added.

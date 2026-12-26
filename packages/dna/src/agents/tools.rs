@@ -31,6 +31,7 @@ const ACTIONS: &[&str] = &[
     "named",
     "aliases",
     "words",
+    "search",
     "connecting",
     "steps",
     "fresh",
@@ -48,8 +49,8 @@ pub fn has_author(action: &str) -> bool {
 
 pub fn place_of_view(action: &str) -> Place {
     match action {
-        "state" | "members" | "threads" | "alias" | "named" | "aliases" | "words" | "connecting" | "steps"
-        | "fresh" | "derived" | "newest" => Place::Settings,
+        "state" | "members" | "threads" | "alias" | "named" | "aliases" | "words" | "search" | "connecting"
+        | "steps" | "fresh" | "derived" | "newest" => Place::Settings,
         "edit" | "erase" | "drop" | "get" | "changes" | "recent" => Place::Request,
         _ => Place::None,
     }
@@ -215,7 +216,8 @@ pub fn all() -> Vec<Value> {
              others go on, connect the field as `added beside` too. To change a value, use dna_edit. To say that a fact \
              holds no longer, with nothing in its place, capture {\"connects\":{\"removes\":\"<fact>\",\"starts at\":\"#recording\"}}. \
              When you keep something you worked out, such as a summary, connect what you read in the role `derived from`, \
-             so dna_fresh can tell when it is out of date. Name facts, things or sets. For one field of a thing, or what \
+             so dna_fresh can tell when it is stale. Name the facts that you used. A thing or a set can be named too, but \
+             then each new fact about the thing, or new member, makes it stale. For one field of a thing, or what \
              connects it in one role, name a datum such as {\"key\":\"read\",\"connects\":{\"of\":\"<thing>\",\"part\":\"<field or role>\"}}. \
              Before you start to read, take the `last.id` of dna_about, and connect it in the role `seen at`, so a change \
              made while you were thinking is noticed.",
@@ -287,6 +289,7 @@ pub fn all() -> Vec<Value> {
                 "by": by(),
                 "from": text("Where it comes from: an identity"),
                 "why": text("Why: the identity of what led to it"),
+                "derived_from": texts("What the new value was derived from. Without it, what happened is derived from what holds now in the place of the old sources. The answer tells of others as `sources_moved` and `sources_left_out`. A source that no longer holds is refused"),
                 "also": { "type": "array", "description": "Further facts to edit with the same meaning: all or none", "items": {
                     "type": "object",
                     "properties": { "fact": text("The identity of the fact"), "content": content("The new value"), "value": text("The new value when it is a datum: its identity") },
@@ -344,9 +347,32 @@ pub fn all() -> Vec<Value> {
             reads(),
         ),
         tool(
+            "dna_search",
+            "Search",
+            "Find the things and notes that fit all that you give: words that they say or are called, facts that hold for \
+             them, and what they were derived from. Each comes once, with the datums that fitted, those that are \
+             called so first, and then the newest. `stale` finds what was derived from something that changed since.",
+            &[],
+            json!({
+                "words": text("Words, such as: nurse rome. Each has to fit, in any order. A word also finds longer words that begin with it, and a number finds that number"),
+                "facts": { "type": "array", "description": "Facts that have to hold", "items": {
+                    "type": "object",
+                    "properties": { "field": text("The identity of the field, or `alias`"), "content": content("What it holds"), "value": text("What it holds when it is a datum: its identity") },
+                    "required": ["field"],
+                    "additionalProperties": false
+                } },
+                "derived_from": texts("Only what was derived from each of these, directly or through others"),
+                "stale": { "type": "boolean", "description": "Only what is stale. `because` says why. `unsure` lists those of which DNA cannot tell, whose state is `unknown`" },
+                "history_too": { "type": "boolean", "description": "Also by what was corrected or removed, what ended, and what starts later" },
+                "most": { "type": "integer", "minimum": 1, "description": "At most this many in each scope. 30 by default, and 1000 at most. `count` says how many there are" },
+                "asked": asked()
+            }),
+            reads(),
+        ),
+        tool(
             "dna_words",
             "Find by words",
-            "Find the datums whose text holds every one of these words, the one recorded last first. A word also finds longer words that begin with it.",
+            "Find each datum whose own text holds every one of these words, the one recorded last first. To find things and notes, use dna_search. A word also finds longer words that begin with it.",
             &["words"],
             json!({
                 "words": text("The words, such as: sourdough starter"),
@@ -415,17 +441,17 @@ pub fn all() -> Vec<Value> {
         tool(
             "dna_fresh",
             "Does an answer still stand",
-            "Tell whether something worked out earlier, such as a summary, is fresh, stale or unknown, and which source \
+            "Tell whether a text that was derived from others, such as a summary, is fresh, stale or unknown, and which source \
              makes it so. Use it before you rely on one. It needs a datum that names what it was `derived from`. Unknown \
-             means that DNA cannot tell, so look for yourself.",
+             means that DNA is unsure, so look for yourself.",
             &["answers"],
-            json!({ "answers": texts("The identities of the kept answers"), "asked": asked_untimed() }),
+            json!({ "answers": texts("The identities of the texts"), "asked": asked_untimed() }),
             reads(),
         ),
         tool(
             "dna_derived",
             "What a change reaches",
-            "Find the kept answers that were derived from something, directly or through others, and whether each still \
+            "Find the texts that were derived from something, directly or through others, and whether each still \
              stands. Without `from`, all of them, such as to list what is stale.",
             &[],
             json!({

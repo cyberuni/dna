@@ -7,9 +7,11 @@
 //! cargo bench --bench scale -- burst <folder> [seconds]
 //! cargo bench --bench scale -- check <folder>
 //! cargo bench --bench scale -- linked <folder> [datums]
+//! cargo bench --bench scale -- search <folder> [datums] [dna]   # with a program: also as commands, through its service
 //! ```
 
 use dna::{
+    api,
     ask::*,
     capture::*,
     datum::{vocabulary as v, *},
@@ -58,8 +60,9 @@ fn main() {
         ["burst", folder, ..] => burst(Path::new(folder), number(2, 60)),
         ["check", folder] => check(Path::new(folder)),
         ["linked", folder, ..] => linked(Path::new(folder), number(2, 1_000_000)),
+        ["search", folder, ..] => search(Path::new(folder), number(2, 1_000_000), args.get(3).copied()),
         _ => eprintln!(
-            "load <folder> [datums] | ask <folder> | capture <folder> <group> [seconds] | burst <folder> [seconds] | check <folder> | linked <folder> [datums]"
+            "load <folder> [datums] | ask <folder> | capture <folder> <group> [seconds] | burst <folder> [seconds] | check <folder> | linked <folder> [datums] | search <folder> [datums] [dna]"
         ),
     }
 }
@@ -896,30 +899,37 @@ fn check(folder: &Path) {
     assert!(checked.is_whole());
 }
 
+/// A new store with one view, `work`, and what loads it.
+fn started(folder: &Path) -> (Loader, Id) {
+    let mut store = Sqlite::open(&file(folder)).unwrap();
+    let me = Who::Named("me".into());
+    let view = NewView {
+        name: "work".into(),
+        by: Some(me.clone()),
+        include: vec![me],
+        ..Default::default()
+    };
+    let view = store.capture(&view.capture(&store).unwrap(), START).unwrap();
+    let next = minted(store.last().unwrap().unwrap().id.later(1));
+    let loader = Loader {
+        next,
+        waiting_from: next,
+        store,
+        dice: Dice(7),
+        waiting: vec![],
+        me: view.recording.by,
+        agents: vec![],
+    };
+    (loader, view.ids()[0])
+}
+
 /// A thing that many others link to, in a store of things with a name and an alias, as `datum add` records them. It
 /// loads the store when there is none.
 fn linked(folder: &Path, count: usize) {
     const LINKS: usize = 100_000;
     fs::create_dir_all(folder).unwrap();
     if !file(folder).exists() {
-        let mut store = Sqlite::open(&file(folder)).unwrap();
-        let me = Who::Named("me".into());
-        let view = NewView {
-            name: "work".into(),
-            by: Some(me.clone()),
-            include: vec![me],
-            ..Default::default()
-        };
-        let view = store.capture(&view.capture(&store).unwrap(), START).unwrap();
-        let mut loader = Loader {
-            next: minted(store.last().unwrap().unwrap().id.later(1)),
-            waiting_from: minted(store.last().unwrap().unwrap().id.later(1)),
-            store,
-            dice: Dice(7),
-            waiting: vec![],
-            me: view.recording.by,
-            agents: vec![],
-        };
+        let (mut loader, view) = started(folder);
         let name = |name: String| NewDatum::fact(Ref::New(0), v::NAME).with(name.as_str());
         let friend = loader.named("friend", 1)[0];
         let ben = loader.put(vec![NewDatum::new(), name("Ben".into())]);
@@ -934,10 +944,7 @@ fn linked(folder: &Path, count: usize) {
             loader.put(vec![NewDatum::new(), name(format!("Thing {at}")), text, alias]);
         }
         loader.flush();
-        keep(
-            folder,
-            &HashMap::from([("linked".into(), vec![view.ids()[0], ben, friend])]),
-        );
+        keep(folder, &HashMap::from([("linked".into(), vec![view, ben, friend])]));
     }
     let [view, ben, _] = kept(folder)["linked"][..] else {
         panic!("the names are not whole")
@@ -961,4 +968,151 @@ fn linked(folder: &Path, count: usize) {
         all[0].matches.len(),
         started.elapsed().as_secs_f64() * 1000.0
     );
+}
+
+/// ask#R1072 and reach#R1084: a search is answered within 100 ms. 100,000 things have one job, a city of 1,000, and a
+/// note that all hold one word. Every hundredth has a summary. Half of these are stale, and of a
+/// quarter DNA cannot tell.
+fn search(folder: &Path, count: usize, program: Option<&str>) {
+    const THINGS: usize = 100_000;
+    fs::create_dir_all(folder).unwrap();
+    if !file(folder).exists() {
+        let (mut loader, view) = started(folder);
+        let [job, city, note, summary, size] = ["job", "city", "note", "summary", "size"].map(|name| {
+            let text = NewDatum::saying(format!("field:{name}").as_str());
+            let alias = NewDatum::new().link(v::ALIAS, Ref::New(1)).link(v::OF, Ref::New(0));
+            loader.put(vec![NewDatum::saying(name), text, alias])
+        });
+        let fact = |field: Id, says: &str| NewDatum::fact(Ref::New(0), field).with(says);
+        let hub = loader.put(vec![NewDatum::new(), fact(v::NAME, "Hub")]);
+        for at in 0..THINGS {
+            let rare = if at == THINGS / 2 { " zebra" } else { "" };
+            let thing = loader.put(vec![
+                NewDatum::new(),
+                fact(v::NAME, &format!("Person {at}")),
+                fact(job, "nurse"),
+                fact(city, &format!("city{}", at % 1000)),
+                fact(note, &format!("Works in ward {at} with others{rare}")),
+            ]);
+            if at % 100 == 0 {
+                let mut text = NewDatum::fact(thing, summary).with("A short summary");
+                if at % 400 == 100 {
+                    let ended = loader.put(vec![NewDatum::fact(thing, size).with("small")]);
+                    loader.put(vec![NewDatum::new().link(v::REMOVES, ended)]);
+                    text = text.link(v::DERIVED_FROM, ended);
+                }
+                loader.put(vec![text.link(v::DERIVED_FROM, thing).link(v::DERIVED_FROM, hub)]);
+            }
+            if at % 200 == 0 {
+                loader.put(vec![NewDatum::fact(thing, size).with(at as i64)]);
+            }
+        }
+        while loader.next < count as u64 {
+            let at = loader.next;
+            loader.put(vec![NewDatum::new(), fact(v::NAME, &format!("Thing {at}"))]);
+        }
+        loader.flush();
+        keep(folder, &HashMap::from([("search".into(), vec![view, job, city, hub])]));
+    }
+    let store = Sqlite::open(&file(folder)).unwrap();
+    let mark = store.marks().unwrap()[0].1.clone();
+    let whole: Vec<String> = kept(folder)["search"].iter().map(|id| format!("{mark}/{id}")).collect();
+    let [view, job, city, hub] = &whole[..] else {
+        panic!("the names are not whole")
+    };
+    let questions = [
+        ("a common word", r#""words": "ward""#.to_owned(), vec!["ward"]),
+        ("the beginning of many words", r#""words": "w""#.into(), vec!["w"]),
+        ("a rare word", r#""words": "zebra""#.into(), vec!["zebra"]),
+        (
+            "a common fact",
+            format!(r#""facts": [{{"field": "{job}", "content": "nurse"}}]"#),
+            vec!["job=nurse"],
+        ),
+        (
+            "a common word and a common fact",
+            format!(r#""words": "ward", "facts": [{{"field": "{job}", "content": "nurse"}}]"#),
+            vec!["ward", "job=nurse"],
+        ),
+        (
+            "two common words",
+            r#""words": "ward others""#.into(),
+            vec!["ward", "others"],
+        ),
+        (
+            "a common fact and a rarer one",
+            format!(
+                r#""facts": [{{"field": "{job}", "content": "nurse"}}, {{"field": "{city}", "content": "city7"}}]"#
+            ),
+            vec!["job=nurse", "city=city7"],
+        ),
+        // Nothing fits both, and too many may fit each.
+        (
+            "two common ones that share nothing",
+            format!(r#""words": "thing", "facts": [{{"field": "{job}", "content": "nurse"}}]"#),
+            vec!["thing", "job=nurse"],
+        ),
+        ("a number", r#""words": "50200""#.into(), vec!["50200"]),
+        ("stale", r#""stale": true"#.into(), vec!["--stale"]),
+        (
+            "derived from what 1,000 rest on",
+            format!(r#""derived_from": ["{hub}"]"#),
+            vec!["--derived-from", "Hub"],
+        ),
+        (
+            "derived from it, and stale",
+            format!(r#""derived_from": ["{hub}"], "stale": true"#),
+            vec!["--derived-from", "Hub", "--stale"],
+        ),
+        (
+            "a common word, with history",
+            r#""words": "ward", "history_too": true"#.into(),
+            vec!["ward", "--history"],
+        ),
+    ];
+    for (label, asked, _) in &questions {
+        let text = format!(r#"{{"do": "search", {asked}, "asked": {{"view": "{view}"}}}}"#);
+        let request: api::Request = serde_json::from_str(&text).unwrap();
+        let mut found = String::new();
+        let took = (0..100).map(|_| {
+            let begun = Instant::now();
+            let answer = serde_json::to_value(
+                store
+                    .at_one_moment(|store| api::read(store, &request, START))
+                    .unwrap()
+                    .unwrap(),
+            )
+            .unwrap();
+            let one = &answer["answers"][0];
+            found = format!("{}, all: {}", one["count"], one["counted_all"]);
+            begun.elapsed()
+        });
+        told(label, took.collect(), &found);
+    }
+    drop(store);
+    let Some(program) = program else { return };
+    println!("as commands:");
+    for (label, _, typed) in &questions {
+        let took = (0..100).map(|_| {
+            let begun = Instant::now();
+            let done = Command::new(program)
+                .args(["datum", "search"])
+                .args(typed)
+                .env("DNA_STORE", file(folder))
+                .env_remove("DNA_VIEW")
+                .output()
+                .unwrap();
+            assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stdout));
+            begun.elapsed()
+        });
+        told(label, took.collect(), "");
+    }
+    let mut stop = Command::new(program);
+    drop(stop.args(["service", "stop"]).env("DNA_STORE", file(folder)).output());
+}
+
+fn told(label: &str, mut took: Vec<Duration>, found: &str) {
+    took.sort();
+    let at = |part: usize| took[(took.len() * part / 100).min(took.len() - 1)].as_secs_f64() * 1000.0;
+    println!("{label:34} p50 {:7.1} ms  p99 {:7.1} ms  {found}", at(50), at(98));
 }

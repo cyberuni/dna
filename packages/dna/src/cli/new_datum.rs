@@ -2,7 +2,7 @@
 
 use super::{
     alias::tell_also_name_of,
-    facts::{command, joined, pair, spaced, unspaced, with_by, written, Facts},
+    facts::{command, joined, pair, sources, spaced, unspaced, with_by, with_sources, written, Facts, Reasons},
     links::{self, Kept, Reads},
     names::{is_identity, Names},
     run::{content, Cli, Stop, Told, SHOWN},
@@ -18,6 +18,8 @@ pub struct New<'t> {
     pub aliases: &'t [String],
     /// Each role, and what it connects, as identities.
     pub connects: Map<String, Value>,
+    /// What its name was worked out from.
+    pub from: Vec<String>,
 }
 
 impl New<'_> {
@@ -29,7 +31,11 @@ impl New<'_> {
         }
         let mut datums = vec![first];
         if let Some(name) = self.name {
-            datums.push(json!({ "content": name, "connects": { "subject": "#it", "field": "name" } }));
+            let mut fact = json!({ "content": name, "connects": { "subject": "#it", "field": "name" } });
+            if !self.from.is_empty() {
+                fact["connects"]["derived from"] = self.from.clone().into();
+            }
+            datums.push(fact);
         }
         for (at, alias) in self.distinct().into_iter().enumerate() {
             let key = format!("alias{at}");
@@ -185,6 +191,10 @@ pub struct Add {
     /// A text that finds the datum again, such as `acme/shop#12`
     #[arg(long = "alias", value_name = "ALIAS")]
     aliases: Vec<String>,
+    /// A source: a datum that the text was derived from, which means worked out from. DNA says when the text is stale. Name the one fact that you used:
+    /// after a whole thing, each new fact about it makes the text stale
+    #[arg(long, value_name = "DATUM")]
+    derived_from: Vec<String>,
     /// The name, as 0.1.0 took it.
     #[arg(long = "name", id = "old-name", hide = true)]
     old_name: Option<String>,
@@ -202,6 +212,10 @@ pub struct Add {
 impl Add {
     /// This command with another name and other facts. Without a name, a placeholder stands for it.
     fn typed(&self, name: Option<&str>, pairs: &[String]) -> Vec<Word> {
+        self.typed_from(name, pairs, &self.derived_from)
+    }
+
+    fn typed_from(&self, name: Option<&str>, pairs: &[String], from: &[String]) -> Vec<Word> {
         let mut words = command(&["datum", "add"]);
         words.push(name.map_or(NAME.into(), steps::written));
         words.extend(pairs.iter().map(|word| steps::written(word)));
@@ -209,7 +223,7 @@ impl Add {
             words.extend(command(&["--alias"]));
             words.push(steps::written(alias));
         }
-        with_by(words, &self.by)
+        with_by(with_sources(words, from), &self.by)
     }
 
     fn misread(&self, message: &str, offered: Vec<Word>) -> Stop {
@@ -305,18 +319,36 @@ impl Add {
             names.view()?;
         }
         let by = names.person(&self.by)?;
+        let from = sources(&names, &self.derived_from, &|from| {
+            self.typed_from(Some(name), &self.pairs, from)
+        })?;
+        // The facts name what they were worked out from, and the name does when there is none.
+        let (of_name, of_facts) = match self.pairs.is_empty() {
+            true => (from, vec![]),
+            false => (vec![], from),
+        };
         let new = New {
             text: None,
             name: Some(name),
             aliases: &self.aliases,
             connects: Map::new(),
+            from: of_name,
         };
         let checked = |pairs: &[String]| -> Result<Facts, Stop> {
             if let Some(meant) = unspaced(&names, pairs)? {
                 let meant = links::settled(&names, &meant, Reads::Pairs)?;
                 return Err(spaced(self.typed(Some(name), &meant), names.view()?));
             }
-            Facts::read(&names, "#it", pairs, vec![], None)
+            Facts::read(
+                &names,
+                "#it",
+                pairs,
+                Reasons {
+                    because: vec![],
+                    from: of_facts.clone(),
+                },
+                None,
+            )
         };
         let can = |pairs: &[String]| -> Result<bool, Stop> {
             new.can_be_made(&names)?;

@@ -1,4 +1,4 @@
-//! The inbox, and kept answers.
+//! The inbox.
 
 use super::names::Ada;
 use serde_json::{json, Value};
@@ -82,21 +82,4 @@ fn the_inbox_lists_what_waits_the_longest_first() {
     let next = first.help().into_iter().find(|one| one.contains("--full")).unwrap();
     assert!(ada.follow(&next).done().starts_with("messages[31]"), "R581: {next}");
     assert_eq!(ids(ada.json(&["inbox", "--by", "Ben"])).len(), 31, "R576");
-}
-
-#[test]
-fn a_kept_answer_names_what_it_was_worked_out_from() {
-    let ada = Ada::new();
-    let ann = ada.add(&["Ann", "--alias", "who/ann"]);
-    let out = ada.done(&["answer", "keep", "12", "--from", "who/ann", "--from", &ada.me]);
-    assert!(out.starts_with("answer: ") && out.contains("point: "), "R893: {out}");
-    ada.follow_all(&ada.run(&["answer", "keep", "Ann is here", "--from", "who/ann"]));
-    let listed = ada.json(&["answer", "list", "who/ann"]);
-    let first = &listed["answers"][0];
-    assert_eq!(first["content"], "12", "R893: {listed}");
-    assert_eq!(first["connects"]["derived from"], json!([ann, ada.me]), "R893");
-    let id = first["id"].as_str().unwrap();
-    assert!(ada.done(&["answer", "check", id]).contains("fresh"));
-    ada.not_understood(&["answer", "keep", "nothing behind it"]);
-    ada.refused(&["answer", "keep", "x", "--from", "nope"], "not-named");
 }

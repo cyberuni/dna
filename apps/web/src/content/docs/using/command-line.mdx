@@ -30,7 +30,7 @@ export DNA_BY=Ada              # who is speaking
 | Capture several datums together | `dna do`, with JSON as [below](#a-capture) |
 | See all about a datum: its names, its facts, who added it, and what links to it | `dna datum show <datum>`, with `--history` for what no longer holds |
 | See the newest things and notes | `dna datum` |
-| Find datums by the words they say, as [below](#search-by-words) | `dna datum search <words>` |
+| Find things and notes by words, by facts, or by what they were derived from, as [below](#search) | `dna datum search [<words>] [<field>=<value>...]` |
 | Erase content for good ([a message has two parts](#erase-a-message)) | `dna datum erase <datum>...` |
 
 ### Aliases
@@ -115,14 +115,16 @@ A time that is not known is left empty. One fact that is shown by itself can als
 | Answer a message | `dna thread post <thread> <text> --answers <message>` |
 | See what waits for you | `dna inbox` |
 
-### Kept answers
+### What was derived
 
 | To | Command |
 | --- | --- |
-| Keep what you worked out, with its sources | `dna answer keep <text> --from <datum>` |
-| Write a stale answer again | `dna answer keep <text> --replaces <answer> --from <datum>` |
-| Ask whether it [still stands](/dna/concepts/kept-answers/) | `dna answer check <answer>...` |
-| Find what is stale, or what a change reached | `dna answer list --state stale`, `dna answer list <datum>...` |
+| Record a text with its sources | `dna fact add <thing> <field>=<value> --derived-from <datum>`, or `dna datum add <text> --derived-from <datum>`. Best name the one fact that you used |
+| Say a stale text again | `dna fact change <thing> <field>=<value>`. It is then derived from what holds now in the place of its sources, unless you name others with `--derived-from` |
+| Find what is [stale](/dna/concepts/kept-answers/) | `dna datum search --stale` |
+| Find what was derived from something | `dna datum search --derived-from <datum>`. Add `--stale` for the stale ones |
+
+`datum show` and `fact show` say that a text is stale or `unsure`, and why, without being asked.
 
 ### The store
 
@@ -153,7 +155,7 @@ Where a command takes a datum, give its identity, a word that DNA starts with, s
 
 Where a command takes a person (`--by`, `--awaits`, `--only`, and `inbox`), an alias or a name is that of one that the view includes. When the view does not include the one it leads to, the refusal says so and offers `view change`. An identity is taken as typed. Where a command takes a field, an alias counts only when it leads to a field.
 
-A text that leads to nothing, or to several datums, is refused. Nothing is written then. To find a thing by what is said about it, [search](#search-by-words). Only `view new` and `view change` make a datum, from a name that nobody has, and the answer lists the new ones under `new`.
+A text that leads to nothing, or to several datums, is refused. Nothing is written then. To find a thing by what is said about it, [search](#search). Only `view new` and `view change` make a datum, from a name that nobody has, and the answer lists the new ones under `new`.
 
 ### Give an alias
 
@@ -205,31 +207,37 @@ A name is always a text, exactly as typed.
 
 `do` takes identities only, as written in its JSON.
 
-## Search by words
+## Search
 
 ```sh
 dna datum search sourdough starter
+dna datum search nurse city=Rome friend=@ann
+dna datum search --derived-from trip --stale
 ```
 
-This finds every datum whose own text holds each word you give, the one recorded last first. It looks at all texts: facts, names, messages, aliases, reasons and kept answers. It does not look at numbers or at the time of a recording.
+This finds each thing and each note that fits all that you give, once: those that are called so first, and then the newest. The row says which field fitted, and with what. When you gave several words or facts and they fitted different facts of one thing, the others are in the table `also_fits`. So is each further text that `--stale` or `--derived-from` found on one thing. What else would fit the same word is not listed: `datum show` has it.
 
-The answer is the datum that says the words, not the thing it is about, because only that datum says who said it. For a fact, the row also names the thing and the field, and a `help` line offers `datum show` for the thing.
-
-An alias is different. A word of an alias lists the datum that the alias leads to, with the alias in the column `alias`, and not the text of the alias. So `dna datum search annie` gives Ann with `annie`. A datum is listed once however many of its aliases and names hold the words. This holds within one part of the answer and across parts. Datums that were merged are listed once, as the one that they were merged into.
-
-As JSON, each match is what DNA holds, and a match that leads to datums also has `leads_to`. It gives each datum, the aliases of it that hold the words, and `listed`, which is true on the one match that lists that datum. A match that lists no datum is in the answer too, so ask with `listed_only` when you want only those that do.
+| To find by | Type |
+| --- | --- |
+| Words, anywhere in what it says, is called, or has as an alias | `sourdough starter` |
+| A fact that holds | `job=nurse`, or `friend=@ann` for a link |
+| An alias | `alias=ann` |
+| Words that hold an `=` | `-- a=b`. All after `--` is searched as words |
+| What it was derived from | `--derived-from <datum>` |
+| A text that is stale | `--stale`. The table `unsure` has those of which DNA cannot tell |
 
 How words match:
 
 - A word finds every word that begins with it. `start` finds "starters". `dough` does not find "sourdough".
-- All the words must be in the same datum, in any order.
+- All the words must fit the same thing, in any order. They can be in different facts of it.
 - Capital letters and accents make no difference. `cafe` finds "CAFÉ".
 - Anything that is no letter or number ends a word, so `cyberuni/dna#12` is three words. Emoji are no words.
 - Japanese, Chinese, Thai, Lao, Khmer and Burmese are written without spaces, so there a word is found anywhere: `会議` finds "東京で会議室を予約した". Korean writes spaces, so there a word is found at its beginning.
+- A number finds that number in any field: `42` finds `age=42`, and not 420. `<field>=<value>` finds it in one field.
 
-What was corrected or removed is not found by its old words. Add `--corrected-too` to find it. What was erased or dropped is never found. When a dropped fact could have been a match, the answer says `history_dropped`, because DNA no longer has its words.
+What no longer holds is not found. Add `--history` to find it too, and `became` says what became of it, in the words of `fact show --history`. What was erased or dropped is never found. When a dropped fact could have been a match, the answer says `history_dropped`, because DNA no longer has its words.
 
-Matches come in parts. `--most` says how many a part has, and `--part` goes on from an earlier one. A part is filled up to `--most` with matches that list a datum. One match that is an alias of several datums gives a row for each. A part can end early, even with no match, when DNA had to pass over very many datums that do not count. It then says `more: true`, and the `help` line goes on from there.
+The answer shows 30, and `found_count` says how many there are. `--full` shows up to 100. Give one more word or fact to find fewer. When very many datums hold a word, DNA does not look at all of them, and the count then says "at least". When it found nothing among those that it looked at, it says that, and not that nothing fits.
 
 A store that an earlier DNA wrote is prepared for this while you use it. Answers are right from the first one, and only slower until it is done. An earlier DNA cannot read the store after that.
 
@@ -260,7 +268,7 @@ dna thread read <thread> --format text
 dna datum show <message> --full
 ```
 
-`dna` alone shows what the store holds: the last thing recorded, the views, and the five newest changes. A group alone, such as `dna change`, shows some of the store and then the commands of that group. `dna datum` shows the newest things and notes. `dna answer` and `dna thread` need `--view` for that. Without it, they list the views. `dna service` alone shows the status.
+`dna` alone shows what the store holds: the last thing recorded, the views, and the five newest changes. A group alone, such as `dna change`, shows some of the store and then the commands of that group. `dna datum` shows the newest things and notes. `dna thread` needs `--view` for that. Without it, it lists the views. `dna service` alone shows the status.
 
 ## A capture
 
@@ -351,16 +359,18 @@ A check cannot find content that was changed into other content that can be read
 
 ## Settings of a question
 
-`datum show`, `set show`, `datum search`, `thread list`, `answer check` and `answer list` take the four [settings](/dna/concepts/asking/#four-settings):
+`datum show`, `set show`, `datum search` and `thread list` take the four [settings](/dna/concepts/asking/#four-settings):
 
 | Option | Example |
 | --- | --- |
 | `--view` | `--view notebook` |
-| `--at` | `--at 2026-03-01`, or a point on a story's timeline. Not for `answer check` and `answer list` |
+| `--at` | `--at 2026-03-01`, or a point on a story's timeline. Not with `datum search --stale` or `--derived-from` |
 | `--recorded-by` | `--recorded-by 2026-12-01`, or a point from an earlier answer |
 | `--scope` | `--scope <story>`, with the identity of the story. Give it again for another story, or `--scope none` for the facts that belong to none |
 | `--only` | `--only Ada`, to count just these in place of what the view includes. Give it again for another |
 | `--include-all` | `--include-all`, to count everyone. Not with `--only` |
+
+A name, an alias or a field is read as the view has it. When it leads nowhere there, `--only` and `--include-all` read it as those people use it.
 
 A fact that holds only in a story is not among the facts of the ordinary world. `datum show` and `fact show` then name the story under `also_holds_in`, and a `help` line gives the command with `--scope`.
 

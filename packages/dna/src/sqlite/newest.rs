@@ -45,7 +45,7 @@ fn first_roles() -> String {
 }
 
 /// The one byte that a role takes.
-fn byte(role: Id) -> u8 {
+pub(super) fn byte(role: Id) -> u8 {
     packed::pack(&[Link { role, to: role }])[0]
 }
 
@@ -57,7 +57,7 @@ fn pairs(pairs: &[(Id, Id)]) -> String {
 }
 
 /// An expression about the place after the number that begins at this one, when that takes at most so many bytes.
-fn after_a_number(at: usize, longest: usize, then: impl Fn(usize) -> String) -> String {
+pub(super) fn after_a_number(at: usize, longest: usize, then: impl Fn(usize) -> String) -> String {
     let ends = (at..at + longest).map(|end| format!("when substr(links, {end}, 1) < x'80' then {}", then(end + 1)));
     format!("case {} else x'' end", ends.collect::<Vec<_>>().join(" "))
 }

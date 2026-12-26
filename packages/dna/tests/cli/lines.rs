@@ -393,7 +393,7 @@ fn a_removal_is_taken_back_by_withdrawing_it() {
 }
 
 #[test]
-fn a_search_for_what_was_corrected_too_marks_what_was_removed() {
+fn a_search_with_history_marks_what_was_removed() {
     let ada = Ada::new();
     let ann = ada.add(&["Ann"]);
     ada.done(&["fact", "add", &ann, "note=quokka"]);
@@ -403,11 +403,11 @@ fn a_search_for_what_was_corrected_too_marks_what_was_removed() {
         json!([]),
         "R1032"
     );
-    let found = ada.json(&["datum", "search", "quokka", "--corrected-too"]);
-    let one = &found["answers"][0]["datums"][0];
-    assert_eq!(one["corrected"], false, "R1035: {found}");
+    let found = ada.json(&["datum", "search", "quokka", "--history"]);
+    let one = &found["answers"][0]["datums"][0]["fits"][0];
+    assert!(one.get("corrected_by").is_none(), "R1035: {found}");
     assert!(one["removed_by"][0].is_string(), "R1035: {found}");
-    let out = ada.done(&["datum", "search", "quokka", "--corrected-too"]);
+    let out = ada.done(&["datum", "search", "quokka", "--history"]);
     assert!(out.contains("removed") && !out.contains("corrected"), "R578: {out}");
 }
 

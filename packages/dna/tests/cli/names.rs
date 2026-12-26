@@ -108,7 +108,8 @@ impl Ada {
             .replace("<alias>", "other-alias")
             .replace("<value>", "new")
             .replace("<field>", "colour")
-            .replace("<datum>", "Ada");
+            .replace("<datum>", "Ada")
+            .replace("<words>", "nurse");
         let mut command = Command::new("sh");
         Place::set(&mut command, self.place.folder.path());
         command.env("DNA_VIEW", "chat").env("DNA_BY", "Ada");

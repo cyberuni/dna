@@ -12,28 +12,30 @@ pub use request::Request;
 
 use crate::{
     ask::{
-        moment, newest, person, Aliased, Condition, Listing, Made, Match, Member, Only, Others, Place, Reader, Said,
-        Schema, Settings, Toward, Way, Which, Whose, Words, WorldTime,
+        moment, newest, person, Aliased, Condition, FoundIn, Is, Listing, Made, Match, Member, Network, Only, Others,
+        Place, Reader, Refusal, Said, Schema, Search, Settings, Toward, Way, Which, Whose, Words, WorldTime,
+        MOST_SCOPES,
     },
-    capture::{views, Capture, Edit, Meaning, NewDatum, NewView, Question, Ref, Start, Unless, Who, Written},
+    capture::{views, Capture, Edit, Edited, Meaning, NewDatum, NewView, Question, Ref, Start, Unless, Who, Written},
     copy::{self, elsewhere},
     datum::{vocabulary as v, Content, Id, Link, Recording},
-    derive::{Judge, State, Wanted},
+    derive::{self, Gone, Judge, State, Wanted},
     follow::BEGINNING,
     forget::{self, Erasure},
     store::Store,
 };
 use names::Names;
 use part::{After, Part};
-use request::{Asked, AskedCopy, AskedKind, AskedPart, AskedState, AskedUnless, AskedWithout, OneOrMany};
+use request::{Asked, AskedCopy, AskedFact, AskedKind, AskedPart, AskedState, AskedUnless, AskedWithout, OneOrMany};
 use serde_json::{json, Map, Value};
-use std::num::NonZeroUsize;
+use std::{cell::RefCell, num::NonZeroUsize, rc::Rc};
 
 type Answer = Result<Value, Failure>;
 
 /// The most datums or changes given at once when the request does not say.
 const MOST: usize = 1000;
 const MOST_RECENT: usize = 100;
+const MOST_FOUND: usize = 30;
 
 /// Does what a request asks, and gives the answer.
 pub fn run(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
@@ -89,6 +91,9 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                     .transpose()?;
                 edit.content = asked.content.as_ref().map(shape::to_content).transpose()?.flatten();
                 edit.value = asked.value.as_deref().map(|value| names.id(value)).transpose()?;
+                let sources = asked.derived_from.as_ref();
+                let sources = sources.map(|all| all.iter().map(|id| names.id(id)).collect());
+                edit.derived_from = sources.transpose()?;
                 edit.meaning = asked.meaning.as_deref().map(to_meaning).transpose()?;
                 edit.start = asked
                     .starts
@@ -115,19 +120,30 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                     },
                 )
             };
-            let mut capture = edits[0].capture(store, &settings)?;
-            // Where the fact of each edit is among the datums of the capture.
-            let mut at = vec![0];
-            for edit in &edits[1..] {
-                at.push(capture.datums.len());
-                capture.and(edit.capture(store, &settings)?);
-            }
-            let written = store.capture(&capture, now)?;
+            let edited = Edited::of(&*store, &settings, &edits)?;
+            let written = store.capture(&edited.capture, now)?;
             let names = Names::of(store)?;
             let ids = written.ids();
             let mut told = json!({ "fact": names.text(ids[0]), "point": names.text(written.recording.id) });
-            if at.len() > 1 {
-                told["also"] = at[1..].iter().map(|at| names.text(ids[*at])).collect::<Vec<_>>().into();
+            if edited.at.len() > 1 {
+                told["also"] = edited.at[1..]
+                    .iter()
+                    .map(|at| names.text(ids[*at]))
+                    .collect::<Vec<_>>()
+                    .into();
+            }
+            let now = |one: &Ref| match one {
+                Ref::New(at) => Some(names.text(ids[*at])),
+                Ref::Held(id) => Some(names.text(*id)),
+                Ref::Recording => None,
+            };
+            if !edited.moved.is_empty() {
+                let one = |(from, to): &(Id, Vec<Ref>)| json!({ "datum": names.text(*from), "now": to.iter().filter_map(now).collect::<Vec<_>>() });
+                told["sources_moved"] = edited.moved.iter().map(one).collect();
+            }
+            if !edited.left_out.is_empty() {
+                let one = |(id, why): &(Id, Gone)| json!({ "datum": names.text(*id), "why": shape::gone(*why) });
+                told["sources_left_out"] = edited.left_out.iter().map(one).collect();
             }
             Ok(told)
         }
@@ -831,6 +847,107 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             used = Some(reader);
             told
         }
+        Request::Search {
+            words,
+            facts,
+            derived_from,
+            stale,
+            history_too,
+            most,
+            asked,
+        } => {
+            let state = stale.then_some(State::Stale);
+            let is_of_kept = state.is_some() || !derived_from.is_empty();
+            let settings = match is_of_kept {
+                true => to_untimed(&names, asked, now)?,
+                false => to_settings(&names, asked, now)?,
+            };
+            let reader = Reader::new(store, &settings)?;
+            let mut search = Search {
+                history_too: *history_too,
+                most: most.map_or(MOST_FOUND, NonZeroUsize::get).min(MOST),
+                ..Default::default()
+            };
+            if let Some(text) = words {
+                let words = Words::of(text)
+                    .ok_or_else(|| Failure::new("not-understood", "there is no word to ask for in the text"))?;
+                search.words = Some((text.clone(), words));
+            }
+            for fact in facts {
+                search.facts.push(to_asked_fact(&names, &reader, fact)?);
+            }
+            let mut sources = vec![];
+            let judge = match asked.at {
+                None => Some(Rc::new(RefCell::new(Judge::new(&reader)?))),
+                Some(_) => None,
+            };
+            if let (true, Some(judge)) = (is_of_kept, &judge) {
+                let from = derived_from.iter().map(|id| names.id(id));
+                let from = from.collect::<Result<Vec<_>, _>>()?;
+                let most = search.limits.proposed;
+                search.kept = Some(RefCell::new(derive::kept(judge, &from, state, most)?));
+                sources = from;
+            }
+            if search.words.is_none() && search.facts.is_empty() && search.kept.is_none() {
+                return Err(Failure::new(
+                    "not-understood",
+                    "a search needs words, a fact, what something was derived from, or `stale`",
+                ));
+            }
+            let all = reader.search(&search)?;
+            // One who looks for what needs another look wants to know too of what DNA cannot tell (R1088).
+            // Each kept answer is looked up and judged once for both searches.
+            let mut unsure = match (&judge, search.kept.take()) {
+                (Some(judge), Some(kept)) if *stale => {
+                    let kept = derive::kept_in(judge, &sources, State::Unknown, kept.into_inner());
+                    search.kept = Some(RefCell::new(kept));
+                    reader.search(&search)?.into_iter()
+                }
+                _ => vec![].into_iter(),
+            };
+            drop(search);
+            let listed = |all: &FoundIn| -> Result<Value, Failure> {
+                let of = |one| shape::found(&names, &reader, one, all.scope, judge.as_deref());
+                let datums = all.found.iter().map(of).collect::<Result<Vec<_>, _>>()?;
+                Ok(json!({ "count": all.count, "counted_all": all.counted_all, "datums": datums }))
+            };
+            let mut answers = vec![];
+            for mut found in all {
+                let mut answer = listed(&found)?;
+                if let Some(unsure) = unsure.next() {
+                    answer["unsure"] = listed(&unsure)?;
+                    found.history_dropped |= unsure.history_dropped;
+                    for scope in unsure.also_in {
+                        if !found.also_in.contains(&scope) && found.also_in.len() < MOST_SCOPES {
+                            found.also_in.push(scope);
+                        }
+                    }
+                }
+                answer["scope"] = found.scope.map(|id| names.text(id)).into();
+                answer["also_in"] = names.texts(&found.also_in).into();
+                answer["history_dropped"] = found.history_dropped.into();
+                answers.push(answer);
+            }
+            drop(judge);
+            used = Some(reader);
+            json!({ "answers": answers })
+        }
+        Request::Holding { datums, asked } => {
+            let reader = Reader::new(store, &to_untimed(&names, asked, now)?)?;
+            let mut shown = vec![];
+            for datum in datums {
+                let id = names.id(datum)?;
+                reader.named(id)?;
+                let place = derive::in_its_place(&reader, id)?;
+                let mut one = json!({ "datum": names.text(id), "now": names.texts(&place.now) });
+                if let Some(gone) = place.gone {
+                    one["why"] = shape::gone(gone).into();
+                }
+                shown.push(one);
+            }
+            used = Some(reader);
+            json!({ "holding": shown })
+        }
         Request::Fresh { answers, asked } => {
             let reader = Reader::new(store, &to_untimed(&names, asked, now)?)?;
             let mut judge = Judge::new(&reader)?;
@@ -875,6 +992,31 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
         _ => return Err(Failure::new("needs-writing", "this request changes the store")),
     };
     names.with_names(told, used.as_ref())
+}
+
+/// A field, and what it is asked to hold.
+fn to_asked_fact<N: Network + ?Sized>(
+    names: &Names<'_>,
+    reader: &Reader<'_, N>,
+    fact: &AskedFact,
+) -> Result<(Id, Is), Failure> {
+    // What was dropped can be asked for. It is told that something is missing.
+    let known = |text: &str| {
+        let id = names.id(text)?;
+        match reader.named(id) {
+            Ok(_) | Err(Refusal::Dropped(_)) => Ok(id),
+            Err(refusal) => Err(Failure::from(refusal)),
+        }
+    };
+    let is = match (shape::to_content(&fact.content)?, &fact.value) {
+        (Some(content), None) => Is::Content(content),
+        (None, Some(value)) => Is::Datum(known(value)?),
+        _ => {
+            let why = "a fact that is searched for has either `content` or `value`";
+            return Err(Failure::new("not-understood", why));
+        }
+    };
+    Ok((known(&fact.field)?, is))
 }
 
 fn to_made(kind: AskedKind) -> Made {

@@ -1,11 +1,6 @@
-//! `dna datum search`, and where a text that names nothing offers it: `.agents/spec/store/reach` R943, R944, R578, R581.
+//! Where a text that names nothing offers a search for it: `.agents/spec/store/reach` R944, R583.
 
 use super::names::Ada;
-
-fn rows(out: &str) -> Vec<&str> {
-    let lines = out.lines().skip(1);
-    lines.take_while(|line| line.starts_with("  ")).map(str::trim).collect()
-}
 
 fn offered(out: &str) -> Vec<String> {
     let lines = out.lines().skip_while(|line| !line.starts_with("help["));
@@ -16,123 +11,6 @@ fn offered(out: &str) -> Vec<String> {
 fn bare(offered: &str) -> String {
     let (before, after) = offered.split_once(" --store ").unwrap();
     format!("{before} {}", after.split_once(' ').unwrap().1)
-}
-
-#[test]
-fn search_shows_the_datum_that_says_the_words_and_the_thing() {
-    let ada = Ada::new();
-    let thing = ada.add(&["Bread starters"]);
-    let note = ada.content("Feed the sourdough starter");
-    let last = ada.last();
-
-    // The words as one text or several.
-    for typed in [&["sour", "start"][..], &["start sour"]] {
-        let out = ada.done(&[&["datum", "search"], typed].concat());
-        assert!(
-            out.starts_with("datums[1]{id,text,by,at}:"),
-            "R578: a datum that is no fact shows no thing: {out}"
-        );
-        assert!(
-            rows(&out)[0].starts_with(&format!("{note},Feed the sourdough starter,")),
-            "{out}"
-        );
-        assert_eq!(
-            bare(&offered(&out)[0]),
-            format!("dna datum show {note} --view chat"),
-            "R943"
-        );
-    }
-    let out = ada.done(&["datum", "search", "starter"]);
-    assert!(out.starts_with("datums[2]{id,thing,field,text,by,at}:"), "R578: {out}");
-    let fact = rows(&out)[1];
-    assert!(
-        fact.contains(&format!("Bread starters ({thing}),name,Bread starters,Ada (")),
-        "R578: {out}"
-    );
-    assert!(offered(&out)[0].contains(&format!("datum show {note}")), "R943");
-    let out = ada.done(&["datum", "search", "bread"]);
-    assert!(
-        offered(&out)[0].contains(&format!("datum show {thing}")),
-        "R943: of the thing: {out}"
-    );
-    ada.follow(&offered(&out)[0]).done();
-
-    assert_eq!(
-        ada.done(&["datum", "search", "zzz"]),
-        "datums: 0 datums say zzz\n",
-        "E876"
-    );
-    ada.refused(&["datum", "search", "!?"], "not-understood");
-    ada.not_understood(&["datum", "search"]);
-    assert_eq!(ada.last(), last, "R943: nothing is recorded");
-
-    // Without a view, there is nothing included to count.
-    let mut command = ada.command(&["datum", "search", "bread"]);
-    command.env_remove("DNA_VIEW");
-    let told = command.output().unwrap();
-    assert!(String::from_utf8_lossy(&told.stdout).contains("no-view"), "R943");
-
-    let json = ada.json(&["datum", "search", "bread"]);
-    assert_eq!(
-        json["answers"][0]["datums"][0]["connects"]["subject"][0],
-        thing.as_str(),
-        "R576"
-    );
-    assert!(json.get("help").is_none(), "R576");
-    let text = ada.done(&["datum", "search", "bread", "--format", "text"]);
-    assert!(text.contains("Bread starters"), "R577: {text}");
-}
-
-#[test]
-fn search_takes_corrected_too_and_parts_and_shows_thirty() {
-    let ada = Ada::new();
-    let thing = ada.add(&["oldword loaf"]);
-    ada.done(&["fact", "correct", &thing, "name=newword loaf"]);
-    assert_eq!(
-        ada.done(&["datum", "search", "oldword"]),
-        "datums: 0 datums say oldword\n"
-    );
-    let out = ada.done(&["datum", "search", "oldword", "--corrected-too"]);
-    assert!(
-        out.contains(",corrected") && out.contains("oldword loaf"),
-        "R943: {out}"
-    );
-
-    for at in 0..40 {
-        ada.content(format!("crumb {at:02}"));
-    }
-    let out = ada.done(&["datum", "search", "crumb"]);
-    assert!(
-        out.starts_with("datums[30]") && out.contains("more: true"),
-        "R581: {out}"
-    );
-    let next = offered(&out).into_iter().find(|line| line.contains("--part")).unwrap();
-    let rest = ada.follow(&next).done();
-    assert!(rest.starts_with("datums[10]"), "R581: {rest}");
-    let said = |out: &str| -> Vec<String> {
-        rows(out)
-            .iter()
-            .map(|row| row.split(',').nth(1).unwrap().to_owned())
-            .collect()
-    };
-    let all = [said(&out), said(&rest)].concat();
-    let expected: Vec<String> = (0..40).rev().map(|at| format!("crumb {at:02}")).collect();
-    assert_eq!(all, expected, "R581: none left out and none twice");
-
-    assert!(
-        ada.done(&["datum", "search", "crumb", "--most", "35"])
-            .starts_with("datums[35]"),
-        "R943"
-    );
-    assert!(
-        ada.done(&["datum", "search", "crumb", "--full"])
-            .starts_with("datums[40]"),
-        "R581"
-    );
-    let oldest = ada.done(&["datum", "search", "crumb", "--part", "last", "--most", "1"]);
-    assert!(oldest.contains("crumb 00"), "R943: {oldest}");
-    let json = ada.json(&["datum", "search", "crumb"]);
-    assert_eq!(json["answers"][0]["datums"].as_array().map(Vec::len), Some(40), "R576");
 }
 
 #[test]
@@ -203,26 +81,28 @@ fn a_store_from_before_words_were_kept_is_searched_at_once_and_prepared_by_its_s
     assert_eq!(ada.json(&["store", "check"])["whole"], true);
 }
 
-/// What follows `--` is no flag, so the next part is asked for before it.
+/// What follows `--` is no flag, and stays behind it.
 #[test]
-fn the_next_part_of_a_text_that_begins_like_a_flag_goes_on_with_it() {
+fn a_text_that_begins_like_a_flag_or_has_an_equals_sign_is_searched_as_words() {
     let ada = Ada::new();
-    for at in 0..3 {
+    for at in 0..31 {
         ada.done(&["datum", "add", "--", &format!("-foo {at}")]);
     }
+    let milk = ada.content("milk=oat");
     let out = ada.run(&["datum", "show", "--", "-foo"]).out;
-    let first = ada.follow(&offered(&out)[0]).done();
-    assert!(first.starts_with("datums[3]"), "R944: {first}");
-    for typed in [
-        &["datum", "search", "--most", "1", "--", "-foo"][..],
-        &["datum", "search", "--full", "--most=1", "--", "-foo"],
-    ] {
-        let out = ada.done(typed);
-        let next = offered(&out).into_iter().find(|line| line.contains("--part")).unwrap();
-        assert!(next.ends_with(" -- -foo"), "R583: {next}");
-        let rest = ada.follow(&next).done();
-        assert!(rest.contains("-foo 1") && !rest.contains("-foo 2"), "R581: {rest}");
-    }
+    let first = ada.run(&["datum", "search", "--", "-foo"]);
+    let rows = |out: &str| out.lines().take(32).collect::<Vec<_>>().join("\n");
+    assert_eq!(rows(&ada.follow(&offered(&out)[0]).done()), rows(&first.out), "R944");
+    let next = first.help().into_iter().find(|line| line.contains("--full")).unwrap();
+    assert!(next.ends_with(" --full -- -foo"), "R583: {next}");
+    assert!(ada.follow(&next).done().starts_with("found[31]"), "R583");
+    let out = ada.run(&["datum", "show", "milk=oa"]).out;
+    assert_eq!(
+        bare(&offered(&out)[0]),
+        "dna datum search --view chat -- milk=oa",
+        "R944"
+    );
+    assert!(ada.follow(&offered(&out)[0]).done().contains(&milk), "R944");
 }
 
 #[test]
@@ -241,11 +121,11 @@ fn an_offered_line_takes_no_word_for_a_placeholder_and_stays_one_line() {
     assert_eq!(bare(&next[0]), "dna datum search 'bread starters' --view chat", "R583");
 
     // A word with a line break that is typed again comes back as it was.
-    for at in 0..2 {
-        ada.done(&["datum", "add", &format!("sour {at}")]);
+    for at in 0..31 {
+        ada.content(format!("sour {at}"));
     }
-    let out = ada.done(&["datum", "search", "--most", "1", "sour\nsour"]);
-    let next = offered(&out).into_iter().find(|line| line.contains("--part")).unwrap();
+    let out = ada.done(&["datum", "search", "sour\nsour"]);
+    let next = offered(&out).into_iter().find(|line| line.contains("--full")).unwrap();
     assert!(next.contains("$(printf %b 'sour\\nsour')"), "R583: {next}");
-    assert!(ada.follow(&next).done().starts_with("datums[1]"), "R583");
+    assert!(ada.follow(&next).done().starts_with("found[31]"), "R583");
 }

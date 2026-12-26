@@ -33,7 +33,7 @@ fn is_name() -> String {
 }
 
 /// Whether a text has a character beyond ASCII. Each of those takes more than one byte.
-fn is_beyond(column: &str) -> String {
+pub(super) fn is_beyond(column: &str) -> String {
     format!("length(cast({column} as blob)) <> length({column})")
 }
 

@@ -4,6 +4,7 @@ use super::{Capture, CaptureRefusal, NewDatum, Ref};
 use crate::{
     ask::{moment, Network, Reader, Refusal, Settings, Starts, Taking},
     datum::{vocabulary as v, Content, Id},
+    derive::{in_its_place, sources_of, Cause, Gone, Judge, State, Why},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +29,8 @@ pub struct Edit {
     pub value: Option<Id>,
     pub meaning: Option<Meaning>,
     pub start: Option<Start>,
+    /// What the new fact was worked out from, in place of what the fact before was.
+    pub derived_from: Option<Vec<Id>>,
     pub by: Option<Ref>,
     pub from: Option<Ref>,
     pub why: Option<Ref>,
@@ -56,6 +59,7 @@ impl Edit {
             value: None,
             meaning: None,
             start: None,
+            derived_from: None,
             by: Some(by.into()),
             from: None,
             why: None,
@@ -77,8 +81,54 @@ impl Edit {
         self
     }
 
+    /// Whether the fact before holds on after this edit, because the new one starts later.
+    fn is_planned<N: Network + ?Sized>(&self, reader: &Reader<'_, N>, now: i64) -> Result<bool, Refusal> {
+        let starts = match &self.start {
+            Some(Start::Date(date)) => moment::parse(date),
+            Some(Start::Point(point)) => match reader.named(*point)?.content() {
+                Some(Content::Text(date)) => moment::parse(date),
+                _ => None,
+            },
+            None => None,
+        };
+        Ok(starts.is_some_and(|starts| starts > now))
+    }
+
+    /// Whether the new fact, which starts now, ends one that holds, because both are of one line of values (R213).
+    fn ends_later<N: Network + ?Sized>(&self, reader: &Reader<'_, N>, holds: Id) -> Result<bool, Refusal> {
+        let (named, holding) = (reader.named(self.fact)?, reader.named(holds)?);
+        let (Some(thing), Some(field)) = (named.one(v::SUBJECT), named.one(v::FIELD)) else {
+            return Ok(false);
+        };
+        let is_alike = self.start.is_none()
+            && reader.schema().rule(field).0 == v::CURRENT
+            && holding.one(v::FIELD) == Some(field)
+            && reader.scopes_of(self.fact)? == reader.scopes_of(holds)?;
+        if !is_alike
+            || !reader
+                .merged(thing)?
+                .iter()
+                .any(|one| holding.one(v::SUBJECT) == Some(*one))
+        {
+            return Ok(false);
+        }
+        let source = self.from.or(self.by).and_then(Ref::held);
+        Ok(source.is_some()
+            && source == reader.taken(holds)?.source
+            && reader.line_of_values(self.fact)? == reader.line_of_values(holds)?)
+    }
+
     /// The capture that this edit is. The new fact is its first datum.
     pub fn capture<N: Network + ?Sized>(&self, network: &N, settings: &Settings) -> Result<Capture, CaptureRefusal> {
+        Ok(Edited::of(network, settings, std::slice::from_ref(self))?.capture)
+    }
+
+    /// The capture without what the new fact was worked out from.
+    fn without_sources<N: Network + ?Sized>(
+        &self,
+        network: &N,
+        settings: &Settings,
+    ) -> Result<Capture, CaptureRefusal> {
         let by = self.by.ok_or(CaptureRefusal::NoAuthor)?;
         let reader = Reader::new(network, settings)?;
         let fact = match reader.named(self.fact) {
@@ -179,4 +229,152 @@ impl Edit {
             unless: vec![],
         })
     }
+}
+
+/// Several edits as one capture, and what became of the sources that they keep.
+#[derive(Clone, Debug)]
+pub struct Edited {
+    pub capture: Capture,
+    /// Where the new fact of each edit is among the datums of the capture.
+    pub at: Vec<usize>,
+    /// Each source that no longer held, with what the new fact names in its place.
+    pub moved: Vec<(Id, Vec<Ref>)>,
+    /// Each source in whose place nothing holds.
+    pub left_out: Vec<(Id, Gone)>,
+}
+
+impl Edited {
+    /// The capture that these edits are. There has to be one.
+    pub fn of<N: Network + ?Sized>(network: &N, settings: &Settings, edits: &[Edit]) -> Result<Self, CaptureRefusal> {
+        let mut all: Option<Capture> = None;
+        let mut at = vec![];
+        for edit in edits {
+            let one = edit.without_sources(network, settings)?;
+            match &mut all {
+                None => {
+                    at.push(0);
+                    all = Some(one);
+                }
+                Some(all) => {
+                    at.push(all.datums.len());
+                    all.and(one);
+                }
+            }
+        }
+        let mut edited = Edited {
+            capture: all.ok_or(CaptureRefusal::NoDatum)?,
+            at,
+            moved: vec![],
+            left_out: vec![],
+        };
+        let reader = Reader::new(network, settings)?;
+        for nth in 0..edits.len() {
+            edited.name_sources(&reader, settings, edits, nth)?;
+        }
+        Ok(edited)
+    }
+
+    fn is_correction(&self, at: usize) -> bool {
+        let links = &self.capture.datums[at].links;
+        links.iter().any(|link| link.role == Ref::Held(v::REPLACES))
+    }
+
+    fn follows(&self, at: usize, fact: Id) -> bool {
+        let link = NewDatum::new().link(v::FOLLOWS, fact).links.remove(0);
+        self.capture.datums[at].links.contains(&link)
+    }
+
+    fn name_sources<N: Network + ?Sized>(
+        &mut self,
+        reader: &Reader<'_, N>,
+        settings: &Settings,
+        edits: &[Edit],
+        nth: usize,
+    ) -> Result<(), CaptureRefusal> {
+        let edit = &edits[nth];
+        let is_correction = self.is_correction(self.at[nth]);
+        let sources = match &edit.derived_from {
+            Some(named) => named.clone(),
+            // A correction that names none keeps those of what it replaces, as they were read then (K38).
+            None if is_correction && !cannot_be_told(reader, edit.fact)? => return Ok(()),
+            None => sources_of(reader, edit.fact)?,
+        };
+        let (mut named, mut moved, mut left_out) = (vec![], vec![], vec![]);
+        for source in sources {
+            let place = in_its_place(reader, source)?;
+            let mut now = vec![];
+            for one in place.now {
+                // A fact that the same capture takes the place of holds no more when this one is read.
+                let mut by = None;
+                for (other, edit) in edits.iter().enumerate() {
+                    let is_correction = self.is_correction(self.at[other]);
+                    let ends = edit.fact == one
+                        || (!is_correction && (self.follows(self.at[other], one) || edit.ends_later(reader, one)?));
+                    if ends && (is_correction || !edit.is_planned(reader, settings.now)?) {
+                        by = Some(other);
+                    }
+                }
+                match by {
+                    None => now.push(Ref::Held(one)),
+                    Some(other) if other != nth => now.push(Ref::New(self.at[other])),
+                    Some(_) => {}
+                }
+            }
+            // What the view does not count is named, and DNA says that it cannot tell. Other views still can.
+            if now.is_empty() && place.gone == Some(Gone::NotCounted) {
+                now.push(Ref::Held(source));
+            }
+            if edit.derived_from.is_some() {
+                let holds = now.contains(&Ref::Held(source)) || now.iter().any(|one| matches!(one, Ref::New(_)));
+                if !holds {
+                    return Err(CaptureRefusal::SourceEnded {
+                        source,
+                        now: now.into_iter().filter_map(Ref::held).collect(),
+                    });
+                }
+            } else if now.is_empty() {
+                left_out.push((source, place.gone.unwrap_or(Gone::Ended)));
+            } else if now != [Ref::Held(source)] {
+                moved.push((source, now.clone()));
+            }
+            named.extend(now);
+        }
+        // A correction that names none has those of what it replaces, so none can be left out of it.
+        if is_correction && named.is_empty() {
+            return Ok(());
+        }
+        let links = &mut self.capture.datums[self.at[nth]].links;
+        for source in named {
+            let link = NewDatum::new().link(v::DERIVED_FROM, source).links.remove(0);
+            if !links.contains(&link) {
+                links.push(link);
+            }
+        }
+        for one in moved {
+            if !self.moved.contains(&one) {
+                self.moved.push(one);
+            }
+        }
+        for one in left_out {
+            if !self.left_out.contains(&one) {
+                self.left_out.push(one);
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Whether DNA cannot tell of a text because a source of it had ended before it was said. That stays so for good, so a
+/// correction of it is worked out anew.
+fn cannot_be_told<N: Network + ?Sized>(reader: &Reader<'_, N>, fact: Id) -> Result<bool, Refusal> {
+    if sources_of(reader, fact)?.is_empty() {
+        return Ok(false);
+    }
+    let report = match Judge::new(reader)?.report(fact) {
+        Ok(report) => report,
+        Err(crate::derive::FreshRefusal::Asking(refusal)) => return Err(refusal),
+        Err(crate::derive::FreshRefusal::NotDerived(_)) => return Ok(false),
+    };
+    let had_ended = |cause| cause == Cause::CannotTell(Why::EndedBefore);
+    Ok(report.state == State::Unknown && report.because.iter().any(|one| had_ended(one.cause)))
 }

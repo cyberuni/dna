@@ -1,9 +1,10 @@
 //! Does what was typed: asks the service, and prints what it answers or why it refused.
 
 use super::{
-    answers, browser, encode, examples, facts,
+    browser, encode, examples, facts,
     links::MOST_OFFERED,
     names::Names,
+    old_answer,
     shown::{self, who, How, Shown},
     steps::{self, called, Steps, Word, ALIAS, FILE, IDENTITY, NAME, TEXT, VALUE, YOU},
     teach, ChangeDo, Control, DatumDo, Format, StoreDo, ThreadDo, Typed, ViewDo, What,
@@ -69,8 +70,6 @@ pub enum Told {
     /// Those that have a name and that the view does not include, and the view.
     Include(Vec<String>, String),
     Views,
-    /// The kept answers of the view.
-    Answers(String),
     /// The set, and the view.
     Show(String, Option<String>),
     /// Commands as their words, and the view.
@@ -307,13 +306,6 @@ fn old_name(error: &clap::Error, words: &[String]) -> Option<String> {
         .iter()
         .find_map(|kind| match error.get(*kind)? {
             ContextValue::String(old) => {
-                if old == "find" && words.iter().any(|word| word == "datum") {
-                    return Some(
-                        "`datum find` is gone: use `datum search <text>` to find by words, or `datum show <alias>` \
-                         for what an alias leads to"
-                            .into(),
-                    );
-                }
                 // This command takes the view as its argument, and no option for it.
                 let changes = words.windows(2).any(|two| two == ["view", "change"]);
                 let new = match old.as_str() {
@@ -433,7 +425,6 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
             );
         }
         Told::Views => steps.offer(&["view", "list"], None),
-        Told::Answers(view) => steps.offer(&["answer", "list"], Some(&view)),
         Told::Show(set, view) => steps.offer(&["set", "show", &set], view.as_deref()),
         Told::Commands(commands, view) => {
             for words in commands {
@@ -566,11 +557,15 @@ fn understood(what: &What) -> Result<Input, Stop> {
         What::Datum { what: Some(what), .. } => match what {
             DatumDo::Add(add) => add.understood()?,
             DatumDo::Show(show) => show.understood()?,
+            DatumDo::Search(search) => search.understood()?,
+            DatumDo::Find(old) => return Err(old.told()),
             DatumDo::Get(old) => return Err(old.told()),
             DatumDo::Connections(old) => return Err(old.told()),
             DatumDo::Capture(old) => return Err(old.told()),
             _ => {}
         },
+        What::Answer { what: Some(what), .. } => return Err(what.told()),
+        What::Answer { view, .. } => return Err(old_answer::alone(view.as_ref())),
         What::Fact { what: Some(what) } => what.understood()?,
         What::Set { what: Some(what) } => {
             what.understood()?;
@@ -819,7 +814,8 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
         What::Fact { what: Some(what) } => what.run(cli)?,
         What::Alias { what: Some(what), .. } => what.run(cli)?,
         What::Set { what: Some(what) } => what.run(cli)?,
-        What::Answer { what: Some(what), .. } => what.run(cli)?,
+        // Refused before anything is asked.
+        What::Answer { what: Some(what), .. } => return Err(what.told()),
         What::Inbox(inbox) => inbox.run(cli)?,
         What::Thread { what: Some(what), .. } => match what {
             ThreadDo::List { most, asked } => {
@@ -884,22 +880,11 @@ fn datum_command(cli: &Cli<'_>, what: &DatumDo) -> Result<(), Stop> {
         DatumDo::Add(add) => add.run(cli),
         DatumDo::Show(show) => show.run(cli),
         // Refused before anything is asked.
+        DatumDo::Find(old) => Err(old.told()),
         DatumDo::Get(old) => Err(old.told()),
         DatumDo::Connections(old) => Err(old.told()),
         DatumDo::Capture(old) => Err(old.told()),
-        DatumDo::Search {
-            words,
-            corrected_too,
-            part,
-            asked,
-        } => {
-            let names = cli.names(asked.view.as_deref());
-            let request = json!({
-                "do": "words", "words": words.join(" "), "corrected_too": corrected_too, "part": part.json(),
-                "asked": asked.resolved(&names)?,
-            });
-            cli.answer(request, &names, false)
-        }
+        DatumDo::Search(search) => search.run(cli),
         DatumDo::Erase { ids, fields, by, view } => {
             let names = cli.names(view.as_deref());
             let by = names.person(by)?;
@@ -1104,9 +1089,6 @@ fn answer(
         shown.put("aliases", aliases.clone());
     }
     shown::show(&action, &answer, &how, &mut shown);
-    if let (Some(names), false, "derived" | "fresh") = (names, as_written, action.as_str()) {
-        answers::offer_again(names, &answer, &mut shown)?;
-    }
     if aliases.is_some() {
         let thing = request["thing"].as_str().unwrap_or_default();
         shown
@@ -1150,15 +1132,11 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
             json!({ "do": "aliases", "without_fields": true, "part": { "most": SHOWN }, "asked": { "view": view } }),
             Some(view.as_str()),
         ),
-        What::Answer { view: Some(view), .. } => (
-            json!({ "do": "derived", "states": ["stale"], "most": SHOWN, "asked": { "view": view } }),
-            Some(view.as_str()),
-        ),
         What::Thread { view: Some(view), .. } => (
             json!({ "do": "threads", "most": SHOWN, "asked": { "view": view } }),
             Some(view.as_str()),
         ),
-        What::Alias { .. } | What::Answer { .. } | What::Thread { .. } => (json!({ "do": "views" }), None),
+        What::Alias { .. } | What::Thread { .. } => (json!({ "do": "views" }), None),
         _ => return control(client, store, out, &Control::Status),
     };
     let answer = ask(&request)?;
@@ -1227,10 +1205,9 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                 steps.offer(&["change", "recent", "--before", point], None);
             }
         }
-        What::Alias { .. } | What::Answer { .. } | What::Thread { .. } if view.is_none() => {
+        What::Alias { .. } | What::Thread { .. } if view.is_none() => {
             let group = match what {
                 What::Alias { .. } => "alias",
-                What::Answer { .. } => "answer",
                 _ => "thread",
             };
             match called(&answer["views"][0]) {
@@ -1248,12 +1225,6 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
             }
             _ => steps.offer(&["alias", "add", "--help"], None),
         },
-        What::Answer { .. } => {
-            steps.offer(&["answer", "list"], view);
-            if let Some(first) = answer["answers"][0]["id"].as_str() {
-                steps.offer(&["answer", "check", first], view);
-            }
-        }
         _ => {
             steps.offer(&["thread", "list"], view);
             if let Some(first) = answer["answers"][0]["threads"][0]["id"].as_str() {

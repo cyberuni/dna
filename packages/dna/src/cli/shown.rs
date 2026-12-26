@@ -66,7 +66,7 @@ pub fn show(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) 
         "words" => words(answer, how, shown),
         "state" => state(answer, how, shown),
         "get" => get(answer, how, shown),
-        "derived" | "fresh" => derived(action, answer, how, shown),
+        "derived" | "fresh" => derived(answer, how, shown),
         "newest" => newest(answer, shown, how),
         "changes" | "recent" => changes(action, answer, how, shown),
         "check" => whole(answer, &[("problems", "0 problems")], shown),
@@ -913,7 +913,7 @@ fn newest(answer: &Value, shown: &mut Shown<'_>, how: &How<'_>) {
     }
 }
 
-fn derived(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
+fn derived(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let items: Vec<_> = each(answer, "answers")
         .map(|one| {
             if how.full {
@@ -954,9 +954,6 @@ fn derived(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         }
     }
     if let Some(first) = first {
-        if action == "derived" {
-            shown.steps.offer(&["answer", "check", &first], view);
-        }
         shown.steps.offer(&["datum", "show", &first], view);
     }
 }

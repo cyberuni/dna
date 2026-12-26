@@ -1,7 +1,6 @@
 //! The `dna` command. It turns what is typed into a request, and shows the answer.
 
 mod alias;
-mod answers;
 mod browser;
 mod datum_show;
 mod encode;
@@ -11,10 +10,13 @@ mod inbox;
 mod links;
 mod names;
 mod new_datum;
+mod old_answer;
 mod old_datum;
 mod run;
+mod search;
 mod sets;
 mod shown;
+mod stale;
 mod steps;
 mod teach;
 mod views;
@@ -22,10 +24,10 @@ mod views;
 pub use run::run;
 
 use crate::service::version;
-use answers::AnswerDo;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use facts::FactDo;
 use names::Names;
+use old_answer::AnswerDo;
 use run::Stop;
 use serde_json::{json, Map, Value};
 use sets::SetDo;
@@ -154,8 +156,8 @@ enum What {
     },
     /// The messages that wait for a person
     Inbox(inbox::Inbox),
-    /// What was worked out from datums, and whether it still stands
-    #[command(args_conflicts_with_subcommands = true)]
+    /// The group of 0.1.0 for what was worked out from datums
+    #[command(args_conflicts_with_subcommands = true, hide = true)]
     Answer {
         /// The view in use, by name or identity
         #[arg(long, env = "DNA_VIEW")]
@@ -285,21 +287,11 @@ enum DatumDo {
     Add(new_datum::Add),
     /// Show all about one datum: a thing, a note, or a fact. Its name, aliases and facts, who recorded it, and what links to it
     Show(datum_show::Show),
-    /// Find the datums that say some words, the one recorded last first
+    /// Find things and notes by words, by facts, and by what they were derived from
     ///
-    /// A datum matches when its own text holds every word. A word also finds longer words that begin with it. An alias
-    /// or a name that holds them lists the datum that it is of, once. `datum show` takes an alias that you know.
-    Search {
-        #[arg(required = true)]
-        words: Vec<String>,
-        /// Also find what was corrected or removed, such as the old words of an edited fact
-        #[arg(long)]
-        corrected_too: bool,
-        #[command(flatten)]
-        part: Part,
-        #[command(flatten)]
-        asked: Asked,
-    },
+    /// All that is given has to fit, and each result says what fitted. Those that are called so come first, and then the
+    /// newest. Everything after `--` is words, also `a=b`.
+    Search(search::Search),
     /// Erase the content of datums for good
     ///
     /// The words of a message are a fact about it: `--field text` erases them too. The answer says what is attached
@@ -317,6 +309,9 @@ enum DatumDo {
         #[arg(long, env = "DNA_VIEW")]
         view: Option<String>,
     },
+    /// What 0.1.0 found by an alias
+    #[command(hide = true)]
+    Find(old_datum::Find),
     /// The names that `show` and `do` had in 0.1.0
     #[command(hide = true)]
     Get(old_datum::Get),
@@ -489,15 +484,16 @@ impl Asked {
     /// The settings with each scope and person named by identity. The point and the date are no datums.
     fn resolved(&self, names: &Names<'_>) -> Result<Value, Stop> {
         let mut asked = self.json();
+        if !self.only.is_empty() {
+            asked["only"] = names.people(&self.only)?.into();
+        }
+        names.also_by(&asked["only"]);
         if !self.scopes.is_empty() {
             let scope = |scope: &String| match scope == "none" {
                 true => Ok(Value::Null),
                 false => names.datum(scope).map(Value::from),
             };
             asked["scopes"] = self.scopes.iter().map(scope).collect::<Result<Vec<_>, Stop>>()?.into();
-        }
-        if !self.only.is_empty() {
-            asked["only"] = names.people(&self.only)?.into();
         }
         Ok(asked)
     }

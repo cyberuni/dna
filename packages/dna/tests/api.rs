@@ -1531,3 +1531,239 @@ fn a_program_says_one_more_value_and_removes_one() {
     let own = capture(json!([{ "key": "a", "content": "a" }, { "connects": { "removes": "#a" } }]));
     assert_eq!(ask(store, own), Err("corrects-its-own-capture".into()), "capture#R120");
 }
+
+/// A store with a view, and what it says: Ada is a nurse in Rome, and her age and whether she is in are facts too.
+fn searchable() -> (Memory, Value, Value) {
+    let mut store = Memory::default();
+    let view = ok(
+        &mut store,
+        json!({ "do": "new-view", "name": "work", "by": "me", "include": ["me"] }),
+    );
+    let me = view["by"].clone();
+    let fact = |of: &str, field: &str, content: Value| json!({ "content": content, "connects": { "subject": of, "field": field } });
+    let made = ok(
+        &mut store,
+        json!({ "do": "capture", "by": me, "datums": [
+            { "key": "job", "content": "job" }, { "key": "age", "content": "age" }, { "key": "in", "content": "in" },
+            { "key": "friend", "content": "friend" }, { "key": "ada" }, { "key": "ben" },
+            fact("#ada", "name", json!("Ada")), fact("#ada", "#job", json!("Nurse")), fact("#ada", "#age", json!(42)),
+            fact("#ada", "#in", json!(true)), fact("#ben", "name", json!("Ben")), fact("#ben", "#age", json!(2.5)),
+            { "key": "link", "connects": { "subject": "#ben", "field": "#friend", "value": "#ada" } },
+            { "key": "note", "content": "Ada likes tea", "connects": { "derived from": "#link" } },
+        ] }),
+    );
+    (store, me, made["keys"].clone())
+}
+
+/// The things that a search finds.
+fn found(store: &mut Memory, mut search: Value) -> Vec<Value> {
+    search["do"] = "search".into();
+    search["asked"]["view"] = "work".into();
+    let answer = ok(store, search);
+    let all = answer["answers"][0]["datums"].as_array().unwrap().iter();
+    let all: Vec<Value> = all.map(|one| one["id"].clone()).collect();
+    assert_eq!(answer["answers"][0]["count"], all.len(), "R1065");
+    all
+}
+
+#[test]
+fn a_search_reads_a_value_by_what_it_is() {
+    let (mut store, _, keys) = searchable();
+    let (ada, ben) = (&keys["ada"], &keys["ben"]);
+    let one = |field: &str, content: Value| json!({ "facts": [{ "field": keys[field], "content": content }] });
+    for (search, expected) in [
+        (one("job", json!("nurse")), vec![ada]),
+        (one("job", json!("NURSE")), vec![ada]),
+        (one("job", json!("nurs")), vec![]),
+        (one("age", json!(42)), vec![ada]),
+        (one("age", json!(42.0)), vec![ada]),
+        (one("age", json!("42")), vec![]),
+        (one("age", json!(2.5)), vec![ben]),
+        (one("in", json!(true)), vec![ada]),
+        (one("in", json!(false)), vec![]),
+        (
+            json!({ "facts": [{ "field": keys["friend"], "value": ada }] }),
+            vec![ben],
+        ),
+        (json!({ "facts": [{ "field": keys["friend"], "value": ben }] }), vec![]),
+        (json!({ "words": "ada" }), vec![ada, &keys["note"]]),
+        (json!({ "words": "nurse ADA" }), vec![ada]),
+        (json!({ "words": "tea", "derived_from": [ben] }), vec![&keys["note"]]),
+        (json!({ "derived_from": [ben, keys["link"]] }), vec![&keys["note"]]),
+        (json!({ "stale": true }), vec![]),
+    ] {
+        assert_eq!(
+            found(&mut store, search.clone()).iter().collect::<Vec<_>>(),
+            expected,
+            "R1062: {search}"
+        );
+    }
+}
+
+#[test]
+fn a_search_that_cannot_be_asked_is_refused() {
+    let (mut store, me, keys) = searchable();
+    let no = json!(format!("{}/9999", me.as_str().unwrap().split('/').next().unwrap()));
+    let (ada, job) = (&keys["ada"], &keys["job"]);
+    for (search, cause) in [
+        (json!({}), "not-understood"),
+        (json!({ "words": "" }), "not-understood"),
+        (json!({ "words": " - " }), "not-understood"),
+        (json!({ "facts": [{ "field": job }] }), "not-understood"),
+        (
+            json!({ "facts": [{ "field": job, "content": "x", "value": ada }] }),
+            "not-understood",
+        ),
+        (json!({ "facts": [{ "field": no, "content": "x" }] }), "not-held"),
+        (json!({ "facts": [{ "field": job, "value": no }] }), "not-held"),
+        (json!({ "derived_from": [no] }), "not-held"),
+        (json!({ "derived_from": [ada, no] }), "not-held"),
+        (json!({ "words": "x", "asked": { "scopes": [no] } }), "not-held"),
+        (
+            json!({ "stale": true, "asked": { "at": "2026-01-01" } }),
+            "no-world-time",
+        ),
+        (
+            json!({ "derived_from": [ada], "asked": { "at": "2026-01-01" } }),
+            "no-world-time",
+        ),
+    ] {
+        let mut request = search.clone();
+        request["do"] = "search".into();
+        request["asked"]["view"] = "work".into();
+        assert_eq!(ask(&mut store, request).unwrap_err(), cause, "R1061: {search}");
+    }
+}
+
+#[test]
+fn an_edit_keeps_what_a_text_was_worked_out_from() {
+    let (mut store, me, keys) = searchable();
+    let (ada, ben) = (&keys["ada"], &keys["ben"]);
+    let made = ok(
+        &mut store,
+        json!({ "do": "capture", "by": me, "datums": [
+            { "key": "text", "content": "A nurse", "connects": { "subject": ada, "field": "text", "derived from": keys["job"] } },
+            { "key": "more", "content": "Old", "connects": { "subject": ben, "field": "text", "derived from": [ada, ben] } },
+        ] }),
+    );
+    let mut edit = |fact: &Value, more: Value| {
+        let mut request =
+            json!({ "do": "edit", "fact": fact, "content": "x", "by": me, "view": "work", "meaning": "happened" });
+        request
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        let done = ok(&mut store, request);
+        let mut ids = vec![done["fact"].clone()];
+        ids.extend(done["also"].as_array().into_iter().flatten().cloned());
+        let held = ok(&mut store, json!({ "do": "get", "ids": ids }));
+        let all = held["datums"].as_array().unwrap().iter();
+        (
+            ids,
+            all.map(|one| one["connects"]["derived from"].clone())
+                .collect::<Vec<_>>(),
+        )
+    };
+    let also = json!({ "also": [{ "fact": made["keys"]["more"], "content": "y" }] });
+    let (ids, sources) = edit(&made["keys"]["text"], also);
+    assert_eq!(sources, [json!([keys["job"]]), json!([ada, ben])], "R1074");
+    let (_, sources) = edit(&ids[0], json!({ "derived_from": [ben] }));
+    assert_eq!(sources, [json!([ben])], "R1074");
+    // A correction names only what is given, and stands on what it replaced had all the same.
+    let (wrong, sources) = edit(&ids[1], json!({ "meaning": "recorded wrongly" }));
+    assert_eq!(sources, [Value::Null], "R1074");
+    let (_, sources) = edit(&wrong[0], json!({ "meaning": "happened" }));
+    assert_eq!(sources, [json!([ada, ben])], "R1074: through what it replaced");
+}
+
+#[test]
+fn a_text_that_is_changed_with_its_source_is_based_on_the_new_one() {
+    let (mut store, me, keys) = searchable();
+    let ada = &keys["ada"];
+    let made = ok(
+        &mut store,
+        json!({ "do": "capture", "by": me, "datums": [
+            { "key": "job", "content": "nurse", "connects": { "subject": ada, "field": keys["job"] } },
+            { "key": "text", "content": "A nurse", "connects": { "subject": ada, "field": "text", "derived from": "#job" } },
+        ] }),
+    );
+    let (text, job) = (&made["keys"]["text"], &made["keys"]["job"]);
+    let edit = |more: Value| {
+        let mut request = json!({ "do": "edit", "by": me, "view": "work", "meaning": "happened" });
+        request
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        request
+    };
+    // It cannot rest on itself, nor on what the same edit ends.
+    let itself = edit(json!({ "fact": text, "content": "x", "derived_from": [text] }));
+    assert_eq!(refused(&mut store, itself)["cause"], "source-ended", "R1087");
+    let done = ok(
+        &mut store,
+        edit(json!({ "fact": text, "content": "A pilot", "also": [{ "fact": job, "content": "pilot" }] })),
+    );
+    let (new, new_job) = (&done["fact"], &done["also"][0]);
+    assert_eq!(
+        done["sources_moved"],
+        json!([{ "datum": job, "now": [new_job] }]),
+        "R1074"
+    );
+    assert!(done.get("sources_left_out").is_none(), "R1074");
+    let asked = json!({ "view": "work" });
+    let state = |store: &mut Memory| {
+        let told = ok(store, json!({ "do": "fresh", "answers": [new], "asked": asked }));
+        told["answers"][0]["state"].clone()
+    };
+    assert_eq!(state(&mut store), "fresh", "R1074");
+    let holding = ok(
+        &mut store,
+        json!({ "do": "holding", "datums": [job, new_job, ada], "asked": asked }),
+    );
+    let told = |datum: &Value, now: &Value| json!({ "datum": datum, "now": [now] });
+    assert_eq!(
+        holding["holding"],
+        json!([told(job, new_job), told(new_job, new_job), told(ada, ada)]),
+        "derive#R1086"
+    );
+    // Named by itself, a source that has ended is refused, with what holds now.
+    let named = edit(json!({ "fact": new, "content": "x", "derived_from": [job] }));
+    assert_eq!(refused(&mut store, named)["cause"], "source-ended", "R1087");
+    ok(&mut store, edit(json!({ "fact": new_job, "content": "vet" })));
+    assert_eq!(state(&mut store), "stale", "R1074");
+}
+
+#[test]
+fn a_text_is_derived_from_the_fact_that_an_edit_beside_it_makes_of_an_older_one() {
+    let (mut store, me, keys) = searchable();
+    let made = ok(
+        &mut store,
+        json!({ "do": "capture", "by": me, "datums": [
+            { "key": "job", "content": "nurse", "connects": { "subject": keys["ada"], "field": keys["job"] } },
+        ] }),
+    );
+    let edit = |fact: &Value, content: &str| json!({ "do": "edit", "by": me, "view": "work", "meaning": "happened", "fact": fact, "content": content });
+    let nurse = &made["keys"]["job"];
+    let doctor = ok(&mut store, edit(nurse, "doctor"))["fact"].clone();
+    let made = ok(
+        &mut store,
+        json!({ "do": "capture", "by": me, "datums": [
+            { "key": "text", "content": "A doctor", "connects":
+                { "subject": keys["ada"], "field": "text", "derived from": doctor } },
+        ] }),
+    );
+    // The older fact is named, and its new value ends the one that holds.
+    let mut both = edit(&made["keys"]["text"], "A vet");
+    both["also"] = json!([{ "fact": nurse, "content": "vet" }]);
+    let done = ok(&mut store, both);
+    assert_eq!(
+        done["sources_moved"],
+        json!([{ "datum": doctor, "now": [done["also"][0]] }]),
+        "R1074"
+    );
+    let told = ok(
+        &mut store,
+        json!({ "do": "fresh", "answers": [done["fact"]], "asked": { "view": "work" } }),
+    );
+    assert_eq!(told["answers"][0]["state"], "fresh", "R1074");
+}

@@ -14,6 +14,7 @@ mod names;
 mod nothing_lost;
 mod renamed;
 mod reviewed;
+mod search;
 mod sets;
 mod show;
 mod things;
@@ -90,6 +91,7 @@ impl Place {
             .replace("<value>", "new")
             .replace("<field>", "colour")
             .replace("<datum>", "Ada")
+            .replace("<words>", "nurse")
             .replace("<file>", &file.display().to_string());
         let mut command = Command::new("sh");
         Self::set(&mut command, self.folder.path());
@@ -135,14 +137,13 @@ impl Drop for Place {
     }
 }
 
-const GROUPS: [(&str, &[&str]); 10] = [
+const GROUPS: [(&str, &[&str]); 9] = [
     ("store", &["show", "check", "copy"]),
     ("view", &["list", "new", "change"]),
     ("datum", &["add", "show", "search", "erase"]),
     ("alias", &["add", "change", "remove", "show", "list"]),
     ("fact", &["add", "change", "correct", "remove", "show"]),
     ("set", &["show", "add", "move"]),
-    ("answer", &["keep", "list", "check"]),
     ("thread", &["list", "read", "post"]),
     ("change", &["list", "recent"]),
     ("service", &["status", "start", "stop", "restart"]),
@@ -152,7 +153,7 @@ const GROUPS: [(&str, &[&str]); 10] = [
 fn commands_are_a_group_and_what_to_do_and_help_shows_one_node() {
     let place = Place::new();
     let top = place.run(&["--help"]).done();
-    for hidden in ["door", "speaks", "serve", "install-this"] {
+    for hidden in ["door", "speaks", "serve", "install-this", "answer"] {
         assert!(!top.contains(&format!("\n  {hidden}")), "R574: {top}");
     }
     for (group, verbs) in GROUPS {
@@ -366,12 +367,12 @@ fn an_empty_list_says_so_in_words() {
             format!("members: 0 members of {thing}"),
         ),
         (
-            &["answer", "list", "--view", "chat"],
-            "answers: 0 derived answers in this part of the store".into(),
+            &["datum", "search", "--stale", "--view", "chat"],
+            "found: nothing is stale".into(),
         ),
         (
             &["datum", "search", "zzz", "--view", "chat"],
-            "datums: 0 datums say zzz".into(),
+            "found: \"0 things or notes fit: zzz\"".into(),
         ),
         (&["store", "check"], "problems: 0 problems".into()),
         (
@@ -486,9 +487,9 @@ fn a_group_alone_shows_data_and_its_own_commands() {
     let place = Place::new();
     let (me, thread) = place.chat();
     place.post(&thread, "hello", &me);
-    for group in ["store", "view", "datum", "fact", "set", "change", "answer", "thread"] {
+    for group in ["store", "view", "datum", "fact", "set", "change", "thread"] {
         let view: &[&str] = match group {
-            "answer" | "thread" => &["--view", "chat"],
+            "thread" => &["--view", "chat"],
             _ => &[],
         };
         let told = place.run(&[&[group][..], view].concat());
@@ -499,19 +500,13 @@ fn a_group_alone_shows_data_and_its_own_commands() {
     }
     let service = place.run(&["service"]).done();
     assert!(service.contains("running: true"), "R584: {service}");
-    for group in ["answer", "thread"] {
-        let told = place.run(&[group]);
-        assert!(
-            told.status == 0 && told.out.starts_with("views[1]"),
-            "R585: {}",
-            told.out
-        );
-        assert!(
-            told.help()[0].ends_with(&format!("{group} --view chat")),
-            "R585: {}",
-            told.out
-        );
-    }
+    let told = place.run(&["thread"]);
+    assert!(
+        told.status == 0 && told.out.starts_with("views[1]"),
+        "R585: {}",
+        told.out
+    );
+    assert!(told.help()[0].ends_with("thread --view chat"), "R585: {}", told.out);
     assert!(place.run(&["datum"]).out.starts_with("datums["), "R584");
 }
 
@@ -609,14 +604,7 @@ fn every_command_that_is_offered_is_done() {
     let (me, thread) = place.chat();
     let message = place.post(&thread, "hello", &me);
     place
-        .run(&[
-            "datum",
-            "add",
-            "summary",
-            &format!("derived from=@{message}"),
-            "--by",
-            &me,
-        ])
+        .run(&["datum", "add", "summary", "--derived-from", &message, "--by", &me])
         .done();
     let asked: &[&[&str]] = &[
         &[],
@@ -626,9 +614,11 @@ fn every_command_that_is_offered_is_done() {
         &["fact"],
         &["change"],
         &["set"],
-        &["answer"],
         &["thread"],
         &["answer", "--view", "chat"],
+        &["datum", "search", "summary", "--view", "chat"],
+        &["datum", "search", "--stale", "--view", "chat"],
+        &["datum", "search", "--derived-from", &message, "--view", "chat"],
         &["thread", "--view", "chat"],
         &["store", "show"],
         &["view", "list"],
@@ -670,8 +660,7 @@ fn help_lists_what_is_used_every_day_first_and_keeps_erase_short() {
     let help = place.run(&["--help"]).done();
     let at = |name: &str| help.find(&format!("\n  {name} ")).unwrap_or_else(|| panic!("{help}"));
     let listed = [
-        "datum", "fact", "set", "thread", "inbox", "answer", "change", "open", "view", "store", "mcp", "do", "service",
-        "update",
+        "datum", "fact", "set", "thread", "inbox", "change", "open", "view", "store", "mcp", "do", "service", "update",
     ]
     .map(at);
     assert!(listed.is_sorted(), "{help}");

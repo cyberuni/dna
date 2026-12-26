@@ -16,6 +16,8 @@ Written for the capability of copying a store, D70 to D72.
 
 Written for the capability of copying a store, D70 to D72.
 
+Third cold judge round on dna#127, 2026-12-26. The criteria on moved files belong to it. Updated: text.
+
 ## UC29.1
 
 Written for the capability of copying a store, D70 to D72.
@@ -35,6 +37,8 @@ The independent spec judge, second round, 2026-12-24, accepted by the coordinati
 ## UC29.4
 
 Written for the capability of copying a store, D70 to D72.
+
+Third cold judge round on dna#127, 2026-12-26. R723 leaves what appeared there. Updated: text.
 
 ## UC29.5
 
@@ -59,6 +63,8 @@ Written for the capability of copying a store, D70 to D72.
 Renumbered through the command from R1 to R700.
 
 First judge round, 2026-12-22. Updated through the command: text.
+
+Cold judge, 2026-12-26, on dna#127 (decisions#D157): R713 keeps out what this let in. Updated: text.
 
 ## R701
 
@@ -202,6 +208,8 @@ Written for the capability of copying a store, D70 to D72.
 
 Written for the capability of copying a store, D70 to D72.
 
+dna#127, 2026-12-26 (decisions#D157). It spoke of a copy only, and the log of a killed service was read into another store that was put there. Updated: text.
+
 ## UC30.4
 
 Written for the capability of copying a store, D70 to D72.
@@ -213,6 +221,8 @@ Written for the capability of copying a store, D70 to D72.
 ## R724
 
 Written for the capability of copying a store, D70 to D72.
+
+dna#127, 2026-12-26 (decisions#D157). `cp` writes into the file that is there, and that lost captures too. Updated: text.
 
 ## UC32
 
@@ -235,6 +245,8 @@ decisions#D88 Updated through the command: text.
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. It did not say which parts agree. It says what the program did already. Updated: text.
 
 The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+
+Second cold judge round on dna#127, 2026-12-26: R946 leaves out what is not prepared yet, and this did not. Updated: text.
 
 ## R726
 
@@ -271,3 +283,39 @@ decisions#D88 Updated through the command: text.
 Agent's choice, 2026-12-24 (decisions#D127). What is kept to find words can disagree with the datums while each part can be read. The time a check takes to compare them was not measured.
 
 Updated through the command: text; added sdd.from ask#R935; removed sdd.from ask#UC45.
+
+## UC30.5
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+## R1108
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+## R1109
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+## R1110
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+## UC30.6
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+## R1111
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+## R1112
+
+dna#127, 2026-12-26 (decisions#D157). Finding of the cold judge. Added. It held already, and no statement said so.
+
+## R1113
+
+dna#127, 2026-12-26 (decisions#D157). Found while dna#125 was tried. Added.
+
+## R1114
+
+dna#127, 2026-12-26 (decisions#D157). Found while dna#125 was tried. Added.

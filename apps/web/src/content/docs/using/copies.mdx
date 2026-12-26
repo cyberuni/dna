@@ -1,6 +1,6 @@
 ---
 title: Copies
-description: Keep a DNA store safe with a copy, go back to one, and know what a copy does to erasing.
+description: Keep a DNA store safe with a copy, go back to one, move a store, and know what a copy does to erasing.
 ---
 
 A copy keeps what a store holds when the disk fails, or before you try something risky.
@@ -22,6 +22,24 @@ dna --store /backup/monday.dna change recent
 To go back to it, put it where the lost store was. Move the files that the old store left beside it, ending in `-wal` and `-shm`, out of the way first. DNA refuses to open a new copy beside the old `-wal` file, because the two would be mixed. Copy the file and keep the original if you may need it again.
 
 From then on both go their own way. What they shared keeps its identity in both, and each gives new identities of its own to what it records later. DNA does not bring them back together.
+
+To put a copy where a store is that is still in use, stop that store first with `dna service stop`. If you did not, DNA notices the new file, and confirms nothing that would be lost. It may ask you to move the `-wal` file away.
+
+## Move a store
+
+```sh
+mv notes.dna /new/folder/
+dna --store /new/folder/notes.dna change recent
+```
+
+Move the file, and name its new place from then on. You can do so while DNA runs. The service of the old place puts everything into the file and stops, and the next command starts one at the new place. Renaming the file or its folder works the same way. The files beside it, such as the one ending in `-wal`, can stay behind.
+
+- **To another drive, stop first.** Run `dna service stop`, then move the file. There, a move is a copy and a deletion, and a capture that is confirmed in between can be lost.
+- **The old place makes no new store.** A program that still names it is told that the store was moved. To start a new store there, remove the file that the message names.
+- **A file without its log is refused.** The newest captures can be in the `-wal` file when a service was killed, or when you copied a store in use with `cp`. DNA then says where that file is, and where to put it.
+- **DNA 0.1.0 may still run the old service.** The new version asks it to stop, and nothing is lost. If you deleted the old folder too, DNA waits for that service and refuses until it stopped, which it does after an hour without use. Do not kill it. A program of 0.1.0 that still names the old place begins an empty store there.
+
+Do not copy a store in use with `cp`. Use `dna store copy`.
 
 ## Erasing
 

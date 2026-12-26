@@ -92,6 +92,31 @@ struct Files {
     door: Which,
 }
 
+impl Left {
+    fn is_unsaid(&self) -> bool {
+        *self == Left::Unsaid
+    }
+}
+
+/// Whether one of these files is the one at a place.
+pub fn is_open_among(files: &[PathBuf], place: &Path) -> bool {
+    Which::at(place).is_some_and(|there| files.iter().any(|file| there.is_at(file)))
+}
+
+/// Why a service left its door, when it ended by itself.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Left {
+    #[default]
+    Unsaid,
+    /// The file of the store was moved away. Everything is in it.
+    Moved,
+    /// Another program wrote into the file, so the log was not put into it.
+    Overwritten,
+    /// The same, and the file said until then that it needs its log.
+    OverwrittenWithNote,
+}
+
 /// Which files of a service that is gone are still at their places.
 pub struct Still {
     pub store: bool,
@@ -110,12 +135,14 @@ pub struct Door {
     /// `None` where the system does not tell files apart, and from a DNA that did not write it.
     #[serde(default)]
     files: Option<Files>,
+    #[serde(default, skip_serializing_if = "Left::is_unsaid")]
+    pub left: Left,
     /// What the DNA that serves tells of itself.
     #[serde(flatten)]
     pub program: Program,
 }
 
-fn beside(store: &Path, ending: &str) -> PathBuf {
+pub fn beside(store: &Path, ending: &str) -> PathBuf {
     let mut name = store.as_os_str().to_owned();
     name.push(ending);
     name.into()
@@ -137,6 +164,7 @@ impl Door {
             process: std::process::id(),
             mark,
             files: None,
+            left: Left::Unsaid,
             program: Program::this(),
         }
     }
@@ -144,6 +172,21 @@ impl Door {
     /// Only the process that owns the store may do this.
     pub fn take_down(store: &Path) {
         let _ = fs::remove_file(beside(store, ".door"));
+    }
+
+    /// Notes in the door of this process, when it is still there, why the service ends.
+    pub fn leave(store: &Path, left: Left) {
+        let mine = Door::find(store).filter(|door| door.process == std::process::id());
+        if let Some(mut door) = mine {
+            let (new, place) = (beside(store, ".door.new"), beside(store, ".door"));
+            door.left = left;
+            let write = || {
+                let _ = fs::remove_file(&new);
+                private().open(&new)?.write_all(&serde_json::to_vec(&door)?)?;
+                fs::rename(&new, &place)
+            };
+            let _ = write();
+        }
     }
 
     pub fn find(store: &Path) -> Option<Door> {

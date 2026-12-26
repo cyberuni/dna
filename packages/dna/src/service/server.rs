@@ -1,8 +1,10 @@
 //! The service on this machine's own address. It carries requests and holds no rules.
 
 use super::{
+    door::Left,
     door::{keep_private, make_private, own, same, Door},
-    engine::{has_its_own_log, Copying, Engine},
+    elsewhere,
+    engine::{has_its_own_log, moved_just_now, Copying, Engine},
     listed, location,
     location::Kept,
     visits::Visits,
@@ -36,6 +38,9 @@ use tokio::sync::watch;
 
 /// How long a service that stops still tells latecomers so. They then start the next one.
 const GRACE: Duration = Duration::from_millis(300);
+
+/// How often a service looks whether its file is still at its place.
+const LOOK_FOR_THE_FILE: Duration = Duration::from_secs(1);
 
 #[derive(Clone)]
 struct Service {
@@ -125,14 +130,34 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
     };
     // Only the system lets go of it, when it has closed the files of the store too. The next service would share them.
     std::mem::forget(owned);
+    // Known before anything is looked at. A store that is moved away meanwhile gets no new one in its place.
+    let is_new = !store.exists();
+    // First, because it changes what is in the file.
+    elsewhere::make_way(&store)?;
     // Before there is a new file, because SQLite removes a log that is beside an empty one.
-    has_its_own_log(&store)?;
-    keep_private(&store)?;
+    let is_doubtful = has_its_own_log(&store)?;
+    if is_new {
+        keep_private(&store)?;
+    } else if !store.exists() {
+        return Err(moved_just_now(&store));
+    }
     // Before the store is opened, so that a file that takes its place meanwhile is noticed.
-    let file = Kept::of(&store);
+    let file = Arc::new(Kept::of(&store));
     // Before the store is opened, so that an update sees every store that may get a newer form (D115).
     listed::add(&store);
-    let engine = Engine::start(&store).inspect_err(|failure| {
+    let mut tries = 0;
+    let engine = loop {
+        match Engine::start(&store, &file, is_doubtful) {
+            // Another one opened it at the same moment. The two wait for different times.
+            Err(failure) if failure.cause == "in-use" && tries < 5 => {
+                tries += 1;
+                std::thread::sleep(LOOK_AGAIN * (1 + std::process::id() % 7));
+                elsewhere::make_way(&store)?;
+            }
+            started => break started,
+        }
+    }
+    .inspect_err(|failure| {
         // After any other trouble it may have a newer form.
         if failure.cause != "trouble" {
             listed::remove(&store);
@@ -148,7 +173,7 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
     Ok(())
 }
 
-fn serve_with(engine: Engine, file: Kept, store: &Path, idle: Duration) -> Result<(), Failure> {
+fn serve_with(engine: Engine, file: Arc<Kept>, store: &Path, idle: Duration) -> Result<(), Failure> {
     make_private(store)?;
     let trouble = |error: std::io::Error| Failure::new("trouble", error.to_string());
     let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -173,7 +198,6 @@ fn serve_with(engine: Engine, file: Kept, store: &Path, idle: Duration) -> Resul
         let (erasing, copying) = (engine.erasing.clone(), engine.copying.clone());
         let door = Door::new(port, key.clone(), engine.mark.clone());
         let ending = engine.clone();
-        let file = Arc::new(file);
         let service = Service {
             engine,
             key: key.as_str().into(),
@@ -190,8 +214,12 @@ fn serve_with(engine: Engine, file: Kept, store: &Path, idle: Duration) -> Resul
             .fallback(get(page))
             .with_state(service);
         door.put_up(store, || file.is_still_there() == Some(true))?;
+        let (kept, overwritten) = (file.clone(), ending.overwritten.clone());
         let until_unused = async move {
-            unused(&life, &erasing, &copying, idle).await;
+            tokio::select! {
+                () = unused(&life, &erasing, &copying, idle) => {}
+                () = lost_its_place(&life, &copying, || kept.is_moved() || overwritten.load(Ordering::SeqCst)) => {}
+            }
             // A copy that is being made ends as one that cannot be finished, and is cleared up (R506).
             copying.end.store(true, Ordering::SeqCst);
             while copying.now.load(Ordering::SeqCst) > 0 {
@@ -204,8 +232,22 @@ fn serve_with(engine: Engine, file: Kept, store: &Path, idle: Duration) -> Resul
             .await
             .map_err(trouble)?;
         // Everything is answered, so this is the last that is written. When it fails, the door stays, as after a crash.
-        if ending.end().await {
+        let is_empty = ending.end(!file.is_deleted()).await;
+        // A store that is back already can be moved away again before its next service starts.
+        if is_empty && (file.is_still_there().is_none() || file.was_moved()) {
+            Door::leave(store, Left::Moved);
+        } else if is_empty {
             Door::take_down(store);
+        } else if ending.overwritten.load(Ordering::SeqCst) {
+            let is_noted = ending.noted.load(Ordering::SeqCst);
+            Door::leave(
+                store,
+                if is_noted {
+                    Left::OverwrittenWithNote
+                } else {
+                    Left::Overwritten
+                },
+            );
         }
         Ok(())
     })
@@ -227,6 +269,14 @@ async fn unused(life: &Life, erasing: &AtomicBool, copying: &Copying, idle: Dura
     }
 }
 
+/// Waits until the file of the store was moved away, or another program wrote into it, and then has the service end. It
+/// waits for a copy, which would be cut short.
+async fn lost_its_place(life: &Life, copying: &Copying, is_lost: impl Fn() -> bool) {
+    while !(is_lost() && life.leave(|_| copying.now.load(Ordering::SeqCst) == 0)) {
+        tokio::time::sleep(LOOK_FOR_THE_FILE).await;
+    }
+}
+
 impl Service {
     fn admits(&self, headers: &HeaderMap) -> Result<(), Response> {
         let key = headers.get(header::AUTHORIZATION).map(|key| key.as_bytes());
@@ -243,6 +293,11 @@ impl Service {
         headers
             .get(header::HOST)
             .is_some_and(|host| host.as_bytes() == here.as_bytes())
+    }
+
+    /// The next service finds the store at its new place, or tells that it was moved.
+    fn leaves_a_moved_store(&self) -> bool {
+        self.file.is_moved() && self.life.leave(|_| self.engine.copying.now.load(Ordering::SeqCst) == 0)
     }
 
     fn cookie(&self) -> String {
@@ -288,6 +343,9 @@ async fn open(State(service): State<Service>, headers: HeaderMap) -> Response {
     let Some(_taken) = service.life.take() else {
         return leaving();
     };
+    if service.leaves_a_moved_store() {
+        return leaving();
+    }
     // The dashboard could show nothing. To ask whether a service answers, this answer is as good as any (R572).
     if service.file.is_still_there().is_none() {
         return refuse(StatusCode::UNPROCESSABLE_ENTITY, &service.file.gone());
@@ -359,6 +417,8 @@ async fn leave(State(service): State<Service>, Query(asked): Query<Leaving>, hea
     if let Err(refusal) = service.admits(&headers) {
         return refusal;
     }
+    // Whoever has the file under another name asks this, so it is seen here first.
+    service.file.is_moved();
     let copying = &service.engine.copying;
     let is_copying = || copying.now.load(Ordering::SeqCst) > 0;
     if !service.life.leave(|_| !(asked.after_copies && is_copying())) {
@@ -402,6 +462,9 @@ async fn answer(
     let Some(_taken) = service.life.take() else {
         return leaving();
     };
+    if service.leaves_a_moved_store() {
+        return leaving();
+    }
     // Another file is at the place of the store now, so this service must not answer for it (R724).
     match service.file.is_still_there() {
         Some(true) => {}
@@ -434,13 +497,23 @@ async fn answer(
         return leaving();
     }
     let changes = request.changes_the_store();
+    // What was written is in the file that was moved, when that is all that happened.
+    let is_kept = || match service.file.is_still_there() {
+        Some(is_it) => is_it,
+        None => service.file.is_moved(),
+    };
     let told = until_changed(&service, request, Duration::from_millis(waiting.wait).min(LONGEST_WAIT)).await;
-    if changes && told.is_ok() && service.file.is_still_there() != Some(true) {
+    if changes && told.is_ok() && !is_kept() {
         let failure = Failure::new("result-not-known", "the file of the store was replaced meanwhile");
         return refuse(StatusCode::UNPROCESSABLE_ENTITY, &failure);
     }
     match told {
         Ok(told) => Json(told).into_response(),
+        // Another program wrote into the file. Nothing was done, and the next service looks at what is there.
+        Err(failure) if failure.cause == "leaving" => {
+            service.life.leave(|_| true);
+            refuse(StatusCode::SERVICE_UNAVAILABLE, &failure)
+        }
         Err(failure) => refuse(StatusCode::UNPROCESSABLE_ENTITY, &failure),
     }
 }
@@ -503,7 +576,9 @@ mod tests {
     async fn a_wait_that_is_longer_than_a_minute_ends_after_a_minute() {
         let folder = tempfile::tempdir().unwrap();
         let store = folder.path().join("a.dna");
-        let engine = Engine::start(&store).unwrap();
+        std::fs::File::create(&store).unwrap();
+        let file = Arc::new(Kept::of(&store));
+        let engine = Engine::start(&store, &file, false).unwrap();
         let used = Use {
             last: Instant::now(),
             taken: 0,
@@ -516,7 +591,7 @@ mod tests {
                 leaving: watch::channel(false).0,
             }),
             port: 1,
-            file: Arc::new(Kept::of(&store)),
+            file,
             visits: Arc::default(),
         };
         for (asked, waits) in [(600, 60), (61, 60), (59, 59)] {

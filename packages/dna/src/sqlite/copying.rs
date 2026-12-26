@@ -184,9 +184,11 @@ impl Sqlite {
         };
         // Nothing else writes to the store until this returns, so it sees the record and nothing later.
         let hold = || {
-            let from = to_write(&self.path)?;
+            let from = to_write(&self.path, false)?;
             from.execute_batch("begin")?;
-            from.query_row("select count(*) from mark", [], |_| Ok(()))?;
+            // Another store can be at the place by now.
+            let record = [stored(written.datums[0].id)];
+            from.query_row("select 1 from datum where id = ?", record, |_| Ok(()))?;
             Ok::<_, rusqlite::Error>(from)
         };
         match hold() {
@@ -311,7 +313,7 @@ impl Begun {
         let on_disk = |error: std::io::Error| failed(error.to_string());
         let ended = || failed("DNA was told to stop".into());
         let (written, _) = names(&self.place, &self.token);
-        let mut copy = to_write(&written).map_err(in_file)?;
+        let mut copy = to_write(&written, false).map_err(in_file)?;
         {
             let backup = Backup::new(&self.from, &mut copy).map_err(in_file)?;
             loop {
@@ -331,7 +333,7 @@ impl Begun {
             copy.pragma_update(None, "journal_mode", "delete")?;
             copy.pragma_update(None, "synchronous", "full")?;
             copy.pragma_update(None, "secure_delete", "on")?;
-            copy.execute_batch("begin immediate; delete from copying; delete from erasing;")?;
+            copy.execute_batch("begin immediate; delete from copying; delete from erasing; delete from log;")?;
             // Whoever opens it first draws the mark for what it records from here on.
             copy.execute(
                 "insert into mark (mark, first) values ('', ?)",

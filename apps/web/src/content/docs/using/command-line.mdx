@@ -397,7 +397,7 @@ When you want to, such as after you built a newer DNA, you can control it:
 
 A stop and a restart wait for a [copy](/dna/using/copies/) that is being made. With `--now` they do not. That copy ends unfinished, and `copies_ended` names it.
 
-When the file of the store is gone, a restart is refused with `store-gone`, and the service goes on. A new one would begin an empty store.
+When the file of the store was deleted, a restart is refused with `store-gone`, and the service goes on. A new one would begin an empty store. When the file was [moved](/dna/using/copies/#move-a-store), the service puts everything into it and stops.
 
 ## Update DNA
 

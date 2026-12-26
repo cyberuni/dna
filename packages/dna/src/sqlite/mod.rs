@@ -3,6 +3,7 @@
 mod checking;
 mod copying;
 mod linking;
+mod logged;
 mod names;
 mod newest;
 mod packed;
@@ -11,6 +12,7 @@ mod stored;
 mod words;
 
 pub use copying::{Begun, Settled};
+pub use logged::place_of_log;
 
 use self::stored::{restored, stored};
 use crate::{
@@ -23,10 +25,14 @@ use crate::{
     store::Store,
 };
 use rusqlite::{
-    config::DbConfig, ffi::ErrorCode, params, params_from_iter, types::ValueRef, Connection, OpenFlags,
-    OptionalExtension, Row,
+    config::DbConfig,
+    ffi::ErrorCode,
+    params, params_from_iter,
+    types::{Value, ValueRef},
+    Connection, OpenFlags, OptionalExtension, Row,
 };
 use std::{
+    cell::Cell,
     collections::BTreeSet,
     fs::File,
     io::Read,
@@ -100,6 +106,10 @@ pub enum OpenRefusal {
     NotAStore,
     /// This is a copy that was never opened, and these files of an earlier store are beside it.
     Leftovers(Vec<PathBuf>),
+    /// Another process has the file open with another log.
+    InUse,
+    /// The log beside the store is not its own.
+    OtherLog(PathBuf),
     Damaged(String),
     Trouble(String),
 }
@@ -109,6 +119,11 @@ pub struct Sqlite {
     path: PathBuf,
     /// It had an earlier form until it was opened.
     pub is_raised: bool,
+    /// The file is to say where its log is once something is written. A program that opens a store for a moment leaves no
+    /// log behind when it closes the store, so its file needs no such note.
+    notes_log: bool,
+    /// The file itself says that it needs its log.
+    is_noted: Cell<bool>,
     /// So many datums are read one by one before a quicker way is looked for. It changes no answer, and a test makes it
     /// small, so that small stores take the quicker way too.
     pub few: usize,
@@ -116,8 +131,12 @@ pub struct Sqlite {
 
 /// Opens a file that may be written. What SQLite flushes then is on the disk itself, and not only in the memory of the
 /// drive. Only macOS tells the two apart, and [SQLite has to be told](https://www.sqlite.org/pragma.html#pragma_fullfsync).
-fn to_write(path: &Path) -> Result<Connection, rusqlite::Error> {
-    let file = Connection::open(path)?;
+///
+/// Unless `may_make`, the file has to be there. A store can be moved at any moment, and a new file would take its place.
+fn to_write(path: &Path, may_make: bool) -> Result<Connection, rusqlite::Error> {
+    let mut flags = OpenFlags::default();
+    flags.set(OpenFlags::SQLITE_OPEN_CREATE, may_make);
+    let file = Connection::open_with_flags(path, flags)?;
     file.pragma_update(None, "fullfsync", "on")?;
     Ok(file)
 }
@@ -180,11 +199,45 @@ impl From<Refusal> for OpenRefusal {
 
 impl Sqlite {
     pub fn open(path: &Path) -> Result<Self, OpenRefusal> {
-        Self::open_as(path, FORM)
+        Self::open_as(path, FORM, true, &|| true, false)
+    }
+
+    /// Opens once more a store that this process has open.
+    pub fn open_again(path: &Path) -> Result<Self, OpenRefusal> {
+        Self::open_as(path, FORM, false, &|| true, false)
+    }
+
+    /// Opens a store before any other process that asks the same. `is_alone` is asked once this process has its lock on
+    /// the file, so one of two that open it at the same moment sees the other. With `is_doubtful`, the whole file is read,
+    /// because its log may not belong to it.
+    pub fn open_alone(path: &Path, is_alone: &dyn Fn() -> bool, is_doubtful: bool) -> Result<Self, OpenRefusal> {
+        let opened = Self::open_as(path, FORM, false, is_alone, is_doubtful);
+        let mut store = opened.map_err(|refusal| match refusal {
+            OpenRefusal::Damaged(why) if is_doubtful => {
+                let log = beside(path, "-wal");
+                match place_of_log(path) {
+                    // The file is whole without it.
+                    None if mark_in(path).is_some() => OpenRefusal::OtherLog(log),
+                    _ => OpenRefusal::Damaged(format!(
+                        "{why}. Its log, {}, can be the one of another store. If it is, move it away and keep it",
+                        log.display()
+                    )),
+                }
+            }
+            other => other,
+        })?;
+        store.notes_log = true;
+        Ok(store)
     }
 
     /// Opens a store as a DNA does whose form is `newest`. A store of an earlier form is given that one.
-    fn open_as(path: &Path, newest: i64) -> Result<Self, OpenRefusal> {
+    fn open_as(
+        path: &Path,
+        newest: i64,
+        may_make: bool,
+        is_alone: &dyn Fn() -> bool,
+        is_doubtful: bool,
+    ) -> Result<Self, OpenRefusal> {
         let is_new = std::fs::metadata(path).map_or(true, |file| file.len() == 0);
         // A copy that was not opened yet. It draws its own mark, however often the file was duplicated before (R716).
         let mut is_new_copy = false;
@@ -209,7 +262,7 @@ impl Sqlite {
             let form = match form(&file) {
                 // A process that stopped while it made the store left a change half done. SQLite must undo it first.
                 Err(error) if error.sqlite_error_code() == Some(ErrorCode::ReadOnly) => {
-                    file = to_write(path)?;
+                    file = to_write(path, false)?;
                     keep_log(&file, true)?;
                     form(&file)?
                 }
@@ -236,7 +289,7 @@ impl Sqlite {
                 }
             }
         }
-        let file = to_write(path)?;
+        let file = to_write(path, may_make)?;
         keep_log(&file, true)?;
         file.busy_timeout(Duration::from_secs(5))?;
         file.set_prepared_statement_cache_capacity(64);
@@ -258,6 +311,18 @@ impl Sqlite {
         file.pragma_update(None, "temp_store", "memory")?;
         file.pragma_update(None, "cache_size", -262_144)?;
         file.execute_batch("begin immediate")?;
+        if !is_alone() {
+            return Err(OpenRefusal::InUse);
+        }
+        if is_doubtful {
+            if !holds_all_of(&file, path) {
+                return Err(OpenRefusal::OtherLog(beside(path, "-wal")));
+            }
+            let found: String = file.query_row("pragma integrity_check(1)", [], |row| row.get(0))?;
+            if found != "ok" {
+                return Err(OpenRefusal::Damaged(found));
+            }
+        }
         let form: i64 = file.pragma_query_value(None, "user_version", |row| row.get(0))?;
         if form == 0 {
             file.execute_batch(TABLES)?;
@@ -273,6 +338,7 @@ impl Sqlite {
                 )?;
             }
         }
+        file.execute_batch(logged::TABLE)?;
         file.execute_batch(&derivations_index())?;
         file.execute_batch(&linking::index())?;
         file.execute_batch(&newest::indexes())?;
@@ -288,6 +354,8 @@ impl Sqlite {
             file,
             path: path.to_owned(),
             is_raised: form > 0 && form < newest,
+            notes_log: false,
+            is_noted: Cell::new(false),
             few: 1000,
         };
         if form < newest {
@@ -322,9 +390,21 @@ impl Sqlite {
     fn change<T, E: From<Refusal>>(&self, change: impl FnOnce() -> Result<T, E>) -> Result<T, E> {
         let run = |sql| self.file.execute_batch(sql).map_err(|error| E::from(error.into()));
         run("begin immediate")?;
-        let done = change().and_then(|done| run("commit").map(|()| done));
+        let done = change().and_then(|done| {
+            // Before anything is confirmed that only the log holds.
+            if !self.notes_log {
+                self.needs_no_log()?;
+            } else if !self.is_noted.get() {
+                self.note_log()?;
+            }
+            run("commit").map(|()| done)
+        });
         if done.is_err() && !self.file.is_autocommit() {
             run("rollback")?;
+        }
+        if done.is_ok() && self.notes_log && !self.is_noted.get() {
+            // The change is kept, whatever becomes of this.
+            let _ = self.put_note();
         }
         done
     }
@@ -666,6 +746,37 @@ pub fn mark_in(path: &Path) -> Option<String> {
     let file = without_log(path).ok()?;
     let last = "select mark from mark order by rowid desc limit 1";
     file.query_row(last, [], |row| row.get(0)).ok()
+}
+
+/// Whether a store that is read with the log beside it still has every mark and every recording that its file has alone.
+/// DNA takes none of them away, so a log without them is not that of this store.
+fn holds_all_of(store: &Connection, path: &Path) -> bool {
+    let holds = |all: &str, one: &str| {
+        let file = without_log(path)?;
+        let mut all = file.prepare(all)?;
+        let mut one = store.prepare(one)?;
+        let mut rows = all.query([])?;
+        while let Some(row) = rows.next()? {
+            if !one.exists((
+                row.get::<_, Value>(0)?,
+                row.get::<_, Value>(1)?,
+                row.get::<_, Value>(2)?,
+            ))? {
+                return Ok(false);
+            }
+        }
+        Ok::<_, rusqlite::Error>(true)
+    };
+    let marks = holds(
+        "select mark, first, 0 from mark",
+        "select 1 from mark where mark = ? and first = ? and 0 = ?",
+    );
+    let recordings = holds(
+        "select id, first, at from recording",
+        "select 1 from recording where id = ? and first = ? and at = ?",
+    );
+    // A process that stopped while it folded the log leaves a file that cannot be read alone.
+    marks.unwrap_or(true) && recordings.unwrap_or(true)
 }
 
 /// The logs beside a store that hold something.
@@ -1335,7 +1446,7 @@ mod tests {
         drop(store);
         assert!(!Sqlite::open(&place).unwrap().is_raised, "D115");
 
-        let raised = Sqlite::open_as(&place, FORM + 1).unwrap();
+        let raised = Sqlite::open_as(&place, FORM + 1, true, &|| true, false).unwrap();
         assert!(raised.is_raised, "D115");
         assert!(
             raised.find(v::DEALT_WITH).unwrap().is_some(),
@@ -1344,7 +1455,12 @@ mod tests {
         assert_eq!((raised.marks().unwrap(), raised.last().unwrap()), kept);
         assert!(raised.check().unwrap().is_whole());
         drop(raised);
-        assert!(!Sqlite::open_as(&place, FORM + 1).unwrap().is_raised, "D115");
+        assert!(
+            !Sqlite::open_as(&place, FORM + 1, true, &|| true, false)
+                .unwrap()
+                .is_raised,
+            "D115"
+        );
         assert_eq!(form_of(&place), Ok(Some(FORM + 1)));
         assert_eq!(Sqlite::open(&place).err(), Some(OpenRefusal::Newer), "R10");
     }

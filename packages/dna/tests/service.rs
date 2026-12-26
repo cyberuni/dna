@@ -961,7 +961,8 @@ fn a_service_does_not_stop_before_an_erasure_is_finished() {
     reader.execute_batch("commit").unwrap();
     drop(reader);
     let since = Instant::now();
-    assert!(service.wait().unwrap().success());
+    let ended = service.wait_with_output().unwrap();
+    assert!(ended.status.success(), "{ended:?}");
     assert!(since.elapsed() < Duration::from_secs(12));
     assert_eq!(place.got(&secret)["erasure"], "finished");
 }

@@ -115,12 +115,24 @@ export interface Requests {
 		/** More facts to edit in the same capture, with the same meaning and start: all are kept, or none. */
 		also?: { fact: Id; content?: Content; value?: Id }[]
 	} & Why
-	get: { ids: Id[]; view?: string }
+	/** With `only_names`, it gives nothing of the datums but `names`. */
+	get: { ids: Id[]; view?: string; only_names?: boolean }
 	/**
 	 * With `others_too`, each field also gives the facts that do not hold, and what became of each. With `scopes_too`, the
 	 * answer names the other scopes in which a fact about the thing holds.
+	 *
+	 * For a thing with a long history: `only` leaves out every fact but these, for a question with `others_too`.
+	 * `planned_too` gives of the others only those that start later and still stand.
 	 */
-	state: { thing: Id; field?: Id; others_too?: boolean; scopes_too?: boolean; asked?: Asked }
+	state: {
+		thing: Id
+		field?: Id
+		others_too?: boolean
+		only?: Id[]
+		planned_too?: boolean
+		scopes_too?: boolean
+		asked?: Asked
+	}
 	members: { set: Id; fields?: Id[]; without?: Without[]; after?: Id; part?: Part; asked?: Asked }
 	timeline: { scope: Id; asked?: Asked }
 	threads: { most?: number; asked?: Asked }
@@ -228,7 +240,14 @@ export interface Fact extends Datum {
 	source: Id
 	/** Its cause was corrected later. */
 	in_doubt: boolean
+	takes_over?: TakesOver
 }
+
+/**
+ * Given for a datum that replaced another, by role: what it has from that one, or from the nearest before it that says
+ * so. What it says itself goes before.
+ */
+export type TakesOver = Partial<Record<'starts at' | 'ends at' | 'claimed in' | 'derived from' | 'follows', Id[]>>
 
 /** A fact that its field does not give. With nothing in the lists and no `starts_later`, it reached its own end. */
 export interface Other extends Fact {
@@ -274,6 +293,11 @@ export interface Standing {
 	followed_by?: Id[]
 	/** The datums that it was merged with. */
 	merged_with?: Id[]
+	/** The one at the end of its merges, which can be itself. Given with `merged_with`. */
+	merged_into?: Id
+	/** In which roles something connects one that it was merged with. Given with `merged_with`. */
+	merged_connected_as?: Id[]
+	takes_over?: TakesOver
 }
 
 /**
@@ -439,7 +463,10 @@ export interface Answers {
 		} & Standing)[]
 	} & Named
 	/** `also_holds_in` is given when the question asked for `scopes_too`. */
-	state: { state: FieldState[]; also_holds_in?: Id[] } & Named
+	state: {
+		state: FieldState[]
+		also_holds_in?: Id[]
+	} & Named
 	members: { sets: ({ scope: Id | null; members: Member[] } & Further)[] } & Named
 	/** `null` when the scope uses ordinary dates. */
 	timeline: { points: Id[] | null } & Named

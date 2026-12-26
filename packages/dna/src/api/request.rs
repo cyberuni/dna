@@ -21,6 +21,9 @@ pub enum Request {
         ids: Vec<String>,
         /// The view to read names in.
         view: Option<String>,
+        /// Gives only the names of the datums.
+        #[serde(default)]
+        only_names: bool,
     },
     /// What holds for a thing.
     State {
@@ -29,6 +32,11 @@ pub enum Request {
         /// Gives also the facts of the field that do not hold, with what became of each.
         #[serde(default)]
         others_too: bool,
+        /// Gives of those only the ones that start later and still stand.
+        #[serde(default)]
+        planned_too: bool,
+        /// Gives only these of the facts, whether or not they hold. For a question with `others_too`.
+        only: Option<Vec<String>>,
         /// Tells also in which other scopes a fact about the thing holds.
         #[serde(default)]
         scopes_too: bool,

@@ -27,10 +27,12 @@ use rusqlite::{
     OptionalExtension, Row,
 };
 use std::{
+    cell::RefCell,
     collections::BTreeSet,
     fs::File,
     io::Read,
     path::{Path, PathBuf},
+    sync::Arc,
     time::Duration,
 };
 
@@ -112,6 +114,8 @@ pub struct Sqlite {
     /// So many datums are read one by one before a quicker way is looked for. It changes no answer, and a test makes it
     /// small, so that small stores take the quicker way too.
     pub few: usize,
+    /// What something bears on, as it was read last.
+    bearing: RefCell<Option<Arc<linking::Bearing>>>,
 }
 
 /// Opens a file that may be written. What SQLite flushes then is on the disk itself, and not only in the memory of the
@@ -289,6 +293,7 @@ impl Sqlite {
             path: path.to_owned(),
             is_raised: form > 0 && form < newest,
             few: 1000,
+            bearing: RefCell::default(),
         };
         if form < newest {
             store.file.pragma_update(None, "user_version", newest)?;
@@ -750,6 +755,27 @@ impl Network for Sqlite {
         own.transpose()
     }
 
+    fn fields_about(&self, thing: Id) -> Result<Vec<Id>, Refusal> {
+        let about = [stored(thing), stored(v::SUBJECT)];
+        // The index has them, so the datums need not be read.
+        let mut find = self.file.prepare_cached(&format!(
+            "select distinct field from attached
+             where target = ? and role = ? and field not in ({NO_FIELD}, {SEVERAL_FIELDS})"
+        ))?;
+        let mut fields = find
+            .query_map(about, |row| number(row, 0))?
+            .collect::<Result<Vec<Id>, _>>()?;
+        let mut find = self.file.prepare_cached(&format!(
+            "select datum from attached where target = ? and role = ? and field = {SEVERAL_FIELDS}"
+        ))?;
+        for id in find.query_map(about, |row| number(row, 0))? {
+            fields.extend(self.find(id?)?.and_then(|datum| datum.one(v::FIELD)));
+        }
+        fields.sort_unstable();
+        fields.dedup();
+        Ok(fields)
+    }
+
     fn attached(&self, to: Id, role: Option<Id>) -> Result<Vec<(Id, Id)>, Refusal> {
         let mut found: Vec<(Id, Id)> = vec![];
         if let Some(role) = role {
@@ -1065,6 +1091,13 @@ impl Network for Sqlite {
 }
 
 impl Store for Sqlite {
+    fn at_one_state(&self, ask: &mut dyn FnMut()) -> Result<(), Refusal> {
+        // It ends when this is dropped, also after a panic, so the thread that writes can begin a change.
+        let _same = self.file.unchecked_transaction()?;
+        ask();
+        Ok(())
+    }
+
     fn marks(&self) -> Result<Vec<(Id, String)>, Refusal> {
         let mut find = self
             .file

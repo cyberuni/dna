@@ -13,7 +13,7 @@ pub use request::Request;
 use crate::{
     ask::{
         moment, newest, person, Aliased, Condition, FoundIn, Is, Listing, Made, Match, Member, Network, Only, Others,
-        Place, Reader, Refusal, Said, Schema, Search, Settings, Toward, Way, Which, Whose, Words, WorldTime,
+        Place, Reader, Reading, Refusal, Said, Schema, Search, Settings, Toward, Way, Which, Whose, Words, WorldTime,
         MOST_SCOPES,
     },
     capture::{views, Capture, Edit, Edited, Meaning, NewDatum, NewView, Question, Ref, Start, Unless, Who, Written},
@@ -120,7 +120,10 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                     },
                 )
             };
-            let edited = Edited::of(&*store, &settings, &edits)?;
+            // While it is worked out what an edit takes the place of, everybody who captures waits.
+            let mut edited = None;
+            store.at_one_state(&mut || edited = Some(Edited::of(&*store, &settings, &edits)))?;
+            let edited = edited.ok_or_else(|| Refusal::Trouble("the edit was not looked at".into()))??;
             let written = store.capture(&edited.capture, now)?;
             let names = Names::of(store)?;
             let ids = written.ids();
@@ -300,8 +303,15 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             }
             json!({ "views": found })
         }
-        Request::Get { ids, view } => {
+        Request::Get { ids, only_names, view } => {
             used = names_in(store, &names, view.as_deref(), now)?;
+            if *only_names {
+                for id in ids {
+                    let id = names.id(id)?;
+                    store.find(id)?.ok_or_else(|| Failure::not_held(id))?;
+                }
+                return names.with_names(json!({ "ids": ids }), used.as_ref());
+            }
             let mut found = vec![];
             for id in ids {
                 let id = names.id(id)?;
@@ -326,12 +336,21 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     if !followed_by.is_empty() {
                         shown["followed_by"] = names.texts(&followed_by).into();
                     }
-                    let mut merged = reader.merged(id)?;
+                    let mut merged = reader.all_merged(id)?.to_vec();
                     merged.retain(|one| *one != id);
                     if !merged.is_empty() {
                         merged.sort_unstable();
+                        let mut roles = vec![];
+                        for one in &merged {
+                            roles.extend(store.roles(*one)?);
+                        }
+                        roles.sort_unstable();
+                        roles.dedup();
                         shown["merged_with"] = names.texts(&merged).into();
+                        shown["merged_into"] = names.text(reader.merged_into(id)?).into();
+                        shown["merged_connected_as"] = names.texts(&roles).into();
                     }
+                    shape::put_takes_over(&names, reader, id, &mut shown)?;
                 }
                 found.push(shown);
             }
@@ -367,7 +386,9 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     let mut states = vec![];
                     for field in &fields {
                         let of = reader.field(*id, *field)?;
-                        states.extend(of.iter().map(|state| shape::field(&names, reader, state)));
+                        for state in &of {
+                            states.push(shape::field(&names, reader, state)?);
+                        }
                     }
                     one["state"] = states.into();
                 }
@@ -429,36 +450,61 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             thing,
             field,
             others_too,
+            planned_too,
+            only,
             scopes_too,
             asked,
         } => {
+            if *others_too && *planned_too {
+                let why = "a question takes `others_too` without `planned_too`";
+                return Err(Failure::new("not-understood", why));
+            }
             let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
             let thing = names.id(thing)?;
-            let states = match field {
-                Some(field) => reader.field(thing, names.id(field)?)?,
-                None => reader.state_of_all(thing)?,
-            };
+            let of = field.as_deref().map(|field| names.id(field)).transpose()?;
+            let only = only
+                .as_ref()
+                .map(|only| only.iter().map(|one| names.id(one)).collect::<Result<Vec<_>, _>>());
+            let only = only.transpose()?;
+            if only.is_some() && !others_too {
+                return Err(Failure::new("not-understood", "`only` goes with `others_too`"));
+            }
             let mut told = vec![];
-            for state in &states {
-                let others = match others_too {
-                    true => reader.others(thing, state)?,
-                    false => Others::default(),
+            for (scope, one) in reader.fields_in_scopes(thing, of)? {
+                let mut state = reader.field_in(thing, one, scope)?;
+                let others = match (others_too, planned_too) {
+                    (true, _) => match &only {
+                        Some(only) => reader.others_of(thing, &state, only)?,
+                        None => reader.others(thing, &state)?,
+                    },
+                    (false, true) => reader.planned(thing, &state)?,
+                    (false, false) => Others::default(),
                 };
                 // A field that was not asked for by name is left out when there is nothing to say of it.
-                if field.is_none() && others == Others::default() && !state.says_something() {
+                if of.is_none() && others == Others::default() && !state.says_something() {
                     continue;
                 }
-                let mut shown = shape::field(&names, &reader, state);
-                if *others_too {
-                    shown["others"] = others.facts.iter().map(|one| shape::other(&names, one)).collect();
+                let disagree = shape::disagree(&reader, &state);
+                if let (Some(only), Reading::Facts(facts)) = (&only, &mut state.reading) {
+                    facts.retain(|one| only.contains(&one.fact.id));
+                }
+                let mut shown = shape::field(&names, &reader, &state)?;
+                if disagree {
+                    shown["disagree"] = true.into();
+                }
+                if *others_too || *planned_too {
+                    shown["others"] = others
+                        .facts
+                        .iter()
+                        .map(|one| shape::other(&names, &reader, one))
+                        .collect::<Result<_, _>>()?;
                     shown["others_dropped"] = others.history_dropped.into();
                 }
                 told.push(shown);
             }
             let mut told = json!({ "state": told });
             if *scopes_too {
-                let field = field.as_deref().map(|field| names.id(field)).transpose()?;
-                told["also_holds_in"] = names.texts(&reader.other_scopes(thing, field)?).into();
+                told["also_holds_in"] = names.texts(&reader.other_scopes(thing, of)?).into();
             }
             used = Some(reader);
             told

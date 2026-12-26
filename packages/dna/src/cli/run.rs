@@ -772,7 +772,7 @@ impl<'a> Cli<'a> {
         if ids.is_empty() {
             return Ok(json!({ "names": {} }));
         }
-        names.ask(&json!({ "do": "get", "ids": ids, "view": names.view_if_any() }))
+        names.ask(&json!({ "do": "get", "ids": ids, "view": names.view_if_any(), "only_names": true }))
     }
 }
 

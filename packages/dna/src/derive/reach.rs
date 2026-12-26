@@ -239,8 +239,10 @@ fn worked_out<N: Network + ?Sized>(reader: &Reader<'_, N>, from: Id) -> Result<B
         if id > cut {
             return Ok(vec![]);
         }
-        let mut touched = givers(reader, &*reader.held(id)?, &|reader, thing| reader.merged(thing))?;
-        for thing in reader.merged(id)? {
+        let mut touched = givers(reader, &*reader.held(id)?, &|reader, thing| {
+            Ok(reader.all_merged(thing)?.to_vec())
+        })?;
+        for &thing in reader.all_merged(id)?.iter() {
             touched.push(thing);
             touched.extend(readings(reader, thing, |_| true)?);
             touched.extend(reader.attached(thing, v::SUBJECT)?);

@@ -289,28 +289,11 @@ impl<'a> Names<'a> {
         }
     }
 
-    /// The datum that this one was merged into, followed to the end, or itself.
+    /// The datum that this one was merged into, followed to the end, or itself. The service follows the merges, because
+    /// there can be any number of them.
     pub fn merged_into(&self, datum: &str) -> Result<String, Stop> {
-        let mut seen = vec![datum.to_owned()];
-        loop {
-            let at = seen.last().cloned().unwrap_or_default();
-            let connects = json!([{ "role": "duplicate", "to": at }]);
-            let answer = self.ask(&json!({ "do": "connecting", "connects": connects, "asked": self.now()? }))?;
-            let merges = answer["answers"][0]["datums"].as_array().into_iter().flatten();
-            let next = merges
-                .flat_map(|merge| merge["connects"]["of"].as_array().into_iter().flatten())
-                .filter_map(Value::as_str)
-                .find(|one| *one != at);
-            let Some(next) = next else {
-                return Ok(at);
-            };
-            // In a circle it is the one that was recorded first, so that all that lead there agree.
-            if let Some(start) = seen.iter().position(|one| one == next) {
-                let number = |id: &String| id.rsplit('/').next().and_then(|number| number.parse::<u64>().ok());
-                return Ok(seen.drain(start..).min_by_key(number).unwrap_or(at));
-            }
-            seen.push(next.into());
-        }
+        let got = self.ask(&json!({ "do": "get", "ids": [datum], "view": self.view()? }))?;
+        Ok(got["datums"][0]["merged_into"].as_str().unwrap_or(datum).to_owned())
     }
 
     /// Those that were merged are one. Of each such group the datum they were merged into stands for it when it is among

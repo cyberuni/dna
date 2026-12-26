@@ -2,7 +2,7 @@
 
 use super::{is_reading, judge::gives};
 use crate::{
-    ask::{Network, Reader, Refusal},
+    ask::{Network, Reader, Refusal, TakenOver},
     datum::{Datum, Id},
 };
 use std::collections::HashSet;
@@ -32,21 +32,27 @@ pub struct Place {
 pub fn in_its_place<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Result<Place, Refusal> {
     let mut now = vec![];
     let mut gone = None;
+    let mut taken_over = TakenOver::default();
     // A chain of changes can be long, and facts of one capture can follow each other in a circle.
     let (mut open, mut seen) = (vec![id], HashSet::from([id]));
     while let Some(at) = open.pop() {
         let datum = reader.held(at)?;
         let mut next = vec![];
+        let mut is_taken_over = false;
         let mut stands = false;
         for scope in scopes(reader, &datum)? {
             match stands_in(reader, &datum, scope)? {
                 true => stands = true,
-                false => next.extend(reader.taken_over_by(&datum, scope)?),
+                false => {
+                    let (new, is_any) = reader.taken_over_by(&datum, scope, &mut taken_over)?;
+                    next.extend(new);
+                    is_taken_over |= is_any;
+                }
             }
         }
         if stands {
             now.push(at);
-        } else if next.is_empty() {
+        } else if !is_taken_over {
             let why = match why_gone(reader, &datum)? {
                 // What nobody who counts said took no place, so what was asked about came to an end by itself.
                 Gone::NotCounted if at != id => why_gone(reader, &*reader.held(id)?)?,

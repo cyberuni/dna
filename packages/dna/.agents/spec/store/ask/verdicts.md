@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 7, 4 | C7 UC49.5 refuses a field that the store does not hold, against reach R1075, and R1061 and the edge name neither field nor scope; C5 R1066 says as few as fit, against the order that follows; C5 R1061 does not say whether a dropped datum in derived_from is refused; C5 R1068 tells an internal step and does not define things looked at from their own side | claude-sonnet-5-6 |  |  |  | ad82db76b29c | 2026-12-25 | b645563 |
+| README.md | 7, 4, 2 | C7 R1068 says that a passed limit leaves datums out, and that one beside a rarer part is no harm; C7 R1061 and derive R1073 differ on what derived_from finds for a dropped datum | claude-sonnet-5-6 | To tell a limit, an order or a step in one place is enough for a reader to know what a search gives | random stores compared with a plain look gave scopes in also_in and datums in fits that the statement did not name, until it said when a datum counts for its scope |  | 2153210576bd | 2026-12-25 | 4dffcb7 |

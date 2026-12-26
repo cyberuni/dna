@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 7, 1 | C7 R581 limits datum search to 30 items of a list, against R1077 | claude-sonnet-5-6 |  |  |  | 41f6d780be52 | 2026-12-25 | b645563 |
+| README.md | 7, 1, 0 |  | claude-sonnet-5-6 | What is said of every list, and of what an answer adds, holds for a new command as it is | typed by hand, datum search counts all that fits, stops at 30 rows of one table and not of the other, and adds stale to what DNA answered, none of which the general statements allowed |  | 9c3d126b3d6d | 2026-12-25 | 4dffcb7 |

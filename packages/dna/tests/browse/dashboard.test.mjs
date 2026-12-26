@@ -133,7 +133,8 @@ test('several values with no rule are shown with who said each, and not as a dis
 			return made
 		},
 	)
-	await page.until(has('coffee'))
+	// The heading has both names before the facts are read.
+	await page.until(`${has('coffee')} && !${has('Reading what holds for it')}`)
 	const shown = await page.run(main)
 	assert.ok(shown.includes('tea') && shown.includes('you'), shown)
 	assert.ok(!shown.includes('disagreement'), shown)

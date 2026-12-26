@@ -5,8 +5,6 @@ import { type Acting, follow, followed, type Reading } from './dna/index.ts'
 export interface AppState {
 	acting: Acting
 	reading: Reading
-	/** How the buttons of a row are shown. The Council chooses one. */
-	buttons: 'always' | 'quiet'
 	/** Runs a change. Says what happened, or why DNA refused. Tells whether it worked. */
 	run: (change: () => Promise<unknown>, done: string | (() => string)) => Promise<boolean>
 }

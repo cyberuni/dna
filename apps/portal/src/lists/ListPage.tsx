@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { day, useApp, useDna } from '../app.ts'
 import { type ListItem, list, listChange, listMove, listRemove, listShow, type Place } from '../dna/index.ts'
-import { Cell, Name, Pager, Picker, Refusal, RowActions } from '../parts.tsx'
+import { Cell, Name, Pager, Picker, Refusal } from '../parts.tsx'
 import { go } from '../route.ts'
 
 export function ListPage({ id }: { id: string }) {
@@ -181,8 +181,8 @@ function Row({
 				<Cell label="About">
 					Taken off by {item.left.by.name} on {day(item.left.at)}
 				</Cell>
-				<Cell label="">
-					<RowActions what={item.name}>
+				<Cell label="Actions">
+					<span className="buttons">
 						<button
 							type="button"
 							aria-label={`Put ${item.name} back`}
@@ -190,7 +190,7 @@ function Row({
 						>
 							Put back
 						</button>
-					</RowActions>
+					</span>
 				</Cell>
 			</tr>
 		)
@@ -203,8 +203,8 @@ function Row({
 				<Name of={item} />
 			</Cell>
 			<Cell label="About">{sorted ? item.sortValue : item.about}</Cell>
-			<Cell label="">
-				<RowActions what={item.name}>
+			<Cell label="Actions">
+				<span className="buttons">
 					{ordered && (
 						<>
 							<button
@@ -242,7 +242,7 @@ function Row({
 					>
 						Take off
 					</button>
-				</RowActions>
+				</span>
 				{moving && (
 					<div className="panel">
 						<span className="buttons">

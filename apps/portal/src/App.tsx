@@ -30,7 +30,6 @@ export function App() {
 	const [only, setOnly] = useState<string>()
 	const [all, setAll] = useState(false)
 	const [theme, setTheme] = useState(remembered('theme') ?? 'auto')
-	const [buttons, setButtons] = useState<AppState['buttons']>(remembered('buttons') === 'quiet' ? 'quiet' : 'always')
 	const [news, setNews] = useState<{ text: string; refused: boolean }>({ text: '', refused: false })
 	const main = useRef<HTMLElement>(null)
 
@@ -113,11 +112,10 @@ export function App() {
 				? {
 						acting: { by: byId, view: viewName },
 						reading: { view: viewName, only: all ? undefined : only, all },
-						buttons,
 						run,
 					}
 				: undefined,
-		[viewName, byId, only, all, buttons, run],
+		[viewName, byId, only, all, run],
 	)
 
 	if (!views) return null
@@ -189,20 +187,6 @@ export function App() {
 											Only {p.name}
 										</option>
 									))}
-								</select>
-							</label>
-							<label>
-								Buttons of a row
-								<select
-									value={buttons}
-									onChange={(e) => {
-										const next = e.target.value as AppState['buttons']
-										setButtons(next)
-										remember('buttons', next)
-									}}
-								>
-									<option value="always">Always shown</option>
-									<option value="quiet">Shown on the row in use</option>
 								</select>
 							</label>
 							<label>

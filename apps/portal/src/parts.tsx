@@ -154,57 +154,6 @@ export function CodeConfirm({
 	)
 }
 
-/**
- * The buttons of a row, in one of two ways. `always` shows them all. `quiet` shows them on the row that has the
- * pointer or the focus, keeps what deletes in a menu, and on a phone shows one button that opens them.
- * Quiet buttons are only unseen, so the keyboard and a screen reader always reach them.
- */
-export function RowActions({ what, children, erase }: { what: string; children?: ReactNode; erase?: ReactNode }) {
-	const { buttons } = useApp()
-	const [open, setOpen] = useState(false)
-	if (!children && !erase) return null
-	if (buttons === 'always') {
-		return (
-			<span className="buttons">
-				{children}
-				{erase}
-			</span>
-		)
-	}
-	return (
-		<div className="quiet">
-			<button
-				type="button"
-				className="opener"
-				aria-expanded={open}
-				aria-label={`Actions for ${what}`}
-				onClick={() => setOpen(!open)}
-			>
-				Actions
-			</button>
-			<span className="buttons">
-				{children}
-				{erase && (
-					<details
-						className="rowmenu"
-						onKeyDown={(e) => {
-							if (e.key !== 'Escape') return
-							e.currentTarget.open = false
-							e.currentTarget.querySelector('summary')?.focus()
-						}}
-						onBlur={(e) => {
-							if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false
-						}}
-					>
-						<summary aria-label={`More for ${what}`}>⋯</summary>
-						<div>{erase}</div>
-					</details>
-				)}
-			</span>
-		</div>
-	)
-}
-
 export interface Chosen {
 	id?: string
 	name: string

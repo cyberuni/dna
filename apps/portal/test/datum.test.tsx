@@ -119,25 +119,6 @@ describe('one datum', () => {
 	})
 })
 
-describe('quiet buttons', () => {
-	it('can be chosen under More, keeps every action in reach, and puts erasing in a menu of the row', async () => {
-		const user = await openAnn()
-		await user.selectOptions(screen.getByLabelText('Buttons of a row'), 'quiet')
-		// Unseen is a matter of looks: a keyboard and a screen reader still find each button.
-		expect(screen.getByRole('button', { name: 'Change likes tea' })).toBeInTheDocument()
-		const opener = screen.getByRole('button', { name: 'Actions for likes tea' })
-		await user.click(opener)
-		expect(opener).toHaveAttribute('aria-expanded', 'true')
-		const menu = screen.getByLabelText('More for likes tea')
-		expect(menu.closest('details')).toContainElement(
-			screen.getByRole('button', { name: 'Erase likes tea', hidden: true }),
-		)
-		await user.click(menu)
-		await user.click(screen.getByRole('button', { name: 'Erase likes tea' }))
-		expect(await screen.findByRole('dialog')).toHaveTextContent('likes: tea')
-	})
-})
-
 describe('erasing', () => {
 	it('says what will be lost, and does nothing without the typed confirmation', async () => {
 		const user = await openAnn()

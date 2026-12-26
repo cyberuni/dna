@@ -9,7 +9,7 @@ import {
 	storeRestore,
 	storeShow,
 } from '../dna/index.ts'
-import { Cell, CodeConfirm, Dialog, Pager, Refusal, RowActions } from '../parts.tsx'
+import { Cell, CodeConfirm, Dialog, Pager, Refusal } from '../parts.tsx'
 import { go } from '../route.ts'
 
 const size = (bytes: number) => `${(bytes / 1_000_000).toFixed(1)} MB`
@@ -74,8 +74,8 @@ export function StorePage() {
 										<Cell label="Holds">
 											{count(backup.datums, 'datum')}, {size(backup.bytes)}
 										</Cell>
-										<Cell label="">
-											<RowActions what={backup.name}>
+										<Cell label="Actions">
+											<span className="buttons">
 												<button
 													type="button"
 													aria-label={`Restore ${backup.name}`}
@@ -83,7 +83,7 @@ export function StorePage() {
 												>
 													Restore…
 												</button>
-											</RowActions>
+											</span>
 										</Cell>
 									</tr>
 								))}

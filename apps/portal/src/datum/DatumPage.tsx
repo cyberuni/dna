@@ -17,7 +17,7 @@ import {
 	list,
 	listChange,
 } from '../dna/index.ts'
-import { Cell, CodeConfirm, Confirm, Dialog, Name, Pager, Picker, Refusal, RowActions } from '../parts.tsx'
+import { Cell, CodeConfirm, Confirm, Dialog, Name, Pager, Picker, Refusal } from '../parts.tsx'
 import { listHref } from '../route.ts'
 
 type Erasing = { field?: string; fact?: string }
@@ -315,23 +315,8 @@ function FactRow({ fact, erase }: { fact: Fact; erase: (what: Erasing) => void }
 			<Cell label="Said by">
 				{fact.by.name} <small>{day(fact.at)}</small>
 			</Cell>
-			<Cell label="">
-				<RowActions
-					what={said}
-					erase={
-						!fact.erased &&
-						!mode && (
-							<button
-								type="button"
-								className="danger"
-								aria-label={`Erase ${said}`}
-								onClick={() => erase({ fact: fact.id })}
-							>
-								Erase…
-							</button>
-						)
-					}
-				>
+			<Cell label="Actions">
+				<span className="buttons">
 					{!fact.ended && !mode && (
 						<>
 							<button type="button" aria-label={`Change ${said}`} onClick={() => open('change')}>
@@ -349,7 +334,17 @@ function FactRow({ fact, erase }: { fact: Fact; erase: (what: Erasing) => void }
 							</button>
 						</>
 					)}
-				</RowActions>
+					{!fact.erased && !mode && (
+						<button
+							type="button"
+							className="danger"
+							aria-label={`Erase ${said}`}
+							onClick={() => erase({ fact: fact.id })}
+						>
+							Erase…
+						</button>
+					)}
+				</span>
 			</Cell>
 		</tr>
 	)

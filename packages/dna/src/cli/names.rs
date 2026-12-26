@@ -263,7 +263,7 @@ impl<'a> Names<'a> {
     }
 
     /// The datum that this one was merged into, followed to the end, or itself.
-    fn merged_into(&self, datum: &str) -> Result<String, Stop> {
+    pub fn merged_into(&self, datum: &str) -> Result<String, Stop> {
         let mut seen = vec![datum.to_owned()];
         loop {
             let at = seen.last().cloned().unwrap_or_default();
@@ -422,6 +422,16 @@ impl<'a> Names<'a> {
         Ok(fields.pop())
     }
 
+    /// What a field is called: as the command named it, or by its name.
+    pub fn called_field(&self, id: &str) -> Result<String, Stop> {
+        let typed = self.typed(id);
+        if typed != id || !is_identity(id) {
+            return Ok(typed);
+        }
+        let known = self.ask(&json!({ "do": "get", "ids": [id], "view": self.view_if_any() }))?;
+        Ok(known["names"][id].as_str().unwrap_or(id).into())
+    }
+
     /// Whether a field was named by a text that differs by case from how it is held.
     pub fn was_folded(&self, id: &str) -> bool {
         self.folded.borrow().contains(id)
@@ -440,7 +450,7 @@ impl<'a> Names<'a> {
         }
         let message = format!("{text:?} is an alias of {}, which is no field", listed(&other));
         let refused = json!({ "cause": "not-named", "message": message });
-        Err(Stop::offered(refused, Told::Get(other)))
+        Err(Stop::offered(refused, Told::Datums(other, self.view.clone())))
     }
 
     pub fn fields(&self, texts: &[String]) -> Result<Vec<String>, Stop> {

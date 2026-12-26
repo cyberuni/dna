@@ -12,8 +12,8 @@ pub use request::Request;
 
 use crate::{
     ask::{
-        moment, person, Aliased, Condition, Listing, Match, Member, Only, Others, Place, Reader, Said, Schema,
-        Settings, Toward, Way, Whose, Words, WorldTime,
+        moment, newest, person, Aliased, Condition, Listing, Made, Match, Member, Only, Others, Place, Reader, Said,
+        Schema, Settings, Toward, Way, Which, Whose, Words, WorldTime,
     },
     capture::{views, Capture, Edit, Meaning, NewDatum, NewView, Question, Ref, Start, Unless, Who, Written},
     copy::{self, elsewhere},
@@ -25,7 +25,7 @@ use crate::{
 };
 use names::Names;
 use part::{After, Part};
-use request::{Asked, AskedCopy, AskedPart, AskedState, AskedUnless, AskedWithout, OneOrMany};
+use request::{Asked, AskedCopy, AskedKind, AskedPart, AskedState, AskedUnless, AskedWithout, OneOrMany};
 use serde_json::{json, Map, Value};
 use std::num::NonZeroUsize;
 
@@ -298,9 +298,67 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     Some(Erasure::Finished) => "finished".into(),
                     None => Value::Null,
                 };
+                if let Some(reader) = &used {
+                    let corrected_by = reader.corrected_by(id)?;
+                    if !corrected_by.is_empty() {
+                        shown["corrected_by"] = names.texts(&corrected_by).into();
+                    }
+                    let (removed_by, followed_by) = reader.what_ended(id)?;
+                    if !removed_by.is_empty() {
+                        shown["removed_by"] = names.texts(&removed_by).into();
+                    }
+                    if !followed_by.is_empty() {
+                        shown["followed_by"] = names.texts(&followed_by).into();
+                    }
+                    let mut merged = reader.merged(id)?;
+                    merged.retain(|one| *one != id);
+                    if !merged.is_empty() {
+                        merged.sort_unstable();
+                        shown["merged_with"] = names.texts(&merged).into();
+                    }
+                }
                 found.push(shown);
             }
             json!({ "datums": found })
+        }
+        Request::Newest {
+            before,
+            most,
+            fields,
+            asked,
+        } => {
+            let settings = to_settings(&names, asked, now)?;
+            let before = before.as_deref().map(|before| names.id(before)).transpose()?;
+            let most = most.map_or(MOST_RECENT, NonZeroUsize::get);
+            let fields = fields.iter().map(|field| names.id(field));
+            let fields = fields.collect::<Result<Vec<_>, _>>()?;
+            if settings.view.is_some() {
+                used = Some(Reader::new(store, &settings)?);
+            }
+            // One more than was asked for shows whether there is more.
+            let mut found = match &used {
+                Some(reader) => reader.newest(before, most.saturating_add(1))?,
+                None => newest::newest(store, before, most.saturating_add(1))?,
+            };
+            let more = found.len() > most;
+            found.truncate(most);
+            let mut shown = vec![];
+            for id in &found {
+                let datum = store.find(*id)?.ok_or_else(|| Failure::not_held(*id))?;
+                let mut one = shape::datum(&names, &datum);
+                one["recording"] = store.recording(*id)?.map(|by| shape::recording(&names, &by)).into();
+                if let Some(reader) = &used {
+                    let mut states = vec![];
+                    for field in &fields {
+                        let of = reader.field(*id, *field)?;
+                        states.extend(of.iter().map(|state| shape::field(&names, reader, state)));
+                    }
+                    one["state"] = states.into();
+                }
+                shown.push(one);
+            }
+            let next = found.last().filter(|_| more).map(|id| names.text(*id));
+            json!({ "datums": shown, "more": more, "next": next })
         }
         Request::Recent {
             before,
@@ -355,6 +413,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             thing,
             field,
             others_too,
+            scopes_too,
             asked,
         } => {
             let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
@@ -380,8 +439,13 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 }
                 told.push(shown);
             }
+            let mut told = json!({ "state": told });
+            if *scopes_too {
+                let field = field.as_deref().map(|field| names.id(field)).transpose()?;
+                told["also_holds_in"] = names.texts(&reader.other_scopes(thing, field)?).into();
+            }
             used = Some(reader);
-            json!({ "state": told })
+            told
         }
         Request::Members {
             set,
@@ -635,16 +699,42 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             connects,
             corrected_too,
             without,
+            kind,
+            not_kind,
+            merged_too,
             after,
             part,
+            count_to,
             asked,
         } => {
             let settings = to_settings(&names, asked, now)?;
-            let only = to_only(&names, without, after.as_deref(), part.as_ref())?;
+            let mut only = to_only(&names, without, after.as_deref(), part.as_ref())?;
+            only.which = match (kind, not_kind) {
+                (None, None) => None,
+                (Some(kind), None) => Some(Which::Only(to_made(*kind))),
+                (None, Some(kind)) => Some(Which::Not(to_made(*kind))),
+                _ => {
+                    let why = "a question takes `kind` or `not_kind`, and not both";
+                    return Err(Failure::new("not-understood", why));
+                }
+            };
+            only.merged_too = *merged_too;
+            if *merged_too && (part.is_none() || connects.len() != 1) {
+                let why = "`merged_too` is for a part of what connects one datum";
+                return Err(Failure::new("not-understood", why));
+            }
             let reader = Reader::new(store, &settings)?.only(only.clone())?;
             let named = to_named(&names, connects)?;
             reader.all_named(&named)?;
-            let mut answers = vec![];
+            let counted = match (count_to, named.as_slice()) {
+                (None, _) => None,
+                (Some(most), [(Some(role), to)]) if !corrected_too => Some((*role, *to, most.get())),
+                _ => {
+                    let why = "`count_to` counts what connects one datum in one role, without what was corrected";
+                    return Err(Failure::new("cannot-count", why));
+                }
+            };
+            let (mut answers, mut given) = (vec![], vec![]);
             let show = |scope: Option<Id>, matches: &[Match], history_dropped: bool| -> Answer {
                 let mut shown = vec![];
                 for one in matches {
@@ -691,10 +781,19 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     answer["more"] = next.is_some().into();
                     answer["next"] = next.into();
                     answers.push(answer);
+                    given.push(*scope);
                 }
             } else {
                 for found in reader.connecting(&named, *corrected_too)? {
                     answers.push(show(found.scope, &found.matches, found.history_dropped)?);
+                    given.push(found.scope);
+                }
+            }
+            if let Some((role, to, most)) = counted {
+                for (answer, scope) in answers.iter_mut().zip(given) {
+                    let (count, is_all) = reader.count(role, to, scope, most)?;
+                    answer["count"] = count.into();
+                    answer["counted_all"] = is_all.into();
                 }
             }
             used = Some(reader);
@@ -776,6 +875,15 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
         _ => return Err(Failure::new("needs-writing", "this request changes the store")),
     };
     names.with_names(told, used.as_ref())
+}
+
+fn to_made(kind: AskedKind) -> Made {
+    match kind {
+        AskedKind::Fact => Made::Fact,
+        AskedKind::Membership => Made::Membership,
+        AskedKind::Held => Made::Held,
+        AskedKind::Other => Made::Other,
+    }
 }
 
 /// A person as a request names one: by identity, or, as `None`, by a name that makes a new datum. What looks like an
@@ -929,6 +1037,8 @@ fn to_only(
     };
     Ok(Only {
         without: without.iter().map(condition).collect::<Result<_, Failure>>()?,
+        which: None,
+        merged_too: false,
         after: after.map(|after| names.id(after)).transpose()?,
     })
 }

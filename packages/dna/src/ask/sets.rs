@@ -199,7 +199,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         loop {
             let part = self
                 .network
-                .together_part(&[(Some(v::SET), set)], after, Toward::Start, 16)?;
+                .together_part(&[(Some(v::SET), set)], after, Toward::Start, 16, None)?;
             let Some(last) = part.last() else { return Ok(None) };
             after = Some(*last);
             for id in part {

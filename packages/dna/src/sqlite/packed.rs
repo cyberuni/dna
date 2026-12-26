@@ -20,28 +20,22 @@ pub fn pack(links: &[Link]) -> Vec<u8> {
 
 /// `None` when the bytes are not what `pack` writes.
 pub fn unpack(packed: &[u8]) -> Option<Vec<Link>> {
-    let (mut numbers, mut number, mut shift) = (vec![], 0u64, 0u32);
+    let mut links = Vec::with_capacity(packed.len() / 4 + 1);
+    let (mut role, mut number, mut shift) = (None, 0u64, 0u32);
     for byte in packed {
         number |= u64::from(byte & 0x7f).checked_shl(shift)?;
         shift += 7;
         if byte & 0x80 == 0 {
             let size = i64::try_from(number >> 1).ok()?;
-            numbers.push(restored(if number & 1 == 1 { -size } else { size })?);
+            let id = restored(if number & 1 == 1 { -size } else { size })?;
+            match role.take() {
+                None => role = Some(id),
+                Some(role) => links.push(Link { role, to: id }),
+            }
             (number, shift) = (0, 0);
         }
     }
-    let whole = shift == 0 && numbers.len() % 2 == 0;
-    whole.then(|| {
-        numbers
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|pair| Link {
-                role: pair[0],
-                to: pair[1],
-            })
-            .collect()
-    })
+    (shift == 0 && role.is_none()).then_some(links)
 }
 
 #[cfg(test)]

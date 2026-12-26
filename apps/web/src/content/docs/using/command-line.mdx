@@ -26,12 +26,11 @@ export DNA_BY=Ada              # who is speaking
 
 | To | Command |
 | --- | --- |
-| Capture one datum | `dna datum add <text>`, with `--name <name>`, `--alias <alias>`, and `--connect <role>=<datum>` as wanted |
-| Capture several datums together | `dna datum capture`, with JSON as [below](#a-capture) |
-| Ask what holds for a thing, named by identity, alias, or name | `dna datum show <thing>`, and `dna fact show <thing> <field>` for one field |
-| See datums as they were captured | `dna datum get <datum>...` |
+| Record a thing or a note | `dna datum add <name> [<field>=<value>...]`, with `--alias <alias>` as wanted. A longer text goes in the field `text` |
+| Capture several datums together | `dna do`, with JSON as [below](#a-capture) |
+| See all about a datum: its names, its facts, who added it, and what links to it | `dna datum show <datum>`, with `--history` for what no longer holds |
+| See the newest things and notes | `dna datum` |
 | Find datums by the words they say, as [below](#search-by-words) | `dna datum search <words>` |
-| Find what connects a datum | `dna datum connections <datum>` |
 | Erase content for good ([a message has two parts](#erase-a-message)) | `dna datum erase <datum>...` |
 
 ### Aliases
@@ -68,6 +67,7 @@ A `list` gives many and takes no thing. A `show` gives one and takes that thing.
 | See what holds about a thing, or in one field of it | `dna fact show <thing> [<field>]` |
 | See also what no longer holds, and what became of it | `dna fact show <thing> [<field>] --history` |
 | See one fact | `dna fact show <fact>` |
+| Link a thing to another | `dna fact add <thing> <field>=@<datum>`, as [below](#link-to-a-datum) |
 
 ```sh
 dna fact add ann job=nurse city=Rome
@@ -166,7 +166,24 @@ dna fact add ada-work city=Taipei --by ada-work
 
 An alias leads to one datum in the view. `alias add` is refused when the alias leads to a datum already, names it, and offers `alias remove`. It is refused too when the alias differs only by [case](#letter-case) from one in use. An empty text, a text in the form of an identity, and a word of DNA cannot be an alias, and only the alias of a field begins with `field:`. The view must include the one who gives, changes, or removes the alias. When an alias leads to several datums, as a capture can make it, name the one to take it from with `--of <datum>`.
 
-An alias can be the name of another datum, which is how one of two called Ada becomes `Ada`. The alias is read first, and the answer says that the text is also a name. `datum add --name` with a name that is an alias of another datum says so too.
+An alias can be the name of another datum, which is how one of two called Ada becomes `Ada`. The alias is read first, and the answer says that the text is also a name. `datum add` with a name that is an alias of another datum says so too.
+
+## Link to a datum
+
+A value that begins with `@` links to a datum, by its identity, its alias, or its name. It works in `datum add`, `fact add`, `fact change`, and `fact correct`:
+
+```sh
+dna datum add "Buy milk" friend=@ben text="From the shop near work"
+```
+
+| You type | The fact holds |
+| --- | --- |
+| `friend=@ben` | A link to the datum that `ben` leads to |
+| `friend=ben` | The word "ben" |
+| `friend=@@ben` | The text "@ben" |
+| `mail=ben@example.com` | That text. Only an `@` at the start links |
+
+When the text after the `@` leads to nothing, or to several datums, the command is refused, nothing is recorded, and the refusal offers `dna datum add` for a datum that is not there yet, and shows how to write it as a text. When a plain word could have meant a datum, the answer lists it under `could_link`, with the command that makes the link. The fields `name` and `text` hold words, so they take no link.
 
 ## Letter case
 
@@ -176,7 +193,7 @@ Where a command takes a person, such as `--by`, an exact alias or name is never 
 
 Accents count, so `cafe` does not name "café". Two texts are compared by the full case mappings of Unicode, after both are decomposed, so `STRASSE` names "straße" and `ΟΔΟΣ` names "οδοσ".
 
-Two names may differ only by case. `datum add --name` then says so in its answer. A new alias may not differ only by case from one in use. A store written by DNA 0.1.0 can hold such aliases, and each is still found by its exact text.
+Two names may differ only by case. `datum add` then says so in its answer. A new alias may not differ only by case from one in use. A store written by DNA 0.1.0 can hold such aliases, and each is still found by its exact text.
 
 This is how the commands read a text. A request of a program is exact unless it asks with `any_case`.
 
@@ -184,7 +201,9 @@ This is how the commands read a text. A request of a program is exact unless it 
 
 `datum add`, `fact add`, `fact change`, and `fact correct` keep what you type as a number, `true`, or `false` when DNA would write it back exactly as typed, such as `12`, `-1.5`, or `true`. Anything else is a text, so `1.10` and a long account number lose no digit. To keep a number as text, give it in double quotes inside single quotes: `'"12"'`. Any text in double quotes that is a JSON string is read as JSON reads it, so `'"a\\nb"'` has two lines. Anything else is taken as typed.
 
-`datum capture` and `do` take identities only, as written in their JSON.
+A name is always a text, exactly as typed.
+
+`do` takes identities only, as written in its JSON.
 
 ## Search by words
 
@@ -210,7 +229,7 @@ How words match:
 
 What was corrected or removed is not found by its old words. Add `--corrected-too` to find it. What was erased or dropped is never found. When a dropped fact could have been a match, the answer says `history_dropped`, because DNA no longer has its words.
 
-Matches come in parts. `--most` and `--part` work as for `datum connections`. A part is filled up to `--most` with matches that list a datum. One match that is an alias of several datums gives a row for each. A part can end early, even with no match, when DNA had to pass over very many datums that do not count. It then says `more: true`, and the `help` line goes on from there.
+Matches come in parts. `--most` says how many a part has, and `--part` goes on from an earlier one. A part is filled up to `--most` with matches that list a datum. One match that is an alias of several datums gives a row for each. A part can end early, even with no match, when DNA had to pass over very many datums that do not count. It then says `more: true`, and the `help` line goes on from there.
 
 A store that an earlier DNA wrote is prepared for this while you use it. Answers are right from the first one, and only slower until it is done. An earlier DNA cannot read the store after that.
 
@@ -238,15 +257,18 @@ In TOON and text:
 
 ```sh
 dna thread read <thread> --format text
-dna datum get <message> --full
+dna datum show <message> --full
 ```
 
-`dna` alone shows what the store holds: the last thing recorded, the views, and the five newest changes. A group alone, such as `dna datum` or `dna change`, shows some of the store and then the commands of that group. `dna answer` and `dna thread` need `--view` for that. Without it, they list the views. `dna service` alone shows the status.
+`dna` alone shows what the store holds: the last thing recorded, the views, and the five newest changes. A group alone, such as `dna change`, shows some of the store and then the commands of that group. `dna datum` shows the newest things and notes. `dna answer` and `dna thread` need `--view` for that. Without it, they list the views. `dna service` alone shows the status.
 
 ## A capture
 
+One request can record several datums together. Give it to `dna do`, as an argument or piped in:
+
 ```json
 {
+  "do": "capture",
   "by": "7f3k9m2q/3",
   "datums": [
     { "key": "ann" },
@@ -285,11 +307,8 @@ It stays in the inbox of each of them, which `dna inbox --by Ben` lists and the 
 
 To say only that a message refers to somebody, capture a fact in the field `mentions`, one for each person:
 
-```json
-{
-  "by": "7f3k9m2q/3",
-  "datums": [{ "connects": { "subject": "<message>", "field": "mentions", "value": "<person>" } }]
-}
+```sh
+dna fact add <message> mentions=@Ben
 ```
 
 It waits for nothing, and tells nobody. DNA does not read the text: your app knows which Ben `@Ben` is. A message can mention several people, and they do not disagree. To take one back, capture a datum that connects the fact as `withdraws`. An edit that says `happened` keeps the earlier one in the state of the message too.
@@ -300,6 +319,7 @@ Two agents that look first and capture then can both find nothing, and both capt
 
 ```json
 {
+  "do": "capture",
   "by": "7f3k9m2q/3",
   "unless": [{ "do": "state", "thing": "7f3k9m2q/1040", "field": "7f3k9m2q/1041", "asked": { "view": "work" } }],
   "datums": [{ "content": "unit 3", "connects": { "subject": "7f3k9m2q/1040", "field": "7f3k9m2q/1041" } }]
@@ -312,13 +332,13 @@ A claim that has an end is out of the way once it ends, because the question ask
 
 ## Ask for what is left
 
-`set show` and `datum connections` can leave out what something else is attached to:
+`set show` can leave out what something else is attached to:
 
 | To see | Add |
 | --- | --- |
 | What has no answer | `--without answers` |
 | What came after the last one you read | `--after <message>` |
-| What has no fact in some field, such as "dealt with" | `set show --without-field "dealt with"` |
+| What has no fact in some field, such as "dealt with" | `--without-field "dealt with"` |
 | What others wrote | `--without '{"role":"recorded","connects":[{"role":"by","to":"<you>"}]}'` |
 
 Give `--without` more than once to leave out more. DNA leaves things out before it counts the parts, so `--most 20` gives 20 that are left.
@@ -331,7 +351,7 @@ A check cannot find content that was changed into other content that can be read
 
 ## Settings of a question
 
-`datum show`, `set show`, `datum connections`, `datum search`, `thread list`, `answer check` and `answer list` take the four [settings](/dna/concepts/asking/#four-settings):
+`datum show`, `set show`, `datum search`, `thread list`, `answer check` and `answer list` take the four [settings](/dna/concepts/asking/#four-settings):
 
 | Option | Example |
 | --- | --- |
@@ -341,6 +361,8 @@ A check cannot find content that was changed into other content that can be read
 | `--scope` | `--scope <story>`, with the identity of the story. Give it again for another story, or `--scope none` for the facts that belong to none |
 | `--only` | `--only Ada`, to count just these in place of what the view includes. Give it again for another |
 | `--include-all` | `--include-all`, to count everyone. Not with `--only` |
+
+A fact that holds only in a story is not among the facts of the ordinary world. `datum show` and `fact show` then name the story under `also_holds_in`, and a `help` line gives the command with `--scope`.
 
 ## Environment
 

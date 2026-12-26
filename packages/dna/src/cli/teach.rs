@@ -118,7 +118,11 @@ mod tests {
     /// A value of the kind that the placeholder or variable names.
     fn value(word: &str) -> String {
         // A list of them takes one as well.
-        let one = word.strip_suffix("...").unwrap_or(word);
+        let one = word
+            .strip_prefix('[')
+            .and_then(|one| one.strip_suffix(']'))
+            .unwrap_or(word);
+        let one = one.strip_suffix("...").unwrap_or(one);
         let Some(start) = one.find('<').filter(|_| one.ends_with('>') || one.contains(">=")) else {
             return match one.starts_with('$') {
                 true => "abc/1".into(),
@@ -136,6 +140,7 @@ mod tests {
             "<topic>" => "start",
             "<role>=<datum>" => "member=abc/1",
             "<field>=<value>" => "age=3",
+            "<field>=@<datum>" => "age=@abc/1",
             _ => "abc/1",
         };
         format!("{}{value}", &one[..start])
@@ -168,7 +173,7 @@ mod tests {
     fn a_command_that_the_program_does_not_understand_is_found() {
         let text = "`dna datum members <set>` `dna datum state x` `dna answer keep <text>` `dna open here`";
         assert_eq!(wrong(text).len(), 4, "R929: {:?}", wrong(text));
-        let text = "`dna`, `dna mcp`, `dna datum add`, `dna --version`, `dna datum get <datum>...`,\n\n\
+        let text = "`dna`, `dna mcp`, `dna datum add`, `dna --version`, `dna datum show <datum>`,\n\n\
                     ```sh\ndna answer keep 'two words' --from $A\ndna open \"#/thread/...\"\n```";
         assert!(wrong(text).is_empty(), "R929: {:?}", wrong(text));
     }

@@ -2,6 +2,9 @@
 
 mod checking;
 mod copying;
+mod linking;
+mod names;
+mod newest;
 mod packed;
 mod stored;
 mod words;
@@ -10,7 +13,7 @@ pub use copying::{Begun, Settled};
 
 use self::stored::{restored, stored};
 use crate::{
-    ask::{words::caseless, Network, Place, Proposed, Refusal, Toward, Words},
+    ask::{words::caseless, Linking, Network, Place, Proposed, Refusal, Toward, Which, Words},
     capture::{as_datum, prepare, Capture, CaptureRefusal, Written},
     check::Checked,
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
@@ -65,9 +68,8 @@ const SEVERAL_FIELDS: i64 = i64::MIN;
 const SAYING: &str = "select datum.id from attached cross join datum on datum.id = attached.datum \
                       where attached.target = ? and attached.role = ? and datum.kind = ? and datum.content = ?";
 
-/// Every text that is connected as an alias, and the facts of a field with their texts. A comparison without regard
-/// to letter case reads them all: SQLite compares only ASCII that way.
-const EVERY_ALIAS: &str = "select datum, text from handle";
+/// The facts of a field with their texts. A comparison without regard to letter case reads them all, but for the field
+/// `name`, which has an index.
 const EVERY_SAYING: &str =
     "select datum.id, datum.content from attached cross join datum on datum.id = attached.datum \
                             where attached.target = ? and attached.role = ? and datum.kind = ?";
@@ -106,6 +108,9 @@ pub struct Sqlite {
     path: PathBuf,
     /// It had an earlier form until it was opened.
     pub is_raised: bool,
+    /// So many datums are read one by one before a quicker way is looked for. It changes no answer, and a test makes it
+    /// small, so that small stores take the quicker way too.
+    pub few: usize,
 }
 
 /// Opens a file that may be written. What SQLite flushes then is on the disk itself, and not only in the memory of the
@@ -234,6 +239,7 @@ impl Sqlite {
         keep_log(&file, true)?;
         file.busy_timeout(Duration::from_secs(5))?;
         file.set_prepared_statement_cache_capacity(64);
+        rusqlite::vtab::array::load_module(&file)?;
         // The index `derivation` is for one role. Without this, SQLite compiles a prepared question again whenever it is
         // asked for another role, to see whether that index fits now. The question that needs the index writes the role out.
         file.set_db_config(DbConfig::SQLITE_DBCONFIG_ENABLE_QPSG, true)?;
@@ -267,6 +273,9 @@ impl Sqlite {
             }
         }
         file.execute_batch(&derivations_index())?;
+        file.execute_batch(&linking::index())?;
+        file.execute_batch(&newest::indexes())?;
+        file.execute_batch(&names::indexes())?;
         // Since form 5. What an earlier form captured is prepared while the store is used.
         if words::is_set_up(&file)? {
             words::keep_to_the_rule(&file)?;
@@ -277,6 +286,7 @@ impl Sqlite {
             file,
             path: path.to_owned(),
             is_raised: form > 0 && form < newest,
+            few: 1000,
         };
         if form < newest {
             store.file.pragma_update(None, "user_version", newest)?;
@@ -791,12 +801,18 @@ impl Network for Sqlite {
         after: Option<Id>,
         way: Toward,
         most: usize,
+        which: Option<Which>,
     ) -> Result<Vec<Id>, Refusal> {
         let [(role, to)] = named else {
             let mut found = self.together(named)?;
             return way.part(std::mem::take(&mut found), after, most, Id::cmp);
         };
-        let mut found = vec![];
+        let passed_over = match (role, which) {
+            (Some(role), Some(which)) => self.passed_over(*to, *role, which)?,
+            _ => None,
+        };
+        let skips = |field: i64| passed_over.as_ref().is_some_and(|over| over.entries.has(field));
+        let mut found = passed_over.as_ref().map_or(vec![], |over| over.but.clone());
         if role.is_none_or(|role| role == v::RECORDED) {
             let by = self.recording(*to)?.filter(|recording| recording.id != *to);
             found.extend(by.map(|recording| recording.id));
@@ -825,8 +841,10 @@ impl Network for Sqlite {
                 found_run = next_role.query_row([to, run.0], at).optional()?;
             }
             let Some((role, field)) = found_run else { break };
-            for id in find.query_map([to, role, field, from, limit], |row| number(row, 0))? {
-                found.push(id?);
+            if !skips(field) {
+                for id in find.query_map([to, role, field, from, limit], |row| number(row, 0))? {
+                    found.push(id?);
+                }
             }
             let past = || Refusal::Damaged(format!("it names a field by {field}, which is no identity"));
             run = (role, field.checked_add(1).ok_or_else(past)?);
@@ -960,6 +978,9 @@ impl Network for Sqlite {
     /// `cross join` keeps the order: the facts of the field first, each then read by its identity. Without it, SQLite can
     /// read every datum of the store for the text.
     fn saying(&self, field: Id, text: &str) -> Result<Vec<Id>, Refusal> {
+        if field == v::NAME {
+            return self.find_named(text, false);
+        }
         let mut find = self.file.prepare_cached(SAYING)?;
         let found = find
             .query_map(params![stored(field), stored(v::FIELD), TEXT, text], |row| {
@@ -970,19 +991,13 @@ impl Network for Sqlite {
     }
 
     fn aliases_in_any_case(&self, text: &str) -> Result<Vec<Id>, Refusal> {
-        let asked = caseless(text);
-        let mut find = self.file.prepare_cached(EVERY_ALIAS)?;
-        let mut rows = find.query([])?;
-        let mut found = vec![];
-        while let Some(row) = rows.next()? {
-            if caseless(&row.get::<_, String>(1)?) == asked {
-                found.push(number(row, 0)?);
-            }
-        }
-        Ok(found)
+        self.find_called(text)
     }
 
     fn saying_in_any_case(&self, field: Id, text: &str) -> Result<Vec<Id>, Refusal> {
+        if field == v::NAME {
+            return self.find_named(text, true);
+        }
         let asked = caseless(text);
         let mut find = self.file.prepare_cached(EVERY_SAYING)?;
         let mut rows = find.query(params![stored(field), stored(v::FIELD), TEXT])?;
@@ -1016,6 +1031,14 @@ impl Network for Sqlite {
 
     fn holding(&self, words: &Words, after: Option<Id>, way: Toward, most: usize) -> Result<Vec<Proposed>, Refusal> {
         self.find_holding(words, after, way, most)
+    }
+
+    fn linking(&self, to: Id, role: Id, most: usize, which: Option<Which>) -> Result<(Vec<Linking>, bool), Refusal> {
+        self.find_linking(to, role, most, which)
+    }
+
+    fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.find_newest(before, most)
     }
 
     fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {

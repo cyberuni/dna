@@ -1,8 +1,9 @@
 //! `fact show`: the facts about a thing, those of one field, or one fact, and with `--history` also what no longer
 //! holds and what became of it (reach#R1024 to R1029).
 
-use super::{command, fact, replaced_by, scope_of, value_of};
+use super::{command, fact, replaced_by, scope_of, written};
 use crate::cli::{
+    links::{self, MOST_OFFERED},
     names::Names,
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
@@ -86,11 +87,197 @@ struct Row {
 }
 
 /// What a row is read with.
-struct Question<'q> {
-    asked: &'q Value,
+struct Question {
+    asked: Value,
     /// Those whose datums count, or none for everyone.
     counted: Option<HashSet<String>>,
-    scopes: Vec<Value>,
+}
+
+impl Question {
+    /// Who counts in the question, and the scopes that it is about.
+    fn of(names: &Names<'_>, asked: &Value) -> Result<Self, Stop> {
+        let counted = match &asked["only"] {
+            Value::String(_) => None,
+            Value::Array(only) => Some(only.iter().filter_map(|one| one.as_str().map(Into::into)).collect()),
+            _ => Some(names.included()?.into_iter().collect()),
+        };
+        Ok(Question {
+            asked: asked.clone(),
+            counted,
+        })
+    }
+}
+
+/// The past of a thing, or of one field of it.
+struct Recalled {
+    rows: Vec<Row>,
+    dropped: bool,
+    /// Says in which fields nothing holds.
+    empty: Option<String>,
+    /// The other scopes in which a fact about the thing holds.
+    also_in: Vec<Value>,
+}
+
+/// Reads what holds and what no longer does. `words` are what the thing and the field were typed as.
+fn recalled(
+    cli: &Cli<'_>,
+    names: &Names<'_>,
+    question: &Question,
+    thing: &str,
+    field: Option<&str>,
+    words: &[String],
+) -> Result<Recalled, Stop> {
+    let mut history = History::read(names, thing, field, question)?;
+    let fields = match field {
+        Some(field) => vec![field.to_owned()],
+        None => history.fields(),
+    };
+    let mut rows = vec![];
+    let mut nothing = vec![];
+    for field in fields {
+        let listed = history.listed(&field);
+        let of_field = history.rows(&listed)?;
+        if !of_field.is_empty() && !of_field.iter().any(|row| row.became == Became::Holds) {
+            nothing.push(match words.get(1) {
+                Some(said) => format!("{said:?}"),
+                None => cli.labels(names, std::slice::from_ref(&field))?,
+            });
+        }
+        rows.extend(of_field);
+    }
+    let empty = (!nothing.is_empty()).then(|| format!("0 facts hold in {} for {:?}", nothing.join(", "), words[0]));
+    Ok(Recalled {
+        rows,
+        dropped: history.dropped,
+        empty,
+        also_in: history.also_in,
+    })
+}
+
+/// A table of facts, as `datum show` has it.
+pub struct Table {
+    /// The first rows, as TOON and text show them.
+    pub shown: Vec<Value>,
+    /// Every row, as JSON has it.
+    pub detail: Vec<Value>,
+    pub dropped: bool,
+    /// Says that nothing holds, where rows are shown that do not hold.
+    pub empty: Option<String>,
+    /// The other scopes in which a fact about it holds.
+    pub also_in: Vec<Value>,
+}
+
+/// The facts about a thing, at one moment, or with all that no longer holds.
+pub fn table(
+    cli: &Cli<'_>,
+    names: &Names<'_>,
+    asked: &Value,
+    (thing, typed): (&str, &str),
+    (history, is_now): (bool, bool),
+) -> Result<Table, Stop> {
+    let most = |count: usize| if cli.out.full { count } else { count.min(SHOWN) };
+    if history {
+        let question = Question::of(names, asked)?;
+        let told = recalled(cli, names, &question, thing, None, &[typed.to_owned()])?;
+        let first = &told.rows[..most(told.rows.len())];
+        let shown = match cli.out.is_json() {
+            true => vec![],
+            false => items(cli, &named_in(cli, names, first, true)?, first, true, true),
+        };
+        return Ok(Table {
+            shown,
+            detail: told.rows.iter().map(|row| row.detail(true)).collect(),
+            dropped: told.dropped,
+            empty: told.empty,
+            also_in: told.also_in,
+        });
+    }
+    let now = Now::read(names, asked, is_now, thing, None)?;
+    let count = now.rows.len();
+    let shown = match cli.out.is_json() {
+        true => vec![],
+        false => labelled(cli, names, now.rows, most(count))?,
+    };
+    Ok(Table {
+        shown,
+        detail: now.detail,
+        dropped: now.dropped,
+        also_in: scopes_of(&now.answer),
+        empty: (now.held == 0 && count > 0).then(|| format!("0 facts hold about {typed:?}")),
+    })
+}
+
+/// Since when a fact holds, and in which scope, also when it has them from what it replaced.
+pub fn since_and_scope(names: &Names<'_>, asked: &Value, datum: &Value) -> Result<(Value, Value), Stop> {
+    let chain = replaced_by(names, datum)?;
+    let since = match chain.iter().find_map(|one| first(one, "starts at")) {
+        Some(point) => Gathered::of(names).date(point)?,
+        None => None,
+    };
+    Ok((since.into(), told_in(&chain, asked)))
+}
+
+/// The scope that one fact is told in: of several, the one that the question names, or else the first.
+fn told_in(chain: &[Value], asked: &Value) -> Value {
+    let its_own = chain.iter().map(|one| &one["connects"]["claimed in"]);
+    let its_own = its_own.filter_map(Value::as_array).find(|all| !all.is_empty());
+    let asked = asked["scopes"].as_array();
+    let named = its_own
+        .into_iter()
+        .flatten()
+        .find(|scope| asked.is_some_and(|asked| asked.contains(scope)));
+    named.cloned().unwrap_or_else(|| scope_of(chain))
+}
+
+/// One fact and what became of it, as JSON has it.
+pub fn row_of(names: &Names<'_>, asked: &Value, datum: &Value) -> Result<Value, Stop> {
+    let mut question = Question::of(names, asked)?;
+    Ok(Row::of(names, &mut question, datum, false)?.rows[0].detail(true))
+}
+
+impl Row {
+    /// The row of one fact, in its own scope, and with `past` those of the facts that gave way to it.
+    fn of(names: &Names<'_>, question: &mut Question, datum: &Value, past: bool) -> Result<Recalled, Stop> {
+        let id = datum["id"].as_str().unwrap_or_default().to_owned();
+        let chain = replaced_by(names, datum)?;
+        let scope = told_in(&chain, &question.asked);
+        let thing = first(datum, "subject").unwrap_or_default();
+        let field = first(datum, "field").unwrap_or_default();
+        if !scope.is_null() {
+            question.asked["scopes"] = json!([scope]);
+        } else if !question.asked["scopes"].is_null() {
+            // A fact of no scope is told as it is there, whatever scope was named.
+            question.asked["scopes"] = json!([null]);
+        }
+        let mut history = History::read(names, thing, Some(field), question)?;
+        let listed = history.listed(field);
+        let rows = match listed.contains(&id) {
+            true => {
+                let mut wanted = vec![id.clone()];
+                let mut at = 0;
+                while past && at < wanted.len() {
+                    for role in ["replaces", "follows"] {
+                        if let Some(before) = history.gathered.taken(&wanted[at], role)? {
+                            if listed.contains(&before) && !wanted.contains(&before) {
+                                wanted.push(before);
+                            }
+                        }
+                    }
+                    at += 1;
+                }
+                let mut rows = history.rows(&listed)?;
+                rows.retain(|row| wanted.contains(&row.fact));
+                rows
+            }
+            false => vec![history.unlisted(datum, &chain, question)?],
+        };
+        Ok(Recalled {
+            rows,
+            dropped: history.dropped,
+            empty: None,
+            also_in: vec![],
+        })
+    }
 }
 
 impl Show {
@@ -130,7 +317,8 @@ impl Show {
     /// This command on these words, with the options that say whose datums are read, and in which scopes.
     fn typed(&self, words: &[String], history: bool) -> Vec<Word> {
         let words: Vec<&str> = words.iter().map(String::as_str).collect();
-        let mut all = command(&[&["fact", "show"], &words[..]].concat());
+        let mut all = command(&["fact", "show"]);
+        all.extend(written(&words));
         if history {
             all.extend(command(&["--history"]));
         }
@@ -138,17 +326,24 @@ impl Show {
     }
 
     /// Another command that asks in these scopes, about what the same people said.
-    fn asked_alike(&self, mut all: Vec<Word>, scopes: &[String]) -> Vec<Word> {
-        for scope in scopes {
-            all.extend(command(&["--scope", scope]));
-        }
-        for one in &self.asked.only {
-            all.extend(command(&["--only", one]));
-        }
-        if self.asked.include_all {
-            all.extend(command(&["--include-all"]));
-        }
-        all
+    fn asked_alike(&self, all: Vec<Word>, scopes: &[String]) -> Vec<Word> {
+        asked_in(all, &self.asked, scopes)
+    }
+
+    /// This command in each of these scopes.
+    fn in_scopes(&self, scopes: &[Value]) -> Vec<Vec<Word>> {
+        let words: Vec<&str> = self.words.iter().map(String::as_str).collect();
+        let scopes = scopes.iter().filter_map(Value::as_str).take(MOST_OFFERED);
+        scopes
+            .map(|scope| {
+                let mut all = command(&["fact", "show"]);
+                all.extend(written(&words));
+                if self.history {
+                    all.extend(command(&["--history"]));
+                }
+                asked_there(all, &self.asked, scope)
+            })
+            .collect()
     }
 
     pub(super) fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
@@ -185,11 +380,185 @@ impl Show {
         thing: &str,
         field: Option<&str>,
     ) -> Result<(), Stop> {
+        let Now {
+            mut answer,
+            rows,
+            detail,
+            held,
+            dropped,
+        } = Now::read(names, asked, !self.at_a_moment(), thing, field)?;
+        if cli.out.is_json() {
+            // What does not hold is told by the rows, as far as it is told here.
+            for state in answer["state"].as_array_mut().into_iter().flatten() {
+                if let Some(state) = state.as_object_mut() {
+                    state.remove("others");
+                    state.remove("others_dropped");
+                }
+            }
+            if let (None, Some(states)) = (field, answer["state"].as_array_mut()) {
+                states.retain(|state| {
+                    let is_empty = |name: &str| state[name].as_array().is_some_and(Vec::is_empty);
+                    !(is_empty("facts") && is_empty("unplaced") && state["history_dropped"] == false)
+                });
+            }
+            answer["facts"] = detail.into();
+            cli.out.json(&answer);
+            return Ok(());
+        }
+        let count = rows.len();
+        let most = if cli.out.full { count } else { count.min(SHOWN) };
+        let rows = labelled(cli, names, rows, most)?;
+        let none = match self.words.get(1) {
+            Some(field) => format!("0 facts hold in {field:?} for {:?}", self.words[0]),
+            None => format!("0 facts hold about {:?}", self.words[0]),
+        };
+        let mut listing = Shown::new(cli.out.steps());
+        listing.list("facts", rows, &none);
+        if held == 0 && count > 0 {
+            listing.put("holding", none);
+        }
+        if dropped {
+            listing.put("history_dropped", true);
+        }
+        let also_in = scopes_of(&answer);
+        if !also_in.is_empty() {
+            listing.put("also_holds_in", cli.named(names, &also_in)?);
+        }
+        if count > most {
+            listing.put("more", true);
+            listing.steps.again_full();
+        }
+        for words in self.in_scopes(&also_in) {
+            listing.steps.command(&words, Some(view));
+        }
+        listing.steps.command(&self.typed(&self.words, true), Some(view));
+        cli.out.shown(listing);
+        Ok(())
+    }
+
+    fn past(
+        &self,
+        cli: &Cli<'_>,
+        names: &Names<'_>,
+        view: &str,
+        asked: &Value,
+        thing: &str,
+        field: Option<&str>,
+    ) -> Result<(), Stop> {
+        let question = Question::of(names, asked)?;
+        let Recalled {
+            rows,
+            dropped,
+            empty,
+            also_in,
+        } = recalled(cli, names, &question, thing, field, &self.words)?;
+        let none = match self.words.get(1) {
+            Some(field) => format!("0 facts of {field:?} about {:?}", self.words[0]),
+            None => format!("0 facts about {:?}", self.words[0]),
+        };
+        let account = Account {
+            of: (thing, field),
+            rows,
+            dropped,
+            history: true,
+            empty,
+            about_it: 0,
+            none,
+            next: [self.in_scopes(&also_in), vec![self.typed(&self.words, false)]].concat(),
+            also_in,
+        };
+        tell(cli, names, view, account)
+    }
+
+    /// One fact, and with `--history` also those that gave way to it.
+    fn one(
+        &self,
+        cli: &Cli<'_>,
+        names: &Names<'_>,
+        view: &str,
+        asked: &Value,
+        id: String,
+        datum: Value,
+    ) -> Result<(), Stop> {
+        let word = self.words[0].as_str();
+        let chain = replaced_by(names, &datum)?;
+        let scope = told_in(&chain, asked);
+        let thing = first(&datum, "subject").unwrap_or_default().to_owned();
+        let field = first(&datum, "field").unwrap_or_default().to_owned();
+        let mut question = Question::of(names, asked)?;
+        // A fact is shown in its own scope, whichever was typed.
+        let scopes = match scope.as_str() {
+            Some(scope) => vec![scope.to_owned()],
+            None => self.asked.scopes.clone(),
+        };
+        let Recalled { rows, dropped, .. } = Row::of(names, &mut question, &datum, self.history)?;
+        let into: Vec<String> = rows.iter().flat_map(|row| row.became.replacements().to_vec()).collect();
+        let mut next = vec![match self.history {
+            true => self.asked_alike(
+                [
+                    command(&["fact", "show"]),
+                    written(&[&names.said(&thing), &names.typed(&field)]),
+                ]
+                .concat(),
+                &scopes,
+            ),
+            false => self.typed(&self.words, true),
+        }];
+        // What is said about the fact itself is not about the thing, so it is told apart.
+        let about = names.ask(&json!({ "do": "state", "thing": id, "asked": asked }))?;
+        let said_about = about["state"].as_array().is_some_and(|all| !all.is_empty());
+        let about_it: usize = about["state"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|state| state["facts"].as_array().map_or(1, Vec::len))
+            .sum();
+        if said_about {
+            next.push(self.asked_alike(command(&["datum", "show", &id]), &self.asked.scopes));
+        }
+        if !self.history {
+            next.extend(into.iter().map(|one| self.typed(std::slice::from_ref(one), false)));
+        }
+        let account = Account {
+            of: (&thing, Some(&field)),
+            rows,
+            dropped,
+            history: self.history,
+            empty: None,
+            about_it,
+            none: format!("0 facts of {word:?}"),
+            next,
+            also_in: vec![],
+        };
+        tell(cli, names, view, account)
+    }
+}
+
+/// The facts that hold for a thing, with what is planned.
+pub struct Now {
+    pub answer: Value,
+    /// A row of the table for each, with identities where the names go.
+    pub rows: Vec<Map<String, Value>>,
+    /// The same as JSON has it.
+    pub detail: Vec<Value>,
+    pub held: usize,
+    pub dropped: bool,
+}
+
+impl Now {
+    pub fn read(
+        names: &Names<'_>,
+        asked: &Value,
+        planned_too: bool,
+        thing: &str,
+        field: Option<&str>,
+    ) -> Result<Self, Stop> {
         // What is planned is asked for now, and not for another moment.
         let request = json!({
-            "do": "state", "thing": thing, "field": field, "others_too": !self.at_a_moment(), "asked": asked,
+            "do": "state", "thing": thing, "field": field, "others_too": planned_too, "scopes_too": true,
+            "asked": asked,
         });
-        let mut answer = names.ask(&request)?;
+        let answer = names.ask(&request)?;
         let mut gathered = Gathered::of(names);
         let shown = answer["state"].as_array().into_iter().flatten();
         gathered.ahead(shown.flat_map(|state| {
@@ -202,7 +571,6 @@ impl Show {
         }))?;
         let mut rows: Vec<Map<String, Value>> = vec![];
         let mut dropped = false;
-        let mut people: Vec<Value> = vec![];
         let mut detail = vec![];
         let mut held = 0;
         for state in answer["state"].as_array().into_iter().flatten() {
@@ -212,12 +580,18 @@ impl Show {
                 of_field.retain(|mark| mark != "disagree");
             }
             let facts = state["facts"].as_array().cloned().unwrap_or_default();
-            let mut put = |value: Value, since: Value, became: &Became, by: Value, fact: Value, marks: Vec<String>| {
+            let mut put = |(value, links_to): (Value, Value),
+                           since: Value,
+                           became: &Became,
+                           by: Value,
+                           fact: Value,
+                           marks: Vec<String>| {
                 let mut row = Map::new();
                 if field.is_none() {
                     row.insert("field".into(), shown::who(&answer, &state["field"]));
                 }
                 row.insert("value".into(), value);
+                row.insert("links_to".into(), links_to);
                 // A start that is not known is left out.
                 row.insert("since".into(), if since.is_null() { "".into() } else { since });
                 row.insert("became".into(), became.word().into());
@@ -233,7 +607,7 @@ impl Show {
             if !state["total"].is_null() {
                 held += 1;
                 put(
-                    state["total"].clone(),
+                    (state["total"].clone(), Value::Null),
                     Value::Null,
                     &Became::Holds,
                     Value::Null,
@@ -258,227 +632,86 @@ impl Show {
                     _ => vec![],
                 };
                 marks.extend(shown::marks(&one));
-                let (value, linked) = said(&one);
-                if linked {
-                    people.push(value.clone());
-                }
+                let (value, links_to) = links::columns(&one);
                 let by = one["recording"]["by"].clone();
-                people.push(by.clone());
-                detail.push(json!({
-                    "field": state["field"], "value": value, "since": since, "until": Value::Null, "became": became.word(),
+                let mut told = json!({
+                    "field": state["field"], "value": value, "links_to": links_to, "since": since, "until": Value::Null, "became": became.word(),
                     "into": [], "by": by, "removed_by": Value::Null, "fact": one["id"], "marks": marks,
-                }));
-                put(value, since.into(), &became, by, one["id"].clone(), marks);
-            }
-        }
-        if cli.out.is_json() {
-            // What does not hold is told by the rows, as far as it is told here.
-            for state in answer["state"].as_array_mut().into_iter().flatten() {
-                if let Some(state) = state.as_object_mut() {
-                    state.remove("others");
-                    state.remove("others_dropped");
-                }
-            }
-            if let (None, Some(states)) = (field, answer["state"].as_array_mut()) {
-                states.retain(|state| {
-                    let is_empty = |name: &str| state[name].as_array().is_some_and(Vec::is_empty);
-                    !(is_empty("facts") && is_empty("unplaced") && state["history_dropped"] == false)
                 });
-            }
-            answer["facts"] = detail.into();
-            cli.out.json(&answer);
-            return Ok(());
-        }
-        let people = cli.people_of(names, people.iter())?;
-        for row in &mut rows {
-            for column in ["value", "by"] {
-                let shown = match row[column].as_str() {
-                    Some(id) if !people["names"][id].is_null() => shown::who(&people, &row[column]),
-                    _ => shown::cut(row[column].clone()),
-                };
-                row[column] = if cli.out.full { row[column].clone() } else { shown };
-            }
-        }
-        if rows.iter().any(|row| row.contains_key("scope")) {
-            for row in &mut rows {
-                row.entry("scope").or_insert(Value::Null);
-            }
-        }
-        // Where all that is shown holds, that needs no column.
-        if rows.iter().all(|row| row["became"] == "holds") {
-            for row in &mut rows {
-                row.remove("became");
-            }
-        }
-        let none = match self.words.get(1) {
-            Some(field) => format!("0 facts hold in {field:?} for {:?}", self.words[0]),
-            None => format!("0 facts hold about {:?}", self.words[0]),
-        };
-        let count = rows.len();
-        let most = if cli.out.full { count } else { count.min(SHOWN) };
-        rows.truncate(most);
-        let mut listing = Shown::new(cli.out.steps());
-        listing.list("facts", shown::filled(rows, &["since", "by", "fact", "marks"]), &none);
-        if held == 0 && count > 0 {
-            listing.put("holding", none);
-        }
-        if dropped {
-            listing.put("history_dropped", true);
-        }
-        if count > most {
-            listing.put("more", true);
-            listing.steps.again_full();
-        }
-        listing.steps.command(&self.typed(&self.words, true), Some(view));
-        cli.out.shown(listing);
-        Ok(())
-    }
-
-    /// Who counts in the question, and the scopes that it is about.
-    fn question<'q>(&self, names: &Names<'_>, asked: &'q Value) -> Result<Question<'q>, Stop> {
-        let counted = match &asked["only"] {
-            Value::String(_) => None,
-            Value::Array(only) => Some(only.iter().filter_map(|one| one.as_str().map(Into::into)).collect()),
-            _ => Some(names.included()?.into_iter().collect()),
-        };
-        let scopes = asked["scopes"].as_array().cloned().unwrap_or_else(|| vec![Value::Null]);
-        Ok(Question { asked, counted, scopes })
-    }
-
-    fn past(
-        &self,
-        cli: &Cli<'_>,
-        names: &Names<'_>,
-        view: &str,
-        asked: &Value,
-        thing: &str,
-        field: Option<&str>,
-    ) -> Result<(), Stop> {
-        let question = self.question(names, asked)?;
-        let mut history = History::read(names, thing, field, &question)?;
-        let fields = match field {
-            Some(field) => vec![field.to_owned()],
-            None => history.fields(),
-        };
-        let mut rows = vec![];
-        let mut nothing = vec![];
-        for field in fields {
-            let listed = history.listed(&field);
-            let of_field = history.rows(&listed)?;
-            if !of_field.is_empty() && !of_field.iter().any(|row| row.became == Became::Holds) {
-                nothing.push(match self.words.get(1) {
-                    Some(said) => format!("{said:?}"),
-                    None => cli.labels(names, std::slice::from_ref(&field))?,
-                });
-            }
-            rows.extend(of_field);
-        }
-        let empty =
-            (!nothing.is_empty()).then(|| format!("0 facts hold in {} for {:?}", nothing.join(", "), self.words[0]));
-        let none = match self.words.get(1) {
-            Some(field) => format!("0 facts of {field:?} about {:?}", self.words[0]),
-            None => format!("0 facts about {:?}", self.words[0]),
-        };
-        let account = Account {
-            of: (thing, field),
-            rows,
-            dropped: history.dropped,
-            history: true,
-            empty,
-            about_it: 0,
-            none,
-            next: vec![self.typed(&self.words, false)],
-        };
-        tell(cli, names, view, account)
-    }
-
-    /// One fact, and with `--history` also those that gave way to it.
-    fn one(
-        &self,
-        cli: &Cli<'_>,
-        names: &Names<'_>,
-        view: &str,
-        asked: &Value,
-        id: String,
-        datum: Value,
-    ) -> Result<(), Stop> {
-        let word = self.words[0].as_str();
-        let chain = replaced_by(names, &datum)?;
-        let scope = scope_of(&chain);
-        let thing = first(&datum, "subject").unwrap_or_default().to_owned();
-        let field = first(&datum, "field").unwrap_or_default().to_owned();
-        let mut question = self.question(names, asked)?;
-        // A fact is shown in its own scope, whichever was typed.
-        let scopes = match scope.as_str() {
-            Some(scope) => vec![scope.to_owned()],
-            None => self.asked.scopes.clone(),
-        };
-        if !scope.is_null() {
-            question.scopes = vec![scope];
-        }
-        let mut history = History::read(names, &thing, Some(&field), &question)?;
-        let listed = history.listed(&field);
-        let rows = match listed.contains(&id) {
-            true => {
-                let mut wanted = vec![id.clone()];
-                let mut at = 0;
-                while self.history && at < wanted.len() {
-                    for role in ["replaces", "follows"] {
-                        if let Some(before) = history.gathered.taken(&wanted[at], role)? {
-                            if listed.contains(&before) && !wanted.contains(&before) {
-                                wanted.push(before);
-                            }
-                        }
-                    }
-                    at += 1;
+                if !state["scope"].is_null() {
+                    told["scope"] = state["scope"].clone();
                 }
-                let mut rows = history.rows(&listed)?;
-                rows.retain(|row| wanted.contains(&row.fact));
-                rows
+                detail.push(told);
+                put((value, links_to), since.into(), &became, by, one["id"].clone(), marks);
             }
-            false => vec![history.unlisted(&datum, &chain, &question)?],
-        };
-        let into: Vec<String> = rows.iter().flat_map(|row| row.became.replacements().to_vec()).collect();
-        let mut next = vec![match self.history {
-            true => self.asked_alike(
-                command(&["fact", "show", &names.said(&thing), &names.typed(&field)]),
-                &scopes,
-            ),
-            false => self.typed(&self.words, true),
-        }];
-        // What is said about the fact itself is not about the thing, so it is told apart.
-        let about = names.ask(&json!({ "do": "state", "thing": id, "asked": asked }))?;
-        let said_about = about["state"].as_array().is_some_and(|all| !all.is_empty());
-        let about_it: usize = about["state"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|state| state["facts"].as_array().map_or(1, Vec::len))
-            .sum();
-        if said_about {
-            next.push(self.asked_alike(command(&["datum", "show", &id]), &self.asked.scopes));
         }
-        if !self.history {
-            next.extend(into.iter().map(|one| self.typed(std::slice::from_ref(one), false)));
-        }
-        let account = Account {
-            of: (&thing, Some(&field)),
+        Ok(Now {
+            answer,
             rows,
-            dropped: history.dropped,
-            history: self.history,
-            empty: None,
-            about_it,
-            none: format!("0 facts of {word:?}"),
-            next,
-        };
-        tell(cli, names, view, account)
+            detail,
+            held,
+            dropped,
+        })
     }
 }
 
-/// The value of a fact, and whether it is a datum that the fact connects.
-fn said(fact: &Value) -> (Value, bool) {
-    let linked = fact["content"].is_null() && !fact["connects"]["value"][0].is_null();
-    (value_of(fact), linked)
+/// A command that asks in these scopes, about what the same people said.
+pub fn asked_in(mut all: Vec<Word>, asked: &Asked, scopes: &[String]) -> Vec<Word> {
+    for scope in scopes {
+        all.extend(command(&["--scope", scope]));
+    }
+    for one in &asked.only {
+        all.extend(command(&["--only", one]));
+    }
+    if asked.include_all {
+        all.extend(command(&["--include-all"]));
+    }
+    all
+}
+
+/// The same question in another scope, about the same moment too.
+pub fn asked_there(mut all: Vec<Word>, asked: &Asked, scope: &str) -> Vec<Word> {
+    for (flag, value) in [("--at", &asked.at), ("--recorded-by", &asked.recorded_by)] {
+        if let Some(value) = value {
+            all.extend(command(&[flag, value]));
+        }
+    }
+    asked_in(all, asked, &[scope.to_owned()])
+}
+
+/// The first rows as a table shows them, with only the columns that say something.
+pub fn labelled(
+    cli: &Cli<'_>,
+    names: &Names<'_>,
+    mut rows: Vec<Map<String, Value>>,
+    most: usize,
+) -> Result<Vec<Value>, Stop> {
+    // A column that some row fills stays, also when that row is not shown.
+    let all_hold = rows.iter().all(|row| row["became"] == "holds");
+    let has_scope = rows.iter().any(|row| row.contains_key("scope"));
+    rows.truncate(most);
+    let people = cli.people_of(names, rows.iter().flat_map(|row| [&row["by"], &row["links_to"]]))?;
+    for row in &mut rows {
+        for column in ["by", "links_to"] {
+            row[column] = shown::who(&people, &row[column]);
+        }
+        if !cli.out.full {
+            row["value"] = shown::cut(row["value"].clone());
+        }
+        if has_scope {
+            row.entry("scope").or_insert(Value::Null);
+        }
+        if all_hold {
+            row.shift_remove("became");
+        }
+    }
+    links::parted(&mut rows);
+    Ok(shown::filled(rows, &["since", "by", "fact", "marks"]))
+}
+
+/// The other scopes that the state of a thing names.
+fn scopes_of(answer: &Value) -> Vec<Value> {
+    answer["also_holds_in"].as_array().cloned().unwrap_or_default()
 }
 
 /// Whether a fact that DNA gives beside those that hold is one that starts later and still stands.
@@ -491,18 +724,22 @@ pub(super) fn is_planned(other: &Value) -> bool {
 struct History<'n, 'a> {
     gathered: Gathered<'n, 'a>,
     dropped: bool,
+    also_in: Vec<Value>,
 }
 
 impl<'n, 'a> History<'n, 'a> {
     /// Reads the facts of one field of a thing, or of every field.
-    fn read(names: &'n Names<'a>, thing: &str, field: Option<&str>, question: &Question<'_>) -> Result<Self, Stop> {
+    fn read(names: &'n Names<'a>, thing: &str, field: Option<&str>, question: &Question) -> Result<Self, Stop> {
         let mut history = History {
             gathered: Gathered::of(names),
             dropped: false,
+            also_in: vec![],
         };
         let answer = names.ask(&json!({
-            "do": "state", "thing": thing, "field": field, "others_too": true, "asked": question.asked,
+            "do": "state", "thing": thing, "field": field, "others_too": true, "scopes_too": true,
+            "asked": question.asked,
         }))?;
+        history.also_in = scopes_of(&answer);
         for state in answer["state"].as_array().into_iter().flatten() {
             history.dropped |= state["history_dropped"] == true || state["others_dropped"] == true;
             let unplaced = strings(&state["unplaced"]);
@@ -665,7 +902,7 @@ impl<'n, 'a> History<'n, 'a> {
     }
 
     /// The row of one fact that no history lists, and why it does not.
-    fn unlisted(&mut self, datum: &Value, chain: &[Value], question: &Question<'_>) -> Result<Row, Stop> {
+    fn unlisted(&mut self, datum: &Value, chain: &[Value], question: &Question) -> Result<Row, Stop> {
         let id = datum["id"].as_str().unwrap_or_default().to_owned();
         let by = datum["recording"]["by"].clone();
         let from = match chain.iter().find_map(|one| first(one, "starts at")) {
@@ -685,7 +922,7 @@ impl<'n, 'a> History<'n, 'a> {
             from,
             until: None,
             became,
-            scope: scope_of(chain),
+            scope: told_in(chain, &question.asked),
             marks: shown::marks(datum),
         })
     }
@@ -703,80 +940,56 @@ struct Account<'o> {
     empty: Option<String>,
     /// How many facts are said about the one fact that is shown.
     about_it: usize,
+    /// The other scopes in which a fact about the thing holds.
+    also_in: Vec<Value>,
     /// What to say when there is no row.
     none: String,
     next: Vec<Vec<Word>>,
 }
 
-/// Writes what was asked about the past of a thing, a field, or one fact.
-fn tell(cli: &Cli<'_>, names: &Names<'_>, view: &str, account: Account<'_>) -> Result<(), Stop> {
-    let Account {
-        of,
-        rows,
-        dropped,
-        history,
-        empty,
-        about_it,
-        none,
-        next,
-    } = account;
+impl Row {
+    /// The row as JSON has it.
+    fn detail(&self, with_field: bool) -> Value {
+        let removed_by = match &self.became {
+            Became::Removed(by) => Value::from(by.as_str()),
+            _ => Value::Null,
+        };
+        let (value, links_to) = links::columns(&self.value);
+        let mut all = json!({
+            "value": value, "links_to": links_to, "since": self.from, "until": self.until, "became": self.became.word(),
+            "into": self.became.replacements(), "by": self.by, "removed_by": removed_by, "fact": self.fact, "marks": self.marks,
+        });
+        if !self.scope.is_null() {
+            all["scope"] = self.scope.clone();
+        }
+        if with_field {
+            all["field"] = self.field.clone().into();
+        }
+        all
+    }
+}
+
+/// The names of all that these rows name.
+fn named_in(cli: &Cli<'_>, names: &Names<'_>, rows: &[Row], with_field: bool) -> Result<Value, Stop> {
     let mut ids: Vec<Value> = rows.iter().map(|row| row.by.clone()).collect();
     ids.extend(rows.iter().filter_map(|row| match &row.became {
         Became::Removed(by) => Some(Value::from(by.as_str())),
         _ => None,
     }));
-    ids.extend(
-        rows.iter()
-            .map(|row| said(&row.value))
-            .filter(|(_, linked)| *linked)
-            .map(|(value, _)| value),
-    );
-    if of.1.is_none() {
+    ids.extend(rows.iter().map(|row| links::columns(&row.value).1));
+    if with_field {
         ids.extend(rows.iter().map(|row| Value::from(row.field.as_str())));
     }
-    let people = cli.people_of(names, ids.iter())?;
-    let detail = |row: &Row| {
-        let removed_by = match &row.became {
-            Became::Removed(by) => Value::from(by.as_str()),
-            _ => Value::Null,
-        };
-        let mut all = json!({
-            "value": said(&row.value).0, "since": row.from, "until": row.until, "became": row.became.word(),
-            "into": row.became.replacements(), "by": row.by, "removed_by": removed_by, "fact": row.fact, "marks": row.marks,
-        });
-        if !row.scope.is_null() {
-            all["scope"] = row.scope.clone();
-        }
-        if of.1.is_none() {
-            all["field"] = row.field.clone().into();
-        }
-        all
-    };
-    if cli.out.is_json() {
-        let facts: Vec<Value> = rows.iter().map(detail).collect();
-        let mut answer = json!({
-            "thing": of.0, "field": of.1, "facts": facts, "history_dropped": dropped, "names": people["names"],
-        });
-        if about_it > 0 {
-            answer["facts_about_it"] = about_it.into();
-        }
-        cli.out.json(&answer);
-        return Ok(());
-    }
-    let shown = if cli.out.full {
-        rows.len()
-    } else {
-        rows.len().min(SHOWN)
-    };
-    let mut items: Vec<Map<String, Value>> = rows[..shown]
+    cli.people_of(names, ids.iter())
+}
+
+/// These rows as a table shows them, with only the columns that say something.
+fn items(cli: &Cli<'_>, people: &Value, rows: &[Row], with_field: bool, history: bool) -> Vec<Value> {
+    let mut items: Vec<Map<String, Value>> = rows
         .iter()
         .map(|row| {
-            let (value, linked) = said(&row.value);
-            let value = match value.as_str() {
-                Some(id) if linked => shown::who(&people, &Value::from(id)),
-                _ if cli.out.full => value,
-                _ => shown::cut(value),
-            };
+            let (value, links_to) = links::columns(&row.value);
+            let value = if cli.out.full { value } else { shown::cut(value) };
             let holds = row.became == Became::Holds;
             // Without the past, only what means something for this one fact.
             let timed = history || holds || row.became == Became::NotYet;
@@ -784,10 +997,11 @@ fn tell(cli: &Cli<'_>, names: &Names<'_>, view: &str, account: Account<'_>) -> R
             let mut put = |name: &str, value: Value| {
                 item.insert(name.into(), value);
             };
-            if of.1.is_none() {
-                put("field", shown::who(&people, &Value::from(row.field.as_str())));
+            if with_field {
+                put("field", shown::who(people, &Value::from(row.field.as_str())));
             }
             put("value", value);
+            put("links_to", shown::who(people, &links_to));
             if timed {
                 put("since", row.from.clone().unwrap_or_default().into());
             }
@@ -798,9 +1012,9 @@ fn tell(cli: &Cli<'_>, names: &Names<'_>, view: &str, account: Account<'_>) -> R
                 put("became", row.became.word().into());
                 put("into", row.became.replacements().join(" ").into());
             }
-            put("by", shown::who(&people, &row.by));
+            put("by", shown::who(people, &row.by));
             if let Became::Removed(by) = &row.became {
-                put("removed_by", shown::who(&people, &Value::from(by.as_str())));
+                put("removed_by", shown::who(people, &Value::from(by.as_str())));
             } else if history {
                 put("removed_by", "".into());
             }
@@ -817,9 +1031,44 @@ fn tell(cli: &Cli<'_>, names: &Names<'_>, view: &str, account: Account<'_>) -> R
             item.entry("scope").or_insert(Value::Null);
         }
     }
+    links::parted(&mut items);
+    shown::filled(items, &["since", "until", "into", "by", "removed_by", "marks"])
+}
+
+/// Writes what was asked about the past of a thing, a field, or one fact.
+fn tell(cli: &Cli<'_>, names: &Names<'_>, view: &str, account: Account<'_>) -> Result<(), Stop> {
+    let Account {
+        of,
+        rows,
+        dropped,
+        history,
+        empty,
+        about_it,
+        also_in,
+        none,
+        next,
+    } = account;
+    let people = named_in(cli, names, &rows, of.1.is_none())?;
+    if cli.out.is_json() {
+        let facts: Vec<Value> = rows.iter().map(|row| row.detail(of.1.is_none())).collect();
+        let mut answer = json!({
+            "thing": of.0, "field": of.1, "facts": facts, "history_dropped": dropped, "names": people["names"],
+        });
+        if about_it > 0 {
+            answer["facts_about_it"] = about_it.into();
+        }
+        answer["also_holds_in"] = also_in.into();
+        cli.out.json(&answer);
+        return Ok(());
+    }
+    let shown = if cli.out.full {
+        rows.len()
+    } else {
+        rows.len().min(SHOWN)
+    };
     let mut listing = Shown::new(cli.out.steps());
-    let may_go = ["since", "until", "into", "by", "removed_by", "marks"];
-    listing.list("facts", shown::filled(items, &may_go), &none);
+    let items = items(cli, &people, &rows[..shown], of.1.is_none(), history);
+    listing.list("facts", items, &none);
     if let Some(empty) = empty {
         listing.put("holding", empty);
     }
@@ -828,6 +1077,9 @@ fn tell(cli: &Cli<'_>, names: &Names<'_>, view: &str, account: Account<'_>) -> R
     }
     if dropped {
         listing.put("history_dropped", true);
+    }
+    if !also_in.is_empty() {
+        listing.put("also_holds_in", cli.named(names, &also_in)?);
     }
     if rows.len() > shown {
         listing.put("more", true);

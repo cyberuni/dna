@@ -160,6 +160,11 @@ impl Datum {
         self.body == Body::Dropped
     }
 
+    /// Its content was erased or dropped.
+    pub fn is_gone(&self) -> bool {
+        self.is_erased() || self.is_dropped()
+    }
+
     pub fn is_correction(&self) -> bool {
         self.links
             .iter()

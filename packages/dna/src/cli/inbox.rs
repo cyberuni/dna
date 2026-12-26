@@ -131,7 +131,7 @@ impl Inbox {
                     );
                     listing.steps.offer(&["thread", "read", thread], Some(&view));
                 }
-                None => listing.steps.offer(&["datum", "get", message], Some(&view)),
+                None => listing.steps.offer(&["datum", "show", message], Some(&view)),
             }
         }
         cli.out.shown(listing);

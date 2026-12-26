@@ -1,0 +1,869 @@
+//! `datum show`: all about one datum, whether it is a thing, a note or a fact (reach#R1046 to R1048).
+
+use super::{
+    facts::{
+        command, replaced_by,
+        show::{self as facts, asked_in, asked_there},
+        written,
+    },
+    links::{self, MOST_OFFERED},
+    names::{is_identity, no_view, Names},
+    run::{Cli, Stop, Told, LISTED, SHOWN},
+    shown::{self, Shown},
+    steps::{self, Word, FIELD, IDENTITY, VALUE},
+    Asked,
+};
+use clap::Args;
+use serde_json::{json, Map, Value};
+
+/// The most datums that DNA looks at to count those that connect one, in one role.
+const COUNTED: usize = 100_000;
+
+/// The roles in which DNA connects what it holds itself: an alias, a merge, a view, a removal, the start of one, and who
+/// recorded it. That it recorded something because of a datum is no such role, and is shown. What it holds so is told in another way, or belongs to no answer about a datum.
+const HELD_BY: [&str; 24] = [
+    "alias",
+    "by",
+    "by rule",
+    "copied",
+    "dropped",
+    "duplicate",
+    "edits as",
+    "ends at",
+    "erased",
+    "field",
+    "from",
+    "includes",
+    "may drop",
+    "may erase",
+    "of",
+    "reads",
+    "recorded",
+    "removes",
+    "starts at",
+    "timeline",
+    "type",
+    "typed",
+    "view",
+    "withdraws",
+];
+
+/// Which of those that connect a datum in a role are in the table `connected_by`. The others are in a table of their own, or they are what DNA holds itself.
+fn beside_the_tables(role: &str) -> Option<(&'static str, &'static str)> {
+    match role {
+        "member" | "set" => Some(("not_kind", "membership")),
+        "subject" | "value" => Some(("not_kind", "fact")),
+        role if HELD_BY.contains(&role) => Some(("not_kind", "held")),
+        _ => None,
+    }
+}
+
+/// The lines that hold an identity, which is shown with its name.
+const LABELLED: [&str; 9] = [
+    "about",
+    "field",
+    "links_to",
+    "merged_from",
+    "merged_into",
+    "removed_by",
+    "by",
+    "from",
+    "why",
+];
+
+#[derive(Args)]
+pub struct Show {
+    /// The datum: a thing, a note, or a fact, by its identity, alias, or name
+    #[arg(value_name = "DATUM")]
+    thing: String,
+    /// Also the facts about it that no longer hold, newest first, and what became of each
+    #[arg(long)]
+    history: bool,
+    #[arg(long, hide = true)]
+    field: Option<String>,
+    #[command(flatten)]
+    asked: Asked,
+}
+
+/// The datums that connect the one that is shown, in one or more roles.
+#[derive(Default)]
+struct Linking {
+    datums: Vec<Value>,
+    count: usize,
+    /// Whether DNA looked at all that there are.
+    counted_all: bool,
+}
+
+/// What the tables are read with.
+struct Reading<'c, 'n> {
+    cli: &'c Cli<'c>,
+    names: &'c Names<'n>,
+    asked: Value,
+    id: String,
+}
+
+impl Reading<'_, '_> {
+    /// The datums of some kinds that connect it in this role, the ones recorded last, and how many there are. What
+    /// connects one that it was merged with connects it too.
+    fn linking(&self, role: &str, kinds: Option<(&str, &str)>, most: usize) -> Result<Linking, Stop> {
+        let mut request = json!({
+            "do": "connecting", "connects": [{ "role": role, "to": self.id }], "asked": self.asked,
+            "part": { "from": "last", "most": most }, "count_to": COUNTED, "merged_too": true,
+        });
+        if let Some((which, kind)) = kinds {
+            request[which] = kind.into();
+        }
+        let answer = self.names.ask(&request)?;
+        let mut linking = Linking {
+            counted_all: true,
+            ..Linking::default()
+        };
+        for scope in answer["answers"].as_array().into_iter().flatten() {
+            let mut found = 0;
+            let count = scope["count"]
+                .as_u64()
+                .and_then(|count| usize::try_from(count).ok())
+                .unwrap_or(0);
+            linking.counted_all &= scope["counted_all"] == true;
+            for one in scope["datums"].as_array().into_iter().flatten() {
+                // What was looked at to count can hold fewer that count than were found from the newest on.
+                found += 1;
+                let mut one = one.clone();
+                one["scope"] = scope["scope"].clone();
+                linking.datums.push(one);
+            }
+            linking.count += count.max(found);
+        }
+        linking.newest(most);
+        Ok(linking)
+    }
+
+    /// The datums that connect it in any of these roles, and that no other table has.
+    fn all(&self, roles: &[&str], most: usize) -> Result<Linking, Stop> {
+        let mut all = Linking {
+            counted_all: true,
+            ..Linking::default()
+        };
+        for role in roles {
+            let mut some = self.linking(role, beside_the_tables(role), most)?;
+            for one in &mut some.datums {
+                one["role"] = (*role).into();
+            }
+            all.datums.append(&mut some.datums);
+            all.count += some.count;
+            all.counted_all &= some.counted_all;
+        }
+        all.newest(most);
+        Ok(all)
+    }
+
+    fn got(&self, ids: &[&str]) -> Result<Vec<Value>, Stop> {
+        let got = self
+            .names
+            .ask(&json!({ "do": "get", "ids": ids, "view": self.asked["view"] }))?;
+        Ok(got["datums"].as_array().cloned().unwrap_or_default())
+    }
+
+    /// What became of a note, in the words that a fact has for it, and the datums that say so.
+    /// Only what was done to this very datum counts, and not what was done to one that it was merged with.
+    fn became(&self, datum: &Value) -> Result<Option<Became>, Stop> {
+        // A correction stands also when the time of what it says is over, so it is not asked for as what holds is.
+        let corrected_by = strings(&datum["corrected_by"]);
+        if !corrected_by.is_empty() {
+            let by = self.got(&corrected_by)?;
+            let (into, withdrawn): (Vec<Value>, Vec<Value>) =
+                by.into_iter().partition(|one| one["connects"]["withdraws"].is_null());
+            return Ok(Some(match into.is_empty() {
+                true => Became {
+                    word: "removed",
+                    by: withdrawn,
+                },
+                false => Became {
+                    word: "corrected",
+                    by: into,
+                },
+            }));
+        }
+        // What was removed takes what replaced it along, so the removal need not name this one.
+        let removed_by = strings(&datum["removed_by"]);
+        if !removed_by.is_empty() {
+            return Ok(Some(Became {
+                word: "removed",
+                by: self.got(&removed_by)?,
+            }));
+        }
+        let followed_by = strings(&datum["followed_by"]);
+        if !followed_by.is_empty() {
+            return Ok(Some(Became {
+                word: "changed",
+                by: self.got(&followed_by)?,
+            }));
+        }
+        Ok(None)
+    }
+}
+
+struct Became {
+    word: &'static str,
+    by: Vec<Value>,
+}
+
+impl Linking {
+    fn newest(&mut self, most: usize) {
+        let number = |one: &Value| {
+            let id = one["id"].as_str().unwrap_or_default();
+            id.rsplit('/').next().and_then(|number| number.parse::<u64>().ok())
+        };
+        self.datums.sort_by_key(|one| std::cmp::Reverse(number(one)));
+        self.datums.truncate(most);
+    }
+
+    /// The number of them, as a line of TOON or text.
+    fn told(&self) -> Value {
+        match self.counted_all {
+            true => self.count.into(),
+            false => format!("at least {}", self.count).into(),
+        }
+    }
+}
+
+/// A table of the answer: its name, its rows with identities, and how many there are.
+struct Table {
+    name: &'static str,
+    rows: Vec<Value>,
+    linking: Linking,
+    /// The columns that hold an identity, which is shown with its name.
+    named: &'static [&'static str],
+}
+
+fn strings(all: &Value) -> Vec<&str> {
+    all.as_array().into_iter().flatten().filter_map(Value::as_str).collect()
+}
+
+/// What a datum connects itself, that no line of it tells already. Without lines, that is everything.
+fn own_connections(datum: &Value, told: Option<&Map<String, Value>>) -> Vec<Value> {
+    let is_line = |line: &str| told.is_some_and(|head| head.contains_key(line));
+    // The line names the first, and a fact that a program made can have more.
+    let is_told = |role: &str, to: &Value| match role {
+        "subject" => is_line("about") && *to == datum["connects"][role][0],
+        "field" => is_line("field") && *to == datum["connects"][role][0],
+        "starts at" => is_line("since") && *to == datum["connects"][role][0],
+        "ends at" => is_line("until") && *to == datum["connects"][role][0],
+        "claimed in" => told.is_some_and(|head| head.get("scope") == Some(to)),
+        "value" => is_line("links_to"),
+        // A fact that was said as one value beside the others names its own field for that.
+        "added beside" => told.is_some() && *to == datum["connects"]["field"][0],
+        _ => false,
+    };
+    let all = datum["connects"].as_object().into_iter().flatten();
+    all.flat_map(|(role, all)| all.as_array().into_iter().flatten().map(move |to| (role, to)))
+        .filter(|(role, to)| !is_told(role, to))
+        .map(|(role, to)| json!({ "role": role, "links_to": to }))
+        .collect()
+}
+
+impl Show {
+    pub fn understood(&self) -> Result<(), Stop> {
+        // What one field holds is asked of the facts.
+        if let Some(field) = &self.field {
+            return Err(super::field_is_a_fact_command(
+                &self.thing,
+                field,
+                self.history,
+                &self.asked,
+            ));
+        }
+        if self.history && self.at_a_moment() {
+            let message =
+                "`--at` and `--recorded-by` ask what held at one moment, and what became of a fact is told as \
+                           it is now";
+            let refused = json!({ "cause": "not-understood", "message": message });
+            let mut then = self.typed(&self.thing, false);
+            for (flag, value) in [("--at", &self.asked.at), ("--recorded-by", &self.asked.recorded_by)] {
+                if let Some(value) = value {
+                    then.extend(command(&[flag, value]));
+                }
+            }
+            let offered = vec![self.typed(&self.thing, true), then];
+            return Err(Stop::misread(refused, Told::Commands(offered, self.asked.view.clone())));
+        }
+        Ok(())
+    }
+
+    fn at_a_moment(&self) -> bool {
+        self.asked.at.is_some() || self.asked.recorded_by.is_some()
+    }
+
+    /// This command on another datum, with the options that say whose datums are read, and in which scopes.
+    fn typed(&self, thing: &str, history: bool) -> Vec<Word> {
+        let mut all = command(&["datum", "show"]);
+        all.push(steps::written(thing));
+        if history {
+            all.extend(command(&["--history"]));
+        }
+        self.asked_alike(all)
+    }
+
+    /// This command, about what holds in another scope.
+    fn typed_in(&self, thing: &str, scope: &str) -> Vec<Word> {
+        let mut words = [command(&["datum", "show"]), vec![steps::written(thing)]].concat();
+        if self.history {
+            words.extend(command(&["--history"]));
+        }
+        asked_there(words, &self.asked, scope)
+    }
+
+    fn asked_alike(&self, all: Vec<Word>) -> Vec<Word> {
+        asked_in(all, &self.asked, &self.asked.scopes)
+    }
+
+    pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
+        let Some(view) = cli.view_in_use(self.asked.view.as_deref())? else {
+            return self.as_captured(cli);
+        };
+        let names = cli.names(Some(&view));
+        let id = names.datum(&self.thing)?;
+        let mut asked = self.asked.resolved(&names)?;
+        asked["view"] = view.as_str().into();
+        let got = names.ask(&json!({ "do": "get", "ids": [id], "view": view }))?;
+        let datum = &got["datums"][0];
+        // What connects one that it was merged with is told here too.
+        let merged = strings(&datum["merged_with"]);
+        let mut connected_as = strings(&datum["connected_as"]);
+        let others = match merged.is_empty() {
+            true => Value::Null,
+            false => names.ask(&json!({ "do": "get", "ids": merged, "view": view }))?,
+        };
+        for one in others["datums"].as_array().into_iter().flatten() {
+            connected_as.extend(strings(&one["connected_as"]));
+        }
+        connected_as.sort_unstable();
+        connected_as.dedup();
+        let is_fact = !datum["connects"]["subject"].is_null() && !datum["connects"]["field"].is_null();
+        let reading = Reading {
+            cli,
+            names: &names,
+            asked,
+            id: id.clone(),
+        };
+        let table = facts::table(
+            cli,
+            &names,
+            &reading.asked,
+            (&id, &self.thing),
+            (self.history, !self.at_a_moment()),
+        )?;
+        // What became of a fact is told as the facts tell it.
+        let became = match is_fact {
+            true => None,
+            // It is told as it is now, as of a fact.
+            false if self.at_a_moment() => None,
+            false => reading.became(datum)?,
+        };
+        let head = self.head(&reading, datum, &table, became.as_ref(), is_fact)?;
+        let most = if cli.out.is_json() || cli.out.full {
+            LISTED
+        } else {
+            SHOWN
+        };
+        let mut tables = vec![];
+        let own = own_connections(datum, Some(&head));
+        tables.push(Table {
+            name: "connects",
+            linking: Linking {
+                count: own.len(),
+                counted_all: true,
+                datums: vec![],
+            },
+            rows: own.into_iter().take(most).collect(),
+            named: &["role", "links_to"],
+        });
+        tables.push(linked_by(match connected_as.contains(&"value") {
+            true => reading.linking("value", Some(("kind", "fact")), most)?,
+            false => Linking {
+                counted_all: true,
+                ..Linking::default()
+            },
+        }));
+        if connected_as.contains(&"member") {
+            tables.push(member_of(reading.linking(
+                "member",
+                Some(("kind", "membership")),
+                most,
+            )?));
+        }
+        let others: Vec<&str> = connected_as.to_vec();
+        tables.push(connected_by(&reading, reading.all(&others, most)?));
+        let members = match connected_as.contains(&"set") {
+            true => Some(reading.linking("set", Some(("kind", "membership")), 1)?)
+                .filter(|members| members.count > 0 || !members.counted_all),
+            false => None,
+        };
+        // What replaced a kept answer is one too, also when it does not say again what it was made from.
+        let is_kept = replaced_by(&names, datum)?
+            .iter()
+            .any(|one| !one["connects"]["derived from"].is_null());
+        let all = All {
+            head,
+            facts: table,
+            tables,
+            members,
+            is_fact,
+            is_kept,
+        };
+        match cli.out.is_json() {
+            true => all.json(&reading),
+            false => self.shown(&reading, &view, all),
+        }
+    }
+
+    /// The lines that say what the datum is, each with an identity where a name goes.
+    fn head(
+        &self,
+        reading: &Reading<'_, '_>,
+        datum: &Value,
+        table: &facts::Table,
+        became: Option<&Became>,
+        is_fact: bool,
+    ) -> Result<Map<String, Value>, Stop> {
+        let names = reading.names;
+        let mut head = Map::new();
+        let mut put = |name: &str, value: Value| {
+            if !value.is_null() {
+                head.insert(name.into(), value);
+            }
+        };
+        put("datum", datum["id"].clone());
+        let named = table.detail.iter();
+        let named = named.filter(|row| row["field"] == "name" && row["became"] == "holds");
+        put("name", shown::together(named.map(|row| row["value"].clone()).collect()));
+        let request = json!({ "thing": reading.id, "asked": reading.asked });
+        let aliases = names.aliases_of(&request)?;
+        if !aliases.is_empty() {
+            put("aliases", aliases.into());
+        }
+        let mut marks = shown::marks(datum);
+        // The line `became` tells it.
+        marks.retain(|mark| mark != "removed");
+        if is_fact {
+            put("about", datum["connects"]["subject"][0].clone());
+            put("field", datum["connects"]["field"][0].clone());
+            let (value, links_to) = links::columns(datum);
+            put("value", value);
+            put("links_to", links_to);
+            // What became of it is told as it is now.
+            if self.at_a_moment() {
+                let (since, scope) = facts::since_and_scope(names, &reading.asked, datum)?;
+                put("since", since);
+                put("scope", scope);
+            } else {
+                let row = facts::row_of(names, &reading.asked, datum)?;
+                for column in ["since", "until", "became", "into", "removed_by", "scope"] {
+                    let is_empty = row[column].as_array().is_some_and(Vec::is_empty);
+                    if !is_empty && !(column == "became" && row[column] == "holds") {
+                        put(column, row[column].clone());
+                    }
+                }
+                marks.extend(strings(&row["marks"]).into_iter().map(str::to_owned));
+                marks.sort();
+                marks.dedup();
+            }
+        } else {
+            put("content", datum["content"].clone());
+            if let Some(became) = became {
+                put("became", became.word.into());
+                match became.word {
+                    "removed" => put("removed_by", became.by[0]["recording"]["by"].clone()),
+                    _ => put("into", became.by.iter().map(|one| one["id"].clone()).collect()),
+                }
+            }
+        }
+        if !datum["merged_with"].is_null() {
+            match names.merged_into(&reading.id)? {
+                into if into != reading.id => put("merged_into", into.into()),
+                _ => put("merged_from", datum["merged_with"].clone()),
+            }
+        }
+        for part in ["by", "at", "from", "why"] {
+            put(part, datum["recording"][part].clone());
+        }
+        if !marks.is_empty() {
+            put("marks", marks.into());
+        }
+        Ok(head)
+    }
+
+    fn shown(&self, reading: &Reading<'_, '_>, view: &str, all: All) -> Result<(), Stop> {
+        let (cli, names) = (reading.cli, reading.names);
+        let known = cli.people_of(names, all.named())?;
+        let mut told = Shown::new(cli.out.steps());
+        for (name, value) in &all.head {
+            told.put(
+                name,
+                match name.as_str() {
+                    name if LABELLED.contains(&name) => shown::who(&known, value),
+                    "into" => strings(value).join(" ").into(),
+                    "marks" => strings(value).join("; ").into(),
+                    _ => cli.out.cut(value.clone()),
+                },
+            );
+        }
+        let typed = names.said(&reading.id);
+        let mut is_cut = false;
+        let count = all.facts.detail.len();
+        let none = match self.history {
+            true => format!("0 facts about {:?}", self.thing),
+            false => format!("0 facts hold about {:?}", self.thing),
+        };
+        if all.facts.shown.len() < count {
+            told.put("facts_count", count);
+            is_cut = true;
+        }
+        told.list("facts", all.facts.shown, &none);
+        if let Some(empty) = all.facts.empty {
+            told.put("holding", empty);
+        }
+        if all.facts.dropped {
+            told.put("history_dropped", true);
+        }
+        let also_in = all.facts.also_in.clone();
+        if !also_in.is_empty() {
+            told.put("also_holds_in", cli.named(names, &also_in)?);
+        }
+        for table in all.tables {
+            if table.rows.is_empty() && table.linking.counted_all && table.name != "linked_by" {
+                continue;
+            }
+            // One membership can put a datum in several sets, so its rows are not counted.
+            let listed = match table.name {
+                "connects" => table.rows.len(),
+                _ => table.linking.datums.len(),
+            };
+            if listed < table.linking.count || !table.linking.counted_all {
+                told.put(&format!("{}_count", table.name), table.linking.told());
+                is_cut = true;
+            }
+            // Only the count says something, when none was found among as many as DNA looks at.
+            if table.rows.is_empty() && table.name != "linked_by" {
+                continue;
+            }
+            let mut rows: Vec<Map<String, Value>> =
+                table.rows.iter().filter_map(|row| row.as_object().cloned()).collect();
+            for row in &mut rows {
+                for (column, value) in row.iter_mut() {
+                    *value = match table.named.contains(&column.as_str()) {
+                        true => shown::who(&known, value),
+                        false => cli.out.cut(value.take()),
+                    };
+                }
+            }
+            let rows = shown::filled(rows, &["about", "field", "says", "scope"]);
+            told.list(table.name, rows, &format!("0 facts link to {:?}", self.thing));
+        }
+        if let Some(members) = &all.members {
+            told.put("members", members.told());
+        }
+        if is_cut && !cli.out.full {
+            told.put("more", true);
+            told.steps.again_full();
+        }
+        let mut next: Vec<Vec<Word>> = also_in
+            .iter()
+            .filter_map(Value::as_str)
+            .take(MOST_OFFERED)
+            .map(|scope| self.typed_in(&typed, scope))
+            .collect();
+        for into in strings(&all.head.get("into").cloned().unwrap_or_default()) {
+            next.push(self.typed(into, false));
+        }
+        if all.is_fact {
+            let words = [command(&["fact", "show"]), written(&[&typed]), command(&["--history"])].concat();
+            next.push(self.asked_alike(words));
+        }
+        if all.members.is_some() {
+            next.push(self.asked_alike([command(&["set", "show"]), written(&[&typed])].concat()));
+        }
+        if all.is_kept {
+            next.push([command(&["answer", "check"]), written(&[&typed])].concat());
+        }
+        if all.head.contains_key("aliases") {
+            next.push([command(&["alias", "show"]), written(&[&typed])].concat());
+        }
+        match count {
+            0 if !self.at_a_moment() => {
+                let mut words = [command(&["fact", "add"]), written(&[&typed])].concat();
+                words.push(format!("{FIELD}={VALUE}").into());
+                words.extend([Word::from("--by"), IDENTITY.into()]);
+                next.push(words);
+            }
+            0 => {}
+            _ if !self.history => next.push(self.typed(&typed, true)),
+            _ => {}
+        }
+        for words in next {
+            told.steps.command(&words, Some(view));
+        }
+        cli.out.shown(told);
+        Ok(())
+    }
+
+    /// Shows a datum as it was captured, where no view says what counts.
+    fn as_captured(&self, cli: &Cli<'_>) -> Result<(), Stop> {
+        let names = cli.names(None);
+        let asks_more = self.history
+            || self.at_a_moment()
+            || self.asked.include_all
+            || !self.asked.only.is_empty()
+            || !self.asked.scopes.is_empty();
+        if asks_more || !(is_identity(&self.thing) || names.word(&self.thing)?.is_some()) {
+            return Err(no_view());
+        }
+        let got = names.ask(&json!({ "do": "get", "ids": [self.thing] }))?;
+        let datum = &got["datums"][0];
+        let mut head = Map::new();
+        for (name, value) in [
+            ("datum", datum["id"].clone()),
+            ("content", datum["content"].clone()),
+            ("by", datum["recording"]["by"].clone()),
+            ("at", datum["recording"]["at"].clone()),
+        ] {
+            if !value.is_null() {
+                head.insert(name.into(), value);
+            }
+        }
+        let marks = shown::marks(datum);
+        if !marks.is_empty() || cli.out.is_json() {
+            head.insert("marks".into(), marks.into());
+        }
+        let mut connects = own_connections(datum, None);
+        let count = connects.len();
+        connects.truncate(match cli.out.is_json() || cli.out.full {
+            true => LISTED,
+            false => SHOWN,
+        });
+        let views = names.ask(&json!({ "do": "views" }))?;
+        let views: Vec<&str> = views["views"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(steps::called)
+            .collect();
+        let note = match views.is_empty() {
+            true => "the store has no view, so this is the datum as it was captured",
+            false => "no view is named, so this is the datum as it was captured. A view tells what holds for it",
+        };
+        if cli.out.is_json() {
+            head.insert("connects_count".into(), count.into());
+            head.insert("connects".into(), connects.into());
+            head.insert("note".into(), note.into());
+            head.insert("names".into(), got["names"].clone());
+            cli.out.json(&head.into());
+            return Ok(());
+        }
+        let known = cli.people_of(
+            &names,
+            connects.iter().map(|row| &row["links_to"]).chain(head.get("by")),
+        )?;
+        let mut told = Shown::new(cli.out.steps());
+        for (name, value) in head {
+            let value = match name.as_str() {
+                "by" => shown::who(&known, &value),
+                "marks" => strings(&value).join("; ").into(),
+                _ => cli.out.cut(value),
+            };
+            told.put(&name, value);
+        }
+        if !connects.is_empty() {
+            let rows = connects
+                .iter()
+                .map(|row| json!({ "role": row["role"], "links_to": shown::who(&known, &row["links_to"]) }));
+            if connects.len() < count {
+                told.put("connects_count", count);
+            }
+            told.put("connects", rows.collect::<Vec<_>>());
+            if connects.len() < count && !cli.out.full {
+                told.put("more", true);
+                told.steps.again_full();
+            }
+        }
+        told.put("note", note);
+        for view in views.into_iter().take(MOST_OFFERED) {
+            told.steps.offer(&["datum", "show", &self.thing], Some(view));
+        }
+        if told.steps.is_empty() {
+            told.steps.offer(&["change", "recent"], None);
+        }
+        cli.out.shown(told);
+        Ok(())
+    }
+}
+
+/// All that is told of a datum.
+struct All {
+    head: Map<String, Value>,
+    facts: facts::Table,
+    tables: Vec<Table>,
+    members: Option<Linking>,
+    is_fact: bool,
+    /// Whether it is a kept answer, so that DNA can tell whether it stands.
+    is_kept: bool,
+}
+
+impl All {
+    /// Every identity that is shown with its name.
+    fn named(&self) -> impl Iterator<Item = &Value> {
+        let rows = self.tables.iter().flat_map(|table| {
+            table
+                .rows
+                .iter()
+                .flat_map(|row| table.named.iter().map(move |column| &row[*column]))
+        });
+        self.head
+            .iter()
+            .filter(|(name, _)| LABELLED.contains(&name.as_str()))
+            .map(|(_, value)| value)
+            .chain(rows)
+    }
+
+    fn json(self, reading: &Reading<'_, '_>) -> Result<(), Stop> {
+        let facts = &self.facts.detail;
+        let of_facts = facts
+            .iter()
+            .flat_map(|row| [&row["field"], &row["links_to"], &row["by"], &row["removed_by"]]);
+        let known = reading.cli.people_of(reading.names, self.named().chain(of_facts))?;
+        let mut answer = self.head.clone();
+        for name in ["name", "content"] {
+            answer.entry(name).or_insert(Value::Null);
+        }
+        for name in ["aliases", "marks"] {
+            answer.entry(name).or_insert(json!([]));
+        }
+        answer.insert("facts_count".into(), facts.len().into());
+        answer.insert("history_dropped".into(), self.facts.dropped.into());
+        answer.insert("facts".into(), facts.clone().into());
+        answer.insert("also_holds_in".into(), self.facts.also_in.clone().into());
+        let mut put = |name: &str, linking: &Linking| {
+            answer.insert(format!("{name}_count"), linking.count.into());
+            if !linking.counted_all {
+                answer.insert(format!("{name}_counted_all"), false.into());
+            }
+        };
+        let mut rows = vec![];
+        let mut of_a_set = false;
+        for table in self.tables {
+            put(table.name, &table.linking);
+            of_a_set |= table.name == "member_of";
+            rows.push((table.name, table.rows));
+        }
+        if !of_a_set {
+            put(
+                "member_of",
+                &Linking {
+                    counted_all: true,
+                    ..Linking::default()
+                },
+            );
+            rows.push(("member_of", vec![]));
+        }
+        put(
+            "members",
+            &self.members.unwrap_or(Linking {
+                counted_all: true,
+                ..Linking::default()
+            }),
+        );
+        for (name, rows) in rows {
+            answer.insert(name.into(), rows.into());
+        }
+        answer.insert("names".into(), known["names"].clone());
+        reading.cli.out.json(&answer.into());
+        Ok(())
+    }
+}
+
+/// A row, with the scope when it has one.
+fn in_scope(mut row: Value, one: &Value) -> Value {
+    if !one["scope"].is_null() {
+        row["scope"] = one["scope"].clone();
+    }
+    row
+}
+
+fn alike(mut rows: Vec<Value>) -> Vec<Value> {
+    if rows.iter().any(|row| !row["scope"].is_null()) {
+        for row in &mut rows {
+            row["scope"] = row["scope"].take();
+        }
+    }
+    rows
+}
+
+/// The facts whose value links to it.
+fn linked_by(linking: Linking) -> Table {
+    let row = |one: &Value| {
+        let row = json!({
+            "from": one["connects"]["subject"][0], "field": one["connects"]["field"][0],
+            "by": one["recording"]["by"], "fact": one["id"],
+        });
+        in_scope(row, one)
+    };
+    Table {
+        name: "linked_by",
+        rows: alike(linking.datums.iter().map(row).collect()),
+        linking,
+        named: &["from", "field", "by"],
+    }
+}
+
+/// The sets that it is in.
+fn member_of(linking: Linking) -> Table {
+    let rows = linking.datums.iter().flat_map(|one| {
+        let sets = one["connects"]["set"].as_array().into_iter().flatten();
+        sets.map(move |set| {
+            let row = json!({ "set": set, "by": one["recording"]["by"], "membership": one["id"] });
+            in_scope(row, one)
+        })
+    });
+    Table {
+        name: "member_of",
+        rows: alike(rows.collect()),
+        linking,
+        named: &["set", "by"],
+    }
+}
+
+/// Every other datum that connects it, such as an answer to it, a fact because of it, or a note about it.
+fn connected_by(reading: &Reading<'_, '_>, linking: Linking) -> Table {
+    let row = |one: &Value| {
+        let is_fact = !one["connects"]["field"].is_null();
+        let about = if is_fact {
+            one["connects"]["subject"][0].clone()
+        } else {
+            Value::Null
+        };
+        let row = json!({
+            "role": one["role"], "datum": one["id"], "about": about, "field": one["connects"]["field"][0],
+            "says": reading.cli.says(&reading.asked, one), "by": one["recording"]["by"],
+        });
+        in_scope(row, one)
+    };
+    Table {
+        name: "connected_by",
+        rows: alike(linking.datums.iter().map(row).collect()),
+        linking,
+        named: &["role", "about", "field", "by"],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::HELD_BY;
+    use crate::service::is_a_word;
+
+    #[test]
+    fn each_role_that_holds_a_thing_together_is_a_word_of_dna() {
+        for role in HELD_BY.into_iter() {
+            assert!(is_a_word(role), "R1046: {role}");
+        }
+    }
+}

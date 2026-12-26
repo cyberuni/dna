@@ -1,11 +1,12 @@
 //! What a review of the command line found.
 
+use super::captured;
 use super::names::Ada;
 use serde_json::{json, Value};
 
 fn capture(ada: &Ada, datums: Value) -> Value {
     let request = json!({ "by": ada.me, "datums": datums });
-    ada.json(&["datum", "capture", &request.to_string()])["keys"].clone()
+    ada.json(&["do", &captured(&request.to_string())])["keys"].clone()
 }
 
 fn members(ada: &Ada, set: &str) -> Vec<String> {
@@ -72,11 +73,8 @@ fn a_number_is_taken_only_as_it_was_typed() {
         let shown = ada.json(&["fact", "show", &thing, field]);
         assert_eq!(shown["state"][0]["facts"][0]["content"], held, "R525: {typed}");
         let added = ada.add(&[typed]);
-        assert_eq!(
-            ada.json(&["datum", "get", &added])["datums"][0]["content"],
-            held,
-            "R525: {typed}"
-        );
+        // A name is the text as it was typed.
+        assert_eq!(ada.json(&["datum", "show", &added])["name"], typed, "R885: {typed}");
     }
     ada.done(&["fact", "correct", &thing, "e=2.50"]);
     let shown = ada.json(&["fact", "show", &thing, "e"]);
@@ -142,7 +140,7 @@ fn a_field_that_is_called_like_a_column_is_shown_beside_it() {
         assert!(
             told.help()
                 .iter()
-                .any(|one| one.contains(&format!("datum get {member} "))),
+                .any(|one| one.contains(&format!("datum show {member} "))),
             "R583: {}",
             told.out
         );

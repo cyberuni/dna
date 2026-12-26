@@ -17,8 +17,25 @@ const main = document.getElementById('main')
 const at = (id) => document.getElementById(id)
 
 let current
-let store
+/** The mark of the store, with which each identity in it begins. */
+const about = ask({ do: 'about' }).then(
+	(answer) => answer.store,
+	() => undefined,
+)
 let turn = 0
+
+/** Draws a part again. When the keyboard was in it, it goes to what is in the same place now, or else to the page. */
+function redraw(part, change) {
+	const { activeElement } = document
+	const isInside = part.contains(activeElement)
+	change()
+	if (!isInside) return
+	const same = !part.hidden && activeElement.id && at(activeElement.id)
+	;(same || main).focus({ preventScroll: true })
+}
+
+/** Shows this in place of the page. */
+const put = (...nodes) => redraw(main, () => main.replaceChildren(...nodes))
 
 async function show() {
 	const mine = ++turn
@@ -39,13 +56,13 @@ async function show() {
 		)
 	}
 	if (wrong.length || !kind || (kind.needsId && !address.id)) {
-		at('settings').hidden = true
+		redraw(at('settings'), () => (at('settings').hidden = true))
 		if (!wrong.length) wrong.push('There is no such page.')
-		return main.replaceChildren(el('h1', {}, 'This address cannot be shown'), ...wrong.map((why) => note('bad', why)))
+		return put(el('h1', {}, 'This address cannot be shown'), ...wrong.map((why) => note('bad', why)))
 	}
-	main.replaceChildren(el('p', { class: 'quiet' }, 'Loading…'))
+	put(el('p', { class: 'quiet' }, 'Loading…'))
 	try {
-		const { views } = await ask({ do: 'views' })
+		const [{ views }, store] = await Promise.all([ask({ do: 'views' }), about])
 		if (!isCurrent()) return
 		forget()
 		// The only view is the one in use. With several, the person chooses.
@@ -66,8 +83,8 @@ async function show() {
 				if (!(error instanceof Refused)) throw error
 			})
 		if (!isCurrent()) return
-		settings.draw(screen, kind)
-		if (!view && kind.needsView) return main.replaceChildren(...noView(screen))
+		redraw(at('settings'), () => settings.draw(screen, kind))
+		if (!view && kind.needsView) return put(...noView(screen))
 		const opened = await kind.open(screen)
 		if (!isCurrent()) return opened?.close?.()
 		current = { ...opened, is: `${address.page} ${address.id}`, busy: Boolean(opened?.first), next: 0 }
@@ -79,10 +96,10 @@ async function show() {
 
 function failed(error) {
 	if (error instanceof Refused) {
-		main.replaceChildren(el('h1', {}, 'DNA cannot answer this'), note('bad', settings.refuse(error)))
+		put(el('h1', {}, 'DNA cannot answer this'), note('bad', settings.refuse(error)))
 	} else {
 		if (!(error instanceof Lost)) console.error(error)
-		main.replaceChildren(el('h1', {}, 'This page could not be loaded'), note('bad', error.message))
+		put(el('h1', {}, 'This page could not be loaded'), note('bad', error.message))
 	}
 }
 
@@ -163,21 +180,34 @@ at('find').addEventListener('submit', async (event) => {
 	const wanted = at('find-text').value.trim()
 	if (!wanted) return
 	const { settings: given } = read()
-	const go = (id) => (location.hash = write({ page: 'datum', id, settings: given }))
-	if (wanted.startsWith(`${store}/`) && /^\d+$/.test(wanted.slice(store.length + 1))) return go(wanted)
-	turn++
+	const go = (id) => {
+		const from = location.href
+		location.hash = write({ page: 'datum', id, settings: given })
+		// The browser does not tell of a move to where the person is already.
+		if (location.href === from) show()
+	}
+	// What is found is shown there. Whoever goes back to the search from now on stays in it.
+	main.focus({ preventScroll: true })
+	const mine = ++turn
+	// The person looked for something else since, or opened another page.
+	const isLate = () => mine !== turn
 	current = undefined
+	const store = await about
+	if (isLate()) return
+	if (wanted.startsWith(`${store}/`) && /^\d+$/.test(wanted.slice(store.length + 1))) return go(wanted)
 	try {
 		const { views } = await ask({ do: 'views' })
+		if (isLate()) return
 		const view = given.view ?? (views.length === 1 ? views[0].id : undefined)
-		if (!view) return main.replaceChildren(...noView({ page: 'changes', views, given }))
+		if (!view) return put(...noView({ page: 'changes', views, given }))
 		const { recorded_by, only } = given
 		const asked = { view, recorded_by, only: only === 'every' ? only : only?.split(',') }
 		const answer = await ask({ do: 'alias', alias: wanted, asked })
+		if (isLate()) return
 		know(answer)
 		if (answer.datums.length === 1) return go(answer.datums[0])
 		if (answer.datums.length) {
-			return main.replaceChildren(
+			return put(
 				el('h1', {}, `“${wanted}” leads to ${answer.datums.length} datums`),
 				el(
 					'ul',
@@ -191,20 +221,31 @@ at('find').addEventListener('submit', async (event) => {
 			() => undefined,
 			(error) => error,
 		)
+		if (isLate()) return
 		if (!why) return go(wanted)
 		const other = why.cause === 'another-store' ? ' It looks like an identity from another store.' : ''
-		main.replaceChildren(el('h1', {}, 'Nothing found'), note('', `Nothing has the alias “${wanted}”.${other}`))
+		put(el('h1', {}, 'Nothing found'), note('', `Nothing has the alias “${wanted}”.${other}`))
 		say('Nothing found')
 	} catch (error) {
-		failed(error)
+		if (!isLate()) failed(error)
 	}
 })
 
-addEventListener('hashchange', async () => {
-	await show()
-	// The page changed under the reader, as it does when a link is followed.
-	main.focus({ preventScroll: true })
+addEventListener('hashchange', () => {
+	// The page changes under the reader, as it does when a link is followed. The keyboard moves at once and not when all of
+	// the page was read, because by then the person may be typing somewhere.
+	if (document.activeElement !== at('find-text')) main.focus({ preventScroll: true })
+	show()
 })
-store = (await ask({ do: 'about' }).catch(() => ({}))).store
+// What was found is shown without a new address, so a link can lead to the one that is there already.
+document.addEventListener('click', (event) => {
+	const isPlain = event.button === 0 && !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
+	const to = event.target.closest?.('a[href]')
+	// A page that is shown stays as it is, with what the person typed in it.
+	if (current || !isPlain || event.defaultPrevented || to?.id === 'skip' || to?.href !== location.href) return
+	event.preventDefault()
+	main.focus({ preventScroll: true })
+	show()
+})
 show()
 listen()

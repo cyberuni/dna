@@ -1,6 +1,6 @@
 //! A store in memory: the plainest thing that satisfies the ports. The SQLite store must agree with it.
 
-use crate::ask::words::caseless;
+use crate::ask::{newest::is_for_itself, words::caseless};
 use crate::{
     ask::{Network, Proposed, Refusal, Toward, Words},
     capture::{prepare, Capture, CaptureRefusal, Written},
@@ -301,6 +301,19 @@ impl Network for Memory {
             .into_iter()
             .map(proposed)
             .collect())
+    }
+
+    fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
+        let mut found = vec![];
+        for (id, datum) in self.datums.range(Id::FIRST_MINTED..).rev() {
+            if before.is_some_and(|before| *id >= before) || !is_for_itself(datum) {
+                continue;
+            }
+            if found.len() < most {
+                found.push(*id);
+            }
+        }
+        Ok(found)
     }
 
     fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {

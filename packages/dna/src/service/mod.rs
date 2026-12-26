@@ -38,6 +38,11 @@ pub const SOON: Duration = Duration::from_secs(20);
 /// How often a service that is about to change is looked at again.
 const LOOK_AGAIN: Duration = Duration::from_millis(20);
 
+/// Whether a text is a word of the starting vocabulary, which names a role as it stands.
+pub fn is_a_word(text: &str) -> bool {
+    crate::datum::vocabulary::named(text).is_some()
+}
+
 pub fn refused(cause: &str, message: impl Into<String>) -> Refused {
     serde_json::json!({ "cause": cause, "message": message.into() })
 }

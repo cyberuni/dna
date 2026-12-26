@@ -273,7 +273,6 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         correctors(|to, role| self.attached(to, role), id)
     }
 
-    /// K24: some counted correction of it is not itself corrected.
     /// The corrections that make a datum corrected.
     pub fn corrected_by(&self, id: Id) -> Result<Vec<Id>, Refusal> {
         let mut by = vec![];
@@ -285,6 +284,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(by)
     }
 
+    /// K24: some counted correction of it is not itself corrected.
     pub fn is_corrected(&self, id: Id) -> Result<bool, Refusal> {
         if let Some(corrected) = self.corrected.borrow().get(&id) {
             return Ok(*corrected);
@@ -301,7 +301,8 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(corrected)
     }
 
-    pub(crate) fn stands(&self, id: Id) -> Result<bool, Refusal> {
+    /// It counts, and nobody corrected it.
+    pub fn stands(&self, id: Id) -> Result<bool, Refusal> {
         Ok(self.counted(id)? && !self.is_corrected(id)?)
     }
 
@@ -414,6 +415,30 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             }
         }
         Ok(by)
+    }
+
+    /// The removals of a datum, and what ended it by following it, in the scopes that the datum is of itself.
+    pub fn what_ended(&self, id: Id) -> Result<(Vec<Id>, Vec<Id>), Refusal> {
+        let its_own = self.scopes_of(id)?;
+        let scopes: Vec<Option<Id>> = match its_own.is_empty() {
+            true => vec![None],
+            false => its_own.into_iter().map(Some).collect(),
+        };
+        let (mut removed_by, mut followed_by) = (vec![], vec![]);
+        for scope in scopes {
+            let at = match self.at(scope) {
+                // The time that is asked about can be none of a story.
+                Err(Refusal::NotOnTimeline { .. }) => continue,
+                at => at?,
+            };
+            removed_by.extend(self.removed_by(id, scope, at)?);
+            followed_by.extend(self.followers(id, scope, at, 100)?.into_iter().map(|(id, _)| id));
+        }
+        for found in [&mut removed_by, &mut followed_by] {
+            found.sort_unstable();
+            found.dedup();
+        }
+        Ok((removed_by, followed_by))
     }
 
     /// The removals in effect at the time that is asked about.
@@ -687,7 +712,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     }
 
     /// The things merged with this one, itself included.
-    pub(super) fn merged(&self, thing: Id) -> Result<Vec<Id>, Refusal> {
+    pub fn merged(&self, thing: Id) -> Result<Vec<Id>, Refusal> {
         let mut all = vec![thing];
         let mut next = 0;
         while next < all.len() {

@@ -190,6 +190,32 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(states)
     }
 
+    /// The scopes that were not asked about in which a fact about a thing holds now, of one field or of any.
+    pub fn other_scopes(&self, thing: Id, field: Option<Id>) -> Result<Vec<Id>, Refusal> {
+        self.named(thing)?;
+        let mut found = BTreeSet::new();
+        for thing in self.merged(thing)? {
+            for id in self.attached(thing, v::SUBJECT)? {
+                let of = self.held(id)?.one(v::FIELD);
+                if of.is_none() || field.is_some_and(|field| of != Some(field)) {
+                    continue;
+                }
+                for scope in self.scopes_of(id)? {
+                    if self.scopes.contains(&Some(scope)) || found.contains(&scope) {
+                        continue;
+                    }
+                    match self.holds(id, Some(scope)) {
+                        Ok(true) => found.insert(scope),
+                        // The moment that is asked about can be none of a story.
+                        Ok(false) | Err(Refusal::NotOnTimeline { .. }) => continue,
+                        Err(other) => return Err(other),
+                    };
+                }
+            }
+        }
+        Ok(found.into_iter().collect())
+    }
+
     /// The facts of a field that count and that its state does not give: what was corrected, what was removed, what
     /// ended, and what starts later. The oldest first (R1033).
     pub fn others(&self, thing: Id, state: &FieldState) -> Result<Others, Refusal> {

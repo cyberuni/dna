@@ -33,21 +33,21 @@ dna thread list
 dna change recent --most 50
 ```
 
-`datum search` comes first. It finds the datums whose own text holds every word you give, such as a name, a note or a message. A word also finds longer words that begin with it, so give the shortest beginning you are sure of. For a fact, the row also names the thing, and `dna datum show <thing>` says what holds for it. A word of an alias or a name finds the thing itself, once.
+`datum search` comes first. It finds the datums whose own text holds every word you give. A word also finds longer words that begin with it, so give a short beginning. For a fact, the row also names the thing. A word of an alias or a name finds the thing itself, once.
 
-`datum show` takes an alias or a name that you know. A command takes an identity, such as `7f3k9m2q/1042`, an alias, or a name. A name is what the field `name` holds. An exact match comes first. Without one, letter case is not regarded. Search first when you do not know the name. When a name leads to several, give one of them an alias with `dna alias add <identity> <alias>`. `dna alias show <alias>` says what an alias leads to, and `dna alias change` and `dna alias remove` take it from there.
+`dna datum show <thing>` shows all about it, with what links to it. `dna datum` lists the newest things and notes. A command takes an identity, such as `7f3k9m2q/1042`, an alias, or a name. A name is what the field `name` holds. An exact match comes first. Without one, letter case is not regarded. When a name leads to several, give one of them an alias with `dna alias add <identity> <alias>`. `dna alias change` and `dna alias remove` take it from there.
 
 ### Record a thing and facts about it
 
 Give each thing, and each person whom the view does not include, an alias of the form kind:name.
 
 ```sh
-dna datum add --name 'web server' --alias server:web
-dna fact add server:web 'Ubuntu version'=22.04 offset=-5
+dna datum add 'web server' 'Ubuntu version'=22.04 --alias server:web
+dna fact add server:web owner=@<user> offset=-5
 dna datum show server:web
 ```
 
-Write each fact as `field=value`. The first `=` parts them. Put quotes around a text with spaces; `=` needs none. `fact add` always adds: when the field then holds several values, the answer lists them under `holds`, with who said each. A new value of one fact stands alone: put `--` before a value that starts with a dash, after all options.
+The name comes first. Write each fact as `field=value`; the first `=` parts them. Put quotes around a text with spaces. A longer text goes in the field `text`. An `@` before the value links to a datum: `owner=@ann`. Without it the value is only the word, so link whenever you mean a datum. A text that starts with an `@` takes two: `@@ann`. `fact add` always adds: when the field then holds several values, the answer lists them under `holds`. A new value of one fact stands alone: put `--` before a value that starts with a dash, after all options.
 
 ### Change a fact without losing the old one
 
@@ -75,7 +75,7 @@ dna datum show server:web --recorded-by <point>
 ### Keep a list
 
 ```sh
-dna datum add --name Groceries --alias list:groceries
+dna datum add Groceries --alias list:groceries
 dna set add list:groceries --name Milk --alias item:milk
 dna fact add item:milk done=true
 dna set show list:groceries --without-field done
@@ -86,14 +86,14 @@ Any value of `done` leaves the member out. The last command is refused while not
 ### Talk in a thread
 
 ```sh
-dna datum add --name Plans --alias thread:plans
+dna datum add Plans --alias thread:plans
 dna thread post thread:plans 'Shall we ship?' --awaits <person>
 dna thread read thread:plans --part last --most 20
 dna inbox
 dna thread post thread:plans 'Yes' --answers <message>
 ```
 
-`inbox` lists what waits for you. `--direction` on a post asks agents to act. To end a wait without an answer, run `dna datum connections <message> --role subject`, find the datum whose field is `awaits` with `dna datum get <datum>`, and run `dna fact add <wait> 'dealt with'=true`.
+`inbox` lists what waits for you. `--direction` on a post asks agents to act. To end a wait without an answer, run `dna datum show <message>`, take the identity under `fact` in the row whose field is `awaits`, and run `dna fact add <fact> 'dealt with'=true`.
 
 ### Keep an answer
 
@@ -117,4 +117,4 @@ dna docs <topic>
 dna <command> --help
 ```
 
-These fit the version that is installed. The website describes the newest. `help` lines in an answer offer what may come next, and `--full` shows everything. When a command is refused, read `cause` and the message.
+These fit the version that is installed. The website describes the newest. `help` lines in an answer offer what may come next, and `--full` shows everything. When a command is refused, read the message.

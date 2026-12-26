@@ -114,8 +114,11 @@ export interface Requests {
 		also?: { fact: Id; content?: Content; value?: Id }[]
 	} & Why
 	get: { ids: Id[]; view?: string }
-	/** With `others_too`, each field also gives the facts that do not hold, and what became of each. */
-	state: { thing: Id; field?: Id; others_too?: boolean; asked?: Asked }
+	/**
+	 * With `others_too`, each field also gives the facts that do not hold, and what became of each. With `scopes_too`, the
+	 * answer names the other scopes in which a fact about the thing holds.
+	 */
+	state: { thing: Id; field?: Id; others_too?: boolean; scopes_too?: boolean; asked?: Asked }
 	members: { set: Id; fields?: Id[]; without?: Without[]; after?: Id; part?: Part; asked?: Asked }
 	timeline: { scope: Id; asked?: Asked }
 	threads: { most?: number; asked?: Asked }
@@ -134,10 +137,23 @@ export interface Requests {
 		/** Also give what was corrected or removed. */
 		corrected_too?: boolean
 		without?: Without[]
+		/** Give only the datums of this kind. */
+		kind?: Kind
+		/** Leave out the datums of this kind. Not with `kind`. */
+		not_kind?: Kind
+		/** Also what connects a datum that was merged with this one. For a `part` of what connects one datum. */
+		merged_too?: boolean
 		after?: Id
 		part?: Part
+		/** Also count all the matches, and look at no more than so many datums. For one datum in one role. */
+		count_to?: number
 		asked?: Asked
 	}
+	/**
+	 * The things and notes that were recorded last, the latest first, at most 100 without `most`. What only says something
+	 * of another datum, such as a fact, a membership or an alias, is none. Without a view, `fields` give no state.
+	 */
+	newest: { before?: Id; most?: number; fields?: Id[]; asked?: Omit<Asked, 'at' | 'scopes'> }
 	steps: { from: Id; ways: Way[]; steps?: number; most?: number; asked?: Asked }
 	/** Whether kept answers still stand. Each must name what it was `derived from`. */
 	fresh: { answers: Id[]; asked?: Omit<Asked, 'at'> }
@@ -227,6 +243,22 @@ export interface FieldState {
 	/** Given with `others`: some that would be among them were dropped. */
 	others_dropped?: boolean
 }
+
+/** What stands about a datum in the view that the request named. Each is given only when there is one. */
+export interface Standing {
+	corrected_by?: Id[]
+	removed_by?: Id[]
+	/** What followed it and has started, so that it holds no longer. */
+	followed_by?: Id[]
+	/** The datums that it was merged with. */
+	merged_with?: Id[]
+}
+
+/**
+ * What a datum that connects others is: a `fact` names a thing and a field, a `membership` a member and a set, and what
+ * is `held` is a record of DNA itself, such as an alias, a merge, a view, or a removal. A note is `other`.
+ */
+export type Kind = 'fact' | 'membership' | 'held' | 'other'
 
 export interface Member extends Datum {
 	membership: Id
@@ -337,9 +369,14 @@ export interface Answers {
 	post: { message: Id; by: Id; point: Id; at: string }
 	edit: { fact: Id; also?: Id[]; point: Id }
 	get: {
-		datums: (Datum & { recording: Recording | null; connected_as: Id[]; erasure: 'pending' | 'finished' | null })[]
+		datums: (Datum & {
+			recording: Recording | null
+			connected_as: Id[]
+			erasure: 'pending' | 'finished' | null
+		} & Standing)[]
 	} & Named
-	state: { state: FieldState[] } & Named
+	/** `also_holds_in` is given when the question asked for `scopes_too`. */
+	state: { state: FieldState[]; also_holds_in?: Id[] } & Named
 	members: { sets: ({ scope: Id | null; members: Member[] } & Further)[] } & Named
 	/** `null` when the scope uses ordinary dates. */
 	timeline: { points: Id[] | null } & Named
@@ -369,7 +406,21 @@ export interface Answers {
 			history_dropped: boolean
 		}[]
 	} & Named
-	connecting: { answers: ({ scope: Id | null; datums: Match[]; history_dropped: boolean } & Further)[] } & Named
+	connecting: {
+		answers: ({
+			scope: Id | null
+			datums: Match[]
+			history_dropped: boolean
+			/** With `count_to`: how many matches there are. When it is not `counted_all`, there can be more. */
+			count?: number
+			counted_all?: boolean
+		} & Further)[]
+	} & Named
+	newest: {
+		datums: (Datum & { recording: Recording | null; state?: FieldState[] })[]
+		more: boolean
+		next: Id | null
+	} & Named
 	steps: {
 		answers: {
 			scope: Id | null

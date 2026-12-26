@@ -1,6 +1,6 @@
 //! What is left: a question without what something else is attached to, from after a datum on.
 
-use super::{Network, Place, Reader, Refusal};
+use super::{Made, Network, Place, Reader, Refusal, Which};
 use crate::datum::{vocabulary as v, Id, Recording};
 
 /// Leaves out a datum that something connects in this role, when that one also connects all the others.
@@ -14,10 +14,30 @@ pub struct Condition {
     pub author: Option<Id>,
 }
 
-#[derive(Clone, Debug, PartialEq, Default)]
+#[derive(Clone, PartialEq, Default)]
 pub struct Only {
     pub without: Vec<Condition>,
+    /// Only what is of these kinds, such as what is about a thing and is no fact.
+    pub which: Option<Which>,
+    /// Also what connects a datum that was merged with the one that is asked about.
+    pub merged_too: bool,
     pub after: Option<Id>,
+}
+
+/// A continuation of a long list is checked against this text, also one that an earlier DNA gave. So a part that came
+/// later is only told where it says something.
+impl std::fmt::Debug for Only {
+    fn fmt(&self, to: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut told = to.debug_struct("Only");
+        told.field("without", &self.without).field("after", &self.after);
+        if let Some(which) = &self.which {
+            told.field("which", which);
+        }
+        if self.merged_too {
+            told.field("merged_too", &true);
+        }
+        told.finish()
+    }
 }
 
 impl<N: Network + ?Sized> Reader<'_, N> {
@@ -41,6 +61,11 @@ impl<N: Network + ?Sized> Reader<'_, N> {
 
     /// Whether a condition leaves this member or match out (R294).
     pub(super) fn is_left_out(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+        if let Some(which) = self.only.which {
+            if !which.takes(Made::of_datum(&*self.held(id)?)) {
+                return Ok(true);
+            }
+        }
         for condition in &self.only.without {
             // Without anybody in the named role, nothing is by the right author.
             let authors = condition.author.map(|role| self.authors(id, role)).transpose()?;

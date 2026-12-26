@@ -31,7 +31,7 @@ fn as_json(typed: &[&str]) -> &'static [&'static str] {
 }
 
 /// What this program and its service say to each other (D107). A service that says less is replaced.
-const SPEAKS: u32 = 6;
+const SPEAKS: u32 = 7;
 
 struct Place {
     folder: tempfile::TempDir,
@@ -65,6 +65,25 @@ impl Place {
 
     fn dna(&self, typed: &[&str]) -> Result<Value, Value> {
         told(&self.command(typed).output().unwrap())
+    }
+
+    /// A datum as it was captured.
+    fn got(&self, id: &str) -> Value {
+        self.dna(&["do", &json!({ "do": "get", "ids": [id] }).to_string()])
+            .unwrap()["datums"][0]
+            .clone()
+    }
+
+    /// Captures a datum with this content.
+    fn note(&self, content: &str, by: &str) -> Result<Value, Value> {
+        self.capture(&json!({ "by": by, "datums": [{ "content": content }] }).to_string())
+    }
+
+    /// Sends a capture through `do`.
+    fn capture(&self, capture: &str) -> Result<Value, Value> {
+        let mut request: Value = serde_json::from_str(capture).unwrap();
+        request["do"] = "capture".into();
+        self.dna(&["do", &request.to_string()])
     }
 
     /// Sets up a view, and gives the identity of the person who did.
@@ -201,7 +220,7 @@ fn a_killed_service_loses_nothing_it_confirmed() {
                 let mut confirmed = vec![];
                 for at in 0..200 {
                     let text = format!("{round}.{writer}.{at}");
-                    match place.dna(&["datum", "add", &text, "--by", me]) {
+                    match place.note(&text, me) {
                         Ok(_) => confirmed.push(text),
                         // It may or may not be held: the command says so, and does not send it again.
                         Err(refused) => {
@@ -270,7 +289,7 @@ fn a_follower_hears_a_change_at_once() {
     assert_eq!(first, json!({ "point": first["point"] }), "R303, R573");
     for text in ["one", "two"] {
         let said = Instant::now();
-        place.dna(&["datum", "add", text, "--by", &me]).unwrap();
+        place.note(text, &me).unwrap();
         let heard = follower.next();
         assert_eq!(heard["datums"][0]["content"], text);
         assert!(said.elapsed() < Duration::from_secs(2), "{:?}", said.elapsed());
@@ -337,7 +356,7 @@ fn an_unused_service_stops_and_the_next_command_starts_it() {
     let mut service = place.command(&["serve", "--idle-minutes", "0"]).spawn().unwrap();
     assert!(service.wait().unwrap().success());
     let me = place.me();
-    place.dna(&["datum", "add", "still here", "--by", &me]).unwrap();
+    place.note("still here", &me).unwrap();
     assert!(place.texts().contains(&"still here".into()));
 }
 
@@ -402,8 +421,8 @@ fn what_cannot_be_a_store_is_refused_and_left_alone() {
 fn a_request_can_be_piped_in() {
     let place = Place::new();
     let me = place.me();
-    let mut command = place.command(&["datum", "capture"]).spawn().unwrap();
-    let capture = json!({ "by": me, "datums": [{ "key": "a", "content": "é\n\"" }] });
+    let mut command = place.command(&["do"]).spawn().unwrap();
+    let capture = json!({ "do": "capture", "by": me, "datums": [{ "key": "a", "content": "é\n\"" }] });
     command
         .stdin
         .take()
@@ -412,10 +431,7 @@ fn a_request_can_be_piped_in() {
         .unwrap();
     let captured = told(&command.wait_with_output().unwrap()).unwrap();
     let id = captured["keys"]["a"].as_str().unwrap();
-    assert_eq!(
-        place.dna(&["datum", "get", id]).unwrap()["datums"][0]["content"],
-        "é\n\""
-    );
+    assert_eq!(place.got(id)["content"], "é\n\"");
 }
 
 #[test]
@@ -476,7 +492,7 @@ fn an_agent_uses_the_store_as_itself() {
     assert_eq!(found["supportedVersions"], json!(["2026-07-28"]));
     assert!(found["instructions"].as_str().unwrap().contains(&me));
     let listed = agent.ask("tools/list", &modern);
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 22);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 23);
 
     let datums = json!([{ "key": "thing" }, { "key": "field" },
         { "content": "plan", "connects": { "subject": "#thing", "field": "#field" } }]);
@@ -540,7 +556,7 @@ fn an_agent_of_the_older_protocol_waits_without_holding_up_its_other_calls() {
     assert_eq!(agent.ask("ping", &json!({}))["id"], "ping");
     // Had it been held up by the wait, the answer of the wait would come first.
     assert_eq!(agent.call("dna_about", &json!({}))["isError"], false, "R536");
-    place.dna(&["datum", "add", "news", "--by", &me]).unwrap();
+    place.note("news", &me).unwrap();
     let heard = agent.hear();
     assert_eq!(heard["id"], 7);
     assert_eq!(
@@ -569,9 +585,7 @@ fn a_service_that_stops_for_lack_of_use_refuses_nobody() {
                 let (place, me) = (&place, &me);
                 scope.spawn(move || {
                     for at in 0..15 {
-                        place
-                            .dna(&["datum", "add", &format!("w{writer}.{at}"), "--by", me])
-                            .unwrap();
+                        place.note(&format!("w{writer}.{at}"), me).unwrap();
                         thread::sleep(Duration::from_millis(7 * writer + 11));
                     }
                 })
@@ -595,7 +609,7 @@ fn a_service_is_replaced_when_it_is_too_old_and_not_for_its_version() {
     thread::sleep(Duration::from_millis(300));
 
     place.tell("version", &json!("999.0.0"));
-    place.dna(&["datum", "add", "one", "--by", &me]).expect("R507");
+    place.note("one", &me).expect("R507");
     assert_eq!(place.door()["process"], first["process"], "R507");
     place.tell("version", &json!("0.0.0-old"));
     place.dna(&["store", "show"]).expect("R554");
@@ -609,7 +623,7 @@ fn a_service_is_replaced_when_it_is_too_old_and_not_for_its_version() {
     waiting.send(&json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": wait }));
     thread::sleep(Duration::from_millis(300));
     place.tell("speaks", &json!(0));
-    place.dna(&["datum", "add", "two", "--by", &me]).unwrap();
+    place.note("two", &me).unwrap();
     assert_ne!(place.door()["process"], first["process"], "R506");
     let heard = waiting.hear();
     assert_eq!(
@@ -632,8 +646,8 @@ fn a_service_is_replaced_when_it_is_too_old_and_not_for_its_version() {
 fn a_request_that_is_too_large_is_refused_as_such() {
     let place = Place::new();
     let me = place.me();
-    let mut command = place.command(&["datum", "capture"]).spawn().unwrap();
-    let capture = json!({ "by": me, "datums": [{ "content": "x".repeat(65 * 1024 * 1024) }] });
+    let mut command = place.command(&["do"]).spawn().unwrap();
+    let capture = json!({ "do": "capture", "by": me, "datums": [{ "content": "x".repeat(65 * 1024 * 1024) }] });
     command
         .stdin
         .take()
@@ -675,7 +689,7 @@ fn a_follower_that_stops_before_the_first_change_goes_on_from_its_point() {
     let me = place.me();
     let follow = |after| Follower::new(&place, after).next();
     let told = follow("now");
-    place.dna(&["datum", "add", "missed", "--by", &me]).unwrap();
+    place.note("missed", &me).unwrap();
     // From a point there is no such line: the first one is the change after it.
     let next = follow(told["point"].as_str().unwrap());
     assert_eq!(next["datums"][0]["content"], "missed", "R301, R303");
@@ -691,7 +705,7 @@ fn a_follower_from_now_misses_nothing_when_dna_stops() {
     // It was given no change yet.
     for text in ["one", "two", "three"] {
         place.kill();
-        place.dna(&["datum", "add", text, "--by", &me]).unwrap();
+        place.note(text, &me).unwrap();
     }
     for text in ["one", "two", "three"] {
         let heard = follower.next();
@@ -752,14 +766,10 @@ fn text_and_numbers_are_told_apart_on_the_command_line() {
         ("true", json!(true)),
         ("[1]", json!("[1]")),
     ] {
-        let id = place.dna(&["datum", "add", typed, "--by", &me]).unwrap()["ids"][0]
-            .as_str()
-            .unwrap()
-            .to_owned();
-        assert_eq!(
-            place.dna(&["datum", "get", &id]).unwrap()["datums"][0]["content"],
-            content
-        );
+        let typed = format!("holds={typed}");
+        let made = place.dna(&["datum", "add", "it", &typed, "--by", &me, "--view", "chat"]);
+        let id = made.unwrap()["ids"].as_array().unwrap().last().unwrap().clone();
+        assert_eq!(place.got(id.as_str().unwrap())["content"], content);
     }
 }
 
@@ -806,7 +816,7 @@ fn an_agent_whose_fixed_author_is_unknown_records_nothing() {
     let me = place.me();
     let new = json!({ "do": "new-view", "name": "x", "by": me, "include": [me], "may_drop": ["text"] });
     place.dna(&["do", &new.to_string()]).unwrap();
-    let thread = place.dna(&["datum", "add", "a thread", "--by", &me]).unwrap()["ids"][0].clone();
+    let thread = place.note("a thread", &me).unwrap()["ids"][0].clone();
     let fact = json!({ "content": "a", "connects": { "subject": thread, "field": "text" } });
     let fact = json!({ "do": "capture", "by": me, "datums": [fact] });
     let fact = place.dna(&["do", &fact.to_string()]).unwrap()["ids"][0].clone();
@@ -905,7 +915,7 @@ fn a_batch_is_answered_as_one_and_a_cancelled_call_is_not() {
     thread::sleep(Duration::from_millis(300));
     agent.send(&json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 3 } }));
     thread::sleep(Duration::from_millis(100));
-    place.dna(&["datum", "add", "news", "--by", &me]).unwrap();
+    place.note("news", &me).unwrap();
     thread::sleep(Duration::from_millis(300));
     agent.send(&json!({ "jsonrpc": "2.0", "id": "after", "method": "ping" }));
     assert_eq!(agent.hear()["id"], "after", "R537: the cancelled call is not answered");
@@ -925,7 +935,7 @@ fn a_batch_is_answered_as_one_and_a_cancelled_call_is_not() {
 fn a_service_does_not_stop_before_an_erasure_is_finished() {
     let place = Place::new();
     let me = place.me();
-    let secret = place.dna(&["datum", "add", "secret", "--by", &me]).unwrap()["ids"][0]
+    let secret = place.note("secret", &me).unwrap()["ids"][0]
         .as_str()
         .unwrap()
         .to_owned();
@@ -953,10 +963,7 @@ fn a_service_does_not_stop_before_an_erasure_is_finished() {
     let since = Instant::now();
     assert!(service.wait().unwrap().success());
     assert!(since.elapsed() < Duration::from_secs(12));
-    assert_eq!(
-        place.dna(&["datum", "get", &secret]).unwrap()["datums"][0]["erasure"],
-        "finished"
-    );
+    assert_eq!(place.got(&secret)["erasure"], "finished");
 }
 
 #[test]
@@ -996,19 +1003,12 @@ fn a_service_starts_at_once_while_another_program_holds_up_an_erasure() {
 fn a_command_reads_the_end_of_a_long_list() {
     let place = Place::new();
     let me = place.me();
-    let set = place.dna(&["datum", "add", "--by", &me, "a set"]).unwrap()["ids"][0]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let set = place.note("a set", &me).unwrap()["ids"][0].as_str().unwrap().to_owned();
     let mut ids = vec![];
     for at in ["1", "2", "3"] {
-        let one = place.dna(&["datum", "add", "--by", &me, at]).unwrap()["ids"][0]
-            .as_str()
-            .unwrap()
-            .to_owned();
-        let (member, of) = (format!("member={one}"), format!("set={set}"));
+        let one = place.note(at, &me).unwrap()["ids"][0].as_str().unwrap().to_owned();
         place
-            .dna(&["datum", "add", "--by", &me, at, "--connect", &member, "--connect", &of])
+            .dna(&["set", "add", &set, &one, "--by", &me, "--view", "chat"])
             .unwrap();
         ids.push(one);
     }
@@ -1156,13 +1156,13 @@ fn a_command_takes_its_view_from_the_environment() {
         { "key": "ann" },
         { "key": "fact", "content": "Ann", "connects": { "subject": "#ann", "field": "name" } },
     ] });
-    let made = place.dna(&["datum", "capture", &capture.to_string()]).unwrap();
+    let made = place.capture(&capture.to_string()).unwrap();
     let id = |key: &str| made["keys"][key].as_str().unwrap().to_owned();
     let (ann, fact) = (id("ann"), id("fact"));
     let in_chat = |typed: &[&str]| told(&place.command(typed).env("DNA_VIEW", "chat").output().unwrap());
     in_chat(&["fact", "correct", &fact, "Anna", "--by", &me]).unwrap();
     let state = in_chat(&["datum", "show", &ann]).unwrap();
-    assert_eq!(state["state"][0]["facts"][0]["content"], "Anna");
+    assert_eq!(state["name"], "Anna");
     let recent = in_chat(&["change", "recent"]).unwrap();
     assert_eq!(recent["names"][&ann], "Anna");
     // Dropping cannot be undone, so it wants the view named.
@@ -1183,7 +1183,7 @@ fn what_was_confirmed_is_answered_however_the_service_changed_in_between() {
     let changes: [&dyn Fn(); 2] = [&|| place.kill(), &older];
     for (at, change) in changes.into_iter().enumerate() {
         let text = format!("note {at}");
-        place.dna(&["datum", "add", &text, "--by", &me]).unwrap();
+        place.note(&text, &me).unwrap();
         confirmed.insert(text);
         let before = place.door()["process"].clone();
         change();
@@ -1450,7 +1450,7 @@ fn a_wait_ends_with_a_change_or_with_the_point_to_go_on_from() {
     agent.send(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": wait }));
     thread::sleep(Duration::from_millis(300));
     let since = Instant::now();
-    place.dna(&["datum", "add", "news", "--by", &me]).unwrap();
+    place.note("news", &me).unwrap();
     let heard = agent.hear();
     assert!(since.elapsed() < Duration::from_secs(5), "R545: {:?}", since.elapsed());
     assert_eq!(
@@ -1474,7 +1474,7 @@ fn a_wait_that_is_cut_off_can_be_sent_again_from_the_same_point() {
     let cut = agent.hear();
     assert_eq!(cut["result"]["structuredContent"]["cause"], "result-not-known", "R550");
     for text in ["one", "two"] {
-        place.dna(&["datum", "add", text, "--by", &me]).unwrap();
+        place.note(text, &me).unwrap();
     }
     let again = agent.call("dna_changes", &json!({ "after": point, "wait_seconds": 30 }));
     let said: Vec<Value> = again["structuredContent"]["changes"]
@@ -1504,7 +1504,7 @@ fn let_in(place: &Place) -> (u16, String) {
 fn without_the_key_nothing_is_read_or_done() {
     let place = Place::new();
     let me = place.me();
-    place.dna(&["datum", "add", "a-secret", "--by", &me]).unwrap();
+    place.note("a-secret", &me).unwrap();
     let held = place.dna(&["change", "list"]).unwrap();
     let store = place.dna(&["store", "show"]).unwrap()["store"]
         .as_str()
@@ -1541,7 +1541,7 @@ fn without_the_key_nothing_is_read_or_done() {
 fn a_page_that_dna_did_not_serve_reads_nothing_and_does_nothing() {
     let place = Place::new();
     let me = place.me();
-    place.dna(&["datum", "add", "a-secret", "--by", &me]).unwrap();
+    place.note("a-secret", &me).unwrap();
     let held = place.dna(&["change", "list"]).unwrap();
     let (port, cookie) = let_in(&place);
     let here = format!("127.0.0.1:{port}");
@@ -1619,13 +1619,13 @@ fn a_refusal_is_told_apart_from_an_answer_without_reading_it() {
     place.me();
     let answered = place.command(&["store", "show"]).output().unwrap();
     assert!(answered.status.success() && answered.stderr.is_empty(), "R523");
-    for typed in [&["datum", "get", "nothing/1"][..], &["do", "{"], &["stat"]] {
+    for typed in [&["datum", "show", "nothing/1"][..], &["do", "{"], &["stat"]] {
         let refused = place.command(typed).output().unwrap();
         assert!(!refused.status.success(), "R523: {typed:?}");
         assert!(refused.stdout.is_empty(), "R523: {typed:?}");
         assert!(!refused.stderr.is_empty(), "R523: {typed:?}");
     }
-    let refused = place.command(&["datum", "get", "nothing/1"]).output().unwrap();
+    let refused = place.command(&["datum", "show", "nothing/1"]).output().unwrap();
     let cause: Value = serde_json::from_slice(&refused.stderr).unwrap();
     assert_eq!(cause["cause"], "another-store", "R523");
 }
@@ -1637,9 +1637,8 @@ fn a_command_that_is_not_understood_sends_nothing() {
         (&["stat", "x"][..], "stat"),
         (&["store", "show", "--nope"], "--nope"),
         (&["datum", "add", "x"], "--by"),
-        (&["datum", "add", "x", "--by", "me", "--connect", "nope"], "nope"),
-        (&["datum", "capture", "[1]"], "a capture is an object"),
-        (&["datum", "capture", "{"], "line 1 column 1"),
+        (&["datum", "add", "x", "--by", "me", "nope"], "nope"),
+        (&["do", "{"], "line 1 column 1"),
         (&["open", "no-page"], "#"),
     ] {
         let output = place.command(typed).output().unwrap();
@@ -1654,7 +1653,7 @@ fn a_command_that_is_not_understood_sends_nothing() {
 fn every_content_is_captured_exactly_from_the_command_line() {
     let place = Place::new();
     let me = place.me();
-    let back = |id: &Value| place.dna(&["datum", "get", id.as_str().unwrap()]).unwrap()["datums"][0]["content"].clone();
+    let back = |id: &Value| place.got(id.as_str().unwrap())["content"].clone();
     for content in [
         json!(""),
         json!("12"),
@@ -1671,7 +1670,7 @@ fn every_content_is_captured_exactly_from_the_command_line() {
         json!(" two\nlines é \"quoted\" "),
     ] {
         let capture = json!({ "by": me, "datums": [{ "content": content }] });
-        let id = place.dna(&["datum", "capture", &capture.to_string()]).unwrap()["ids"][0].clone();
+        let id = place.capture(&capture.to_string()).unwrap()["ids"][0].clone();
         assert_eq!(back(&id).to_string(), content.to_string(), "R525");
     }
 }
@@ -1694,7 +1693,8 @@ fn every_request(for_agents: bool, mut send: impl FnMut(&str, Value) -> Value) {
         json!({ "fact": keys["fact"], "content": 2, "meaning": "happened", "by": by, "view": "x" }),
     );
     send("get", json!({ "ids": [thread] }));
-    send("state", json!({ "thing": thread, "asked": asked }));
+    let state = send("state", json!({ "thing": thread, "scopes_too": true, "asked": asked }));
+    assert_eq!(state["also_holds_in"], json!([]), "R1059, R532");
     send("members", json!({ "set": thread, "asked": asked }));
     if !for_agents {
         send("timeline", json!({ "scope": thread, "asked": asked }));
@@ -1707,6 +1707,14 @@ fn every_request(for_agents: bool, mut send: impl FnMut(&str, Value) -> Value) {
     send(
         "steps",
         json!({ "from": thread, "ways": [{ "pair": ["set", "member"] }], "asked": asked }),
+    );
+    let some = send("newest", json!({ "most": 1, "fields": ["name"], "asked": asked }));
+    assert!(some["datums"][0]["state"].is_array(), "R1039, R532: {some}");
+    let notes = json!({ "connects": [{ "to": thread, "role": "subject" }], "not_kind": "fact", "merged_too": true, "part": {}, "count_to": 9, "asked": asked });
+    assert_eq!(
+        send("connecting", notes)["answers"][0]["count"],
+        0,
+        "R1038, R1040, R532"
     );
     send("recent", json!({}));
     send("changes", json!({ "after": "beginning" }));
@@ -1842,6 +1850,7 @@ fn each_tool_says_whether_it_reads_adds_or_removes_for_good() {
                 "get",
                 "members",
                 "named",
+                "newest",
                 "recent",
                 "state",
                 "steps",
@@ -1904,12 +1913,12 @@ fn an_erasure_uses_the_view_that_was_fixed_for_an_agent() {
     let keeper = keeper.as_str().unwrap();
     let new = json!({ "do": "new-view", "name": "kept", "by": me, "include": [me], "may_erase": [keeper] });
     place.dna(&["do", &new.to_string()]).unwrap();
-    let secret = place.dna(&["datum", "add", "a secret", "--by", &me]).unwrap()["ids"][0].clone();
+    let secret = place.note("a secret", &me).unwrap()["ids"][0].clone();
     let mut agent = Agent::new(&place, &["--by", keeper, "--view", "kept"]);
     let erased = agent.call("dna_erase", &json!({ "datums": [secret] }));
     assert_eq!(erased["structuredContent"]["erased"], json!([secret]), "R24: {erased}");
     // A message goes with its words (forget#R431), and what is left is told (forget#R432).
-    let thread = place.dna(&["datum", "add", "a thread", "--by", keeper]).unwrap()["ids"][0].clone();
+    let thread = place.note("a thread", keeper).unwrap()["ids"][0].clone();
     let post = json!({ "thread": thread, "text": "a secret" });
     let message = agent.call("dna_post", &post)["structuredContent"]["message"].clone();
     let alone = agent.call("dna_erase", &json!({ "datums": [message] }));
@@ -1940,6 +1949,7 @@ fn every_way_in_refuses_the_same_requests() {
         ),
         ("changes", json!({ "most": 0 }), "not-understood"),
         ("recent", json!({ "most": 0 }), "not-understood"),
+        ("newest", json!({ "most": 0 }), "not-understood"),
         ("threads", json!({ "most": 0 }), "not-understood"),
         ("members", json!({ "set": me, "part": { "most": 0 } }), "not-understood"),
         (
@@ -1966,7 +1976,7 @@ fn every_way_in_refuses_the_same_requests() {
     let from_the_start = agent.call("dna_changes", &json!({}));
     assert_eq!(from_the_start["structuredContent"], held, "R24");
     for typed in [
-        &["datum", "get", &me, "--view", "none"][..],
+        &["datum", "show", &me, "--view", "none"][..],
         &["change", "list", "--view", "none"],
     ] {
         assert_eq!(place.dna(typed).unwrap_err()["cause"], "not-a-view", "R16: {typed:?}");
@@ -1981,20 +1991,13 @@ fn of_several_that_claim_one_thing_at_once_exactly_one_gets_it() {
     let place = Place::new();
     let me = place.me();
     let view = place.dna(&["view", "list"]).unwrap()["views"][0]["name"].clone();
-    let thing = place.dna(&["datum", "add", "database", "--by", &me]).unwrap()["ids"][0].clone();
-    let thread = place.dna(&["datum", "add", "thread", "--by", &me]).unwrap()["ids"][0].clone();
+    let thing = place.note("database", &me).unwrap()["ids"][0].clone();
+    let thread = place.note("thread", &me).unwrap()["ids"][0].clone();
     for round in 0..6 {
         let start = std::sync::Barrier::new(8);
         let role = if round % 2 == 0 { "subject" } else { "answers" };
-        let thing = place.dna(&[
-            "datum",
-            "add",
-            &format!("thing {round}"),
-            "--by",
-            &me,
-            "--connect",
-            &format!("part={}", thing.as_str().unwrap()),
-        ]);
+        let part = json!({ "content": format!("thing {round}"), "connects": { "part": thing } });
+        let thing = place.capture(&json!({ "by": me, "datums": [part] }).to_string());
         let thing = thing.unwrap()["ids"][0].clone();
         let unless =
             json!([{ "do": "connecting", "connects": [{ "role": role, "to": thing }], "asked": { "view": view } }]);
@@ -2070,9 +2073,7 @@ fn a_store_is_checked_while_others_write_to_it() {
                 let (place, me) = (&place, &me);
                 scope.spawn(move || {
                     for at in 0..15 {
-                        place
-                            .dna(&["datum", "add", &format!("{writer} {at}"), "--by", me])
-                            .unwrap();
+                        place.note(&format!("{writer} {at}"), me).unwrap();
                     }
                 })
             })
@@ -2100,7 +2101,7 @@ fn the_command_line_asks_for_what_is_left_and_posts_only_once() {
     // ask#R294, R298 and capture#R131, by the commands as the documentation gives them.
     let place = Place::new();
     let me = place.me();
-    let thread = place.dna(&["datum", "add", "thread", "--by", &me]).unwrap()["ids"][0].clone();
+    let thread = place.note("thread", &me).unwrap()["ids"][0].clone();
     let thread = thread.as_str().unwrap();
     let post = |text: &str, more: &[&str]| {
         let answer = place.dna(&[&["thread", "post", thread, text, "--by", &me], more].concat())?;
@@ -2136,15 +2137,10 @@ fn the_command_line_asks_for_what_is_left_and_posts_only_once() {
     assert_eq!(left(&["--after", &one]), [two.clone(), yes.clone()]);
     let mine = json!({ "role": "recorded", "connects": [{ "role": "by", "to": me }] }).to_string();
     assert_eq!(left(&["--without", &mine]), Vec::<String>::new());
-    let answers = place.dna(&[
-        "datum",
-        "connections",
-        &one,
-        "--without",
-        "answers",
-        "--view",
-        view.as_str().unwrap(),
-    ]);
+    let asked = json!({
+        "do": "connecting", "connects": [{ "to": one }], "without": [{ "role": "answers" }], "asked": { "view": view },
+    });
+    let answers = place.dna(&["do", &asked.to_string()]);
     assert!(answers.unwrap()["answers"][0]["datums"].is_array());
 }
 
@@ -2163,19 +2159,8 @@ fn a_person_and_an_agent_ask_what_went_stale() {
 
     let id = |id: &Value| id.as_str().unwrap().to_owned();
     let (ann, kept) = (id(&ann), id(&kept));
-    let to = format!("subject={ann}");
     place
-        .dna(&[
-            "datum",
-            "add",
-            "Anne",
-            "--by",
-            &me,
-            "--connect",
-            &to,
-            "--connect",
-            "field=name",
-        ])
+        .dna(&["fact", "add", &ann, "name=Anne", "--by", &me, "--view", "chat"])
         .unwrap();
     let typed = place.dna(&["answer", "check", &kept, "--view", "chat"]).unwrap();
     assert_eq!(state(&typed), "stale", "{typed}");
@@ -2352,7 +2337,7 @@ fn a_service_goes_on_when_it_cannot_work_with_a_program() {
         why.contains("the program") && why.contains("Start") && why.contains("update"),
         "R556: {why}"
     );
-    let refused = place.dna(&["datum", "add", "refused", "--by", &me]);
+    let refused = place.note("refused", &me);
     assert_eq!(cause(refused), "program-too-old", "R507, R556");
     place.tell("oldest_program", &json!(0));
 
@@ -2556,7 +2541,7 @@ fn a_person_starts_and_stops_a_service() {
     assert_eq!(service("stop")["stopped"], false, "R561: told that none ran");
 
     // A program that reads the file holds up an erasure.
-    let secret = place.dna(&["datum", "add", "secret", "--by", &me]).unwrap()["ids"][0].clone();
+    let secret = place.note("secret", &me).unwrap()["ids"][0].clone();
     let secret = secret.as_str().unwrap();
     let reader = rusqlite::Connection::open(place.store()).unwrap();
     reader.execute_batch("begin; select count(*) from datum").unwrap();
@@ -2746,9 +2731,7 @@ fn a_service_that_is_stopped_and_restarted_refuses_nobody() {
                 let (place, me) = (&place, &me);
                 scope.spawn(move || {
                     for at in 0..15 {
-                        place
-                            .dna(&["datum", "add", &format!("w{writer}.{at}"), "--by", me])
-                            .expect("R505");
+                        place.note(&format!("w{writer}.{at}"), me).expect("R505");
                     }
                 })
             })
@@ -2783,7 +2766,7 @@ fn a_service_is_listed_for_its_user_while_it_runs() {
 fn a_word_of_dna_is_refused_as_a_person_on_each_way_in() {
     let place = Place::new();
     let me = place.me();
-    let made = place.dna(&["datum", "add", "plan", "--by", &me]).unwrap();
+    let made = place.note("plan", &me).unwrap();
     let thread = made["ids"][0].as_str().unwrap();
     let store = place.store().with_extension("copy.dna");
     let copy = store.to_str().unwrap();
@@ -2835,7 +2818,7 @@ fn author_of_what_it_adds(place: &Place, agent: &mut Agent) -> Value {
     let id = added["structuredContent"]["keys"]["it"]
         .as_str()
         .unwrap_or_else(|| panic!("{added}"));
-    place.dna(&["datum", "get", id]).unwrap()["datums"][0]["recording"]["by"].clone()
+    place.got(id)["recording"]["by"].clone()
 }
 
 #[test]
@@ -2847,7 +2830,9 @@ fn dna_mcp_reads_a_handle_or_a_name_once_when_it_starts() {
         .unwrap();
     let helper = added["keys"].as_object().unwrap().values().next().unwrap().clone();
     place
-        .dna(&["datum", "add", "--alias", "who/it", "--by", &me, "--view", "chat"])
+        .dna(&[
+            "datum", "add", "thing", "--alias", "who/it", "--by", &me, "--view", "chat",
+        ])
         .unwrap();
     // Who is named by an alias is one that the view includes.
     place
@@ -2866,7 +2851,7 @@ fn dna_mcp_reads_a_handle_or_a_name_once_when_it_starts() {
     let other = format!(
         r##"{{"by":"{me}","datums":[{{"key":"p","content":"helper"}},{{"content":"helper","connects":{{"subject":"#p","field":"name"}}}},{{"key":"h","content":"who/it"}},{{"connects":{{"alias":"#h","of":"#p"}}}},{{"connects":{{"view":{chat},"includes":"#p"}}}}]}}"##
     );
-    place.dna(&["datum", "capture", &other]).unwrap();
+    place.capture(&other).unwrap();
     for (mut agent, by) in agents {
         assert_eq!(author_of_what_it_adds(&place, &mut agent), by, "R907 later");
         agent.end();
@@ -2908,7 +2893,7 @@ fn dna_mcp_is_refused_when_its_author_leads_nobody_and_speaks_no_protocol() {
     let twice = format!(
         r##"{{"by":"{me}","datums":[{{"key":"h","content":"both"}},{{"connects":{{"alias":"#h","of":"{me}"}}}},{{"key":"o"}},{{"connects":{{"alias":"#h","of":"#o"}}}}]}}"##
     );
-    place.dna(&["datum", "capture", &twice]).unwrap();
+    place.capture(&twice).unwrap();
     assert_eq!(refused(&["--by", "both", "--view", "chat"]), "several-named");
 
     // An identity is taken as it is, with no view and with no store yet.

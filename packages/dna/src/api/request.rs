@@ -29,6 +29,9 @@ pub enum Request {
         /// Gives also the facts of the field that do not hold, with what became of each.
         #[serde(default)]
         others_too: bool,
+        /// Tells also in which other scopes a fact about the thing holds.
+        #[serde(default)]
+        scopes_too: bool,
         #[serde(default)]
         asked: Asked,
     },
@@ -112,9 +115,19 @@ pub enum Request {
         /// What leaves a match out.
         #[serde(default)]
         without: Vec<AskedWithout>,
+        /// Gives only what is of this kind, such as the facts whose value is a datum.
+        kind: Option<AskedKind>,
+        /// Leaves out what is of this kind, such as the facts about a thing where its notes are asked for.
+        not_kind: Option<AskedKind>,
+        /// Gives also what connects a datum that was merged with the one that is named.
+        #[serde(default)]
+        merged_too: bool,
         /// Only what was recorded after this datum.
         after: Option<String>,
         part: Option<AskedPart>,
+        /// Also counts the matches, all that there are and not only those of the part, but looks at no more than so many
+        /// datums. It is for a question about one datum in one role.
+        count_to: Option<NonZeroUsize>,
         #[serde(default)]
         asked: Asked,
     },
@@ -142,6 +155,19 @@ pub enum Request {
         /// Go on after this one, the `next` of the part before.
         after: Option<String>,
         most: Option<NonZeroUsize>,
+        #[serde(default)]
+        asked: Asked,
+    },
+    /// The things and notes that were recorded last, the newest first. What only says something of another datum, such
+    /// as a fact, a membership or an alias, is none.
+    Newest {
+        /// Go on before this one, the `next` of the part before.
+        before: Option<String>,
+        most: Option<NonZeroUsize>,
+        /// Fields to give the state of, for each.
+        #[serde(default)]
+        fields: Vec<String>,
+        /// Without a view, it gives also what does not count or hold, and no state.
         #[serde(default)]
         asked: Asked,
     },
@@ -173,6 +199,20 @@ impl Request {
             NewView(_) | Capture(_) | Post(_) | Edit(_) | Erase(_) | Drop(_) | Copy(_)
         )
     }
+}
+
+/// What a datum that connects others is, by all that it connects.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AskedKind {
+    /// It names a thing and a field.
+    Fact,
+    /// It names a member and a set.
+    Membership,
+    /// DNA holds something together with it, such as an alias, a merge, a view or a removal.
+    Held,
+    /// Anything else, such as a note.
+    Other,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]

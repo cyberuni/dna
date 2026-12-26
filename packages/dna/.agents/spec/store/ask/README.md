@@ -172,6 +172,18 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
   - **UC45.5** (assumed) A dropped fact could have been a match: the answer says that history was dropped (E879).
     <!-- ail sdd.from: UC45 -->
 
+### **UC48** (assumed) — See the things and notes that were recorded last (A6.1, A11.2)
+<!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D148; sdd.serves: store#{A6.1, A11.2} -->
+
+- **Trigger:** an actor comes to a store, or back to one, and wants to see what was put there last.
+- **Entry node:** `T` for the question.
+- **Entry points:** the local service (primary); the command line; the endpoint for agents.
+- **Inputs:** how many, and, when wanted, a datum to go on before; the fields to give with each; and, when wanted, the view in use and any of the settings that UC45 takes but for a scope and a world time.
+- **Success:** the things and notes, the one recorded last first, each with its recording and the state of the fields.
+- **Extensions:**
+  - **UC48.1** (assumed) There is none: the answer says so (E897).
+    <!-- ail sdd.from: UC48 -->
+
 ## Decision graph
 
 ```mermaid
@@ -236,6 +248,9 @@ flowchart TD
   S -->|E878: a datum that says the words was erased or dropped| s4[It is not given]
   S -->|E879: a dropped fact could have been a match| s5[Told that history was dropped]
   S -->|E880: the store holds datums captured before DNA kept anything to find them by| s6[The same answer, while DNA prepares them and after]
+  T([A question for what was recorded last])
+  T -->|E896: there are things or notes| t1[Each is given, the one recorded last first, in parts]
+  T -->|E897: there is none| t2[Told that there is none]
 ```
 
 ## Criteria
@@ -385,7 +400,7 @@ flowchart TD
   <!-- ail sdd.from: UC9, UC11, UC7; sdd.decided-by: decisions#D57 -->
 - **R273** (assumed) Read part by part with recorded by or world time left at now, each member or match that nothing changed meanwhile is given exactly once. One that is new is given when its place in the order is still ahead, and no part already given is affected (E232, E233).
   <!-- ail sdd.from: UC9, UC11; sdd.decided-by: decisions#D57 -->
-- **R274** (assumed) A question that goes on from a continuation is refused, naming the cause, when this store never gave that continuation, or gave it for another question: another set, other connected datums or roles, corrected datums wanted or not, other conditions or another datum to begin after (UC31), another view in use, or other settings. Asking for other fields of the members, or for another number of them, does not make it another question (E234).
+- **R274** (assumed) A question that goes on from a continuation is refused, naming the cause, when this store never gave that continuation, or gave it for another question: another set, other connected datums or roles, corrected datums wanted or not, another kind to give or to leave out (R1040), what was merged taken in or not (R1054), other conditions or another datum to begin after (UC31), another view in use, or other settings. Asking for other fields of the members, or for another number of them, does not make it another question (E234).
   <!-- ail sdd.from: UC9, UC11; sdd.decided-by: decisions#D57 -->
 - **R275** (assumed) On the reference machine (K13) at the expected scale (K12), 99 of every 100 single questions, asked one at a time, for a part of 100 members, with no field asked for and no condition (R294), or of 100 datums that connect a datum, with no condition, are answered within 50 ms, wherever the part begins, also for a set of 1 million members and a datum that 1 million others connect (E232, E233).
   <!-- ail sdd.from: UC9, UC11, store#{K12, K13, K21}; sdd.decided-by: decisions#D57 -->
@@ -410,7 +425,7 @@ flowchart TD
   <!-- ail sdd.from: UC10, dna-spec -->
 - **R257** (induced) While a counted withdrawal of a merge is not corrected, that merge no longer joins its two datums. The state of each draws on the facts that name it, those captured during the merge included, and on those of the datums that other counted, uncorrected merges still join to it (E225).
   <!-- ail sdd.from: UC10, dna-spec -->
-- **R276** (assumed) A question for the members of a set, for what connects a datum, or for what lies steps away from a datum answers for the datum it names, and not for a datum merged with it (E218, E226, E228).
+- **R276** (assumed) Unless it takes in what was merged (R1054), a question for the members of a set, for what connects a datum, or for what lies steps away from a datum answers for the datum it names, and not for a datum merged with it (E218, E226, E228).
   <!-- ail sdd.from: UC9, UC10, UC11, UC15; sdd.decided-by: decisions#D58 -->
 - **R277** (assumed) While a merge is counted, is not corrected, and holds, a question that asks for the facts with no scope (R226, R227) finds it among the datums that connect the duplicate, and among those that connect the datum it is merged into (E226).
   <!-- ail sdd.from: UC10, UC11; sdd.decided-by: decisions#D58 -->
@@ -439,6 +454,16 @@ flowchart TD
   <!-- ail sdd.from: UC11, UC45; sdd.decided-by: decisions#D147 -->
 - **R262** (assumed) A question for what connects a datum that nothing matches is answered as having no match (E227).
   <!-- ail sdd.from: UC11 -->
+- **R1038** (assumed) A question for what connects one datum in one named role can ask how many matches there are in all, and up to how many datums DNA looks at for it, in each scope apart. The answer then gives, beside the matches or the part asked for, for each scope, the number of matches, and whether DNA looked at all that there are. When DNA looked at all, it is the number that the whole question would give. Else it is the number of matches among those that it looked at. A question that names several datums, or no role, or that wants corrected datums too, is refused as `cannot-count` when it asks so (E226, E227, E233).
+  <!-- ail sdd.from: UC11; sdd.decided-by: decisions#D148 -->
+- **R1054** (assumed) A question for a part of what connects one datum can take in what connects each datum that it was merged with (E224). It then gives what connects any of them, each once, with every role in which it connects any of them, and counts each once. The number of datums that DNA looks at to count (R1038) is for each of those that were merged apart. For any other question for what connects a datum this is refused as `not-understood` (E226, E233).
+  <!-- ail sdd.from: UC11; sdd.decided-by: decisions#D148 -->
+- **R1059** (assumed) A question for the state of a thing can ask in which other scopes a fact holds. The answer then gives each scope that the question did not ask about, and in which at least one fact about the thing, or about the field that is named, holds under the other settings of the question, each once. A scope whose timeline does not have the chosen world time is not given.
+  <!-- ail sdd.from: UC11; sdd.decided-by: decisions#D148 -->
+- **R1060** (assumed) A question for datums by their identities that names a view gives with each datum, where there are any, those that it was merged with (E224), the corrections that make it corrected (K24), the removals of it that are in effect (R1032), and the datums that follow it and have started (R972), without one that was removed no later than it starts, which never held (R1032), as they count in that view now, in the scopes that the datum is of (K33).
+  <!-- ail sdd.from: UC11; sdd.decided-by: decisions#D148 -->
+- **R1040** (assumed) A question for what connects a datum can ask for only one kind of datum, or for all but one kind. It then gives, and counts, only those. A `fact` names a thing and a field. A `membership` names a member and a set. What DNA holds together with a datum is `held`: an alias or a merge, which names what it is `of`; what says that a datum has a type that is a word of DNA; without a content, a part of a view, a withdrawal, a removal, or anything that is `of` a datum; and any recording, erasure, drop, or copy. Anything else is `other`, such as a note, in whatever one role it connects the datum. A datum is of one kind, the first of these that fits: a recording, an erasure, a drop, or a copy is `held`; then `fact`; then `membership`; then the rest of `held`; then `other`. A question that names a kind to give and one to leave out is refused as `not-understood` (E226, E239).
+  <!-- ail sdd.from: UC11; sdd.decided-by: decisions#D148 -->
 - **R270** (assumed) A question for a part of what connects a datum gives, for each scope it asks about, the number it asks for, or all that remain in that direction when they are fewer, forward from the first recorded or back from the last recorded, in recorded order (K25), or on from a continuation (K32) of such a part in the same direction (E233).
   <!-- ail sdd.from: UC11, store#{K25, K32}; sdd.decided-by: decisions#D57 -->
 - **R290** (assumed) A question for what connects a datum that names no datum is answered as having no match (E227).
@@ -504,6 +529,17 @@ flowchart TD
   <!-- ail sdd.from: UC45; sdd.decided-by: decisions#D127 -->
 - **R942** (assumed) On the reference machine (K13), in a store of about 2 million datums from which nothing was dropped, 1 million of them texts of 4 to 20 words, all captured by a DNA that can find by words, 99 of every 100 single questions, asked one at a time, for the first 100 matches of one or two words, or for a part that goes on, are answered within 50 ms, also for a word of one letter and for a word whose authors do not count (E875).
   <!-- ail sdd.from: UC45, store#K13; sdd.decided-by: decisions#D127 -->
+
+### UC48
+
+- **R1039** (assumed) A question for the newest things and notes gives the datums that somebody recorded for themselves, the one recorded last first (K25). A thing is a datum that connects nothing. A note is a datum of the kind `other` (R1040) that has a text or that answers another. What a datum is, is read from the datum and from what was recorded together with it, and nothing that anybody says of it later changes that. So a datum is neither when it is a fact, a membership, or `held`, whatever text it has, and when it is a part: when a datum of the same capture connects it as an alias, a field, a start, an end, a view, or how a view reads a field, or when the capture names it as its reason. A part, other than a reason, is a thing or a note all the same when that capture gives it a name or puts it in a set. A reason never is. An erased or dropped datum is not given. With a view, only what counts there, is not corrected, and is not removed is given, in whatever scope, with the state of each field that is asked for. Of those that were merged (E224) it then gives one: the first recorded of those that were merged into no other, or, when none of these is among them, the first recorded of the others. Where merges end in a circle, the first recorded of that circle counts as merged into no other. Without a view everybody counts, nothing is merged, and no state is given (E896, E897).
+  <!-- ail sdd.from: UC48; sdd.decided-by: decisions#D148 -->
+- **R1052** (assumed) The answer for the newest things and notes says whether there are more, and gives the one to go on before. It gives 100 when the question names no number. A question can go on before any datum of the store, also one that is no thing or note. Read so to the end in a store that does not change, each is given once and none is left out (E896).
+  <!-- ail sdd.from: UC48; sdd.decided-by: decisions#D148 -->
+- **R1053** (assumed) On a store of a DNA from before this question, it gives from the first request on the same answer as on a store that was made since (E896).
+  <!-- ail sdd.from: UC48; sdd.decided-by: decisions#D148 -->
+- **R1055** (assumed) Nothing that a person recorded is missing from every answer. Each datum that is a thing or a note (R1039) is in the answer for the newest things and notes when that is read to the end in a view. Only these are left out: what does not count in the view, what was corrected, removed, erased, or dropped, and what was merged with one that is given in its place (R1039). This is so also in a store that DNA 0.1.0 wrote (E896).
+  <!-- ail sdd.from: UC48; sdd.decided-by: decisions#D148 -->
 
 ## Open questions
 

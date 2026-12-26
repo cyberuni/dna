@@ -2,6 +2,7 @@
 
 use super::{
     answers, browser, encode, examples, facts,
+    links::MOST_OFFERED,
     names::Names,
     shown::{self, who, How, Shown},
     steps::{self, called, Steps, Word, ALIAS, FILE, IDENTITY, NAME, TEXT, VALUE, YOU},
@@ -26,6 +27,8 @@ use std::{
 
 /// The most items of a list that are shown, when the command says nothing of how many.
 pub const SHOWN: usize = 30;
+/// The most rows of a table in JSON, and of the newest things and notes with `--full`.
+pub const LISTED: usize = 100;
 /// The newest changes that `dna` alone, and a group alone, show.
 const NEWEST: usize = 5;
 /// The most changes that DNA gives at once when a request does not say.
@@ -46,7 +49,8 @@ pub enum Stop {
 
 /// What may be typed after a refusal of a command that this command line composed.
 pub enum Told {
-    Get(Vec<String>),
+    /// Datums to show, and the view.
+    Datums(Vec<String>, Option<String>),
     /// What a text leads to, the one of them to give an alias, and the view.
     Several(Vec<String>, String, String),
     Recent,
@@ -131,6 +135,15 @@ impl Out<'_> {
 
     pub fn steps(&self) -> Steps<'_> {
         Steps::new(self.typed)
+    }
+
+    /// A long text as it is shown.
+    pub fn cut(&self, value: Value) -> Value {
+        if self.full {
+            value
+        } else {
+            shown::cut(value)
+        }
     }
 
     /// Text that is its own form, such as a page.
@@ -365,15 +378,9 @@ fn after_refusal(refused: &Value, store: Option<&str>) -> Vec<String> {
         "damaged" => steps.offer(&["store", "check"], None),
         "store-gone" => steps.offer(&["service", "stop"], None),
         "already-there" => {
-            let found: Vec<_> = refused["found"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-                .collect();
-            if !found.is_empty() {
-                steps.offer(&[&["datum", "get"][..], &found].concat(), None);
-            }
+            let found = refused["found"].as_array().into_iter().flatten();
+            let found: Vec<String> = found.filter_map(Value::as_str).map(Into::into).collect();
+            steps.datums(&found, None);
         }
         _ => {}
     }
@@ -388,19 +395,14 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
         sent: None,
     });
     match next {
-        Told::Get(found) => {
-            let found: Vec<_> = found.iter().map(String::as_str).collect();
-            steps.offer(&[&["datum", "get"][..], &found].concat(), None);
-        }
+        Told::Datums(found, view) => steps.datums(&found, view.as_deref()),
         Told::Several(found, other, view) => {
-            let found: Vec<_> = found.iter().map(String::as_str).collect();
-            steps.offer(&[&["datum", "get"][..], &found].concat(), None);
+            steps.datums(&found, Some(&view));
             steps.offer(&["alias", "add", &other, ALIAS, "--by", IDENTITY], Some(&view));
         }
         Told::Include(found, view) => {
-            let ids: Vec<_> = found.iter().map(String::as_str).collect();
-            steps.offer(&[&["datum", "get"][..], &ids].concat(), None);
-            if let Some(first) = ids.first() {
+            steps.datums(&found, Some(&view));
+            if let Some(first) = found.first() {
                 steps.offer(&["view", "change", &view, "--include", first, "--by", IDENTITY], None);
             }
         }
@@ -413,7 +415,7 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
         }
         Told::Taken(found, alias, by, view) => {
             let ids: Vec<_> = found.iter().map(String::as_str).collect();
-            steps.offer(&[&["datum", "get"][..], &ids].concat(), None);
+            steps.datums(&found, Some(&view));
             let mut words = vec!["alias", "remove", &alias];
             if let [first, _, ..] = ids.as_slice() {
                 words.extend(["--of", first]);
@@ -561,23 +563,12 @@ fn understood(what: &What) -> Result<Input, Stop> {
             .collect::<Result<Vec<_>, _>>()
     };
     match what {
-        What::Datum { what: Some(what) } => match what {
+        What::Datum { what: Some(what), .. } => match what {
             DatumDo::Add(add) => add.understood()?,
-            DatumDo::Capture { json } => {
-                let mut capture = from_input(json)?;
-                if !capture.is_object() {
-                    return Err(Stop::NotUnderstood("a capture is an object with datums".into()));
-                }
-                capture["do"] = "capture".into();
-                input.request = Some(capture);
-            }
-            DatumDo::Connections { only, .. } => input.conditions = written(only)?,
-            // What one field holds is asked of the facts.
-            DatumDo::Show {
-                thing,
-                field: Some(field),
-                asked,
-            } => return Err(super::field_is_a_fact_command(thing, field, asked)),
+            DatumDo::Show(show) => show.understood()?,
+            DatumDo::Get(old) => return Err(old.told()),
+            DatumDo::Connections(old) => return Err(old.told()),
+            DatumDo::Capture(old) => return Err(old.told()),
             _ => {}
         },
         What::Fact { what: Some(what) } => what.understood()?,
@@ -628,6 +619,14 @@ pub fn is_understood(words: &[String]) -> bool {
     }
 }
 
+/// The only view of a store, when it has one.
+fn only_view(views: &Value) -> Option<String> {
+    match views["views"].as_array().map(Vec::as_slice) {
+        Some([one]) => called(one).map(Into::into),
+        _ => None,
+    }
+}
+
 /// What a command needs to do its work.
 pub struct Cli<'a> {
     client: &'a Client,
@@ -639,6 +638,37 @@ pub struct Cli<'a> {
 impl<'a> Cli<'a> {
     pub fn names(&self, view: Option<&str>) -> Names<'a> {
         Names::new(self.client, view)
+    }
+
+    /// What a datum says, read with these settings: its content, or, when it has none, what its field `text` holds, or
+    /// else what it is called.
+    pub fn says(&self, asked: &Value, datum: &Value) -> Value {
+        if !datum["content"].is_null() {
+            return datum["content"].clone();
+        }
+        let (_, links_to) = super::links::columns(datum);
+        if !links_to.is_null() {
+            return links_to;
+        }
+        let id = datum["id"].as_str().unwrap_or_default();
+        let request = json!({ "asked": asked });
+        ["text", "name"]
+            .iter()
+            .map(|field| {
+                let facts = facts_in(self.client, &request, id, field);
+                shown::said_together(&facts, &datum["recording"]["by"], true)
+            })
+            .find(|said| !said.is_null())
+            .unwrap_or_default()
+    }
+
+    /// The view that a command names, or else the only one of the store (reach#R1048).
+    pub fn view_in_use(&self, named: Option<&str>) -> Result<Option<String>, Stop> {
+        if let Some(named) = named {
+            return Ok(Some(named.into()));
+        }
+        let views = self.client.ask(&json!({ "do": "views" }), Duration::ZERO)?;
+        Ok(only_view(&views))
     }
 
     /// Asks one request, and shows the answer.
@@ -712,6 +742,16 @@ impl<'a> Cli<'a> {
 
     /// Shows what a capture made: first what each part of it is, and then every identity and the point.
     pub fn captured(&self, answer: &Value, parts: &[(&str, Value)], steps: Steps<'_>) {
+        self.capture(answer, parts, &["ids", "point", "at"], steps);
+    }
+
+    /// The same where the parts already name each datum that a person can ask about. The identities of the others, such
+    /// as of an alias, are only in JSON.
+    pub fn told_apart(&self, answer: &Value, parts: &[(&str, Value)], steps: Steps<'_>) {
+        self.capture(answer, parts, &["point", "at"], steps);
+    }
+
+    fn capture(&self, answer: &Value, parts: &[(&str, Value)], rest: &[&str], steps: Steps<'_>) {
         if self.out.is_json() {
             return self.out.json(answer);
         }
@@ -719,15 +759,19 @@ impl<'a> Cli<'a> {
         for (name, value) in parts {
             shown.put(name, value.clone());
         }
-        for name in ["ids", "point", "at"] {
-            shown.put(name, answer[name].clone());
+        for name in rest {
+            shown.put(name, answer[*name].clone());
         }
         self.out.shown(shown);
     }
 
     /// The names of some people, as an answer of DNA carries them.
     pub fn people_of<'v>(&self, names: &Names<'_>, people: impl Iterator<Item = &'v Value>) -> Result<Value, Stop> {
-        let mut ids: Vec<&str> = people.filter_map(Value::as_str).collect();
+        let each = people.flat_map(|one| match one.as_array() {
+            Some(all) => all.iter().collect(),
+            None => vec![one],
+        });
+        let mut ids: Vec<&str> = each.filter_map(Value::as_str).collect();
         ids.sort_unstable();
         ids.dedup();
         if ids.is_empty() {
@@ -766,7 +810,12 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
             ViewDo::New(new) => new.run(cli)?,
             ViewDo::Change(change) => change.run(cli)?,
         },
-        What::Datum { what: Some(what) } => datum_command(cli, what, input)?,
+        What::Datum { what: Some(what), .. } => datum_command(cli, what)?,
+        What::Datum {
+            what: None,
+            view,
+            before,
+        } => newest_datums(cli, view.as_deref(), before.as_deref())?,
         What::Fact { what: Some(what) } => what.run(cli)?,
         What::Alias { what: Some(what), .. } => what.run(cli)?,
         What::Set { what: Some(what) } => what.run(cli)?,
@@ -804,7 +853,7 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
                 let mut steps = cli.out.steps();
                 match names.view_if_any() {
                     Some(view) => steps.offer(&["thread", "read", &names.typed(&thread)], Some(view)),
-                    None => steps.offer(&["datum", "get", answer["message"].as_str().unwrap_or_default()], None),
+                    None => steps.offer(&["datum", "show", answer["message"].as_str().unwrap_or_default()], None),
                 }
                 cli.told(&answer, steps);
             }
@@ -830,28 +879,14 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
     Ok(true)
 }
 
-fn datum_command(cli: &Cli<'_>, what: &DatumDo, input: Input) -> Result<(), Stop> {
+fn datum_command(cli: &Cli<'_>, what: &DatumDo) -> Result<(), Stop> {
     match what {
-        DatumDo::Capture { .. } => answer(
-            cli.client,
-            cli.out,
-            input.request.unwrap_or_default(),
-            false,
-            None,
-            false,
-        ),
         DatumDo::Add(add) => add.run(cli),
-        DatumDo::Get { ids, view } => {
-            let names = cli.names(view.as_deref());
-            let ids = names.datums(ids)?;
-            cli.answer(json!({ "do": "get", "ids": ids, "view": view }), &names, false)
-        }
-        DatumDo::Show { thing, asked, .. } => {
-            let names = cli.names(asked.view.as_deref());
-            let thing = names.datum(thing)?;
-            let request = json!({ "do": "state", "thing": thing, "asked": asked.resolved(&names)? });
-            cli.answer(request, &names, false)
-        }
+        DatumDo::Show(show) => show.run(cli),
+        // Refused before anything is asked.
+        DatumDo::Get(old) => Err(old.told()),
+        DatumDo::Connections(old) => Err(old.told()),
+        DatumDo::Capture(old) => Err(old.told()),
         DatumDo::Search {
             words,
             corrected_too,
@@ -865,24 +900,6 @@ fn datum_command(cli: &Cli<'_>, what: &DatumDo, input: Input) -> Result<(), Stop
             });
             cli.answer(request, &names, false)
         }
-        DatumDo::Connections {
-            to,
-            role,
-            corrected_too,
-            only,
-            part,
-            asked,
-        } => {
-            let names = cli.names(asked.view.as_deref());
-            let to = names.datum(to)?;
-            let role = names.optional(role.as_ref())?;
-            let mut request = json!({
-                "do": "connecting", "connects": [{ "role": role, "to": to }],
-                "corrected_too": corrected_too, "part": part.json(), "asked": asked.resolved(&names)?,
-            });
-            only.put(&mut request, &names, &input.conditions)?;
-            cli.answer(request, &names, false)
-        }
         DatumDo::Erase { ids, fields, by, view } => {
             let names = cli.names(view.as_deref());
             let by = names.person(by)?;
@@ -894,13 +911,74 @@ fn datum_command(cli: &Cli<'_>, what: &DatumDo, input: Input) -> Result<(), Stop
     }
 }
 
+/// `dna datum` alone: the things and notes that were recorded last (reach#R1049).
+fn newest_datums(cli: &Cli<'_>, view: Option<&str>, before: Option<&str>) -> Result<(), Stop> {
+    let view = cli.view_in_use(view)?;
+    let names = cli.names(view.as_deref());
+    let before = before.map(|before| names.datum(before)).transpose()?;
+    let most = if cli.out.is_json() || cli.out.full {
+        LISTED
+    } else {
+        SHOWN
+    };
+    let request = match &view {
+        Some(view) => json!({
+            "do": "newest", "before": before, "most": most, "fields": ["name", "text"], "asked": { "view": view },
+        }),
+        None => json!({ "do": "newest", "before": before, "most": most }),
+    };
+    let answer = names.ask(&request)?;
+    if cli.out.is_json() {
+        cli.out.json(&answer);
+        return Ok(());
+    }
+    let mut shown = Shown::new(cli.out.steps());
+    show_newest(cli.client, cli.out, &request, &answer, &mut shown);
+    let first = answer["datums"][0]["id"].as_str();
+    if view.is_none() {
+        let views = names.ask(&json!({ "do": "views" }))?;
+        let all = views["views"].as_array().into_iter().flatten().filter_map(called);
+        for one in all.take(MOST_OFFERED) {
+            shown.steps.offer(&["datum"], Some(one));
+        }
+    }
+    if let (true, Some(last)) = (answer["more"] == true, answer["next"].as_str()) {
+        shown.steps.offer(&["datum", "--before", last], view.as_deref());
+    }
+    if let Some(first) = first {
+        shown.steps.offer(&["datum", "show", first], view.as_deref());
+        shown
+            .steps
+            .offer(&["datum", "add", NAME, "--by", IDENTITY], view.as_deref());
+    } else {
+        // In a new store there is nobody yet who could say something.
+        shown.steps.offer(&["datum", "add", "--help"], None);
+    }
+    cli.out.shown(shown);
+    Ok(())
+}
+
+/// Shows the newest things and notes.
+fn show_newest(client: &Client, out: &Out<'_>, request: &Value, answer: &Value, shown: &mut Shown<'_>) {
+    let said = |id: &str| text_of(client, request, id);
+    let typed = str::to_owned;
+    let how = How {
+        full: out.full,
+        request,
+        said: &said,
+        typed: &typed,
+        thread: false,
+    };
+    shown::show("newest", answer, &how, shown);
+}
+
 /// Asks for no more than is shown, when the command says nothing of how many.
 fn limit(request: &mut Value) {
     match request["do"].as_str() {
         Some("members" | "connecting" | "words") if request["part"].is_null() => {
             request["part"] = json!({ "most": SHOWN })
         }
-        Some("threads" | "derived" | "recent" | "changes") if request["most"].is_null() => {
+        Some("threads" | "derived" | "recent" | "changes" | "newest") if request["most"].is_null() => {
             request["most"] = SHOWN.into()
         }
         _ => {}
@@ -943,11 +1021,15 @@ fn not_a_dispute(answer: &mut Value) {
 
 /// The facts in the field `text` of a datum, read as the request that was answered reads.
 fn text_of(client: &Client, request: &Value, id: &str) -> Vec<Value> {
+    facts_in(client, request, id, "text")
+}
+
+fn facts_in(client: &Client, request: &Value, id: &str, field: &str) -> Vec<Value> {
     let asked = match &request["asked"] {
         Value::Null => json!({ "view": request["view"] }),
         asked => asked.clone(),
     };
-    let question = json!({ "do": "state", "thing": id, "field": "text", "asked": asked });
+    let question = json!({ "do": "state", "thing": id, "field": field, "asked": asked });
     // A datum without that field, or one that cannot be read, says nothing.
     let answer = client.ask(&question, Duration::ZERO).unwrap_or_default();
     let states = answer["state"].as_array().into_iter().flatten();
@@ -1063,9 +1145,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
     let (request, view) = match what {
         What::Store { .. } => (json!({ "do": "about" }), None),
         What::View { .. } => (json!({ "do": "views" }), None),
-        What::Datum { .. } | What::Fact { .. } | What::Set { .. } | What::Change { .. } => {
-            (json!({ "do": "recent", "most": NEWEST }), None)
-        }
+        What::Fact { .. } | What::Set { .. } | What::Change { .. } => (json!({ "do": "recent", "most": NEWEST }), None),
         What::Alias { view: Some(view), .. } => (
             json!({ "do": "aliases", "without_fields": true, "part": { "most": SHOWN }, "asked": { "view": view } }),
             Some(view.as_str()),
@@ -1112,26 +1192,11 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
             steps.offer(&["view", "list"], None);
             steps.offer(&["view", "new", NAME, "--by", YOU], None);
         }
-        What::Datum { .. } | What::Change { .. } | What::Fact { .. } | What::Set { .. } => {
+        What::Change { .. } | What::Fact { .. } | What::Set { .. } => {
             // Facts and members are read in a view, so the next command names one.
             let views = ask(&json!({ "do": "views" }))?;
             let first_view = called(&views["views"][0]);
             match what {
-                What::Datum { .. } => {
-                    match answer["changes"][0].is_null() {
-                        true => steps.offer(&["datum", "capture", "--help"], None),
-                        false => steps.offer(&["datum", "add", TEXT, "--by", IDENTITY], None),
-                    }
-                    let first = answer["changes"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .filter(|change| change["kind"] == "captured")
-                        .find_map(|change| change["datums"][0]["id"].as_str());
-                    if let Some(first) = first {
-                        steps.offer(&["datum", "get", first], None);
-                    }
-                }
                 What::Fact { .. } => match (fact_in(&answer), first_view) {
                     (Some(fact), Some(view)) => {
                         let thing = fact["connects"]["subject"][0].as_str().unwrap_or_default();
@@ -1241,7 +1306,7 @@ fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
     }
     steps.offer(&["change", "recent"], None);
     if !about["runner"].is_null() {
-        steps.offer(&["datum", "add", TEXT, "--by", IDENTITY], None);
+        steps.offer(&["datum", "add", NAME, "--by", IDENTITY], None);
     }
     steps.offer(&["--help"], None);
     shown.steps = steps;

@@ -150,6 +150,68 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(false)
     }
 
+    /// How many datums connect one in a role, as `connecting` gives them. Those of which the store tells that nothing bears
+    /// on them are not looked at one by one, so a hundred thousand are counted at once. It looks at no more than `most`, and
+    /// says whether that was all.
+    pub fn count(&self, role: Id, to: Id, scope: Option<Id>, most: usize) -> Result<(usize, bool), Refusal> {
+        self.all_named(&[(Some(role), to)])?;
+        let all = self.with_merged(to)?;
+        if let [to] = all[..] {
+            return self.count_each(role, to, scope, most, |_| {});
+        }
+        // One datum can connect several of them.
+        let (mut seen, mut is_all) = (HashSet::new(), true);
+        for to in all {
+            is_all &= self
+                .count_each(role, to, scope, most, |id| {
+                    seen.insert(id);
+                })?
+                .1;
+        }
+        Ok((seen.len(), is_all))
+    }
+
+    /// The datum, with those that it was merged with when the question takes them in.
+    fn with_merged(&self, to: Id) -> Result<Vec<Id>, Refusal> {
+        match self.only.merged_too {
+            true => self.merged(to),
+            false => Ok(vec![to]),
+        }
+    }
+
+    fn count_each(
+        &self,
+        role: Id,
+        to: Id,
+        scope: Option<Id>,
+        most: usize,
+        mut counted: impl FnMut(Id),
+    ) -> Result<(usize, bool), Refusal> {
+        let named = [(Some(role), to)];
+        let is_simple = scope.is_none() && self.only.without.is_empty();
+        let mut count = 0;
+        let (found, is_all) = self.network.linking(to, role, most, self.only.which)?;
+        for one in found {
+            if self.only.after.is_some_and(|after| one.datum <= after) {
+                continue;
+            }
+            if one.is_plain && is_simple {
+                if self.counted_by(one.datum, one.by)? {
+                    counted(one.datum);
+                    count += 1;
+                }
+                continue;
+            }
+            let mut matches = vec![];
+            self.matches_of(one.datum, &named, false, scope, &mut matches)?;
+            if !matches.is_empty() && !self.is_left_out(one.datum, scope)? {
+                counted(one.datum);
+                count += 1;
+            }
+        }
+        Ok((count, is_all))
+    }
+
     /// A part of what connects all the named datums in one scope, beginning after one that was given before.
     pub fn connecting_part(
         &self,
@@ -161,6 +223,54 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         most: usize,
     ) -> Result<MatchesPart, Refusal> {
         self.all_named(named)?;
+        let all = match named {
+            [(_, to)] => self.with_merged(*to)?,
+            _ => vec![],
+        };
+        if all.len() < 2 {
+            return self.part_of(named, corrected_too, scope, after, way, most);
+        }
+        let mut whole = MatchesPart {
+            scope,
+            matches: vec![],
+            more: false,
+            history_dropped: false,
+        };
+        for to in all {
+            let part = self.part_of(&[(named[0].0, to)], corrected_too, scope, after, way, most)?;
+            whole.more |= part.more;
+            whole.history_dropped |= part.history_dropped;
+            whole.matches.extend(part.matches);
+        }
+        whole.matches.sort_by_key(|one| one.datum);
+        // One that connects several of them connects them in all of its roles.
+        whole.matches.dedup_by(|one, kept| {
+            let is_same = one.datum == kept.datum;
+            if is_same {
+                for (all, more) in kept.roles.iter_mut().zip(&one.roles) {
+                    let new: Vec<Id> = more.iter().copied().filter(|role| !all.contains(role)).collect();
+                    all.extend(new);
+                }
+            }
+            is_same
+        });
+        if way == Toward::Start {
+            whole.matches.reverse();
+        }
+        whole.more |= whole.matches.len() > most;
+        whole.matches.truncate(most);
+        Ok(whole)
+    }
+
+    fn part_of(
+        &self,
+        named: &[(Option<Id>, Id)],
+        corrected_too: bool,
+        scope: Option<Id>,
+        after: Option<Id>,
+        way: Toward,
+        most: usize,
+    ) -> Result<MatchesPart, Refusal> {
         let mut part = MatchesPart {
             scope,
             matches: vec![],
@@ -172,7 +282,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             // One more than is missing shows whether there is more.
             let ids = self
                 .network
-                .together_part(named, from, way, (most - given + 1).max(16))?;
+                .together_part(named, from, way, (most - given + 1).max(16), self.only.which)?;
             let Some(last) = ids.last() else { return Ok(part) };
             from = Some(*last);
             for id in ids {

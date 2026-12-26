@@ -212,6 +212,125 @@ test('an alias and an identity lead to a datum, and a wrong one is told apart (R
 	await page.until(has(told.first))
 })
 
+/** Lets the answer to each request that holds these words come late. */
+const late = (page, words, by) => page.run(slowed(words, by))
+const slowed = (words, by) =>
+	`void (window.fetch = ((ask) => async (to, how) => {
+		const answer = await ask(to, how)
+		if (how?.body?.includes(${JSON.stringify(words)})) await new Promise((soon) => setTimeout(soon, ${by}))
+		return answer
+	})(window.fetch))`
+/** The browser tells of each answer that is a refusal, such as that nothing has this alias. */
+const isNoRefusal = (one) => !one.includes('the server responded with a status of 4')
+const find = async (page, words) => {
+	await page.run('document.getElementById("find-text").value = ""')
+	await page.type('#find-text', words)
+}
+
+test('what a person types is not lost while a page is still read (R608, R659)', async () => {
+	const { told, page, visit } = await opened()
+	await page.sees('erasure')
+	await late(page, '"role":"subject"', 700)
+	await visit(datum(told.eve))
+	await page.until(has('disagreement'))
+	assert.ok(!(await page.run(has('Oslo'))), 'the page is still being read')
+	await find(page, 'nobody/here')
+	await page.until(has('Oslo'))
+	// A page that took long to read rests as long again before it is done.
+	await new Promise((soon) => setTimeout(soon, 1500))
+	await page.press('Enter')
+	await page.until(has('Nothing has the alias “nobody/here”'))
+	assert.deepEqual(page.errors.filter(isNoRefusal), [])
+})
+
+test('the last thing that a person looked for is the one that is shown (R608, R622)', async () => {
+	const { told, page, visit } = await opened()
+	await page.sees('erasure')
+	await late(page, 'people/eve', 700)
+	await find(page, 'people/eve')
+	await page.press('Enter')
+	await find(page, 'nobody/here')
+	await page.press('Enter')
+	await page.until(has('Nothing has the alias “nobody/here”'))
+	await new Promise((soon) => setTimeout(soon, 1000))
+	assert.ok(await page.run(has('Nothing has the alias “nobody/here”')), 'an older answer is not shown over it')
+	// A page that was opened since is not left for it either.
+	await find(page, 'people/eve')
+	await page.press('Enter')
+	await visit(datum(told.first))
+	await new Promise((soon) => setTimeout(soon, 1000))
+	assert.ok((await page.run('location.hash')).includes(told.first))
+	// What is typed while the answer comes stays, and so does the keyboard.
+	await find(page, 'people/eve')
+	await page.press('Enter')
+	await find(page, 'nobody')
+	await page.until(has('disagreement'))
+	await page.type('#find-text', '/here')
+	assert.equal(
+		await page.run('document.activeElement.id + " " + document.activeElement.value'),
+		'find-text nobody/here',
+	)
+	// A link to the page that the address names already leads there from what was found.
+	await find(page, 'nobody/here')
+	await page.press('Enter')
+	await page.until(has('Nothing has the alias'))
+	await visit('/changes')
+	await page.until(has('Release plan'))
+	await find(page, 'nobody/here')
+	await page.press('Enter')
+	await page.until(has('Nothing has the alias'))
+	await page.click('Changes')
+	await page.until(has('Release plan'))
+	await find(page, 'people/eve')
+	await page.press('Enter')
+	await page.click('Changes')
+	await new Promise((soon) => setTimeout(soon, 1000))
+	assert.ok(await page.run(has('Release plan')), 'an older search does not leave the page')
+	// The keyboard is not lost with a link that goes.
+	await late(page, 'nobody/here', 300)
+	await find(page, 'nobody/here')
+	await page.press('Enter')
+	await page.run('document.querySelector("main a").focus()')
+	await page.until(has('Nothing has the alias'))
+	assert.equal(await page.run('document.activeElement.id'), 'main', 'R659')
+	await find(page, 'people/eve')
+	await page.press('Enter')
+	await page.until(has('disagreement'))
+	// To look for what is shown already leaves a page that still follows what is recorded.
+	await find(page, 'people/eve')
+	await page.press('Enter')
+	await new Promise((soon) => setTimeout(soon, 1000))
+	assert.equal(await page.run('document.activeElement.id'), 'main', 'the keyboard is at what was found')
+	assert.deepEqual(page.errors.filter(isNoRefusal), [])
+})
+
+test('a page that is drawn again, or slow to begin, takes nothing from the person (R608, R659)', async () => {
+	const { told, page, visit } = await opened(({ eve }) => datum(eve))
+	await page.until(has('disagreement'))
+	await page.run('document.getElementById("set-view").focus()')
+	await visit(datum(told.first))
+	await page.run('document.getElementById("set-view").focus()')
+	await page.until(has('Shall we ship?'))
+	assert.equal(await page.run('document.activeElement.id'), 'set-view', 'the settings keep the keyboard')
+	await visit('/changes')
+	await page.until(has('Release plan'))
+	await new Promise((soon) => setTimeout(soon, 300))
+	await page.run('void (document.querySelector("main h1").dataset.typed = "here")')
+	await page.click('Changes')
+	await new Promise((soon) => setTimeout(soon, 300))
+	assert.ok(await page.run('Boolean(document.querySelector("main h1").dataset.typed)'), 'a page that is there stays')
+	// The first answers come late, and the person was quicker.
+	await page.tell('Page.addScriptToEvaluateOnNewDocument', { source: slowed('"about"', 1000) })
+	await page.tell('Page.reload')
+	await page.until('performance.now() < 900 && Boolean(document.getElementById("theme").textContent)')
+	await find(page, 'nobody/here')
+	await page.press('Enter')
+	await page.until(has('Nothing has the alias'))
+	await new Promise((soon) => setTimeout(soon, 500))
+	assert.ok(await page.run(has('Nothing has the alias')))
+	assert.deepEqual(page.errors.filter(isNoRefusal), [])
+})
+
 test('nothing that the store holds runs (R618)', async () => {
 	const { page, told, visit } = await opened(({ thread }) => `/thread/${thread}`)
 	await page.until(has('<b>today</b><img src=x'))

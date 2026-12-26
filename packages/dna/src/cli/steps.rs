@@ -1,5 +1,6 @@
 //! The commands that are offered next. Each one names the store that was named, and is understood as it stands.
 
+use super::links::MOST_OFFERED;
 use serde_json::Value;
 
 /// One word of a command that is offered. A placeholder is borrowed, so that it is still known as one.
@@ -29,6 +30,15 @@ pub static WORDS: &str = "<words>";
 pub static VALUE: &str = "<value>";
 pub static FILE: &str = "<file>";
 
+/// A mark before a word that somebody wrote, which no typed word can hold. Such a word is never a flag, also when it says
+/// `--full`.
+const WRITTEN: char = '\0';
+
+/// A word that somebody wrote, such as a name or a value.
+pub fn written(word: &str) -> Word {
+    format!("{WRITTEN}{word}").into()
+}
+
 fn is_placeholder(word: &str) -> bool {
     let all = [
         YOU, IDENTITY, DATUM, FIELD, ALIAS, TEXT, NAME, TOPIC, WORDS, VALUE, FILE,
@@ -46,8 +56,9 @@ const SWITCHES: [&str; 6] = [
     "--include-all",
     "--history",
 ];
-const VALUED: [&str; 24] = [
+const VALUED: [&str; 25] = [
     "--after",
+    "--alias",
     "--at",
     "--answers",
     "--because",
@@ -102,9 +113,16 @@ impl<'a> Steps<'a> {
         let mut after = vec![];
         let mut words = words.iter();
         while let Some(word) = words.next() {
+            if let Some(word) = word.strip_prefix(WRITTEN) {
+                match word.starts_with('-') || !after.is_empty() {
+                    true => after.push(quoted(word)),
+                    false => line.push(quoted(word)),
+                }
+                continue;
+            }
             if VALUED.contains(word) {
                 if let Some(value) = words.next() {
-                    Self::flag(&mut line, word, value);
+                    Self::flag(&mut line, word, value.trim_start_matches(WRITTEN));
                     continue;
                 }
             }
@@ -137,6 +155,13 @@ impl<'a> Steps<'a> {
         }
         let line = Self::line(self.typed.store, words, view);
         self.add(line);
+    }
+
+    /// The commands that show some datums, for the first few of them.
+    pub fn datums(&mut self, ids: &[String], view: Option<&str>) {
+        for id in ids.iter().take(MOST_OFFERED) {
+            self.offer(&["datum", "show", id], view);
+        }
     }
 
     /// A command whose words are owned.
@@ -212,6 +237,10 @@ impl<'a> Steps<'a> {
         if !self.all.contains(&line) {
             self.all.push(line);
         }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.all.is_empty()
     }
 
     pub fn all(self) -> Vec<String> {

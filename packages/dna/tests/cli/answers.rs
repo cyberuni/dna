@@ -1,5 +1,6 @@
 //! An answer that is written again in the place of an older one.
 
+use super::captured;
 use super::names::{words, Ada};
 use serde_json::{json, Value};
 
@@ -24,7 +25,7 @@ fn listed(ada: &Ada) -> Vec<String> {
 /// Takes a datum back.
 fn withdraw(ada: &Ada, what: &str) -> String {
     let capture = json!({ "by": ada.me, "datums": [{ "key": "w", "connects": { "withdraws": what } }] });
-    let answer = ada.json(&["datum", "capture", &capture.to_string()]);
+    let answer = ada.json(&["do", &captured(&capture.to_string())]);
     answer["keys"]["w"].as_str().unwrap().to_owned()
 }
 
@@ -34,7 +35,7 @@ fn an_answer_takes_the_place_of_an_older_one() {
     let (older, source) = kept(&ada, "first");
     let newer = replace(&ada, &older, &source);
     assert_eq!(listed(&ada), std::slice::from_ref(&newer), "R908");
-    let connects = ada.json(&["datum", "get", &newer])["datums"][0]["connects"].clone();
+    let connects = ada.got(&newer)["connects"].clone();
     assert_eq!(connects["replaces"], json!([older]), "R908");
     assert_eq!(connects["derived from"], json!([source]), "R908");
 
@@ -83,7 +84,7 @@ fn an_answer_takes_the_place_of_an_older_one() {
     let (first, source) = kept(&ada, "third");
     let capture =
         json!({ "by": ada.me, "datums": [{ "key": "r", "content": "bare", "connects": { "replaces": first } }] });
-    let bare = ada.json(&["datum", "capture", &capture.to_string()])["keys"]["r"].clone();
+    let bare = ada.json(&["do", &captured(&capture.to_string())])["keys"]["r"].clone();
     replace(&ada, bare.as_str().unwrap(), &source);
 }
 
@@ -93,10 +94,10 @@ fn an_answer_that_is_a_fact_is_replaced_by_a_fact_of_the_same() {
     let [ann, bob, source] = ["ann", "bob", "source"].map(|name| ada.add(&[name]));
     let fact = json!({ "by": ada.me, "datums": [{ "key": "f", "content": "old", "connects":
         { "subject": [ann, bob], "field": "name", "derived from": source } }] });
-    let older = ada.json(&["datum", "capture", &fact.to_string()])["keys"]["f"].clone();
+    let older = ada.json(&["do", &captured(&fact.to_string())])["keys"]["f"].clone();
     let older = older.as_str().unwrap();
     let newer = replace(&ada, older, &source);
-    let connects = |id: &str| ada.json(&["datum", "get", id])["datums"][0]["connects"].clone();
+    let connects = |id: &str| ada.got(id)["connects"].clone();
     let (old, new) = (connects(older), connects(&newer));
     assert_eq!(
         (&new["subject"], &new["field"]),
@@ -139,7 +140,7 @@ fn a_stale_answer_offers_to_be_written_again() {
     }
     let change = |source: &str| {
         let capture = json!({ "by": ada.me, "datums": [{ "content": "new", "connects": { "replaces": source } }] });
-        ada.done(&["datum", "capture", &capture.to_string()]);
+        ada.done(&["do", &captured(&capture.to_string())]);
     };
     change(&source);
     change(&other);
@@ -163,10 +164,10 @@ fn a_stale_answer_offers_to_be_written_again() {
     assert!(offered.contains(&format!("--replaces {first} ")), "R909: {offered}");
 
     // By an alias, it is offered by that alias.
-    ada.done(&["datum", "capture", &format!(
+    ada.done(&["do", &captured(&format!(
         r##"{{"by":"{}","datums":[{{"key":"h","content":"sum/one"}},{{"connects":{{"alias":"#h","of":"{first}"}}}}]}}"##,
         ada.me
-    )]);
+    ))]);
     let offered = again(&ada, &["answer", "check", "sum/one"]).expect("R909");
     assert!(offered.contains("--replaces sum/one "), "R583: {offered}");
 }

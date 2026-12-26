@@ -32,78 +32,64 @@ dna view new notebook --by Ada
 ```
 
 ```text
-view: bcymfsap/1
-by: bcymfsap/3
-point: bcymfsap/5
+view: hkg2qh3e/1
+by: Ada (hkg2qh3e/3)
+point: hkg2qh3e/5
+includes[1]: Ada (hkg2qh3e/3)
+new[1]: Ada (hkg2qh3e/3)
 help[1]:
   dna thread list --view notebook
 ```
 
-The `help` lines offer commands that may come next. Your identities will differ, so in each step use the ones from your own answers. `by` is Ada, who is a datum now. Put her identity in a variable, and make the notebook the view for the commands that follow:
+Everything in DNA has an identity, such as `hkg2qh3e/3` for Ada, who is a datum now. Yours will differ. The `help` lines offer commands that may come next. Make the notebook the view for the commands that follow, and say once who is speaking:
 
 ```sh
-ADA=bcymfsap/3
-export DNA_VIEW=notebook
+export DNA_VIEW=notebook DNA_BY=Ada
 ```
 
-## 4. Capture what you know
+## 4. Write down what you know
 
-Mara is a nurse. That takes four datums: Mara, her name, the field "job", and the fact that joins them. Inside one capture, `#key` refers to another datum of it.
+Mara is a nurse. Give the name first, and then what you know as `field=value`:
 
 ```sh
-dna datum capture <<END
-{ "by": "$ADA", "datums": [
-  { "key": "mara" },
-  { "content": "Mara", "connects": { "subject": "#mara", "field": "name" } },
-  { "key": "job", "content": "job" },
-  { "key": "fact", "content": "nurse", "connects": { "subject": "#mara", "field": "#job" } }
-] }
-END
+dna datum add Mara job=nurse
 ```
 
-The answer gives each key its identity. Keep those of `mara`, `job` and `fact`:
+DNA makes a datum for Mara, a fact for her name, the field `job`, and a fact for her job. Now ask what holds for her job:
 
 ```sh
-MARA=bcymfsap/8
-JOB=bcymfsap/10
-FACT=bcymfsap/11
-```
-
-Now ask what holds for Mara's job:
-
-```sh
-dna fact show $MARA $JOB
+dna fact show Mara job
 ```
 
 ```text
 facts[1]{value,by,fact}:
-  nurse,Ada (bcymfsap/3),bcymfsap/11
+  nurse,Ada (hkg2qh3e/3),hkg2qh3e/13
 help[1]:
-  dna fact show bcymfsap/8 bcymfsap/10 --history --view notebook
+  dna fact show Mara job --history --view notebook
 ```
 
-The answer has one fact, with the value `nurse`. It says who recorded it, and the identity of the fact.
+The answer has one fact, with the value `nurse`. It says who recorded it, and the identity of the fact. Keep that identity for step 7:
+
+```sh
+FACT=hkg2qh3e/13
+```
 
 ## 5. Correct a mistake
 
 You were wrong: she was a doctor all along. Correct the fact.
 
 ```sh
-dna fact correct $FACT doctor --by $ADA
+dna fact correct Mara job=doctor
 ```
 
-Keep the `fact` of the answer. It is a new datum, which replaces the first one. Nothing was overwritten.
-
-```sh
-DOCTOR=bcymfsap/13
-```
+This makes a new fact, which replaces the first one. Nothing was overwritten.
 
 ## 6. Record a change
 
 In September she became a surgeon. This time the world changed, so say `change`, and since when.
 
 ```sh
-dna fact change $DOCTOR surgeon --by $ADA --since 2026-09-01
+dna fact change Mara job=surgeon --since 2026-09-01
 ```
 
 ## 7. Ask about the past
@@ -112,44 +98,55 @@ Ask three questions, and look at the `value` in each answer.
 
 | Command | Value | The question |
 | --- | --- | --- |
-| `dna fact show $MARA $JOB` | `surgeon` | What holds now? |
-| `dna fact show $MARA $JOB --at 2026-03-01` | `doctor` | What held in March, as far as is known now? |
-| `dna fact show $MARA $JOB --recorded-by $FACT` | `nurse` | What did the store say after your first capture? |
+| `dna fact show Mara job` | `surgeon` | What holds now? |
+| `dna fact show Mara job --at 2026-03-01` | `doctor` | What held in March, as far as is known now? |
+| `dna fact show Mara job --recorded-by $FACT` | `nurse` | What did the store say after you first wrote it down? |
 
 The second answer is not `nurse`, because that was a mistake and never true. The third is `nurse`, because that is what you had written down. The [Time](/dna/concepts/time/) page explains the two.
 
-## 8. Talk in a thread
+## 8. Link, and talk in a thread
 
-A thread is a set of messages in order. Make one:
+A thread is a set of messages in order, and any datum can be one. Make one that is about Mara. An `@` before a value links to a datum:
 
 ```sh
-dna datum capture <<END
-{ "by": "$ADA", "datums": [
-  { "key": "thread" },
-  { "content": "Plans", "connects": { "subject": "#thread", "field": "name" } }
-] }
-END
+dna datum add Plans about=@Mara
 ```
 
-Keep the identity of `thread`, and post to it:
+See all about her, with what links to her:
 
 ```sh
-THREAD=bcymfsap/18
-dna thread post $THREAD "Book the train" --by $ADA --direction
-```
-
-`--direction` marks a message that asks agents to act. A thread is a set, and its messages are the members. To read them:
-
-```sh
-dna thread read $THREAD
+dna datum show Mara
 ```
 
 ```text
+datum: hkg2qh3e/8
+name: Mara
+by: Ada (hkg2qh3e/3)
+at: "2026-12-26T02:26:39.292006Z"
+facts[2]{field,value,since,by,fact}:
+  name,Mara,"",Ada (hkg2qh3e/3),hkg2qh3e/9
+  job (hkg2qh3e/10),surgeon,2026-09-01,Ada (hkg2qh3e/3),hkg2qh3e/17
+linked_by[1]{from,field,by,fact}:
+  Plans (hkg2qh3e/20),about (hkg2qh3e/22),Ada (hkg2qh3e/3),hkg2qh3e/25
+help[1]:
+  dna datum show Mara --history --view notebook
+```
+
+Post a message, and read the thread:
+
+```sh
+dna thread post Plans "Book the train" --direction
+dna thread read Plans
+```
+
+`--direction` marks a message that asks agents to act.
+
+```text
 members[1]{id,by,text}:
-  bcymfsap/21,Ada (bcymfsap/3),Book the train
+  hkg2qh3e/27,Ada (hkg2qh3e/3),Book the train
 help[2]:
-  dna datum get bcymfsap/21 --view notebook
-  dna thread post bcymfsap/18 <text> --by <your-identity> --view notebook
+  dna datum show hkg2qh3e/27 --view notebook
+  dna thread post Plans <text> --by <your-identity> --view notebook
 ```
 
 Each message comes with its identity, who recorded it, and its text.

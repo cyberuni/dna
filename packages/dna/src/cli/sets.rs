@@ -1,6 +1,7 @@
 //! A set and its members: what it holds, what is put in it, and what is moved between sets. A thread is one.
 
 use super::{
+    alias::tell_also_name_of,
     names::Names,
     new_datum::{differing_by_case, name_is_alias_of, New},
     run::{Cli, Stop, Told, SHOWN},
@@ -200,6 +201,11 @@ impl Add {
             ("datum", added.unwrap_or_default().into()),
             ("membership", answer["keys"]["place"].clone()),
         ];
+        let id = lead[0].1.as_str().unwrap_or_default().to_owned();
+        if let Some(note) = tell_also_name_of(cli, &names, &self.aliases, &id, &mut lead, &mut answer)? {
+            lead.push(("note", note.clone().into()));
+            answer["note"] = note.into();
+        }
         if !taken.is_empty() {
             lead.push(("name_is_alias_of", cli.named(&names, &taken)?.into()));
             answer["name_is_alias_of"] = taken.into();
@@ -474,7 +480,7 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
     }
     let view = asked["view"].as_str();
     if let Some(first) = order.first().and_then(|at| rows[*at].member["id"].as_str()) {
-        listing.steps.offer(&["datum", "get", first], view);
+        listing.steps.offer(&["datum", "show", first], view);
     }
     cli.out.shown(listing);
     Ok(())

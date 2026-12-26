@@ -36,6 +36,7 @@ const ACTIONS: &[&str] = &[
     "fresh",
     "derived",
     "changes",
+    "newest",
     "recent",
     "erase",
     "drop",
@@ -48,7 +49,7 @@ pub fn has_author(action: &str) -> bool {
 pub fn place_of_view(action: &str) -> Place {
     match action {
         "state" | "members" | "threads" | "alias" | "named" | "aliases" | "words" | "connecting" | "steps"
-        | "fresh" | "derived" => Place::Settings,
+        | "fresh" | "derived" | "newest" => Place::Settings,
         "edit" | "erase" | "drop" | "get" | "changes" | "recent" => Place::Request,
         _ => Place::None,
     }
@@ -97,6 +98,15 @@ fn asked_untimed() -> Value {
     asked
 }
 
+/// The settings of a question for the newest things, which takes no scope either.
+fn asked_now() -> Value {
+    let mut asked = asked_untimed();
+    if let Some(settings) = asked["properties"].as_object_mut() {
+        settings.remove("scopes");
+    }
+    asked
+}
+
 fn part() -> Value {
     json!({
         "type": "object",
@@ -110,6 +120,10 @@ fn part() -> Value {
 }
 
 /// A question for words is always answered in parts.
+fn kind(description: &str) -> Value {
+    json!({ "enum": ["fact", "membership", "held", "other"], "description": description })
+}
+
 fn part_of_words() -> Value {
     let mut part = part();
     part["description"] =
@@ -292,6 +306,7 @@ pub fn all() -> Vec<Value> {
                 "thing": text("Its identity"),
                 "field": text("Only this field"),
                 "others_too": { "type": "boolean", "description": "Also give, under `others`, the facts that do not hold, and what became of each" },
+                "scopes_too": { "type": "boolean", "description": "Also name, as `also_holds_in`, the other scopes in which a fact about it holds" },
                 "asked": asked()
             }),
             reads(),
@@ -360,8 +375,12 @@ pub fn all() -> Vec<Value> {
                 },
                 "corrected_too": { "type": "boolean", "description": "Also give what was corrected or removed" },
                 "without": without(),
+                "kind": kind("Only the datums of this kind"),
+                "not_kind": kind("Leave out the datums of this kind, such as `fact`, to get the notes about a thing. Not with `kind`"),
+                "merged_too": { "type": "boolean", "description": "Also what connects a datum that was merged with this one. For a `part` of what connects one datum" },
                 "after": text("Only what was recorded after this datum"),
                 "part": part(),
+                "count_to": { "type": "integer", "minimum": 1, "description": "Also count all the matches, and look at no more than so many datums. For one datum in one role" },
                 "asked": asked()
             }),
             reads(),
@@ -428,6 +447,19 @@ pub fn all() -> Vec<Value> {
                 "most": { "type": "integer", "minimum": 1 },
                 "wait_seconds": { "type": "integer", "minimum": 0, "description": "Wait this long for a change when there is none, 60 at most" },
                 "view": text("The view to read names in")
+            }),
+            reads(),
+        ),
+        tool(
+            "dna_newest",
+            "Newest things and notes",
+            "Give the things and notes that were recorded last, the latest first. What only says something of another datum, such as a fact or a membership, is none. Use it to see what a store is about, or what was added lately.",
+            &[],
+            json!({
+                "before": text("Go on before this one: the `next` of the part before"),
+                "most": { "type": "integer", "minimum": 1, "description": "At most this many. 100 by default" },
+                "fields": texts("Fields to give the state of for each, such as `name` and `text`"),
+                "asked": asked_now()
             }),
             reads(),
         ),

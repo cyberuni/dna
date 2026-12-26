@@ -608,4 +608,11 @@ flowchart TD
 
 ## Open questions
 
-None open. The questions about this capability are in the parent, so the owner finds them in one place.
+The other questions about this capability are in the parent, so the owner finds them in one place.
+
+- Q56: (kept open by the Council's choice, 2026-12-26) Is the order clear now in which a part of a state is given (R1112)? R1112 was mended after the last round, and no judge has read the mend.
+- Q57: (kept open by the Council's choice, 2026-12-26) Is it clear now that the most facts, both counts, and the number at which DNA stops are for all scopes together (R1112)? R1112 was mended after the last round, and no judge has read the mend.
+- Q58: (kept open by the Council's choice, 2026-12-26) Is it clear now that no planned fact is counted when planned ones are not asked for (R1112)? R1112 was mended after the last round, and no judge has read the mend.
+- Q59: (kept open by the Council's choice, 2026-12-26) Is it clear now which fields are given when a question names some facts (R1111)? R1111 was mended after the last round, and no judge has read the mend.
+- Q60: (kept open by the Council's choice, 2026-12-26) Is it clear now that a sum gives its whole total when a question names only some of its facts (R1111)? R1111 was mended after the last round, and no judge has read the mend.
+- Q61: (kept open by the Council's choice, 2026-12-26) Which store does the limit of 1 second hold for (R1113)? R1113 was mended after the last round, to say one that holds little else, and no judge has read the mend. It was not measured in a store of a million datums.

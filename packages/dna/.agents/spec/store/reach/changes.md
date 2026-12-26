@@ -1705,3 +1705,11 @@ Cold judge, 2026-12-26. It was not clear which requests count, and what another 
 Second cold judge, 2026-12-26. copy#R724 says what holds there. Updated: text. Updated through the command: text.
 
 Third cold judge, 2026-12-26. R571 and R572 are only about a place with no file. Updated: text. Updated through the command: text.
+
+## R1102
+
+dna#99, 2026-12-26 (decisions#D154). An agent that read a list of decisions got the replaced text beside the current one, with nothing that told them apart. No statement named `names` before. Added.
+
+Cold judge, 2026-12-26. It contradicted ask#R1033 and ask#R217. Updated: text. Updated through the command: text.
+
+Second cold judge, 2026-12-26. The other statements say which facts are given. Updated: text. Updated through the command: text.

@@ -1769,6 +1769,50 @@ fn a_text_is_derived_from_the_fact_that_an_edit_beside_it_makes_of_an_older_one(
 }
 
 #[test]
+fn a_replaced_text_is_in_no_name_of_what_holds() {
+    let store = &mut Memory::default();
+    let view = json!({ "do": "new-view", "name": "work", "by": "me", "include": ["me"] });
+    let me = ok(store, view)["by"].clone();
+    let post = json!({ "do": "capture", "by": me, "datums": [
+        { "key": "decisions", "content": "Decisions" },
+        { "key": "one" },
+        { "key": "says", "content": "Linux only", "connects": { "subject": "#one", "field": "text" } },
+        { "content": 1, "connects": { "member": "#one", "set": "#decisions" } },
+    ]});
+    let posted = ok(store, post);
+    let key = |key: &str| posted["keys"][key].clone();
+    let asked = json!({ "view": "work" });
+    let questions = [
+        json!({ "do": "members", "set": key("decisions"), "fields": ["text"], "asked": asked }),
+        json!({ "do": "state", "thing": key("one"), "asked": asked }),
+        json!({ "do": "state", "thing": key("one"), "field": "text", "asked": asked }),
+    ];
+    let mut fact = key("says");
+    let texts = ["Linux and macOS", "Linux, macOS and Windows"];
+    for (meaning, text) in ["happened", "recorded-wrongly"].into_iter().zip(texts) {
+        let edit = json!({ "do": "edit", "fact": fact, "content": text, "meaning": meaning, "by": me, "view": "work" });
+        let old = std::mem::replace(&mut fact, ok(store, edit)["fact"].clone());
+        for question in &questions {
+            let answer = ok(store, question.clone());
+            let names = &answer["names"];
+            assert!(names[old.as_str().unwrap()].is_null(), "R1102: {names}");
+            assert_eq!(names[fact.as_str().unwrap()], text, "R1102");
+            assert!(!answer.to_string().contains("Linux only"), "R1102: {answer}");
+            // The identity stays, so that the old one can be asked for.
+            assert!(answer.to_string().contains(old.as_str().unwrap()), "R1102: {answer}");
+        }
+        let got = ok(store, json!({ "do": "get", "ids": [old] }));
+        assert!(got["datums"][0]["content"].is_string(), "R1102");
+    }
+    // A question about the past gives what held then.
+    for mut question in questions {
+        question["asked"]["recorded_by"] = posted["point"].clone();
+        let answer = ok(store, question);
+        assert_eq!(answer["names"][key("says").as_str().unwrap()], "Linux only", "R1102");
+    }
+}
+
+#[test]
 fn a_source_that_the_view_leaves_out_gives_way_to_an_edit_beside_it() {
     for before_its_correction in [false, true] {
         let store = &mut Memory::default();

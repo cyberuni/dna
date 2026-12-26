@@ -485,6 +485,16 @@ fn a_source_that_was_changed_many_times_is_followed_quickly() {
     assert!(many < few * 40, "R1086: {few:?}, and then {many:?}");
 }
 
+#[test]
+fn a_source_that_the_view_leaves_out_gives_way_also_when_a_plan_follows_it() {
+    use Step::*;
+    // The second person changed the source and planned the next value. The view counts neither.
+    let steps = [Change(1, 0), Plan(1, 1), SayAgain(0), SayAgainWith(2, true)];
+    for of_the_thing in [false, true] {
+        check(of_the_thing, &steps).unwrap();
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig {
         cases: std::env::var("CASES").ok().and_then(|cases| cases.parse().ok()).unwrap_or(400),

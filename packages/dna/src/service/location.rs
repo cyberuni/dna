@@ -2,6 +2,8 @@
 
 use crate::api::Failure;
 use std::{
+    fs::File,
+    mem::ManuallyDrop,
     path::{Path, PathBuf},
     process::Command,
 };
@@ -158,6 +160,8 @@ fn as_macos_compares(path: &Path) -> PathBuf {
 pub struct Kept {
     place: PathBuf,
     file: Option<(u64, u64)>,
+    /// It is never closed, because closing a file that SQLite has open would let go of its locks.
+    open: ManuallyDrop<Option<File>>,
 }
 
 #[cfg(unix)]
@@ -177,7 +181,21 @@ impl Kept {
         Kept {
             place: place.into(),
             file: which(place),
+            open: ManuallyDrop::new(File::open(place).ok()),
         }
+    }
+
+    /// Whether no name leads to the file any more, so nobody else can ever open it. One that was moved, or that has
+    /// another hard link, has a name. Where the system does not tell, it is taken to have one.
+    pub fn is_deleted(&self) -> bool {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            let file = self.open.as_ref().and_then(|file| file.metadata().ok());
+            file.is_some_and(|file| file.nlink() == 0)
+        }
+        #[cfg(not(unix))]
+        false
     }
 
     /// `None` when no file is there.
@@ -196,6 +214,25 @@ impl Kept {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_is_deleted_only_when_no_name_leads_to_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let [place, moved, link] = ["a.dna", "b.dna", "c.dna"].map(|name| folder.path().join(name));
+        std::fs::write(&place, "a store").unwrap();
+        let kept = Kept::of(&place);
+        assert!(!kept.is_deleted(), "R503");
+        std::fs::rename(&place, &moved).unwrap();
+        assert!(kept.is_still_there().is_none() && !kept.is_deleted(), "R1101: moved");
+        std::fs::write(&place, "another store").unwrap();
+        assert!(kept.is_still_there() == Some(false) && !kept.is_deleted(), "R1101");
+        std::fs::hard_link(&moved, &link).unwrap();
+        std::fs::remove_file(&moved).unwrap();
+        assert!(!kept.is_deleted(), "R1101: another link");
+        std::fs::remove_file(&link).unwrap();
+        assert!(kept.is_deleted(), "R1101");
+    }
 
     #[test]
     fn the_nearest_mount_decides() {

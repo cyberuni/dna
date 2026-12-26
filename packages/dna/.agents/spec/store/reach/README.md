@@ -274,7 +274,7 @@ flowchart TD
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D32 -->
 - **R503** (assumed) A service stops once 60 minutes have passed in which it got no request and nobody waited for a change, except as R504, R570, and R1101 say (E508).
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D156 -->
-- **R1101** (assumed) A service whose file is not at its place any more, because it was deleted or moved, or because another file is there (copy#R724 says what a request then gets), stops once 5 minutes have passed in which it got no request and nobody waited for a change. One that was unused for as long already stops within 5 minutes after the file went. What counts as a request is the same as for R503, and one that is refused because the file is gone (R572) counts. R504 and R570 hold for it too. It makes no file at the old place (E508).
+- **R1101** (assumed) A service whose file was deleted, so that no name in any folder leads to it, stops once 5 minutes have passed in which it got no request and nobody waited for a change. One that was unused for as long already stops within 5 minutes after the file was deleted. What counts as a request is the same as for R503, and one that is refused because no file is there (R572) counts. R504 and R570 hold for it too. It makes no file at the old place. For a file that was moved, or that has another hard link, and where the system does not tell how many names a file has, R503 holds (E508).
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D156 -->
 - **R504** (assumed) A service does not stop for lack of use while an erasure is pending (E509).
   <!-- ail sdd.from: UC17 -->
@@ -318,7 +318,7 @@ flowchart TD
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D106 -->
 - **R570** (assumed) A service does not stop for lack of use while it is making a copy (E549).
   <!-- ail sdd.from: UC17, R553 -->
-- **R572** (assumed) When the service of a store runs and the file of that store is gone, a request to that store, other than one that controls the service (UC36), is refused. The refusal tells that the file is gone, unless the request is refused for another cause that these specs name. No store is made in its place, and the service goes on until it is unused (R1101), also when it is too old for the program (E551).
+- **R572** (assumed) When the service of a store runs and no file is at the place of that store, a request to that store, other than one that controls the service (UC36), is refused. The refusal tells that the file is gone, unless the request is refused for another cause that these specs name. No store is made in its place, and the service goes on until it is unused (R503, R1101), also when it is too old for the program (E551).
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D156 -->
 
 ### UC18
@@ -574,7 +574,7 @@ flowchart TD
   <!-- ail sdd.from: UC20, dna-spec; sdd.decided-by: decisions#D56 -->
 - **R532** (induced) Every request that a use case lists the endpoint for agents for can be sent through that endpoint (E520).
   <!-- ail sdd.from: UC20, store#A11 -->
-- **R1102** (assumed) The answer to a question has `names`, with a short text for each datum that it mentions and that has one. In an answer to `state` or `members`, also through `dna_state` and `dna_members`, a fact that is mentioned only as one that another datum follows or replaces has none there. So the text of a fact is not in the answer only because the new fact names that one, and its identity is still there to ask for it. A fact that the answer gives itself has its text. A question about the past gives in `names` the text of what held then (E520).
+- **R1102** (assumed) The answer to a question has `names`, with a short text for each datum that it mentions and that has one. In an answer to `state` or `members`, also through `dna_state` and `dna_members`, a fact that is mentioned only as one that another datum follows, replaces, or was added beside has none there. So the text of a fact is not in the answer only because the new fact names that one, and its identity is still there to ask for it. A fact that the answer gives itself has its text. A question about the past gives in `names` the text of what held then (E520).
   <!-- ail sdd.from: UC20; sdd.decided-by: decisions#D154 -->
 - **R533** (assumed) Each tool says whether it only reads, adds, or removes for good, so that the program of the agent can ask a person first (E518).
   <!-- ail sdd.from: UC20 -->
@@ -651,7 +651,7 @@ flowchart TD
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D107 -->
 - **R569** (assumed) When a person stops or restarts a service that is making a copy, did not ask to go on without waiting, and is not refused (R571), the person is told for which store DNA waits. The service goes on answering, and ends once it makes no copy, also none that was begun meanwhile. When the person ends the command meanwhile, the service is neither stopped nor restarted (E547).
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D110 -->
-- **R571** (assumed) When the service of a store runs and the file of that store is gone, a restart is refused, telling that the file is gone, and the service goes on until it is unused (R1101). This also holds when the service is making a copy, and when the person asks to go on without waiting (E550).
+- **R571** (assumed) When the service of a store runs and no file is at the place of that store, a restart is refused, telling that the file is gone, and the service goes on until it is unused (R503, R1101). This also holds when the service is making a copy, and when the person asks to go on without waiting (E550).
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D156 -->
 
 ## Open questions

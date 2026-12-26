@@ -34,9 +34,9 @@ use std::{
 };
 use tokio::sync::watch;
 
-/// How long an unused service whose file is not at its place any more goes on. It can be the last that holds the data, so
-/// somebody who removed the file by mistake, or moved it, still gets an answer that says so (D156).
-const WITHOUT_ITS_FILE: Duration = Duration::from_secs(5 * 60);
+/// How long an unused service goes on when its file was deleted for good. It is the last that holds the data, so somebody
+/// who deleted the file by mistake still gets an answer that says so (D156).
+const ONCE_DELETED: Duration = Duration::from_secs(5 * 60);
 
 /// How long a service that stops still tells latecomers so. They then start the next one.
 const GRACE: Duration = Duration::from_millis(300);
@@ -195,7 +195,7 @@ fn serve_with(engine: Engine, file: Kept, store: &Path, idle: Duration) -> Resul
             .with_state(service);
         door.put_up(store, || file.is_still_there() == Some(true))?;
         let until_unused = async move {
-            unused(&life, &erasing, &copying, idle, || file.is_still_there() == Some(true)).await;
+            unused(&life, &erasing, &copying, idle, || file.is_deleted()).await;
             // A copy that is being made ends as one that cannot be finished, and is cleared up (R506).
             copying.end.store(true, Ordering::SeqCst);
             while copying.now.load(Ordering::SeqCst) > 0 {
@@ -216,16 +216,16 @@ fn serve_with(engine: Engine, file: Kept, store: &Path, idle: Duration) -> Resul
 }
 
 /// Waits until the service was unused for so long with no erasure or copy left to finish, or until it is told to leave.
-/// Without its file, it is unused sooner.
-async fn unused(life: &Life, erasing: &AtomicBool, copying: &Copying, idle: Duration, has_its_file: impl Fn() -> bool) {
+/// When its file is deleted, it is unused sooner.
+async fn unused(life: &Life, erasing: &AtomicBool, copying: &Copying, idle: Duration, is_deleted: impl Fn() -> bool) {
     let mut leaving = life.leaving.subscribe();
-    let sooner = idle.min(WITHOUT_ITS_FILE);
+    let sooner = idle.min(ONCE_DELETED);
     loop {
         let unused = life.now().last.elapsed();
         // The file is looked at once it matters, and then again as often.
         let left = match unused < sooner {
             true => sooner - unused,
-            false => idle.saturating_sub(unused).clamp(LOOK_AGAIN, WITHOUT_ITS_FILE),
+            false => idle.saturating_sub(unused).clamp(LOOK_AGAIN, ONCE_DELETED),
         };
         if tokio::time::timeout(left, leaving.wait_for(|leaving| *leaving))
             .await
@@ -233,7 +233,7 @@ async fn unused(life: &Life, erasing: &AtomicBool, copying: &Copying, idle: Dura
         {
             return;
         }
-        let long = if has_its_file() { idle } else { sooner };
+        let long = if is_deleted() { sooner } else { idle };
         let is_busy = || erasing.load(Ordering::SeqCst) || copying.now.load(Ordering::SeqCst) > 0;
         life.leave(|used| used.taken == 0 && used.last.elapsed() >= long && !is_busy());
     }
@@ -501,7 +501,7 @@ mod tests {
         };
         let (erasing, copying) = (AtomicBool::new(false), Copying::default());
         assert!(life.stay_for(&copying.now));
-        let stops = || unused(&life, &erasing, &copying, Duration::ZERO, || true);
+        let stops = || unused(&life, &erasing, &copying, Duration::ZERO, || false);
         let waited = tokio::time::timeout(Duration::from_millis(500), stops()).await;
         assert!(waited.is_err(), "R570: it goes on");
         copying.now.store(0, Ordering::SeqCst);
@@ -552,7 +552,7 @@ mod tests {
     }
 
     /// Whether a service that nobody asked for so long stops within a moment.
-    async fn stops(unused_for: Duration, taken: usize, erasing: bool, has_its_file: bool) -> bool {
+    async fn stops(unused_for: Duration, taken: usize, erasing: bool, is_deleted: bool) -> bool {
         let used = Use {
             last: Instant::now().checked_sub(unused_for).unwrap(),
             taken,
@@ -563,20 +563,20 @@ mod tests {
         };
         let (erasing, copying) = (AtomicBool::new(erasing), Copying::default());
         let hour = Duration::from_secs(60 * 60);
-        let ends = unused(&life, &erasing, &copying, hour, || has_its_file);
+        let ends = unused(&life, &erasing, &copying, hour, || is_deleted);
         tokio::time::timeout(Duration::from_millis(300), ends).await.is_ok()
     }
 
     #[tokio::test]
-    async fn a_service_without_its_file_is_unused_sooner() {
+    async fn a_service_whose_file_is_deleted_is_unused_sooner() {
         let (short, long) = (Duration::from_secs(4 * 60), Duration::from_millis(5 * 60 * 1000 - 100));
-        assert!(stops(long, 0, false, false).await, "R1101");
-        assert!(!stops(long, 0, false, true).await, "R503");
-        assert!(!stops(short, 0, false, false).await, "R1101");
+        assert!(stops(long, 0, false, true).await, "R1101");
+        assert!(!stops(long, 0, false, false).await, "R503");
+        assert!(!stops(short, 0, false, true).await, "R1101");
         // Somebody waits for a change, or an erasure is not done.
-        assert!(!stops(long, 1, false, false).await, "R1101");
-        assert!(!stops(long, 0, true, false).await, "R504");
+        assert!(!stops(long, 1, false, true).await, "R1101");
+        assert!(!stops(long, 0, true, true).await, "R504");
         let hour = Duration::from_millis(60 * 60 * 1000 - 100);
-        assert!(stops(hour, 0, false, true).await, "R503");
+        assert!(stops(hour, 0, false, false).await, "R503");
     }
 }

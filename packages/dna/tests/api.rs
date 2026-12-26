@@ -1972,6 +1972,21 @@ fn a_replaced_text_is_in_no_name_of_what_holds() {
         let got = ok(store, json!({ "do": "get", "ids": [old] }));
         assert!(got["datums"][0]["content"].is_string(), "R1102");
     }
+    // An edit from an earlier time names the old one as `added beside` too.
+    let edit = json!({ "do": "edit", "fact": fact, "content": "Any system", "meaning": "happened", "by": me, "view": "work", "starts": "2026-01-01" });
+    let edited = ok(store, edit);
+    let old = fact.as_str().unwrap();
+    let got = ok(store, json!({ "do": "get", "ids": [edited["fact"]] }));
+    assert_eq!(
+        got["datums"][0]["connects"]["added beside"],
+        json!([old]),
+        "capture#R1036"
+    );
+    for question in &questions {
+        let names = ok(store, question.clone())["names"].clone();
+        assert!(names[old].is_null(), "R1102: {names}");
+        assert_eq!(names[edited["fact"].as_str().unwrap()], "Any system", "R1102");
+    }
     // A question about the past gives what held then.
     for mut question in questions {
         question["asked"]["recorded_by"] = posted["point"].clone();
@@ -1982,7 +1997,7 @@ fn a_replaced_text_is_in_no_name_of_what_holds() {
 
 #[test]
 fn a_source_that_the_view_leaves_out_gives_way_to_an_edit_beside_it() {
-    for before_its_correction in [false, true] {
+    for ben in ["corrects", "corrects, and the edit names the first", "plans"] {
         let store = &mut Memory::default();
         let new_view = |store: &mut Memory, name: &str, by: Value, include: Value| {
             ok(
@@ -2006,12 +2021,13 @@ fn a_source_that_the_view_leaves_out_gives_way_to_an_edit_beside_it() {
         ] }),
         );
         let job = &posted["keys"]["job"];
-        // Ben corrects it, so another edit can name the fact from before that.
-        let corrected = ok(
-            store,
-            json!({ "do": "edit", "fact": job, "content": "Nurse", "by": bens, "view": "bens", "meaning": "recorded-wrongly" }),
-        );
-        let named = if before_its_correction { job } else { &corrected["fact"] };
+        let mut edit = json!({ "do": "edit", "fact": job, "content": "Nurse", "by": bens, "view": "bens", "meaning": "recorded-wrongly" });
+        if ben == "plans" {
+            edit["meaning"] = "happened".into();
+            edit["starts"] = "2031-01-01".into();
+        }
+        let corrected = ok(store, edit);
+        let named = if ben == "corrects" { &corrected["fact"] } else { job };
         let made = ok(
             store,
             json!({ "do": "capture", "by": me, "datums": [
@@ -2037,7 +2053,7 @@ fn a_source_that_the_view_leaves_out_gives_way_to_an_edit_beside_it() {
                 store,
                 json!({ "do": "fresh", "answers": [done["fact"]], "asked": { "view": view } }),
             );
-            assert_eq!(told["answers"][0]["state"], "fresh", "R1074: {view}: {told}");
+            assert_eq!(told["answers"][0]["state"], "fresh", "R1074: {ben}: {view}: {told}");
         }
     }
 }

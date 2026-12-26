@@ -133,8 +133,8 @@ impl<'s> Names<'s> {
     }
 
     /// Adds the short texts of the datums an answer mentions, so a reader need not ask for each one. In an answer that
-    /// tells what holds, `holds_only`, a fact that is mentioned only because another one took its place has none, since
-    /// nothing beside the text would say that it is the old one.
+    /// tells what holds, `holds_only`, a fact that is mentioned only as one that another took the place of, or stands
+    /// beside, has none, since nothing beside the text would say that it may not hold.
     pub fn with_names<N: Network + ?Sized>(
         &self,
         mut answer: Value,
@@ -168,7 +168,8 @@ impl<'s> Names<'s> {
         Ok(answer)
     }
 
-    /// What an answer mentions, and apart from that, what it mentions as the datum that another follows or replaces.
+    /// What an answer mentions, and apart from that, what it mentions as the datum that another follows,
+    /// replaces, or was added beside.
     fn mentioned(&self, value: &Value, found: &mut Vec<Id>, old: &mut Vec<Id>) {
         match value {
             Value::String(text) => found.extend(self.given(text)),
@@ -179,7 +180,7 @@ impl<'s> Names<'s> {
                     match key.as_str() {
                         // Content is what somebody wrote. It mentions nothing, whatever it looks like.
                         "content" => {}
-                        "follows" | "replaces" => self.mentioned(one, old, &mut vec![]),
+                        "follows" | "replaces" | "added beside" => self.mentioned(one, old, &mut vec![]),
                         _ => self.mentioned(one, found, old),
                     }
                 }

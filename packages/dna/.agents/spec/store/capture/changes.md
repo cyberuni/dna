@@ -344,6 +344,12 @@ Cold judge, 2026-12-26. A plain capture that follows a fact was not covered. Upd
 
 Second cold judge, 2026-12-26. A correction does not follow what its edit named. Updated: text. Updated through the command: text.
 
+An independent review of dna#125, 2026-12-26 (decisions#D154). In a rare history a planned value depended on how it came to be planned, and in another one an edit ended a value beside the named one. Updated: text. Updated through the command: text.
+
+Random histories of nine steps found one more, 2026-12-26 (decisions#D154): what had ended since could end the new value. Updated: text. Updated through the command: text.
+
+Wording, on the same day. Updated: text. Updated through the command: text.
+
 ## R1022
 
 The owner approved that several changes are done all or none, 2026-12-25 (decisions#D147). The request is the agent's choice. Added.
@@ -365,6 +371,10 @@ A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The m
 The same 352 histories, 2026-12-26 (decisions#D154). An edit of a value that had overtaken a plan ended what the plan was made from. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D154.
 
 Cold judge, 2026-12-26. The sentence had no clear subject. Updated: text. Updated through the command: text.
+
+An independent review of dna#125, 2026-12-26 (decisions#D154). It could be read against R1037, and an edit ended a value beside the named one, from six steps on. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26. It was no stated exception. Updated: text. Updated through the command: text.
 
 ## R1037
 
@@ -389,6 +399,10 @@ dna#122: a text stayed unsure when an edit of the same capture ended its source 
 Wording, on the same day. Updated: text. Updated through the command: text.
 
 Cold judge, 2026-12-26. The direction was not clear. Updated: text. Updated through the command: text.
+
+An independent review of dna#125, 2026-12-26 (decisions#D154). When somebody had planned the next value of the source, the text still named the old source. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26. It was not clear who counts, and what the last one is. Updated: text. Updated through the command: text.
 
 ## R1087
 

@@ -133,8 +133,7 @@ impl<N: Network + ?Sized> Judge<'_, N> {
     }
 }
 
-/// The kept answers that a search asks for: worked out from every one of these datums, in a state, or both. `met` gets
-/// each state that one of those that were judged is in.
+/// The kept answers that a search asks for: worked out from every one of these datums, in a state, or both.
 pub fn kept<'k, N: Network + ?Sized>(
     judge: &Rc<RefCell<Judge<'k, N>>>,
     from: &[Id],
@@ -145,6 +144,25 @@ pub fn kept<'k, N: Network + ?Sized>(
         [] => judge.borrow().newest(most)?,
         from => (judge.borrow().from_each(from)?.into_iter().rev().collect(), true),
     };
+    Ok(among(judge, from, state, (proposed, is_all)))
+}
+
+/// The same in another state, among those that were looked up already.
+pub fn kept_in<'k, N: Network + ?Sized>(
+    judge: &Rc<RefCell<Judge<'k, N>>>,
+    from: &[Id],
+    state: State,
+    before: Kept<'k>,
+) -> Kept<'k> {
+    among(judge, from, Some(state), (before.proposed, before.is_all))
+}
+
+fn among<'k, N: Network + ?Sized>(
+    judge: &Rc<RefCell<Judge<'k, N>>>,
+    from: &[Id],
+    state: Option<State>,
+    (proposed, is_all): (Vec<Id>, bool),
+) -> Kept<'k> {
     let known: Option<HashSet<Id>> = (!from.is_empty()).then(|| proposed.iter().copied().collect());
     let judge = Rc::clone(judge);
     let fits = move |id| {
@@ -158,12 +176,12 @@ pub fn kept<'k, N: Network + ?Sized>(
             Err(FreshRefusal::Asking(refusal)) => Err(refusal),
         }
     };
-    Ok(Kept {
+    Kept {
         proposed,
         is_all,
         fits: Box::new(fits),
         is_slow: state.is_some(),
-    })
+    }
 }
 
 /// An answer, and those that replaced it and name no source of their own.

@@ -896,11 +896,10 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             }
             let all = reader.search(&search)?;
             // One who looks for what needs another look wants to know too of what DNA cannot tell (R1088).
-            // Each kept answer is judged once for both searches.
-            let mut unsure = match (&judge, *stale) {
-                (Some(judge), true) => {
-                    let most = search.limits.proposed;
-                    let kept = derive::kept(judge, &sources, Some(State::Unknown), most)?;
+            // Each kept answer is looked up and judged once for both searches.
+            let mut unsure = match (&judge, search.kept.take()) {
+                (Some(judge), Some(kept)) if *stale => {
+                    let kept = derive::kept_in(judge, &sources, State::Unknown, kept.into_inner());
                     search.kept = Some(RefCell::new(kept));
                     reader.search(&search)?.into_iter()
                 }

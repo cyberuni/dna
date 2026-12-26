@@ -482,14 +482,12 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     /// What a datum replaced, itself or through others, and is not in its chain, because the chain goes on from the first
     /// one only where a datum replaces several.
     fn replaced_beside(&self, chain: &[Id]) -> Result<Vec<Id>, Refusal> {
-        let mut beside: Vec<Id> = vec![];
-        let mut next = 0;
-        while let Some(at) = chain.get(next).or_else(|| beside.get(next - chain.len())).copied() {
-            next += 1;
-            for replaced in self.held(at)?.all(v::REPLACES) {
-                if chain.get(next) != Some(&replaced) && !chain.contains(&replaced) && !beside.contains(&replaced) {
-                    beside.push(replaced);
-                }
+        let mut seen: HashSet<Id> = chain.iter().copied().collect();
+        let (mut open, mut beside) = (chain.to_vec(), vec![]);
+        while let Some(at) = open.pop() {
+            for replaced in self.held(at)?.all(v::REPLACES).filter(|one| seen.insert(*one)) {
+                beside.push(replaced);
+                open.push(replaced);
             }
         }
         Ok(beside)

@@ -72,6 +72,7 @@ async function everything({ ask }) {
 		by,
 		view: 'x',
 	})
+	await keep({ do: 'holding', datums: [keys.fact], asked })
 	await keep({ do: 'fresh', answers: [keys.kept], asked })
 	await keep({ do: 'derived', from: [keys.fact], states: ['stale'], asked })
 	await keep({ do: 'get', ids: [keys.ann, 'subject'], view: 'x' })

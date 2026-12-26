@@ -368,7 +368,7 @@ fn an_empty_list_says_so_in_words() {
         ),
         (
             &["datum", "search", "--stale", "--view", "chat"],
-            "found: \"0 things or notes fit: --stale\"".into(),
+            "found: nothing is stale".into(),
         ),
         (
             &["datum", "search", "zzz", "--view", "chat"],

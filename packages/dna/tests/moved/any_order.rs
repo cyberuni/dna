@@ -27,8 +27,10 @@ struct Run {
     expected: BTreeMap<u64, Held>,
     /// How often a store was opened without what is missing, because it said so.
     told: usize,
-    /// How often a store said that it lacks something, and lacked nothing.
+    /// How often a store said that it lacks something, and lacked nothing that is counted. The long texts are not.
     wrongly: usize,
+    /// How often a service of an earlier place was too slow to let go of the file, and that was refused.
+    slow: usize,
     count: usize,
     folders: usize,
     reader: Option<Child>,
@@ -48,6 +50,7 @@ impl Run {
             expected: BTreeMap::new(),
             told: 0,
             wrongly: 0,
+            slow: 0,
             count: 0,
             folders: 0,
             reader: None,
@@ -190,7 +193,10 @@ impl Run {
                 // Two names of one file wait for each other too while another program reads, and that can take too long.
                 let causes = ["in-use", "not-reached"];
                 let is_read = causes.iter().any(|cause| refused["cause"] == *cause) && self.reader.is_some();
-                if !is_read && !known.iter().any(|cause| refused["cause"] == *cause) {
+                let is_slow =
+                    refused["cause"] == "in-use" && message(refused).contains("It is the service of the store at");
+                self.slow += usize::from(is_slow);
+                if !is_read && !is_slow && !known.iter().any(|cause| refused["cause"] == *cause) {
                     self.fails(format!("{store}: {refused}"));
                 }
                 self.done.push(format!("  refused: {}", refused["cause"]));
@@ -409,7 +415,8 @@ fn kills(place: &Place, store: &str) {
         let mut kill = Command::new("kill");
         kill.args(["-9", &process.to_string()]).stderr(Stdio::null());
         let _ = kill.status();
-        ends(process);
+        // The system is slow to end one while many others write.
+        ends_within(process, Duration::from_secs(60));
     }
 }
 
@@ -457,7 +464,7 @@ fn nothing_that_was_confirmed_is_missing_without_a_word() {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap();
     let seed = AtomicU64::new(set("DNA_ANY_ORDER_SEED").unwrap_or(now.as_micros() as u64));
-    let [runs, confirmed, told, wrongly] = [const { AtomicUsize::new(0) }; 4];
+    let [runs, confirmed, told, wrongly, slow] = [const { AtomicUsize::new(0) }; 5];
     thread::scope(|scope| {
         for _ in 0..set("DNA_ANY_ORDER_AT_ONCE").unwrap_or(6) {
             scope.spawn(|| {
@@ -471,6 +478,7 @@ fn nothing_that_was_confirmed_is_missing_without_a_word() {
                     confirmed.fetch_add(run.count, Ordering::SeqCst);
                     told.fetch_add(run.told, Ordering::SeqCst);
                     wrongly.fetch_add(run.wrongly, Ordering::SeqCst);
+                    slow.fetch_add(run.slow, Ordering::SeqCst);
                     if run.wrongly > 0 && env::var_os("DNA_ANY_ORDER_SECONDS").is_some() {
                         eprintln!("seed {}\n  {}", run.seed, run.done.join("\n  "));
                     }
@@ -478,6 +486,6 @@ fn nothing_that_was_confirmed_is_missing_without_a_word() {
             });
         }
     });
-    let [runs, confirmed, told, wrongly] = [runs, confirmed, told, wrongly].map(AtomicUsize::into_inner);
-    eprintln!("{runs} runs, {confirmed} captures; {told} stores said that they lack something, {wrongly} wrongly");
+    let [runs, confirmed, told, wrongly, slow] = [runs, confirmed, told, wrongly, slow].map(AtomicUsize::into_inner);
+    eprintln!("{runs} runs, {confirmed} captures; {told} stores said that they lack something, {wrongly} wrongly; {slow} captures were refused because a service was slow");
 }

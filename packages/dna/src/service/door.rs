@@ -203,8 +203,8 @@ impl Door {
             Some(place) if place.is_absolute() => {
                 place == store || Which::at(&place).is_some_and(|which| which.is_at(store))
             }
-            // Started by hand, or on a system that tells nothing of its processes.
-            _ => is_owned(store).unwrap_or(true),
+            // Started by hand, or on a system that tells nothing of its processes. An older DNA did not tell its files.
+            _ => door.files.is_none() || is_owned(store).unwrap_or(true),
         };
         (door.still_there(store).is_some() || serves()).then_some(door)
     }

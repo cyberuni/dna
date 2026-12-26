@@ -182,7 +182,11 @@ impl Drop for Place {
 
 /// Waits until a process is gone, as long as reach#R1105 allows.
 pub fn ends(process: u64) {
-    let until = Instant::now() + Duration::from_secs(10);
+    ends_within(process, Duration::from_secs(10));
+}
+
+pub fn ends_within(process: u64, time: Duration) {
+    let until = Instant::now() + time;
     let runs = || {
         let mut asked = Command::new("kill");
         asked.args(["-0", &process.to_string()]).stderr(Stdio::null());

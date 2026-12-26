@@ -29,6 +29,8 @@ pub struct Place {
     pub gone: Option<Gone>,
     /// The datums at the end that do not hold, and that nothing took the place of. The question may not count them.
     pub(crate) last: Vec<Id>,
+    /// All on the ways from the datum to these.
+    pub(crate) passed: Vec<Id>,
 }
 
 pub fn in_its_place<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Result<Place, Refusal> {
@@ -70,6 +72,7 @@ pub fn in_its_place<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Resu
         gone: gone.filter(|_| now.is_empty()),
         now,
         last,
+        passed: seen.into_iter().collect(),
     })
 }
 

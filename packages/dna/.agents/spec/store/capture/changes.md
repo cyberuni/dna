@@ -404,6 +404,8 @@ An independent review of dna#125, 2026-12-26 (decisions#D154). When somebody had
 
 Cold judge, 2026-12-26. It was not clear who counts, and what the last one is. Updated: text. Updated through the command: text.
 
+An independent review of dna#125, 2026-12-26 (decisions#D154). When a third person had changed the source again, the text named one that had ended. Updated: text.
+
 ## R1087
 
 Found on 2026-12-26, when a text that was said again kept a source that had ended (decisions#D150). The coordinating agent asked for it, and the form is the agent's choice. Added.

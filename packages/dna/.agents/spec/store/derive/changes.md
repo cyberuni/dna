@@ -170,6 +170,8 @@ Finding of the cold judge, second round, 2026-12-22. A fact that ended between t
 
 Revised on 2026-12-26: a text that was said again could keep a source that had ended, and then nobody was told any more (decisions#D150). Updated: text.
 
+Revised on 2026-12-26 after an independent review found texts that were fresh for good, or lost a source (decisions#D150). Updated: text.
+
 ## R821
 
 A capture is never refused for what it says, so asking has to say it.
@@ -313,6 +315,8 @@ Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: 
 ## R1086
 
 Found on 2026-12-26, when a text that was said again kept a source that had ended (decisions#D150). The coordinating agent asked for it, and the form is the agent's choice. Added.
+
+Revised on 2026-12-26 after an independent review found texts that were fresh for good, or lost a source (decisions#D150). Updated: text.
 
 ## UC50
 

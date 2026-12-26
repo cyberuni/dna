@@ -900,3 +900,61 @@ fn each_table_of_what_is_stale_stops_by_itself() {
         "R1077: {full}"
     );
 }
+
+#[test]
+fn a_text_on_a_plan_that_was_called_off_before_is_never_fresh() {
+    let World { ada, ben, cleo, .. } = world();
+    ada.done(&["fact", "add", &cleo, "trip=Rome", "--since", "2090-01-01"]);
+    let shown = ada.json(&["fact", "show", &cleo, "trip", "--history"]);
+    let plan = shown["facts"][0]["fact"].as_str().unwrap().to_owned();
+    ada.done(&["fact", "remove", &plan]);
+    let raw = json!({ "do": "capture", "by": ada.me, "datums": [{ "content": "Pack for Rome",
+        "connects": { "subject": ben, "field": "text", "derived from": plan } }] });
+    ada.done(&["do", &raw.to_string()]);
+    let out = ada.done(&["datum", "search", "--stale"]);
+    let row = format!("{ben},Ben,text,Pack for Rome,trip Rome of Cleo had ended before this was said");
+    assert_eq!(rows(&out, "unsure"), [row.as_str()], "derive#R820: {out}");
+}
+
+#[test]
+fn a_source_that_the_view_does_not_count_is_not_lost() {
+    let World { ada, ben, cleo, .. } = world();
+    let eve = ada.add(&["Eve"]);
+    ada.done(&[
+        "view",
+        "new",
+        "both",
+        "--by",
+        &ada.me,
+        "--include",
+        &ada.me,
+        "--include",
+        &eve,
+    ]);
+    ada.done(&["fact", "add", &cleo, "mood=low", "--by", &eve]);
+    let mood = |view: &str| {
+        let shown = ada.json(&["fact", "show", &cleo, "mood", "--view", view]);
+        shown["facts"][0]["fact"].as_str().unwrap().to_owned()
+    };
+    let low = mood("both");
+    ada.done(&[
+        "fact",
+        "add",
+        &ben,
+        "plan=Call Cleo",
+        "--derived-from",
+        &low,
+        "--view",
+        "both",
+    ]);
+    // The view of the world here leaves Eve out.
+    let out = ada.done(&["fact", "change", &ben, "plan=Call Cleo soon"]);
+    assert!(!out.contains("sources_"), "capture#R1074: {out}");
+    let stale = |view: &str| ada.done(&["datum", "search", "--stale", "--view", view]);
+    let out = stale("chat");
+    let why = "the view does not include who recorded mood low of Cleo";
+    assert!(rows(&out, "unsure")[0].ends_with(why), "capture#R1074: {out}");
+    assert_eq!(stale("both"), "found: nothing is stale\n", "capture#R1074");
+    ada.done(&["fact", "change", &cleo, "mood=high", "--by", &eve, "--view", "both"]);
+    assert_eq!(found(&stale("both")), [ben.as_str()], "capture#R1074");
+}

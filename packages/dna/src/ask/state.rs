@@ -460,9 +460,17 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             return Ok(None);
         }
         let starts = self.span(datum.id, scope)?.map_or(i64::MIN, |span| span.starts);
+        // All facts of a long line are asked about one after the other, so the field is looked at once.
+        let key = (thing, field, scope, self.at(scope)?.max(starts));
+        if let Some(ended) = self.ended.borrow().get(&key) {
+            return Ok(ended.get(&datum.id).copied());
+        }
         let placed = self.left(thing, field, scope)?.placed;
-        let ended = self.ended_by_later(&placed, scope, self.at(scope)?.max(starts), false)?;
-        Ok(ended.get(&datum.id).map(|(by, _)| *by))
+        let ended = self.ended_by_later(&placed, scope, key.3, false)?;
+        let ended: HashMap<Id, Id> = ended.into_iter().map(|(id, (by, _))| (id, by)).collect();
+        let by = ended.get(&datum.id).copied();
+        self.ended.borrow_mut().insert(key, Rc::new(ended));
+        Ok(by)
     }
 
     /// Whether a datum that stands is still to come there, and nothing cancelled or took the place of it.

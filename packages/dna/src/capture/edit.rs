@@ -94,6 +94,30 @@ impl Edit {
         Ok(starts.is_some_and(|starts| starts > now))
     }
 
+    /// Whether the new fact, which starts now, ends one that holds, because both are of one line of values (R213).
+    fn ends_later<N: Network + ?Sized>(&self, reader: &Reader<'_, N>, holds: Id) -> Result<bool, Refusal> {
+        let (named, holding) = (reader.named(self.fact)?, reader.named(holds)?);
+        let (Some(thing), Some(field)) = (named.one(v::SUBJECT), named.one(v::FIELD)) else {
+            return Ok(false);
+        };
+        let is_alike = self.start.is_none()
+            && reader.schema().rule(field).0 == v::CURRENT
+            && holding.one(v::FIELD) == Some(field)
+            && reader.scopes_of(self.fact)? == reader.scopes_of(holds)?;
+        if !is_alike
+            || !reader
+                .merged(thing)?
+                .iter()
+                .any(|one| holding.one(v::SUBJECT) == Some(*one))
+        {
+            return Ok(false);
+        }
+        let source = self.from.or(self.by).and_then(Ref::held);
+        Ok(source.is_some()
+            && source == reader.taken(holds)?.source
+            && reader.line_of_values(self.fact)? == reader.line_of_values(holds)?)
+    }
+
     /// The capture that this edit is. The new fact is its first datum.
     pub fn capture<N: Network + ?Sized>(&self, network: &N, settings: &Settings) -> Result<Capture, CaptureRefusal> {
         Ok(Edited::of(network, settings, std::slice::from_ref(self))?.capture)
@@ -255,6 +279,11 @@ impl Edited {
         links.iter().any(|link| link.role == Ref::Held(v::REPLACES))
     }
 
+    fn follows(&self, at: usize, fact: Id) -> bool {
+        let link = NewDatum::new().link(v::FOLLOWS, fact).links.remove(0);
+        self.capture.datums[at].links.contains(&link)
+    }
+
     fn name_sources<N: Network + ?Sized>(
         &mut self,
         reader: &Reader<'_, N>,
@@ -277,8 +306,11 @@ impl Edited {
             for one in place.now {
                 // A fact that the same capture takes the place of holds no more when this one is read.
                 let mut by = None;
-                for (other, edit) in edits.iter().enumerate().filter(|(_, edit)| edit.fact == one) {
-                    if self.is_correction(self.at[other]) || !edit.is_planned(reader, settings.now)? {
+                for (other, edit) in edits.iter().enumerate() {
+                    let is_correction = self.is_correction(self.at[other]);
+                    let ends = edit.fact == one
+                        || (!is_correction && (self.follows(self.at[other], one) || edit.ends_later(reader, one)?));
+                    if ends && (is_correction || !edit.is_planned(reader, settings.now)?) {
                         by = Some(other);
                     }
                 }
@@ -288,17 +320,17 @@ impl Edited {
                     Some(_) => {}
                 }
             }
+            // What the view does not count is named, and DNA says that it cannot tell. Other views still can.
+            if now.is_empty() && place.gone == Some(Gone::NotCounted) {
+                now.push(Ref::Held(source));
+            }
             if edit.derived_from.is_some() {
                 let holds = now.contains(&Ref::Held(source)) || now.iter().any(|one| matches!(one, Ref::New(_)));
-                // What the view does not count can be named, and then DNA says that it cannot tell.
-                if !holds && place.gone != Some(Gone::NotCounted) {
+                if !holds {
                     return Err(CaptureRefusal::SourceEnded {
                         source,
                         now: now.into_iter().filter_map(Ref::held).collect(),
                     });
-                }
-                if now.is_empty() {
-                    now.push(Ref::Held(source));
                 }
             } else if now.is_empty() {
                 left_out.push((source, place.gone.unwrap_or(Gone::Ended)));

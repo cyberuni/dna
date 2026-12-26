@@ -323,9 +323,11 @@ impl<N: Network + ?Sized> Twice<'_, N> {
                         Some(span) => span.started(self.then.at(*scope)?),
                         None => false,
                     };
-                    had_ended |= started && !self.read.is_named;
+                    let was_to_come = !started && stands_in(&self.then, fact, *scope)?;
+                    // A plan that was called off before had ended too (R820).
+                    had_ended |= !was_to_come && !self.read.is_named;
                     // It was still to come, and now it never will (R1089).
-                    if !started && stands_in(&self.then, fact, *scope)? && !stands_in(&self.now, fact, *scope)? {
+                    if was_to_come && !stands_in(&self.now, fact, *scope)? {
                         let now = in_its_place(&self.now, id)?.now;
                         own.reasons.push(changed(id, vec![id], now));
                         return Ok(());

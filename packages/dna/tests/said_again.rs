@@ -2,7 +2,7 @@
 //! the fact that it was worked out from.
 //!
 //! Right after it is said again it is fresh, whatever happened to its source, and the next change of what it rests on
-//! makes it stale.
+//! makes it stale. And at no moment is a text fresh, in any view, when a source of it does not hold there.
 
 use dna::{
     ask::*,
@@ -36,14 +36,22 @@ enum Step {
     Pass,
     SayAgain(usize),
     CorrectTheText(usize),
+    /// The first person says it again in the view that leaves the second one out.
+    SayAgainAlone,
+    /// A program records a text on any of the facts, whatever became of it.
+    Capture(usize),
 }
 
 struct World {
     store: Memory,
     view: Id,
+    /// It leaves the second person out.
+    alone: Id,
     people: [Id; 2],
     things: [Id; 2],
     field: Id,
+    /// What the text is about, and its field.
+    about: [Id; 2],
     now: i64,
     facts: Vec<Id>,
     text: Id,
@@ -60,19 +68,25 @@ impl World {
             ..Default::default()
         };
         let ids = store.capture(&capture, NOW).unwrap().ids();
-        let view = NewView {
-            name: "all".into(),
-            by: Some(Who::Held(ids[0])),
-            include: ids[..2].iter().map(|id| Who::Held(*id)).collect(),
-            ..Default::default()
-        };
-        let view = view.capture(&store).unwrap();
+        let mut views = vec![];
+        for (at, (name, count)) in [("all", 2), ("alone", 1)].into_iter().enumerate() {
+            let view = NewView {
+                name: name.into(),
+                by: Some(Who::Held(ids[0])),
+                include: ids[..count].iter().map(|id| Who::Held(*id)).collect(),
+                ..Default::default()
+            };
+            let view = view.capture(&store).unwrap();
+            views.push(store.capture(&view, NOW + 1 + at as i64).unwrap().ids()[0]);
+        }
         let mut world = World {
-            view: store.capture(&view, NOW + 1).unwrap().ids()[0],
+            view: views[0],
+            alone: views[1],
             store,
             people: [ids[0], ids[1]],
             things: [ids[2], ids[3]],
             field: ids[4],
+            about: [ids[5], ids[6]],
             now: NOW + 1_000_000,
             facts: vec![],
             text: ids[0],
@@ -136,10 +150,14 @@ impl World {
     }
 
     fn edit(&mut self, by: usize, fact: Id, meaning: Meaning, start: Option<Start>) -> Id {
+        self.edit_in(self.view, by, fact, meaning, start)
+    }
+
+    fn edit_in(&mut self, view: Id, by: usize, fact: Id, meaning: Meaning, start: Option<Start>) -> Id {
         self.said += 1;
         let mut edit = Edit::of(fact, self.people[by]).to(self.said).meaning(meaning);
         edit.start = start;
-        let capture = edit.capture(&self.store, &self.settings()).unwrap();
+        let capture = edit.capture(&self.store, &Settings::of(view, self.now)).unwrap();
         self.keep(capture)
     }
 
@@ -193,6 +211,12 @@ impl World {
             Step::Pass => self.now += 5 * YEAR,
             Step::SayAgain(by) => self.text = self.edit(by, self.text, Meaning::Happened, None),
             Step::CorrectTheText(by) => self.text = self.edit(by, self.text, Meaning::RecordedWrongly, None),
+            Step::SayAgainAlone => self.text = self.edit_in(self.alone, 0, self.text, Meaning::Happened, None),
+            Step::Capture(which) => {
+                let source = self.facts[which % self.facts.len()];
+                let text = NewDatum::fact(self.about[0], self.about[1]).with(self.said);
+                self.text = self.put(0, text.link(v::DERIVED_FROM, source));
+            }
         }
     }
 
@@ -201,7 +225,23 @@ impl World {
     }
 
     fn report(&self) -> Report {
-        Judge::new(&self.reader()).unwrap().report(self.text).unwrap()
+        self.report_in(self.view)
+    }
+
+    fn report_in(&self, view: Id) -> Report {
+        let reader = Reader::new(&self.store, &Settings::of(view, self.now)).unwrap();
+        Judge::new(&reader).unwrap().report(self.text).unwrap()
+    }
+
+    /// The sources of the text that do not hold in a view, each with why nothing does in its place.
+    fn ended_in(&self, view: Id) -> Vec<(Id, Option<Gone>)> {
+        let reader = Reader::new(&self.store, &Settings::of(view, self.now)).unwrap();
+        let sources = self
+            .sources()
+            .into_iter()
+            .map(|one| (one, in_its_place(&reader, one).unwrap()));
+        let ended = sources.filter(|(one, place)| !place.now.contains(one));
+        ended.map(|(one, place)| (one, place.gone)).collect()
     }
 
     /// Everything that a fact came from, by what it replaced and followed.
@@ -232,6 +272,8 @@ fn step() -> impl Strategy<Value = Step> {
         1 => Just(Step::Pass),
         4 => who.clone().prop_map(Step::SayAgain),
         1 => who.prop_map(Step::CorrectTheText),
+        2 => Just(Step::SayAgainAlone),
+        2 => (0..8usize).prop_map(Step::Capture),
     ]
 }
 
@@ -249,12 +291,44 @@ fn check(of_the_thing: bool, steps: &[Step]) -> Result<(), TestCaseError> {
     let steps: Vec<Step> = steps.iter().copied().chain([Step::SayAgain(0)]).collect();
     for (nth, step) in steps.iter().copied().enumerate() {
         let had = world.sources();
+        let could_tell = had.is_empty() || {
+            let report = world.report();
+            !report
+                .because
+                .iter()
+                .any(|one| one.cause == Cause::CannotTell(Why::EndedBefore))
+        };
+        let uncounted = world.ended_in(world.alone);
         world.take(step);
         let sources = world.sources();
+        for view in [world.view, world.alone] {
+            let ended = world.ended_in(view);
+            if !sources.is_empty() && !ended.is_empty() {
+                let report = world.report_in(view);
+                prop_assert_ne!(report.state, State::Fresh, "R820, R1089: {:?}", ended);
+            }
+        }
+        if let Step::SayAgainAlone = step {
+            // A source is not lost because the view does not count who recorded it.
+            for (source, gone) in uncounted {
+                prop_assert!(
+                    gone != Some(Gone::NotCounted) || sources.contains(&source),
+                    "R1074: {}",
+                    source
+                );
+            }
+            if !sources.is_empty() {
+                let report = world.report_in(world.alone);
+                let is_uncounted = |one: &Reason| one.cause == Cause::CannotTell(Why::NotCounted);
+                prop_assert!(report.because.iter().all(is_uncounted), "R1074: {:?}", report);
+            }
+        }
         if let Step::CorrectTheText(_) = step {
-            prop_assert_eq!(&sources, &had, "R1074");
+            if could_tell {
+                prop_assert_eq!(&sources, &had, "R1074");
+            }
             let ended = Cause::CannotTell(Why::EndedBefore);
-            if !world.sources().is_empty() {
+            if could_tell && !world.sources().is_empty() {
                 prop_assert!(!world.report().because.iter().any(|one| one.cause == ended), "R1074");
             }
         }
@@ -310,6 +384,23 @@ fn check(of_the_thing: bool, steps: &[Step]) -> Result<(), TestCaseError> {
         }
     }
     Ok(())
+}
+
+/// Each step looks at the field, so it must be read once and not once for each change.
+#[test]
+fn a_source_that_was_changed_many_times_is_followed_quickly() {
+    let mut world = World::new(false);
+    let (first, mut last) = (world.facts[0], world.facts[0]);
+    for at in 0..3_000 {
+        let fact = NewDatum::fact(world.things[0], world.field).with(at);
+        let fact = fact.link(v::FOLLOWS, last).link(v::STARTS_AT, Ref::Recording);
+        last = world.put(0, fact);
+    }
+    let started = std::time::Instant::now();
+    let place = in_its_place(&world.reader(), first).unwrap();
+    assert_eq!(place.now, [last], "R1086");
+    let took = started.elapsed();
+    assert!(took.as_secs() < 5, "R1086: {took:?}");
 }
 
 proptest! {

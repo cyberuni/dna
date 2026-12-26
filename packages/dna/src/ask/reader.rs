@@ -37,6 +37,8 @@ pub struct Reader<'n, N: Network + ?Sized> {
     /// The line of values that each fact belongs to. What was captured decides it, so it never changes.
     values: Rc<Seen<Id, Option<Id>>>,
     pub(super) current: Seen<(Id, Id, Option<Id>), Rc<HashSet<Id>>>,
+    /// The facts of a field that a later one of their line has ended at a place of the timeline, each with that one.
+    pub(super) ended: Seen<(Id, Id, Option<Id>, i64), Rc<HashMap<Id, Id>>>,
 }
 
 /// A place in what was recorded, with the time that is the present there.
@@ -117,6 +119,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             lines: Seen::default(),
             values: Rc::default(),
             current: Seen::default(),
+            ended: Seen::default(),
         };
         let only = match &settings.whose {
             Whose::Only(only) => only.as_slice(),
@@ -170,6 +173,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             lines: Seen::default(),
             values: self.values.clone(),
             current: Seen::default(),
+            ended: Seen::default(),
         })
     }
 

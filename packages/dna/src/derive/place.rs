@@ -47,7 +47,11 @@ pub fn in_its_place<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Resu
         if stands {
             now.push(at);
         } else if next.is_empty() {
-            let why = why_gone(reader, &datum)?;
+            let why = match why_gone(reader, &datum)? {
+                // What nobody who counts said took no place, so what was asked about came to an end by itself.
+                Gone::NotCounted if at != id => why_gone(reader, &*reader.held(id)?)?,
+                why => why,
+            };
             gone = Some(gone.map_or(why, |known: Gone| known.min(why)));
         }
         open.extend(next.into_iter().filter(|one| seen.insert(*one)));

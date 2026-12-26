@@ -428,7 +428,7 @@ export interface Answers {
 		/** The sources of the old value that no longer hold, with what the new one names in their place. */
 		sources_moved?: { datum: Id; now: Id[] }[]
 		/** Those in whose place nothing holds. */
-		sources_left_out?: { datum: Id; why: Gone }[]
+		sources_left_out?: { datum: Id; why: Exclude<Gone, 'not-counted'> }[]
 		point: Id
 	}
 	get: {

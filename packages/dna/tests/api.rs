@@ -1732,3 +1732,38 @@ fn a_text_that_is_changed_with_its_source_is_based_on_the_new_one() {
     ok(&mut store, edit(json!({ "fact": new_job, "content": "vet" })));
     assert_eq!(state(&mut store), "stale", "R1074");
 }
+
+#[test]
+fn a_text_is_derived_from_the_fact_that_an_edit_beside_it_makes_of_an_older_one() {
+    let (mut store, me, keys) = searchable();
+    let made = ok(
+        &mut store,
+        json!({ "do": "capture", "by": me, "datums": [
+            { "key": "job", "content": "nurse", "connects": { "subject": keys["ada"], "field": keys["job"] } },
+        ] }),
+    );
+    let edit = |fact: &Value, content: &str| json!({ "do": "edit", "by": me, "view": "work", "meaning": "happened", "fact": fact, "content": content });
+    let nurse = &made["keys"]["job"];
+    let doctor = ok(&mut store, edit(nurse, "doctor"))["fact"].clone();
+    let made = ok(
+        &mut store,
+        json!({ "do": "capture", "by": me, "datums": [
+            { "key": "text", "content": "A doctor", "connects":
+                { "subject": keys["ada"], "field": "text", "derived from": doctor } },
+        ] }),
+    );
+    // The older fact is named, and its new value ends the one that holds.
+    let mut both = edit(&made["keys"]["text"], "A vet");
+    both["also"] = json!([{ "fact": nurse, "content": "vet" }]);
+    let done = ok(&mut store, both);
+    assert_eq!(
+        done["sources_moved"],
+        json!([{ "datum": doctor, "now": [done["also"][0]] }]),
+        "R1074"
+    );
+    let told = ok(
+        &mut store,
+        json!({ "do": "fresh", "answers": [done["fact"]], "asked": { "view": "work" } }),
+    );
+    assert_eq!(told["answers"][0]["state"], "fresh", "R1074");
+}

@@ -104,9 +104,8 @@ impl Sqlite {
             return Ok(None);
         }
         let mut but = vec![];
-        for datum in self.find_unusual(Link { role, to })? {
-            let has_field = datum.one(v::FIELD).is_some();
-            if has_field == (entries == Entries::WithField) && which.takes(Made::of_datum(&datum)) {
+        for datum in self.find_unusual(Link { role, to }, Some(entries))? {
+            if which.takes(Made::of_datum(&datum)) {
                 but.push(datum.id);
             }
         }

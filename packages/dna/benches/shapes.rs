@@ -119,17 +119,17 @@ fn things(built: &mut Built, size: usize) -> Vec<Id> {
     (0..size).map(|at| built.put(one(at))).collect()
 }
 
-/// Memberships that connect more than a member and a set, and notes about the thing between them.
-fn more_than_a_pair(built: &mut Built, size: usize, notes: usize) -> Vec<Id> {
+/// Memberships that connect more than a member and a set, and facts that link to the thing between them.
+fn more_than_a_pair(built: &mut Built, size: usize, facts: usize) -> Vec<Id> {
     let set = built.put(NewDatum::saying("set"));
     let member = built.put(NewDatum::saying("member"));
-    for at in 0..size.max(notes) {
+    for at in 0..size.max(facts) {
         if at < size {
             let membership = NewDatum::new().link(v::MEMBER, member).link(v::SET, set);
             built.put(membership.link(v::ANSWERS, set));
         }
-        if at < notes {
-            built.put(NewDatum::saying("a note").link(v::ANSWERS, built.thing));
+        if at < facts {
+            built.put(NewDatum::fact(member, built.field).link(v::VALUE, built.thing));
         }
     }
     let fact = built.fact("v0");
@@ -386,6 +386,11 @@ fn questions(built: &Built, about: &[Id]) -> Vec<(String, Value)> {
             "connecting, no facts",
             json!({ "do": "connecting", "connects": [{ "role": "answers", "to": thing }], "count_to": 100_000, "not_kind": "membership",
                     "merged_too": true, "part": { "from": "last", "most": 30 }, "asked": asked }),
+        ),
+        (
+            "linked, facts left out",
+            json!({ "do": "connecting", "connects": [{ "role": "value", "to": thing }], "count_to": 100_000, "not_kind": "fact",
+                    "part": { "from": "last", "most": 30 }, "asked": asked }),
         ),
         ("author", json!({ "do": "connecting", "connects": [{ "role": "by", "to": text(built.me) }], "count_to": 100_000, "not_kind": "held",
                     "part": { "from": "last", "most": 30 }, "asked": asked })),

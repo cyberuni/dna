@@ -1720,6 +1720,8 @@ dna#127, 2026-12-26 (decisions#D157). Added.
 
 dna#127, 2026-12-26 (decisions#D157). Added.
 
+Independent review of dna#129, 2026-12-26 (decisions#D158): a program that only reads keeps nobody away. Updated: text.
+
 ## R1103
 
 dna#127, 2026-12-26 (decisions#D157). Added.
@@ -1740,6 +1742,8 @@ dna#127, 2026-12-26 (decisions#D157). Added.
 
 dna#127, 2026-12-26 (decisions#D157). Added.
 
+Independent review of dna#129, 2026-12-26 (decisions#D158): a program that only reads keeps nobody away. Updated: text.
+
 ## UC36.8
 
 Third cold judge round on dna#127, 2026-12-26 (decisions#D157). Added.
@@ -1747,3 +1751,15 @@ Third cold judge round on dna#127, 2026-12-26 (decisions#D157). Added.
 ## R1115
 
 Third cold judge round on dna#127, 2026-12-26 (decisions#D157). Added.
+
+## R1118
+
+Independent review of dna#129, 2026-12-26 (decisions#D158). A copied folder led to the store that it was copied from. Added.
+
+## R1119
+
+Independent review of dna#129, 2026-12-26 (decisions#D158). A move that was undone kept everybody away for an hour. Added.
+
+## R1120
+
+Independent review of dna#129, 2026-12-26 (decisions#D158). Another program kept DNA from a store that main opens. Added.

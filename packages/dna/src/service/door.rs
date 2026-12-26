@@ -1,6 +1,6 @@
 //! How a process finds the service of a store: a file beside it that only the same user can read.
 
-use super::{location::refused, Program};
+use super::{location::refused, processes, Program};
 use crate::api::Failure;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -111,10 +111,6 @@ pub enum Left {
     Unsaid,
     /// The file of the store was moved away. Everything is in it.
     Moved,
-    /// Another program wrote into the file, so the log was not put into it.
-    Overwritten,
-    /// The same, and the file said until then that it needs its log.
-    OverwrittenWithNote,
 }
 
 /// Which files of a service that is gone are still at their places.
@@ -169,9 +165,15 @@ impl Door {
         }
     }
 
-    /// Only the process that owns the store may do this.
+    /// Removes the door of this process. Another one can be in its place.
     pub fn take_down(store: &Path) {
-        let _ = fs::remove_file(beside(store, ".door"));
+        if Door::is_mine(store) {
+            let _ = fs::remove_file(beside(store, ".door"));
+        }
+    }
+
+    pub fn is_mine(store: &Path) -> bool {
+        Door::find(store).is_some_and(|door| door.process == std::process::id())
     }
 
     /// Notes in the door of this process, when it is still there, why the service ends.
@@ -191,6 +193,20 @@ impl Door {
 
     pub fn find(store: &Path) -> Option<Door> {
         serde_json::from_slice(&fs::read(beside(store, ".door")).ok()?).ok()
+    }
+
+    /// The door of a service that serves this very store. A copy of a folder has a copy of the door too, and that leads to
+    /// the store that was copied (D158).
+    pub fn here(store: &Path) -> Option<Door> {
+        let door = Door::find(store)?;
+        let serves = || match processes::store_of(door.process) {
+            Some(place) if place.is_absolute() => {
+                place == store || Which::at(&place).is_some_and(|which| which.is_at(store))
+            }
+            // Started by hand, or on a system that tells nothing of its processes.
+            _ => is_owned(store).unwrap_or(true),
+        };
+        (door.still_there(store).is_some() || serves()).then_some(door)
     }
 
     /// A line to the service. One that takes nothing any more may leave its callers waiting, so it ends by `until`.

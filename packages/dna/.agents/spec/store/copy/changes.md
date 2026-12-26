@@ -292,17 +292,25 @@ dna#127, 2026-12-26 (decisions#D157). Added.
 
 dna#127, 2026-12-26 (decisions#D157). Added.
 
+Independent review of dna#129, 2026-12-26 (decisions#D158): the file can be the only one that is left, and another store can be at the old place. An empty log is no sign. Updated: text.
+
 ## R1109
 
 dna#127, 2026-12-26 (decisions#D157). Added.
+
+Independent review of dna#129, 2026-12-26 (decisions#D158): every refusal names a way on that works. Updated: text.
 
 ## R1110
 
 dna#127, 2026-12-26 (decisions#D157). Added.
 
+Independent review of dna#129, 2026-12-26 (decisions#D158): DNA can tell now that the log is of another moment. Updated: text.
+
 ## UC30.6
 
 dna#127, 2026-12-26 (decisions#D157). Added.
+
+Independent review of dna#129, 2026-12-26 (decisions#D158): DNA can tell now that the log is of another moment. Updated: text.
 
 ## R1111
 
@@ -316,6 +324,16 @@ dna#127, 2026-12-26 (decisions#D157). Finding of the cold judge. Added. It held 
 
 dna#127, 2026-12-26 (decisions#D157). Found while dna#125 was tried. Added.
 
+Independent review of dna#129, 2026-12-26 (decisions#D158): an older copy of the same store was mixed with a later log. Updated: text.
+
 ## R1114
 
 dna#127, 2026-12-26 (decisions#D157). Found while dna#125 was tried. Added.
+
+## R1116
+
+Independent review of dna#129, 2026-12-26 (decisions#D158). The first capture could be confirmed before the note was in the file. Added.
+
+## R1117
+
+Independent review of dna#129, 2026-12-26 (decisions#D158). A whole copy was refused. Added.

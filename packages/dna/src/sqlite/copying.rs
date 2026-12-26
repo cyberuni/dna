@@ -1,7 +1,7 @@
 //! Writes a copy of the store while it stays in use. The copy is a private file under another name until it is whole.
 //! Then it gets its own name in one step that replaces nothing.
 
-use super::{beside, number_if_any, stored::stored, to_write, Sqlite};
+use super::{beside, folding::Inside, number_if_any, stored::stored, to_write, Sqlite};
 use crate::{
     ask::Refusal,
     copy::{plan_copy, plan_withdrawal, CopyRefusal, Request},
@@ -34,6 +34,7 @@ pub struct Begun {
     pub recording: Recording,
     pub place: PathBuf,
     from: Connection,
+    _inside: Inside,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -184,20 +185,23 @@ impl Sqlite {
         };
         // Nothing else writes to the store until this returns, so it sees the record and nothing later.
         let hold = || {
+            let inside = self.gate.enter();
             let from = to_write(&self.path, false)?;
+            super::keep_log(&from, true)?;
             from.execute_batch("begin")?;
             // Another store can be at the place by now.
             let record = [stored(written.datums[0].id)];
             from.query_row("select 1 from datum where id = ?", record, |_| Ok(()))?;
-            Ok::<_, rusqlite::Error>(from)
+            Ok::<_, rusqlite::Error>((from, inside))
         };
         match hold() {
-            Ok(from) => Ok(Begun {
+            Ok((from, inside)) => Ok(Begun {
                 token,
                 record: written.datums[0].id,
                 recording: written.recording,
                 place: place.clone(),
                 from,
+                _inside: inside,
             }),
             Err(error) => {
                 let _ = self.settle_copy(&token, now);
@@ -290,19 +294,6 @@ impl Sqlite {
         }
         Ok(is_left)
     }
-
-    /// Empties the log into the file that is open here, also when that file was moved or replaced. `false` when another
-    /// reader of the file held it up.
-    pub fn fold(&self) -> Result<bool, Refusal> {
-        let is_busy = "pragma wal_checkpoint(truncate)";
-        Ok(self.file.query_row(is_busy, [], |row| row.get::<_, i64>(0))? == 0)
-    }
-
-    /// The same, without waiting for other programs, here and in all that follows.
-    pub fn fold_at_once(&self) -> Result<bool, Refusal> {
-        self.file.busy_timeout(std::time::Duration::ZERO)?;
-        self.fold()
-    }
 }
 
 impl Begun {
@@ -327,13 +318,13 @@ impl Begun {
                 }
             }
         }
-        drop(self.from);
+        drop((self.from, self._inside));
         let finish = || {
             // One file, with no log beside it.
             copy.pragma_update(None, "journal_mode", "delete")?;
             copy.pragma_update(None, "synchronous", "full")?;
             copy.pragma_update(None, "secure_delete", "on")?;
-            copy.execute_batch("begin immediate; delete from copying; delete from erasing; delete from log;")?;
+            copy.execute_batch("begin immediate; delete from copying; delete from erasing; delete from fold;")?;
             // Whoever opens it first draws the mark for what it records from here on.
             copy.execute(
                 "insert into mark (mark, first) values ('', ?)",

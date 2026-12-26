@@ -2,8 +2,8 @@
 
 mod checking;
 mod copying;
+mod folding;
 mod linking;
-mod logged;
 mod names;
 mod newest;
 mod packed;
@@ -12,9 +12,12 @@ mod stored;
 mod words;
 
 pub use copying::{Begun, Settled};
-pub use logged::place_of_log;
+pub use folding::{together, unknown_to_others, Together, PATIENCE};
 
-use self::stored::{restored, stored};
+use self::{
+    folding::{Folding, Gate},
+    stored::{restored, stored},
+};
 use crate::{
     ask::{words::caseless, Is, Linking, Network, Place, Proposed, Refusal, Telling, Toward, Which, Words},
     capture::{as_datum, prepare, Capture, CaptureRefusal, Written},
@@ -32,12 +35,12 @@ use rusqlite::{
     Connection, OpenFlags, OptionalExtension, Row,
 };
 use std::{
-    cell::Cell,
     collections::BTreeSet,
     fs::File,
     io::Read,
     path::{Path, PathBuf},
-    time::Duration,
+    sync::Arc,
+    time::{Duration, Instant},
 };
 
 /// The form of the file. A store written in a later form is refused and left alone (R10).
@@ -119,11 +122,11 @@ pub struct Sqlite {
     path: PathBuf,
     /// It had an earlier form until it was opened.
     pub is_raised: bool,
-    /// The file is to say where its log is once something is written. A program that opens a store for a moment leaves no
-    /// log behind when it closes the store, so its file needs no such note.
-    notes_log: bool,
-    /// The file itself says that it needs its log.
-    is_noted: Cell<bool>,
+    /// For the thread of a service that writes. A program that opens a store for a moment leaves no log behind when it
+    /// closes the store, so its file needs no note about it.
+    folding: Option<Folding>,
+    /// Whoever reads in this process goes through it.
+    gate: Arc<Gate>,
     /// So many datums are read one by one before a quicker way is looked for. It changes no answer, and a test makes it
     /// small, so that small stores take the quicker way too.
     pub few: usize,
@@ -202,9 +205,14 @@ impl Sqlite {
         Self::open_as(path, FORM, true, &|| true, false)
     }
 
-    /// Opens once more a store that this process has open.
-    pub fn open_again(path: &Path) -> Result<Self, OpenRefusal> {
-        Self::open_as(path, FORM, false, &|| true, false)
+    /// Opens once more a store that this process has open, to read it.
+    pub fn open_again(&self) -> Result<Self, OpenRefusal> {
+        let store = Self::open_as(&self.path, FORM, false, &|| true, false)?;
+        keep_log(&store.file, true)?;
+        Ok(Sqlite {
+            gate: self.gate.clone(),
+            ..store
+        })
     }
 
     /// Opens a store before any other process that asks the same. `is_alone` is asked once this process has its lock on
@@ -215,10 +223,10 @@ impl Sqlite {
         let mut store = opened.map_err(|refusal| match refusal {
             OpenRefusal::Damaged(why) if is_doubtful => {
                 let log = beside(path, "-wal");
-                match place_of_log(path) {
-                    // The file is whole without it.
-                    None if mark_in(path).is_some() => OpenRefusal::OtherLog(log),
-                    _ => OpenRefusal::Damaged(format!(
+                match mark_in(path) {
+                    // The file can be read without it.
+                    Some(_) => OpenRefusal::OtherLog(log),
+                    None => OpenRefusal::Damaged(format!(
                         "{why}. Its log, {}, can be the one of another store. If it is, move it away and keep it",
                         log.display()
                     )),
@@ -226,7 +234,11 @@ impl Sqlite {
             }
             other => other,
         })?;
-        store.notes_log = true;
+        // The log is put into the file only as a whole.
+        store.file.pragma_update(None, "wal_autocheckpoint", 0)?;
+        // When it ends, the files of another store can be at this place. SQLite would remove that log by its name.
+        keep_log(&store.file, true)?;
+        store.folding = Some(Folding::of(path));
         Ok(store)
     }
 
@@ -338,7 +350,7 @@ impl Sqlite {
                 )?;
             }
         }
-        file.execute_batch(logged::TABLE)?;
+        file.execute_batch(folding::TABLE)?;
         file.execute_batch(&derivations_index())?;
         file.execute_batch(&linking::index())?;
         file.execute_batch(&newest::indexes())?;
@@ -354,8 +366,8 @@ impl Sqlite {
             file,
             path: path.to_owned(),
             is_raised: form > 0 && form < newest,
-            notes_log: false,
-            is_noted: Cell::new(false),
+            folding: None,
+            gate: Arc::default(),
             few: 1000,
         };
         if form < newest {
@@ -370,6 +382,7 @@ impl Sqlite {
 
     /// Runs a question against one unchanging state of the store, whatever is captured meanwhile.
     pub fn at_one_moment<T>(&self, ask: impl FnOnce(&Self) -> T) -> Result<T, Refusal> {
+        let _inside = self.gate.enter();
         self.file.execute_batch("begin")?;
         let answer = ask(self);
         self.file.execute_batch("commit")?;
@@ -389,22 +402,20 @@ impl Sqlite {
     /// Runs one change to the file, all or none.
     fn change<T, E: From<Refusal>>(&self, change: impl FnOnce() -> Result<T, E>) -> Result<T, E> {
         let run = |sql| self.file.execute_batch(sql).map_err(|error| E::from(error.into()));
+        if let Some(folding) = &self.folding {
+            self.begin_log(folding)?;
+        }
         run("begin immediate")?;
         let done = change().and_then(|done| {
-            // Before anything is confirmed that only the log holds.
-            if !self.notes_log {
-                self.needs_no_log()?;
-            } else if !self.is_noted.get() {
-                self.note_log()?;
-            }
+            self.end_note()?;
             run("commit").map(|()| done)
         });
         if done.is_err() && !self.file.is_autocommit() {
             run("rollback")?;
         }
-        if done.is_ok() && self.notes_log && !self.is_noted.get() {
+        if let Some(folding) = self.folding.as_ref().filter(|_| done.is_ok()) {
             // The change is kept, whatever becomes of this.
-            let _ = self.put_note();
+            let _ = self.fold_when_long(folding);
         }
         done
     }
@@ -1240,9 +1251,9 @@ impl Store for Sqlite {
             return Ok(false);
         }
         // The log still holds the content until it is emptied.
-        let is_empty = self.fold()?;
+        let is_empty = self.fold(Instant::now() + PATIENCE)?;
         if is_empty {
-            self.file.execute("delete from erasing", [])?;
+            self.change(|| Ok::<_, Refusal>(self.file.execute("delete from erasing", [])?))?;
         }
         Ok(!is_empty)
     }

@@ -1,0 +1,449 @@
+//! Puts the log into the file of a store, so that the file alone tells whether it lacks something that was confirmed.
+//!
+//! A file can be moved or copied without its log. So before the first capture, the file itself gets a note that it needs
+//! its log. The next change takes the note back, and that is only in the log. Whoever puts all of the log into the file,
+//! be it DNA, SQLite or a backup by another program, takes the note out with it, and nobody else does.
+//!
+//! That holds only when the log is put into the file as a whole. So a service does that itself, when nobody reads an
+//! earlier state, and between two times it reads the file in a way that keeps every program from writing to it.
+//!
+//! Each such time has a name. The file has the name of its last one, and the log the names of those that it goes on
+//! from. That tells whether a file and a log belong together (D158).
+
+use super::{beside, to_write, without_log, Sqlite};
+use crate::ask::Refusal;
+use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
+use std::{
+    cell::{Cell, RefCell},
+    fs::File,
+    mem::ManuallyDrop,
+    path::{Path, PathBuf},
+    sync::{Arc, Condvar, Mutex, PoisonError},
+    time::{Duration, Instant},
+};
+
+pub const TABLE: &str = "create table if not exists fold (place text not null, needs_log integer not null, \
+                         name text not null, earlier text not null, log text not null)";
+
+/// So many parts of the log are put into the file together, as SQLite does by itself.
+const MANY: i64 = 1000;
+/// With so many, it waits for whoever reads.
+const TOO_MANY: i64 = 4 * MANY;
+/// How long it waits for them.
+pub const PATIENCE: Duration = Duration::from_secs(5);
+
+/// What a store tells of the last time that its log was put into the file.
+#[derive(Clone, Debug, PartialEq)]
+struct Fold {
+    /// Where the store was.
+    place: PathBuf,
+    needs_log: bool,
+    name: String,
+    /// The names of those before it that the same log goes on from.
+    earlier: String,
+    /// The log at that time, by what its beginning tells. SQLite begins it anew once all of it is in the file.
+    log: String,
+}
+
+/// Whether the file of a store and the log beside it belong together.
+#[derive(Debug, PartialEq)]
+pub enum Together {
+    /// The file holds everything, and no log is there.
+    Whole,
+    /// The file needs its log, which was beside this place, and none is here.
+    LacksLog(PathBuf),
+    /// The log goes on from this file.
+    GoesOn,
+    /// The log goes on from another file, or from this one at another time.
+    OtherLog,
+    /// Neither tells. The log is from a DNA that made no notes, or holds nothing that was confirmed.
+    Unsaid,
+}
+
+/// Looks at the files alone, and changes none. Nothing of this process may have the store open.
+pub fn together(path: &Path) -> Together {
+    let alone = without_log(path).and_then(|file| last(&file));
+    let lacks = || match &alone {
+        Ok(Some(fold)) if fold.needs_log => Some(Together::LacksLog(fold.place.clone())),
+        _ => None,
+    };
+    if std::fs::metadata(beside(path, "-wal")).map_or(0, |log| log.len()) == 0 {
+        return lacks().unwrap_or(Together::Whole);
+    }
+    let both = || {
+        let file = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        super::keep_log(&file, true)?;
+        last(&file)
+    };
+    let both = both().unwrap_or(None);
+    let Ok(alone) = alone else {
+        // A process that stopped while it wrote to the file.
+        return Together::Unsaid;
+    };
+    if both == alone {
+        // The log says nothing of its own, unless it holds the very note that the file has.
+        return match alone.filter(|fold| fold.needs_log) {
+            None => Together::Unsaid,
+            Some(fold) if holds(&beside(path, "-wal"), &fold.name) => Together::GoesOn,
+            Some(_) => Together::OtherLog,
+        };
+    }
+    let Some(both) = both else {
+        return Together::OtherLog;
+    };
+    // The file of a store that was just made has no name yet.
+    let name = alone.map(|fold| fold.name).unwrap_or_default();
+    let is_same_log = both.needs_log
+        || File::open(beside(path, "-wal")).is_ok_and(|log| !both.log.is_empty() && begins(&log) == both.log);
+    let goes_on = name == both.name || (is_same_log && both.earlier.split(' ').any(|one| one == name));
+    if goes_on {
+        Together::GoesOn
+    } else {
+        Together::OtherLog
+    }
+}
+
+/// How many changes the log has that the programs which have the store open do not know, or `None` when they know another
+/// log altogether. SQLite has them share what they
+/// know in a file, and reads the log anew only when nobody has the store open. So a program that opened the store at the
+/// moment of a move can know too much or too little, and what is written then would be lost. Nothing of this process may
+/// have the store open.
+pub fn unknown_to_others(path: &Path) -> Option<usize> {
+    let open = |ending| File::open(beside(path, ending)).ok();
+    let shared = open("-shm").filter(|shared| holder(shared, 128).is_some());
+    let known = shared.and_then(|shared| read_at::<40>(&shared, 0));
+    let Some(known) = known else { return Some(0) };
+    let log = open("-wal");
+    let begins = log.as_ref().and_then(|log| read_at::<32>(log, 0));
+    let (Some(log), Some(begins)) = (log, begins) else {
+        return (known[16..20] == [0; 4]).then_some(0);
+    };
+    let number = |bytes: &[u8]| bytes.try_into().map_or(0, u32::from_be_bytes);
+    let parts = known[16..20].try_into().map_or(0, u32::from_ne_bytes);
+    let salts = &begins[16..24];
+    if parts > 0 && known[32..40] != *salts {
+        return None;
+    }
+    // All of it was put into the file, and it begins anew with what is written next.
+    if parts == 0 && number(&known[32..36]) == number(&salts[..4]).wrapping_add(1) {
+        return Some(0);
+    }
+    let size = 24 + u64::from(number(&begins[8..12]));
+    let after = (u64::from(parts)..).map_while(|part| read_at::<24>(&log, 32 + part * size));
+    // The end of a change has the size of the store.
+    let after = after.take_while(|part| part[8..16] == *salts);
+    Some(after.filter(|part| number(&part[4..8]) > 0).count())
+}
+
+fn last(file: &Connection) -> rusqlite::Result<Option<Fold>> {
+    let is_there = "select exists (select 1 from sqlite_schema where name = 'fold')";
+    if !file.query_row(is_there, [], |row| row.get(0))? {
+        return Ok(None);
+    }
+    let read = |row: &rusqlite::Row<'_>| {
+        Ok(Fold {
+            place: row.get::<_, String>(0)?.into(),
+            needs_log: row.get(1)?,
+            name: row.get(2)?,
+            earlier: row.get(3)?,
+            log: row.get(4)?,
+        })
+    };
+    file.query_row("select * from fold", [], read).optional()
+}
+
+fn holds(log: &Path, name: &str) -> bool {
+    let log = std::fs::read(log).unwrap_or_default();
+    log.windows(name.len().max(1)).any(|part| part == name.as_bytes())
+}
+
+/// The two numbers that SQLite [gives a log](https://www.sqlite.org/fileformat2.html#walformat) each time it begins it
+/// anew. Empty when it has not begun.
+fn begins(log: &File) -> String {
+    read_at::<8>(log, 16).map_or(String::new(), |salts| {
+        salts.iter().map(|byte| format!("{byte:02x}")).collect()
+    })
+}
+
+#[cfg(unix)]
+fn read_at<const MANY: usize>(file: &File, at: u64) -> Option<[u8; MANY]> {
+    let mut read = [0; MANY];
+    std::os::unix::fs::FileExt::read_exact_at(file, &mut read, at).ok()?;
+    Some(read)
+}
+
+#[cfg(windows)]
+fn read_at<const MANY: usize>(file: &File, at: u64) -> Option<[u8; MANY]> {
+    let mut read = [0; MANY];
+    let many = std::os::windows::fs::FileExt::seek_read(file, &mut read, at).ok()?;
+    (many == MANY).then_some(read)
+}
+
+/// The other process that holds this one byte of the file that SQLite shares. Those from 123 are for the readers, and 128
+/// is for everybody who has the store open. 0 is a process that the system does not name. SQLite documents
+/// [what is where](https://www.sqlite.org/walformat.html#the_wal_index_file_format).
+#[cfg(unix)]
+fn holder(shared: &File, byte: u64) -> Option<u32> {
+    use rustix::process::{fcntl_getlk, Flock, FlockType};
+    let mut lock = Flock::from(FlockType::WriteLock);
+    (lock.start, lock.length) = (byte, 1);
+    let held = fcntl_getlk(shared, &lock).ok()??;
+    Some(
+        held.pid
+            .map_or(0, |process| process.as_raw_nonzero().get().unsigned_abs()),
+    )
+}
+
+/// Windows does not let a file be moved that a process has open.
+#[cfg(not(unix))]
+fn holder(_: &File, _: u64) -> Option<u32> {
+    None
+}
+
+/// Keeps the readers of this process out while the log is put into the file.
+#[derive(Default)]
+pub struct Gate {
+    /// How many read, and whether it is closed.
+    now: Mutex<(usize, bool)>,
+    changed: Condvar,
+}
+
+/// Somebody who reads.
+pub struct Inside(Arc<Gate>);
+
+/// Nobody of this process reads until this is dropped.
+struct Closed<'a>(&'a Gate);
+
+impl Gate {
+    pub fn enter(self: &Arc<Self>) -> Inside {
+        let now = self.now.lock().unwrap_or_else(PoisonError::into_inner);
+        let open = self.changed.wait_while(now, |(_, is_closed)| *is_closed);
+        open.unwrap_or_else(PoisonError::into_inner).0 += 1;
+        Inside(self.clone())
+    }
+
+    /// `None` when somebody still reads after `until`.
+    fn close(&self, until: Instant) -> Option<Closed<'_>> {
+        let mut now = self.now.lock().unwrap_or_else(PoisonError::into_inner);
+        now.1 = true;
+        let left = until.saturating_duration_since(Instant::now());
+        let waited = self.changed.wait_timeout_while(now, left, |(readers, _)| *readers > 0);
+        let is_read = waited.unwrap_or_else(PoisonError::into_inner).0 .0 > 0;
+        // Dropped in either case, and then it is open again.
+        let closed = Closed(self);
+        (!is_read).then_some(closed)
+    }
+}
+
+impl Drop for Inside {
+    fn drop(&mut self) {
+        self.0.now.lock().unwrap_or_else(PoisonError::into_inner).0 -= 1;
+        self.0.changed.notify_all();
+    }
+}
+
+impl Drop for Closed<'_> {
+    fn drop(&mut self) {
+        self.0.now.lock().unwrap_or_else(PoisonError::into_inner).1 = false;
+        self.0.changed.notify_all();
+    }
+}
+
+/// What a service needs to keep the note in the file.
+pub struct Folding {
+    /// It reads the file as it was when the log was put into it last. As long as it does, SQLite lets no program put more
+    /// of the log there.
+    held: RefCell<Option<Connection>>,
+    /// The note is in the log too, so the next change takes it back.
+    is_said: Cell<bool>,
+    times: Cell<u64>,
+    log: Option<File>,
+    /// Never closed, because that would let go of the locks that SQLite has on it.
+    shared: Option<ManuallyDrop<File>>,
+}
+
+impl Folding {
+    /// For a store that is open, so both files are there.
+    pub fn of(path: &Path) -> Self {
+        Folding {
+            held: RefCell::default(),
+            is_said: Cell::default(),
+            times: Cell::default(),
+            log: File::open(beside(path, "-wal")).ok(),
+            shared: File::open(beside(path, "-shm")).ok().map(ManuallyDrop::new),
+        }
+    }
+
+    /// Another process that reads a state of the store from before `end`, which is a place in the log.
+    fn reads_earlier(&self, end: i64) -> Option<u32> {
+        let shared = self.shared.as_ref()?;
+        (0..5).find_map(|slot| {
+            let process = holder(shared, 123 + slot)?;
+            // The first slot is for those that read the file alone, and keep everybody from writing to it.
+            let upto = read_at::<4>(shared, 100 + 4 * slot).map_or(0, u32::from_ne_bytes);
+            (slot == 0 || i64::from(upto) < end).then_some(process)
+        })
+    }
+}
+
+impl Sqlite {
+    /// Has the file say that it needs its log, before anything is confirmed that only the log holds.
+    pub(super) fn begin_log(&self, folding: &Folding) -> Result<(), Refusal> {
+        if folding.held.borrow().is_some() {
+            return Ok(());
+        }
+        // Another program can read for long. Then the note that a service of before left does as well.
+        let has_note = || {
+            let alone = without_log(&self.path).and_then(|file| last(&file));
+            alone.is_ok_and(|fold| fold.is_some_and(|fold| fold.needs_log))
+        };
+        let patience = if has_note() { Duration::ZERO } else { PATIENCE };
+        let folded = self.fold_whole(folding, Instant::now() + patience)?;
+        if folded.is_none() && !has_note() {
+            let process = folding.reads_earlier(i64::MAX).unwrap_or(0);
+            return Err(Refusal::Read(process));
+        }
+        self.hold(folding)
+    }
+
+    fn hold(&self, folding: &Folding) -> Result<(), Refusal> {
+        let held = to_write(&self.path, false)?;
+        super::keep_log(&held, true)?;
+        held.execute_batch("begin")?;
+        held.query_row("select count(*) from fold", [], |_| Ok(()))?;
+        *folding.held.borrow_mut() = Some(held);
+        Ok(())
+    }
+
+    /// In the change that is being made: from here on, whoever has all of the log lacks nothing.
+    pub(super) fn end_note(&self) -> Result<(), Refusal> {
+        let end = "update fold set needs_log = 0, log = ? where needs_log";
+        match &self.folding {
+            Some(folding) if folding.is_said.replace(false) => {
+                let log = folding.log.as_ref().map(begins).unwrap_or_default();
+                self.file.execute(end, [log])?;
+            }
+            Some(_) => {}
+            None => drop(self.file.execute(end, [""])?),
+        }
+        Ok(())
+    }
+
+    fn end_note_now(&self) -> Result<(), Refusal> {
+        self.file.execute_batch("begin immediate")?;
+        self.end_note()
+            .and_then(|()| Ok(self.file.execute_batch("commit")?))
+            .inspect_err(|_| drop(self.file.execute_batch("rollback")))
+    }
+
+    /// Puts everything into the file, together with a note that it needs its log. Nothing is confirmed until the note is
+    /// taken back in the log. A file that is written only in part has a note all the same, the one of before or this one.
+    /// `None` when somebody still reads an earlier state after `until`.
+    fn fold_whole<'a>(&'a self, folding: &Folding, until: Instant) -> Result<Option<Closed<'a>>, Refusal> {
+        // Left alone as long as it could not be done, because the file has a note.
+        if folding.held.borrow().is_some() && folding.reads_earlier(self.parts().0).is_some() && Instant::now() >= until
+        {
+            return Ok(None);
+        }
+        // The readers of this process are done soon, and without the note nothing can be captured.
+        let is_wanted = folding.held.borrow().is_none();
+        let Some(closed) = self.gate.close(if is_wanted { until + 12 * PATIENCE } else { until }) else {
+            return Ok(None);
+        };
+        let before = last(&self.file)?;
+        let log = folding.log.as_ref().map(begins).unwrap_or_default();
+        let earlier = before.map_or(String::new(), |fold| {
+            match !log.is_empty() && (fold.needs_log || fold.log == log) {
+                true => format!("{} {}", fold.earlier, fold.name),
+                false => fold.name,
+            }
+        });
+        self.file.execute_batch("begin immediate; delete from fold")?;
+        folding.is_said.set(true);
+        let place = self.path.to_string_lossy();
+        self.file
+            .execute(
+                "insert into fold values (?, 1, lower(hex(randomblob(16))), ?, '')",
+                params![place, earlier],
+            )
+            .and_then(|_| self.file.execute_batch("commit"))
+            .inspect_err(|_| drop(self.file.execute_batch("rollback")))?;
+        let end = self.parts().0;
+        loop {
+            if folding.reads_earlier(end).is_none() {
+                folding.held.take();
+                let told = |row: &rusqlite::Row<'_>| Ok((row.get::<_, i64>(1)?, row.get::<_, i64>(2)?));
+                let (all, folded) = self.file.query_row("pragma wal_checkpoint(passive)", [], told)?;
+                folding.times.set(folding.times.get() + 1);
+                if all == folded {
+                    return Ok(Some(closed));
+                }
+            }
+            if Instant::now() >= until {
+                return Ok(None);
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    /// Does so again once the log is long, as SQLite does by itself for other programs.
+    pub(super) fn fold_when_long(&self, folding: &Folding) -> Result<(), Refusal> {
+        let parts = self.parts().0;
+        if parts < MANY {
+            return Ok(());
+        }
+        let patience = if parts < TOO_MANY { Duration::ZERO } else { PATIENCE };
+        let closed = self.fold_whole(folding, Instant::now() + patience)?;
+        if closed.is_some() {
+            self.hold(folding)?;
+        }
+        // Before anybody reads again, so that no state with the note is copied.
+        self.end_note_now()
+    }
+
+    /// Empties the log into the file that is open here, also when that file was moved or replaced. The file holds everything
+    /// by itself then. `false` when somebody reads an earlier state until `until`.
+    pub fn fold(&self, until: Instant) -> Result<bool, Refusal> {
+        let empty = || {
+            let left = until.saturating_duration_since(Instant::now());
+            self.file.busy_timeout(left)?;
+            let is_busy = self
+                .file
+                .query_row("pragma wal_checkpoint(truncate)", [], |row| row.get::<_, i64>(0));
+            self.file.busy_timeout(PATIENCE)?;
+            Ok::<_, Refusal>(is_busy? == 0)
+        };
+        let Some(folding) = &self.folding else {
+            return empty();
+        };
+        let Some(_closed) = self.fold_whole(folding, until)? else {
+            self.end_note_now()?;
+            return Ok(false);
+        };
+        // Only this is left to be written. It is in one piece, so the file is never without a part and without a note.
+        self.end_note_now()?;
+        let is_empty = empty();
+        folding.times.set(folding.times.get() + 1);
+        is_empty
+    }
+
+    /// Whether there is nothing to put into the file.
+    pub fn has_empty_log(&self) -> bool {
+        let log = self.folding.as_ref().and_then(|folding| folding.log.as_ref());
+        log.is_some_and(|log| log.metadata().is_ok_and(|log| log.len() == 0))
+    }
+
+    /// How much is in the log, and how much of that is in the file already. It writes nothing.
+    fn parts(&self) -> (i64, i64) {
+        let look = "pragma wal_checkpoint(noop)";
+        self.file
+            .query_row(look, [], |row| Ok((row.get(1)?, row.get(2)?)))
+            .unwrap_or((0, 0))
+    }
+
+    /// Changes whenever a part of the log was put into the file, by this process or another.
+    pub fn folded(&self) -> (u64, i64) {
+        let times = self.folding.as_ref().map_or(0, |folding| folding.times.get());
+        (times, self.parts().1)
+    }
+}

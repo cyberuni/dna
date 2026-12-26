@@ -36,10 +36,12 @@ Move the file, and name its new place from then on. You can do so while DNA runs
 
 - **To another drive, stop first.** Run `dna service stop`, then move the file. There, a move is a copy and a deletion, and a capture that is confirmed in between can be lost.
 - **The old place makes no new store.** A program that still names it is told that the store was moved. To start a new store there, remove the file that the message names.
-- **A file without its log is refused.** The newest captures can be in the `-wal` file when a service was killed, or when you copied a store in use with `cp`. DNA then says where that file is, and where to put it.
+- **A file without its log is refused.** The newest captures can be in the `-wal` file when a service was killed, or when you copied a store in use with `cp`. DNA then says where that file is, and where to put it. If that file is lost, the message also has a command that opens the store with what is left.
+- **A store that DNA 0.1.0 used last does not tell.** If its service was killed and you move the file without the `-wal` file, the store opens without its newest captures, and nothing says so. Move both files, or open the store once with the new version before you move it.
+- **Another program may read the store.** If one is in the middle of reading when DNA captures for the first time, DNA refuses the capture and names that program. Try again when it is done.
 - **DNA 0.1.0 may still run the old service.** The new version asks it to stop, and nothing is lost. If you deleted the old folder too, DNA waits for that service and refuses until it stopped, which it does after an hour without use. Do not kill it. A program of 0.1.0 that still names the old place begins an empty store there.
 
-Do not copy a store in use with `cp`. Use `dna store copy`.
+Do not copy a store in use with `cp`. Use `dna store copy`. SQLite's own `.backup` and `vacuum into` make a whole copy too.
 
 ## Erasing
 

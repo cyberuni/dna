@@ -162,7 +162,7 @@ impl Client {
     /// The door of a service that answers, started now if there was none. `left` leads to one that is gone.
     pub(super) fn connect(&self, left: Option<&Door>, until: Instant) -> Result<(Door, TcpStream), Refused> {
         let reach = || {
-            let door = Door::find(&self.store).filter(|door| Some(door) != left)?;
+            let door = Door::here(&self.store).filter(|door| Some(door) != left)?;
             let line = door.line(until).ok()?;
             Some((door, line))
         };

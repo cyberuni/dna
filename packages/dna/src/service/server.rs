@@ -4,7 +4,7 @@ use super::{
     door::Left,
     door::{keep_private, make_private, own, same, Door},
     elsewhere,
-    engine::{has_its_own_log, moved_just_now, Copying, Engine},
+    engine::{moved_just_now, opens, Copying, Engine},
     listed, location,
     location::Kept,
     visits::Visits,
@@ -135,7 +135,8 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
     // First, because it changes what is in the file.
     elsewhere::make_way(&store)?;
     // Before there is a new file, because SQLite removes a log that is beside an empty one.
-    let is_doubtful = has_its_own_log(&store)?;
+    let opens = opens(&store)?;
+    elsewhere::shares_its_log(&store)?;
     if is_new {
         keep_private(&store)?;
     } else if !store.exists() {
@@ -145,14 +146,17 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
     let file = Arc::new(Kept::of(&store));
     // Before the store is opened, so that an update sees every store that may get a newer form (D115).
     listed::add(&store);
-    let mut tries = 0;
+    let (mut tries, since) = (0, Instant::now());
     let engine = loop {
-        match Engine::start(&store, &file, is_doubtful) {
-            // Another one opened it at the same moment. The two wait for different times.
-            Err(failure) if failure.cause == "in-use" && tries < 5 => {
+        match Engine::start(&store, &file, opens) {
+            // Others opened it at the same moment. Once they let go, each waits for another time.
+            Err(failure) if failure.cause == "in-use" && since.elapsed() < Duration::from_secs(8) => {
                 tries += 1;
-                std::thread::sleep(LOOK_AGAIN * (1 + std::process::id() % 7));
                 elsewhere::make_way(&store)?;
+                elsewhere::shares_its_log(&store)?;
+                std::thread::sleep(
+                    LOOK_AGAIN * (std::process::id().wrapping_mul(2_654_435_761_u32.wrapping_mul(tries) | 1) >> 28),
+                );
             }
             started => break started,
         }
@@ -215,10 +219,18 @@ fn serve_with(engine: Engine, file: Arc<Kept>, store: &Path, idle: Duration) -> 
             .with_state(service);
         door.put_up(store, || file.is_still_there() == Some(true))?;
         let (kept, overwritten) = (file.clone(), ending.overwritten.clone());
+        // The files beside the store can be replaced while it stays, by a move that is undone. Nobody finds this service
+        // then, and the next one waits for it.
+        let is_lost = move |store: &Path| {
+            kept.is_moved()
+                || overwritten.load(Ordering::SeqCst)
+                || (kept.is_still_there() == Some(true) && !Door::is_mine(store))
+        };
+        let place = store.to_owned();
         let until_unused = async move {
             tokio::select! {
                 () = unused(&life, &erasing, &copying, idle) => {}
-                () = lost_its_place(&life, &copying, || kept.is_moved() || overwritten.load(Ordering::SeqCst)) => {}
+                () = lost_its_place(&life, &copying, || is_lost(&place)) => {}
             }
             // A copy that is being made ends as one that cannot be finished, and is cleared up (R506).
             copying.end.store(true, Ordering::SeqCst);
@@ -238,16 +250,6 @@ fn serve_with(engine: Engine, file: Arc<Kept>, store: &Path, idle: Duration) -> 
             Door::leave(store, Left::Moved);
         } else if is_empty {
             Door::take_down(store);
-        } else if ending.overwritten.load(Ordering::SeqCst) {
-            let is_noted = ending.noted.load(Ordering::SeqCst);
-            Door::leave(
-                store,
-                if is_noted {
-                    Left::OverwrittenWithNote
-                } else {
-                    Left::Overwritten
-                },
-            );
         }
         Ok(())
     })
@@ -550,6 +552,7 @@ fn refuse(status: StatusCode, failure: &Failure) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::engine::Opens;
 
     #[tokio::test]
     async fn a_service_that_makes_a_copy_does_not_stop_for_lack_of_use() {
@@ -578,7 +581,7 @@ mod tests {
         let store = folder.path().join("a.dna");
         std::fs::File::create(&store).unwrap();
         let file = Arc::new(Kept::of(&store));
-        let engine = Engine::start(&store, &file, false).unwrap();
+        let engine = Engine::start(&store, &file, Opens::AsItIs).unwrap();
         let used = Use {
             last: Instant::now(),
             taken: 0,

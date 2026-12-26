@@ -1226,8 +1226,8 @@ fn moves(place: &Place, from: &str, to: &str) {
     fs::rename(place.at(from), place.at(to)).unwrap();
 }
 
-/// Refused with what a person can do in either case. Nothing is changed.
-fn may_be_mixed(place: &Place) {
+/// Refused with what a person can do. Nothing is changed.
+fn is_not_mixed(place: &Place) {
     let seen = || {
         let all = files(place.0.path())
             .into_iter()
@@ -1239,12 +1239,7 @@ fn may_be_mixed(place: &Place) {
     let refused = place.dna("a.dna", &["store", "show"]).unwrap_err();
     assert_eq!(refused["cause"], "leftovers", "R722: {refused}");
     let message = refused["message"].as_str().unwrap();
-    for told in [
-        "a.dna-wal may belong",
-        "do not delete it",
-        "move it away and keep it",
-        "a.dna.door",
-    ] {
+    for told in ["a.dna-wal does not fit", "Move it away, and keep it", "nowhere else"] {
         assert!(message.contains(told), "R722: {told}: {message}");
     }
     assert!(seen() == before, "R722");
@@ -1262,13 +1257,11 @@ fn a_store_that_came_with_its_log_is_opened_with_all_of_it() {
         place.kill("a.dna");
     }
 
-    // Written over the log that was there, it cannot be told from that one, so a person has to say.
+    // Written over the files that were there, which leaves the door of the earlier store.
     let (place, [_, held]) = killed(["a.dna", "o.dna"]);
     for ending in ["", "-wal"] {
         fs::copy(place.at(&format!("o.dna{ending}")), place.at(&format!("a.dna{ending}"))).unwrap();
     }
-    may_be_mixed(&place);
-    fs::remove_file(place.at("a.dna.door")).unwrap();
     assert_eq!(place.dna("a.dna", &["change", "list"]).unwrap(), held, "R5, R722");
 }
 
@@ -1303,7 +1296,7 @@ fn a_backup_is_not_mixed_with_the_log_of_the_store_it_replaces() {
         }
         place.kill("a.dna");
         put_back(&place);
-        may_be_mixed(&place);
+        is_not_mixed(&place);
         moves(&place, "a.dna-wal", "kept-wal");
         assert_eq!(place.dna("a.dna", &["change", "list"]).unwrap(), held, "R722");
         assert_eq!(place.dna("a.dna", &["store", "check"]).unwrap()["whole"], true, "R722");
@@ -1376,12 +1369,15 @@ fn a_damaged_store_with_a_log_says_what_to_do_after_a_backup() {
     damage(&place);
     assert!(!told(&["change", "list"]).contains(way), "R9: no log is there");
     let _ = place.dna("a.dna", &["service", "stop"]);
-    fs::write(place.at("a.dna"), &whole).unwrap();
+    fs::write(place.at("a.dna"), whole).unwrap();
     place
         .dna("a.dna", &["datum", "add", "in the log", "--by", &me])
         .unwrap();
     place.kill("a.dna");
-    let log = fs::read(place.at("a.dna-wal")).unwrap();
+    let (whole, log) = (
+        fs::read(place.at("a.dna")).unwrap(),
+        fs::read(place.at("a.dna-wal")).unwrap(),
+    );
     for runs in [false, true] {
         fs::write(place.at("a.dna"), &whole).unwrap();
         if runs {
@@ -1435,10 +1431,10 @@ fn a_killed_service_never_keeps_the_next_one_from_its_store() {
         assert_eq!(place.dna("a.dna", &["change", "list"]).unwrap(), held, "R5: {at}");
         place.kill("a.dna");
     }
-    // Where nothing but the marks can tell, a doubt is told.
+    // The door is not needed to tell that another store is there.
     tells(&place, |door| drop(door.as_object_mut().unwrap().remove("files")));
     moves(&place, "o.dna", "a.dna");
-    may_be_mixed(&place);
+    is_not_mixed(&place);
 }
 
 #[test]

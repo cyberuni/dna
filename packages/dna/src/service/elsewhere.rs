@@ -4,8 +4,11 @@
 //! SQLite holds a lock on the file itself for as long as a process has the store open. That lock goes with the file
 //! wherever it is moved, and every DNA has it, also one that knows nothing of this.
 
-use super::{client::send, processes, Door};
-use crate::{api::Failure, sqlite::logs};
+use super::{client::send, door::beside, location::typed, processes, Door};
+use crate::{
+    api::Failure,
+    sqlite::{logs, unknown_to_others},
+};
 use std::{
     fs::File,
     path::{Path, PathBuf},
@@ -20,19 +23,20 @@ const SOON_GONE: Duration = Duration::from_millis(5);
 
 /// A process that has the file open.
 enum Holder {
-    /// Another program that uses the same log, which SQLite is made for.
-    SharesTheLog,
     /// The service of a store at another place, and its door.
     Service(PathBuf, Box<Door>),
-    /// Nobody can say what it does with the file.
-    Unknown,
+    /// A service that no door leads to, and the place that it was started for.
+    WithoutDoor(PathBuf),
+    /// The system tells only that there is one.
+    Unseen,
+    /// Another program, which opened the store at the moment of a move, and does not know the log that is there.
+    WithAnotherLog,
 }
 
-/// Whether this process may write to the store: no other one has the file open with another log. `file` stays open for as
-/// long as this process has the store open.
-pub fn is_alone(file: &File, store: &Path) -> bool {
-    let mut holders = holding(file).into_iter();
-    holders.all(|process| matches!(known(process, store), Holder::SharesTheLog))
+/// Whether this process may write to the store: no service has the file open with another log. Other programs may, as
+/// SQLite is made for that. `file` stays open for as long as this process has the store open.
+pub fn is_alone(file: &File) -> bool {
+    holding(file).into_iter().all(|process| known(process, file).is_none())
 }
 
 /// Has the service of an earlier place of this file put everything into it and end. Refused when a process goes on.
@@ -45,11 +49,10 @@ pub fn make_way(store: &Path) -> Result<(), Failure> {
     let mut before = None;
     while let Some((process, holder)) = holding(&file)
         .into_iter()
-        .map(|process| (process, known(process, store)))
-        .find(|(_, holder)| !matches!(holder, Holder::SharesTheLog))
+        .find_map(|process| Some((process, known(process, &file)?)))
     {
         if Instant::now() >= until {
-            return Err(in_use(store, process, before.as_deref()));
+            return Err(in_use(store, process, holder));
         }
         if let Holder::Service(place, door) = holder {
             if let Ok(line) = door.line(until) {
@@ -67,49 +70,110 @@ pub fn make_way(store: &Path) -> Result<(), Failure> {
     }
 }
 
-fn in_use(store: &Path, process: u32, before: Option<&Path>) -> Failure {
-    let store = store.display();
-    let stop = before.map_or_else(
-        || "If that is DNA, it ends by itself when nobody used it for an hour".to_owned(),
-        |before| {
-            format!(
-                "It is the service of the store at {0}. Stop it with `dna --store '{0}' service stop`",
-                before.display()
-            )
-        },
-    );
-    Failure::new(
-        "in-use",
-        format!(
-            "process {process} has the file at {store} open under another name, and can hold captures that are not in the \
-             file yet. {stop}. Do not kill it, because they would be lost"
-        ),
-    )
+/// Refuses a store when another program shares what it knows of a log that is not the one beside the store. SQLite would
+/// believe it. That program does not end for DNA, and only a moment of the last service can look the same.
+pub fn shares_its_log(store: &Path) -> Result<(), Failure> {
+    let until = Instant::now() + Duration::from_secs(1);
+    while let Some(process) = stranger(store) {
+        if Instant::now() >= until {
+            return Err(in_use(store, process, Holder::WithAnotherLog));
+        }
+        std::thread::sleep(SOON_GONE);
+    }
+    Ok(())
 }
 
-/// The other processes that SQLite holds a lock on the file for.
+fn stranger(store: &Path) -> Option<Option<u32>> {
+    // Nothing of this process has the store open yet, so the files may be closed again.
+    let (file, shared) = (File::open(store).ok()?, File::open(beside(store, "-shm")).ok()?);
+    let (all, sharing) = (holding(&file), holding(&shared));
+    // One that has another store open, which was here before.
+    let other = sharing.iter().find(|process| !all.contains(process));
+    let any = || sharing.first().filter(|_| knows_another_log(store));
+    other.or_else(any).copied()
+}
+
+/// Whether the programs that have the store open would lose what is in its log.
+fn knows_another_log(store: &Path) -> bool {
+    // A service that was killed here can have written one change that it had not told of yet, and did not confirm. One that
+    // wrote at another place told those programs nothing, and began with a change of its own.
+    let is_from_here = || {
+        let still = Door::find(store).and_then(|door| door.still_there(store));
+        still.is_some_and(|still| still.store && still.log)
+    };
+    match unknown_to_others(store) {
+        Some(0) => false,
+        Some(1) => !is_from_here(),
+        _ => true,
+    }
+}
+
+fn in_use(store: &Path, process: Option<u32>, holder: Holder) -> Failure {
+    let place = store.display();
+    let is_with_another_log = matches!(holder, Holder::WithAnotherLog);
+    let served = match holder {
+        Holder::Service(place, _) | Holder::WithoutDoor(place) if place.is_absolute() => Some(place),
+        _ => None,
+    };
+    let message = match (process, served) {
+        (process, _) if is_with_another_log => format!(
+            "{} has the file at {place} open since before the store was moved the last time, and does not know the log \
+             that is there now. Until it ends, DNA cannot keep a capture safely. End that program, and try again",
+            process.map_or("another program".into(), |process| format!("process {process}"))
+        ),
+        (Some(process), Some(at)) => format!(
+            "process {process} has the file at {place} open. It is the service of the store at {}, and can hold captures \
+             that are not in the file yet, so do not kill it. To stop it, run: dna --store {} service stop",
+            at.display(),
+            typed(&at)
+        ),
+        (Some(process), None) => format!(
+            "process {process} has the file at {place} open. It is a service of DNA, and can hold captures that are not in \
+             the file yet, so do not kill it. It ends by itself when nobody used it for an hour"
+        ),
+        (None, _) => format!(
+            "a process that cannot be seen from here has the file at {place} open, such as one in a container. Nobody can \
+             tell whether it is DNA, which could hold captures that are not in the file yet. Look where else this file \
+             is used, stop the service there with `dna service stop`, or end the other program, and try again"
+        ),
+    };
+    Failure::new("in-use", message)
+}
+
+/// The other processes that hold a lock on the file, as SQLite does. `None` is one that the system does not name.
 #[cfg(unix)]
-fn holding(file: &File) -> Vec<u32> {
+fn holding(file: &File) -> Vec<Option<u32>> {
     use rustix::process::{fcntl_getlk, Flock, FlockType};
     // A lock that nobody else could hold meanwhile.
     let Ok(Some(held)) = fcntl_getlk(file, &Flock::from(FlockType::WriteLock)) else {
         return vec![];
     };
     // The system names one of them. Linux has a list of the others.
-    let first = held
-        .pid
-        .map_or(0, |process| process.as_raw_nonzero().get().unsigned_abs());
-    let mut all = vec![first];
+    let mut all = vec![held.pid.map(|process| process.as_raw_nonzero().get().unsigned_abs())];
     if let Ok(number) = file.metadata().map(|file| std::os::unix::fs::MetadataExt::ino(&file)) {
         let list = std::fs::read_to_string("/proc/locks").unwrap_or_default();
-        let theirs = list.lines().filter_map(|line| {
-            let mut parts = line.split_whitespace().skip_while(|part| *part != "POSIX").skip(3);
-            let process = parts.next()?.parse().ok()?;
-            let is_it = parts.next()?.rsplit_once(':')?.1 == number.to_string();
-            // A file on another drive can have the same number.
-            (is_it && process != std::process::id() && has_open(process, file)).then_some(process)
-        });
-        all.extend(theirs);
+        let mut has_no_owner = !cfg!(target_os = "linux");
+        for line in list.lines() {
+            let mut parts = line
+                .split_whitespace()
+                .skip_while(|part| !["POSIX", "OFDLCK"].contains(part));
+            let is_owned = parts.next() == Some("POSIX");
+            let (process, which) = (parts.nth(2), parts.next());
+            if which.and_then(|which| which.rsplit_once(':')).map(|(_, number)| number) != Some(&*number.to_string()) {
+                continue;
+            }
+            match process.and_then(|process| process.parse().ok()) {
+                // A file on another drive can have the same number.
+                Some(process) if is_owned && process != std::process::id() && has_open(process, file) => {
+                    all.push(Some(process));
+                }
+                _ => has_no_owner |= !is_owned,
+            }
+        }
+        // Such a lock belongs to no process. SQLite takes none, so it is not DNA.
+        if has_no_owner {
+            all.retain(Option::is_some);
+        }
     }
     all.sort_unstable();
     all.dedup();
@@ -130,17 +194,27 @@ fn has_open(process: u32, file: &File) -> bool {
 
 /// Windows does not let a file be moved that a process has open.
 #[cfg(not(unix))]
-fn holding(_: &File) -> Vec<u32> {
+fn holding(_: &File) -> Vec<Option<u32>> {
     vec![]
 }
 
-fn known(process: u32, store: &Path) -> Holder {
-    let Some(files) = processes::files_of(process) else {
-        return Holder::Unknown;
+/// `None` for a program that is not DNA, or is one only by its library. SQLite keeps those and DNA apart.
+fn known(process: Option<u32>, file: &File) -> Option<Holder> {
+    let Some(process) = process else {
+        return Some(Holder::Unseen);
     };
+    let typed = processes::store_of(process)?;
+    // Other programs have a command `serve` too.
+    let is_dna = |file: PathBuf| {
+        file.file_name()
+            .is_some_and(|name| name.to_string_lossy().starts_with("dna"))
+    };
+    if typed.as_os_str().is_empty() && !processes::runs(process).is_some_and(is_dna) {
+        return None;
+    }
     // The system tells the names that the files have now, so its store is looked for by each of them.
-    let mut places = processes::store_of(process).into_iter().collect::<Vec<_>>();
-    for file in &files {
+    let mut places = vec![typed.clone()];
+    for file in processes::files_of(process).unwrap_or_default() {
         let name = file.to_string_lossy();
         let name = name.strip_suffix(" (deleted)").unwrap_or(&name);
         let ending = ["-wal", "-shm", ".lock"]
@@ -152,11 +226,11 @@ fn known(process: u32, store: &Path) -> Holder {
         let door = Door::find(&place).filter(|door| door.process == process)?;
         Some(Holder::Service(place, Box::new(door)))
     });
-    // Those that share this file see each other's part of the log.
-    let shares = || super::door::is_open_among(&files, &super::door::beside(store, "-shm"));
-    served.unwrap_or_else(|| match processes::store_of(process).is_none() && shares() {
-        true => Holder::SharesTheLog,
-        false => Holder::Unknown,
+    // It can have ended meanwhile, and its number says nothing then.
+    served.or_else(|| {
+        holding(file)
+            .contains(&Some(process))
+            .then_some(Holder::WithoutDoor(typed))
     })
 }
 

@@ -1,0 +1,445 @@
+//! What persons and machines do to stores, in a random order. It counts what was confirmed, and looks for it.
+//!
+//! It takes some seconds. `DNA_ANY_ORDER_SECONDS` has it go on for longer, and `DNA_ANY_ORDER_SEED` begins with that one.
+
+use super::place::*;
+use serde_json::Value;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    env, fs,
+    io::Read,
+    os::unix::fs::MetadataExt,
+    path::Path,
+    process::{Child, Command, Stdio},
+    sync::atomic::{AtomicU64, AtomicUsize, Ordering},
+    thread,
+    time::{Duration, Instant},
+};
+
+/// Every text that is in a store, by its number.
+type Held = BTreeSet<usize>;
+
+struct Run {
+    place: Place,
+    seed: u64,
+    random: u64,
+    /// What each file has to hold, or to say that it lacks something. A file is known by its number on the drive.
+    expected: BTreeMap<u64, Held>,
+    /// How often a store was opened without what is missing, because it said so.
+    told: usize,
+    /// How often a store said that it lacks something, and lacked nothing.
+    wrongly: usize,
+    count: usize,
+    folders: usize,
+    reader: Option<Child>,
+    done: Vec<String>,
+}
+
+const FOLDERS: [&str; 3] = ["a", "b", "c"];
+
+impl Run {
+    fn new(seed: u64) -> Self {
+        let place = Place::empty();
+        fs::create_dir(place.at("c")).unwrap();
+        let mut run = Run {
+            place,
+            seed,
+            random: seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1,
+            expected: BTreeMap::new(),
+            told: 0,
+            wrongly: 0,
+            count: 0,
+            folders: 0,
+            reader: None,
+            done: vec![],
+        };
+        run.expected.insert(run.file("a/x.dna").unwrap(), Held::new());
+        run.capture("a/x.dna", 3);
+        run
+    }
+
+    fn below(&mut self, end: usize) -> usize {
+        self.random ^= self.random << 13;
+        self.random ^= self.random >> 7;
+        self.random ^= self.random << 17;
+        (self.random >> 16) as usize % end
+    }
+
+    fn fails(&self, why: impl std::fmt::Display) -> ! {
+        panic!("seed {}: {why}\n  {}", self.seed, self.done.join("\n  "));
+    }
+
+    fn file(&self, store: &str) -> Option<u64> {
+        fs::metadata(self.place.at(store)).ok().map(|file| file.ino())
+    }
+
+    fn stores(&self) -> Vec<String> {
+        let all = fs::read_dir(self.place.at("")).unwrap().flatten();
+        let names = all.map(|folder| format!("{}/x.dna", folder.file_name().to_string_lossy()));
+        let mut found: Vec<_> = names.filter(|store| self.file(store).is_some()).collect();
+        found.sort();
+        found
+    }
+
+    /// What a store holds. A refusal is followed word by word, and what it says to be missing is no longer looked for.
+    fn opens(&mut self, store: &str) -> Held {
+        let mut is_told = false;
+        for _ in 0..8 {
+            let refused = match self.place.dna(store, &["change", "list", "--most", "5000"]) {
+                Ok(held) => {
+                    let held = numbers(&held);
+                    let file = self
+                        .file(store)
+                        .unwrap_or_else(|| self.fails(format!("{store} is gone")));
+                    let expected = self.expected.entry(file).or_default();
+                    let lost: Vec<_> = expected.difference(&held).copied().collect();
+                    if is_told {
+                        self.told += 1;
+                        self.wrongly += usize::from(lost.is_empty());
+                        if lost.is_empty() {
+                            self.done
+                                .push(format!("{store} said that it lacks something, and does not"));
+                        }
+                    } else if !lost.is_empty() {
+                        self.fails(format!("{store} lacks {lost:?} without a word"));
+                    }
+                    self.expected.insert(file, held.clone());
+                    return held;
+                }
+                Err(refused) => refused,
+            };
+            let told = message(&refused);
+            self.done.push(format!("{store}: {refused}"));
+            let log = self.place.at(&format!("{store}-wal"));
+            if refused["cause"] == "damaged" && told.contains("Look at its last place") {
+                if !self.finds_its_log(store) {
+                    // Whatever has its log was written over since. The store said so.
+                    self.told += 1;
+                    fs::remove_file(self.place.at(store)).unwrap();
+                    return Held::new();
+                }
+            } else if refused["cause"] != "leftovers" {
+                self.fails(format!("{store} does not open"));
+            } else if let Some((_, rest)) = told.split_once("Its log is ") {
+                fs::rename(rest.split_once(". Move that to ").unwrap().0, log).unwrap();
+            } else if told.contains("Move it away") || told.contains("may belong") {
+                self.count += 1;
+                fs::rename(log, self.place.at(&format!("kept {}", self.count))).unwrap();
+            } else {
+                self.place.does_what_it_says(&refused);
+                is_told = true;
+            }
+        }
+        self.fails(format!("what {store} says leads nowhere"));
+    }
+
+    /// Looks everywhere for a log with which a store can be read.
+    fn finds_its_log(&mut self, store: &str) -> bool {
+        let own = self.place.at(&format!("{store}-wal"));
+        let folders = fs::read_dir(self.place.at("")).unwrap().flatten();
+        let files = folders
+            .map(|folder| folder.path())
+            .flat_map(|folder| match folder.is_dir() {
+                true => vec![folder.join("x.dna-wal")],
+                false => vec![folder],
+            });
+        let logs: Vec<_> = files
+            .filter(|log| fs::metadata(log).is_ok_and(|log| log.len() > 0))
+            .collect();
+        logs.iter().any(|log| {
+            fs::copy(log, &own).unwrap();
+            let is_it = self.place.dna(store, &["store", "show"]).is_ok();
+            if !is_it {
+                fs::remove_file(&own).unwrap();
+            }
+            is_it
+        })
+    }
+
+    fn texts(&mut self, many: usize) -> Vec<usize> {
+        let from = self.count;
+        self.count += many;
+        (from..self.count).collect()
+    }
+
+    /// Whoever got a confirmation can look for it in the file that is there.
+    fn confirmed(&mut self, store: &str, text: usize, told: &Result<Value, Value>) {
+        match told {
+            Ok(_) => {
+                let Some(file) = self.file(store) else {
+                    self.fails(format!("{store}: {text} was confirmed, and no file is there"));
+                };
+                self.expected.entry(file).or_default().insert(text);
+            }
+            Err(refused) => {
+                let known = ["leftovers", "result-not-known", "store-moved", "store-gone"];
+                let is_read = refused["cause"] == "in-use" && self.reader.is_some();
+                if !is_read && !known.iter().any(|cause| refused["cause"] == *cause) {
+                    self.fails(format!("{store}: {refused}"));
+                }
+                self.done.push(format!("  refused: {}", refused["cause"]));
+            }
+        }
+    }
+
+    fn capture(&mut self, store: &str, many: usize) {
+        for text in self.texts(many) {
+            let told = adds(&self.place, store, text);
+            let is_refused = told.is_err();
+            self.confirmed(store, text, &told);
+            if is_refused {
+                break;
+            }
+        }
+    }
+
+    /// Captures while something else happens.
+    fn capture_while(&mut self, stores: &[String], happens: impl FnOnce(&Place)) {
+        let texts = self.texts(stores.len());
+        let place = &self.place;
+        let told: Vec<_> = thread::scope(|scope| {
+            let asked: Vec<_> = stores
+                .iter()
+                .zip(&texts)
+                .map(|(store, text)| scope.spawn(|| adds(place, store, *text)))
+                .collect();
+            happens(place);
+            asked.into_iter().map(|asked| asked.join().unwrap()).collect()
+        });
+        for ((store, text), told) in stores.iter().zip(texts).zip(told) {
+            self.confirmed(store, text, &told);
+        }
+    }
+
+    /// The file of a store is at another place too, as it was at the one, and whatever was there is gone.
+    fn is_copied(&mut self, from: u64, to: &str) {
+        let held = self.expected.get(&from).cloned().unwrap_or_default();
+        self.expected.insert(self.file(to).unwrap(), held);
+    }
+
+    fn step(&mut self) {
+        let stores = self.stores();
+        let Some(store) = (!stores.is_empty()).then(|| stores[self.below(stores.len())].clone()) else {
+            return;
+        };
+        let file = self.file(&store).unwrap();
+        let to = format!("{}/x.dna", FOLDERS[self.below(FOLDERS.len())]);
+        let wait = Duration::from_micros(self.below(60_000) as u64);
+        let what = self.below(17);
+        self.done.push(format!("{what}: {store}, {to}, {wait:?}"));
+        let is_other = to != store && self.file(&to) != Some(file) && self.place.at(&to).parent().unwrap().exists();
+        match what {
+            0..=2 => {
+                let many = 1 + self.below(5);
+                self.capture(&store, many);
+            }
+            // So long that the log is put into the file meanwhile.
+            3 => {
+                let long = "y".repeat(400_000);
+                for _ in 0..12 {
+                    let _ = self
+                        .place
+                        .dna(&store, &["datum", "add", &long[..100_000], "--by", "Ada"]);
+                }
+                self.capture(&store, 1);
+            }
+            4..=6 if is_other => {
+                let endings = if what == 4 { FILE } else { WITH_LOG };
+                for ending in endings {
+                    let (from, to) = (format!("{store}{ending}"), format!("{to}{ending}"));
+                    let _ = fs::rename(self.place.at(&from), self.place.at(&to));
+                }
+            }
+            7 | 8 if is_other => {
+                for ending in if what == 7 { FILE } else { WITH_LOG } {
+                    let (from, to) = (format!("{store}{ending}"), format!("{to}{ending}"));
+                    let _ = fs::copy(self.place.at(&from), self.place.at(&to));
+                }
+                self.is_copied(file, &to);
+            }
+            9 => {
+                let folder = store.split_once('/').unwrap().0;
+                self.folders += 1;
+                let new = format!("renamed {}", self.folders);
+                fs::rename(self.place.at(folder), self.place.at(&new)).unwrap();
+                // Whoever comes next finds an empty folder of the old name.
+                let _ = fs::create_dir(self.place.at(folder));
+            }
+            10 if self.folders < 6 => {
+                let folder = store.split_once('/').unwrap().0;
+                self.folders += 1;
+                let new = format!("copied {}", self.folders);
+                let done = Command::new("cp")
+                    .arg("-r")
+                    .args([self.place.at(folder), self.place.at(&new)])
+                    .status();
+                assert!(done.unwrap().success());
+                self.is_copied(file, &format!("{new}/x.dna"));
+            }
+            11 if is_other && self.file(&to).is_none() => {
+                fs::hard_link(self.place.at(&store), self.place.at(&to)).unwrap();
+            }
+            12 => {
+                let asked = vec![store.clone(); 3];
+                self.capture_while(&asked, |place| {
+                    thread::sleep(wait);
+                    kills(place, &store);
+                });
+            }
+            13 => kills(&self.place, &store),
+            // The end of a service, cut short at any moment of it.
+            14 => {
+                let place = &self.place;
+                thread::scope(|scope| {
+                    let asked = scope.spawn(|| place.dna(&store, &["service", "stop"]));
+                    thread::sleep(Duration::from_millis(290) + wait);
+                    kills(place, &store);
+                    let _ = asked.join();
+                });
+            }
+            15 => match self.reader.take() {
+                Some(reader) => ends_reading(reader),
+                None => self.reader = Some(reads(&self.place.at(&store), wait.as_micros().is_multiple_of(2))),
+            },
+            // Several begin at once, by every name that the file has.
+            16 => {
+                kills(&self.place, &store);
+                let names: Vec<_> = stores.iter().filter(|one| self.file(one) == Some(file)).collect();
+                let asked: Vec<_> = (0..5).map(|at| names[at % names.len()].clone()).collect();
+                self.capture_while(&asked, |_| ());
+            }
+            _ => {}
+        }
+        if self.below(3) == 0 {
+            // Longer than a service takes to see that its file was moved.
+            thread::sleep(Duration::from_millis(1500));
+        }
+    }
+
+    /// Every store that is left is opened, with no service of before. What a kill left counts as much as what an end did.
+    fn ends(&mut self) {
+        if let Some(reader) = self.reader.take() {
+            ends_reading(reader);
+        }
+        let is_killed = self.below(2) == 0;
+        self.done.push(format!("the end, killed: {is_killed}"));
+        for store in self.stores() {
+            match is_killed {
+                true => kills(&self.place, &store),
+                false => drop(self.place.dna(&store, &["service", "stop"])),
+            }
+        }
+        for store in self.stores() {
+            self.opens(&store);
+            if self.file(&store).is_none() {
+                continue;
+            }
+            match self.place.dna(&store, &["store", "check"]) {
+                Ok(told) if told["whole"] == true => {}
+                told => self.fails(format!("{store} is not whole: {told:?}")),
+            }
+            // Two names of one file, and the next one is asked without this service.
+            let _ = self.place.dna(&store, &["service", "stop"]);
+        }
+    }
+}
+
+fn numbers(held: &Value) -> Held {
+    let held = held.to_string();
+    let texts = held.split("text number ").skip(1);
+    texts.filter_map(|text| text.split_once('.')?.0.parse().ok()).collect()
+}
+
+fn adds(place: &Place, store: &str, text: usize) -> Result<Value, Value> {
+    place.dna(store, &["datum", "add", &format!("text number {text}."), "--by", "Ada"])
+}
+
+/// The service that the door beside a store leads to, when it is one.
+fn kills(place: &Place, store: &str) {
+    let door = fs::read(place.at(&format!("{store}.door"))).unwrap_or_default();
+    let process = serde_json::from_slice::<Value>(&door)
+        .ok()
+        .and_then(|door| door["process"].as_u64());
+    // The number can be that of another program by now.
+    let serves = |process: &u64| {
+        let typed = Command::new("ps")
+            .args(["-o", "args=", "-p", &process.to_string()])
+            .output();
+        typed.is_ok_and(|typed| String::from_utf8_lossy(&typed.stdout).contains(&place.text("")))
+    };
+    if let Some(process) = process.filter(serves) {
+        let mut kill = Command::new("kill");
+        kill.args(["-9", &process.to_string()]).stderr(Stdio::null());
+        let _ = kill.status();
+        ends(process);
+    }
+}
+
+/// Another program that reads the store until it is told to end: this very test program.
+fn reads(store: &Path, is_reading: bool) -> Child {
+    let mut reader = Command::new(env::current_exe().unwrap());
+    reader.args(["--exact", "any_order::another_program", "--ignored", "--nocapture"]);
+    reader.env("DNA_READ", store).env("DNA_READING", is_reading.to_string());
+    let mut reader = reader.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    let mut said = String::new();
+    let mut heard = [0];
+    while !said.contains("it reads") && reader.stdout.as_mut().unwrap().read(&mut heard).unwrap() > 0 {
+        said.push(heard[0] as char);
+    }
+    reader
+}
+
+fn ends_reading(mut reader: Child) {
+    drop(reader.stdin.take());
+    let _ = reader.wait();
+}
+
+#[test]
+#[ignore = "the program that others start to read a store"]
+fn another_program() {
+    let Some(store) = env::var_os("DNA_READ") else { return };
+    let flags = rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY;
+    if let Ok(file) = rusqlite::Connection::open_with_flags(store, flags) {
+        let is_reading = env::var("DNA_READING").as_deref() == Ok("true");
+        let _ = file.execute_batch("begin; select count(*) from datum");
+        if !is_reading {
+            let _ = file.execute_batch("commit");
+        }
+        println!("it reads");
+        let _ = std::io::stdin().read_to_end(&mut vec![]);
+    }
+}
+
+/// copy#R1108, copy#R1116, reach#R1103, reach#R1104
+#[test]
+fn nothing_that_was_confirmed_is_missing_without_a_word() {
+    let set = |name: &str| env::var(name).ok().and_then(|value| value.parse().ok());
+    let until = Instant::now() + Duration::from_secs(set("DNA_ANY_ORDER_SECONDS").unwrap_or(10));
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap();
+    let seed = AtomicU64::new(set("DNA_ANY_ORDER_SEED").unwrap_or(now.as_micros() as u64));
+    let [runs, confirmed, told, wrongly] = [const { AtomicUsize::new(0) }; 4];
+    thread::scope(|scope| {
+        for _ in 0..set("DNA_ANY_ORDER_AT_ONCE").unwrap_or(6) {
+            scope.spawn(|| {
+                while Instant::now() < until {
+                    let mut run = Run::new(seed.fetch_add(1, Ordering::SeqCst));
+                    for _ in 0..4 + run.below(14) {
+                        run.step();
+                    }
+                    run.ends();
+                    runs.fetch_add(1, Ordering::SeqCst);
+                    confirmed.fetch_add(run.count, Ordering::SeqCst);
+                    told.fetch_add(run.told, Ordering::SeqCst);
+                    wrongly.fetch_add(run.wrongly, Ordering::SeqCst);
+                    if run.wrongly > 0 && env::var_os("DNA_ANY_ORDER_SECONDS").is_some() {
+                        eprintln!("seed {}\n  {}", run.seed, run.done.join("\n  "));
+                    }
+                }
+            });
+        }
+    });
+    let [runs, confirmed, told, wrongly] = [runs, confirmed, told, wrongly].map(AtomicUsize::into_inner);
+    eprintln!("{runs} runs, {confirmed} captures; {told} stores said that they lack something, {wrongly} wrongly");
+}

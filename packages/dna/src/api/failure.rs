@@ -123,6 +123,19 @@ impl From<Refusal> for Failure {
             Refusal::NotAView(id) => Failure::about("not-a-view", "{} is not a view", &[id]),
             Refusal::NotYetAView(id) => Failure::about("not-a-view-yet", "{} was not set up yet at that moment", &[id]),
             Refusal::NotAMember(id) => Failure::about("not-a-member", "{} never was a member of this set", &[id]),
+            Refusal::Read(process) => {
+                let who = match process {
+                    0 => "another program".into(),
+                    process => format!("process {process}"),
+                };
+                Failure::new(
+                    "in-use",
+                    format!(
+                        "{who} is in the middle of reading the store. Until it is done, DNA cannot keep a capture safely, so \
+                         nothing was kept. End that program or what it reads, and try again"
+                    ),
+                )
+            }
             Refusal::Full => Failure::new("full", "the disk is full, and nothing was kept"),
             Refusal::Damaged(why) => Failure::new("damaged", format!("the store is damaged: {why}")),
             Refusal::Trouble(why) => Failure::new("trouble", why),

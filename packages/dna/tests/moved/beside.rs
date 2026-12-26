@@ -1,0 +1,313 @@
+//! What DNA, SQLite, other programs and a person leave beside a store, or do to it at a bad moment.
+
+use super::place::*;
+use rusqlite::Connection;
+use std::{
+    fs,
+    process::Command,
+    sync::atomic::{AtomicBool, Ordering},
+    thread,
+    time::{Duration, Instant},
+};
+
+/// Another program that is in the middle of reading a store. The file must not be opened here in any other way until it is
+/// dropped, because that would let go of its locks.
+fn reads(place: &Place, store: &str) -> Connection {
+    let reader = Connection::open(place.at(store)).unwrap();
+    reader.execute_batch("begin; select count(*) from datum").unwrap();
+    reader
+}
+
+/// Refused, and once a person did what is said, it holds what was in the file.
+fn lacks_its_log(place: &Place, store: &str, said: &Said) {
+    let refused = place.dna(store, &["change", "list"]).unwrap_err();
+    assert_eq!(refused["cause"], "leftovers", "{refused}");
+    assert!(message(&refused).contains("lacks its newest captures"), "{refused}");
+    assert!(!message(&refused).to_lowercase().contains("remove"), "{refused}");
+    place.does_what_it_says(&refused);
+    place.holds(store, said);
+}
+
+/// An empty log is left at the place that a store was moved away from. It says nothing of the next file that comes there.
+///
+/// copy#R1108
+#[test]
+fn an_empty_log_that_dna_left_excuses_nothing() {
+    for is_copied in [true, false] {
+        let (place, mut said) = Place::new();
+        let service = place.process("a/x.dna");
+        place.moves("a/x.dna", "b/x.dna", FILE);
+        ends(service);
+        fs::write(place.at("a/x.dna-wal"), "").unwrap();
+        said.extend(place.say("b/x.dna", "moved", 1).unwrap());
+        place.stop();
+        place.say("b/x.dna", "newest", 5).unwrap();
+        if is_copied {
+            place.copies("b/x.dna", "a/x.dna", FILE);
+        } else {
+            place.kill("b/x.dna");
+            fs::rename(place.at("b"), place.at("c")).unwrap();
+            place.moves("c/x.dna", "a/x.dna", FILE);
+        }
+        lacks_its_log(&place, "a/x.dna", &said);
+    }
+}
+
+/// The end of a service is held up by a reader, or cut short. What comes after it is as safe as before.
+///
+/// copy#R1108, copy#R1116
+#[test]
+fn an_end_that_failed_leaves_the_note() {
+    let (place, said) = Place::new();
+    place.stop();
+    place.say("a/x.dna", "newest", 1).unwrap();
+    let reader = reads(&place, "a/x.dna");
+    place.dna("a/x.dna", &["service", "stop"]).unwrap();
+    drop(reader);
+    place.say("a/x.dna", "newest", 5).unwrap();
+    place.kill("a/x.dna");
+    place.moves("a/x.dna", "b/x.dna", FILE);
+    lacks_its_log(&place, "b/x.dna", &said);
+    thread::scope(|scope| {
+        for at in 0..24 {
+            scope.spawn(move || {
+                let (place, _) = Place::new();
+                thread::scope(|scope| {
+                    let stop = scope.spawn(|| place.dna("a/x.dna", &["service", "stop"]));
+                    thread::sleep(Duration::from_millis(300 + at));
+                    let door = fs::read(place.at("a/x.dna.door")).unwrap_or_default();
+                    if let Ok(door) = serde_json::from_slice::<serde_json::Value>(&door) {
+                        let mut kill = Command::new("kill");
+                        kill.args(["-9", &door["process"].to_string()]);
+                        let _ = kill.stderr(std::process::Stdio::null()).status();
+                    }
+                    let _ = stop.join();
+                });
+                place.say("a/x.dna", "newest", 5).unwrap();
+                place.kill("a/x.dna");
+                place.moves("a/x.dna", "b/x.dna", FILE);
+                let refused = place.dna("b/x.dna", &["change", "list"]).unwrap_err();
+                assert_eq!(refused["cause"], "leftovers", "{refused}");
+                // The log that it names is there.
+                place.moves("a/x.dna", "b/x.dna", &["-wal"]);
+                let held = place.dna("b/x.dna", &["change", "list"]).unwrap().to_string();
+                assert!(held.contains("newest 4.") && held.contains("before 4."));
+            });
+        }
+    });
+}
+
+/// SQLite itself can copy a store that is in use, and that copy lacks nothing.
+///
+/// copy#R1117
+#[test]
+fn a_whole_copy_by_another_program_opens() {
+    let (place, said) = Place::new();
+    let to = place.text("b/vacuum.dna");
+    let from = Connection::open(place.at("a/x.dna")).unwrap();
+    from.execute("vacuum into ?", [&to]).unwrap();
+    let is_told = None::<fn(rusqlite::backup::Progress)>;
+    from.backup("main", place.at("b/backup.dna"), is_told).unwrap();
+    drop(from);
+    // A program that reads the store of a killed service puts the log into the file when it ends, and removes it.
+    place.kill("a/x.dna");
+    let other = Connection::open(place.at("a/x.dna")).unwrap();
+    other.query_row("select count(*) from datum", [], |_| Ok(())).unwrap();
+    drop(other);
+    assert!(!place.at("a/x.dna-wal").exists());
+    for store in ["b/vacuum.dna", "b/backup.dna", "a/x.dna"] {
+        place.holds(store, &said);
+    }
+}
+
+/// The copy by hand is all that is left. The store that is at the old place now is another one.
+///
+/// copy#R1109
+#[test]
+fn a_copy_that_is_the_only_one_left_is_never_to_be_removed() {
+    let (place, said) = Place::new();
+    place.stop();
+    place.say("a/x.dna", "newest", 3).unwrap();
+    place.copies("a/x.dna", "b/backup.dna", FILE);
+    // While its store is there, the whole copy that it names can be made.
+    let refused = place.dna("b/backup.dna", &["store", "show"]).unwrap_err();
+    let copy = commands(&refused)[0].replace("<new file>", &place.text("b/whole.dna"));
+    let found = place.dna("a/x.dna", &["view", "list"]).unwrap();
+    runs(&format!("{copy} --by {}", found["views"][0]["includes"][0]));
+    let held = place.dna("b/whole.dna", &["change", "list"]).unwrap().to_string();
+    assert!(held.contains("newest 2."));
+    place.kill("a/x.dna");
+    fs::remove_dir_all(place.at("a")).unwrap();
+    fs::create_dir(place.at("a")).unwrap();
+    place.dna("a/x.dna", &["view", "new", "home", "--by", "Ada"]).unwrap();
+    place.say("a/x.dna", "of another", 2).unwrap();
+    let refused = place.dna("b/backup.dna", &["store", "show"]).unwrap_err();
+    assert!(!message(&refused).contains("store copy"), "{refused}");
+    lacks_its_log(&place, "b/backup.dna", &said);
+}
+
+/// An older copy is put over a store, whose log goes on from a later state.
+///
+/// copy#R1113
+#[test]
+fn an_older_copy_is_never_mixed_with_a_later_log() {
+    for wait in [None, Some(0), Some(1500)] {
+        let (place, said) = Place::new();
+        place.stop();
+        place.copies("a/x.dna", "b/bak.dna", FILE);
+        place.say("a/x.dna", "later", 60).unwrap();
+        let kill = || place.kill("a/x.dna");
+        if let Some(wait) = wait {
+            let service = place.process("a/x.dna");
+            place.copies("b/bak.dna", "a/x.dna", FILE);
+            thread::sleep(Duration::from_millis(wait));
+            let mut kill = Command::new("kill");
+            kill.args(["-9", &service.to_string()]);
+            let _ = kill.stderr(std::process::Stdio::null()).status();
+            ends(service);
+        } else {
+            kill();
+            place.copies("b/bak.dna", "a/x.dna", FILE);
+        }
+        let refused = place.dna("a/x.dna", &["change", "list"]).unwrap_err();
+        assert_eq!(refused["cause"], "leftovers", "{wait:?}: {refused}");
+        assert!(message(&refused).contains("Move it away, and keep it"), "{refused}");
+        fs::rename(place.at("a/x.dna-wal"), place.at("b/kept-wal")).unwrap();
+        place.holds("a/x.dna", &said);
+    }
+}
+
+/// `cp -r` copies the door of the service too, which leads to the store that was copied.
+///
+/// reach#R1118
+#[test]
+fn a_copy_of_a_folder_is_a_store_of_its_own() {
+    let (place, mut said) = Place::new();
+    let mut copy = Command::new("cp");
+    copy.arg("-r").args([place.at("a"), place.at("c")]);
+    assert!(copy.status().unwrap().success());
+    let told = place.dna("c/x.dna", &["service", "status"]).unwrap();
+    assert_eq!(told["running"], false, "{told}");
+    let before = said.clone();
+    said.extend(place.say("c/x.dna", "in the copy", 5).unwrap());
+    let held = place.dna("a/x.dna", &["change", "list"]).unwrap().to_string();
+    assert!(!held.contains("in the copy"));
+    assert!(before.iter().all(|text| held.contains(text)));
+    place.kill("a/x.dna");
+    fs::remove_dir_all(place.at("a")).unwrap();
+    place.holds("c/x.dna", &said);
+}
+
+/// The files that a store left at another place come back with it, over those of the service that runs.
+///
+/// reach#R1119
+#[test]
+fn a_move_that_is_undone_at_once_keeps_nobody_away() {
+    let (place, mut said) = Place::new();
+    place.moves("a/x.dna", "b/x.dna", FILE);
+    said.extend(place.say("b/x.dna", "moved", 3).unwrap());
+    let service = place.process("b/x.dna");
+    place.moves("b/x.dna", "a/x.dna", WITH_LOG);
+    for file in fs::read_dir(place.at("a")).unwrap().flatten() {
+        fs::rename(file.path(), place.at("b").join(file.file_name())).unwrap();
+    }
+    said.extend(place.say("b/x.dna", "back", 5).unwrap());
+    ends(service);
+    place.holds("b/x.dna", &said);
+}
+
+/// Any program may read a store, also in the middle of a transaction, and at a place that the store was moved to.
+///
+/// reach#R1120
+#[test]
+fn a_program_that_reads_keeps_nobody_from_a_store() {
+    for (is_reading, is_moved) in [(false, false), (true, false), (false, true), (true, true)] {
+        let (place, mut said) = Place::new();
+        place.kill("a/x.dna");
+        let reader = reads(&place, "a/x.dna");
+        if !is_reading {
+            reader.execute_batch("commit").unwrap();
+        }
+        let store = if is_moved { "b/x.dna" } else { "a/x.dna" };
+        if is_moved {
+            place.moves("a/x.dna", store, WITH_LOG);
+        }
+        let since = Instant::now();
+        said.extend(place.say(store, "read", 3).unwrap());
+        assert!(since.elapsed() < Duration::from_secs(5), "{is_reading}, {is_moved}");
+        place.kill(store);
+        drop(reader);
+        place.holds(store, &said);
+    }
+}
+
+/// While another program reads, the file cannot say that it needs its log. So nothing is confirmed before it does.
+///
+/// copy#R1116
+#[test]
+fn a_capture_that_could_be_lost_is_refused() {
+    let (place, mut said) = Place::new();
+    place.stop();
+    let reader = reads(&place, "a/x.dna");
+    let held = place.dna("a/x.dna", &["change", "list"]).unwrap().to_string();
+    assert!(said.iter().all(|text| held.contains(text)), "questions are answered");
+    let refused = place.say("a/x.dna", "lost", 1).unwrap_err();
+    assert_eq!(refused["cause"], "in-use", "{refused}");
+    assert!(message(&refused).contains(&std::process::id().to_string()), "{refused}");
+    // What it says to do.
+    drop(reader);
+    said.extend(place.say("a/x.dna", "kept", 1).unwrap());
+    let held = place.dna("a/x.dna", &["change", "list"]).unwrap().to_string();
+    assert!(!held.contains("lost 0."));
+    place.holds("a/x.dna", &said);
+}
+
+/// Questions that come all the time do not keep the note out of the file.
+///
+/// copy#R1116
+#[test]
+fn the_first_capture_is_as_safe_as_the_others() {
+    let (place, said) = Place::new();
+    for round in 0..8 {
+        place.stop();
+        let (place, is_over) = (&place, &AtomicBool::new(false));
+        thread::scope(|scope| {
+            for _ in 0..6 {
+                scope.spawn(|| {
+                    while !is_over.load(Ordering::SeqCst) {
+                        let _ = place.dna("a/x.dna", &["change", "list"]);
+                    }
+                });
+            }
+            place.say("a/x.dna", &format!("round {round}"), 1).unwrap();
+            is_over.store(true, Ordering::SeqCst);
+        });
+        place.kill("a/x.dna");
+        place.moves("a/x.dna", "b/x.dna", FILE);
+        let refused = place.dna("b/x.dna", &["change", "list"]).unwrap_err();
+        assert_eq!(refused["cause"], "leftovers", "{refused}");
+        place.moves("b/x.dna", "a/x.dna", FILE);
+    }
+    let held = place.dna("a/x.dna", &["change", "list"]).unwrap().to_string();
+    assert!((0..8).all(|round| held.contains(&format!("round {round} 0."))));
+    place.holds("a/x.dna", &said);
+}
+
+/// copy#R1109
+#[test]
+fn the_commands_of_a_refusal_work_in_a_folder_of_any_name() {
+    let (place, said) = Place::new();
+    let folder = "Ada's $HOME \"files\" `now`";
+    place.stop();
+    fs::rename(place.at("a"), place.at(folder)).unwrap();
+    let store = format!("{folder}/x.dna");
+    place.say(&store, "newest", 2).unwrap();
+    place.copies(&store, "b/x.dna", FILE);
+    let refused = place.dna("b/x.dna", &["store", "show"]).unwrap_err();
+    let copy = commands(&refused)[0].replace("<new file>", &place.text("b/whole.dna"));
+    let found = place.dna(&store, &["view", "list"]).unwrap();
+    runs(&format!("{copy} --by {}", found["views"][0]["includes"][0]));
+    place.kill(&store);
+    fs::remove_file(place.at(&format!("{store}-wal"))).unwrap();
+    lacks_its_log(&place, &store, &said);
+}

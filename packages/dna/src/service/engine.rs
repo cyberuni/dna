@@ -2,16 +2,15 @@
 
 use super::{
     door::{beside, Left},
-    location,
-    location::Kept,
+    location::{self, typed, Kept},
     now, Door,
 };
 use crate::{
     api::{self, Failure, Request},
-    ask::Network,
+    ask::{Network, Refusal},
     copy::CopyRefusal,
     datum::{Id, Recording},
-    sqlite::{logs, mark_in, place_of_log, read_ahead, Begun, OpenRefusal, Settled, Sqlite},
+    sqlite::{logs, mark_in, read_ahead, together, Begun, OpenRefusal, Settled, Sqlite, Together, PATIENCE},
     store::Store,
 };
 use serde_json::Value;
@@ -20,7 +19,7 @@ use std::{
     panic::{catch_unwind, AssertUnwindSafe},
     path::{Path, PathBuf},
     sync::{
-        atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, Sender},
         Arc, Mutex, PoisonError,
     },
@@ -87,8 +86,6 @@ pub struct Engine {
     pub copying: Copying,
     /// Another program wrote into the file, so nothing is written to the store any more.
     pub overwritten: Arc<AtomicBool>,
-    /// The file says that it needs its log.
-    pub noted: Arc<AtomicBool>,
     seen: Seen,
     place: Arc<Path>,
     /// The store had an earlier form until now.
@@ -132,9 +129,9 @@ fn not_opened(place: &Path, refusal: OpenRefusal) -> Failure {
             Failure::new(
                 "leftovers",
                 format!(
-                    "{log} does not fit the store that is at {store} now, so it is the log of another one. Nothing was read from it. \
-                     Move it away, and keep it with the store that it belongs to, because it can hold captures that are \
-                     nowhere else"
+                    "{log} does not fit the store that is at {store} now. It is the log of another store, or of this one at \
+                     another time. Nothing was read from it. Move it away, and keep it, because it can hold captures that \
+                     are nowhere else. Then the store opens with what its file holds, or DNA says what the file lacks"
                 ),
             )
         }
@@ -159,36 +156,50 @@ fn with_a_way_on(store: &Path, mut failure: Failure) -> Failure {
              again",
             named(&logs)
         );
+    } else if failure.cause == "damaged" {
+        failure.message += &format!(
+            ". If this file was moved or copied after DNA was cut short: it lacks what its log has. Look at its last place for \
+             the file with the same name and `-wal` at the end, and move that to {}",
+            beside(store, "-wal").display()
+        );
     }
     failure
 }
 
-/// What to say of a store whose newest captures are in a log that is not beside it, and was at `place` last.
+/// The file that a person makes beside a store to open it without its log. DNA never leaves one, and an empty log is no
+/// such sign, because DNA and other programs leave those.
+fn sign(store: &Path) -> PathBuf {
+    beside(store, ".without-log")
+}
+
+/// What to say of a store whose newest captures are in a log that is not beside it, and was at `place` last. The file can
+/// be the only one left, so nobody is told to remove it.
 pub fn without_its_log(store: &Path, place: &Path) -> Failure {
     let (log, own) = (beside(place, "-wal"), beside(store, "-wal"));
     let is_there = std::fs::metadata(&log).is_ok_and(|log| log.len() > 0);
-    let is_by_hand = is_other_file(store, place);
-    let (store, place, log, own) = (store.display(), place.display(), log.display(), own.display());
-    let way = if is_by_hand {
+    let is_other_file = place.exists() && !super::door::is_open_among(&[place.into()], store);
+    let mark = mark_in(store);
+    let (from, log, own) = (place.display(), log.display(), own.display());
+    let way = if is_other_file && mark.is_some() && mark_in(place) == mark {
         format!(
-            "It was copied by hand from {place} while that store was in use. Remove it, and make a copy with `dna --store \
-             '{place}' store copy <file>`"
+            "It was copied by hand from {from} while that store was in use, and the store there has what is missing here. To \
+             get a whole copy of it, run: dna --store {} store copy <new file>",
+            typed(place)
         )
+    } else if is_other_file {
+        format!("Its log was {log}, and another store is at {from} now. If you kept that log, put it at {own}")
     } else if is_there {
         format!("Its log is {log}. Move that to {own}")
     } else {
-        format!(
-            "Its log was {log}, and is not there. Look for it, and put it at {own}. When it is lost, or when another program \
-             has put it into the file since, make an empty file at {own}, and the store opens with what its file holds"
-        )
+        format!("Its log was {log}, and is not there. If you find it, put it at {own}")
     };
-    let message = format!("the file at {store} is only a part of a store, and lacks its newest captures. {way}");
+    let message = format!(
+        "the file at {} is only a part of a store, and lacks its newest captures. {way}. To go on with what this file \
+         holds, and without what is missing, run: touch {}",
+        store.display(),
+        typed(&sign(store))
+    );
     Failure::new("leftovers", message)
-}
-
-/// Whether there is a store at a place that is not the one at another.
-fn is_other_file(one: &Path, place: &Path) -> bool {
-    place.exists() && !super::door::is_open_among(&[place.into()], one)
 }
 
 pub fn moved_just_now(store: &Path) -> Failure {
@@ -196,16 +207,35 @@ pub fn moved_just_now(store: &Path) -> Failure {
     Failure::new("store-moved", message)
 }
 
-/// Refuses a store beside which a log is left that may be that of an earlier one, and not its own. SQLite would mix the two.
-/// A service that was killed, or could not empty its log, leaves its door, which tells whose log it was.
+/// How the file of a store is to be opened.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Opens {
+    AsItIs,
+    /// All of it is read first, because nothing tells whether the log beside it is its own.
+    Doubtful,
+    /// Its log is lost, and a person said to go on.
+    WithoutLog,
+}
+
+/// The one place that says what becomes of a file and the log beside it. The lines of the table are those of D158.
 ///
-/// Refuses one too whose own log is missing. Tells whether the log may not fit the file all the same.
-pub fn has_its_own_log(store: &Path) -> Result<bool, Failure> {
-    let mut left = logs(store);
-    let is_log_left = left.iter().any(|log| *log == beside(store, "-wal"));
-    // SQLite would remove a log that is beside an empty file.
+/// | The file | The log | What DNA does |
+/// | --- | --- | --- |
+/// | 1. missing or empty | holds something | refuses, so that SQLite does not remove the log |
+/// | 2. missing, and a door says that it was moved | missing or empty | refuses, so that no new store hides that |
+/// | 3. missing | missing or empty | makes a new store |
+/// | 4. has no note that it needs its log | missing or empty | opens it |
+/// | 5. has the note | missing or empty | refuses, and opens it once a person made the sign |
+/// | 6. any | goes on from this file | opens both |
+/// | 7. any | goes on from another file, or from this one at another time | refuses, and reads nothing from it |
+/// | 8. any | tells nothing | refuses when a door tells that it is of another store; otherwise reads all of both first |
+///
+/// The door tells nothing in the lines 4 to 7, whosever it is. It is needed only where neither file tells anything.
+pub fn opens(store: &Path) -> Result<Opens, Failure> {
+    let left = logs(store);
+    let is_missing = store.try_exists().is_ok_and(|is_there| !is_there);
     let is_empty = std::fs::metadata(store).is_ok_and(|file| file.len() == 0);
-    if !left.is_empty() && (is_empty || store.try_exists().is_ok_and(|is_there| !is_there)) {
+    if !left.is_empty() && (is_empty || is_missing) {
         let (left, store) = (named(&left), store.display());
         let message = format!(
             "no store is at {store}, but its log is: {left}. The log can hold captures that are nowhere else, so do not \
@@ -214,93 +244,83 @@ pub fn has_its_own_log(store: &Path) -> Result<bool, Failure> {
         return Err(Failure::new("leftovers", message));
     }
     let door = Door::find(store);
-    let left_as = door.as_ref().map(|door| door.left).unwrap_or_default();
-    if left_as == Left::Moved && store.try_exists().is_ok_and(|is_there| !is_there) {
-        let store = store.display();
+    if is_missing {
+        if door.is_none_or(|door| door.left != Left::Moved) {
+            return Ok(Opens::AsItIs);
+        }
         let message = format!(
-            "the store that was at {store} was moved away while it was in use. Give its new place with --store or DNA_STORE. \
-             To make a new store here, remove {store}.door"
+            "the store that was at {} was moved away while it was in use. Give its new place with --store or DNA_STORE. \
+             To make a new store here, run: rm {}",
+            store.display(),
+            typed(&beside(store, ".door"))
         );
         return Err(Failure::new("store-moved", message));
     }
-    let needed = place_of_log(store);
-    if let Some(place) = needed.as_ref().filter(|_| !is_log_left) {
-        lacks_no_log(store, place)?;
-    }
-    // It said so before another program wrote into it. That the log fits an earlier state of the same store changes nothing.
-    if is_log_left && left_as == Left::OverwrittenWithNote && needed.is_none() && mark_in(store).is_some() {
-        return Err(not_opened(store, OpenRefusal::OtherLog(beside(store, "-wal"))));
-    }
-    let is_by_hand = needed.is_some_and(|place| place != store && is_other_file(store, &place));
-    let still = door.as_ref().and_then(|door| door.still_there(store));
-    // Only the door of the service that wrote the log tells that both belong together.
-    let is_unknown = door.is_none() || still.as_ref().is_some_and(|still| !still.log || !still.store);
-    let is_doubtful =
-        is_log_left && (is_by_hand || is_unknown || matches!(left_as, Left::Overwritten | Left::OverwrittenWithNote));
-    let Some(door) = door else {
-        return Ok(is_doubtful);
+    let opens = match together(store) {
+        // A store of another program, or of SQLite before it had such logs, has a journal.
+        Together::Whole if left.is_empty() => Opens::AsItIs,
+        Together::GoesOn => Opens::AsItIs,
+        Together::LacksLog(_) if sign(store).exists() => Opens::WithoutLog,
+        Together::LacksLog(place) => return Err(without_its_log(store, &place)),
+        Together::OtherLog => return Err(not_opened(store, OpenRefusal::OtherLog(beside(store, "-wal")))),
+        Together::Whole | Together::Unsaid => {
+            let still = door.as_ref().and_then(|door| door.still_there(store));
+            // The log came here with the store.
+            let is_new_log = still.as_ref().is_some_and(|still| !still.log);
+            let mark = mark_in(store);
+            // The file of a new store has no mark yet, and a door from before the marks tells none.
+            let is_of_another = door
+                .is_some_and(|door| !door.mark.is_empty() && mark.is_some_and(|mark| mark != door.mark))
+                || still.is_some_and(|still| !still.store);
+            if is_of_another && !is_new_log {
+                return Err(may_be_mixed(store, &left));
+            }
+            match left.contains(&beside(store, "-wal")) {
+                true => Opens::Doubtful,
+                false => Opens::AsItIs,
+            }
+        }
     };
-    let mark = mark_in(store);
-    // The file of a new store has no mark yet, and a door from before the marks tells none.
-    let has_other_mark = !door.mark.is_empty() && mark.as_ref().is_some_and(|mark| *mark != door.mark);
-    if !has_other_mark && still.as_ref().is_none_or(|still| still.store) {
-        return Ok(is_doubtful);
-    }
-    // Another log than the one of that service came here with the store.
-    if still.is_some_and(|still| !still.log) {
-        left.retain(|log| !log.to_string_lossy().ends_with("-wal"));
-    }
-    // Every log beside a copy that was never opened is refused later.
-    if !left.is_empty() && mark.as_deref() != Some("") {
-        let (left, store) = (named(&left), store.display());
-        let message = format!(
-            "{left} may belong to an earlier store that was at {store}, and would then be mixed into the one that is there \
-             now. It can hold captures that are nowhere else, so do not delete it. If it is from the earlier store, move \
-             it away and keep it with that store. If it came here together with the store that is there now, leave it, \
-             and remove {store}.door"
-        );
-        return Err(Failure::new("leftovers", message));
-    }
     if !store.exists() {
         return Err(moved_just_now(store));
     }
-    // What is written from here on belongs to this store.
-    Door::take_down(store);
-    Ok(is_doubtful)
+    Ok(opens)
 }
 
-/// Refuses a store that needs a log which holds nothing here, unless nothing was in it. `place` is where the log was last.
-fn lacks_no_log(store: &Path, place: &Path) -> Result<(), Failure> {
-    let is_beside = beside(store, "-wal").exists();
-    if place != store && !is_other_file(store, place) {
-        let there = std::fs::metadata(beside(place, "-wal")).map(|log| log.len());
-        match there {
-            // It was put into the file.
-            Ok(0) => return Ok(()),
-            Ok(_) => return Err(without_its_log(store, place)),
-            Err(_) => {}
-        }
-    }
-    // An empty log can be the one of a service that was killed, or a person made it to go on without the lost one.
-    match is_beside {
-        true => Ok(()),
-        false => Err(without_its_log(store, place)),
-    }
+fn may_be_mixed(store: &Path, left: &[PathBuf]) -> Failure {
+    let (left, door, store) = (named(left), typed(&beside(store, ".door")), store.display());
+    let message = format!(
+        "{left} may belong to an earlier store that was at {store}, and would then be mixed into the one that is there \
+         now. It can hold captures that are nowhere else, so do not delete it. If it is from the earlier store, move \
+         it away and keep it with that store. If it came here together with the store that is there now, leave it, \
+         and run: rm {door}"
+    );
+    Failure::new("leftovers", message)
 }
 
 impl Engine {
-    /// `file` is the one that the store is opened from. With `is_doubtful`, all of it is read first.
-    pub fn start(store: &Path, file: &Arc<Kept>, is_doubtful: bool) -> Result<Engine, Failure> {
+    /// `file` is the one that the store is opened from.
+    pub fn start(store: &Path, file: &Arc<Kept>, opens: Opens) -> Result<Engine, Failure> {
         let (writes, to_write) = mpsc::channel();
         let (reads, to_read) = mpsc::channel();
         let (count, written) = watch::channel(0);
-        let open = || Sqlite::open_again(store).map_err(|refusal| not_opened(store, refusal));
-        let mut writer = Sqlite::open_alone(store, &|| file.is_alone(), is_doubtful)
+        let mut writer = Sqlite::open_alone(store, &|| file.is_alone(), opens == Opens::Doubtful)
             .map_err(|refusal| not_opened(store, refusal))?;
-        let seen = Seen::new(file.clone(), store);
+        if opens == Opens::WithoutLog && !writer.fold(Instant::now() + PATIENCE).map_err(Failure::from)? {
+            return Err(Refusal::Read(0).into());
+        }
+        // It counts once. The next log that is lost is another one.
+        match std::fs::remove_file(sign(store)) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                return Err(location::refused(&sign(store), &error.to_string()));
+            }
+            _ => {}
+        }
+        let seen = Seen::new(file.clone());
         // Before anything is written. An erasure that another program holds up keeps the file locked for seconds, and a
         // reader that opens it meanwhile would give up.
-        let readers = (0..READERS).map(|_| open()).collect::<Result<Vec<_>, _>>()?;
+        let readers = (0..READERS).map(|_| writer.open_again()).collect::<Result<Vec<_>, _>>();
+        let readers = readers.map_err(|refusal| not_opened(store, refusal))?;
         let is_raised = writer.is_raised;
         let marks = writer.marks().map_err(|refusal| not_opened(store, refusal.into()))?;
         let mark = marks.last().map(|(_, mark)| mark.clone()).unwrap_or_default();
@@ -316,7 +336,7 @@ impl Engine {
         };
         // Before the first request, so that no question has to ask for it, and then wait for a step of preparing.
         work.clear_up(&mut writer);
-        let (overwritten, noted) = (seen.is_overwritten.clone(), seen.is_noted.clone());
+        let overwritten = seen.is_overwritten.clone();
         let written_as = seen.clone();
         thread::spawn(move || write(&mut writer, &to_write, &count, &pending, &mut work, &written_as));
         // Questions can be asked meanwhile. When this fails, they are only slower.
@@ -334,7 +354,6 @@ impl Engine {
             erasing,
             copying,
             overwritten,
-            noted,
             seen,
             place: store.into(),
             is_raised,
@@ -538,29 +557,26 @@ fn leaving() -> Failure {
 #[derive(Clone)]
 struct Seen {
     kept: Arc<Kept>,
-    place: PathBuf,
     file: Arc<Mutex<Option<(u64, SystemTime)>>>,
-    folded: Arc<AtomicI64>,
+    folded: Arc<Mutex<(u64, i64)>>,
     is_overwritten: Arc<AtomicBool>,
-    is_noted: Arc<AtomicBool>,
 }
 
 impl Seen {
-    fn new(kept: Arc<Kept>, place: &Path) -> Self {
+    fn new(kept: Arc<Kept>) -> Self {
         let seen = Seen {
             kept,
-            place: place.into(),
             file: Arc::default(),
             folded: Arc::default(),
             is_overwritten: Arc::default(),
-            is_noted: Arc::default(),
         };
-        seen.keep(seen.now(), 0);
+        seen.keep(seen.now(), (0, 0));
         seen
     }
 
+    /// Of the file itself, which can be at another place by now.
     fn now(&self) -> Option<(u64, SystemTime)> {
-        let file = std::fs::metadata(&self.place).ok()?;
+        let file = self.kept.metadata()?;
         Some((file.len(), file.modified().ok()?))
     }
 
@@ -569,29 +585,27 @@ impl Seen {
         self.keep(self.now(), store.folded());
     }
 
-    fn keep(&self, file: Option<(u64, SystemTime)>, folded: i64) {
+    fn keep(&self, file: Option<(u64, SystemTime)>, folded: (u64, i64)) {
         *self.file.lock().unwrap_or_else(PoisonError::into_inner) = file;
-        self.folded.store(folded, Ordering::SeqCst);
+        *self.folded.lock().unwrap_or_else(PoisonError::into_inner) = folded;
     }
 
-    /// The same as `is_overwritten`, after a change to the store that erased nothing. SQLite may have put a part of the log
-    /// into the file, and it tells whether it did.
+    /// The same as `is_overwritten`, after a change to the store. The log may have been put into the file, and the store
+    /// tells whether it was.
     fn is_overwritten_meanwhile(&self, store: &Sqlite) -> bool {
         let folded = store.folded();
-        if folded > 0 && folded != self.folded.load(Ordering::SeqCst) {
+        let before = *self.folded.lock().unwrap_or_else(PoisonError::into_inner);
+        if folded.0 != before.0 || (folded.1 > 0 && folded.1 != before.1) {
             self.keep(self.now(), folded);
         }
-        let is_overwritten = self.is_overwritten();
-        self.is_noted.store(store.is_noted(), Ordering::SeqCst);
-        self.folded.store(folded, Ordering::SeqCst);
-        is_overwritten
+        *self.folded.lock().unwrap_or_else(PoisonError::into_inner) = folded;
+        self.is_overwritten()
     }
 
     /// Whether the file is not as it was. For a moment that is so too while this process writes to it itself.
     fn is_changed(&self) -> bool {
         let before = *self.file.lock().unwrap_or_else(PoisonError::into_inner);
-        let is_other = self.now().zip(before).is_some_and(|(now, before)| now != before);
-        is_other && self.kept.is_still_there() == Some(true)
+        self.now().zip(before).is_some_and(|(now, before)| now != before)
     }
 
     /// For the thread that writes. Once it was, it stays so. That another file is there, or none, is found out by whoever
@@ -666,9 +680,12 @@ fn write(
                             return;
                         }
                         Job::End(done, true) => {
-                            let _ = store.needs_no_log();
                             // While an erasure is pending, this was tried for 5 seconds a moment ago.
-                            let is_empty = if pending { store.fold_at_once() } else { store.fold() };
+                            let patience = if pending { Duration::ZERO } else { PATIENCE };
+                            let is_empty = match store.has_empty_log() {
+                                true => Ok(true),
+                                false => store.fold(Instant::now() + patience),
+                            };
                             let _ = done.send(is_empty.unwrap_or(false));
                             return;
                         }

@@ -2,214 +2,26 @@
 //! counts what was confirmed, and what is found once no service of before runs any more.
 #![cfg(unix)]
 
+mod any_order;
+mod beside;
+mod place;
+mod table;
+
+use place::*;
 use serde_json::{json, Value};
 use std::{
     fs,
     io::Write,
     os::unix::fs::MetadataExt,
-    path::{Path, PathBuf},
+    path::Path,
     process::{Command, Stdio},
     sync::atomic::{AtomicBool, AtomicUsize, Ordering},
     thread,
     time::{Duration, Instant},
 };
 
-struct Place {
-    folder: tempfile::TempDir,
-}
-
 /// A name, and how a file is put in the place of a store.
 type Way = (&'static str, fn(&Place));
-/// What was confirmed, in the order it was.
-type Said = Vec<String>;
-
-impl Place {
-    /// Two folders. `a/x.dna` is a store in use, with five captures confirmed.
-    fn new() -> (Self, Said) {
-        let place = Place::empty();
-        let said = place.say("a/x.dna", "before", 5).unwrap();
-        (place, said)
-    }
-
-    fn empty() -> Self {
-        let place = Place {
-            folder: tempfile::tempdir().unwrap(),
-        };
-        for name in ["a", "b"] {
-            fs::create_dir(place.at(name)).unwrap();
-        }
-        place.dna("a/x.dna", &["view", "new", "home", "--by", "Ada"]).unwrap();
-        place
-    }
-
-    fn at(&self, name: &str) -> PathBuf {
-        // The real path, because a message names that one.
-        self.folder.path().canonicalize().unwrap().join(name)
-    }
-
-    fn text(&self, name: &str) -> String {
-        self.at(name).to_str().unwrap().into()
-    }
-
-    fn dna(&self, store: &str, typed: &[&str]) -> Result<Value, Value> {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
-        command
-            .env("HOME", concat!(env!("CARGO_TARGET_TMPDIR"), "/home"))
-            .env_remove("XDG_DATA_HOME")
-            .env_remove("DNA_VIEW")
-            .env_remove("DNA_BY")
-            .arg("--store")
-            .arg(self.at(store))
-            .args(["--format", "json"])
-            .args(typed);
-        let output = command.stdin(Stdio::null()).output().unwrap();
-        let read = |bytes: &[u8]| serde_json::from_slice(bytes).unwrap_or_else(|_| panic!("{typed:?}: {output:?}"));
-        match output.status.success() {
-            true => Ok(read(&output.stdout)),
-            false => Err(read(&output.stderr)),
-        }
-    }
-
-    /// Captures one text after another, and gives those that were confirmed. The first refusal ends it.
-    fn say(&self, store: &str, what: &str, many: usize) -> Result<Said, Value> {
-        let texts = (0..many).map(|at| format!("{what} {at}."));
-        let said = texts.map(|text| {
-            self.dna(store, &["datum", "add", &text, "--by", "Ada"])?;
-            Ok(text)
-        });
-        said.collect()
-    }
-
-    /// Fails unless the store holds everything that was said, is whole, and takes one more. Every service is stopped
-    /// before, so that nothing is told from what a service still has open.
-    fn holds(&self, store: &str, said: &Said) {
-        self.stop();
-        for _ in 0..2 {
-            let held = self
-                .dna(store, &["change", "list"])
-                .unwrap_or_else(|why| panic!("{store}: {why}"));
-            let held = held.to_string();
-            let lost: Vec<_> = said.iter().filter(|text| !held.contains(text.as_str())).collect();
-            assert!(
-                lost.is_empty(),
-                "{store}: {} of {} lost: {lost:?}",
-                lost.len(),
-                said.len()
-            );
-            assert_eq!(self.dna(store, &["store", "check"]).unwrap()["whole"], true, "{store}");
-            self.say(store, "one more", 1)
-                .unwrap_or_else(|why| panic!("{store}: {why}"));
-            self.stop();
-        }
-    }
-
-    fn doors(&self) -> Vec<PathBuf> {
-        let mut found = vec![];
-        let mut folders = vec![self.at("")];
-        while let Some(folder) = folders.pop() {
-            for file in fs::read_dir(folder).unwrap().flatten().map(|file| file.path()) {
-                match file {
-                    link if link.is_symlink() => {}
-                    folder if folder.is_dir() => folders.push(folder),
-                    door if door.extension().is_some_and(|ending| ending == "door") => found.push(door),
-                    _ => {}
-                }
-            }
-        }
-        found
-    }
-
-    /// Stops every service, as a person does, whatever they answer.
-    fn stop(&self) {
-        for door in self.doors() {
-            let store = door.with_extension("");
-            let _ = self.dna(store.to_str().unwrap(), &["service", "stop"]);
-        }
-    }
-
-    fn process(&self, store: &str) -> u64 {
-        let door: Value = serde_json::from_slice(&fs::read(self.at(&format!("{store}.door"))).unwrap()).unwrap();
-        door["process"].as_u64().unwrap()
-    }
-
-    fn kill(&self, store: &str) {
-        let process = self.process(store);
-        let killed = Command::new("kill")
-            .args(["-9", &process.to_string()])
-            .status()
-            .unwrap();
-        assert!(killed.success());
-        ends(process);
-    }
-
-    fn moves(&self, from: &str, to: &str, endings: &[&str]) {
-        for ending in endings {
-            fs::rename(self.at(&format!("{from}{ending}")), self.at(&format!("{to}{ending}"))).unwrap();
-        }
-    }
-
-    fn copies(&self, from: &str, to: &str, endings: &[&str]) {
-        for ending in endings {
-            fs::copy(self.at(&format!("{from}{ending}")), self.at(&format!("{to}{ending}"))).unwrap();
-        }
-    }
-
-    /// What `mv` does between two drives.
-    fn moves_to_another_drive(&self, from: &str, to: &str, endings: &[&str]) {
-        for ending in endings {
-            self.copies(from, to, &[ending]);
-            fs::remove_file(self.at(&format!("{from}{ending}"))).unwrap();
-        }
-    }
-
-    fn log(&self, store: &str) -> u64 {
-        fs::metadata(self.at(&format!("{store}-wal"))).map_or(0, |log| log.len())
-    }
-}
-
-impl Drop for Place {
-    fn drop(&mut self) {
-        for door in self.doors() {
-            let Ok(door) = serde_json::from_slice::<Value>(&fs::read(door).unwrap_or_default()) else {
-                continue;
-            };
-            let _ = Command::new("kill")
-                .args(["-9", &door["process"].to_string()])
-                .stderr(Stdio::null())
-                .status();
-        }
-    }
-}
-
-/// Waits until a process is gone, as long as reach#R1105 allows.
-fn ends(process: u64) {
-    let until = Instant::now() + Duration::from_secs(10);
-    let runs = || {
-        let mut asked = Command::new("kill");
-        asked.args(["-0", &process.to_string()]).stderr(Stdio::null());
-        asked.status().unwrap().success()
-    };
-    while runs() {
-        assert!(Instant::now() < until, "{process} goes on");
-        thread::sleep(Duration::from_millis(10));
-    }
-}
-
-/// The state of a service is told, and it is stopped, also where every other request is refused.
-fn controls(place: &Place, store: &str) {
-    for asks in ["status", "stop"] {
-        let told = place.dna(store, &["service", asks]).unwrap();
-        assert_eq!(told["running"], false, "{told}");
-    }
-}
-
-fn message(refused: &Value) -> &str {
-    refused["message"].as_str().unwrap()
-}
-
-const FILE: &[&str] = &[""];
-const WITH_LOG: &[&str] = &["", "-wal"];
-const EVERY: &[&str] = &["", "-wal", "-shm", ".lock", ".door"];
 
 /// One command after the move is enough, whichever files went along. Then the service of before runs no more, and the
 /// store holds what was confirmed before the move and after it.
@@ -437,16 +249,17 @@ fn a_store_whose_log_is_lost_opens_when_a_person_says_so() {
         fs::remove_file(place.at("a/x.dna-wal")).unwrap();
         let refused = place.dna(store, &["store", "show"]).unwrap_err();
         assert_eq!(refused["cause"], "leftovers", "{refused}");
-        for says in [
-            &*place.text("a/x.dna-wal"),
-            &place.text(&format!("{store}-wal")),
-            "empty file",
-        ] {
+        for says in [&*place.text("a/x.dna-wal"), &place.text(&format!("{store}-wal"))] {
             assert!(message(&refused).contains(says), "{says}: {refused}");
         }
+        // An empty log is no sign of a person, because a service leaves one.
         fs::write(place.at(&format!("{store}-wal")), "").unwrap();
+        place.say(store, "lost", 1).unwrap_err();
+        place.does_what_it_says(&refused);
         said.extend(place.say(store, "after", 3).unwrap());
         place.holds(store, &said);
+        // The sign counted once.
+        assert!(!place.at(&format!("{store}.without-log")).exists());
     }
 }
 
@@ -478,6 +291,10 @@ fn a_store_that_was_copied_by_hand_goes_on() {
         assert!(told.contains(says), "{says}: {refused}");
     }
     assert!(!told.contains("-wal"), "it belongs there: {refused}");
+    assert!(
+        !told.to_lowercase().contains("remove"),
+        "it can be the only one: {refused}"
+    );
     assert!(fs::read(place.at("b/x.dna")).unwrap() == before);
     // With it, it is a store of its own.
     place.copies("a/x.dna", "b/y.dna", WITH_LOG);
@@ -512,7 +329,7 @@ fn a_copy_by_hand_that_lacks_a_part_is_refused() {
     say(160);
     place.copies("a/x.dna", "b/x.dna", &["-wal"]);
     let refused = place.dna("b/x.dna", &["store", "show"]).unwrap_err();
-    assert_eq!(refused["cause"], "damaged", "{refused}");
+    assert_eq!(refused["cause"], "leftovers", "{refused}");
     assert_eq!(place.dna("a/x.dna", &["store", "check"]).unwrap()["whole"], true);
     let held = place
         .dna("a/x.dna", &["change", "list", "--most", "200"])
@@ -868,7 +685,7 @@ fn a_store_without_a_note_opens_with_what_its_file_holds() {
     place.kill("a/x.dna");
     place.moves("a/x.dna", "b/x.dna", FILE);
     let old = rusqlite::Connection::open(place.at("b/x.dna")).unwrap();
-    old.execute_batch("drop table log").unwrap();
+    old.execute_batch("drop table fold").unwrap();
     drop(old);
     place.holds("b/x.dna", &said);
     let held = place.dna("b/x.dna", &["change", "list"]).unwrap().to_string();
@@ -963,33 +780,39 @@ fn a_capture_that_is_confirmed_during_a_move_is_kept() {
     place.holds("a/x.dna", &said);
 }
 
-/// Nothing that a service of an earlier DNA does not know may be needed. It has no note in the store, and its door tells
-/// nothing of a move.
+/// Nothing that a service of an earlier DNA does not know may be needed. This one does not answer, and has no door.
 ///
 /// reach#R1107
 #[test]
 fn a_service_that_cannot_be_reached_is_waited_for_and_then_named() {
     let (place, mut said) = Place::new();
-    // Another process has the file open under its old name, and holds its lock as SQLite does.
-    place.stop();
-    let old = rusqlite::Connection::open(place.at("a/x.dna")).unwrap();
-    old.execute_batch("begin; select count(*) from datum; commit").unwrap();
+    let process = place.process("a/x.dna").to_string();
+    let tell = |signal: &str| {
+        assert!(Command::new("kill")
+            .args([signal, &process])
+            .status()
+            .unwrap()
+            .success())
+    };
+    tell("-STOP");
+    fs::remove_file(place.at("a/x.dna.door")).unwrap();
     place.moves("a/x.dna", "b/x.dna", FILE);
-    // To read the file here would take its lock from this process.
-    let bytes = || Command::new("cat").arg(place.at("b/x.dna")).output().unwrap().stdout;
-    let (before, since) = (bytes(), Instant::now());
+    let (before, since) = (fs::read(place.at("b/x.dna")).unwrap(), Instant::now());
     let refused = place.say("b/x.dna", "lost", 1).unwrap_err();
     assert_eq!(refused["cause"], "in-use", "{refused}");
     assert!(since.elapsed() < Duration::from_secs(20));
-    assert!(!before.is_empty() && bytes() == before);
-    assert!(message(&refused).contains(&std::process::id().to_string()), "{refused}");
+    assert!(fs::read(place.at("b/x.dna")).unwrap() == before);
+    let stop = format!("dna --store '{}' service stop", place.text("a/x.dna"));
+    for says in [&*process, &stop] {
+        assert!(message(&refused).contains(says), "{says}: {refused}");
+    }
     controls(&place, "b/x.dna");
     // One that lets go in time is waited for.
     thread::scope(|scope| {
         let asked = scope.spawn(|| place.say("b/x.dna", "waited", 1));
         thread::sleep(Duration::from_secs(1));
         assert!(!asked.is_finished());
-        drop(old);
+        tell("-CONT");
         said.extend(asked.join().unwrap().unwrap());
     });
     place.holds("b/x.dna", &said);

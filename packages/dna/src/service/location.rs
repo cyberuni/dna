@@ -87,6 +87,11 @@ pub fn refused(place: &Path, why: &str) -> Failure {
     )
 }
 
+/// A path as a person types it in a command, whatever is in it.
+pub fn typed(path: &Path) -> String {
+    format!("'{}'", path.display().to_string().replace('\'', "'\\''"))
+}
+
 /// Resolves the part of a folder that exists, and keeps the rest as it is written.
 fn existing(folder: &Path) -> PathBuf {
     match (folder.canonicalize(), folder.parent(), folder.file_name()) {
@@ -189,11 +194,19 @@ impl Kept {
         }
     }
 
+    /// Of the file that was opened, wherever it is now.
+    pub fn metadata(&self) -> Option<std::fs::Metadata> {
+        #[cfg(unix)]
+        return self.open.as_ref()?.metadata().ok();
+        #[cfg(not(unix))]
+        std::fs::metadata(&self.place).ok()
+    }
+
     /// How many names the file has now. None when it was deleted.
     #[cfg(unix)]
     fn names(&self) -> u64 {
-        let file = self.open.as_ref().and_then(|file| file.metadata().ok());
-        file.map_or(0, |file| std::os::unix::fs::MetadataExt::nlink(&file))
+        self.metadata()
+            .map_or(0, |file| std::os::unix::fs::MetadataExt::nlink(&file))
     }
 
     #[cfg(not(unix))]
@@ -221,7 +234,7 @@ impl Kept {
     pub fn is_alone(&self) -> bool {
         #[cfg(unix)]
         if let Some(file) = &self.open {
-            return super::elsewhere::is_alone(file, &self.place);
+            return super::elsewhere::is_alone(file);
         }
         true
     }

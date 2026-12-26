@@ -3,7 +3,7 @@
 use super::{number, packed, stored::stored, Sqlite};
 use crate::{
     ask::{newest::is_for_itself, Network, Refusal},
-    datum::{vocabulary as v, Id, Link},
+    datum::{vocabulary as v, Datum, Id, Link},
 };
 
 /// The pairs of roles with which nearly every datum begins that is not loose: a fact, a membership, an alias and a merge.
@@ -19,12 +19,15 @@ const PAIRS: [(Id, Id); 8] = [
 ];
 
 /// `alone` holds the datums that connect nothing, and `loose` those that connect something and do not begin as a fact, a
-/// membership, an alias or a merge does. Like `derivation`, they need no later form.
+/// membership, an alias or a merge does. `longer` holds the memberships, aliases and merges that connect more than the
+/// two of their pair. Like `derivation`, they need no later form.
 pub(super) fn indexes() -> String {
     format!(
         "create index if not exists alone on datum (id) where links = x'';
-         create index if not exists loose on datum (id, links) where {}",
-        is_loose()
+         create index if not exists loose on datum (id, links) where {};
+         create index if not exists longer on datum (id, links) where {}",
+        is_loose(),
+        is_longer()
     )
 }
 
@@ -32,15 +35,48 @@ pub(super) fn indexes() -> String {
 /// fits. Only words that take one byte are here, and the identity after the first one takes 1 to 10 bytes, of which
 /// only the last is below 128 (`packed`).
 fn is_loose() -> String {
-    let byte = |role: Id| packed::pack(&[Link { role, to: role }])[0];
-    let second = (2..=11)
-        .map(|at| format!("when substr(links, {at}, 1) < x'80' then substr(links, {}, 1)", at + 1))
-        .collect::<Vec<_>>()
-        .join(" ");
-    let pairs = PAIRS
-        .map(|(one, other)| format!("x'{:02x}{:02x}'", byte(one), byte(other)))
-        .join(", ");
-    format!("links <> x'' and cast(substr(links, 1, 1) || case {second} else x'' end as blob) not in ({pairs})")
+    format!("links <> x'' and {} not in ({})", first_roles(), pairs(&PAIRS))
+}
+
+/// Both roles of the first two connections, as bytes.
+fn first_roles() -> String {
+    let second = after_a_number(2, 10, |at| format!("substr(links, {at}, 1)"));
+    format!("cast(substr(links, 1, 1) || {second} as blob)")
+}
+
+/// The one byte that a role takes.
+fn byte(role: Id) -> u8 {
+    packed::pack(&[Link { role, to: role }])[0]
+}
+
+fn pairs(pairs: &[(Id, Id)]) -> String {
+    let pairs = pairs
+        .iter()
+        .map(|(one, other)| format!("x'{:02x}{:02x}'", byte(*one), byte(*other)));
+    pairs.collect::<Vec<_>>().join(", ")
+}
+
+/// An expression about the place after the number that begins at this one, when that takes at most so many bytes.
+fn after_a_number(at: usize, longest: usize, then: impl Fn(usize) -> String) -> String {
+    let ends = (at..at + longest).map(|end| format!("when substr(links, {end}, 1) < x'80' then {}", then(end + 1)));
+    format!("case {} else x'' end", ends.collect::<Vec<_>>().join(" "))
+}
+
+/// Whether it begins with a pair that is no fact, and more follows. An identity of more than 5 bytes counts as more, which
+/// only makes the index hold more than it has to.
+fn is_longer() -> String {
+    let ends = after_a_number(2, 5, |role| {
+        after_a_number(role + 1, 5, |end| format!("{end} > length(links)"))
+    });
+    // Most datums are facts, and the first byte tells those apart at once.
+    let is_fact = PAIRS[..2].iter().map(|(role, _)| format!("x'{:02x}'", byte(*role)));
+    let is_fact = is_fact.collect::<Vec<_>>().join(", ");
+    // Without an end, `x''` is no number and is not 1.
+    format!(
+        "links <> x'' and substr(links, 1, 1) not in ({is_fact}) and {} in ({}) and ({ends}) is not 1",
+        first_roles(),
+        pairs(&PAIRS[2..])
+    )
 }
 
 impl Sqlite {
@@ -76,17 +112,16 @@ impl Sqlite {
         Ok(found)
     }
 
-    /// The loose datums that may connect this one in this role. Some of them do not, because the bytes are only alike.
-    pub(super) fn find_loose(&self, link: Link) -> Result<Vec<Id>, Refusal> {
-        let mut find = self.file.prepare_cached(&format!(
-            "select id from datum where {} and instr(links, ?) > 0",
-            is_loose()
-        ))?;
+    /// The datums that connect this one in this role and are more than a fact or a pair: what is loose, and what is longer
+    /// than its pair. So nothing is missing but facts, and the memberships, aliases and merges of two connections.
+    pub(super) fn find_unusual(&self, link: Link) -> Result<Vec<Datum>, Refusal> {
         let mut found = vec![];
-        for id in find.query_map([packed::pack(&[link])], |row| number(row, 0))? {
-            let id = id?;
-            if self.find(id)?.is_some_and(|datum| datum.links.contains(&link)) {
-                found.push(id);
+        for part in [is_loose(), is_longer()] {
+            let sql = format!("select id from datum where {part} and instr(links, ?) > 0");
+            let mut find = self.file.prepare_cached(&sql)?;
+            for id in find.query_map([packed::pack(&[link])], |row| number(row, 0))? {
+                // The bytes can be alike by chance.
+                found.extend(self.find(id?)?.filter(|datum| datum.links.contains(&link)));
             }
         }
         Ok(found)

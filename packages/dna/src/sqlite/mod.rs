@@ -13,7 +13,7 @@ pub use copying::{Begun, Settled};
 
 use self::stored::{restored, stored};
 use crate::{
-    ask::{words::caseless, Linking, Made, Network, Place, Proposed, Refusal, Toward, Which, Words},
+    ask::{words::caseless, Linking, Network, Place, Proposed, Refusal, Toward, Which, Words},
     capture::{as_datum, prepare, Capture, CaptureRefusal, Written},
     check::Checked,
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
@@ -108,6 +108,9 @@ pub struct Sqlite {
     path: PathBuf,
     /// It had an earlier form until it was opened.
     pub is_raised: bool,
+    /// So many datums are read one by one before a quicker way is looked for. It changes no answer, and a test makes it
+    /// small, so that small stores take the quicker way too.
+    pub few: usize,
 }
 
 /// Opens a file that may be written. What SQLite flushes then is on the disk itself, and not only in the memory of the
@@ -283,6 +286,7 @@ impl Sqlite {
             file,
             path: path.to_owned(),
             is_raised: form > 0 && form < newest,
+            few: 1000,
         };
         if form < newest {
             store.file.pragma_update(None, "user_version", newest)?;
@@ -803,19 +807,12 @@ impl Network for Sqlite {
             let mut found = self.together(named)?;
             return way.part(std::mem::take(&mut found), after, most, Id::cmp);
         };
-        if let (Some(role), Some(which)) = (role, which) {
-            if let Some(mut few) = self.find_the_few(*to, *role, which)? {
-                few.sort_unstable();
-                return way.part(few, after, most, Id::cmp);
-            }
-        }
-        // A fact names a field, and only a fact names a thing and a field.
-        let skips = |field: i64| match which {
-            Some(Which::Not(Made::Fact)) => *role == Some(v::SUBJECT) && field != NO_FIELD,
-            Some(Which::Only(Made::Fact)) => field == NO_FIELD,
-            _ => false,
+        let passed_over = match (role, which) {
+            (Some(role), Some(which)) => self.passed_over(*to, *role, which)?,
+            _ => None,
         };
-        let mut found = vec![];
+        let skips = |field: i64| passed_over.as_ref().is_some_and(|over| over.entries.has(field));
+        let mut found = passed_over.as_ref().map_or(vec![], |over| over.but.clone());
         if role.is_none_or(|role| role == v::RECORDED) {
             let by = self.recording(*to)?.filter(|recording| recording.id != *to);
             found.extend(by.map(|recording| recording.id));

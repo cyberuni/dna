@@ -740,6 +740,13 @@ fn counted<N: dna::ask::Network + ?Sized>(settings: &Settings, reader: &Reader<'
                 let of = format!("{which:?} {merged_too} {thing:?} {role:?} {scope:?}");
                 let count = some.count(role, thing, *scope, 1000).unwrap();
                 assert_eq!(count, (left.len(), true), "{of}");
+                // One that stops early says so, and tells no more than there are.
+                let (count, is_all) = some.count(role, thing, *scope, pick % 3).unwrap();
+                let is_right = match is_all {
+                    true => count == left.len(),
+                    false => count <= left.len(),
+                };
+                assert!(is_right, "{count} {is_all} of {} {of}", left.len());
                 // Without a role, each tells all the roles in which it connects any of them (R1054).
                 let any = some.connecting_part(&[(None, thing)], false, *scope, None, Toward::Start, 1000);
                 for one in any.unwrap().matches {
@@ -885,6 +892,8 @@ fn found(store: &dyn Store, cast: &Cast, all: &[Id]) -> Vec<String> {
 
 fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
     let (mut memory, mut file) = (Memory::default(), Sqlite::open(path).unwrap());
+    // What is quicker for many is used for every one here, and the store that is opened again below reads one by one.
+    file.few = 0;
     let cast = new_view(&mut memory);
     new_view(&mut file);
     let (mut facts, mut all, mut points) = (vec![], vec![], vec![]);
@@ -1962,5 +1971,87 @@ fn a_name_is_found_alike_whatever_its_letters() {
         let mut wanted = memory.aliases_in_any_case(text).unwrap();
         wanted.sort_unstable();
         assert_eq!(called, wanted, "R1003: {text:?}");
+    }
+}
+
+/// R1038, R1040: more than are read one by one, at the size that a store has in use. Every kind begins in every way.
+#[test]
+fn one_of_another_kind_is_found_among_very_many() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut memory = Memory::default();
+    let mut file = Sqlite::open(&folder.path().join("dna.db")).unwrap();
+    let cast = new_view(&mut memory);
+    new_view(&mut file);
+    let ([thing, set, other, ..], field) = (&cast.things[..], cast.fields[0]) else {
+        unreachable!()
+    };
+    let datum = |links: &[(Id, Id)]| {
+        let datum = NewDatum::default().with("a text");
+        links.iter().fold(datum, |datum, (role, to)| datum.link(*role, *to))
+    };
+    let pairs = [
+        [(v::SUBJECT, *other), (v::FIELD, field)],
+        [(v::MEMBER, *other), (v::SET, *set)],
+        [(v::ALIAS, *other), (v::OF, *other)],
+    ];
+    let roles = [v::FROM, v::VALUE, v::MEMBER, v::SET, v::BY];
+    let mut datums = vec![];
+    for role in roles {
+        datums.push(datum(&[(role, *thing)]));
+        datums.push(datum(&[(role, *thing), (v::FIELD, field)]));
+        for [one, two] in pairs {
+            for links in [
+                [(role, *thing), one, two],
+                [one, (role, *thing), two],
+                [one, two, (role, *thing)],
+            ] {
+                datums.push(datum(&links));
+            }
+        }
+    }
+    // Of these there are very many: facts, memberships, and, below, recordings.
+    let in_all = roles.map(|role| (role, *thing));
+    for _ in 0..1001 {
+        datums.push(datum(&[&pairs[0][..], &in_all[..]].concat()));
+        datums.push(datum(&[(v::MEMBER, *thing), (v::SET, *set)]));
+        datums.push(datum(&[(v::MEMBER, *other), (v::SET, *thing)]));
+    }
+    let mut captures = vec![Capture {
+        datums,
+        by: Some(cast.people[0].into()),
+        ..Default::default()
+    }];
+    captures.extend((0..1001).map(|_| Capture {
+        datums: vec![datum(&[])],
+        by: Some(cast.people[0].into()),
+        from: Some((*thing).into()),
+        ..Default::default()
+    }));
+    for capture in &captures {
+        let written = memory.capture(capture, NOW).unwrap();
+        assert_eq!(file.capture(capture, NOW).as_ref(), Ok(&written));
+    }
+    let settings = Settings::of(cast.view, NOW);
+    for role in roles {
+        for made in [Made::Fact, Made::Membership, Made::Held, Made::Other] {
+            for which in [Which::Only(made), Which::Not(made)] {
+                let told = |store: &dyn Store| {
+                    let only = Only {
+                        which: Some(which),
+                        ..Default::default()
+                    };
+                    let reader = Reader::new(store, &settings).unwrap().only(only).unwrap();
+                    let named = [(Some(role), *thing)];
+                    let part = reader.connecting_part(&named, false, None, None, Toward::Start, 9999);
+                    let newest = reader.connecting_part(&named, false, None, None, Toward::Start, 30);
+                    let count = reader.count(role, *thing, None, 100_000).unwrap();
+                    let part = part.unwrap();
+                    assert_eq!(count, (part.matches.len(), true), "{role:?} {which:?}");
+                    assert_eq!(newest.unwrap().matches[..], part.matches[..part.matches.len().min(30)]);
+                    part.matches
+                };
+                assert_eq!(told(&file), told(&memory), "{role:?} {which:?}");
+            }
+        }
     }
 }

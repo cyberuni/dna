@@ -89,7 +89,7 @@ Left out of the first portal. None of these has a criterion.
   <!-- ail sdd.from: dna#107 -->
 - **N4** (assumed) Updating DNA, starting and stopping the service, serving agents, and raw requests. They stay on the command line. (Q4, assumed)
   <!-- ail -->
-- **N5** (derived) Keeping data in the portal. It asks DNA each time.
+- **N5** (derived) Keeping data in the portal. It asks DNA each time. The browser may remember which views were used, and nothing that DNA holds.
   <!-- ail sdd.from: ae3e2f2 -->
 
 ## Actors
@@ -413,7 +413,7 @@ Left out of the first portal. None of these has a criterion.
   <!-- ail sdd.from: UC6, ae3e2f2, UC1 -->
 - **R38** (accepted) Every row of facts, of list items and of backups shows all its buttons at all times (Q59).
   <!-- ail sdd.from: UC6, dna#107, UC4, UC10 -->
-- **R95** (assumed) Before a list or a view is removed, the page says that the portal cannot bring it back yet, names the command that will once DNA has it, and asks the person to confirm. Without the confirmation nothing is removed. Waits for DNA: DN9.
+- **R95** (assumed) Before a list or a view is removed, the page says that the portal cannot bring it back yet, names the command that can, and asks the person to confirm. Without the confirmation nothing is removed. Waits for DNA: DN9.
   <!-- ail sdd.from: UC6, UC8, ae3e2f2 -->
 
 ### UC7

@@ -81,7 +81,7 @@ flowchart TD
   M -->|E704: it is finished| m1[The copy is at the place, and the actor, when still there, is told so]
   M -->|E705: it cannot be finished| m2[No copy is at the place, and the actor is told why]
   M -->|E706: DNA stops before it is finished| m3[No copy is at the place, and DNA cleans up when it next runs]
-  G([A request to a copy, or to a store that was copied])
+  G([A request to a copy, to a store that was copied, or to one put in the place of another])
   G -->|E707: it asks about, or follows, what was recorded before the copy was made| g1[Both answer alike]
   G -->|E711: it asks about, or follows, anything later| g5[Answered from what that one holds]
   G -->|E708: it captures, and names only what is held there| g2[Kept there, under an identity that no other copy gives]

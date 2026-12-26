@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 1 | C3/C7, R724: another store that is no copy is in no use case line and no edge | claude-sonnet-5-6 |  |  |  | 12e0a5db8c43 | 2026-12-26 | cbf39d2 |
+| README.md | 1, 1 | C6/C7, R722: it covers only a copy, while UC30.4 and E712 also cover another store that is put where files of an earlier store are left | claude-sonnet-5-6 |  |  |  | a6a3a32552d8 | 2026-12-26 | 27976b2 |

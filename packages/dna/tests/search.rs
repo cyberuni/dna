@@ -898,7 +898,11 @@ fn check(steps: &[Step], seed: usize) -> Result<(), TestCaseError> {
             };
             (field, is)
         };
-        let state = if at / 18 % 3 == 0 { State::Unknown } else { State::Stale };
+        let state = if (at / 18).is_multiple_of(3) {
+            State::Unknown
+        } else {
+            State::Stale
+        };
         let mut asked = Asked {
             history_too: at.is_multiple_of(5),
             ..Default::default()

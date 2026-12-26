@@ -11,6 +11,7 @@ use dna::{
     derive::*,
     forget,
     memory::Memory,
+    sqlite::Sqlite,
     store::Store,
 };
 use proptest::prelude::*;
@@ -386,21 +387,58 @@ fn check(of_the_thing: bool, steps: &[Step]) -> Result<(), TestCaseError> {
     Ok(())
 }
 
-/// Each step looks at the field, so it must be read once and not once for each change.
+/// How long it takes to follow a source that was changed so many times, in a store that finds what connects a datum.
+fn following(times: i64) -> std::time::Duration {
+    let folder = tempfile::tempdir().unwrap();
+    let mut store = Sqlite::open(&folder.path().join("dna.db")).unwrap();
+    let ids = ["ada", "cleo", "job"].map(NewDatum::saying);
+    let mut capture = Capture {
+        datums: ids.into_iter().collect(),
+        by: Some(Ref::New(0)),
+        ..Default::default()
+    };
+    let ids = store.capture(&capture, NOW).unwrap().ids();
+    let view = NewView {
+        name: "all".into(),
+        by: Some(Who::Held(ids[0])),
+        include: vec![Who::Held(ids[0])],
+        ..Default::default()
+    };
+    let view = view.capture(&store).unwrap();
+    let view = store.capture(&view, NOW).unwrap().ids()[0];
+    capture.by = Some(ids[0].into());
+    let mut all: Vec<Id> = vec![];
+    for at in 0..times {
+        let fact = NewDatum::fact(ids[1], ids[2]).with(at);
+        let fact = fact.link(v::STARTS_AT, Ref::Recording);
+        capture.datums = vec![match all.last() {
+            Some(last) => fact.link(v::FOLLOWS, *last),
+            None => fact,
+        }];
+        all.push(store.capture(&capture, NOW + at * 1_000_000).unwrap().ids()[0]);
+    }
+    let (first, last) = (all[0], all[all.len() - 1]);
+    let settings = Settings::of(view, NOW + times * 1_000_000);
+    let took = |_| {
+        let started = std::time::Instant::now();
+        assert_eq!(
+            in_its_place(&Reader::new(&store, &settings).unwrap(), first)
+                .unwrap()
+                .now,
+            [last],
+            "R1086"
+        );
+        started.elapsed()
+    };
+    (0..5).map(took).min().unwrap()
+}
+
 #[test]
 fn a_source_that_was_changed_many_times_is_followed_quickly() {
-    let mut world = World::new(false);
-    let (first, mut last) = (world.facts[0], world.facts[0]);
-    for at in 0..3_000 {
-        let fact = NewDatum::fact(world.things[0], world.field).with(at);
-        let fact = fact.link(v::FOLLOWS, last).link(v::STARTS_AT, Ref::Recording);
-        last = world.put(0, fact);
-    }
-    let started = std::time::Instant::now();
-    let place = in_its_place(&world.reader(), first).unwrap();
-    assert_eq!(place.now, [last], "R1086");
-    let took = started.elapsed();
-    assert!(took.as_secs() < 5, "R1086: {took:?}");
+    let (few, many) = (following(300), following(3_000));
+    eprintln!("SHOW {few:?} {many:?}");
+    // The field is looked at once, and not once for each change, which would take a hundred times as long.
+    assert!(many < few * 40, "R1086: {few:?}, and then {many:?}");
 }
 
 proptest! {

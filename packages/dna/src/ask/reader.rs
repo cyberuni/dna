@@ -10,6 +10,9 @@ use std::{
 
 type Seen<K, V> = RefCell<HashMap<K, V>>;
 
+/// A field of a thing in a scope, at a place on its timeline.
+type Placed = (Id, Id, Option<Id>, i64);
+
 /// What one question sees of the network. It remembers what it worked out, and is thrown away with the question.
 pub struct Reader<'n, N: Network + ?Sized> {
     pub(super) network: &'n N,
@@ -38,7 +41,7 @@ pub struct Reader<'n, N: Network + ?Sized> {
     values: Rc<Seen<Id, Option<Id>>>,
     pub(super) current: Seen<(Id, Id, Option<Id>), Rc<HashSet<Id>>>,
     /// The facts of a field that a later one of their line has ended at a place of the timeline, each with that one.
-    pub(super) ended: Seen<(Id, Id, Option<Id>, i64), Rc<HashMap<Id, Id>>>,
+    pub(super) ended: Seen<Placed, Rc<HashMap<Id, Id>>>,
 }
 
 /// A place in what was recorded, with the time that is the present there.

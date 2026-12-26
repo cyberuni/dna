@@ -66,7 +66,7 @@ pub struct Add {
     /// Since when: a date, or a point on a timeline
     #[arg(long, value_name = "DATE")]
     since: Option<String>,
-    #[arg(long, hide = true, conflicts_with = "since")]
+    #[arg(long, alias = "start", hide = true, conflicts_with = "since")]
     starts: Option<String>,
     /// A datum that is why
     #[arg(long, value_name = "DATUM")]
@@ -90,7 +90,7 @@ pub struct Change {
     /// When it happened, or since when the right value holds: a date, or a point on a timeline
     #[arg(long, value_name = "DATE")]
     since: Option<String>,
-    #[arg(long, hide = true, conflicts_with = "since")]
+    #[arg(long, alias = "start", hide = true, conflicts_with = "since")]
     starts: Option<String>,
     /// Who says it
     #[arg(long, env = "DNA_BY")]
@@ -551,7 +551,7 @@ impl Add {
                     json!({ "field": field, "value": row["value"], "by": row["by"], "fact": row["fact"] })
                 })
                 .collect();
-            lead.push(("holds", rows.clone().into()));
+            cut(cli, &mut lead, ["holds", "holds_count"], &rows);
             answer["holds"] = rows.into();
         }
         if !notes.is_empty() {
@@ -564,12 +564,45 @@ impl Add {
     }
 }
 
+/// How many of the rows are shown.
+fn shown(cli: &Cli<'_>, count: usize) -> usize {
+    match cli.out.full {
+        true => count,
+        false => count.min(SHOWN),
+    }
+}
+
+/// Tells the first rows, and how many there are when there are more.
+fn cut<'a>(cli: &Cli<'_>, lead: &mut Vec<(&'a str, Value)>, [name, of]: [&'a str; 2], rows: &[Value]) {
+    let most = shown(cli, rows.len());
+    if most < rows.len() {
+        lead.push((of, rows.len().into()));
+    }
+    lead.push((name, rows[..most].to_vec().into()));
+}
+
+/// Says what a start can be, when what was typed is none.
+fn no_start(stop: Stop, since: &str) -> Stop {
+    stop.map_refused(|refused| match refused["cause"] == "not-an-identity" {
+        true => Stop::refused(
+            "not-a-date",
+            format!(
+                "{since:?} is not a date or a point on a timeline. Write a date as 2025-03-01, or name a point by its \
+                 identity"
+            ),
+        ),
+        false => Stop::Refused(refused),
+    })
+}
+
 /// The start of a new fact: the text of a date for which a datum is made, or the identity of a point that is there.
 fn start(names: &Names<'_>, starts: &str) -> Result<(Option<String>, String), Stop> {
     // DNA knows what a date and a point are. It refuses the question when this is neither.
     let mut asked = names.now()?;
     asked["at"] = starts.into();
-    names.ask(&json!({ "do": "alias", "alias": "", "asked": asked }))?;
+    names
+        .ask(&json!({ "do": "alias", "alias": "", "asked": asked }))
+        .map_err(|stop| no_start(stop, starts))?;
     Ok(match is_identity(starts) || names.word(starts)?.is_some() {
         true => (None, starts.into()),
         false => (Some(starts.into()), "#since".into()),
@@ -1031,6 +1064,10 @@ impl Change {
             request["also"] = also.collect::<Vec<_>>().into();
         }
         let mut answer = names.ask(&request).map_err(|stop| {
+            let stop = match self.since() {
+                Some(since) => no_start(stop, since),
+                None => stop,
+            };
             stop.map_refused(|refused| match refused["cause"] == "removed" {
                 true => Stop::refused(
                     "not-holding",
@@ -1219,7 +1256,7 @@ impl Remove {
                 false => "the field still holds what else was said",
             };
             let left = said_by(cli, &names, left)?;
-            lead.push(("holds", left.clone().into()));
+            cut(cli, &mut lead, ["holds", "holds_count"], &left);
             lead.push(("note", note.into()));
             answer["holds"] = left.into();
             answer["note"] = note.into();
@@ -1227,17 +1264,12 @@ impl Remove {
         // What is planned stands on its own, so it starts all the same.
         let planned = planned(&names, &state(&names, &thing_id, &field_id, &scope, true)?)?;
         if !planned.is_empty() {
-            let count = planned.len();
-            let most = if cli.out.full { count } else { count.min(SHOWN) };
-            for one in &planned[..most] {
+            for one in &planned[..shown(cli, planned.len())] {
                 let id = one["fact"].as_str().unwrap_or_default();
                 steps.command(&self.typed(&[id]), Some(&view));
             }
             let planned = said_by(cli, &names, planned)?;
-            if most < count {
-                lead.push(("planned_count", count.into()));
-            }
-            lead.push(("planned", planned[..most].to_vec().into()));
+            cut(cli, &mut lead, ["planned", "planned_count"], &planned);
             answer["planned"] = planned.into();
         }
         cli.captured(&answer, &lead, steps);

@@ -618,3 +618,30 @@ fn a_removal_cuts_a_long_list_of_what_is_planned() {
     let answer = ada.json(&["fact", "remove", &ann, "job"]);
     assert_eq!(answer["planned"].as_array().unwrap().len(), 31, "R1016: {answer}");
 }
+
+#[test]
+fn a_long_list_of_what_holds_is_cut() {
+    let ada = Ada::new();
+    let ann = ada.add(&["--name", "Ann"]);
+    let values: Vec<String> = (0..32).map(|at| format!("pet=pet{at}")).collect();
+    let mut typed = vec!["fact", "add", &ann];
+    typed.extend(values.iter().map(String::as_str));
+    let told = ada.run(&typed).done();
+    assert!(told.contains("holds_count: 32"), "R889: {told}");
+    assert!(told.contains("holds[30]{"), "R889: {told}");
+    let facts = ada.json(&["fact", "show", &ann, "pet"])["state"][0]["facts"].clone();
+    let removed = |at: usize| facts[at]["id"].as_str().unwrap().to_owned();
+    let told = ada.run(&["fact", "remove", &removed(0)]).done();
+    assert!(
+        told.contains("holds_count: 31") && told.contains("holds[30]{"),
+        "R1016: {told}"
+    );
+    assert!(
+        ada.run(&["fact", "remove", &removed(1), "--full"])
+            .done()
+            .contains("holds[30]{"),
+        "R1016"
+    );
+    let answer = ada.json(&["fact", "add", &ann, "pet=cat"]);
+    assert_eq!(answer["holds"].as_array().unwrap().len(), 31, "R889: {answer}");
+}

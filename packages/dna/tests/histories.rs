@@ -1,7 +1,7 @@
 //! What must be true after every step on a value (capture#R1037), over all short histories and not over samples.
 //!
 //! Each history is made of the steps of two people on one field: a plain fact, a value added beside the others, a change,
-//! a correction, or a removal. Every step names each value that holds, and starts at each of a few days.
+//! a correction, or a removal. Every step names each value that holds or is planned, and starts at each of a few days.
 //! `HISTORIES_DEEP=4` tries the histories of four steps too, which takes a few seconds in a release build.
 
 use dna::{
@@ -246,88 +246,152 @@ fn line(steps: &[Step], at: usize) -> (usize, bool) {
     }
 }
 
+/// The steps whose values hold now, and at a date after every plan.
+#[derive(Clone, Default, PartialEq, Debug)]
+struct Held {
+    now: Vec<usize>,
+    later: Vec<usize>,
+}
+
+const LATER: Option<&str> = ASKED[4];
+
+/// Whether no other plan was made that stands, so that what does not hold later is what this one would have ended.
+fn is_only_plan(steps: &[Step], named: usize) -> bool {
+    let stands = |one: usize| {
+        let is_gone = |step: &Step| matches!(*step, Correct(old, ..) | Remove(old, _) if old == one);
+        !steps.iter().any(is_gone)
+    };
+    (0..steps.len()).all(|one| one == named || !stands(one) || !starts_later(steps, one))
+}
+
 /// The rule of capture#R1037 that the last step broke.
-fn broken(steps: &[Step], held: &[usize], holds: &[usize]) -> Option<&'static str> {
+fn broken(steps: &[Step], held: &Held, holds: &Held) -> Option<&'static str> {
     let new = steps.len() - 1;
-    let ended = |besides: Option<usize>| held.iter().any(|one| Some(*one) != besides && !holds.contains(one));
-    let is_back = holds.iter().any(|one| *one != new && !held.contains(one));
+    let is_back = holds.now.iter().any(|one| *one != new && !held.now.contains(one));
     let is_planned = starts_later(steps, new);
     let (named, may_be_back) = match steps[new] {
         Plain(..) => {
             let own = |one: usize| line(steps, one) == line(steps, new);
             // A removal says that nothing holds after it, also instead of a value that is said later and starts before.
             let was_removed = steps.iter().any(|step| matches!(*step, Remove(named, _) if own(named)));
-            let is_left_empty = !held.is_empty() && holds.is_empty() && !was_removed;
-            let ends_another = held.iter().any(|one| !holds.contains(one) && !own(*one));
+            let is_left_empty = !held.now.is_empty() && holds.now.is_empty() && !was_removed;
+            let ends_another = held.now.iter().any(|one| !holds.now.contains(one) && !own(*one));
             return (is_back || is_left_empty || ends_another).then_some("a plain fact ends only its own line");
         }
         Add(..) => (None, false),
-        Change(named, ..) if is_planned => (Some(named), false),
         Change(named, ..) => (Some(named), false),
         // What the corrected value had ended goes on until the later start.
         Correct(named, ..) => (Some(named), is_planned),
         Remove(named, _) => (Some(named), false),
     };
-    let is_recorded = !matches!(steps[new], Remove(..));
-    if is_recorded && holds.contains(&new) == is_planned {
+    let is_removal = matches!(steps[new], Remove(..));
+    if !is_removal && holds.now.contains(&new) == is_planned {
         return Some("the new value holds from its start on");
     }
     if is_back && !may_be_back {
         return Some("no value comes back");
     }
-    if ended(named) {
+    // A plan that is moved up to now ends what it would have ended.
+    let was_plan = named.is_some_and(|named| !held.now.contains(&named));
+    let is_moved = was_plan && !is_planned && !is_removal;
+    let mut others = held.now.iter().filter(|one| Some(**one) != named);
+    if others.any(|one| !holds.now.contains(one) && !(is_moved && !held.later.contains(one))) {
         return Some("no other value ends");
     }
-    match (steps[new], named) {
-        (Remove(..), Some(named)) if holds.contains(&named) => Some("a removed value does not hold"),
-        _ => None,
+    let is_only_plan = named.is_some_and(|named| is_only_plan(&steps[..new], named));
+    let mut others = held.now.iter().filter(|one| Some(**one) != named);
+    if is_moved && is_only_plan && others.any(|one| holds.now.contains(one) && !held.later.contains(one)) {
+        return Some("a plan that is moved up ends what it would have ended");
     }
+    if let Some(named) = named {
+        if is_removal && (holds.now.contains(&named) || holds.later.contains(&named)) {
+            return Some("a removed value does not hold");
+        }
+        if !is_removal && !is_planned && held.later.contains(&named) && !holds.later.contains(&new) {
+            return Some("the new value holds at a later date where the named one did");
+        }
+    }
+    None
 }
 
-/// Everything that can come next, where only values that hold are named.
-fn next(held: &[usize]) -> Vec<Step> {
+/// Everything that can come next, where only values that hold or are planned are named.
+fn next(held: &Held) -> Vec<Step> {
+    let plans = held.later.iter().filter(|one| !held.now.contains(one));
+    let named: Vec<usize> = held.now.iter().chain(plans).copied().collect();
     let mut all = vec![];
     for by in [0, 1] {
         for day in [None, Some(0), Some(1), Some(2), PLANNED] {
             all.extend([Plain(by, day), Add(by, day)]);
             all.extend(
-                held.iter()
+                named
+                    .iter()
                     .flat_map(|one| [Change(*one, by, day), Correct(*one, by, day)]),
             );
         }
-        all.extend(held.iter().map(|one| Remove(*one, by)));
+        all.extend(named.iter().map(|one| Remove(*one, by)));
     }
     all
 }
 
-fn check(steps: &mut Vec<Step>, held: &[usize], deep: usize, tried: &AtomicUsize) {
+/// What the steps so far left, and whether they left it in 0.1.0 too, after each of them.
+#[derive(Clone)]
+struct Left {
+    today: Held,
+    is_as_before: bool,
+}
+
+fn check(steps: &[Step], left: &Left, tried: &AtomicUsize) -> Left {
     let world = World::after(steps, Written::Today);
-    let holds = world.holds(None);
+    let today = Held {
+        now: world.holds(None),
+        later: world.holds(LATER),
+    };
     tried.fetch_add(1, Ordering::Relaxed);
-    let rule = broken(steps, held, &holds);
-    assert!(rule.is_none(), "R1037: {rule:?}: {steps:?}: {held:?}, then {holds:?}");
-    if !steps.iter().any(|step| matches!(step, Add(..) | Remove(..))) {
-        // A store that 0.1.0 wrote gives the answers of 0.1.0.
-        let old = World::after(steps, Written::Before);
-        for at in ASKED {
-            assert_eq!(old.holds(at), before(steps, at), "R213, R1019: {steps:?} at {at:?}");
-        }
-        // An edit of today leaves something else only where 0.1.0 broke one of the rules.
-        if holds != before(steps, None) {
-            let mut earlier = vec![];
-            let broke = (1..=steps.len()).any(|count| {
-                let now = before(&steps[..count], None);
-                let broke = broken(&steps[..count], &earlier, &now).is_some();
-                earlier = now;
-                broke
-            });
-            assert!(broke, "R1037: {steps:?} left {holds:?}, and not what 0.1.0 left");
-        }
+    let rule = broken(steps, &left.today, &today);
+    assert!(
+        rule.is_none(),
+        "R1037: {rule:?}: {steps:?}: {:?}, then {today:?}",
+        left.today
+    );
+    if steps.iter().any(|step| matches!(step, Add(..) | Remove(..))) {
+        return Left {
+            today,
+            is_as_before: false,
+        };
     }
+    // A store that 0.1.0 wrote gives the answers of 0.1.0.
+    let old = World::after(steps, Written::Before);
+    for at in ASKED {
+        assert_eq!(old.holds(at), before(steps, at), "R213, R1019: {steps:?} at {at:?}");
+    }
+    let old = Held {
+        now: before(steps, None),
+        later: before(steps, LATER),
+    };
+    // The first step that leaves something else than 0.1.0 did is one where 0.1.0 broke one of the rules.
+    // With several plans, only the store knows which of them would have ended a value.
+    let is_known = match steps[steps.len() - 1] {
+        Change(named, ..) | Correct(named, ..) => {
+            left.today.now.contains(&named) || is_only_plan(&steps[..steps.len() - 1], named)
+        }
+        _ => true,
+    };
+    if is_known && left.is_as_before && old.now != today.now {
+        let rule = broken(steps, &left.today, &old);
+        assert!(rule.is_some(), "R1037: {steps:?} left {today:?}, and in 0.1.0 {old:?}");
+    }
+    Left {
+        is_as_before: left.is_as_before && today == old,
+        today,
+    }
+}
+
+fn check_all(steps: &mut Vec<Step>, left: &Left, deep: usize, tried: &AtomicUsize) {
+    let left = check(steps, left, tried);
     if steps.len() < deep {
-        for step in next(&holds) {
+        for step in next(&left.today) {
             steps.push(step);
-            check(steps, &holds, deep, tried);
+            check_all(steps, &left, deep, tried);
             steps.pop();
         }
     }
@@ -339,31 +403,32 @@ fn every_short_history_keeps_the_rules_of_an_edit() {
     // The two people are alike, so the first step is always by the same one.
     let mut jobs = vec![];
     let tried = AtomicUsize::new(0);
-    for first in next(&[])
+    for first in next(&Held::default())
         .into_iter()
         .filter(|step| matches!(step, Plain(0, _) | Add(0, _)))
     {
-        check(&mut vec![first], &[], 1, &tried);
-        let held = World::after(&[first], Written::Today).holds(None);
-        jobs.extend(
-            next(&held)
-                .into_iter()
-                .map(|second| (vec![first, second], held.clone())),
-        );
+        let nothing = Left {
+            today: Held::default(),
+            is_as_before: true,
+        };
+        let left = check(&[first], &nothing, &tried);
+        let seconds = next(&left.today).into_iter();
+        jobs.extend(seconds.map(|second| (vec![first, second], left.clone())));
     }
     let taken = AtomicUsize::new(0);
     let workers = std::thread::available_parallelism().map_or(4, |count| count.get());
     std::thread::scope(|scope| {
         for _ in 0..workers {
             scope.spawn(|| {
-                while let Some((steps, held)) = jobs.get(taken.fetch_add(1, Ordering::Relaxed)) {
-                    check(&mut steps.clone(), held, deep, &tried);
+                while let Some((steps, left)) = jobs.get(taken.fetch_add(1, Ordering::Relaxed)) {
+                    check_all(&mut steps.clone(), left, deep, &tried);
                 }
             });
         }
     });
     let tried = tried.into_inner();
-    assert!(tried > 17_000, "{tried} histories");
+    println!("{tried} histories");
+    assert!(tried > 20_000, "{tried} histories");
 }
 
 /// The value that is left, by the step that said it.
@@ -407,4 +472,17 @@ fn an_edit_from_an_earlier_time_leaves_its_own_value() {
     // A removed value of one's own is no reason that nothing holds.
     let story = [Plain(0, None), Plain(1, y2018), Remove(1, 1), Change(0, 1, y2015)];
     assert_eq!(left(&story), [3], "R1036");
+    // A plan that another person moved up to now ends nothing more, and ends what it would have ended.
+    let story = [
+        Plain(0, y2018),
+        Change(0, 0, PLANNED),
+        Change(1, 1, None),
+        Change(2, 0, None),
+    ];
+    assert_eq!(World::after(&story, Written::Today).holds(LATER), [3], "R1037");
+    assert_eq!(
+        left(&[Plain(0, y2018), Plain(0, PLANNED), Change(1, 1, None)]),
+        [2],
+        "R1037"
+    );
 }

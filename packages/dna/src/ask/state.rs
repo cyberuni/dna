@@ -530,7 +530,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 false if !span.started(now) && self.ended_by_follower(named, scope, now)?.is_some() => i64::MIN,
                 false => span.starts,
             };
-            if taken.source == edit.source && !edit.replaces && old.comes_after(&new) {
+            // A plan that is moved up never holds, whoever said it.
+            let is_moved_up = !edit.replaces && !span.started(now) && old.comes_after(&new);
+            if is_moved_up || taken.source == edit.source && !edit.replaces && old.comes_after(&new) {
                 stated.beside(named);
             }
             let mut never_holds = false;
@@ -539,6 +541,16 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             }
             for (id, other) in self.left(edit.thing, edit.field, scope)?.placed {
                 let its = self.taken(id)?;
+                // The plan of somebody else, moved up, ends what it would have ended.
+                if is_moved_up
+                    && its.source == taken.source
+                    && its.source != edit.source
+                    && current.contains(&id)
+                    && self.line_of_values(id)? == line
+                    && old.comes_after(&self.place_in_line(id, scope, other)?)
+                {
+                    stated.follow(id);
+                }
                 if its.source != edit.source
                     || self.line_of_values(id)? != line
                     || self.never_started(id, scope, other)?
@@ -582,8 +594,11 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 for before in &self.taken(later)?.follows {
                     if self.held(*before)?.one(v::FIELD) == Some(edit.field) {
                         stated.follow(*before);
-                        let its = (self.taken(*before)?.source, self.line_of_values(*before)?);
-                        if let Some(span) = self.span(*before, scope)?.filter(|_| its == (edit.source, line)) {
+                        // One that has not started never holds then, whoever said it.
+                        let is_own = self.taken(*before)?.source == edit.source;
+                        let is_in_line = self.line_of_values(*before)? == line;
+                        let is_in_the_way = |span: &Span| is_in_line && (is_own || !span.started(now));
+                        if let Some(span) = self.span(*before, scope)?.filter(is_in_the_way) {
                             if self.place_in_line(*before, scope, span)?.comes_after(&new) {
                                 stated.beside(*before);
                             }

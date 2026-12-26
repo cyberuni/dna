@@ -76,7 +76,7 @@ fn a_fact_is_added_and_makes_its_field() {
     assert_eq!(held(&ada, &ann, "age"), [json!(30), json!(31), json!(31)], "R889");
 
     ada.refused(&["fact", "add", &ann, "nothing/999=1"], "another-store");
-    ada.refused(&["fact", "add", &ann, "since=1", "--since", "soon"], "not-an-identity");
+    ada.refused(&["fact", "add", &ann, "since=1", "--since", "soon"], "not-a-date");
     ada.refused(&["datum", "get", "field:since"], "not-named");
     let told = ada.place.run(&["fact", "add", &ann, "age=1", "--by", &ada.me]);
     assert!(
@@ -767,6 +767,20 @@ fn the_start_of_a_fact_is_told_with_since() {
         assert!(
             help.contains("--since <DATE>") && !help.contains("--starts"),
             "R1015: {help}"
+        );
+    }
+    // A shorter form of the old name leads there too.
+    let told = ada.run(&["fact", "add", &ann, "hat=red", "--start", "2020-01-01"]);
+    assert_eq!(told.status, 2, "R1015: {}", told.out);
+    assert!(told.out.contains("hat=red --since 2020-01-01"), "R1015: {}", told.out);
+    for typed in [["add", "hat=red"], ["change", "job=vet"], ["correct", "job=vet"]] {
+        let told = ada
+            .run(&["fact", typed[0], &ann, typed[1], "--since", "not a date"])
+            .out;
+        assert!(told.contains("cause: not-a-date"), "R890: {told}");
+        assert!(
+            told.contains("is not a date or a point") && told.contains("2025-03-01"),
+            "R890: {told}"
         );
     }
 }

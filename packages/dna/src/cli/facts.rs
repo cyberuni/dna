@@ -72,6 +72,9 @@ pub struct Add {
     /// A datum that is why
     #[arg(long, value_name = "DATUM")]
     because: Vec<String>,
+    /// A datum that the text was worked out from, such as those that a summary sums up. DNA says when it needs another look
+    #[arg(long, value_name = "DATUM")]
+    derived_from: Vec<String>,
     /// Who says it
     #[arg(long, env = "DNA_BY")]
     by: String,
@@ -93,6 +96,9 @@ pub struct Change {
     since: Option<String>,
     #[arg(long, alias = "start", hide = true, conflicts_with = "since")]
     starts: Option<String>,
+    /// A datum that the new text was worked out from. Without it, a changed text keeps those it had
+    #[arg(long, value_name = "DATUM")]
+    derived_from: Vec<String>,
     /// Who says it
     #[arg(long, env = "DNA_BY")]
     by: String,
@@ -262,6 +268,14 @@ fn history_of(thing: &str, field: &str, scope: &Value) -> Vec<Word> {
     words
 }
 
+/// The words with what a text was worked out from.
+pub fn with_sources(mut words: Vec<Word>, from: &[String]) -> Vec<Word> {
+    for one in from {
+        words.extend(command(&["--derived-from", one]));
+    }
+    words
+}
+
 pub fn with_by(mut words: Vec<Word>, by: &str) -> Vec<Word> {
     words.extend(command(&["--by", by]));
     words
@@ -335,7 +349,7 @@ impl Add {
         for because in &self.because {
             words.extend(command(&["--because", because]));
         }
-        with_by(words, &self.by)
+        with_by(with_sources(words, &self.derived_from), &self.by)
     }
 
     /// Refuses a command that names nothing for the facts to be about.
@@ -346,7 +360,7 @@ impl Add {
         if self.since().is_none() && self.because.is_empty() && !thing.trim().is_empty() {
             let mut alone = command(&["datum", "add"]);
             alone.extend(written(&[thing]));
-            offered.push(with_by(alone, &self.by));
+            offered.push(with_by(with_sources(alone, &self.derived_from), &self.by));
         }
         let message = match pair(thing) {
             Some(_) => {
@@ -422,7 +436,8 @@ impl Add {
             }
             let because = names.datums(&self.because)?;
             let since = self.since().map(|since| start(&names, since)).transpose()?;
-            Facts::read(&names, &thing, pairs, because, since)
+            let from = names.datums(&self.derived_from)?;
+            Facts::read(&names, &thing, pairs, Reasons { because, from }, since)
         };
         links::all_lead(
             &names,
@@ -548,8 +563,15 @@ pub struct Facts {
     thing: String,
     /// Each field, its value as typed, and what that means.
     pairs: Vec<(String, String, Meant)>,
-    because: Vec<String>,
+    reasons: Reasons,
     since: Option<(Option<String>, String)>,
+}
+
+/// Why facts are said: the datums that are why, and those that they were worked out from.
+#[derive(Default)]
+pub struct Reasons {
+    pub because: Vec<String>,
+    pub from: Vec<String>,
 }
 
 /// The datums that say the facts, and the fields that they are in.
@@ -573,7 +595,7 @@ impl Facts {
         names: &Names<'_>,
         thing: &str,
         pairs: &[String],
-        because: Vec<String>,
+        reasons: Reasons,
         since: Option<(Option<String>, String)>,
     ) -> Result<Self, Stop> {
         for word in pairs {
@@ -589,7 +611,7 @@ impl Facts {
         Ok(Facts {
             thing: thing.into(),
             pairs: read,
-            because,
+            reasons,
             since,
         })
     }
@@ -616,8 +638,10 @@ impl Facts {
             connects.insert("field".into(), field.clone().into());
             // It is one more value, so it ends none that is there.
             connects.insert("added beside".into(), field.clone().into());
-            if !self.because.is_empty() {
-                connects.insert("because".into(), self.because.clone().into());
+            for (role, all) in [("because", &self.reasons.because), ("derived from", &self.reasons.from)] {
+                if !all.is_empty() {
+                    connects.insert(role.into(), all.clone().into());
+                }
             }
             if let Some((date, point)) = &self.since {
                 let point = if date.is_some() { "#since" } else { point };
@@ -1009,7 +1033,7 @@ impl Change {
         if let Some(since) = self.since() {
             all.extend(command(&["--since", since]));
         }
-        with_by(all, &self.by)
+        with_by(with_sources(all, &self.derived_from), &self.by)
     }
 
     fn run(&self, cli: &Cli<'_>, verb: &str) -> Result<(), Stop> {
@@ -1037,7 +1061,7 @@ impl Change {
                         if let Some(since) = self.since() {
                             offered.extend(command(&["--since", since]));
                         }
-                        with_by(offered, &self.by)
+                        with_by(with_sources(offered, &self.derived_from), &self.by)
                     }
                 };
                 let message = "a new value is field=value, or, of one fact, one word. A value with spaces needs quotes";
@@ -1224,7 +1248,7 @@ impl Change {
             if let Some(since) = self.since() {
                 offered.extend(command(&["--since", since]));
             }
-            let offered = with_by(offered, &self.by);
+            let offered = with_by(with_sources(offered, &self.derived_from), &self.by);
             let refused = json!({ "cause": "no-fact", "message": message });
             return Err(Stop::offered(refused, Told::Commands(vec![offered], Some(view))));
         }
@@ -1268,6 +1292,7 @@ impl Change {
         folded: Vec<String>,
     ) -> Result<(), Stop> {
         let view = names.view()?.to_owned();
+        let from = names.datums(&self.derived_from)?;
         let meaning = match verb {
             "correct" => "recorded wrongly",
             _ => "happened",
@@ -1276,6 +1301,9 @@ impl Change {
             "do": "edit", "fact": edits[0].fact, "by": by, "meaning": meaning, "starts": self.since(), "view": view,
         });
         edits[0].meant.put_edit(&mut request);
+        if !from.is_empty() {
+            request["derived_from"] = from.into();
+        }
         if edits.len() > 1 {
             let also = edits[1..].iter().map(|edit| {
                 let mut one = json!({ "fact": edit.fact });

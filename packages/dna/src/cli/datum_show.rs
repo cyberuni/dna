@@ -10,6 +10,7 @@ use super::{
     names::{is_identity, no_view, Names},
     run::{Cli, Stop, Told, LISTED, SHOWN},
     shown::{self, Shown},
+    stale,
     steps::{self, Word, FIELD, IDENTITY, VALUE},
     Asked,
 };
@@ -154,6 +155,23 @@ impl Reading<'_, '_> {
             all.counted_all &= some.counted_all;
         }
         all.newest(most);
+        Ok(all)
+    }
+
+    /// How many things and notes were worked out from it, and how many of these are stale (reach#R1082).
+    fn derived(&self, stale: bool) -> Result<Linking, Stop> {
+        let answer = self.names.ask(&json!({
+            "do": "search", "derived_from": [self.id], "stale": stale, "most": 1, "asked": self.asked,
+        }))?;
+        let mut all = Linking {
+            counted_all: true,
+            ..Linking::default()
+        };
+        for scope in answer["answers"].as_array().into_iter().flatten() {
+            let count = scope["count"].as_u64().and_then(|count| usize::try_from(count).ok());
+            all.count += count.unwrap_or(0);
+            all.counted_all &= scope["counted_all"] == true;
+        }
         Ok(all)
     }
 
@@ -313,6 +331,14 @@ impl Show {
         asked_there(words, &self.asked, scope)
     }
 
+    /// Another command that asks this, also as of the moment that was typed.
+    fn asked_as_then(&self, mut all: Vec<Word>) -> Vec<Word> {
+        if let Some(moment) = &self.asked.recorded_by {
+            all.extend(command(&["--recorded-by", moment]));
+        }
+        self.asked_alike(all)
+    }
+
     fn asked_alike(&self, all: Vec<Word>) -> Vec<Word> {
         asked_in(all, &self.asked, &self.asked.scopes)
     }
@@ -360,7 +386,9 @@ impl Show {
             false if self.at_a_moment() => None,
             false => reading.became(datum)?,
         };
-        let head = self.head(&reading, datum, &table, became.as_ref(), is_fact)?;
+        // What replaced a kept answer is one too, also when it does not say again what it was made from.
+        let is_kept = !self.at_a_moment() && became.is_none() && stale::is_kept(&replaced_by(&names, datum)?);
+        let head = self.head(&reading, datum, &table, became.as_ref(), (is_fact, is_kept))?;
         let most = if cli.out.is_json() || cli.out.full {
             LISTED
         } else {
@@ -399,17 +427,27 @@ impl Show {
                 .filter(|members| members.count > 0 || !members.counted_all),
             false => None,
         };
-        // What replaced a kept answer is one too, also when it does not say again what it was made from.
-        let is_kept = replaced_by(&names, datum)?
-            .iter()
-            .any(|one| !one["connects"]["derived from"].is_null());
+        let derived = match reading.asked["at"].is_null() {
+            true => {
+                let all = reading.derived(false)?;
+                let stale = match all.count == 0 && all.counted_all {
+                    true => Linking {
+                        counted_all: true,
+                        ..Linking::default()
+                    },
+                    false => reading.derived(true)?,
+                };
+                Some([all, stale])
+            }
+            false => None,
+        };
         let all = All {
             head,
             facts: table,
             tables,
             members,
             is_fact,
-            is_kept,
+            derived,
         };
         match cli.out.is_json() {
             true => all.json(&reading),
@@ -424,7 +462,7 @@ impl Show {
         datum: &Value,
         table: &facts::Table,
         became: Option<&Became>,
-        is_fact: bool,
+        (is_fact, is_kept): (bool, bool),
     ) -> Result<Map<String, Value>, Stop> {
         let names = reading.names;
         let mut head = Map::new();
@@ -478,6 +516,32 @@ impl Show {
                 }
             }
         }
+        let holds = !head.contains_key("became");
+        let told = match is_kept && holds {
+            true => stale::of(names, &reading.asked, std::slice::from_ref(&reading.id))?.remove(&reading.id),
+            // Else what is told of the fact that gives its name.
+            false => {
+                let mut rows = table.detail.iter();
+                let name = rows.find(|row| {
+                    let is_name = row["field"] == "name" && row["became"] == "holds";
+                    is_name && row["fact"].as_str().is_some_and(|fact| table.stale.contains_key(fact))
+                });
+                name.and_then(|row| table.stale.get(row["fact"].as_str()?)).cloned()
+            }
+        };
+        if let Some(told) = told {
+            match reading.cli.out.is_json() {
+                true => told.put(&mut head),
+                false => drop(Some(told.words(reading.cli)).filter(|words| words != "").map(|words| {
+                    head.insert("stale".into(), words);
+                })),
+            }
+        }
+        let mut put = |name: &str, value: Value| {
+            if !value.is_null() {
+                head.insert(name.into(), value);
+            }
+        };
         if !datum["merged_with"].is_null() {
             match names.merged_into(&reading.id)? {
                 into if into != reading.id => put("merged_into", into.into()),
@@ -504,6 +568,8 @@ impl Show {
                     name if LABELLED.contains(&name) => shown::who(&known, value),
                     "into" => strings(value).join(" ").into(),
                     "marks" => strings(value).join("; ").into(),
+                    // It is short already.
+                    "stale" => value.clone(),
                     _ => cli.out.cut(value.clone()),
                 },
             );
@@ -563,6 +629,19 @@ impl Show {
         if let Some(members) = &all.members {
             told.put("members", members.told());
         }
+        let mut searches = vec![];
+        if let Some([derived, stale]) = &all.derived {
+            let mut search = command(&["datum", "search", "--derived-from", &typed]);
+            for (name, linking) in [("derived_from_it", derived), ("stale_from_it", stale)] {
+                if linking.count > 0 || !linking.counted_all {
+                    told.put(name, linking.told());
+                }
+                if linking.count > 0 {
+                    searches.push(self.asked_as_then(search.clone()));
+                }
+                search.extend(command(&["--stale"]));
+            }
+        }
         if is_cut && !cli.out.full {
             told.put("more", true);
             told.steps.again_full();
@@ -583,9 +662,7 @@ impl Show {
         if all.members.is_some() {
             next.push(self.asked_alike([command(&["set", "show"]), written(&[&typed])].concat()));
         }
-        if all.is_kept {
-            next.push([command(&["answer", "check"]), written(&[&typed])].concat());
-        }
+        next.append(&mut searches);
         if all.head.contains_key("aliases") {
             next.push([command(&["alias", "show"]), written(&[&typed])].concat());
         }
@@ -705,8 +782,8 @@ struct All {
     tables: Vec<Table>,
     members: Option<Linking>,
     is_fact: bool,
-    /// Whether it is a kept answer, so that DNA can tell whether it stands.
-    is_kept: bool,
+    /// What was derived from it, and what of that is stale.
+    derived: Option<[Linking; 2]>,
 }
 
 impl All {
@@ -748,6 +825,10 @@ impl All {
                 answer.insert(format!("{name}_counted_all"), false.into());
             }
         };
+        if let Some([derived, stale]) = &self.derived {
+            put("derived_from_it", derived);
+            put("stale_from_it", stale);
+        }
         let mut rows = vec![];
         let mut of_a_set = false;
         for table in self.tables {

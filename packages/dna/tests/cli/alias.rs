@@ -159,7 +159,7 @@ fn each_place_that_takes_a_datum_takes_a_name() {
         &["set", "show", "Todo"],
         &["thread", "post", "Todo", "Hello", "--awaits", "Ann"],
         &["thread", "read", "Todo"],
-        &["answer", "keep", "All well", "--from", "Ann"],
+        &["datum", "add", "All well", "--derived-from", "Ann"],
         &["alias", "add", "Ann", "annie"],
     ] {
         // `about` is a role that no datum is, until it is given.

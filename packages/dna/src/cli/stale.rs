@@ -1,0 +1,521 @@
+//! Whether what was worked out from something still stands, and why not, in words that name what changed (reach#R1081).
+
+use super::{
+    links,
+    names::Names,
+    run::{Cli, Stop},
+};
+use serde_json::{json, Map, Value};
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+/// How many reasons are told without `--full`.
+const TOLD: usize = 3;
+/// The longest value that is told as it is without `--full`.
+const LONGEST: usize = 60;
+
+/// What DNA says of one kept answer.
+pub struct Report {
+    pub state: Value,
+    pub because: Value,
+}
+
+/// What is told of one kept answer. Without a reason it is fresh.
+#[derive(Clone, Default)]
+pub struct Told {
+    state: Value,
+    because: Value,
+    /// Each reason, short and whole.
+    lines: Vec<(String, String)>,
+}
+
+impl Told {
+    /// The words of a column or a line: the first reasons, or all of them.
+    pub fn words(&self, cli: &Cli<'_>) -> Value {
+        if cli.out.full {
+            return Some(self.whole())
+                .filter(|all| !all.is_null())
+                .unwrap_or_else(|| "".into());
+        }
+        let first: Vec<&str> = self.lines.iter().take(TOLD).map(|(short, _)| short.as_str()).collect();
+        let more = self.lines.len().saturating_sub(TOLD);
+        match (first.is_empty(), more) {
+            (true, _) => "".into(),
+            (false, 0) => first.join("; ").into(),
+            (false, more) => format!("{}; and {more} more, --full shows all", first.join("; ")).into(),
+        }
+    }
+
+    fn whole(&self) -> Value {
+        let all: Vec<&str> = self.lines.iter().map(|(_, whole)| whole.as_str()).collect();
+        if all.is_empty() {
+            return Value::Null;
+        }
+        all.join("; ").into()
+    }
+
+    /// Puts what JSON has of it into a row or an answer.
+    pub fn put(&self, row: &mut Map<String, Value>) {
+        row.insert("stale".into(), self.whole());
+        row.insert("state".into(), self.state.clone());
+        row.insert("because".into(), self.because.clone());
+    }
+}
+
+/// Whether a datum is a kept answer (K38): it names what it was derived from, or takes the place of one that is kept.
+pub fn is_kept(chain: &[Value]) -> bool {
+    let sources = |one: &Value| one["connects"]["derived from"].as_array().map_or(0, Vec::len);
+    chain.iter().any(|one| sources(one) > 0)
+}
+
+/// Asks of each of these kept answers whether it stands. The settings name no world time.
+pub fn of(names: &Names<'_>, asked: &Value, ids: &[String]) -> Result<HashMap<String, Told>, Stop> {
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let answer = names.ask(&json!({ "do": "fresh", "answers": ids, "asked": asked }))?;
+    let reports = answer["answers"].as_array().into_iter().flatten();
+    let reports: Vec<Report> = reports
+        .map(|one| Report {
+            state: one["state"].clone(),
+            because: one["because"].clone(),
+        })
+        .collect();
+    Ok(ids.iter().cloned().zip(told(names, asked, reports)?).collect())
+}
+
+/// Says each report in words.
+pub fn told(names: &Names<'_>, asked: &Value, reports: Vec<Report>) -> Result<Vec<Told>, Stop> {
+    let mut known = Known::of(names, asked, &reports)?;
+    reports
+        .into_iter()
+        .map(|report| {
+            let lines = known.lines(&report.because, report.state == "unknown")?;
+            Ok(Told {
+                state: report.state,
+                because: report.because,
+                lines,
+            })
+        })
+        .collect()
+}
+
+fn strings(all: &Value) -> impl Iterator<Item = &str> {
+    all.as_array().into_iter().flatten().filter_map(Value::as_str)
+}
+
+fn each(all: &Value) -> impl Iterator<Item = &Value> {
+    all.as_array().into_iter().flatten()
+}
+
+/// A field of a thing in a scope, of which the values are told together.
+type Field = (String, String, String);
+
+/// The datums that the reports name, with their names.
+struct Known<'n, 'a> {
+    names: &'n Names<'a>,
+    asked: &'n Value,
+    datums: HashMap<String, Value>,
+    called: Value,
+    /// What holds now in a field, asked once.
+    holding: HashMap<Field, Vec<Value>>,
+}
+
+/// One reason in words: the thing that it is about, and the words, short and whole.
+struct Line {
+    thing: String,
+    short: String,
+    whole: String,
+}
+
+impl<'n, 'a> Known<'n, 'a> {
+    fn of(names: &'n Names<'a>, asked: &'n Value, reports: &[Report]) -> Result<Self, Stop> {
+        let mut ids: Vec<&str> = vec![];
+        for because in reports.iter().flat_map(|report| each(&report.because)) {
+            ids.extend(because["source"].as_str());
+            ids.extend(strings(&because["was"]));
+            ids.extend(strings(&because["now"]));
+            for total in each(&because["totals"]) {
+                ids.extend(total["thing"].as_str());
+                ids.extend(total["field"].as_str());
+            }
+        }
+        ids.sort_unstable();
+        ids.dedup();
+        let mut known = Known {
+            names,
+            asked,
+            datums: HashMap::new(),
+            called: json!({ "names": {} }),
+            holding: HashMap::new(),
+        };
+        if !ids.is_empty() {
+            let got = names.ask(&json!({ "do": "get", "ids": ids, "view": asked["view"] }))?;
+            for one in each(&got["datums"]) {
+                known
+                    .datums
+                    .insert(one["id"].as_str().unwrap_or_default().to_owned(), one.clone());
+            }
+            known.called = got;
+        }
+        Ok(known)
+    }
+
+    /// What a datum is called: by its name or what it says, or else by its identity.
+    fn name(&self, id: &str) -> String {
+        self.called["names"][id].as_str().unwrap_or(id).to_owned()
+    }
+
+    fn connects(&self, id: &str, role: &str) -> Option<&str> {
+        self.datums.get(id)?["connects"][role][0].as_str()
+    }
+
+    /// The field that a fact is in.
+    fn field_of(&self, id: &str) -> Option<Field> {
+        let scope = self.connects(id, "claimed in").unwrap_or_default();
+        Some((
+            self.connects(id, "subject")?.to_owned(),
+            self.connects(id, "field")?.to_owned(),
+            scope.to_owned(),
+        ))
+    }
+
+    /// The value of a fact in words.
+    fn value(&self, fact: &Value) -> String {
+        let (value, links_to) = links::columns(fact);
+        let linked = match &links_to {
+            Value::Array(all) => all.iter().filter_map(Value::as_str).map(|id| self.name(id)).collect(),
+            Value::String(id) => vec![self.name(id)],
+            _ => vec![],
+        };
+        if !linked.is_empty() {
+            return linked.join(" / ");
+        }
+        match value {
+            Value::Null => "something that was erased".into(),
+            Value::String(text) => text,
+            other => other.to_string(),
+        }
+    }
+
+    fn values(&self, facts: &[&str]) -> Vec<String> {
+        let mut all: Vec<String> = vec![];
+        for fact in facts {
+            let value = self.datums.get(*fact).map(|one| self.value(one)).unwrap_or_default();
+            if !all.contains(&value) {
+                all.push(value);
+            }
+        }
+        all
+    }
+
+    /// The values that hold now in a field and that are not among `new`: they held before as well.
+    fn beside(&mut self, field: &Field, new: &[&str]) -> Result<Vec<String>, Stop> {
+        if !self.holding.contains_key(field) {
+            let mut asked = self.asked.clone();
+            asked["scopes"] = match field.2.as_str() {
+                "" => json!([null]),
+                scope => json!([scope]),
+            };
+            let request = json!({ "do": "state", "thing": field.0, "field": field.1, "asked": asked });
+            // It only adds to what is told, so what cannot be asked is left out.
+            let answer = self.names.ask(&request).unwrap_or_default();
+            let named = answer["names"].as_object().cloned().unwrap_or_default();
+            if let Some(names) = self.called["names"].as_object_mut() {
+                for (id, name) in named {
+                    names.entry(id).or_insert(name);
+                }
+            }
+            let facts = each(&answer["state"][0]["facts"]).cloned().collect();
+            self.holding.insert(field.clone(), facts);
+        }
+        let held = self.holding[field].iter();
+        let held = held.filter(|one| !one["id"].as_str().is_some_and(|id| new.contains(&id)));
+        let mut all: Vec<String> = vec![];
+        for value in held.map(|one| self.value(one)) {
+            if !all.contains(&value) {
+                all.push(value);
+            }
+        }
+        Ok(all)
+    }
+
+    /// The reasons in words, each once.
+    fn lines(&mut self, because: &Value, is_unknown: bool) -> Result<Vec<(String, String)>, Stop> {
+        let mut all: Vec<Line> = vec![];
+        for reason in each(because) {
+            all.extend(self.reason(reason, is_unknown)?);
+        }
+        let things: HashSet<&str> = all.iter().map(|line| line.thing.as_str()).collect();
+        let is_one = things.len() < 2;
+        let mut lines: Vec<(String, String)> = vec![];
+        for line in &all {
+            let with = |words: &str, long: bool| match is_one {
+                true => words.to_owned(),
+                false => {
+                    let name = self.name(&line.thing);
+                    format!("{}: {words}", if long { name } else { short(&name) })
+                }
+            };
+            let line = (with(&line.short, false), with(&line.whole, true));
+            if !lines.iter().any(|(_, whole)| *whole == line.1) {
+                lines.push(line);
+            }
+        }
+        Ok(lines)
+    }
+
+    fn reason(&mut self, reason: &Value, is_unknown: bool) -> Result<Vec<Line>, Stop> {
+        let source = reason["source"].as_str().unwrap_or_default();
+        // A fact, or a reading, is about another datum than itself.
+        let about = self.connects(source, "subject").or_else(|| self.connects(source, "of"));
+        let about = about.unwrap_or(source).to_owned();
+        let (was, now): (Vec<&str>, Vec<&str>) = (strings(&reason["was"]).collect(), strings(&reason["now"]).collect());
+        let said = |thing: &str, words: String| Line {
+            thing: thing.to_owned(),
+            short: words.clone(),
+            whole: words,
+        };
+        Ok(match reason["cause"].as_str().unwrap_or_default() {
+            "erased" => was
+                .iter()
+                .map(|one| match self.field_of(one) {
+                    Some((thing, field, _)) => said(&thing, format!("{} was erased", self.name(&field))),
+                    None if *one == source => said(&about, format!("{one} was erased")),
+                    None => said(&about, format!("the value {one} was erased")),
+                })
+                .collect(),
+            "in-doubt" => now
+                .iter()
+                .map(|one| match self.field_of(one) {
+                    Some((thing, field, _)) => {
+                        let value = self.datums.get(*one).map(|one| self.value(one)).unwrap_or_default();
+                        self.line(&thing, &field, |value| format!("{value} is in doubt"), &value)
+                    }
+                    None => said(&about, format!("{} is in doubt", self.told(one))),
+                })
+                .collect(),
+            "derived" => now
+                .iter()
+                .map(|one| {
+                    let (thing, name) = match self.field_of(one) {
+                        Some((thing, field, _)) => (thing, self.name(&field)),
+                        None => (about.clone(), self.told(one)),
+                    };
+                    let words = match is_unknown {
+                        true => format!("cannot tell: nor can it be told of {name}"),
+                        false => format!("{name} is stale itself"),
+                    };
+                    said(&thing, words)
+                })
+                .collect(),
+            "cannot-tell" => vec![said(
+                &about,
+                format!("cannot tell: {}", why(&reason["why"], &self.told(source))),
+            )],
+            cause => self.differs(source, &about, cause == "corrected", (&was, &now), &reason["totals"])?,
+        })
+    }
+
+    /// A datum in the words of a reason.
+    fn told(&self, id: &str) -> String {
+        short(&self.label(id))
+    }
+
+    /// A datum by its name. A fact is told by its field and value, and a reading by what it is of.
+    fn label(&self, id: &str) -> String {
+        if let (Some((_, field, _)), Some(fact)) = (self.field_of(id), self.datums.get(id)) {
+            return format!("{} {}", self.name(&field), self.value(fact));
+        }
+        match self.connects(id, "of") {
+            Some(of) => format!("a reading of {}", self.name(of)),
+            None => self.name(id),
+        }
+    }
+
+    /// A line that says something of a value of a field, which is cut only where it is told short.
+    fn line(&self, thing: &str, field: &str, words: impl Fn(&str) -> String, value: &str) -> Line {
+        let field = self.name(field);
+        Line {
+            thing: thing.to_owned(),
+            short: format!("{field} {}", words(&short(value))),
+            whole: format!("{field} {}", words(value)),
+        }
+    }
+
+    /// What was given only then, and what is given only now.
+    fn differs(
+        &mut self,
+        source: &str,
+        about: &str,
+        is_corrected: bool,
+        (was, now): (&[&str], &[&str]),
+        totals: &Value,
+    ) -> Result<Vec<Line>, Stop> {
+        let mut lines = vec![];
+        let mut summed = HashSet::new();
+        let content = |value: &Value| match value {
+            Value::Null => "nothing".to_owned(),
+            Value::String(text) => text.clone(),
+            other => other.to_string(),
+        };
+        for total in each(totals) {
+            let of = |part: &str| total[part].as_str().unwrap_or_default().to_owned();
+            let field = (of("thing"), of("field"), of("scope"));
+            let words = format!("was {}, now {}", content(&total["was"]), content(&total["now"]));
+            lines.push(self.line(&field.0, &field.1, |_| words.clone(), ""));
+            summed.insert((field.0, field.1));
+        }
+        // The facts of one field are told together, in the order of the fields.
+        let mut fields: BTreeMap<Field, (Vec<&str>, Vec<&str>)> = BTreeMap::new();
+        let (mut gone, mut new) = (vec![], vec![]);
+        for (all, is_now) in [(was, false), (now, true)] {
+            for one in all {
+                match (self.field_of(one), is_now) {
+                    (Some(field), false) => fields.entry(field).or_default().0.push(one),
+                    (Some(field), true) => fields.entry(field).or_default().1.push(one),
+                    (None, false) => gone.push(*one),
+                    (None, true) => new.push(*one),
+                }
+            }
+        }
+        for (field, (was, now)) in fields {
+            if summed.contains(&(field.0.clone(), field.1.clone())) {
+                continue;
+            }
+            // What held then and holds now is in neither list. A correction lists all that holds.
+            let beside = match is_corrected {
+                true => vec![],
+                false => self.beside(&field, &now)?,
+            };
+            let with = |facts: &[&str]| {
+                let mut all = beside.clone();
+                all.extend(self.values(facts).into_iter().filter(|value| !beside.contains(value)));
+                all
+            };
+            let (was, now) = (with(&was), with(&now));
+            if was == now {
+                let words = format!("is {} still, and was said again", joined(&was, true));
+                let whole = format!("is {} still, and was said again", joined(&was, false));
+                let name = self.name(&field.1);
+                lines.push(Line {
+                    thing: field.0,
+                    short: format!("{name} {words}"),
+                    whole: format!("{name} {whole}"),
+                });
+                continue;
+            }
+            let name = self.name(&field.1);
+            let words = |cut: bool| format!("{name} was {}, now {}", joined(&was, cut), joined(&now, cut));
+            lines.push(Line {
+                thing: field.0,
+                short: words(true),
+                whole: words(false),
+            });
+        }
+        // What is there at both moments, such as a member at another place, is told once.
+        for one in &gone {
+            let is_moved = new.iter().any(|other| self.is_same_member(one, other));
+            if !is_moved {
+                lines.push(self.other(
+                    source,
+                    about,
+                    one,
+                    if is_corrected { Turn::Corrected } else { Turn::Gone },
+                ));
+            }
+        }
+        for one in new.iter().filter(|_| !is_corrected) {
+            let is_moved = gone.iter().any(|other| self.is_same_member(one, other));
+            lines.push(self.other(source, about, one, if is_moved { Turn::Moved } else { Turn::New }));
+        }
+        if lines.is_empty() {
+            // What was given then and cannot be read any more.
+            lines.push(self.other(source, about, source, Turn::Other));
+        }
+        Ok(lines)
+    }
+
+    fn is_same_member(&self, one: &str, other: &str) -> bool {
+        let of = |id: &str| {
+            (
+                self.connects(id, "set").map(str::to_owned),
+                self.connects(id, "member").map(str::to_owned),
+            )
+        };
+        let (one, other) = (of(one), of(other));
+        one.0.is_some() && one == other
+    }
+
+    /// A datum that is no fact and is new there, or there no more.
+    fn other(&self, source: &str, about: &str, one: &str, turn: Turn) -> Line {
+        if let (Some(set), Some(member)) = (self.connects(one, "set"), self.connects(one, "member")) {
+            let words = |set: &str, member: &str| match turn {
+                Turn::New => format!("{member} is new in {set}"),
+                Turn::Gone => format!("{member} is no longer in {set}"),
+                Turn::Moved => format!("{member} has another place in {set}"),
+                Turn::Corrected => format!("that {member} is in {set} was corrected"),
+                Turn::Other => format!("{member} in {set} changed"),
+            };
+            return Line {
+                thing: set.to_owned(),
+                short: words(&self.told(set), &self.told(member)),
+                whole: words(&self.label(set), &self.label(member)),
+            };
+        }
+        let words = |name: &str| match turn {
+            Turn::New if one == source => format!("{name} holds only now"),
+            Turn::New => format!("{name} is new there"),
+            Turn::Gone if one == source => format!("{name} holds no longer"),
+            Turn::Gone => format!("{name} is no longer there"),
+            Turn::Corrected => format!("{name} was corrected"),
+            Turn::Moved | Turn::Other => format!("{name} changed"),
+        };
+        Line {
+            thing: about.to_owned(),
+            short: words(&self.told(one)),
+            whole: words(&self.label(one)),
+        }
+    }
+}
+
+/// What became of a datum that a source gives.
+#[derive(Clone, Copy)]
+enum Turn {
+    New,
+    Gone,
+    Moved,
+    Corrected,
+    Other,
+}
+
+fn joined(values: &[String], cut: bool) -> String {
+    if values.is_empty() {
+        return "nothing".into();
+    }
+    let each = values.iter().map(|one| if cut { short(one) } else { one.clone() });
+    each.collect::<Vec<_>>().join(" / ")
+}
+
+/// A text short enough to stand among others.
+fn short(text: &str) -> String {
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut first: String = line.chars().take(LONGEST).collect();
+    if first.len() < line.len() {
+        first.push('…');
+    }
+    first
+}
+
+/// Why DNA cannot tell, of a source by its name.
+fn why(why: &Value, name: &str) -> String {
+    match why.as_str().unwrap_or_default() {
+        "not-counted" => format!("the view does not include who recorded {name}"),
+        "nothing-known" => format!("nothing is recorded about {name}"),
+        "unused-part" => format!("{name} names a field that nothing uses"),
+        "another-store" => format!("{name} is about another store"),
+        "ended-before" => format!("{name} had ended before this was said"),
+        "unclear-moment" => format!("{name} does not say clearly when it was read"),
+        "history-dropped" => format!("a part of the history of {name} was dropped"),
+        other => format!("{name}: {other}"),
+    }
+}

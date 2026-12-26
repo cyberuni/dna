@@ -30,6 +30,10 @@ pub static WORDS: &str = "<words>";
 pub static VALUE: &str = "<value>";
 pub static FILE: &str = "<file>";
 
+/// Before words that are all taken as they are, also one with a hyphen or a `=`. A command that is offered has it once.
+/// It is known by being this very text, as a placeholder is.
+pub static REST: &str = "--";
+
 /// A mark before a word that somebody wrote, which no typed word can hold. Such a word is never a flag, also when it says
 /// `--full`.
 const WRITTEN: char = '\0';
@@ -39,24 +43,28 @@ pub fn written(word: &str) -> Word {
     format!("{WRITTEN}{word}").into()
 }
 
+fn is_the_text(one: &str, word: &str) -> bool {
+    std::ptr::eq(one.as_ptr(), word.as_ptr()) && one.len() == word.len()
+}
+
 fn is_placeholder(word: &str) -> bool {
     let all = [
         YOU, IDENTITY, DATUM, FIELD, ALIAS, TEXT, NAME, TOPIC, WORDS, VALUE, FILE,
     ];
-    all.iter()
-        .any(|one| std::ptr::eq(one.as_ptr(), word.as_ptr()) && one.len() == word.len())
+    all.iter().any(|one| is_the_text(one, word))
 }
 
 /// The flags of offered commands that take no value, and those that take one.
-const SWITCHES: [&str; 6] = [
+const SWITCHES: [&str; 7] = [
     "--help",
     "--full",
     "--follow",
     "--corrected-too",
     "--include-all",
     "--history",
+    "--stale",
 ];
-const VALUED: [&str; 25] = [
+const VALUED: [&str; 26] = [
     "--after",
     "--alias",
     "--at",
@@ -65,6 +73,7 @@ const VALUED: [&str; 25] = [
     "--before",
     "--by",
     "--connect",
+    "--derived-from",
     "--fact",
     "--field",
     "--find",
@@ -111,10 +120,15 @@ impl<'a> Steps<'a> {
         // A text that begins with a hyphen would be read as a flag. As the value of one it is joined to it, and else it
         // goes after `--`, with every text after it, so that they keep their order.
         let mut after = vec![];
+        let mut takes_all = false;
         let mut words = words.iter();
         while let Some(word) = words.next() {
+            if is_the_text(REST, word) {
+                takes_all = true;
+                continue;
+            }
             if let Some(word) = word.strip_prefix(WRITTEN) {
-                match word.starts_with('-') || !after.is_empty() {
+                match takes_all || word.starts_with('-') || !after.is_empty() {
                     true => after.push(quoted(word)),
                     false => line.push(quoted(word)),
                 }
@@ -174,7 +188,13 @@ impl<'a> Steps<'a> {
     pub fn search(&mut self, words: &str, view: &str) {
         // A line break ends a word as a space does, and would split the line that offers this.
         let words = words.replace(char::is_control, " ");
-        self.offer(&["datum", "search", &words], Some(view));
+        // A word with a `=` would be read as a fact.
+        let mut all = vec!["datum".into(), "search".into()];
+        if words.contains('=') {
+            all.push(REST.into());
+        }
+        all.push(written(&words));
+        self.command(&all, Some(view));
     }
 
     /// A command on another store.

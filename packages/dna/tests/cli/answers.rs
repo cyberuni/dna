@@ -1,173 +1,402 @@
-//! An answer that is written again in the place of an older one.
+//! What was worked out from something, and whether it still stands: `.agents/spec/store/reach` R1080 to R1083.
 
 use super::captured;
-use super::names::{words, Ada};
+use super::names::Ada;
 use serde_json::{json, Value};
 
-/// An answer worked out from a datum, and that datum.
-fn kept(ada: &Ada, text: &str) -> (String, String) {
-    let source = ada.add(&[&format!("source of {text}")]);
-    let added = ada.json(&["answer", "keep", text, "--from", &source]);
-    (added["keys"]["answer"].as_str().unwrap().to_owned(), source)
+/// What the column `stale` says of a field of a thing.
+fn stale(ada: &Ada, thing: &str, field: &str) -> Value {
+    let shown = ada.json(&["fact", "show", thing, field]);
+    let facts = shown["facts"].as_array().unwrap();
+    assert_eq!(facts.len(), 1, "{shown}");
+    assert!(facts[0].get("state").is_some(), "R1081: {shown}");
+    facts[0]["stale"].clone()
 }
 
-fn replace(ada: &Ada, older: &str, source: &str) -> String {
-    let added = ada.json(&["answer", "keep", "again", "--from", source, "--replaces", older]);
-    added["keys"]["answer"].as_str().unwrap().to_owned()
+fn trip() -> (Ada, String) {
+    let ada = Ada::new();
+    let trip = ada.add(&["Trip", "hotel=Hilton", "flight=10", "--alias", "trip"]);
+    ada.done(&[
+        "fact",
+        "add",
+        "trip",
+        "summary=Stay at the Hilton",
+        "--derived-from",
+        "trip",
+    ]);
+    (ada, trip)
 }
 
-fn listed(ada: &Ada) -> Vec<String> {
-    let answers = ada.json(&["answer", "list"]);
-    let all = answers["answers"].as_array().unwrap().iter();
+fn sources(ada: &Ada, fact: &Value) -> Value {
+    ada.got(fact.as_str().unwrap())["connects"]["derived from"].clone()
+}
+
+#[test]
+fn each_command_that_says_something_can_name_what_it_was_worked_out_from() {
+    let ada = Ada::new();
+    let [one, two] = ["One", "Two"].map(|name| ada.add(&[name]));
+    let from = ["--derived-from", "One", "--derived-from", &two];
+    // Each fact names them.
+    let made = ada.json(&[&["datum", "add", "Sum", "a=1", "b=2"][..], &from].concat());
+    for fact in made["facts"].as_array().unwrap() {
+        assert_eq!(sources(&ada, &fact["fact"]), json!([one, two]), "R1080");
+    }
+    let found = |source: &str| ada.json(&["datum", "search", "--derived-from", source]);
+    let sum = &found("One")["answers"][0]["datums"][0];
+    assert_eq!(sum["id"], made["datum"], "R1080");
+    let of = |one: &Value| one["content"].clone();
+    let fits: Vec<Value> = sum["fits"].as_array().unwrap().iter().map(of).collect();
+    assert!(
+        !fits.contains(&json!("Sum")),
+        "R1080: the name was not worked out: {fits:?}"
+    );
+    // Without a fact, the name does.
+    let made = ada.json(&["datum", "add", "Best season", "--derived-from", "One"]);
+    let first = &found("One")["answers"][0]["datums"][0];
+    assert_eq!(
+        (&first["id"], &first["fits"][0]["content"]),
+        (&made["datum"], &json!("Best season")),
+        "R1080"
+    );
+
+    let added = ada.json(&["fact", "add", "Sum", "c=3", "--derived-from", "Two"]);
+    let c = added["keys"]["fact"].clone();
+    assert_eq!(sources(&ada, &c), json!([two]), "R1080");
+    // A change keeps them, by the field and by the fact, and with others too.
+    let changed = ada.json(&["fact", "change", "Sum", "c=4", "a=5"]);
+    assert_eq!(sources(&ada, &changed["fact"]), json!([two]), "R1080");
+    assert_eq!(sources(&ada, &changed["also"][0]), json!([one, two]), "R1080");
+    let id = changed["fact"].as_str().unwrap().to_owned();
+    let changed = ada.json(&["fact", "change", &id, "6"]);
+    assert_eq!(sources(&ada, &changed["fact"]), json!([two]), "R1080");
+    // Unless others are named.
+    let changed = ada.json(&["fact", "change", "Sum", "c=7", "--derived-from", "One"]);
+    assert_eq!(sources(&ada, &changed["fact"]), json!([one]), "R1080");
+    let corrected = ada.json(&["fact", "correct", "Sum", "c=8", "--derived-from", &two]);
+    assert_eq!(sources(&ada, &corrected["fact"]), json!([two]), "R1080");
+    assert_eq!(stale(&ada, "Sum", "c"), Value::Null, "R1081");
+    // A correction that names none is a kept answer all the same.
+    ada.done(&["fact", "correct", "Sum", "c=9"]);
+    assert_eq!(stale(&ada, "Sum", "c"), Value::Null, "R1080");
+}
+
+#[test]
+fn a_source_that_is_nobody_is_refused_and_a_step_keeps_the_option() {
+    let ada = Ada::new();
+    ada.add(&["One"]);
+    ada.add(&["Twin"]);
+    ada.add(&["Twin"]);
+    ada.add(&["Sum", "a=1"]);
+    for typed in [
+        &["datum", "add", "x"][..],
+        &["datum", "add", "x", "a=1"],
+        &["fact", "add", "Sum", "b=1"],
+        &["fact", "change", "Sum", "a=2"],
+        &["fact", "correct", "Sum", "a=2"],
+    ] {
+        for (source, cause) in [("nobody", "not-named"), ("Twin", "several-named")] {
+            ada.refused(&[typed, &["--derived-from", source]].concat(), cause);
+        }
+    }
+    let kept = "--derived-from One";
+    for typed in [
+        &["datum", "add", "Two", "words", "--derived-from", "One"][..],
+        &["datum", "add", "x", "friend=@nobody", "--derived-from", "One"],
+        &["fact", "add", "Sum", "note=two", "words", "--derived-from", "One"],
+        &["fact", "add", "Sum", "b =1", "--derived-from", "One"],
+        &["fact", "add", "lone", "--derived-from", "One"],
+        &["fact", "change", "Sum", "zz=1", "--derived-from", "One"],
+        &["fact", "change", "Sum", "a=two", "words", "--derived-from", "One"],
+        &["fact", "correct", "Sum", "a=@nobody", "--derived-from", "One"],
+        &[
+            "fact",
+            "change",
+            "Sum",
+            "a=1",
+            "--starts",
+            "2026-01-01",
+            "--derived-from",
+            "One",
+        ],
+    ] {
+        let told = ada.run(typed);
+        assert_ne!(told.status, 0, "{typed:?}");
+        assert!(
+            told.help().iter().any(|one| one.contains(kept)),
+            "R1080: {typed:?}: {}",
+            told.out
+        );
+        let last = told.help().pop().unwrap();
+        assert_eq!(ada.follow(&last).status, 0, "R1080: {last}");
+    }
+}
+
+#[test]
+fn a_text_says_that_it_is_stale_and_why() {
+    let (ada, trip) = trip();
+    let told = ada.run(&["datum", "show", "trip"]);
+    assert!(told.out.contains("\nderived_from_it: 1\n"), "R1082: {}", told.out);
+    assert!(!told.out.contains("stale"), "R1081: {}", told.out);
+    assert!(!told.help().iter().any(|one| one.contains("--stale")), "R1082");
+    assert_eq!(stale(&ada, "trip", "summary"), Value::Null, "R1081");
+    assert!(found(&ada).is_empty());
+
+    ada.done(&["fact", "change", "trip", "hotel=Ritz"]);
+    assert_eq!(stale(&ada, "trip", "summary"), "hotel was Hilton, now Ritz", "R1081");
+    for typed in [
+        &["datum", "show", "trip"][..],
+        &["fact", "show", "trip"],
+        &["fact", "show", "trip", "summary"],
+        &["fact", "show", "trip", "--history"],
+        &["fact", "show", "trip", "summary", "--history"],
+        &["datum", "search", "--stale"],
+        &["datum", "search", "Hilton", "--stale"],
+        &["datum", "search", "--derived-from", "trip"],
+        &["datum", "show", "trip", "--history"],
+    ] {
+        let told = ada.run(typed);
+        assert!(
+            told.out.contains("stale") && told.out.contains("\"hotel was Hilton, now Ritz\""),
+            "R1081: {typed:?}: {}",
+            told.out
+        );
+        ada.follow_all(&told);
+    }
+    assert_eq!(found(&ada), [trip.as_str()], "R1077");
+    let told = ada.run(&["datum", "show", "trip"]);
+    assert!(
+        told.out.contains("\nderived_from_it: 1\nstale_from_it: 1\n"),
+        "R1082: {}",
+        told.out
+    );
+    assert!(
+        told.help()
+            .iter()
+            .any(|one| one.contains("--derived-from trip --stale")),
+        "R1082"
+    );
+    let json = ada.json(&["datum", "show", "trip"]);
+    assert_eq!(
+        (&json["derived_from_it_count"], &json["stale_from_it_count"]),
+        (&json!(1), &json!(1)),
+        "R1082"
+    );
+    let facts = json["facts"].as_array().unwrap();
+    let kept: Vec<&Value> = facts.iter().filter(|one| one.get("state").is_some()).collect();
+    assert_eq!((kept.len(), &kept[0]["state"]), (1, &json!("stale")), "R1081: {json}");
+    assert_eq!(kept[0]["because"][0]["cause"], "changed", "R1081");
+    // At a moment in the world, nothing is said of it.
+    let then = ada.json(&["datum", "show", "trip", "--at", "2199-01-01"]);
+    assert!(
+        then.get("derived_from_it_count").is_none() && !then.to_string().contains("\"state\""),
+        "R1081, R1082: {then}"
+    );
+
+    // Said again, it is fresh. A change that names no source keeps it.
+    ada.done(&["fact", "change", "trip", "summary=Stay at the Ritz"]);
+    assert_eq!(stale(&ada, "trip", "summary"), Value::Null, "R1081");
+    assert!(found(&ada).is_empty(), "R1081");
+    ada.done(&["fact", "remove", "trip", "hotel"]);
+    assert_eq!(stale(&ada, "trip", "summary"), "hotel was Ritz, now nothing", "R1081");
+}
+
+fn found(ada: &Ada) -> Vec<String> {
+    let json = ada.json(&["datum", "search", "--stale"]);
+    let all = json["answers"][0]["datums"].as_array().unwrap().iter();
     all.map(|one| one["id"].as_str().unwrap().to_owned()).collect()
 }
 
-/// Takes a datum back.
-fn withdraw(ada: &Ada, what: &str) -> String {
-    let capture = json!({ "by": ada.me, "datums": [{ "key": "w", "connects": { "withdraws": what } }] });
-    let answer = ada.json(&["do", &captured(&capture.to_string())]);
-    answer["keys"]["w"].as_str().unwrap().to_owned()
-}
-
 #[test]
-fn an_answer_takes_the_place_of_an_older_one() {
-    let ada = Ada::new();
-    let (older, source) = kept(&ada, "first");
-    let newer = replace(&ada, &older, &source);
-    assert_eq!(listed(&ada), std::slice::from_ref(&newer), "R908");
-    let connects = ada.got(&newer)["connects"].clone();
-    assert_eq!(connects["replaces"], json!([older]), "R908");
-    assert_eq!(connects["derived from"], json!([source]), "R908");
-
-    ada.refused(
-        &["answer", "keep", "x", "--from", &source, "--replaces", &older],
-        "already-replaced",
-    );
-    // What replaced it was taken back, and the older one stays replaced for this command.
-    withdraw(&ada, &newer);
-    ada.refused(
-        &["answer", "keep", "x", "--from", &source, "--replaces", &older],
-        "already-replaced",
-    );
-    let (withdrawn, source) = kept(&ada, "second");
-    withdraw(&ada, &withdrawn);
-    ada.refused(
-        &["answer", "keep", "x", "--from", &source, "--replaces", &withdrawn],
-        "already-replaced",
-    );
-    ada.refused(
-        &["answer", "keep", "x", "--from", &source, "--replaces", &source],
-        "not-a-kept-answer",
-    );
-    ada.refused(
-        &["answer", "keep", "x", "--from", &source, "--replaces", "nothing"],
-        "not-named",
-    );
-    let told = ada.place.run(&[
-        "answer",
-        "keep",
-        "x",
-        "--from",
-        &source,
-        "--replaces",
-        &older,
-        "--by",
-        &ada.me,
-    ]);
-    assert!(
-        told.status == 1 && told.out.contains("cause: no-view"),
-        "R908: {}",
-        told.out
-    );
-
-    // A replacement that names nothing it was derived from is a kept answer too (K38).
-    let (first, source) = kept(&ada, "third");
-    let capture =
-        json!({ "by": ada.me, "datums": [{ "key": "r", "content": "bare", "connects": { "replaces": first } }] });
-    let bare = ada.json(&["do", &captured(&capture.to_string())])["keys"]["r"].clone();
-    replace(&ada, bare.as_str().unwrap(), &source);
-}
-
-#[test]
-fn an_answer_that_is_a_fact_is_replaced_by_a_fact_of_the_same() {
-    let ada = Ada::new();
-    let [ann, bob, source] = ["ann", "bob", "source"].map(|name| ada.add(&[name]));
-    let fact = json!({ "by": ada.me, "datums": [{ "key": "f", "content": "old", "connects":
-        { "subject": [ann, bob], "field": "name", "derived from": source } }] });
-    let older = ada.json(&["do", &captured(&fact.to_string())])["keys"]["f"].clone();
-    let older = older.as_str().unwrap();
-    let newer = replace(&ada, older, &source);
-    let connects = |id: &str| ada.got(id)["connects"].clone();
-    let (old, new) = (connects(older), connects(&newer));
+fn the_reasons_name_what_changed() {
+    let (ada, _) = trip();
+    let ben = ada.add(&["Ben"]);
+    // One more value beside the one that stays.
+    ada.done(&["fact", "add", "trip", "hotel=Inn"]);
     assert_eq!(
-        (&new["subject"], &new["field"]),
-        (&old["subject"], &old["field"]),
-        "R908"
+        stale(&ada, "trip", "summary"),
+        "hotel was Hilton, now Hilton / Inn",
+        "R1081"
     );
-    assert_eq!(new["replaces"], json!([older]), "R908");
-    // And again, from the replacement, which is a fact too.
-    let third = replace(&ada, &newer, &source);
-    assert_eq!(connects(&third)["subject"], old["subject"], "R908");
-}
-
-#[test]
-fn of_two_replacements_at_once_one_is_kept() {
-    let ada = Ada::new();
-    for round in 0..3 {
-        let (older, source) = kept(&ada, &format!("round {round}"));
-        let typed = words(&["answer", "keep", "new", "--from", &source, "--replaces", &older]);
-        assert_eq!(ada.at_once(&vec![typed; 6]), 1, "R908");
-    }
-}
-
-/// The offered command that writes an answer again, if one is offered.
-fn again(ada: &Ada, typed: &[&str]) -> Option<String> {
-    let told = ada.run(typed);
-    assert_eq!(told.status, 0, "{} {}", told.out, told.err);
-    let mut all = told.help().into_iter().filter(|one| one.contains("--replaces"));
-    let first = all.next();
-    assert!(all.next().is_none(), "R909: {}", told.out);
-    first
-}
-
-#[test]
-fn a_stale_answer_offers_to_be_written_again() {
-    let ada = Ada::new();
-    let (first, source) = kept(&ada, "one");
-    let (second, other) = kept(&ada, "two");
-    for typed in [["answer", "list"].as_slice(), &["answer", "check", &first]] {
-        assert_eq!(again(&ada, typed), None, "R909: {typed:?}");
-    }
-    let change = |source: &str| {
-        let capture = json!({ "by": ada.me, "datums": [{ "content": "new", "connects": { "replaces": source } }] });
-        ada.done(&["do", &captured(&capture.to_string())]);
-    };
-    change(&source);
-    change(&other);
-    let offered = again(&ada, &["answer", "list"]).expect("R909");
+    // A link is shown by its name.
+    ada.done(&["fact", "add", "trip", "guide=@Ben"]);
+    let told = stale(&ada, "trip", "summary");
+    let told = told.as_str().unwrap();
     assert!(
-        offered.contains(&format!(
-            "answer keep <text> --replaces {first} --from <datum> --by <your-identity>"
-        )),
-        "R909: {offered}"
+        told.contains("guide was nothing, now Ben") && !told.contains(&ben),
+        "R1081: {told}"
     );
-    let offered = again(&ada, &["answer", "check", &second, &first]).expect("R909");
-    assert!(offered.contains(&format!("--replaces {second} ")), "R909: {offered}");
-    let shown: Value = ada.json(&["answer", "list"]);
-    assert!(shown["answers"].is_array() && shown.get("help").is_none(), "R576");
-    // Followed, it is done.
-    let typed = offered.replace("<text>", "anew").replace("<datum>", &source);
-    ada.follow(&typed).done();
-    // `answer check` still shows the older one as stale, and offers nothing for it.
-    assert_eq!(again(&ada, &["answer", "check", &second]), None, "R909");
-    let offered = again(&ada, &["answer", "check", &second, &first]).expect("R909");
-    assert!(offered.contains(&format!("--replaces {first} ")), "R909: {offered}");
+    // Three are told, and how many more there are.
+    for at in 0..4 {
+        ada.done(&["fact", "add", "trip", &format!("extra{at}={at}")]);
+    }
+    let out = ada.done(&["fact", "show", "trip", "summary"]);
+    assert!(out.contains("; and 3 more, --full shows all"), "R1081: {out}");
+    let out = ada.done(&["fact", "show", "trip", "summary", "--full"]);
+    for part in ["extra0 was nothing, now 0", "extra3 was nothing, now 3", "guide was"] {
+        assert!(out.contains(part), "R1081: {out}");
+    }
+    // A correction, of two things.
+    let two = ada.add(&["Two", "size=1"]);
+    ada.add(&["One", "size=1"]);
+    ada.done(&[
+        "datum",
+        "add",
+        "Both",
+        "sum=2",
+        "--derived-from",
+        "One",
+        "--derived-from",
+        &two,
+    ]);
+    ada.done(&["fact", "correct", "Two", "size=2"]);
+    assert_eq!(
+        stale(&ada, "Both", "sum"),
+        "size was 1, now 2",
+        "R1081: one thing needs no name"
+    );
+    ada.done(&["fact", "change", "One", "size=3"]);
+    let told = stale(&ada, "Both", "sum");
+    let told = told.as_str().unwrap();
+    assert!(
+        told.contains("One: size was 1, now 3") && told.contains("Two: size was 1, now 2"),
+        "R1081: {told}"
+    );
+    // What rests on it is stale by it.
+    ada.done(&["datum", "add", "Report", "says=x", "--derived-from", "Both"]);
+    let told = stale(&ada, "Report", "says");
+    assert!(told.as_str().unwrap().contains("sum is stale itself"), "R1081: {told}");
+}
 
-    // By an alias, it is offered by that alias.
-    ada.done(&["do", &captured(&format!(
-        r##"{{"by":"{}","datums":[{{"key":"h","content":"sum/one"}},{{"connects":{{"alias":"#h","of":"{first}"}}}}]}}"##,
-        ada.me
-    ))]);
-    let offered = again(&ada, &["answer", "check", "sum/one"]).expect("R909");
-    assert!(offered.contains("--replaces sum/one "), "R583: {offered}");
+#[test]
+fn members_corrections_and_erasure_are_told_apart() {
+    let ada = Ada::new();
+    let team = ada.add(&["Team"]);
+    ada.done(&["set", "add", "Team", "--name", "Ann"]);
+    ada.done(&["datum", "add", "About the team", "size=1", "--derived-from", "Team"]);
+    ada.done(&["set", "add", "Team", "--name", "Bob"]);
+    assert_eq!(stale(&ada, "About the team", "size"), "Bob is new in Team", "R1081");
+
+    let note = ada.content("a note");
+    ada.done(&["datum", "add", "Of the note", "says=x", "--derived-from", &note]);
+    let other = json!({ "by": ada.me, "datums": [{ "content": "new", "connects": { "replaces": note } }] });
+    ada.done(&["do", &captured(&other.to_string())]);
+    assert_eq!(stale(&ada, "Of the note", "says"), "a note was corrected", "R1081");
+
+    ada.add(&["Secret", "code=1234"]);
+    ada.done(&["datum", "add", "Of the secret", "says=x", "--derived-from", "Secret"]);
+    let code = ada.json(&["fact", "show", "Secret", "code"])["facts"][0]["fact"].clone();
+    ada.done(&["datum", "erase", code.as_str().unwrap()]);
+    assert_eq!(stale(&ada, "Of the secret", "says"), "code was erased", "R1081");
+
+    // What DNA cannot tell.
+    let eve = ada.add(&["Eve"]);
+    let said = ada.json(&["fact", "add", &team, "mood=low", "--by", &eve]);
+    let said = said["keys"]["fact"].as_str().unwrap();
+    ada.done(&["datum", "add", "Of Eve", "says=x", "--derived-from", said]);
+    let shown = ada.json(&["fact", "show", "Of Eve", "says"]);
+    assert_eq!(shown["facts"][0]["state"], "unknown", "R1081: {shown}");
+    assert_eq!(
+        shown["facts"][0]["stale"], "cannot tell: the view does not include who recorded mood low",
+        "R1081"
+    );
+}
+
+#[test]
+fn a_datum_whose_name_or_text_was_worked_out_has_a_line() {
+    let ada = Ada::new();
+    let sales = ada.add(&["Sales", "spring=9"]);
+    let best = ada.add(&["Spring was best", "--derived-from", "Sales"]);
+    let note = json!({ "by": ada.me, "datums": [{ "content": "of 0.1.0", "connects": { "derived from": sales } }] });
+    let note = ada.json(&["do", &captured(&note.to_string())])["ids"][0].clone();
+    let note = note.as_str().unwrap();
+    for id in [best.as_str(), note] {
+        let json = ada.json(&["datum", "show", id]);
+        assert_eq!(
+            (&json["state"], &json["stale"]),
+            (&json!("fresh"), &Value::Null),
+            "R1081"
+        );
+    }
+    assert!(ada.json(&["datum", "show", &sales]).get("state").is_none(), "R1081");
+    ada.done(&["fact", "correct", "Sales", "spring=2"]);
+    for id in [best.as_str(), note] {
+        let told = ada.run(&["datum", "show", id]);
+        assert!(
+            told.out.contains("\nstale: \"spring was 9, now 2\"\n"),
+            "R1081: {}",
+            told.out
+        );
+        ada.follow_all(&told);
+        assert_eq!(
+            ada.json(&["datum", "show", id])["stale"],
+            "spring was 9, now 2",
+            "R1081"
+        );
+    }
+    let mut stale = found(&ada);
+    stale.sort();
+    let mut all = [best, note.to_owned()];
+    all.sort();
+    assert_eq!(stale, all, "R1083: a note of 0.1.0 is found as any other");
+}
+
+#[test]
+fn the_group_answer_is_gone_and_each_command_tells_its_new_form() {
+    let ada = Ada::new();
+    let one = ada.add(&["One"]);
+    ada.add(&["Two", "said=x", "--derived-from", "One"]);
+    let fact = ada.json(&["fact", "show", "Two", "said"])["facts"][0]["fact"].clone();
+    let fact = fact.as_str().unwrap();
+    let view = "--view chat";
+    for (typed, new) in [
+        (&["answer"][..], vec![format!("datum search --stale {view}")]),
+        (&["answer", "list"], vec![format!("datum search --stale {view}")]),
+        (
+            &["answer", "list", "--state", "stale", "--most", "3"],
+            vec![format!("datum search --stale {view}")],
+        ),
+        (
+            &["answer", "list", "One", "Two"],
+            vec![
+                format!("datum search --derived-from One {view}"),
+                format!("datum search --derived-from Two {view}"),
+            ],
+        ),
+        (
+            &["answer", "check", &one, "Two"],
+            vec![format!("datum show {one} {view}"), format!("datum show Two {view}")],
+        ),
+        (
+            &["answer", "keep", "All well", "--from", "One", "--from", "Two"],
+            vec![format!(
+                "datum add 'All well' --derived-from One --derived-from Two --by Ada {view}"
+            )],
+        ),
+        (
+            &["answer", "keep", "a=b", "--from", "One", "--replaces", fact],
+            vec![
+                format!("datum add a=b --derived-from One --by Ada {view}"),
+                format!("fact change {fact} '=a=b' --derived-from One --by Ada {view}"),
+            ],
+        ),
+    ] {
+        ada.not_understood(typed);
+        let told = ada.run(typed);
+        let help = told.help();
+        assert_eq!(help.len(), new.len(), "R1083: {}", told.out);
+        for (offered, new) in help.iter().zip(&new) {
+            assert!(offered.ends_with(new), "R1083: {offered} is not {new}");
+        }
+        ada.follow_all(&told);
+    }
+    assert_eq!(
+        ada.json(&["fact", "show", fact])["facts"][0]["became"],
+        "changed",
+        "R1083"
+    );
+    // The requests stay.
+    let derived = json!({ "do": "derived", "from": [one], "asked": { "view": "chat" } });
+    let out = ada.done(&["do", &derived.to_string()]);
+    assert!(out.starts_with("answers["), "R1083: {out}");
+    ada.follow_all(&ada.run(&["do", &derived.to_string()]));
 }

@@ -1,0 +1,592 @@
+//! `datum search`: finds things and notes by words, by facts, and by what they were worked out from (reach#R1075 to
+//! R1079).
+
+use super::{
+    facts::{command, one_field, pair, show as facts, spaced, unspaced},
+    links::{self, Meant, Reads, MOST_OFFERED},
+    names::{no_view, Names},
+    run::{Cli, Stop, Told, LISTED, SHOWN},
+    shown::{self, Shown},
+    stale::{self, Report},
+    steps::{self, Word, DATUM, FIELD, REST, VALUE, WORDS},
+    Asked,
+};
+use crate::service::has_word;
+use clap::Args;
+use serde_json::{json, Map, Value};
+
+#[derive(Args)]
+pub struct Search {
+    /// Words that it says or is called, in any order, and facts that hold about it. A word also finds longer words that
+    /// begin with it. A value that begins with `@` links to a datum, as in assignee=@ben
+    #[arg(value_name = "WORD|FIELD=VALUE", allow_negative_numbers = true)]
+    parts: Vec<String>,
+    /// After `--`, everything is a word, also a=b
+    #[arg(last = true, value_name = "WORD")]
+    words: Vec<String>,
+    /// Only what was worked out from something that has changed since, so that it needs another look
+    #[arg(long)]
+    stale: bool,
+    /// Only what was worked out from this datum. Given several times, from each of them
+    #[arg(long, value_name = "DATUM")]
+    derived_from: Vec<String>,
+    /// Also find by what no longer holds, or does not hold yet, and tell what became of it
+    #[arg(long)]
+    history: bool,
+    /// The options of 0.1.0
+    #[arg(long, hide = true)]
+    corrected_too: bool,
+    #[arg(long, hide = true, allow_hyphen_values = true)]
+    part: Option<String>,
+    #[arg(long, hide = true, allow_hyphen_values = true)]
+    most: Option<String>,
+    #[command(flatten)]
+    asked: Asked,
+}
+
+/// One thing that was typed to search for.
+#[derive(Clone, PartialEq)]
+enum Part {
+    Words(String),
+    /// A `field=value`.
+    Fact(String),
+}
+
+impl Part {
+    fn written(&self) -> Word {
+        let (Part::Words(word) | Part::Fact(word)) = self;
+        steps::written(word)
+    }
+}
+
+impl Search {
+    fn parts(&self) -> Vec<Part> {
+        let typed = self.parts.iter().map(|word| match pair(word) {
+            Some(_) => Part::Fact(word.clone()),
+            None => Part::Words(word.clone()),
+        });
+        typed.chain(self.words.iter().cloned().map(Part::Words)).collect()
+    }
+
+    /// Every `field=value` that was typed.
+    fn facts(&self) -> Vec<String> {
+        self.parts.iter().filter(|word| pair(word).is_some()).cloned().collect()
+    }
+
+    fn words(&self) -> Vec<String> {
+        let words = self.parts().into_iter().filter_map(|part| match part {
+            Part::Words(word) => Some(word),
+            Part::Fact(_) => None,
+        });
+        words.collect()
+    }
+
+    /// The parts with other facts in the place of those that were typed.
+    fn with_facts(&self, facts: &[String]) -> Vec<Part> {
+        let mut facts = facts.iter().cloned();
+        let parts = self.parts().into_iter().map(|part| match part {
+            Part::Fact(typed) => Part::Fact(facts.next().unwrap_or(typed)),
+            words => words,
+        });
+        parts.collect()
+    }
+
+    /// This command on these parts, with the other options that were typed, but for the moment and the scopes.
+    fn command_of(&self, parts: &[Part], history: bool) -> Vec<Word> {
+        // Such a word can only follow `--`, so it comes last.
+        let is_plain = |part: &&Part| match part {
+            Part::Fact(_) => true,
+            Part::Words(word) => pair(word).is_none() && !word.starts_with('-'),
+        };
+        let (plain, others): (Vec<&Part>, Vec<&Part>) = parts.iter().partition(is_plain);
+        let mut all = command(&["datum", "search"]);
+        all.extend(plain.into_iter().map(Part::written));
+        if self.stale {
+            all.extend(command(&["--stale"]));
+        }
+        for from in &self.derived_from {
+            all.extend(command(&["--derived-from", from]));
+        }
+        if history {
+            all.extend(command(&["--history"]));
+        }
+        if !others.is_empty() {
+            all.push(REST.into());
+        }
+        all.extend(others.into_iter().map(Part::written));
+        all
+    }
+
+    /// The same with the options that say whose datums are read, as of when, and in these scopes.
+    fn typed(&self, parts: &[Part], history: bool, scopes: &[String]) -> Vec<Word> {
+        let mut all = self.command_of(parts, history);
+        for (flag, value) in [("--at", &self.asked.at), ("--recorded-by", &self.asked.recorded_by)] {
+            if let Some(value) = value {
+                all.extend(command(&[flag, value]));
+            }
+        }
+        facts::asked_in(all, &self.asked, scopes)
+    }
+
+    fn again(&self, parts: &[Part]) -> Vec<Word> {
+        self.typed(parts, self.history, &self.asked.scopes)
+    }
+
+    fn at_a_moment(&self) -> bool {
+        self.asked.at.is_some() || self.asked.recorded_by.is_some()
+    }
+
+    fn misread(&self, message: &str, offered: Vec<Vec<Word>>) -> Stop {
+        let refused = json!({ "cause": "not-understood", "message": message });
+        Stop::misread(refused, Told::Commands(offered, self.asked.view.clone()))
+    }
+
+    pub fn understood(&self) -> Result<(), Stop> {
+        let all = self.parts();
+        if let Some(old) = [("--part", &self.part), ("--most", &self.most)]
+            .into_iter()
+            .find_map(|(old, given)| given.as_ref().map(|_| old))
+        {
+            let mut offered = self.typed(&all, self.history || self.corrected_too, &self.asked.scopes);
+            offered.extend(command(&["--full"]));
+            let message = format!("`{old}` is gone: a search shows the first {SHOWN}, and `--full` shows more");
+            return Err(self.misread(&message, vec![offered]));
+        }
+        if self.corrected_too {
+            let offered = self.typed(&all, true, &self.asked.scopes);
+            return Err(self.misread("`--corrected-too` is now `--history`", vec![offered]));
+        }
+        if self.history && self.at_a_moment() {
+            let message =
+                "`--at` and `--recorded-by` ask what held at one moment, and what became of a fact is told as \
+                           it is now";
+            let now = facts::asked_in(self.command_of(&all, true), &self.asked, &self.asked.scopes);
+            return Err(self.misread(message, vec![now, self.typed(&all, false, &self.asked.scopes)]));
+        }
+        if self.facts().iter().any(|word| {
+            let field = pair(word).map_or("", |(field, _)| field);
+            field.trim().is_empty()
+        }) {
+            return Err(Stop::refused("not-named", "a field needs a text"));
+        }
+        let words = self.words();
+        let has_words = words.iter().any(|word| has_word(word));
+        let asks_nothing = words.is_empty() && self.facts().is_empty() && !self.stale && self.derived_from.is_empty();
+        if asks_nothing || (!words.is_empty() && !has_words) {
+            let message = match asks_nothing {
+                true => {
+                    "datum search takes words, or field=value, or both. `--stale` and `--derived-from` find what was \
+                     worked out from something"
+                }
+                false => "there is no letter and no digit in the words to search for",
+            };
+            let search = |with: Vec<Word>| [command(&["datum", "search"]), with].concat();
+            let examples = vec![
+                search(vec![WORDS.into()]),
+                search(vec![format!("{FIELD}={VALUE}").into()]),
+                search(vec!["--derived-from".into(), DATUM.into()]),
+                search(vec!["--stale".into()]),
+            ];
+            return Err(self.misread(message, examples));
+        }
+        Ok(())
+    }
+
+    pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
+        let Some(view) = cli.view_in_use(self.asked.view.as_deref())? else {
+            return Err(no_view());
+        };
+        let names = cli.names(Some(&view));
+        let mut asked = self.asked.resolved(&names)?;
+        asked["view"] = view.as_str().into();
+        let from = names.datums(&self.derived_from)?;
+        let typed = self.facts();
+        links::all_lead(
+            &names,
+            &typed,
+            Reads::Asked,
+            "",
+            &|facts| self.again(&self.with_facts(facts)),
+            &|facts| self.read(&names, facts).is_ok(),
+        )?;
+        let (facts, unknown) = self.read(&names, &typed)?;
+        let note = (!unknown.is_empty()).then(|| {
+            let all: Vec<String> = unknown.iter().map(|field| format!("{field:?}")).collect();
+            format!("no field has the alias or the name {}, so nothing fits", all.join(" or "))
+        });
+        let answer = match note.is_some() {
+            false => {
+                let words = self.words();
+                names.ask(&json!({
+                    "do": "search",
+                    "words": (!words.is_empty()).then(|| words.join(" ")),
+                    "facts": facts, "derived_from": from, "stale": self.stale, "history_too": self.history,
+                    "most": if cli.out.is_json() || cli.out.full { LISTED } else { SHOWN },
+                    "asked": asked,
+                }))?
+            }
+            true => nothing(&names, &asked)?,
+        };
+        let found = Answer::read(&names, &asked, answer)?;
+        match cli.out.is_json() {
+            true => found.json(cli, note),
+            false => self.shown(cli, &names, &asked, found, note)?,
+        }
+        Ok(())
+    }
+
+    /// The facts as the request takes them, and the fields that nobody made.
+    fn read(&self, names: &Names<'_>, typed: &[String]) -> Result<(Vec<Value>, Vec<String>), Stop> {
+        if let Some(meant) = unspaced(names, typed)? {
+            let meant = links::settled(names, &meant, Reads::Asked)?;
+            return Err(spaced(self.again(&self.with_facts(&meant)), names.view()?));
+        }
+        let (mut facts, mut unknown) = (vec![], vec![]);
+        for word in typed {
+            one_field(names, word)?;
+            let (text, value) = pair(word).unwrap_or_default();
+            let Some(field) = names.field_if_any(text)? else {
+                if !unknown.iter().any(|one| one == text) {
+                    unknown.push(text.to_owned());
+                }
+                continue;
+            };
+            let mut fact = json!({ "field": field });
+            match links::meant(names, Some(&field), value)? {
+                Ok(Meant::Holds(content)) => fact["content"] = content,
+                Ok(Meant::Links(to)) => fact["value"] = to.into(),
+                Err(_) => return Err(Stop::refused("no-link", format!("{word:?} does not link"))),
+            }
+            facts.push(fact);
+        }
+        Ok((facts, unknown))
+    }
+
+    /// What was typed to find something by, as it is said when nothing fits.
+    fn said(&self) -> String {
+        let mut all = vec![];
+        for part in self.parts() {
+            let (Part::Words(word) | Part::Fact(word)) = part;
+            all.push(match word.contains(char::is_whitespace) {
+                true => format!("{word:?}"),
+                false => word,
+            });
+        }
+        if self.stale {
+            all.push("--stale".into());
+        }
+        all.extend(self.derived_from.iter().map(|from| format!("--derived-from {from}")));
+        all.join(" ")
+    }
+
+    fn shown(
+        &self,
+        cli: &Cli<'_>,
+        names: &Names<'_>,
+        asked: &Value,
+        found: Answer,
+        note: Option<String>,
+    ) -> Result<(), Stop> {
+        let view = names.view()?.to_owned();
+        let tells_scope = self.asked.scopes.len() > 1;
+        let (mut rows, mut others) = (vec![], vec![]);
+        let mut stale = found.stale.iter();
+        for scope in each(&found.answer["answers"]) {
+            for thing in each(&scope["datums"]) {
+                let whole = self.name(cli, &found, asked, thing);
+                let mut mark = shown::marks(thing);
+                if let Some(became) = became(names, thing)?.filter(|became| ["corrected", "removed"].contains(became)) {
+                    mark.push(became.into());
+                }
+                mark.sort();
+                mark.dedup();
+                for (at, fit) in each(&thing["fits"]).enumerate() {
+                    let mut row = Map::new();
+                    row.insert("datum".into(), thing["id"].clone());
+                    if at == 0 {
+                        row.insert("name".into(), cli.out.cut(whole.clone()));
+                    }
+                    self.tell_fit(cli, names, asked, &found, (scope, thing, fit), &whole, &mut row)?;
+                    let told = fit["state"].is_string().then(|| stale.next()).flatten();
+                    row.insert("stale".into(), told.map_or_else(|| "".into(), |one| one.words(cli)));
+                    if tells_scope {
+                        row.insert("scope".into(), shown::who(&found.answer, &scope["scope"]));
+                    }
+                    if cli.out.full {
+                        row.insert("by".into(), shown::who(&found.answer, &fit["recording"]["by"]));
+                        row.insert("at".into(), fit["recording"]["at"].clone());
+                        row.insert("fact".into(), fit["id"].clone());
+                    }
+                    if at == 0 {
+                        row.insert("marks".into(), mark.join("; ").into());
+                        rows.push(row);
+                    } else {
+                        others.push(row);
+                    }
+                }
+            }
+        }
+        let columns = |mut rows: Vec<Map<String, Value>>| {
+            if rows.iter().all(|row| row["became"] == "holds") {
+                for row in &mut rows {
+                    row.shift_remove("became");
+                }
+            }
+            links::parted(&mut rows);
+            for cell in rows
+                .iter_mut()
+                .flat_map(|row| row.values_mut())
+                .filter(|cell| cell.is_null())
+            {
+                *cell = "".into();
+            }
+            let may_go = [
+                "field", "value", "links_to", "stale", "scope", "by", "at", "fact", "marks",
+            ];
+            shown::filled(rows, &may_go)
+        };
+        let mut told = Shown::new(cli.out.steps());
+        let is_empty = rows.is_empty();
+        let is_cut = rows.len() < found.count;
+        if is_cut || !found.counted_all {
+            told.put(
+                "found_count",
+                match found.counted_all {
+                    true => found.count.into(),
+                    false => Value::from(format!("at least {}", found.count)),
+                },
+            );
+        }
+        let first = rows.first().map(|row| row["datum"].clone());
+        told.list(
+            "found",
+            columns(rows),
+            &format!("0 things or notes fit: {}", self.said()),
+        );
+        if !others.is_empty() {
+            told.put("also_fits", columns(others));
+        }
+        let is_unknown = note.is_some();
+        if let Some(note) = note {
+            told.put("note", note);
+        }
+        if found.history_dropped {
+            told.put("history_dropped", true);
+        }
+        if !found.also_in.is_empty() {
+            told.put("also_in", cli.named(names, &found.also_in)?);
+        }
+        if is_cut && !cli.out.full {
+            told.put("more", true);
+            told.steps.again_full();
+        }
+        if let Some(first) = first.as_ref().and_then(Value::as_str) {
+            let show = command(&["datum", "show", first]);
+            told.steps
+                .command(&facts::asked_in(show, &self.asked, &self.asked.scopes), Some(&view));
+        }
+        let parts = self.parts();
+        for scope in found.also_in.iter().filter_map(Value::as_str) {
+            told.steps
+                .command(&self.typed(&parts, self.history, &[scope.to_owned()]), Some(&view));
+        }
+        if is_empty {
+            // What is in a field that nobody made was never there either.
+            let can_have_been = !self.history && !self.at_a_moment() && !is_unknown;
+            for words in self.instead(names, &parts, can_have_been)? {
+                told.steps.command(&words, Some(&view));
+            }
+        }
+        cli.out.shown(told);
+        Ok(())
+    }
+
+    /// The searches that may find something where this one found nothing.
+    fn instead(&self, names: &Names<'_>, parts: &[Part], past: bool) -> Result<Vec<Vec<Word>>, Stop> {
+        let mut offered = vec![];
+        if past {
+            offered.push(self.typed(parts, true, &self.asked.scopes));
+        }
+        for (at, part) in parts.iter().enumerate() {
+            let Part::Fact(word) = part else { continue };
+            let (field, value) = pair(word).unwrap_or_default();
+            // The fields `name` and `text` hold words, and what already links does not need an `@`.
+            let field_id = names.field_if_any(field)?;
+            if value.starts_with('@') || matches!(field_id.as_deref(), None | Some("name" | "text")) {
+                continue;
+            }
+            let could_be = names.could_be(value)?;
+            for one in could_be.iter().take(MOST_OFFERED) {
+                let to = if could_be.len() == 1 { value } else { one };
+                let mut with = parts.to_vec();
+                with[at] = Part::Fact(format!("{field}=@{to}"));
+                offered.push(self.again(&with));
+            }
+        }
+        if parts.len() > 1 {
+            let alone = parts.iter().filter(|part| match part {
+                Part::Words(word) => has_word(word),
+                Part::Fact(_) => true,
+            });
+            for part in alone.take(MOST_OFFERED) {
+                offered.push(self.again(std::slice::from_ref(part)));
+            }
+        }
+        Ok(offered)
+    }
+
+    /// What a thing or a note is called, or else what it says.
+    fn name(&self, cli: &Cli<'_>, found: &Answer, asked: &Value, thing: &Value) -> Value {
+        let id = thing["id"].as_str().unwrap_or_default();
+        let name = found.answer["names"][id].clone();
+        let own = &thing["content"];
+        match (name.as_str(), own.as_str()) {
+            // The names of an answer are short.
+            (Some(name), Some(own)) if own.trim().starts_with(name.trim_end_matches('…')) && name.ends_with('…') => {
+                own.into()
+            }
+            (Some(_), _) => name,
+            (None, _) => cli.says(asked, thing),
+        }
+    }
+
+    /// The columns that say what fitted: a fact, an alias, or the text of the datum itself.
+    #[allow(clippy::too_many_arguments)]
+    fn tell_fit(
+        &self,
+        cli: &Cli<'_>,
+        names: &Names<'_>,
+        asked: &Value,
+        found: &Answer,
+        (scope, thing, fit): (&Value, &Value, &Value),
+        name: &Value,
+        row: &mut Map<String, Value>,
+    ) -> Result<(), Stop> {
+        let field = match (&fit["alias"], fit["id"] == thing["id"]) {
+            (Value::String(_), _) => "alias".into(),
+            (_, true) => Value::Null,
+            _ => shown::who(&found.answer, &fit["connects"]["field"][0]),
+        };
+        let (value, links_to) = links::columns(fit);
+        let is_name = match (&value, name.as_str()) {
+            (Value::Null, _) | (_, None) => value == *name,
+            (Value::String(value), Some(name)) => value.trim() == name.trim(),
+            (value, Some(name)) => *name == *value.to_string(),
+        };
+        row.insert("field".into(), field);
+        row.insert("value".into(), if is_name { Value::Null } else { cli.out.cut(value) });
+        row.insert("links_to".into(), shown::who(&found.answer, &links_to));
+        let word = match fit["holds"] == false {
+            false => "holds".into(),
+            // What became of a fact is told as `fact show` tells it.
+            true if fit["alias"].is_null() && fit["id"] != thing["id"] => {
+                let mut asked = asked.clone();
+                asked["scopes"] = json!([scope["scope"]]);
+                facts::row_of(names, &asked, fit)?["became"].clone()
+            }
+            true => became(names, fit)?.unwrap_or("gone").into(),
+        };
+        row.insert("became".into(), word);
+        Ok(())
+    }
+}
+
+/// What was found, and what is said of each kept answer in it.
+struct Answer {
+    answer: Value,
+    /// What is told of each datum that fitted and is a kept answer, in the order of the answer.
+    stale: Vec<stale::Told>,
+    count: usize,
+    counted_all: bool,
+    history_dropped: bool,
+    also_in: Vec<Value>,
+}
+
+fn each(all: &Value) -> impl Iterator<Item = &Value> {
+    all.as_array().into_iter().flatten()
+}
+
+impl Answer {
+    fn read(names: &Names<'_>, asked: &Value, answer: Value) -> Result<Self, Stop> {
+        let fits = each(&answer["answers"])
+            .flat_map(|scope| each(&scope["datums"]))
+            .flat_map(|thing| each(&thing["fits"]));
+        let reports = fits.filter(|fit| fit["state"].is_string()).map(|fit| Report {
+            state: fit["state"].clone(),
+            because: fit["because"].clone(),
+        });
+        let stale = stale::told(names, asked, reports.collect())?;
+        let scopes = || each(&answer["answers"]);
+        let count = |scope: &Value| {
+            let count = scope["count"].as_u64().unwrap_or(0);
+            usize::try_from(count).unwrap_or(usize::MAX)
+        };
+        let mut also_in: Vec<Value> = vec![];
+        for one in scopes().flat_map(|scope| each(&scope["also_in"])) {
+            if !also_in.contains(one) && !scopes().any(|scope| scope["scope"] == *one) {
+                also_in.push(one.clone());
+            }
+        }
+        let count = scopes().map(count).sum();
+        let counted_all = scopes().all(|scope| scope["counted_all"] == true);
+        let history_dropped = scopes().any(|scope| scope["history_dropped"] == true);
+        Ok(Answer {
+            count,
+            counted_all,
+            history_dropped,
+            also_in,
+            stale,
+            answer,
+        })
+    }
+
+    fn json(mut self, cli: &Cli<'_>, note: Option<String>) {
+        let mut stale = self.stale.iter();
+        for scope in self.answer["answers"].as_array_mut().into_iter().flatten() {
+            for thing in scope["datums"].as_array_mut().into_iter().flatten() {
+                for fit in thing["fits"].as_array_mut().into_iter().flatten() {
+                    if let (true, Some(fit)) = (fit["state"].is_string(), fit.as_object_mut()) {
+                        if let Some(told) = stale.next() {
+                            told.put(fit);
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(note) = note {
+            self.answer["note"] = note.into();
+        }
+        cli.out.json(&self.answer);
+    }
+}
+
+/// The answer to a search that nothing can fit, as DNA would give it.
+fn nothing(names: &Names<'_>, asked: &Value) -> Result<Value, Stop> {
+    // The settings are looked at all the same.
+    names.ask(&json!({ "do": "alias", "alias": "", "asked": asked }))?;
+    let scopes = asked["scopes"].as_array().cloned().unwrap_or_else(|| vec![Value::Null]);
+    let answers = scopes.into_iter().map(|scope| {
+        json!({
+            "scope": scope, "count": 0, "counted_all": true, "datums": [], "also_in": [], "history_dropped": false,
+        })
+    });
+    Ok(json!({ "answers": answers.collect::<Vec<_>>(), "names": {} }))
+}
+
+/// What became of an alias, a thing or a note that does not hold, in the words that a fact has for it.
+fn became(names: &Names<'_>, item: &Value) -> Result<Option<&'static str>, Stop> {
+    let has = |name: &str| item[name].as_array().is_some_and(|all| !all.is_empty());
+    Ok(if has("corrected_by") {
+        let got = names.ask(&json!({ "do": "get", "ids": item["corrected_by"], "view": names.view()? }))?;
+        let withdrawn = each(&got["datums"]).all(|one| !one["connects"]["withdraws"].is_null());
+        Some(if withdrawn { "removed" } else { "corrected" })
+    } else if has("removed_by") {
+        Some("removed")
+    } else if has("ended_by") {
+        Some("changed")
+    } else if item["starts_later"] == true {
+        Some("not-yet")
+    } else {
+        None
+    })
+}

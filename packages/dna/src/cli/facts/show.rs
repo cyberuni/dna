@@ -7,12 +7,13 @@ use crate::cli::{
     names::Names,
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
+    stale,
     steps::Word,
     Asked,
 };
 use clap::Args;
 use serde_json::{json, Map, Value};
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 #[derive(Args)]
 pub struct Show {
@@ -84,6 +85,8 @@ struct Row {
     became: Became,
     scope: Value,
     marks: Vec<String>,
+    /// What DNA says of it, when it holds and is a kept answer.
+    stale: Option<stale::Told>,
 }
 
 /// What a row is read with.
@@ -145,6 +148,7 @@ fn recalled(
         }
         rows.extend(of_field);
     }
+    tell_stale(names, &question.asked, &mut rows)?;
     let empty = (!nothing.is_empty()).then(|| format!("0 facts hold in {} for {:?}", nothing.join(", "), words[0]));
     Ok(Recalled {
         rows,
@@ -152,6 +156,21 @@ fn recalled(
         empty,
         also_in: history.also_in,
     })
+}
+
+/// Asks of each of these that holds and is a kept answer whether it still stands.
+fn tell_stale(names: &Names<'_>, asked: &Value, rows: &mut [Row]) -> Result<(), Stop> {
+    let mut kept = vec![];
+    for row in rows.iter().filter(|row| row.became == Became::Holds) {
+        if stale::is_kept(&replaced_by(names, &row.value)?) {
+            kept.push(row.fact.clone());
+        }
+    }
+    let mut told = stale::of(names, asked, &kept)?;
+    for row in rows {
+        row.stale = told.remove(&row.fact);
+    }
+    Ok(())
 }
 
 /// A table of facts, as `datum show` has it.
@@ -165,6 +184,8 @@ pub struct Table {
     pub empty: Option<String>,
     /// The other scopes in which a fact about it holds.
     pub also_in: Vec<Value>,
+    /// What is told of the facts that are kept answers, by their identity.
+    pub stale: HashMap<String, stale::Told>,
 }
 
 /// The facts about a thing, at one moment, or with all that no longer holds.
@@ -190,10 +211,16 @@ pub fn table(
             dropped: told.dropped,
             empty: told.empty,
             also_in: told.also_in,
+            stale: told
+                .rows
+                .into_iter()
+                .filter_map(|row| Some((row.fact, row.stale?)))
+                .collect(),
         });
     }
-    let now = Now::read(names, asked, is_now, thing, None)?;
+    let mut now = Now::read(names, asked, is_now, thing, None)?;
     let count = now.rows.len();
+    let stale = now.tell_stale(cli, names, asked, most(count))?;
     let shown = match cli.out.is_json() {
         true => vec![],
         false => labelled(cli, names, now.rows, most(count))?,
@@ -203,6 +230,7 @@ pub fn table(
         detail: now.detail,
         dropped: now.dropped,
         also_in: scopes_of(&now.answer),
+        stale,
         empty: (now.held == 0 && count > 0).then(|| format!("0 facts hold about {typed:?}")),
     })
 }
@@ -380,13 +408,16 @@ impl Show {
         thing: &str,
         field: Option<&str>,
     ) -> Result<(), Stop> {
+        let mut read = Now::read(names, asked, !self.at_a_moment(), thing, field)?;
+        read.tell_stale(cli, names, asked, SHOWN)?;
         let Now {
             mut answer,
             rows,
             detail,
             held,
             dropped,
-        } = Now::read(names, asked, !self.at_a_moment(), thing, field)?;
+            ..
+        } = read;
         if cli.out.is_json() {
             // What does not hold is told by the rows, as far as it is told here.
             for state in answer["state"].as_array_mut().into_iter().flatten() {
@@ -491,7 +522,8 @@ impl Show {
             Some(scope) => vec![scope.to_owned()],
             None => self.asked.scopes.clone(),
         };
-        let Recalled { rows, dropped, .. } = Row::of(names, &mut question, &datum, self.history)?;
+        let Recalled { mut rows, dropped, .. } = Row::of(names, &mut question, &datum, self.history)?;
+        tell_stale(names, asked, &mut rows)?;
         let into: Vec<String> = rows.iter().flat_map(|row| row.became.replacements().to_vec()).collect();
         let mut next = vec![match self.history {
             true => self.asked_alike(
@@ -543,9 +575,42 @@ pub struct Now {
     pub detail: Vec<Value>,
     pub held: usize,
     pub dropped: bool,
+    /// Those that hold and are kept answers.
+    kept: Vec<String>,
 }
 
 impl Now {
+    /// Tells of the kept answers among the first rows, or among all where all are shown, whether they still stand. What
+    /// gives the name is among them. Of another moment in the world, DNA does not say it.
+    fn tell_stale(
+        &mut self,
+        cli: &Cli<'_>,
+        names: &Names<'_>,
+        asked: &Value,
+        most: usize,
+    ) -> Result<HashMap<String, stale::Told>, Stop> {
+        if !asked["at"].is_null() {
+            return Ok(HashMap::new());
+        }
+        let shows_all = cli.out.is_json() || cli.out.full;
+        let shown = self.detail.iter().enumerate();
+        let shown = shown.filter(|(at, row)| shows_all || *at < most || row["field"] == "name");
+        let shown: HashSet<&str> = shown.filter_map(|(_, row)| row["fact"].as_str()).collect();
+        self.kept.retain(|id| shown.contains(id.as_str()));
+        let told = stale::of(names, asked, &self.kept)?;
+        let of = |row: &Value| row.as_str().and_then(|id| told.get(id));
+        for row in &mut self.rows {
+            let words = of(&row["fact"]).map_or_else(|| "".into(), |told| told.words(cli));
+            row.insert("stale".into(), words);
+        }
+        for row in &mut self.detail {
+            if let (Some(told), Some(row)) = (of(&row["fact"]), row.as_object_mut()) {
+                told.put(row);
+            }
+        }
+        Ok(told)
+    }
+
     pub fn read(
         names: &Names<'_>,
         asked: &Value,
@@ -573,6 +638,7 @@ impl Now {
         let mut dropped = false;
         let mut detail = vec![];
         let mut held = 0;
+        let mut kept = vec![];
         for state in answer["state"].as_array().into_iter().flatten() {
             dropped |= state["history_dropped"] == true;
             let mut of_field = shown::marks(state);
@@ -622,6 +688,9 @@ impl Now {
             let facts = facts.into_iter().map(|one| (one, Became::Holds));
             for (one, became) in facts.chain(planned) {
                 let chain = replaced_by(names, &one)?;
+                if became == Became::Holds && stale::is_kept(&chain) {
+                    kept.extend(one["id"].as_str().map(str::to_owned));
+                }
                 let since = match chain.iter().find_map(|one| first(one, "starts at")) {
                     Some(point) => gathered.date(point)?,
                     None => None,
@@ -651,6 +720,7 @@ impl Now {
             detail,
             held,
             dropped,
+            kept,
         })
     }
 }
@@ -706,7 +776,7 @@ pub fn labelled(
         }
     }
     links::parted(&mut rows);
-    Ok(shown::filled(rows, &["since", "by", "fact", "marks"]))
+    Ok(shown::filled(rows, &["since", "by", "fact", "marks", "stale"]))
 }
 
 /// The other scopes that the state of a thing names.
@@ -830,6 +900,7 @@ impl<'n, 'a> History<'n, 'a> {
             became,
             scope: past.scope,
             marks,
+            stale: None,
         })
     }
 
@@ -924,6 +995,7 @@ impl<'n, 'a> History<'n, 'a> {
             became,
             scope: told_in(chain, &question.asked),
             marks: shown::marks(datum),
+            stale: None,
         })
     }
 }
@@ -964,6 +1036,9 @@ impl Row {
         }
         if with_field {
             all["field"] = self.field.clone().into();
+        }
+        if let (Some(told), Some(all)) = (&self.stale, all.as_object_mut()) {
+            told.put(all);
         }
         all
     }
@@ -1020,6 +1095,10 @@ fn items(cli: &Cli<'_>, people: &Value, rows: &[Row], with_field: bool, history:
             }
             put("fact", row.fact.clone().into());
             put("marks", row.marks.join("; ").into());
+            put(
+                "stale",
+                row.stale.as_ref().map_or_else(|| "".into(), |told| told.words(cli)),
+            );
             if !row.scope.is_null() {
                 put("scope", row.scope.clone());
             }
@@ -1032,7 +1111,7 @@ fn items(cli: &Cli<'_>, people: &Value, rows: &[Row], with_field: bool, history:
         }
     }
     links::parted(&mut items);
-    shown::filled(items, &["since", "until", "into", "by", "removed_by", "marks"])
+    shown::filled(items, &["since", "until", "into", "by", "removed_by", "marks", "stale"])
 }
 
 /// Writes what was asked about the past of a thing, a field, or one fact.

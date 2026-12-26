@@ -33,9 +33,9 @@ dna thread list
 dna change recent --most 50
 ```
 
-`datum search` comes first. It finds the datums whose own text holds every word you give. A word also finds longer words that begin with it, so give a short beginning. For a fact, the row also names the thing. A word of an alias or a name finds the thing itself, once.
+`datum search` comes first. It finds each thing and note that fits all that you give. A word also finds longer words that begin with it. `field=value` finds by a fact: `dna datum search ship owner=@ann`. `--history` also finds what held before.
 
-`dna datum show <thing>` shows all about it, with what links to it. `dna datum` lists the newest things and notes. A command takes an identity, such as `7f3k9m2q/1042`, an alias, or a name. A name is what the field `name` holds. An exact match comes first. Without one, letter case is not regarded. When a name leads to several, give one of them an alias with `dna alias add <identity> <alias>`. `dna alias change` and `dna alias remove` take it from there.
+`dna datum show <thing>` shows all about it. `dna datum` lists the newest things and notes. A command takes an identity, such as `7f3k9m2q/1042`, an alias, or a name. A name is what the field `name` holds. An exact match comes first. Without one, letter case is not regarded. When a name leads to several, give one an alias with `dna alias add <identity> <alias>`. `dna alias change` and `dna alias remove` take it from there.
 
 ### Record a thing and facts about it
 
@@ -95,24 +95,23 @@ dna thread post thread:plans 'Yes' --answers <message>
 
 `inbox` lists what waits for you. `--direction` on a post asks agents to act. To end a wait without an answer, run `dna datum show <message>`, take the identity under `fact` in the row whose field is `awaits`, and run `dna fact add <fact> 'dealt with'=true`.
 
-### Keep an answer
+### Keep what you worked out
 
-Keep what you worked out from what you read, and name each source:
+Say what a text was worked out from:
 
 ```sh
-dna answer keep 'The web server runs Ubuntu 24.04' --from server:web
-dna answer list --state stale
-dna answer check <answer>
-dna answer keep 'The web server runs Ubuntu 26.04' --replaces <answer> --from server:web
+dna fact add server:web summary='Runs Ubuntu 24.04' --derived-from server:web
+dna datum search --stale
+dna fact change server:web summary='Runs Ubuntu 26.04'
 ```
 
-Read `dna answer list --state stale` before you trust a kept answer. Write a stale one again with `--replaces <answer>`.
+`stale` says why a text is stale, such as `Ubuntu version was 24.04, now 26.04`. Do not trust it. Say it again with `fact change`, which keeps its sources.
 
 ### Look further
 
 ```sh
 dna docs
-dna docs --find 'kept answers'
+dna docs --find stale
 dna docs <topic>
 dna <command> --help
 ```

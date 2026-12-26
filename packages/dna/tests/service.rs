@@ -31,7 +31,7 @@ fn as_json(typed: &[&str]) -> &'static [&'static str] {
 }
 
 /// What this program and its service say to each other (D107). A service that says less is replaced.
-const SPEAKS: u32 = 7;
+const SPEAKS: u32 = 8;
 
 struct Place {
     folder: tempfile::TempDir,
@@ -492,7 +492,7 @@ fn an_agent_uses_the_store_as_itself() {
     assert_eq!(found["supportedVersions"], json!(["2026-07-28"]));
     assert!(found["instructions"].as_str().unwrap().contains(&me));
     let listed = agent.ask("tools/list", &modern);
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 23);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 24);
 
     let datums = json!([{ "key": "thing" }, { "key": "field" },
         { "content": "plan", "connects": { "subject": "#thing", "field": "#field" } }]);
@@ -1852,6 +1852,7 @@ fn each_tool_says_whether_it_reads_adds_or_removes_for_good() {
                 "named",
                 "newest",
                 "recent",
+                "search",
                 "state",
                 "steps",
                 "threads",
@@ -2162,18 +2163,29 @@ fn a_person_and_an_agent_ask_what_went_stale() {
     place
         .dna(&["fact", "add", &ann, "name=Anne", "--by", &me, "--view", "chat"])
         .unwrap();
-    let typed = place.dna(&["answer", "check", &kept, "--view", "chat"]).unwrap();
-    assert_eq!(state(&typed), "stale", "{typed}");
-    let stale = place
-        .dna(&["answer", "list", "--state", "stale", "--view", "chat"])
+    let shown = place.dna(&["datum", "show", &kept, "--view", "chat"]).unwrap();
+    assert_eq!(shown["state"], "stale", "R1081: {shown}");
+    let stale = place.dna(&["datum", "search", "--stale", "--view", "chat"]).unwrap();
+    let reached = place
+        .dna(&["datum", "search", "--derived-from", &ann, "--view", "chat"])
         .unwrap();
-    let reached = place.dna(&["answer", "list", &ann, "--view", "chat"]).unwrap();
+    for found in [&stale, &reached] {
+        let one = &found["answers"][0]["datums"][0];
+        assert_eq!(
+            (&one["id"], &one["fits"][0]["because"]),
+            (&json!(kept), &shown["because"]),
+            "R1083"
+        );
+    }
+    let told = agent.call("dna_search", &json!({ "stale": true }));
+    let told = &told["structuredContent"]["answers"][0];
     assert_eq!(
-        (&stale["answers"], &reached["answers"]),
-        (&typed["answers"], &typed["answers"])
+        (&told["count"], &told["datums"][0]["id"]),
+        (&json!(1), &json!(kept)),
+        "R1061"
     );
     let told = agent.call("dna_derived", &json!({ "states": ["stale"] }));
-    assert_eq!(told["structuredContent"]["answers"], typed["answers"]);
+    assert_eq!(told["structuredContent"]["answers"][0]["because"], shown["because"]);
     agent.process.kill().unwrap();
     agent.process.wait().unwrap();
 }

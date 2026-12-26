@@ -169,6 +169,7 @@ impl Add {
             name: self.name.as_deref(),
             aliases: &self.aliases,
             connects: Map::new(),
+            from: vec![],
         };
         let (datums, unless) = match &datum {
             Some(datum) => {

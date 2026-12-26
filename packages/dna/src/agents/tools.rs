@@ -31,6 +31,7 @@ const ACTIONS: &[&str] = &[
     "named",
     "aliases",
     "words",
+    "search",
     "connecting",
     "steps",
     "fresh",
@@ -48,8 +49,8 @@ pub fn has_author(action: &str) -> bool {
 
 pub fn place_of_view(action: &str) -> Place {
     match action {
-        "state" | "members" | "threads" | "alias" | "named" | "aliases" | "words" | "connecting" | "steps"
-        | "fresh" | "derived" | "newest" => Place::Settings,
+        "state" | "members" | "threads" | "alias" | "named" | "aliases" | "words" | "search" | "connecting"
+        | "steps" | "fresh" | "derived" | "newest" => Place::Settings,
         "edit" | "erase" | "drop" | "get" | "changes" | "recent" => Place::Request,
         _ => Place::None,
     }
@@ -287,6 +288,7 @@ pub fn all() -> Vec<Value> {
                 "by": by(),
                 "from": text("Where it comes from: an identity"),
                 "why": text("Why: the identity of what led to it"),
+                "derived_from": texts("What the new value was worked out from. Without it, what happened keeps the sources of the old value"),
                 "also": { "type": "array", "description": "Further facts to edit with the same meaning: all or none", "items": {
                     "type": "object",
                     "properties": { "fact": text("The identity of the fact"), "content": content("The new value"), "value": text("The new value when it is a datum: its identity") },
@@ -344,9 +346,32 @@ pub fn all() -> Vec<Value> {
             reads(),
         ),
         tool(
+            "dna_search",
+            "Search",
+            "Find the things and notes that fit all that you give: words that they say or are called, facts that hold for \
+             them, and what they were worked out from. Each comes once, with the datums that fitted, those that are \
+             called so first, and then the newest. `stale` finds what was worked out from something that changed since.",
+            &[],
+            json!({
+                "words": text("Words, such as: nurse rome. Each has to fit, in any order. A word also finds longer words that begin with it"),
+                "facts": { "type": "array", "description": "Facts that have to hold", "items": {
+                    "type": "object",
+                    "properties": { "field": text("The identity of the field"), "content": content("What it holds"), "value": text("What it holds when it is a datum: its identity") },
+                    "required": ["field"],
+                    "additionalProperties": false
+                } },
+                "derived_from": texts("Only what was worked out from each of these, directly or through others"),
+                "stale": { "type": "boolean", "description": "Only what is stale. `because` says why" },
+                "history_too": { "type": "boolean", "description": "Also by what was corrected or removed, what ended, and what starts later" },
+                "most": { "type": "integer", "minimum": 1, "description": "At most this many in each scope. 30 by default, and 1000 at most. `count` says how many there are" },
+                "asked": asked()
+            }),
+            reads(),
+        ),
+        tool(
             "dna_words",
             "Find by words",
-            "Find the datums whose text holds every one of these words, the one recorded last first. A word also finds longer words that begin with it.",
+            "Find each datum whose own text holds every one of these words, the one recorded last first. To find things and notes, use dna_search. A word also finds longer words that begin with it.",
             &["words"],
             json!({
                 "words": text("The words, such as: sourdough starter"),

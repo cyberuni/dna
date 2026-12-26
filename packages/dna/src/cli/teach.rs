@@ -171,10 +171,10 @@ mod tests {
 
     #[test]
     fn a_command_that_the_program_does_not_understand_is_found() {
-        let text = "`dna datum members <set>` `dna datum state x` `dna answer keep <text>` `dna open here`";
+        let text = "`dna datum members <set>` `dna datum state x` `dna datum add 'x' --derived-from` `dna open here`";
         assert_eq!(wrong(text).len(), 4, "R929: {:?}", wrong(text));
         let text = "`dna`, `dna mcp`, `dna datum add`, `dna --version`, `dna datum show <datum>`,\n\n\
-                    ```sh\ndna answer keep 'two words' --from $A\ndna open \"#/thread/...\"\n```";
+                    ```sh\ndna datum add 'two words' --derived-from $A\ndna open \"#/thread/...\"\n```";
         assert!(wrong(text).is_empty(), "R929: {:?}", wrong(text));
     }
 

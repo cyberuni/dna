@@ -11,7 +11,7 @@ metadata:
 
 ## What
 
-The portal is a web page on the person's own machine. It does what the commands of DNA do, for a person. It never holds data of its own.
+The portal is a web page on the person's own machine. It does what the commands of DNA do, for a person.
 
 The portal gets and changes everything by asking DNA. UC13 says what it gives and takes. Today a sample in the browser answers in DNA's place.
 
@@ -472,7 +472,7 @@ Left out of the first portal. None of these has a criterion.
 
 ### UC13
 
-- **R59** (derived) All that the portal shows and changes goes through its requests to DNA. No page holds or makes up data of its own.
+- **R59** (derived) All that the portal shows and changes goes through its requests to DNA. No page makes up what DNA holds, or keeps its own copy of it.
   <!-- ail sdd.from: UC13, ae3e2f2 -->
 - **R60** (derived) Reading the newest, a search, one thing, the lists and one list takes the view. Reading the log, the views and the store takes no view.
   <!-- ail sdd.from: UC13, ae3e2f2 -->

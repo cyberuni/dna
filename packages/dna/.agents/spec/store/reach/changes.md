@@ -714,6 +714,8 @@ A judge of the text found that several values with no rule set are not marked as
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
 
+The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text, after a cold judge of the spec.
+
 ## R579
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -1604,9 +1606,13 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
 
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: text.
+
 ## R1077
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: text.
 
 ## R1078
 
@@ -1623,6 +1629,8 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 ## R1081
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: text.
 
 ## R1082
 

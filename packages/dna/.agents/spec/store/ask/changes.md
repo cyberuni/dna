@@ -1088,9 +1088,13 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
 
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: text.
+
 ## R1062
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: text.
 
 ## R1063
 
@@ -1104,9 +1108,13 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
 
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: text.
+
 ## R1066
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: text.
 
 ## R1067
 
@@ -1115,6 +1123,8 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 ## R1068
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: text.
 
 ## R1069
 
@@ -1131,3 +1141,7 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 ## R1072
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+## UC49.5
+
+A cold judge of the spec found the refusal missing, 2026-12-25 (decisions#D150). Added.

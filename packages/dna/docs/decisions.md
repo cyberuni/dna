@@ -924,10 +924,12 @@ What would change it: a circle that somebody made on purpose, where the earlier 
 
 **D154. Rare wrong answers are mended by saying what a word meant.** Agent, on 2026-12-26, on [dna#109](https://github.com/cyberuni/dna/issues/109), [dna#122](https://github.com/cyberuni/dna/issues/122), [dna#118](https://github.com/cyberuni/dna/issues/118) and [dna#99](https://github.com/cyberuni/dna/issues/99). Reviews had found them, and each came from a word of the specs that two people could read in two ways.
 A fact came from the one that its own edit names. A fact that it only overtakes is not where it came from, though it follows both (capture#R1021, capture#R1036). Without this, an edit ended a value that nobody named, in 352 of 95.6 million histories of five steps.
-A source that the view does not count, and that the same capture ends, gives way to the new fact (capture#R1074). The new fact follows it in every view, so nobody is told of something they cannot see.
+Two exceptions came with longer histories. What overtook a plan for the named value is there in the place of that plan, so it stands as if it came from the named value. And while the named value holds, nothing that has started took its place, whatever it came from, so an edit of one of two values leaves the other. No edit broke a rule of capture#R1037 any more in random histories of six to nine steps.
+Known, and not mended: in about 8 of a million such histories, a plain fact ends a value that is not of its line, or leaves the field empty, mostly after a removal.
+A source that the view does not count gives way to the new fact when the same capture ends what holds there for somebody who counts its author too (capture#R1074). The new fact follows it in every view, so nobody is told of something they cannot see.
 The place of a removal in a circle is where it was recorded that says what it removes (ask#R1032). A correction of only its text says nothing about what it removes, so it keeps the place. Before, it brought back a removal that somebody had taken back (D152).
 A datum that replaces several is removed with each of them, also through others. A scope that gets a timeline makes stale what was derived from the facts in it (derive#R830).
-The answers `state` and `members` give no text for a fact that another one took the place of (reach#R1102). An agent read the old text as if it held.
+The answers `state` and `members` give no text for a fact that they only mention as the one that another follows, replaces, or stands beside (reach#R1102). An agent read the old text as if it held.
 Alternatives: for the circle, let whoever corrects a removal say again what it removes, which nobody would know to do. For `names`, mark the old text as old, which changes the form of `names` for every program, and an agent can still miss it.
 What would change it: a program that needs the old text in the same answer.
 

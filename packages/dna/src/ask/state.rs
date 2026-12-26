@@ -546,15 +546,15 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     }
 
     /// Everything that came from a fact, or from one that it replaced, through any number of steps, and what overtook the
-    /// fact itself, since that ended it.
-    fn came_from(&self, id: Id) -> Result<HashSet<Id>, Refusal> {
+    /// fact itself, since that ended it. With `overtaken_too`, also what overtook one of those.
+    fn came_from(&self, id: Id, overtaken_too: bool) -> Result<HashSet<Id>, Refusal> {
         let own = self.taken(id)?.chain.clone();
         let mut next = own.clone();
         let mut found = HashSet::new();
         while let Some(at) = next.pop() {
             let mut later = self.attached(at, v::REPLACES)?;
             for one in self.attached(at, v::FOLLOWS)? {
-                if own.contains(&at) || self.came_from_it(one, at)? {
+                if overtaken_too || own.contains(&at) || self.came_from_it(one, at)? {
                     later.push(one);
                 }
             }
@@ -578,7 +578,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         }
         let taken = self.taken(named)?;
         let line = self.line_of_values(named)?;
-        let later = self.came_from(named)?;
+        let later = self.came_from(named, false)?;
+        // What overtook a plan for the named value is there from its start on in the place of that plan.
+        let later_by_plan = self.came_from(named, true)?;
         let scopes: Vec<Option<Id>> = match taken.scopes.as_slice() {
             [] => vec![None],
             all => all.iter().copied().map(Some).collect(),
@@ -614,6 +616,13 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 },
             };
             let current = self.currently(edit.thing, edit.field, scope)?;
+            // Two that hold now both did not take the place of each other, whatever they came from. Nor did what each was.
+            let mut beside = HashSet::new();
+            if current.contains(&named) {
+                for one in current.iter().filter(|one| **one != named) {
+                    beside.extend(self.taken(*one)?.chain.iter().copied());
+                }
+            }
             // It takes over all that was there up to now, or to the start of what is planned. One that had ended already
             // takes nothing from what ended it.
             let until = match current.contains(&named) {
@@ -651,7 +660,10 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 }
                 let place = self.place_in_line(id, scope, other)?;
                 let was_ended = taken.source == edit.source && old.ends(&place);
-                let came_later = later.contains(&id);
+                let is_plan = !other.started(now) && later_by_plan.contains(&id);
+                // While the named value holds, nothing that has started took its place for good.
+                let took_nothing = current.contains(&named) && other.started(now);
+                let came_later = !took_nothing && (later.contains(&id) || is_plan);
                 let is_related = was_ended
                     || taken.source == edit.source && place.ends(&old)
                     || taken.follows.iter().any(|one| its.chain.contains(one));
@@ -683,7 +695,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                     continue;
                 }
                 for before in &self.taken(later)?.follows {
-                    if self.held(*before)?.one(v::FIELD) == Some(edit.field) {
+                    if self.held(*before)?.one(v::FIELD) == Some(edit.field) && !beside.contains(before) {
                         stated.follow(*before);
                         // What stands for it now, when it was corrected.
                         let mut standing = vec![*before];

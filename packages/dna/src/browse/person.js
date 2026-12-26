@@ -13,6 +13,7 @@ export function recall(name) {
 }
 
 export function remember(name, value) {
+	// biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is not in every browser, and answers later
 	document.cookie = `dna-${name}=${encodeURIComponent(JSON.stringify(value))}; Path=/; Max-Age=31536000; SameSite=Strict`
 }
 

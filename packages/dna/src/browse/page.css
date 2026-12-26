@@ -115,6 +115,7 @@ button.main {
 	z-index: 2;
 }
 [hidden] {
+	/* biome-ignore lint/complexity/noImportantStyles: what is hidden stays hidden, whatever else gives it a display */
 	display: none !important;
 }
 header {

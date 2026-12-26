@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { goTo, heading, open, openDatumMore, search, status, table, terminalCode } from './portal.ts'
+import { goTo, heading, open, openDatumMore, search, status, table, terminalCode } from './gui.ts'
 
 describe('views', () => {
 	it('shows whom each includes, and changes it, also for what is read', async () => {

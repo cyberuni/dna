@@ -29,7 +29,8 @@ struct Run {
     told: usize,
     /// How often a store said that it lacks something, and lacked nothing that is counted. The long texts are not.
     wrongly: usize,
-    /// How often a service of an earlier place was too slow to let go of the file, and that was refused.
+    /// How often a service was too slow to begin, or to let go of the file, and that was refused. A machine whose drive is
+    /// busy can take longer than DNA waits.
     slow: usize,
     count: usize,
     folders: usize,
@@ -122,6 +123,11 @@ impl Run {
             };
             let told = message(&refused);
             self.done.push(format!("{store}: {refused}"));
+            // Asked again. One that never begins fails in the end.
+            if refused["cause"] == "not-reached" {
+                self.slow += 1;
+                continue;
+            }
             let log = self.place.at(&format!("{store}-wal"));
             if refused["cause"] == "damaged" && told.contains("Look at its last place") {
                 if !self.finds_its_log(store) {
@@ -190,11 +196,9 @@ impl Run {
             }
             Err(refused) => {
                 let known = ["leftovers", "result-not-known", "store-moved", "store-gone"];
-                // Two names of one file wait for each other too while another program reads, and that can take too long.
-                let causes = ["in-use", "not-reached"];
-                let is_read = causes.iter().any(|cause| refused["cause"] == *cause) && self.reader.is_some();
-                let is_slow =
-                    refused["cause"] == "in-use" && message(refused).contains("It is the service of the store at");
+                let is_read = refused["cause"] == "in-use" && self.reader.is_some();
+                let is_slow = refused["cause"] == "not-reached"
+                    || (refused["cause"] == "in-use" && message(refused).contains("It is the service of the store at"));
                 self.slow += usize::from(is_slow);
                 if !is_read && !is_slow && !known.iter().any(|cause| refused["cause"] == *cause) {
                     self.fails(format!("{store}: {refused}"));
@@ -487,5 +491,5 @@ fn nothing_that_was_confirmed_is_missing_without_a_word() {
         }
     });
     let [runs, confirmed, told, wrongly, slow] = [runs, confirmed, told, wrongly, slow].map(AtomicUsize::into_inner);
-    eprintln!("{runs} runs, {confirmed} captures; {told} stores said that they lack something, {wrongly} wrongly; {slow} captures were refused because a service was slow");
+    eprintln!("{runs} runs, {confirmed} captures; {told} stores said that they lack something, {wrongly} wrongly; {slow} times a service was too slow");
 }

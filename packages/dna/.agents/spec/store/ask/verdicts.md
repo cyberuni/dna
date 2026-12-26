@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 7 | R1140 did not say which of the merged datums stands in; R1141 said thing where datum was meant; R1143 contradicted R1147 on the name of a view; R1150 did not say that a view removed by others is left out; R1149 left open which question finds both removals; R1151 named no remover for what only goes along; R1064 still gave a thing that was erased as a whole | claude-sonnet-5-6 |  |  |  | aba9bcd42606 | 2026-12-26 | 7dbcee8 |
+| README.md | 7, 3 | R1149 against R1150 on the removal of a removal; R1140 could replace a datum that was never removed; R1141 said thing in its second sentence | claude-sonnet-5-6 | That one statement can say what holds for a removed datum without naming the cases in which it is removed only in part, or for good | Each finding was on such a case: one of several merged datums, an erasure, a removal that was undone, or a view. Random stores had met these cases, and the code had one answer to each, which the text now says |  | 16506d04b44c | 2026-12-26 | 1a05925 |

@@ -628,9 +628,9 @@ flowchart TD
 
 ### UC52
 
-- **R1140** (assumed) A removed datum (K60) that is no fact is in no answer that lists what holds: not among the newest things and notes, the results of a search, the matches of words, what connects a datum, the members of a set, the threads, the messages that wait, the datums that some steps lead to, or the kept answers that were derived from something. Where only some of the datums that are merged are removed, the newest things, a search, an alias, and a name give in their place the one of the others that was recorded first (E920).
+- **R1140** (assumed) A removed datum (K60) that is no fact is in no answer that lists what holds: not among the newest things and notes, the results of a search, the matches of words, what connects a datum, the members of a set, the threads, the messages that wait, the datums that some steps lead to, or the kept answers that were derived from something. Where only some of the datums that are merged are removed, and the one that the newest things, a search, an alias, or a name would give is one of these, they give the one recorded first of the others (E920).
   <!-- ail sdd.from: UC52, dna-spec; sdd.decided-by: decisions#D151 -->
-- **R1141** (assumed) What only says something of a removed datum goes with it, and is in none of the answers of R1140 either. This is so for a fact when each datum that it is about is removed, for a membership when its member or its set is, and for an alias, with its text, when each datum that it leads to is. A fact about a fact follows the thing that the other one is about. A note stays, because it says something by itself (E920).
+- **R1141** (assumed) What only says something of a removed datum goes with it, and is in none of the answers of R1140 either. This is so for a fact when each datum that it is about is removed, for a membership when its member or its set is, and for an alias, with its text, when each datum that it leads to is. A fact about a fact follows the datum that the other one is about. A note stays, because it says something by itself (E920).
   <!-- ail sdd.from: UC52; sdd.decided-by: decisions#D151 -->
 - **R1142** (assumed) A question that names a removed datum by its identity is answered as if it were not removed: what it holds, its state, its aliases, its members, and what connects it. `get` says what removed it, as `removed_by` (E921).
   <!-- ail sdd.from: UC52; sdd.decided-by: decisions#D151 -->
@@ -648,7 +648,7 @@ flowchart TD
   <!-- ail sdd.from: UC52; sdd.decided-by: decisions#D151 -->
 - **R1149** (assumed) Once a datum is brought back, each answer about the present is as it was before the removal, as far as nothing else was recorded, except that a question that names one of the two removals, or that asks for the changes of the store, still finds them. A question for what is removed (R1150) then gives neither (E923).
   <!-- ail sdd.from: UC52; sdd.decided-by: decisions#D151 -->
-- **R1150** (assumed) A question for what is removed gives each removal that is in effect in the view in use, the one recorded last first, each with what it removes, who recorded it, and when. It can be asked for in parts. The record of an erasure is not among them, and neither is the removal of a view by somebody whom the view in use does not include (E924).
+- **R1150** (assumed) A question for what is removed gives each removal that is in effect in the view in use, the one recorded last first, each with what it removes, who recorded it, and when. It can be asked for in parts. The record of an erasure is not among them, and neither is a removal of a removal, or the removal of a view by somebody whom the view in use does not include (E924).
   <!-- ail sdd.from: UC52; sdd.decided-by: decisions#D151 -->
 - **R1151** (assumed) A search and a question for words that also take what no longer holds find what is removed, and what goes with it, as before the removal. The answer says what removed each datum that is removed (R1145), and for what goes with one, what removed that one (E921).
   <!-- ail sdd.from: UC52, R1067; sdd.decided-by: decisions#D151 -->

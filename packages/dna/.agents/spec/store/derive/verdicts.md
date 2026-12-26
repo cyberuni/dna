@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 1 | R1153 could be read to hide stale answers | claude-sonnet-5-6 |  |  |  | 0e8b69f378e4 | 2026-12-26 | 7dbcee8 |
+| README.md | 1, 0 |  | claude-sonnet-5-6 |  |  |  | fb0a55428563 | 2026-12-26 | 1a05925 |

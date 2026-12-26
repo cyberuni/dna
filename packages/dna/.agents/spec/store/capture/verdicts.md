@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 4 | R1130 contradicted that a reason is recorded; R1132 did not cover an erasure of one of several merged; R1135 left open who counts for corrections; R1136 ran two refusals together | claude-sonnet-5-6 |  |  |  | fe9ab649fc12 | 2026-12-26 | 7dbcee8 |
+| README.md | 4, 1 | R1135 could count a removal that was undone | claude-sonnet-5-6 | That one statement can say what holds for a removed datum without naming the cases in which it is removed only in part, or for good | Each finding was on such a case: one of several merged datums, an erasure, a removal that was undone, or a view. Random stores had met these cases, and the code had one answer to each, which the text now says |  | de28887a99ef | 2026-12-26 | 1a05925 |

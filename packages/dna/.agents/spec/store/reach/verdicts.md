@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 7 | R1170 left open whether the lines are for facts; R1170 did not say how the view is chosen; R1171 used it for two things; R1173 did not cover several removals or a view; R1174 ran facts and fields together; R1175 did not define old facts nor what was erased before; R1176 did not give the value of became | claude-sonnet-5-6 |  |  |  | a7d4a90cba6b | 2026-12-26 | 7dbcee8 |
+| README.md | 7, 4 | R1173 against R1176 on what was erased; R1173 left out an alias; R1175 left open where an old name counts; R1175 left open a request for only erased datums | claude-sonnet-5-6 | That one statement can say what holds for a removed datum without naming the cases in which it is removed only in part, or for good | Each finding was on such a case: one of several merged datums, an erasure, a removal that was undone, or a view. Random stores had met these cases, and the code had one answer to each, which the text now says |  | 8b1e2635c90f | 2026-12-26 | 1a05925 |

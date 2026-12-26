@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 5 | R1162 contradicted R413 on the record; R404 lacked its exceptions; UC13 success lacked its exceptions; R1160 used it for two things; R1161 left open how deep facts about facts go | claude-sonnet-5-6 |  |  |  | ba8fc373dcf1 | 2026-12-26 | 7dbcee8 |
+| README.md | 5, 0 |  | claude-sonnet-5-6 |  |  |  | e02083bc6ac4 | 2026-12-26 | 1a05925 |

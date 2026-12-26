@@ -1727,3 +1727,5 @@ Second cold judge, 2026-12-26. The other statements say which facts are given. U
 An independent review of dna#125, 2026-12-26 (decisions#D154). An edit from an earlier time names the old fact as `added beside` too. Updated: text. Updated through the command: text.
 
 Cold judge, 2026-12-26, in the first of the two rounds that were allowed after the stop. It was not clear which text is given, how short it is, and which past a question means, and the name of the output field was pinned. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26, in the second of the two rounds that were allowed after the stop. A question has two times, and it was not clear what is cut. No judge has read this text yet. Updated: text. Updated through the command: text.

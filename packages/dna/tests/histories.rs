@@ -485,4 +485,13 @@ fn an_edit_from_an_earlier_time_leaves_its_own_value() {
         [2],
         "R1037"
     );
+    // The same where the value that gave way to the plan was corrected to a plan too.
+    let story = [
+        Plain(0, None),
+        Change(0, 0, PLANNED),
+        Correct(0, 0, PLANNED),
+        Change(1, 1, None),
+        Change(3, 0, None),
+    ];
+    assert_eq!(World::after(&story, Written::Today).holds(LATER), [4], "R1037");
 }

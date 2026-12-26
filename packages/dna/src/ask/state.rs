@@ -594,13 +594,20 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 for before in &self.taken(later)?.follows {
                     if self.held(*before)?.one(v::FIELD) == Some(edit.field) {
                         stated.follow(*before);
-                        // One that has not started never holds then, whoever said it.
-                        let is_own = self.taken(*before)?.source == edit.source;
-                        let is_in_line = self.line_of_values(*before)? == line;
-                        let is_in_the_way = |span: &Span| is_in_line && (is_own || !span.started(now));
-                        if let Some(span) = self.span(*before, scope)?.filter(is_in_the_way) {
-                            if self.place_in_line(*before, scope, span)?.comes_after(&new) {
-                                stated.beside(*before);
+                        // What stands for it now, when it was corrected.
+                        let mut standing = vec![*before];
+                        if self.is_corrected(*before)? {
+                            standing = self.corrected_by(*before)?;
+                        }
+                        for one in standing {
+                            // One that has not started never holds then, whoever said it.
+                            let is_own = self.taken(one)?.source == edit.source;
+                            let is_in_line = self.held(one)?.is_fact() && self.line_of_values(one)? == line;
+                            let is_in_the_way = |span: &Span| is_in_line && (is_own || !span.started(now));
+                            if let Some(span) = self.span(one, scope)?.filter(is_in_the_way) {
+                                if self.place_in_line(one, scope, span)?.comes_after(&new) {
+                                    stated.beside(one);
+                                }
                             }
                         }
                         next.push(*before);

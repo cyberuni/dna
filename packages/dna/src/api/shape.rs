@@ -118,6 +118,22 @@ pub fn field<N: Network + ?Sized>(
     reader: &Reader<'_, N>,
     state: &FieldState,
 ) -> Result<Value, Failure> {
+    field_with(names, reader, state, usize::MAX)
+}
+
+/// A field read as "every" has several facts, and they do not contradict each other.
+pub fn disagree<N: Network + ?Sized>(reader: &Reader<'_, N>, state: &FieldState) -> bool {
+    let is_current = reader.schema().rule(state.field).0 == v::CURRENT;
+    is_current && matches!(&state.reading, Reading::Facts(facts) if facts.len() > 1)
+}
+
+/// The same with no more than so many of its facts.
+pub fn field_with<N: Network + ?Sized>(
+    names: &Names<'_>,
+    reader: &Reader<'_, N>,
+    state: &FieldState,
+    most: usize,
+) -> Result<Value, Failure> {
     let rule = reader.schema().rule(state.field).0;
     let mut shown = json!({
         "field": names.text(state.field), "scope": state.scope.map(|id| names.text(id)), "rule": names.text(rule),
@@ -129,6 +145,7 @@ pub fn field<N: Network + ?Sized>(
             shown["rule_set"] = reader.schema().sets_rule(state.field).into();
             shown["facts"] = facts
                 .iter()
+                .take(most)
                 .map(|one| fact(names, reader, &one.fact, &one.recording, one.source, one.in_doubt))
                 .collect::<Result<_, _>>()?;
         }
@@ -142,12 +159,6 @@ pub fn field<N: Network + ?Sized>(
     shown["unplaced"] = names.texts(&state.unplaced).into();
     shown["history_dropped"] = state.history_dropped.into();
     Ok(shown)
-}
-
-/// A field read as "every" has several facts, and they do not contradict each other.
-pub fn disagree<N: Network + ?Sized>(reader: &Reader<'_, N>, state: &FieldState) -> bool {
-    let is_current = reader.schema().rule(state.field).0 == v::CURRENT;
-    is_current && matches!(&state.reading, Reading::Facts(facts) if facts.len() > 1)
 }
 
 fn fact<N: Network + ?Sized>(

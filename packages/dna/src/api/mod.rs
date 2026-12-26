@@ -452,12 +452,17 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             others_too,
             planned_too,
             only,
+            most,
+            count_to,
             scopes_too,
             asked,
         } => {
-            if *others_too && *planned_too {
-                let why = "a question takes `others_too` without `planned_too`";
+            if *others_too && (*planned_too || most.is_some()) {
+                let why = "a question takes `others_too` without `planned_too` and `most`";
                 return Err(Failure::new("not-understood", why));
+            }
+            if count_to.is_some() && most.is_none() {
+                return Err(Failure::new("not-understood", "`count_to` goes with `most`"));
             }
             let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
             let thing = names.id(thing)?;
@@ -469,8 +474,15 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             if only.is_some() && !others_too {
                 return Err(Failure::new("not-understood", "`only` goes with `others_too`"));
             }
-            let mut told = vec![];
+            let count_to = count_to.map_or(usize::MAX, NonZeroUsize::get);
+            let mut left = most.map_or(usize::MAX, NonZeroUsize::get);
+            let (mut count, mut planned, mut counted_all, mut history_dropped) = (0, 0, true, false);
+            let (mut told, mut scopes) = (vec![], vec![]);
             for (scope, one) in reader.fields_in_scopes(thing, of)? {
+                if count + planned >= count_to {
+                    counted_all = false;
+                    break;
+                }
                 let mut state = reader.field_in(thing, one, scope)?;
                 let others = match (others_too, planned_too) {
                     (true, _) => match &only {
@@ -484,25 +496,47 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 if of.is_none() && others == Others::default() && !state.says_something() {
                     continue;
                 }
+                let held = match &state.reading {
+                    Reading::Facts(facts) => facts.len(),
+                    Reading::Total(_) => 1,
+                    Reading::NoTotal(_) => 0,
+                };
+                count += held;
+                planned += others.facts.len();
+                history_dropped |= state.history_dropped;
+                if held + others.facts.len() > 0 && scopes.last() != Some(&scope) {
+                    scopes.push(scope);
+                }
+                if left == 0 {
+                    continue;
+                }
                 let disagree = shape::disagree(&reader, &state);
                 if let (Some(only), Reading::Facts(facts)) = (&only, &mut state.reading) {
                     facts.retain(|one| only.contains(&one.fact.id));
                 }
-                let mut shown = shape::field(&names, &reader, &state)?;
+                let mut shown = shape::field_with(&names, &reader, &state, left)?;
                 if disagree {
                     shown["disagree"] = true.into();
                 }
+                left = left.saturating_sub(held);
                 if *others_too || *planned_too {
-                    shown["others"] = others
-                        .facts
-                        .iter()
+                    let first = others.facts.iter().take(left);
+                    shown["others"] = first
                         .map(|one| shape::other(&names, &reader, one))
                         .collect::<Result<_, _>>()?;
                     shown["others_dropped"] = others.history_dropped.into();
+                    left = left.saturating_sub(others.facts.len());
                 }
                 told.push(shown);
             }
             let mut told = json!({ "state": told });
+            if most.is_some() {
+                told["scopes"] = scopes.iter().map(|scope| scope.map(|id| names.text(id))).collect();
+                told["count"] = count.into();
+                told["planned_count"] = planned.into();
+                told["counted_all"] = counted_all.into();
+                told["history_dropped"] = history_dropped.into();
+            }
             if *scopes_too {
                 told["also_holds_in"] = names.texts(&reader.other_scopes(thing, of)?).into();
             }

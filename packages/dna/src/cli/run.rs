@@ -3,7 +3,7 @@
 use super::{
     browser, encode, examples, facts,
     links::MOST_OFFERED,
-    names::Names,
+    names::{is_identity, Names},
     old_answer,
     shown::{self, who, How, Shown},
     steps::{self, called, Steps, Word, ALIAS, FILE, IDENTITY, NAME, TEXT, VALUE, YOU},
@@ -774,6 +774,32 @@ impl<'a> Cli<'a> {
         }
         names.ask(&json!({ "do": "get", "ids": ids, "view": names.view_if_any(), "only_names": true }))
     }
+}
+
+/// The identities that an answer names, and not what only looks like one in what somebody wrote.
+pub fn identities(answer: &Value) -> Vec<Value> {
+    const WRITTEN: [&str; 9] = [
+        "content", "value", "name", "aliases", "says", "names", "marks", "stale", "unsure",
+    ];
+    // What a total was and is now is written by somebody. Of anything else, `was` and `now` name facts.
+    let is_total = |all: &Map<String, Value>| all.contains_key("thing") && all.contains_key("was");
+    let mut found = vec![];
+    let mut open = vec![answer];
+    while let Some(at) = open.pop() {
+        match at {
+            Value::String(text) if is_identity(text) => found.push(at.clone()),
+            Value::Array(all) => open.extend(all),
+            Value::Object(all) => open.extend(
+                all.iter()
+                    .filter(|(name, _)| {
+                        !WRITTEN.contains(&name.as_str()) && !(is_total(all) && ["was", "now"].contains(&name.as_str()))
+                    })
+                    .map(|(_, one)| one),
+            ),
+            _ => {}
+        }
+    }
+    found
 }
 
 /// Does the command, or gives `false` when a group was typed alone.

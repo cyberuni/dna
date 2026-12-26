@@ -37,6 +37,10 @@ pub enum Request {
         planned_too: bool,
         /// Gives only these of the facts, whether or not they hold. For a question with `others_too`.
         only: Option<Vec<String>>,
+        /// Gives no more facts than so many, of the first fields, and tells how many there are.
+        most: Option<NonZeroUsize>,
+        /// Goes on to the next field only while it has counted fewer than so many. For a question with `most`.
+        count_to: Option<NonZeroUsize>,
         /// Tells also in which other scopes a fact about the thing holds.
         #[serde(default)]
         scopes_too: bool,

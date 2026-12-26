@@ -1878,8 +1878,60 @@ fn a_question_for_a_state_names_the_facts_that_it_wants() {
     assert_eq!(planned["state"][0]["others"].as_array().unwrap().len(), 1, "R1111");
     for wrong in [
         json!({ "only": [ids[0]] }),
+        json!({ "count_to": 3 }),
         json!({ "others_too": true, "planned_too": true }),
+        json!({ "others_too": true, "most": 3 }),
     ] {
-        assert_eq!(ask(store, about(wrong)), Err("not-understood".into()), "R1111");
+        assert_eq!(ask(store, about(wrong)), Err("not-understood".into()), "R1111, R1112");
     }
+}
+
+#[test]
+fn a_question_for_a_state_gives_the_first_facts_and_counts_the_rest() {
+    let store = &mut Memory::default();
+    let (me, ann, _) = ann_with_a_job(store);
+    let fields = one_after_the_other(store, &me, 10, |n| json!({ "content": format!("field {n}") }));
+    let facts = one_after_the_other(
+        store,
+        &me,
+        20,
+        |n| json!({ "content": n, "connects": { "subject": ann, "field": fields[n / 2] } }),
+    );
+    let asked = json!({ "view": "work" });
+    let whole = ok(store, json!({ "do": "state", "thing": ann, "asked": asked }));
+    assert_eq!(whole["state"].as_array().unwrap().len(), 10);
+    let first = |state: &Value| -> Vec<Value> {
+        let all = state["state"].as_array().unwrap().iter();
+        all.flat_map(|field| field["facts"].as_array().unwrap().clone())
+            .collect()
+    };
+    assert_eq!(first(&whole).len(), 10, "{facts:?}");
+    let part = |store: &mut Memory, most: usize, count_to: Option<usize>| {
+        let request = json!({ "do": "state", "thing": ann, "most": most, "count_to": count_to, "asked": asked });
+        ok(store, request)
+    };
+    let some = part(store, 3, None);
+    assert_eq!(first(&some), first(&whole)[..3], "R1112");
+    assert_eq!(
+        (&some["count"], &some["counted_all"]),
+        (&json!(10), &json!(true)),
+        "R1112: {some}"
+    );
+    assert_eq!(
+        (&some["planned_count"], &some["scopes"]),
+        (&json!(0), &json!([null])),
+        "R1112: {some}"
+    );
+    let some = part(store, 3, Some(5));
+    assert_eq!(
+        (&some["count"], &some["counted_all"]),
+        (&json!(5), &json!(false)),
+        "R1112: {some}"
+    );
+    let some = part(store, 3, Some(10));
+    assert_eq!(
+        (&some["count"], &some["counted_all"]),
+        (&json!(10), &json!(true)),
+        "R1112: {some}"
+    );
 }

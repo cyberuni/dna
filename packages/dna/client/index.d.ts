@@ -122,7 +122,8 @@ export interface Requests {
 	 * answer names the other scopes in which a fact about the thing holds.
 	 *
 	 * For a thing with a long history: `only` leaves out every fact but these, for a question with `others_too`.
-	 * `planned_too` gives of the others only those that start later and still stand.
+	 * `planned_too` gives of the others only those that start later and still stand. `most` gives the first facts, and
+	 * tells how many there are. With `count_to`, it stops at the first field after so many.
 	 */
 	state: {
 		thing: Id
@@ -130,6 +131,8 @@ export interface Requests {
 		others_too?: boolean
 		only?: Id[]
 		planned_too?: boolean
+		most?: number
+		count_to?: number
 		scopes_too?: boolean
 		asked?: Asked
 	}
@@ -466,6 +469,14 @@ export interface Answers {
 	state: {
 		state: FieldState[]
 		also_holds_in?: Id[]
+		/** This and what follows is given when the question asked for `most`: how many facts hold, a total counted as one. */
+		count?: number
+		planned_count?: number
+		/** Whether all were counted. Without it, there can be more. */
+		counted_all?: boolean
+		/** The scopes that these are in. */
+		scopes?: (Id | null)[]
+		history_dropped?: boolean
 	} & Named
 	members: { sets: ({ scope: Id | null; members: Member[] } & Further)[] } & Named
 	/** `null` when the scope uses ordinary dates. */

@@ -596,6 +596,8 @@ Cold review of the code, 2026-12-23. That service can be the last one that holds
 
 dna#50, 2026-12-26 (decisions#D156). It goes on, but an unused one no longer for an hour. The reason stays: it can be the last that holds the data. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D156.
 
+The rest of the last finding of the cold judge, as the brief of the work asked, 2026-12-26. Gone means that no file is there. Updated: text. Updated through the command: text.
+
 ## UC17.12
 
 Cold judge for R571, 2026-12-23. The service refuses such a request already. Whether it may be replaced was open, and a new one would make an empty store in its place.
@@ -607,6 +609,8 @@ Cold judge for R571, 2026-12-23. The service refuses such a request already. Whe
 Second cold judge for R571, 2026-12-23. Other criteria name other causes for a request, such as R513 to R515, R555, and R556. Updated through the command: text. Updated through the command: text.
 
 dna#50, 2026-12-26 (decisions#D156). It goes on, but an unused one no longer for an hour. The reason stays: it can be the last that holds the data. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D156.
+
+The rest of the last finding of the cold judge, as the brief of the work asked, 2026-12-26. Gone means that no file is there. Updated: text. Updated through the command: text.
 
 ## R573
 
@@ -1705,6 +1709,8 @@ Cold judge, 2026-12-26. It was not clear which requests count, and what another 
 Second cold judge, 2026-12-26. copy#R724 says what holds there. Updated: text. Updated through the command: text.
 
 Third cold judge, 2026-12-26. R571 and R572 are only about a place with no file. Updated: text. Updated through the command: text.
+
+An independent review of dna#125, 2026-12-26 (decisions#D156). Somebody can go on with a file that was moved, and the end of the old service then writes into it. So the shorter time is only for a file that nobody can open any more. Updated: text. Updated through the command: text.
 
 ## R1102
 

@@ -670,7 +670,7 @@ impl Show {
         }
         if is_cut && !cli.out.full {
             told.put("more", true);
-            told.steps.again_full();
+            told.steps.again_full(Some(view));
         }
         let mut next: Vec<Vec<Word>> = also_in
             .iter()
@@ -786,7 +786,7 @@ impl Show {
             told.put("connects", rows.collect::<Vec<_>>());
             if connects.len() < count && !cli.out.full {
                 told.put("more", true);
-                told.steps.again_full();
+                told.steps.again_full(None);
             }
         }
         told.put("note", note);

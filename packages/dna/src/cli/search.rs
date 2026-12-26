@@ -444,7 +444,7 @@ impl Search {
         }
         if is_cut && !cli.out.full {
             told.put("more", true);
-            told.steps.again_full();
+            told.steps.again_full(Some(&view));
         }
         if let Some(first) = first.as_ref().and_then(Value::as_str) {
             let show = command(&["datum", "show", first]);

@@ -478,7 +478,7 @@ impl Show {
         }
         if count > most {
             listing.put("more", true);
-            listing.steps.again_full();
+            listing.steps.again_full(Some(view));
         }
         for words in self.in_scopes(&also_in) {
             listing.steps.command(&words, Some(view));
@@ -1216,7 +1216,7 @@ fn tell(cli: &Cli<'_>, names: &Names<'_>, view: &str, account: Account<'_>) -> R
     }
     if rows.len() > shown {
         listing.put("more", true);
-        listing.steps.again_full();
+        listing.steps.again_full(Some(view));
     }
     for words in next {
         listing.steps.command(&words, Some(view));

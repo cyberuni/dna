@@ -119,7 +119,7 @@ impl Inbox {
         );
         if messages.len() > shown {
             listing.put("more", true);
-            listing.steps.again_full();
+            listing.steps.again_full(Some(&view));
         }
         if let Some(first) = rows.first() {
             let message = first["id"].as_str().unwrap_or_default();

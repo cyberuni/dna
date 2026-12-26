@@ -35,8 +35,9 @@ enum Holder {
 
 /// Whether this process may write to the store: no service has the file open with another log. Other programs may, as
 /// SQLite is made for that. `file` stays open for as long as this process has the store open.
-pub fn is_alone(file: &File) -> bool {
-    holding(file).into_iter().all(|process| known(process, file).is_none())
+pub fn is_alone(file: &File, store: &Path) -> bool {
+    let mut holders = holding(file, store).into_iter();
+    holders.all(|process| known(process, file, store).is_none())
 }
 
 /// Has the service of an earlier place of this file put everything into it and end. Refused when a process goes on.
@@ -47,9 +48,9 @@ pub fn make_way(store: &Path) -> Result<(), Failure> {
     };
     let until = Instant::now() + PATIENCE;
     let mut before = None;
-    while let Some((process, holder)) = holding(&file)
+    while let Some((process, holder)) = holding(&file, store)
         .into_iter()
-        .find_map(|process| Some((process, known(process, &file)?)))
+        .find_map(|process| Some((process, known(process, &file, store)?)))
     {
         if Instant::now() >= until {
             return Err(in_use(store, process, holder));
@@ -86,7 +87,7 @@ pub fn shares_its_log(store: &Path) -> Result<(), Failure> {
 fn stranger(store: &Path) -> Option<Option<u32>> {
     // Nothing of this process has the store open yet, so the files may be closed again.
     let (file, shared) = (File::open(store).ok()?, File::open(beside(store, "-shm")).ok()?);
-    let (all, sharing) = (holding(&file), holding(&shared));
+    let (all, sharing) = (holding(&file, store), holding(&shared, &beside(store, "-shm")));
     // One that has another store open, which was here before.
     let other = sharing.iter().find(|process| !all.contains(process));
     let any = || sharing.first().filter(|_| knows_another_log(store));
@@ -142,14 +143,18 @@ fn in_use(store: &Path, process: Option<u32>, holder: Holder) -> Failure {
 
 /// The other processes that hold a lock on the file, as SQLite does. `None` is one that the system does not name.
 #[cfg(unix)]
-fn holding(file: &File) -> Vec<Option<u32>> {
+fn holding(file: &File, place: &Path) -> Vec<Option<u32>> {
     use rustix::process::{fcntl_getlk, Flock, FlockType};
     // A lock that nobody else could hold meanwhile.
     let Ok(Some(held)) = fcntl_getlk(file, &Flock::from(FlockType::WriteLock)) else {
         return vec![];
     };
-    // The system names one of them. Linux has a list of the others.
+    // The system names one of them, which can be another program. Linux has a list of the others.
     let mut all = vec![held.pid.map(|process| process.as_raw_nonzero().get().unsigned_abs())];
+    if !cfg!(target_os = "linux") {
+        let users = processes::users_by_lsof(place).into_iter();
+        all.extend(users.filter(|process| *process != std::process::id()).map(Some));
+    }
     if let Ok(number) = file.metadata().map(|file| std::os::unix::fs::MetadataExt::ino(&file)) {
         let list = std::fs::read_to_string("/proc/locks").unwrap_or_default();
         let mut has_no_owner = !cfg!(target_os = "linux");
@@ -194,12 +199,12 @@ fn has_open(process: u32, file: &File) -> bool {
 
 /// Windows does not let a file be moved that a process has open.
 #[cfg(not(unix))]
-fn holding(_: &File) -> Vec<Option<u32>> {
+fn holding(_: &File, _: &Path) -> Vec<Option<u32>> {
     vec![]
 }
 
 /// `None` for a program that is not DNA, or is one only by its library. SQLite keeps those and DNA apart.
-fn known(process: Option<u32>, file: &File) -> Option<Holder> {
+fn known(process: Option<u32>, file: &File, store: &Path) -> Option<Holder> {
     let Some(process) = process else {
         return Some(Holder::Unseen);
     };
@@ -228,7 +233,7 @@ fn known(process: Option<u32>, file: &File) -> Option<Holder> {
     });
     // It can have ended meanwhile, and its number says nothing then.
     served.or_else(|| {
-        holding(file)
+        holding(file, store)
             .contains(&Some(process))
             .then_some(Holder::WithoutDoor(typed))
     })

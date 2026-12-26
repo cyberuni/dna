@@ -311,3 +311,49 @@ fn the_commands_of_a_refusal_work_in_a_folder_of_any_name() {
     fs::remove_file(place.at(&format!("{store}-wal"))).unwrap();
     lacks_its_log(&place, &store, &said);
 }
+
+/// What a program shares with DNA about the log is then about the log of the store that was here before.
+///
+/// reach#R1120
+#[test]
+fn a_program_that_knows_another_log_is_named_until_it_ends() {
+    let (place, mut said) = Place::new();
+    place.dna("b/x.dna", &["view", "new", "home", "--by", "Ada"]).unwrap();
+    place.kill("a/x.dna");
+    let reader = reads(&place, "b/x.dna");
+    place.kill("b/x.dna");
+    place.moves("a/x.dna", "b/x.dna", WITH_LOG);
+    let refused = place.say("b/x.dna", "lost", 1).unwrap_err();
+    assert_eq!(refused["cause"], "in-use", "{refused}");
+    assert!(message(&refused).contains(&std::process::id().to_string()), "{refused}");
+    drop(reader);
+    said.extend(place.say("b/x.dna", "after", 3).unwrap());
+    place.holds("b/x.dna", &said);
+}
+
+/// A service was killed after it wrote the first part of the log into the file, and before the last.
+///
+/// copy#R1108
+#[test]
+fn a_file_that_was_cut_short_says_where_to_look_for_its_log() {
+    let (place, mut said) = Place::new();
+    place.stop();
+    let long = "x".repeat(50_000);
+    said.extend(place.say("a/x.dna", &long, 4).unwrap());
+    place.kill("a/x.dna");
+    let log = fs::read(place.at("a/x.dna-wal")).unwrap();
+    let size = u32::from_be_bytes(log[8..12].try_into().unwrap()) as usize;
+    let mut parts = log[32..].chunks_exact(24 + size).rev();
+    let first = parts.find(|part| part[..4] == [0, 0, 0, 1]).unwrap();
+    let mut file = fs::read(place.at("a/x.dna")).unwrap();
+    file[..size].copy_from_slice(&first[24..]);
+    fs::write(place.at("a/x.dna"), file).unwrap();
+    place.moves("a/x.dna", "b/x.dna", FILE);
+    let refused = place.dna("b/x.dna", &["change", "list"]).unwrap_err();
+    assert_eq!(refused["cause"], "damaged", "{refused}");
+    let own = format!("move that to {}", place.text("b/x.dna-wal"));
+    assert!(message(&refused).contains(&own), "{refused}");
+    let _ = place.dna("b/x.dna", &["service", "stop"]);
+    place.moves("a/x.dna", "b/x.dna", &["-wal"]);
+    place.holds("b/x.dna", &said);
+}

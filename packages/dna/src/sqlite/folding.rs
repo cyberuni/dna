@@ -81,11 +81,11 @@ pub fn together(path: &Path) -> Together {
         return Together::Unsaid;
     };
     if both == alone {
-        // The log says nothing of its own, unless it holds the very note that the file has.
-        return match alone.filter(|fold| fold.needs_log) {
-            None => Together::Unsaid,
+        // The log says nothing of its own, unless it holds the very line that the file has.
+        return match alone {
             Some(fold) if holds(&beside(path, "-wal"), &fold.name) => Together::GoesOn,
-            Some(_) => Together::OtherLog,
+            Some(fold) if fold.needs_log => Together::OtherLog,
+            _ => Together::Unsaid,
         };
     }
     let Some(both) = both else {
@@ -301,6 +301,8 @@ impl Sqlite {
         let folded = self.fold_whole(folding, Instant::now() + patience)?;
         if folded.is_none() && !has_note() {
             let process = folding.reads_earlier(i64::MAX).unwrap_or(0);
+            // Nothing was confirmed, so whoever copies the store now lacks nothing.
+            self.end_note_now()?;
             return Err(Refusal::Read(process));
         }
         self.hold(folding)

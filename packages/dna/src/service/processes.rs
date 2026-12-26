@@ -22,6 +22,13 @@ pub fn files_by_lsof(process: u32) -> Option<Vec<PathBuf>> {
     Some(files.map(PathBuf::from).collect())
 }
 
+/// The processes that have a file open, as macOS tells it. It is public so that a test tries it on Linux too.
+pub fn users_by_lsof(place: &Path) -> Vec<u32> {
+    let told = said("lsof", &["-w", "-n", "-P", "-F", "p", "--", &place.to_string_lossy()]).unwrap_or_default();
+    let users = told.lines().filter_map(|line| line.strip_prefix('p')?.parse().ok());
+    users.collect()
+}
+
 /// The file of the program that a process runs, and not of a shell or another program around it.
 pub fn runs(process: u32) -> Option<PathBuf> {
     if !cfg!(target_os = "linux") {

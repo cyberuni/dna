@@ -235,11 +235,12 @@ impl Run {
             }
             // So long that the log is put into the file meanwhile.
             3 => {
-                let long = "y".repeat(400_000);
+                let long = "y".repeat(100_000);
                 for _ in 0..12 {
-                    let _ = self
-                        .place
-                        .dna(&store, &["datum", "add", &long[..100_000], "--by", "Ada"]);
+                    let typed = ["datum", "add", &long, "--by", "Ada"];
+                    if self.place.dna(&store, &typed).is_err() {
+                        break;
+                    }
                 }
                 self.capture(&store, 1);
             }

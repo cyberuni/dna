@@ -234,7 +234,7 @@ impl Kept {
     pub fn is_alone(&self) -> bool {
         #[cfg(unix)]
         if let Some(file) = &self.open {
-            return super::elsewhere::is_alone(file);
+            return super::elsewhere::is_alone(file, &self.place);
         }
         true
     }

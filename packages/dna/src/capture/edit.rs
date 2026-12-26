@@ -4,6 +4,7 @@ use super::{Capture, CaptureRefusal, NewDatum, Ref};
 use crate::{
     ask::{moment, Network, Reader, Refusal, Settings, Starts, Taking},
     datum::{vocabulary as v, Content, Id},
+    derive::sources_of,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +29,8 @@ pub struct Edit {
     pub value: Option<Id>,
     pub meaning: Option<Meaning>,
     pub start: Option<Start>,
+    /// What the new fact was worked out from, in place of what the fact before was.
+    pub derived_from: Option<Vec<Id>>,
     pub by: Option<Ref>,
     pub from: Option<Ref>,
     pub why: Option<Ref>,
@@ -56,6 +59,7 @@ impl Edit {
             value: None,
             meaning: None,
             start: None,
+            derived_from: None,
             by: Some(by.into()),
             from: None,
             why: None,
@@ -105,6 +109,15 @@ impl Edit {
         edited.content = self.content.clone();
         if let Some(value) = self.value {
             edited = edited.link(v::VALUE, value);
+        }
+        // A correction that names no sources keeps those of what it replaces, as they were read then (K38).
+        let derived_from = match &self.derived_from {
+            Some(named) => named.clone(),
+            None if meaning == Meaning::Happened => sources_of(&reader, self.fact)?,
+            None => vec![],
+        };
+        for source in derived_from {
+            edited = edited.link(v::DERIVED_FROM, source);
         }
         let scopes = reader.scopes_of(self.fact)?;
         for scope in &scopes {

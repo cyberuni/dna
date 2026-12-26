@@ -37,6 +37,16 @@ pub fn sources<N: Network + ?Sized>(reader: &Reader<'_, N>, answer: Id) -> Resul
     }
 }
 
+/// Whether it is a kept answer (K38).
+pub fn is_kept<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Result<bool, Refusal> {
+    Ok(sources(reader, id)?.is_some())
+}
+
+/// What a kept answer was worked out from, and nothing for any other datum.
+pub fn sources_of<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Result<Vec<Id>, Refusal> {
+    Ok(sources(reader, id)?.map_or(vec![], |sources| sources.all))
+}
+
 /// When a source was read (K40).
 pub struct Read {
     pub moment: Moment,

@@ -189,7 +189,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     }
 
     /// Recorded by the chosen point.
-    fn is_recorded(&self, id: Id) -> Result<bool, Refusal> {
+    pub(super) fn is_recorded(&self, id: Id) -> Result<bool, Refusal> {
         Ok(id <= self.cut
             || (!self.also.is_empty()
                 && self
@@ -245,7 +245,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     }
 
     /// Recorded by the chosen point, by an author that counts. The starting vocabulary always counts.
-    pub(crate) fn counted(&self, id: Id) -> Result<bool, Refusal> {
+    pub fn counted(&self, id: Id) -> Result<bool, Refusal> {
         if id.is_vocabulary() {
             return Ok(true);
         }
@@ -665,7 +665,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(self.in_scope(id, scope)? || ((datum.is_correction() || datum.is_removal()) && !datum.is_fact()))
     }
 
-    pub(crate) fn holds_in_time(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+    pub fn holds_in_time(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
         let datum = self.held(id)?;
         let at = self.at(scope)?;
         let Some(span) = self.span(id, scope)? else {

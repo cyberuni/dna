@@ -7,7 +7,8 @@ mod reach;
 mod source;
 
 pub use judge::{Judge, Report};
-pub use reach::{Derived, Wanted};
+pub use reach::{kept, Derived, Wanted};
+pub use source::{is_kept, sources_of};
 
 use crate::{
     ask::Refusal,

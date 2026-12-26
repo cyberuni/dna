@@ -2,12 +2,13 @@
 
 use super::{names::Names, Failure};
 use crate::{
-    ask::{moment, FieldState, Member, Network, Other, Reader, Reading},
+    ask::{moment, FieldState, Found, Member, Network, Other, Reader, Reading},
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
-    derive::{Cause, Reason, Report, State, Why},
+    derive::{self, Cause, Judge, Reason, Report, State, Why},
     follow::{Change, Kind},
 };
 use serde_json::{json, Map, Value};
+use std::cell::RefCell;
 
 pub fn to_content(value: &Value) -> Result<Option<Content>, Failure> {
     Ok(match value {
@@ -159,14 +160,77 @@ pub fn report<N: Network + ?Sized>(
     let mut shown = datum(names, &held);
     let by = network.recording(report.answer)?;
     shown["recording"] = by.map(|by| recording(names, &by)).into();
-    shown["state"] = match report.state {
+    (shown["state"], shown["because"]) = judged(names, report);
+    Ok(shown)
+}
+
+/// A thing or a note that was found, and why.
+pub fn found<N: Network + ?Sized>(
+    names: &Names<'_>,
+    reader: &Reader<'_, N>,
+    found: &Found,
+    scope: Option<Id>,
+    judge: Option<&RefCell<Judge<'_, N>>>,
+) -> Result<Value, Failure> {
+    let captured = |id: Id| -> Result<Value, Failure> {
+        let held = reader.network().find(id)?.ok_or_else(|| Failure::not_held(id))?;
+        let mut shown = datum(names, &held);
+        let by = reader.network().recording(id)?;
+        shown["recording"] = by.map(|by| recording(names, &by)).into();
+        Ok(shown)
+    };
+    let became = |shown: &mut Value, id: Id, scope: Option<Id>| -> Result<(), Failure> {
+        let became = reader.became(id, scope)?;
+        let parts = [
+            ("corrected_by", became.corrected_by),
+            ("removed_by", became.removed_by),
+            ("ended_by", became.ended_by),
+        ];
+        for (name, by) in parts.into_iter().filter(|(_, by)| !by.is_empty()) {
+            shown[name] = names.texts(&by).into();
+        }
+        if became.starts_later {
+            shown["starts_later"] = true.into();
+        }
+        Ok(())
+    };
+    let mut thing = captured(found.datum)?;
+    thing["by_name"] = found.by_name.into();
+    if !found.datum.is_vocabulary() {
+        became(&mut thing, found.datum, None)?;
+    }
+    let mut fits = vec![];
+    for fit in &found.fits {
+        let mut shown = captured(fit.datum)?;
+        shown["holds"] = fit.holds.into();
+        if let Some(connection) = fit.alias {
+            shown["alias"] = names.text(connection).into();
+        }
+        if !fit.holds {
+            became(&mut shown, fit.alias.unwrap_or(fit.datum), scope)?;
+        } else if let Some(judge) = judge {
+            if derive::is_kept(reader, fit.datum)? {
+                let report = judge.borrow_mut().report(fit.datum)?;
+                (shown["state"], shown["because"]) = judged(names, &report);
+            }
+        }
+        fits.push(shown);
+    }
+    thing["fits"] = fits.into();
+    Ok(thing)
+}
+
+/// Whether a kept answer still stands, and why not.
+fn judged(names: &Names<'_>, report: &Report) -> (Value, Value) {
+    let state = match report.state {
         State::Fresh => "fresh",
         State::Stale => "stale",
         State::Unknown => "unknown",
-    }
-    .into();
-    shown["because"] = report.because.iter().map(|one| reason(names, one)).collect();
-    Ok(shown)
+    };
+    (
+        state.into(),
+        report.because.iter().map(|one| reason(names, one)).collect(),
+    )
 }
 
 fn reason(names: &Names<'_>, reason: &Reason) -> Value {

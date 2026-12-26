@@ -108,6 +108,8 @@ export interface Requests {
 		value?: Id
 		meaning?: 'happened' | 'recorded wrongly'
 		starts?: string
+		/** What the new value was worked out from. Without it, what happened keeps the sources of the old value. */
+		derived_from?: Id[]
 		view?: string
 		by: Id
 		/** More facts to edit in the same capture, with the same meaning and start: all are kept, or none. */
@@ -132,6 +134,24 @@ export interface Requests {
 	 * `corrected_too`, also those that were corrected or removed.
 	 */
 	words: { words: string; corrected_too?: boolean; listed_only?: boolean; part?: Part; asked?: Asked }
+	/**
+	 * The things and notes that fit all that is given, each once. Something has to be given. `asked.at` does not go with
+	 * `derived_from` or `stale`.
+	 */
+	search: {
+		words?: string
+		/** Facts that hold: a content, or a datum as `value`. */
+		facts?: { field: Id; content?: Content; value?: Id }[]
+		/** Only what was worked out from each of these, directly or through others. */
+		derived_from?: Id[]
+		/** Only what is stale. */
+		stale?: boolean
+		/** Also by what was corrected or removed, what ended, and what starts later. */
+		history_too?: boolean
+		/** For each scope. 30 without it, and 1000 at most. */
+		most?: number
+		asked?: Asked
+	}
 	connecting: {
 		connects: { to: Id; role?: Id }[]
 		/** Also give what was corrected or removed. */
@@ -287,6 +307,34 @@ export interface Match extends Datum {
 	recording: Recording | null
 }
 
+/** What became of a datum. Each is given only when there is something to say. */
+export interface BecameOf {
+	corrected_by?: Id[]
+	removed_by?: Id[]
+	ended_by?: Id[]
+	starts_later?: true
+}
+
+/** A datum that fitted a search. */
+export interface Fit extends Datum, BecameOf {
+	recording: Recording | null
+	/** False only with `history_too`. */
+	holds: boolean
+	/** What connects this text as an alias. */
+	alias?: Id
+	/** Of a kept answer, unless the search asked about a moment in the world. */
+	state?: Freshness
+	because?: Reason[]
+}
+
+/** A thing or a note that a search found, with one datum or more that fitted each part of what was asked for. */
+export interface Found extends Datum, BecameOf {
+	recording: Recording | null
+	/** Whether it is called so. These come first. */
+	by_name: boolean
+	fits: Fit[]
+}
+
 /** A datum that says the words that were asked for. */
 export interface Said extends Datum {
 	/**
@@ -403,6 +451,20 @@ export interface Answers {
 			more: boolean
 			next: string | null
 			/** A fact that would have been a match, had it held the words, is dropped. */
+			history_dropped: boolean
+		}[]
+	} & Named
+	/** For each scope. */
+	search: {
+		answers: {
+			scope: Id | null
+			/** How many there are, or at least that many when not all was looked at. */
+			count: number
+			counted_all: boolean
+			datums: Found[]
+			/** Other scopes in which something fits. */
+			also_in: Id[]
+			/** A fact that would have been a match, had it held what was asked for, is dropped. */
 			history_dropped: boolean
 		}[]
 	} & Named

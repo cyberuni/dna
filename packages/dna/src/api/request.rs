@@ -108,6 +108,23 @@ pub enum Request {
         #[serde(default)]
         asked: Asked,
     },
+    /// The things and notes that fit everything that is asked for.
+    Search {
+        words: Option<String>,
+        #[serde(default)]
+        facts: Vec<AskedFact>,
+        /// Worked out from every one of these.
+        #[serde(default)]
+        derived_from: Vec<String>,
+        #[serde(default)]
+        stale: bool,
+        /// Also by what was corrected or removed, what ended, and what starts later.
+        #[serde(default)]
+        history_too: bool,
+        most: Option<NonZeroUsize>,
+        #[serde(default)]
+        asked: Asked,
+    },
     Connecting {
         connects: Vec<Connects>,
         #[serde(default)]
@@ -199,6 +216,16 @@ impl Request {
             NewView(_) | Capture(_) | Post(_) | Edit(_) | Erase(_) | Drop(_) | Copy(_)
         )
     }
+}
+
+/// A field with what it is to hold: `content`, or the datum that is its `value`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedFact {
+    pub field: String,
+    #[serde(default)]
+    pub content: Value,
+    pub value: Option<String>,
 }
 
 /// What a datum that connects others is, by all that it connects.
@@ -396,6 +423,8 @@ pub struct AskedEdit {
     pub by: Option<String>,
     pub from: Option<String>,
     pub why: Option<String>,
+    /// What the new fact was worked out from. Without it, what happened keeps the sources of the fact before.
+    pub derived_from: Option<Vec<String>>,
     /// More facts that are edited in the same capture, with the same meaning and start: all are kept, or none.
     #[serde(default)]
     pub also: Vec<AskedAlso>,

@@ -6,6 +6,7 @@ mod linking;
 mod names;
 mod newest;
 mod packed;
+mod stating;
 mod stored;
 mod words;
 
@@ -13,7 +14,7 @@ pub use copying::{Begun, Settled};
 
 use self::stored::{restored, stored};
 use crate::{
-    ask::{words::caseless, Linking, Network, Place, Proposed, Refusal, Toward, Which, Words},
+    ask::{words::caseless, Is, Linking, Network, Place, Proposed, Refusal, Telling, Toward, Which, Words},
     capture::{as_datum, prepare, Capture, CaptureRefusal, Written},
     check::Checked,
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
@@ -276,6 +277,7 @@ impl Sqlite {
         file.execute_batch(&linking::index())?;
         file.execute_batch(&newest::indexes())?;
         file.execute_batch(&names::indexes())?;
+        file.execute_batch(&stating::indexes())?;
         // Since form 5. What an earlier form captured is prepared while the store is used.
         if words::is_set_up(&file)? {
             words::keep_to_the_rule(&file)?;
@@ -854,14 +856,26 @@ impl Network for Sqlite {
         way.part(found, after, most, Id::cmp)
     }
 
-    fn derivations(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
+    fn stating(&self, field: Id, is: &Is, before: Id, most: usize) -> Result<Vec<Proposed>, Refusal> {
+        self.find_stating(field, is, before, most)
+    }
+
+    fn telling(&self, datums: &[Proposed]) -> Result<Vec<Telling>, Refusal> {
+        self.tell_of(datums)
+    }
+
+    fn derivations(&self, after: Option<Id>, way: Toward, most: usize) -> Result<Vec<Id>, Refusal> {
         // The role is written out, because SQLite uses such an index only when it can tell that it fits.
         let role = stored(v::DERIVED_FROM);
+        let (part, from) = match way {
+            Toward::End => ("datum > ? order by datum", after.map_or(0, stored)),
+            Toward::Start => ("datum < ? order by datum desc", after.map_or(i64::MAX, stored)),
+        };
         let mut find = self.file.prepare_cached(&format!(
-            "select distinct datum from attached where role = {role} and datum > ? order by datum limit ?"
+            "select distinct datum from attached where role = {role} and {part} limit ?"
         ))?;
-        let after = after.map_or(0, stored);
-        let found = find.query_map([after, i64::try_from(most).unwrap_or(i64::MAX)], |row| number(row, 0))?;
+        let most = i64::try_from(most).unwrap_or(i64::MAX);
+        let found = find.query_map([from, most], |row| number(row, 0))?;
         Ok(found.collect::<Result<_, _>>()?)
     }
 

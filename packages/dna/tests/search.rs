@@ -1,0 +1,984 @@
+//! The things and notes that a search finds: `.agents/spec/store/ask` R1061 to R1073. Random stores are searched, and
+//! compared with a look at every datum, written here once more from the words of the spec.
+
+use dna::{
+    ask::{
+        newest::is_for_itself,
+        search::{is_equal, Limits},
+        *,
+    },
+    capture::*,
+    datum::{vocabulary as v, *},
+    derive::{self, Judge, State},
+    follow::BEGINNING,
+    forget::Request,
+    memory::Memory,
+    sqlite::Sqlite,
+    store::Store,
+};
+use proptest::prelude::*;
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, BTreeSet, HashSet},
+    rc::Rc,
+};
+
+const NOW: i64 = 1_800_000_000_000_000;
+
+/// A datum with numbers that pick from what there is when it is captured.
+#[derive(Clone, Debug)]
+struct Raw {
+    content: usize,
+    links: Vec<(usize, usize)>,
+}
+
+#[derive(Clone, Debug)]
+enum Step {
+    /// Several datums at once, by one person, perhaps with one of them as the reason.
+    Capture {
+        by: usize,
+        datums: Vec<Raw>,
+        why: Option<usize>,
+    },
+    /// A fact of a thing, as an application would write it.
+    Fact {
+        by: usize,
+        thing: usize,
+        field: usize,
+        content: usize,
+        value: Option<usize>,
+        how: usize,
+        other: usize,
+    },
+    /// A thing with a name of its own words, or in a fact.
+    Thing {
+        by: usize,
+        name: usize,
+        alias: Option<usize>,
+        plain: bool,
+    },
+    Join(usize, usize, usize, usize),
+    Edit(usize, usize, usize, bool),
+    Erase(usize),
+    Drop,
+}
+
+const ROLES: [Id; 24] = [
+    v::SUBJECT,
+    v::SUBJECT,
+    v::SUBJECT,
+    v::FIELD,
+    v::FIELD,
+    v::VALUE,
+    v::VALUE,
+    v::STARTS_AT,
+    v::ENDS_AT,
+    v::FOLLOWS,
+    v::REPLACES,
+    v::WITHDRAWS,
+    v::REMOVES,
+    v::MEMBER,
+    v::SET,
+    v::CLAIMED_IN,
+    v::ALIAS,
+    v::DUPLICATE,
+    v::OF,
+    v::DERIVED_FROM,
+    v::DERIVED_FROM,
+    v::ANSWERS,
+    v::TYPED,
+    v::READS,
+];
+
+fn contents() -> Vec<Option<Content>> {
+    let text = |text: &str| Some(Content::Text(text.into()));
+    vec![
+        None,
+        text("Ada"),
+        text("ada nurse"),
+        text("Nurse"),
+        text("nurse"),
+        text("Éclair"),
+        text("éCLAIR ada"),
+        text("a=b, 'q' \"r\"\nnurse"),
+        text(""),
+        text(&"nurse ".repeat(20)),
+        text(&("nurse ".repeat(20) + "ada")),
+        Some(Content::Whole(2)),
+        Some(Content::Fraction(2.0)),
+        Some(Content::Whole(0)),
+        Some(Content::Fraction(-0.0)),
+        Some(Content::Fraction(0.5)),
+        Some(Content::Truth(true)),
+    ]
+}
+
+fn step() -> impl Strategy<Value = Step> {
+    let n = 0..1000usize;
+    let datum = (n.clone(), prop::collection::vec((0..ROLES.len(), n.clone()), 0..4))
+        .prop_map(|(content, links)| Raw { content, links });
+    let captured = (
+        0..3usize,
+        prop::collection::vec(datum, 1..5),
+        prop::option::weighted(0.2, n.clone()),
+    );
+    let fact = (
+        0..3usize,
+        n.clone(),
+        n.clone(),
+        n.clone(),
+        prop::option::weighted(0.3, n.clone()),
+        0..14usize,
+        n.clone(),
+    );
+    prop_oneof![
+        3 => captured.prop_map(|(by, datums, why)| Step::Capture { by, datums, why }),
+        10 => fact.prop_map(|(by, thing, field, content, value, how, other)| Step::Fact { by, thing, field, content, value, how, other }),
+        4 => (0..3usize, n.clone(), prop::option::weighted(0.5, n.clone()), any::<bool>())
+            .prop_map(|(by, name, alias, plain)| Step::Thing { by, name, alias, plain }),
+        3 => (0..3usize, 0..5usize, n.clone(), n.clone()).prop_map(|(by, role, one, other)| Step::Join(by, role, one, other)),
+        3 => (0..3usize, n.clone(), n.clone(), any::<bool>()).prop_map(|(by, fact, content, happened)| Step::Edit(by, fact, content, happened)),
+        1 => n.prop_map(Step::Erase),
+        1 => Just(Step::Drop),
+    ]
+}
+
+struct World {
+    view: Id,
+    people: Vec<Id>,
+    fields: Vec<Id>,
+    days: Vec<Id>,
+    stories: Vec<Id>,
+    things: Vec<Id>,
+    facts: Vec<Id>,
+    all: Vec<Id>,
+    points: Vec<Id>,
+}
+
+fn new_world(store: &mut dyn Store) -> World {
+    let me = || Who::Named("me".into());
+    let first = NewView {
+        name: "one".into(),
+        by: Some(me()),
+        include: vec![me(), Who::Named("ann".into())],
+        ..Default::default()
+    };
+    let first = store.capture(&first.capture(&*store).unwrap(), NOW).unwrap();
+    let me = first.recording.by;
+    let mut named = |names: &[&str]| {
+        let capture = Capture {
+            datums: names.iter().map(|name| NewDatum::saying(*name)).collect(),
+            by: Some(me.into()),
+            ..Default::default()
+        };
+        store.capture(&capture, NOW).unwrap().ids()
+    };
+    let stranger = named(&["stranger"])[0];
+    let mut fields = named(&["job", "every", "sum"]);
+    fields.push(v::NAME);
+    let days = named(&["2020-01-01", "2040-01-01"]);
+    let stories = named(&["story", "tale"]);
+    let things = named(&["Ada", "nurse", "x"]);
+    let second = NewView {
+        name: "two".into(),
+        by: Some(Who::Held(me)),
+        include: vec![Who::Held(me)],
+        reads: vec![(fields[1], v::EVERY), (fields[2], v::SUM)],
+        may_drop: vec![fields[0]],
+        ..Default::default()
+    };
+    let view = store.capture(&second.capture(&*store).unwrap(), NOW).unwrap().ids()[0];
+    let ann = first
+        .datums
+        .iter()
+        .find(|one| one.content() == Some(&Content::Text("ann".into())))
+        .unwrap()
+        .id;
+    World {
+        view,
+        people: vec![me, ann, stranger],
+        fields,
+        days,
+        stories,
+        all: things.clone(),
+        things,
+        facts: vec![],
+        points: vec![],
+    }
+}
+
+fn pick<T: Clone>(from: &[T], at: usize) -> T {
+    from[at % from.len()].clone()
+}
+
+/// What a step captures.
+fn capture_of(step: &Step, world: &World, store: &Memory) -> Option<Capture> {
+    let capture = |by: usize, datums: Vec<NewDatum>| Capture {
+        datums,
+        by: Some(world.people[by].into()),
+        ..Default::default()
+    };
+    let content = |at: usize| pick(&contents(), at);
+    Some(match step {
+        Step::Capture { by, datums, why } => {
+            let known = [&world.all[..], &world.stories, &world.days, &world.fields].concat();
+            let made = datums.iter().map(|one| {
+                let mut datum = NewDatum::new();
+                datum.content = content(one.content);
+                for (role, to) in &one.links {
+                    let to = match to % 3 {
+                        0 => Ref::New(to % datums.len()),
+                        _ => pick(&known, *to).into(),
+                    };
+                    datum = datum.link(ROLES[*role], to);
+                }
+                datum
+            });
+            let mut capture = capture(*by, made.collect());
+            capture.why = why.map(|why| match why % 2 {
+                0 => Ref::New(why % datums.len()),
+                _ => pick(&world.all, why).into(),
+            });
+            capture
+        }
+        Step::Fact {
+            by,
+            thing,
+            field,
+            content: said,
+            value,
+            how,
+            other,
+        } => {
+            // A few things, so that much is said of each.
+            let mut fact = NewDatum::fact(pick(&world.things, thing % 7), pick(&world.fields, *field));
+            match value {
+                Some(value) => fact = fact.link(v::VALUE, pick(&world.things, value % 7)),
+                None => fact.content = content(*said),
+            }
+            match how {
+                0 => fact = fact.link(v::CLAIMED_IN, pick(&world.stories, *other)),
+                1 => fact = fact.link(v::STARTS_AT, pick(&world.days, *other)),
+                2 | 3 => fact = fact.link(v::DERIVED_FROM, pick(&world.all, *other)),
+                4 => fact = fact.link(v::DERIVED_FROM, pick(&world.things, *other)),
+                5 if !world.facts.is_empty() => {
+                    fact.links[0].to = pick(&world.facts, *other).into();
+                }
+                6 => fact = fact.link(v::SUBJECT, pick(&world.things, *other)),
+                7 => fact = fact.link(v::FIELD, pick(&world.fields, *other)),
+                8 => fact.links.reverse(),
+                _ => {}
+            }
+            capture(*by, vec![fact])
+        }
+        Step::Thing { by, name, alias, plain } => {
+            let mut datums = vec![NewDatum::new()];
+            match plain {
+                true => datums[0].content = content(*name),
+                false => {
+                    let mut fact = NewDatum::fact(Ref::New(0), v::NAME);
+                    fact.content = content(*name);
+                    datums.push(fact);
+                }
+            }
+            if let Some(alias) = alias {
+                datums.push(NewDatum {
+                    content: content(*alias),
+                    links: vec![],
+                });
+                let text = Ref::New(datums.len() - 1);
+                datums.push(NewDatum::new().link(v::ALIAS, text).link(v::OF, Ref::New(0)));
+            }
+            capture(*by, datums)
+        }
+        Step::Join(by, role, one, other) => {
+            let (role, to) = [
+                (v::DUPLICATE, v::OF),
+                (v::DUPLICATE, v::OF),
+                (v::REMOVES, v::STARTS_AT),
+                (v::WITHDRAWS, v::WITHDRAWS),
+                (v::MEMBER, v::SET),
+            ][*role];
+            let datum = NewDatum::new();
+            let datum = match role {
+                v::DUPLICATE | v::MEMBER => {
+                    let datum = datum.link(role, pick(&world.things, *one));
+                    datum.link(to, pick(&world.things, *other))
+                }
+                v::REMOVES => datum.link(role, pick(&world.all, *one)).link(to, Ref::Recording),
+                _ => datum.link(role, pick(&world.all, *one)),
+            };
+            capture(*by, vec![datum])
+        }
+        Step::Edit(by, fact, said, happened) => {
+            if world.facts.is_empty() {
+                return None;
+            }
+            let mut edit = Edit::of(pick(&world.facts, *fact), world.people[*by]);
+            edit.content = content(*said);
+            edit.meaning = Some(match happened {
+                true => Meaning::Happened,
+                false => Meaning::RecordedWrongly,
+            });
+            edit.capture(store, &Settings::of(world.view, NOW)).ok()?
+        }
+        Step::Erase(_) | Step::Drop => return None,
+    })
+}
+
+#[derive(Clone, Debug, Default)]
+struct Asked {
+    words: Option<&'static str>,
+    facts: Vec<(Id, Is)>,
+    from: Vec<Id>,
+    stale: bool,
+    history_too: bool,
+}
+
+fn made(datum: &Datum) -> Made {
+    Made::of(&datum.links, datum.content().is_none() && !datum.is_gone())
+}
+
+/// The spec in plain words, with no regard to how long it takes.
+struct Plain<'r, 'n, N: Network + ?Sized> {
+    reader: &'r Reader<'n, N>,
+    judge: Option<Rc<RefCell<Judge<'n, N>>>>,
+    derived: BTreeSet<Id>,
+    asked: &'r Asked,
+    all: Vec<Datum>,
+    listed: Vec<Id>,
+}
+
+/// A datum, whether it holds, and whether it says what the thing is called.
+type Why = BTreeMap<Id, (bool, bool)>;
+
+impl<N: Network + ?Sized> Plain<'_, '_, N> {
+    fn find(&self, id: Id) -> Datum {
+        self.reader.network().find(id).unwrap().unwrap()
+    }
+
+    /// Those that connect a datum in a role and were recorded by the moment that is asked about.
+    fn beside(&self, role: Id, to: Id) -> impl Iterator<Item = &Datum> {
+        self.all.iter().filter(move |one| one.connects(Some(role), to))
+    }
+
+    /// For each thing that a datum tells of: whether it is a name of it, and whether that holds (R1063).
+    fn tells(&self, id: Id, scope: Option<Id>, seen: &mut HashSet<Id>) -> Vec<(Id, bool, bool)> {
+        if !seen.insert(id) {
+            return vec![];
+        }
+        let datum = self.find(id);
+        let to: Vec<Id> = match made(&datum) {
+            Made::Fact => datum.all(v::SUBJECT).collect(),
+            Made::Membership => datum.all(v::MEMBER).collect(),
+            Made::Held => datum.all(v::OF).chain(datum.all(v::TYPED)).collect(),
+            Made::Other => return self.tells_of_text(&datum, scope, seen),
+        };
+        let is_name = datum.connects(Some(v::FIELD), v::NAME);
+        let mut told = vec![];
+        for to in to {
+            if made(&self.find(to)) == Made::Other {
+                told.push((to, is_name, true));
+                continue;
+            }
+            let of_it = self.tells(to, scope, seen);
+            told.extend(of_it.iter().map(|(thing, ..)| (*thing, false, true)));
+            if of_it.is_empty() {
+                told.push((to, false, true));
+            }
+        }
+        told
+    }
+
+    fn tells_of_text(&self, datum: &Datum, scope: Option<Id>, seen: &mut HashSet<Id>) -> Vec<(Id, bool, bool)> {
+        let id = datum.id;
+        let mut told = vec![];
+        for alias in self.beside(v::ALIAS, id) {
+            if self.reader.counted(alias.id).unwrap() {
+                let holds = !self.reader.is_corrected(alias.id).unwrap() && self.in_time(alias.id, None);
+                told.extend(alias.all(v::OF).map(|of| (of, true, holds)));
+            }
+        }
+        let is_alias = self
+            .beside(v::ALIAS, id)
+            .any(|alias| self.reader.counted(alias.id).unwrap());
+        let is_used = self.all.iter().any(|one| {
+            let connects = one.links.iter().any(|link| link.to == id && link.role != v::ALIAS);
+            connects && self.stands(one.id, scope)
+        });
+        if is_alias && datum.links.is_empty() && !is_used || !is_for_itself(datum) {
+            return told;
+        }
+        let recording = self.reader.recording(id).unwrap();
+        if let Some(recording) = recording.as_ref().filter(|recording| recording.why == Some(id)) {
+            for one in self
+                .find(recording.id)
+                .all(v::RECORDED)
+                .take(100)
+                .filter(|one| *one != id)
+            {
+                told.extend(
+                    self.tells(one, scope, seen)
+                        .into_iter()
+                        .map(|(thing, _, holds)| (thing, false, holds)),
+                );
+            }
+        }
+        let is_spoken_of = self.beside(v::SUBJECT, id).any(|fact| {
+            let is_of = self.reader.scopes_of(fact.id).unwrap();
+            made(fact) == Made::Fact
+                && self.reader.counted(fact.id).unwrap()
+                && scope.map_or(is_of.is_empty(), |scope| is_of.contains(&scope))
+                && (self.asked.history_too || self.stands(fact.id, scope))
+        });
+        if is_spoken_of || !self.is_a_part(datum) {
+            told.push((id, datum.links.is_empty(), true));
+        }
+        told
+    }
+
+    /// Whether it was recorded only as a part of what was recorded together with it (R1039).
+    fn is_a_part(&self, datum: &Datum) -> bool {
+        let id = datum.id;
+        let Some(recording) = self.reader.recording(id).unwrap() else {
+            return false;
+        };
+        let together: Vec<Datum> = self
+            .find(recording.id)
+            .all(v::RECORDED)
+            .map(|one| self.find(one))
+            .collect();
+        let is_used = [v::ALIAS, v::FIELD, v::STARTS_AT, v::ENDS_AT, v::READS, v::VIEW]
+            .iter()
+            .any(|role| together.iter().any(|one| one.connects(Some(*role), id)));
+        let is_kept = together.iter().any(|one| {
+            one.connects(Some(v::MEMBER), id)
+                || one.connects(Some(v::SUBJECT), id) && one.connects(Some(v::FIELD), v::NAME)
+        });
+        recording.why == Some(id) || is_used && !is_kept
+    }
+
+    fn in_time(&self, id: Id, scope: Option<Id>) -> bool {
+        self.reader.holds_in_time(id, scope).unwrap()
+    }
+
+    fn stands(&self, id: Id, scope: Option<Id>) -> bool {
+        self.reader.stands(id).unwrap() && self.in_time(id, scope)
+    }
+
+    /// The one that is given of those that were merged (R1064).
+    fn given(&self, thing: Id) -> Option<Id> {
+        let mut all = self.reader.merged(thing).unwrap();
+        if let [one] = all[..] {
+            return self.may_be_given(one).then_some(one);
+        }
+        all.retain(|one| !one.is_vocabulary() && self.may_be_given(*one));
+        let listed = all.iter().copied().find(|one| self.listed.contains(one));
+        listed.or(all.into_iter().min())
+    }
+
+    fn may_be_given(&self, id: Id) -> bool {
+        if id.is_vocabulary() {
+            return true;
+        }
+        let is_there = !self.find(id).is_dropped() && self.reader.recording(id).unwrap().is_some();
+        let is_gone =
+            || self.reader.is_corrected(id).unwrap() || !self.reader.what_removed(id, None).unwrap().is_empty();
+        is_there && (self.asked.history_too || !is_gone())
+    }
+
+    /// What fits one part, by the thing that it tells of.
+    fn part(&self, scope: Option<Id>, fits: &dyn Fn(&Datum) -> bool, late: &dyn Fn(Id) -> bool) -> BTreeMap<Id, Why> {
+        let mut found: BTreeMap<Id, Why> = BTreeMap::new();
+        for datum in &self.all {
+            let id = datum.id;
+            if datum.is_dropped() || !fits(datum) || !self.reader.counted(id).unwrap() {
+                continue;
+            }
+            let scopes = self.reader.scopes_of(id).unwrap();
+            let is_name = datum.is_fact() && datum.all(v::FIELD).all(|field| field == v::NAME);
+            let of_none = scopes.is_empty() && (datum.links.is_empty() || is_name);
+            let its = match scope {
+                _ if of_none => None,
+                Some(scope) if scopes.contains(&scope) => Some(scope),
+                None if scopes.is_empty() => None,
+                _ if (datum.is_correction() || datum.is_removal()) && !datum.is_fact() => scope,
+                _ => continue,
+            };
+            let holds = self.stands(id, its);
+            for (thing, is_name, alias_holds) in self.tells(id, scope, &mut HashSet::new()) {
+                let holds = holds && alias_holds;
+                if !holds && !self.asked.history_too {
+                    continue;
+                }
+                let Some(thing) = self.given(thing) else { continue };
+                if late(id) {
+                    let known = found.entry(thing).or_default().entry(id).or_insert((holds, is_name));
+                    *known = (*known).max((holds, is_name));
+                }
+            }
+        }
+        found
+    }
+
+    /// Every thing that fits, with what fits each part, and whether it is found by name.
+    fn search(&self, scope: Option<Id>) -> BTreeMap<Id, (bool, Vec<Why>)> {
+        let mut parts = vec![];
+        let mut by_name: Option<BTreeSet<Id>> = None;
+        for word in self
+            .asked
+            .words
+            .and_then(Words::of)
+            .iter()
+            .flat_map(|words| words.each())
+        {
+            let holds = |one: &Datum| matches!(one.content(), Some(Content::Text(text)) if word.held_by(text));
+            let part = self.part(scope, &holds, &|_| true);
+            let is_named = |why: &Why| why.values().any(|(holds, is_name)| *holds && *is_name);
+            let named: BTreeSet<Id> = part
+                .iter()
+                .filter(|(_, why)| is_named(why))
+                .map(|(id, _)| *id)
+                .collect();
+            by_name = Some(by_name.map_or(named.clone(), |all| &all & &named));
+            parts.push(part);
+        }
+        for (field, is) in &self.asked.facts {
+            let fits = |one: &Datum| {
+                made(one) == Made::Fact
+                    && one.connects(Some(v::FIELD), *field)
+                    && match is {
+                        Is::Content(content) => one.content().is_some_and(|held| is_equal(held, content)),
+                        Is::Datum(to) => {
+                            let merged = self.reader.merged(*to).unwrap();
+                            one.all(v::VALUE).any(|one| merged.contains(&one))
+                        }
+                    }
+            };
+            parts.push(self.part(scope, &fits, &|_| true));
+        }
+        if let (Some(judge), true) = (&self.judge, self.asked.stale || !self.asked.from.is_empty()) {
+            let is_kept = |one: &Datum| derive::is_kept(self.reader, one.id).unwrap();
+            let fits = |one: &Datum| is_kept(one) && (self.asked.from.is_empty() || self.derived.contains(&one.id));
+            let is_stale = |id| !self.asked.stale || judge.borrow_mut().report(id).unwrap().state == State::Stale;
+            parts.push(self.part(scope, &fits, &is_stale));
+        }
+        let mut found = BTreeMap::new();
+        for thing in parts[0].keys() {
+            if let Some(why) = parts.iter().map(|part| part.get(thing).cloned()).collect() {
+                let by_name = by_name.as_ref().is_some_and(|names| names.contains(thing));
+                found.insert(*thing, (by_name, why));
+            }
+        }
+        found
+    }
+}
+
+fn searched<'n>(
+    store: &'n dyn Store,
+    settings: &Settings,
+    asked: &Asked,
+    limits: Limits,
+) -> (Vec<FoundIn>, Reader<'n, dyn Store + 'n>, Option<BTreeSet<Id>>) {
+    let reader = Reader::new(store, settings).unwrap();
+    let mut search = Search {
+        words: asked.words.map(|words| (words.to_owned(), Words::of(words).unwrap())),
+        facts: asked.facts.clone(),
+        history_too: asked.history_too,
+        most: 1000,
+        limits,
+        kept: None,
+    };
+    let mut derived = None;
+    if asked.stale || !asked.from.is_empty() {
+        let judge = Rc::new(RefCell::new(Judge::new(&reader).unwrap()));
+        let kept = derive::kept(&judge, &asked.from, asked.stale, limits.proposed).unwrap();
+        derived = (!asked.from.is_empty()).then(|| kept.proposed.iter().copied().collect());
+        search.kept = Some(RefCell::new(kept));
+    }
+    let found = reader.search(&search).unwrap();
+    drop(search);
+    (found, reader, derived)
+}
+
+/// So few that every one of them is reached.
+fn small(at: usize) -> Limits {
+    Limits {
+        proposed: 1 + at % 4,
+        borne_on: 1 + at % 7,
+        judged: 1 + at % 2,
+        things: 1 + at % 3,
+        of_a_thing: 2 + at % 9,
+    }
+}
+
+fn compare(
+    memory: &Memory,
+    file: &Sqlite,
+    world: &World,
+    settings: &Settings,
+    asked: &Asked,
+) -> Result<usize, TestCaseError> {
+    let of = format!("{asked:?} {settings:?}");
+    let (found, reader, derived) = searched(memory, settings, asked, Limits::default());
+    let (in_file, ..) = searched(file, settings, asked, Limits::default());
+    prop_assert_eq!(&in_file, &found, "both stores alike: {}", of);
+    let cut = reader.moment_cut();
+    let mut all: Vec<Datum> = vec![];
+    for change in memory.changes(BEGINNING, 9999).unwrap() {
+        all.extend(change.datums.iter().filter(|one| one.id <= cut).cloned());
+    }
+    all.sort_by_key(|one| one.id);
+    all.dedup_by_key(|one| one.id);
+    let needs_judge = asked.stale || !asked.from.is_empty();
+    let judge = needs_judge.then(|| Rc::new(RefCell::new(Judge::new(&reader).unwrap())));
+    let plain = Plain {
+        reader: &reader,
+        judge,
+        derived: derived.unwrap_or_default(),
+        asked,
+        all,
+        listed: reader.newest(None, 9999).unwrap(),
+    };
+    let mut every = 0;
+    for one in &found {
+        let whole = plain.search(one.scope);
+        let mut order: Vec<(bool, Id)> = whole.iter().map(|(id, (by_name, _))| (*by_name, *id)).collect();
+        order.sort_by_key(|one| std::cmp::Reverse(*one));
+        let told: Vec<(bool, Id)> = one.found.iter().map(|one| (one.by_name, one.datum)).collect();
+        prop_assert_eq!(&told, &order, "R1061, R1065: {} {:?}", of, one.scope);
+        prop_assert!(one.counted_all && one.count == order.len(), "R1065: {}", of);
+        every += order.len();
+        for one in &one.found {
+            let parts = &whole[&one.datum].1;
+            let mut open: BTreeSet<usize> = (0..parts.len()).collect();
+            for fit in &one.fits {
+                let its: Vec<usize> = (0..parts.len())
+                    .filter(|at| parts[*at].contains_key(&fit.datum))
+                    .collect();
+                prop_assert!(its.iter().any(|at| open.remove(at)), "R1066: {} {:?}", of, one);
+                open.retain(|at| !its.contains(at));
+                prop_assert!(
+                    its.iter().all(|at| parts[*at][&fit.datum].0 == fit.holds),
+                    "R1066: {}",
+                    of
+                );
+            }
+            prop_assert!(open.is_empty(), "R1066: {} {:?}", of, one);
+        }
+        // Scopes in which something fits that does not fit here (R1069).
+        let also: Vec<Id> = world
+            .stories
+            .iter()
+            .copied()
+            .filter(|story| !settings.scopes.contains(&Some(*story)) && settings.world_time.is_none())
+            .filter(|story| {
+                let is_of = |id: &Id| reader.scopes_of(*id).unwrap().contains(story);
+                let there = plain.search(Some(*story));
+                let mut others = there.iter().filter(|(thing, _)| !whole.contains_key(thing));
+                others.any(|(_, (_, parts))| parts.iter().any(|why| why.keys().any(is_of)))
+            })
+            .collect();
+        if settings.world_time.is_none() {
+            let told: Vec<Id> = one
+                .also_in
+                .iter()
+                .copied()
+                .filter(|one| world.stories.contains(one))
+                .collect();
+            prop_assert_eq!(told, also, "R1069: {}", of);
+        }
+    }
+    // With limits that are passed at once, it says so, and nothing else is given (R1068).
+    for at in [every, every + settings.scopes.len() * 5, every + 11] {
+        for store in [memory as &dyn Store, file] {
+            let (some, ..) = searched(store, settings, asked, small(at));
+            for (some, whole) in some.iter().zip(&found) {
+                let known: HashSet<Id> = whole.found.iter().map(|one| one.datum).collect();
+                prop_assert!(some.found.iter().all(|one| known.contains(&one.datum)), "R1068: {}", of);
+                prop_assert_eq!(some.count, some.found.len());
+                if some.counted_all {
+                    prop_assert_eq!(some.count, whole.count, "R1068: {} {:?}", of, small(at));
+                }
+            }
+        }
+    }
+    Ok(every)
+}
+
+fn check(steps: &[Step], seed: usize) -> Result<(), TestCaseError> {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut memory, mut file) = (Memory::default(), Sqlite::open(&folder.path().join("a.dna")).unwrap());
+    file.few = seed % 2 * 1000;
+    let mut world = new_world(&mut memory);
+    new_world(&mut file);
+    for step in steps {
+        if let Some(capture) = capture_of(step, &world, &memory) {
+            let written = memory.capture(&capture, NOW);
+            prop_assert_eq!(&file.capture(&capture, NOW), &written);
+            let Ok(written) = written else { continue };
+            for datum in &written.datums[..written.datums.len() - 1] {
+                world.all.push(datum.id);
+                world.facts.extend(datum.is_fact().then_some(datum.id));
+                if made(datum) == Made::Other {
+                    world.things.push(datum.id);
+                }
+            }
+            world.points.push(written.recording.id);
+        }
+        match step {
+            Step::Erase(what) => {
+                let request = Request {
+                    datums: vec![pick(&world.all, *what)],
+                    fields: vec![],
+                    by: world.people[0],
+                    why: None,
+                    view: None,
+                };
+                prop_assert_eq!(file.erase(&request, NOW), memory.erase(&request, NOW));
+            }
+            Step::Drop => {
+                let dropped = memory.drop_replaced(Some(world.view), world.people[0], NOW);
+                prop_assert_eq!(&file.drop_replaced(Some(world.view), world.people[0], NOW), &dropped);
+            }
+            _ => {}
+        }
+    }
+    let texts = ["nurse", "ada", "Ada Nurse", "éclair", "a", "nur ecl"];
+    let mut hits = 0;
+    for at in 0..24 {
+        let at = seed.wrapping_mul(31).wrapping_add(at * 7919);
+        let fact = |at: usize| {
+            let is = match at % 3 {
+                0 => Is::Datum(pick(&world.things, at / 3 % 7)),
+                _ => Is::Content(pick(&contents()[1..], at / 3).unwrap()),
+            };
+            (pick(&world.fields, at / 7), is)
+        };
+        let mut asked = Asked {
+            history_too: at.is_multiple_of(5),
+            ..Default::default()
+        };
+        match at % 9 {
+            0 => asked.words = Some(pick(&texts, at / 9)),
+            1 => asked.facts = vec![fact(at / 9)],
+            2 => {
+                asked.words = Some(pick(&texts, at / 9));
+                asked.facts = vec![fact(at / 11)];
+            }
+            3 => asked.stale = true,
+            4 => asked.from = vec![pick(&world.all, at / 9)],
+            5 => {
+                asked.from = vec![pick(&world.things, at / 9 % 7)];
+                asked.stale = at.is_multiple_of(2);
+            }
+            6 => {
+                asked.from = vec![pick(&world.things, at / 9 % 7)];
+                asked.words = Some(pick(&texts, at / 9));
+            }
+            7 => asked.facts = vec![fact(at / 9), fact(at / 13)],
+            _ => {
+                asked.words = Some(pick(&texts, at / 9));
+                asked.stale = at.is_multiple_of(2);
+            }
+        }
+        let mut settings = Settings::of(world.view, NOW);
+        settings.scopes = match at / 3 % 4 {
+            0 => vec![Some(world.stories[0])],
+            1 => vec![None, Some(world.stories[1])],
+            _ => vec![None],
+        };
+        settings.whose = match at / 5 % 6 {
+            0 => Whose::Every,
+            1 => Whose::Only(vec![world.people[1]]),
+            _ => Whose::Included,
+        };
+        if (at / 7).is_multiple_of(5) && !world.points.is_empty() {
+            let point = pick(&world.points, at / 2);
+            // What was recorded later is not known then, and is refused.
+            if asked.from.iter().all(|from| *from < point) {
+                settings.recorded_by = Some(RecordedBy::Datum(point));
+            }
+        }
+        if (at / 11).is_multiple_of(4) && !asked.stale && asked.from.is_empty() {
+            settings.world_time = Some(WorldTime::Time(moment::parse("2041-01-01").unwrap()));
+        }
+        hits += compare(&memory, &file, &world, &settings, &asked)?;
+    }
+    if std::env::var("SHOW").is_ok() {
+        eprintln!("SHOW hits={hits}");
+    }
+    Ok(())
+}
+
+/// Nothing in a search may need more room for each step of a chain, or a service would stop.
+#[test]
+fn a_remark_at_the_end_of_a_long_chain_tells_of_its_thing() {
+    let mut store = Memory::default();
+    let world = new_world(&mut store);
+    let thing = world.things[0];
+    let mut capture = Capture {
+        by: Some(world.people[0].into()),
+        ..Default::default()
+    };
+    let field = world.fields[0];
+    let mut about = Ref::Held(thing);
+    for at in 0..100_000 {
+        let says = if at == 99_999 { "zebra" } else { "remark" };
+        capture.datums.push(NewDatum::fact(about, field).with(says));
+        about = Ref::New(at);
+    }
+    let last = store.capture(&capture, NOW).unwrap().datums[99_999].id;
+    let asked = Asked {
+        words: Some("zebra"),
+        facts: vec![],
+        from: vec![],
+        stale: false,
+        history_too: false,
+    };
+    let settings = Settings::of(world.view, NOW);
+    let (found, ..) = searched(&store, &settings, &asked, Limits::default());
+    let one = &found[0].found[0];
+    assert_eq!((one.datum, one.fits[0].datum), (thing, last), "R1063");
+}
+
+/// Corrections and removals can be a chain of any length, and a search over it still ends.
+#[test]
+fn a_search_over_a_long_chain_of_changes_ends() {
+    let mut store = Memory::default();
+    let world = new_world(&mut store);
+    let (thing, field) = (world.things[0], world.fields[0]);
+    let mut put = |datum: NewDatum| {
+        let capture = Capture {
+            datums: vec![datum],
+            by: Some(world.people[0].into()),
+            ..Default::default()
+        };
+        store.capture(&capture, NOW).unwrap().datums[0].id
+    };
+    let text = || NewDatum::fact(thing, field).with("remark").link(v::DERIVED_FROM, thing);
+    let (mut edited, mut taken_back) = (put(text()), put(text()));
+    // Fewer than are looked at one by one (R1068).
+    for _ in 0..200 {
+        edited = put(text().link(v::REPLACES, edited));
+    }
+    for _ in 0..1000 {
+        taken_back = put(NewDatum::saying("gone").link(v::REMOVES, taken_back));
+    }
+    let settings = Settings::of(world.view, NOW);
+    for history_too in [false, true] {
+        for (words, from, stale) in [
+            (Some("remark"), vec![], false),
+            (None, vec![thing], false),
+            (None, vec![], true),
+        ] {
+            let asked = Asked {
+                words,
+                facts: vec![],
+                from,
+                stale,
+                history_too,
+            };
+            let found = searched(&store, &settings, &asked, Limits::default()).0.remove(0);
+            assert!(
+                stale || found.found.iter().any(|one| one.datum == thing),
+                "R1063: {asked:?}"
+            );
+        }
+    }
+}
+
+/// The limits as they are, on more things than they allow (R1068).
+#[test]
+fn more_than_a_search_looks_at_is_told_and_an_exact_name_is_found() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut file = Sqlite::open(&folder.path().join("a.dna")).unwrap();
+    let world = new_world(&mut file);
+    let (job, summary) = (world.fields[0], world.fields[1]);
+    let mut captures = vec![];
+    for at in 0..10_200 {
+        let name = if at == 0 { "Ward" } else { "Person" };
+        let note = if at == 5000 {
+            "in the ward with a zebra"
+        } else {
+            "in the ward"
+        };
+        let mut datums = vec![
+            NewDatum::new(),
+            NewDatum::fact(Ref::New(0), v::NAME).with(name),
+            NewDatum::fact(Ref::New(0), job).with("nurse"),
+            NewDatum::fact(Ref::New(0), summary).with(note),
+        ];
+        if at < 600 {
+            datums[3] = datums[3].clone().link(v::DERIVED_FROM, Ref::New(2));
+        }
+        captures.push(Capture {
+            datums,
+            by: Some(world.people[0].into()),
+            ..Default::default()
+        });
+    }
+    let first = file.capture_all(&captures, NOW)[0].as_ref().unwrap().datums[0].id;
+    let zebra = first.later(5000 * 5);
+    // What the 600 rest on is another now.
+    let wrong: Vec<NewDatum> = (0..600)
+        .map(|at| {
+            NewDatum::fact(first.later(at * 5), job)
+                .with("cook")
+                .link(v::REPLACES, first.later(at * 5 + 2))
+        })
+        .collect();
+    let wrong = Capture {
+        datums: wrong,
+        by: Some(world.people[0].into()),
+        ..Default::default()
+    };
+    file.capture(&wrong, NOW).unwrap();
+    let settings = Settings::of(world.view, NOW);
+    let nurse = || vec![(job, Is::Content(Content::Text("nurse".into())))];
+    let ask = |words, facts, stale| {
+        let asked = Asked {
+            words,
+            facts,
+            from: vec![],
+            stale,
+            history_too: false,
+        };
+        searched(&file, &settings, &asked, Limits::default()).0.remove(0)
+    };
+    let ward = ask(Some("ward"), vec![], false);
+    assert!(
+        !ward.counted_all && (10_000..=10_200).contains(&ward.count),
+        "R1068: {}",
+        ward.count
+    );
+    assert_eq!((ward.found[0].datum, ward.found[0].by_name), (first, true), "R1068");
+    let rare = ask(Some("zebra ward"), nurse(), false);
+    assert!(
+        rare.counted_all && rare.count == 1 && rare.found[0].datum == zebra,
+        "R1068: {rare:?}"
+    );
+    let both = ask(Some("ward"), nurse(), false);
+    assert!(!both.counted_all && both.count > 0, "R1068: {}", both.count);
+    let stale = ask(None, vec![], true);
+    assert!(!stale.counted_all && stale.count == 500, "R1068: {}", stale.count);
+    let none = ask(Some("quokka"), nurse(), false);
+    assert!(none.counted_all && none.count == 0, "R1070");
+}
+
+fn cases() -> u32 {
+    let asked = std::env::var("HISTORIES").ok().and_then(|cases| cases.parse().ok());
+    asked.unwrap_or(40)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: cases(), ..Default::default() })]
+    #[test]
+    fn a_search_finds_what_a_look_at_everything_finds_1(steps in prop::collection::vec(step(), 1..40), seed in 0..9999usize) {
+        check(&steps, seed)?;
+    }
+    #[test]
+    fn a_search_finds_what_a_look_at_everything_finds_2(steps in prop::collection::vec(step(), 1..40), seed in 0..9999usize) {
+        check(&steps, seed)?;
+    }
+}

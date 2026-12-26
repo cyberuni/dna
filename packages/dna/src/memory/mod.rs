@@ -180,13 +180,12 @@ impl Network for Memory {
         Ok(found)
     }
 
-    fn derivations(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
-        let later = self
+    fn derivations(&self, after: Option<Id>, way: Toward, most: usize) -> Result<Vec<Id>, Refusal> {
+        let derived = self
             .datums
-            .iter()
-            .filter(|(id, _)| after.is_none_or(|after| **id > after));
-        let derived = later.filter(|(_, datum)| datum.one(v::DERIVED_FROM).is_some());
-        Ok(derived.map(|(id, _)| *id).take(most).collect())
+            .values()
+            .filter(|datum| datum.one(v::DERIVED_FROM).is_some());
+        way.part(derived.map(|datum| datum.id).collect(), after, most, Id::cmp)
     }
 
     /// A recording comes right after the datums it records.

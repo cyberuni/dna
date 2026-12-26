@@ -7,6 +7,7 @@ pub mod moment;
 pub mod newest;
 mod reader;
 mod schema;
+pub mod search;
 mod sets;
 mod state;
 pub mod words;
@@ -17,6 +18,7 @@ pub use left::{Condition, Only};
 pub use newest::{Made, Which};
 pub use reader::{Moment, Reader};
 pub use schema::Schema;
+pub use search::{Found, FoundIn, Is, Kept, Search};
 pub use sets::Aliased;
 pub use sets::{Member, Members, MembersPart, Thread};
 pub use state::{FieldState, Other, Others, Reading, Standing};
@@ -106,6 +108,18 @@ pub struct Linking {
     pub is_plain: bool,
 }
 
+/// What a store can tell at once of a datum and of what it tells of.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Telling {
+    /// Who recorded it, when that is at hand.
+    pub by: Option<Id>,
+    /// The one thing that the datum tells of, and whether it says what that is called. It is given only when nothing in the
+    /// store bears on whether either of them holds, but who recorded the datum and when. Either the datum is a plain fact
+    /// (`Linking::is_plain`) about a datum that connects nothing, or it connects nothing itself, and nothing connects it as
+    /// an alias or as a part of something.
+    pub plain: Option<(Id, bool)>,
+}
+
 /// What asking needs from a store. A store only finds datums. It never decides whether one counts.
 pub trait Network {
     /// The datum, also when its content was erased or dropped. `None` means the store never held it.
@@ -159,8 +173,9 @@ pub trait Network {
         found.sort_by(Place::order);
         way.part(found, after, most, Place::order)
     }
-    /// Datums that connect something in the role `derived from`, beginning after a datum, in recorded order.
-    fn derivations(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal>;
+    /// Datums that connect something in the role `derived from`, in recorded order in the direction of `way`, beginning
+    /// after a datum.
+    fn derivations(&self, after: Option<Id>, way: Toward, most: usize) -> Result<Vec<Id>, Refusal>;
     /// Sets with their newest membership, the newest first, beginning after one that was given before.
     fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal>;
     /// The recording of a datum. A recording is its own. The starting vocabulary has none.
@@ -214,6 +229,32 @@ pub trait Network {
             });
         }
         Ok((found, is_all))
+    }
+    /// Datums that name a field and may have this value, the newest first, before one. None that has it is left out, and
+    /// texts are compared without regard to letter case.
+    fn stating(&self, field: Id, is: &Is, before: Id, most: usize) -> Result<Vec<Proposed>, Refusal> {
+        let mut found = vec![];
+        for (_, datum) in self.attached(field, Some(v::FIELD))?.into_iter().rev() {
+            if datum >= before || found.len() == most {
+                continue;
+            }
+            let fits = self.find(datum)?.is_some_and(|one| match is {
+                Is::Content(content) => one.content().is_some_and(|held| search::is_equal(held, content)),
+                Is::Datum(to) => one.connects(Some(v::VALUE), *to),
+            });
+            if fits {
+                found.push(Proposed {
+                    datum,
+                    by: None,
+                    certain: false,
+                });
+            }
+        }
+        Ok(found)
+    }
+    /// What a store can tell at once of each of these datums, in their order.
+    fn telling(&self, datums: &[Proposed]) -> Result<Vec<Telling>, Refusal> {
+        Ok(vec![Telling::default(); datums.len()])
     }
     /// The datums that are for themselves by their own words (`newest::is_for_itself`), the newest first, beginning before
     /// one. Gives none only when there are no more.

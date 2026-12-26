@@ -15,7 +15,7 @@ use std::{
 };
 
 /// What a datum connects in one of these roles bears on whether the datum holds.
-const OWN: [Id; 4] = [v::REPLACES, v::STARTS_AT, v::ENDS_AT, v::CLAIMED_IN];
+pub(super) const OWN: [Id; 4] = [v::REPLACES, v::STARTS_AT, v::ENDS_AT, v::CLAIMED_IN];
 /// What is connected in one of these roles may not hold because of it. The last one is of a merge.
 const BEARING: [Id; 5] = [v::WITHDRAWS, v::REPLACES, v::REMOVES, v::FOLLOWS, v::DUPLICATE];
 
@@ -206,13 +206,24 @@ impl Sqlite {
         for one in &mut found {
             one.is_plain = one.is_plain && !borne_on.has(stored(one.datum))?;
         }
-        let mut things: HashMap<i64, Vec<Value>> = HashMap::new();
-        for (at, thing, field) in &facts {
+        for (at, thing, _) in &facts {
             found[*at].is_plain = found[*at].is_plain && !borne_on.has(*thing)?;
-            things.entry(*field).or_default().push((*thing).into());
         }
         drop(borne_on);
-        // Whether something else says the same field of a thing.
+        for at in self.beside_others(&facts)? {
+            found[at].is_plain = false;
+        }
+        self.tell_authors(&mut found)?;
+        Ok((found, looked_at <= most))
+    }
+
+    /// Of facts, each with its place, its thing and its field, the places of those beside which something else says the
+    /// same field of the thing.
+    pub(super) fn beside_others(&self, facts: &[(usize, i64, i64)]) -> Result<Vec<usize>, Refusal> {
+        let mut things: HashMap<i64, Vec<Value>> = HashMap::new();
+        for (_, thing, field) in facts {
+            things.entry(*field).or_default().push((*thing).into());
+        }
         let mut others = self.file.prepare_cached(&format!(
             "select value from rarray(?) where exists (
                  select 1 from attached where target = value and role = {} and field = ? limit 1 offset 1)",
@@ -224,15 +235,12 @@ impl Sqlite {
                 crowded.insert((thing?, field));
             }
         }
-        for (at, thing, field) in facts {
-            found[at].is_plain &= crowded.is_empty() || !crowded.contains(&(thing, field));
-        }
-        self.tell_authors(&mut found)?;
-        Ok((found, looked_at <= most))
+        let is_crowded = |(_, thing, field): &&(usize, i64, i64)| crowded.contains(&(*thing, *field));
+        Ok(facts.iter().filter(is_crowded).map(|(at, ..)| *at).collect())
     }
 
     /// What something bears on, for a question about so many datums.
-    fn borne_on(&self, asked: usize) -> Result<BorneOn<'_>, Refusal> {
+    pub(super) fn borne_on(&self, asked: usize) -> Result<BorneOn<'_>, Refusal> {
         let most = asked.max(self.few);
         let sql = format!("select target from attached where {} limit ?", bears());
         let mut find = self.file.prepare_cached(&sql)?;
@@ -256,7 +264,7 @@ impl Sqlite {
         })
     }
 
-    fn tell_authors(&self, found: &mut [Linking]) -> Result<(), Refusal> {
+    pub(super) fn tell_authors(&self, found: &mut [Linking]) -> Result<(), Refusal> {
         let ids = || found.iter().map(|one| one.datum);
         let (Some(first), Some(last)) = (ids().min(), ids().max()) else {
             return Ok(());
@@ -286,7 +294,7 @@ impl Sqlite {
 }
 
 /// What something bears on. When it is little, it is read at once, and otherwise asked for one by one.
-struct BorneOn<'s> {
+pub(super) struct BorneOn<'s> {
     store: &'s Sqlite,
     all: Option<HashSet<i64>>,
     /// What something else was merged into.
@@ -294,7 +302,7 @@ struct BorneOn<'s> {
 }
 
 impl BorneOn<'_> {
-    fn has(&self, datum: i64) -> Result<bool, Refusal> {
+    pub(super) fn has(&self, datum: i64) -> Result<bool, Refusal> {
         let is_in = |all: &HashSet<i64>| !all.is_empty() && all.contains(&datum);
         if is_in(&self.merged) {
             return Ok(true);

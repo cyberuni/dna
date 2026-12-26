@@ -1,0 +1,978 @@
+//! The things and notes that fit all that is asked of them: words, facts, and what they were worked out from.
+//!
+//! What is asked comes in parts. The store proposes datums for a part. Each of them tells of some things, and a thing is
+//! found when every part has a datum that tells of it and counts for it.
+
+use super::{
+    newest::{is_a_part, is_for_itself},
+    words::caseless,
+    Made, Network, Proposed, Reader, Refusal, Words,
+};
+use crate::datum::{vocabulary as v, Content, Datum, Id};
+use std::{
+    cell::RefCell,
+    collections::{BTreeSet, HashMap, HashSet},
+};
+
+/// The value that a fact is asked to have.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Is {
+    Content(Content),
+    /// It links to this datum, or to one that was merged with it.
+    Datum(Id),
+}
+
+/// The kept answers that are asked for. What makes one stale is not for a search to know, so it is told by what asks.
+pub struct Kept<'k> {
+    /// Those that may fit, the newest first.
+    pub proposed: Vec<Id>,
+    /// Whether these are all that may fit.
+    pub is_all: bool,
+    /// Whether one fits. It is asked as seldom as possible.
+    pub fits: Fits<'k>,
+    /// Whether to ask it takes long, so that it is asked only so many times.
+    pub is_slow: bool,
+}
+
+type Fits<'k> = Box<dyn FnMut(Id) -> Result<bool, Refusal> + 'k>;
+
+/// How much one search looks at (R1068). It changes no answer but for how whole it is, and a test makes it small.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Limits {
+    /// Datums that a part may be fitted by.
+    pub proposed: usize,
+    /// Those of them that something bears on, so that they are looked at one by one.
+    pub borne_on: usize,
+    /// Kept answers that are judged.
+    pub judged: usize,
+    /// Things that are looked at from their own side, and the datums that tell of one.
+    pub things: usize,
+    pub of_a_thing: usize,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Limits {
+            proposed: 10_000,
+            borne_on: 2_000,
+            judged: 500,
+            things: 500,
+            of_a_thing: 2_000,
+        }
+    }
+}
+
+/// The most datums of one capture that its reason tells of (R1063).
+const OF_A_REASON: usize = 100;
+/// The most datums that are given to say why one thing fits (R1066).
+const MOST_FITS: usize = 10;
+/// The most scopes that are named (R1069).
+const MOST_SCOPES: usize = 5;
+
+/// What is asked. At least one part of it has to be there.
+#[derive(Default)]
+pub struct Search<'k> {
+    /// The words as they were typed, and as they are read.
+    pub words: Option<(String, Words)>,
+    pub facts: Vec<(Id, Is)>,
+    pub kept: Option<RefCell<Kept<'k>>>,
+    /// Also what was corrected or removed, what ended, and what starts later.
+    pub history_too: bool,
+    pub most: usize,
+    pub limits: Limits,
+}
+
+/// Why a thing fits.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Fit {
+    pub datum: Id,
+    /// The text is an alias, and this connects it to the thing.
+    pub alias: Option<Id>,
+    pub holds: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Found {
+    pub datum: Id,
+    /// Its names hold every word that is asked for.
+    pub by_name: bool,
+    pub fits: Vec<Fit>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct FoundIn {
+    pub scope: Option<Id>,
+    /// Those found by name first, and in each group the one recorded last first.
+    pub found: Vec<Found>,
+    pub count: usize,
+    /// Whether all was looked at. If not, at least so many fit.
+    pub counted_all: bool,
+    /// Scopes that were not asked about, in which more fits.
+    pub also_in: Vec<Id>,
+    pub history_dropped: bool,
+}
+
+/// One part of what is asked.
+enum Part<'s, 'k> {
+    Word(Words),
+    /// A field, and the content, or the datums that count as the one that is linked to.
+    Fact(Id, &'s Is, Vec<Id>),
+    Kept(&'s RefCell<Kept<'k>>),
+}
+
+/// A datum that fits a part and tells of a thing.
+#[derive(Clone, Copy, Debug)]
+struct Evidence {
+    datum: Id,
+    alias: Option<Id>,
+    is_name: bool,
+    holds: bool,
+}
+
+/// What a datum tells of.
+#[derive(Clone, Copy, Debug)]
+struct Told {
+    thing: Id,
+    /// The datum says what the thing is called.
+    is_name: bool,
+    alias: Option<Id>,
+    /// It is an alias that counts and holds, or no alias.
+    holds: bool,
+}
+
+/// The datums that fit each part, for one thing.
+type Fitting = Vec<Vec<Evidence>>;
+
+/// What is remembered while one scope is searched.
+struct Work {
+    scope: Option<Id>,
+    history: bool,
+    limits: Limits,
+    whole: bool,
+    borne_on: usize,
+    judged: usize,
+    /// The one that is given for a thing, or `None` when none is.
+    given: HashMap<Id, Option<Id>>,
+    fits: HashMap<Id, bool>,
+    elsewhere: BTreeSet<Id>,
+}
+
+impl<N: Network + ?Sized> Reader<'_, N> {
+    /// The things and notes that fit, in each scope that the question is about.
+    pub fn search(&self, search: &Search<'_>) -> Result<Vec<FoundIn>, Refusal> {
+        self.scopes.iter().map(|scope| self.search_in(search, *scope)).collect()
+    }
+
+    fn search_in(&self, search: &Search<'_>, scope: Option<Id>) -> Result<FoundIn, Refusal> {
+        let parts = self.parts(search)?;
+        let mut work = Work::of(search, scope, search.limits);
+        let fitting = self.fitting(search, &parts, &mut work)?;
+        let mut also_in = vec![];
+        // A datum of another scope fits one part. Whether the others fit there too is asked there.
+        for other in std::mem::take(&mut work.elsewhere) {
+            if self.scopes.contains(&Some(other)) || also_in.len() == MOST_SCOPES {
+                continue;
+            }
+            let limits = Limits {
+                proposed: search.limits.proposed.min(1000),
+                ..search.limits
+            };
+            let mut there = Work::of(search, Some(other), limits);
+            let found = match self.at(Some(other)) {
+                Err(Refusal::NotOnTimeline { .. }) => continue,
+                at => at.and_then(|_| self.fitting(search, &parts, &mut there))?,
+            };
+            for (thing, its) in &found {
+                if !fitting.contains_key(thing) && self.is_one_of_scope(its, other)? {
+                    also_in.push(other);
+                    break;
+                }
+            }
+        }
+        let count = fitting.len();
+        let mut found: Vec<Found> = fitting
+            .into_iter()
+            .map(|(datum, fitting)| Found {
+                datum,
+                by_name: is_by_name(&parts, &fitting),
+                fits: reasons(fitting),
+            })
+            .collect();
+        found.sort_unstable_by_key(|one| std::cmp::Reverse((one.by_name, one.datum)));
+        found.truncate(search.most);
+        Ok(FoundIn {
+            scope,
+            found,
+            count,
+            counted_all: work.whole,
+            also_in,
+            history_dropped: self.would_have_fitted(&parts, search.history_too, scope)?,
+        })
+    }
+
+    /// Whether something that fits is claimed in a scope.
+    fn is_one_of_scope(&self, fitting: &Fitting, scope: Id) -> Result<bool, Refusal> {
+        for one in fitting.iter().flatten() {
+            if self.scopes_of(one.datum)?.contains(&scope) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    fn parts<'s, 'k>(&self, search: &'s Search<'k>) -> Result<Vec<Part<'s, 'k>>, Refusal> {
+        let mut parts = vec![];
+        for word in search.words.iter().flat_map(|(_, words)| words.each()) {
+            parts.push(Part::Word(word));
+        }
+        for (field, is) in &search.facts {
+            let linked = match is {
+                Is::Datum(to) => self.merged(*to)?,
+                Is::Content(_) => vec![],
+            };
+            parts.push(Part::Fact(*field, is, linked));
+        }
+        parts.extend(search.kept.as_ref().map(Part::Kept));
+        Ok(parts)
+    }
+
+    /// Each thing that fits every part, with what fits each.
+    fn fitting(
+        &self,
+        search: &Search<'_>,
+        parts: &[Part<'_, '_>],
+        work: &mut Work,
+    ) -> Result<HashMap<Id, Fitting>, Refusal> {
+        let most = work.limits.proposed;
+        let mut proposed = vec![];
+        for part in parts {
+            let (mut found, is_all) = self.proposed(part, most)?;
+            let is_all = is_all && found.len() <= most;
+            found.truncate(most);
+            proposed.push((found, is_all));
+        }
+        // The part that the fewest datums may fit says where to look, and best one of which all are at hand.
+        let mut order: Vec<usize> = (0..parts.len()).collect();
+        order.sort_by_key(|at| (!proposed[*at].1, proposed[*at].0.len()));
+        let mut things: HashMap<Id, Fitting> = HashMap::new();
+        let mut later = vec![];
+        for (nth, &at) in order.iter().enumerate() {
+            let (found, is_all) = &proposed[at];
+            if nth > 0 {
+                if things.is_empty() {
+                    break;
+                }
+                // To look at the few things from their own side is quicker than at all that fits a part.
+                let is_long = found.len() > things.len().saturating_mul(20) && things.len() <= work.limits.things;
+                if !is_all || is_long {
+                    later.push(at);
+                    continue;
+                }
+            }
+            work.whole &= is_all;
+            let telling = self.telling_of(&parts[at], found, work)?;
+            if nth == 0 {
+                things = telling
+                    .into_iter()
+                    .map(|(thing, fits)| {
+                        let mut fitting = vec![vec![]; parts.len()];
+                        fitting[at] = fits;
+                        (thing, fitting)
+                    })
+                    .collect();
+            } else {
+                let mut telling = telling;
+                things.retain(|thing, fitting| {
+                    fitting[at] = telling.remove(thing).unwrap_or_default();
+                    !fitting[at].is_empty()
+                });
+            }
+        }
+        if !later.is_empty() && !things.is_empty() {
+            self.look_at_each(parts, &later, &proposed, &mut things, work)?;
+        }
+        if !work.whole {
+            self.called_exactly(search, parts, &mut things, work)?;
+        }
+        Ok(things)
+    }
+
+    /// Keeps the things that also fit the parts of which too many datums may fit, each looked at from its own side.
+    fn look_at_each(
+        &self,
+        parts: &[Part<'_, '_>],
+        later: &[usize],
+        proposed: &[(Vec<Proposed>, bool)],
+        things: &mut HashMap<Id, Fitting>,
+        work: &mut Work,
+    ) -> Result<(), Refusal> {
+        let mut all: Vec<Id> = things.keys().copied().collect();
+        all.sort_unstable();
+        all.reverse();
+        // What fits a part of which all are at hand, once a thing was too large to be looked at itself.
+        let mut told: HashMap<usize, HashMap<Id, Vec<Evidence>>> = HashMap::new();
+        for (nth, thing) in all.into_iter().enumerate() {
+            let is_beyond = nth >= work.limits.things;
+            let of_it = match is_beyond {
+                true => None,
+                false => self.what_tells_of(thing, work.limits.of_a_thing)?,
+            };
+            let mut fits = !is_beyond;
+            work.whole &= fits;
+            for &at in later {
+                if !fits {
+                    break;
+                }
+                let found = match &of_it {
+                    Some(of_it) => self.those_that_fit(&parts[at], of_it, thing, work)?,
+                    None if proposed[at].1 => {
+                        if let std::collections::hash_map::Entry::Vacant(place) = told.entry(at) {
+                            place.insert(self.telling_of(&parts[at], &proposed[at].0, work)?);
+                        }
+                        told[&at].get(&thing).cloned().unwrap_or_default()
+                    }
+                    None => {
+                        work.whole = false;
+                        vec![]
+                    }
+                };
+                fits = !found.is_empty();
+                if let Some(fitting) = things.get_mut(&thing) {
+                    fitting[at] = found;
+                }
+            }
+            if !fits {
+                things.remove(&thing);
+            }
+        }
+        Ok(())
+    }
+
+    /// Adds the things that are called exactly as the words, when they may be missing among very many.
+    fn called_exactly(
+        &self,
+        search: &Search<'_>,
+        parts: &[Part<'_, '_>],
+        things: &mut HashMap<Id, Fitting>,
+        work: &mut Work,
+    ) -> Result<(), Refusal> {
+        let Some((text, _)) = &search.words else { return Ok(()) };
+        let mut called = match self.by_name_as(text, true) {
+            // The time that is asked about can be one of a story.
+            Err(Refusal::NotOnTimeline { .. }) => return Ok(()),
+            called => called?,
+        };
+        called.extend(self.by_alias_as(text, true)?);
+        called.truncate(work.limits.things);
+        for one in called {
+            let Some(thing) = self.given_for(one, work)? else {
+                continue;
+            };
+            if things.contains_key(&thing) {
+                continue;
+            }
+            let Some(of_it) = self.what_tells_of(thing, work.limits.of_a_thing)? else {
+                continue;
+            };
+            let mut fitting = vec![];
+            for part in parts {
+                let found = self.those_that_fit(part, &of_it, thing, work)?;
+                if found.is_empty() {
+                    break;
+                }
+                fitting.push(found);
+            }
+            if fitting.len() == parts.len() {
+                things.insert(thing, fitting);
+            }
+        }
+        Ok(())
+    }
+
+    /// The datums that may fit a part, the newest first, one more than so many when there are more. `false` when the
+    /// store has others that it does not name.
+    fn proposed(&self, part: &Part<'_, '_>, most: usize) -> Result<(Vec<Proposed>, bool), Refusal> {
+        let before = self.cut.later(1);
+        Ok(match part {
+            Part::Word(word) => {
+                let way = super::Toward::Start;
+                (
+                    self.network.holding(word, Some(before), way, most.saturating_add(1))?,
+                    true,
+                )
+            }
+            Part::Fact(field, Is::Datum(_), linked) => {
+                let mut found = vec![];
+                for to in linked {
+                    found.extend(
+                        self.network
+                            .stating(*field, &Is::Datum(*to), before, most.saturating_add(1))?,
+                    );
+                }
+                found.sort_unstable_by_key(|one| std::cmp::Reverse(one.datum));
+                found.dedup_by_key(|one| one.datum);
+                (found, true)
+            }
+            Part::Fact(field, is, _) => (self.network.stating(*field, is, before, most.saturating_add(1))?, true),
+            Part::Kept(kept) => {
+                let kept = kept.borrow();
+                let one = |datum: &Id| Proposed {
+                    datum: *datum,
+                    by: None,
+                    certain: false,
+                };
+                (
+                    kept.proposed.iter().filter(|id| **id < before).map(one).collect(),
+                    kept.is_all,
+                )
+            }
+        })
+    }
+
+    /// The things that the datums tell of which fit a part, with these datums.
+    fn telling_of(
+        &self,
+        part: &Part<'_, '_>,
+        proposed: &[Proposed],
+        work: &mut Work,
+    ) -> Result<HashMap<Id, Vec<Evidence>>, Refusal> {
+        let mut telling: HashMap<Id, Vec<Evidence>> = HashMap::new();
+        for (one, told) in proposed.iter().zip(self.network.telling(proposed)?) {
+            let by = told.by.or(one.by);
+            // Nothing bears on it, so it counts when its author does, and it holds.
+            if !self.counted_by(one.datum, by)? {
+                continue;
+            }
+            if let Some((thing, is_name)) = told.plain.filter(|(_, is_name)| work.scope.is_none() || *is_name) {
+                let mut fits = self.is_recorded(thing)?;
+                if let (Part::Kept(kept), true) = (part, fits) {
+                    fits = self.is_kept_and_fits(kept, one.datum, work)?;
+                } else if fits && !one.certain {
+                    let datum = self.network.find(one.datum)?;
+                    fits = datum.is_some_and(|datum| may_fit(part, &datum));
+                }
+                if fits {
+                    telling.entry(thing).or_default().push(Evidence {
+                        datum: one.datum,
+                        alias: None,
+                        is_name,
+                        holds: true,
+                    });
+                }
+                continue;
+            }
+            if work.borne_on == 0 {
+                work.whole = false;
+                continue;
+            }
+            work.borne_on -= 1;
+            for (thing, evidence) in self.evidence(part, one.datum, work)? {
+                telling.entry(thing).or_default().push(evidence);
+            }
+        }
+        Ok(telling)
+    }
+
+    /// Those of the datums that tell of a thing which fit a part.
+    fn those_that_fit(
+        &self,
+        part: &Part<'_, '_>,
+        of_it: &[Id],
+        thing: Id,
+        work: &mut Work,
+    ) -> Result<Vec<Evidence>, Refusal> {
+        let mut found = vec![];
+        for id in of_it {
+            if self.counted(*id)? {
+                let evidence = self.evidence(part, *id, work)?;
+                found.extend(evidence.into_iter().filter(|(of, _)| *of == thing).map(|(_, one)| one));
+            }
+        }
+        Ok(found)
+    }
+
+    /// The things that a counted datum tells of, when it fits a part and counts for them.
+    fn evidence(&self, part: &Part<'_, '_>, id: Id, work: &mut Work) -> Result<Vec<(Id, Evidence)>, Refusal> {
+        let datum = self.held(id)?;
+        if datum.is_dropped() || !may_fit(part, &datum) {
+            return Ok(vec![]);
+        }
+        let Some(holds) = self.counts_for(&datum, work)? else {
+            return Ok(vec![]);
+        };
+        let mut told = vec![];
+        self.tells_of(&datum, work, &mut HashSet::new(), &mut told)?;
+        let mut found: Vec<(Id, Evidence)> = vec![];
+        for one in told {
+            let holds = holds && one.holds;
+            if !holds && !work.history {
+                continue;
+            }
+            let Some(thing) = self.given_for(one.thing, work)? else {
+                continue;
+            };
+            let evidence = Evidence {
+                datum: id,
+                alias: one.alias,
+                is_name: one.is_name,
+                holds,
+            };
+            match found.iter_mut().find(|(of, _)| *of == thing) {
+                Some((_, known)) if (evidence.holds, evidence.is_name) > (known.holds, known.is_name) => {
+                    *known = evidence;
+                }
+                Some(_) => {}
+                None => found.push((thing, evidence)),
+            }
+        }
+        // This is asked last, because it can take long.
+        if let (Part::Kept(kept), false) = (part, found.is_empty()) {
+            if !self.is_kept_and_fits(kept, id, work)? {
+                return Ok(vec![]);
+            }
+        }
+        Ok(found)
+    }
+
+    fn is_kept_and_fits(&self, kept: &RefCell<Kept<'_>>, id: Id, work: &mut Work) -> Result<bool, Refusal> {
+        if let Some(fits) = work.fits.get(&id) {
+            return Ok(*fits);
+        }
+        let mut kept = kept.borrow_mut();
+        if kept.is_slow {
+            if work.judged == 0 {
+                work.whole = false;
+                return Ok(false);
+            }
+            work.judged -= 1;
+        }
+        let fits = (kept.fits)(id)?;
+        work.fits.insert(id, fits);
+        Ok(fits)
+    }
+
+    /// Whether a counted datum is about the scope and is not corrected, or `None`, and then whether it holds. A name, an
+    /// alias, and what connects nothing count in every scope when they belong to none (R1064).
+    fn counts_for(&self, datum: &Datum, work: &mut Work) -> Result<Option<bool>, Refusal> {
+        let (id, scope) = (datum.id, work.scope);
+        let corrected = self.is_corrected(id)?;
+        if corrected && !work.history {
+            return Ok(None);
+        }
+        let of_none = scope.is_some() && is_of_every_scope(datum) && self.in_scope(id, None)?;
+        if !of_none && !self.is_about(id, scope)? {
+            work.elsewhere.extend(self.scopes_of(id)?);
+            return Ok(None);
+        }
+        let holds = !corrected && self.holds_then(id, if of_none { None } else { scope })?;
+        Ok((holds || work.history).then_some(holds))
+    }
+
+    /// Whether it holds at the time that is asked about. When that is a time of a story, what belongs to no scope holds
+    /// there as it does in the end.
+    fn holds_then(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+        match self.holds_in_time(id, scope) {
+            Err(Refusal::NotOnTimeline { .. }) if scope.is_none() => {
+                Ok(!self.is_removed(id, None, i64::MAX)? && self.followers(id, None, i64::MAX, 1)?.is_empty())
+            }
+            holds => holds,
+        }
+    }
+
+    /// Adds what a datum tells of (R1063).
+    fn tells_of(
+        &self,
+        datum: &Datum,
+        work: &Work,
+        seen: &mut HashSet<Id>,
+        told: &mut Vec<Told>,
+    ) -> Result<(), Refusal> {
+        if !seen.insert(datum.id) {
+            return Ok(());
+        }
+        let plain = |thing: Id| Told {
+            thing,
+            is_name: false,
+            alias: None,
+            holds: true,
+        };
+        let Some(through) = tells_through(datum) else {
+            return self.tells_of_itself(datum, work, seen, told);
+        };
+        let is_name = datum.all(v::FIELD).any(|field| field == v::NAME);
+        for to in through {
+            match Made::of_datum(&*self.held(to)?) {
+                Made::Other => told.push(Told { is_name, ..plain(to) }),
+                _ => told.extend(self.things_through(to, seen)?.into_iter().map(plain)),
+            }
+        }
+        Ok(())
+    }
+
+    /// The things that a fact, a membership or the like is about in the end. It is one itself when it tells of nothing.
+    /// Remarks on remarks can be a long chain, so nothing here calls itself.
+    fn things_through(&self, first: Id, seen: &mut HashSet<Id>) -> Result<Vec<Id>, Refusal> {
+        enum Step {
+            Look(Id),
+            /// All that it tells of was looked at, and so many things were known before.
+            After(Id, usize),
+        }
+        let mut things = vec![];
+        let mut steps = vec![Step::Look(first)];
+        while let Some(step) = steps.pop() {
+            match step {
+                Step::Look(id) => {
+                    let Some(through) = tells_through(&*self.held(id)?) else {
+                        things.push(id);
+                        continue;
+                    };
+                    steps.push(Step::After(id, things.len()));
+                    if seen.insert(id) {
+                        steps.extend(through.into_iter().rev().map(Step::Look));
+                    }
+                }
+                Step::After(id, before) if things.len() == before => things.push(id),
+                Step::After(..) => {}
+            }
+        }
+        Ok(things)
+    }
+
+    /// A text that is an alias tells of what it leads to, the reason of a capture of what was captured, and anything else
+    /// of itself, unless it is only a part of something.
+    fn tells_of_itself(
+        &self,
+        datum: &Datum,
+        work: &Work,
+        seen: &mut HashSet<Id>,
+        told: &mut Vec<Told>,
+    ) -> Result<(), Refusal> {
+        let id = datum.id;
+        let mut was_alias = false;
+        for connection in self.attached(id, v::ALIAS)? {
+            if !self.counted(connection)? {
+                continue;
+            }
+            was_alias = true;
+            let holds = !self.is_corrected(connection)? && self.holds_then(connection, None)?;
+            told.extend(self.held(connection)?.all(v::OF).map(|thing| Told {
+                thing,
+                is_name: true,
+                alias: Some(connection),
+                holds,
+            }));
+        }
+        if was_alias && datum.links.is_empty() && !self.is_used_otherwise(id, work.scope)? {
+            return Ok(());
+        }
+        if !is_for_itself(datum) {
+            return Ok(());
+        }
+        let recording = self.recording(id)?;
+        if let Some(recording) = recording.filter(|recording| recording.why == Some(id)) {
+            let captured = self.held(recording.id)?;
+            for one in captured.all(v::RECORDED).take(OF_A_REASON).filter(|one| *one != id) {
+                let mut of_it = vec![];
+                self.tells_of(&*self.held(one)?, work, seen, &mut of_it)?;
+                told.extend(of_it.into_iter().map(|one| Told {
+                    is_name: false,
+                    alias: None,
+                    ..one
+                }));
+            }
+        }
+        if !is_a_part(self.network, id)? || self.is_spoken_of(id, work)? {
+            told.push(Told {
+                thing: id,
+                is_name: datum.links.is_empty(),
+                alias: None,
+                holds: true,
+            });
+        }
+        Ok(())
+    }
+
+    /// Whether a fact that counts is about a part of something, such as a field.
+    fn is_spoken_of(&self, id: Id, work: &Work) -> Result<bool, Refusal> {
+        for fact in self.attached(id, v::SUBJECT)? {
+            let is_fact = Made::of_datum(&*self.held(fact)?) == Made::Fact;
+            if is_fact
+                && self.counted(fact)?
+                && self.is_about(fact, work.scope)?
+                && (work.history || self.stands(fact)? && self.holds_in_time(fact, work.scope)?)
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Of a thing and all that it was merged with, the one that is given, if one is.
+    fn given_for(&self, thing: Id, work: &mut Work) -> Result<Option<Id>, Refusal> {
+        if let Some(given) = work.given.get(&thing) {
+            return Ok(*given);
+        }
+        let mut all = self.merged(thing)?;
+        all.sort_unstable();
+        let given = match all[..] {
+            [one] => self.can_be_given(one, work.history)?.then_some(one),
+            _ => {
+                let (mut ends, mut others) = (vec![], vec![]);
+                for &one in &all {
+                    match self.merged_into(one)? == one {
+                        true => ends.push(one),
+                        false => others.push(one),
+                    }
+                }
+                ends.extend(others);
+                let mut listed = None;
+                let mut other = None;
+                for one in ends {
+                    if one.is_vocabulary() || !self.can_be_given(one, work.history)? {
+                        continue;
+                    }
+                    // When none would be listed, it is the one that was recorded first.
+                    other = Some(other.map_or(one, |other: Id| other.min(one)));
+                    if self.is_listed(one)? {
+                        listed = Some(one);
+                        break;
+                    }
+                }
+                listed.or(other)
+            }
+        };
+        for one in all {
+            work.given.insert(one, given);
+        }
+        Ok(given)
+    }
+
+    /// Whether the newest things and notes would have it, but for others that it was merged with.
+    fn is_listed(&self, id: Id) -> Result<bool, Refusal> {
+        let datum = self.held(id)?;
+        Ok(self.counted(id)?
+            && !datum.is_gone()
+            && self.can_be_given(id, false)?
+            && is_for_itself(&datum)
+            && !is_a_part(self.network, id)?)
+    }
+
+    /// Whoever recorded it, as somebody who counts says something of it.
+    fn can_be_given(&self, id: Id, history: bool) -> Result<bool, Refusal> {
+        if id.is_vocabulary() {
+            return Ok(true);
+        }
+        if !self.is_recorded(id)? || self.held(id)?.is_dropped() {
+            return Ok(false);
+        }
+        if history {
+            return Ok(true);
+        }
+        let at = match self.at(None) {
+            Err(Refusal::NotOnTimeline { .. }) => i64::MAX,
+            at => at?,
+        };
+        Ok(!self.is_corrected(id)? && !self.is_removed(id, None, at)?)
+    }
+
+    /// Every datum that may tell of a thing, or `None` when there are more than so many.
+    fn what_tells_of(&self, thing: Id, most: usize) -> Result<Option<Vec<Id>>, Refusal> {
+        let mut all = self.merged(thing)?;
+        let mut seen: HashSet<Id> = all.iter().copied().collect();
+        let mut next = 0;
+        while next < all.len() {
+            let id = all[next];
+            next += 1;
+            let mut more = vec![];
+            for role in self.network.roles(id)? {
+                if [v::SUBJECT, v::MEMBER, v::OF, v::TYPED].contains(&role) {
+                    for one in self.attached(id, role)? {
+                        more.push(one);
+                        if role == v::OF {
+                            more.extend(self.held(one)?.all(v::ALIAS));
+                        }
+                        if more.len() > most {
+                            return Ok(None);
+                        }
+                    }
+                }
+            }
+            if !id.is_vocabulary() {
+                more.extend(self.recording(id)?.and_then(|recording| recording.why));
+            }
+            for one in more {
+                if seen.insert(one) {
+                    all.push(one);
+                }
+            }
+            if all.len() > most {
+                return Ok(None);
+            }
+        }
+        Ok(Some(all))
+    }
+
+    /// Whether some dropped fact would have fitted a part, had its content been what is asked for.
+    fn would_have_fitted(&self, parts: &[Part<'_, '_>], history: bool, scope: Option<Id>) -> Result<bool, Refusal> {
+        self.dropped_that(|id| {
+            let datum = self.held(id)?;
+            let may_fit = parts.iter().any(|part| match part {
+                Part::Word(_) => true,
+                Part::Fact(field, Is::Content(_), _) => datum.connects(Some(v::FIELD), *field),
+                Part::Fact(field, Is::Datum(_), linked) => {
+                    datum.connects(Some(v::FIELD), *field) && datum.all(v::VALUE).any(|to| linked.contains(&to))
+                }
+                Part::Kept(_) => datum.one(v::DERIVED_FROM).is_some(),
+            });
+            Ok(may_fit && self.says(id, None, history, scope)?.is_some())
+        })
+    }
+}
+
+/// What became of a datum that does not hold.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Became {
+    pub corrected_by: Vec<Id>,
+    pub removed_by: Vec<Id>,
+    pub ended_by: Vec<Id>,
+    pub starts_later: bool,
+}
+
+impl<N: Network + ?Sized> Reader<'_, N> {
+    /// What became of a datum in a scope, as the history of a field tells it for a fact (R1033).
+    pub fn became(&self, id: Id, scope: Option<Id>) -> Result<Became, Refusal> {
+        let datum = self.held(id)?;
+        if Made::of_datum(&datum) == Made::Fact {
+            for thing in datum.all(v::SUBJECT) {
+                for field in datum.all(v::FIELD) {
+                    let state = match self.field_in(thing, field, scope) {
+                        Err(Refusal::NotOnTimeline { .. }) => continue,
+                        state => state?,
+                    };
+                    let others = self.others(thing, &state)?;
+                    if let Some(other) = others.facts.into_iter().find(|other| other.fact.id == id) {
+                        return Ok(Became {
+                            corrected_by: other.corrected_by,
+                            removed_by: other.removed_by,
+                            ended_by: other.ended_by,
+                            starts_later: other.starts_later,
+                        });
+                    }
+                }
+            }
+        }
+        let corrected_by = self.corrected_by(id)?;
+        // What was corrected is told only that.
+        let removed_by = match corrected_by.is_empty() {
+            true => match self.what_removed(id, scope) {
+                Err(Refusal::NotOnTimeline { .. }) => vec![],
+                removed_by => removed_by?,
+            },
+            false => vec![],
+        };
+        Ok(Became {
+            corrected_by,
+            removed_by,
+            ..Default::default()
+        })
+    }
+}
+
+impl Work {
+    fn of(search: &Search<'_>, scope: Option<Id>, limits: Limits) -> Self {
+        Work {
+            scope,
+            history: search.history_too,
+            limits,
+            whole: true,
+            borne_on: limits.borne_on,
+            judged: limits.judged,
+            given: HashMap::new(),
+            fits: HashMap::new(),
+            elsewhere: BTreeSet::new(),
+        }
+    }
+}
+
+/// What a datum that only says something of others tells of, or `None` when it is for itself.
+fn tells_through(datum: &Datum) -> Option<Vec<Id>> {
+    match Made::of_datum(datum) {
+        Made::Fact => Some(datum.all(v::SUBJECT).collect()),
+        Made::Membership => Some(datum.all(v::MEMBER).collect()),
+        Made::Held => Some(datum.all(v::OF).chain(datum.all(v::TYPED)).collect()),
+        Made::Other => None,
+    }
+}
+
+/// What names a thing says so in every scope.
+fn is_of_every_scope(datum: &Datum) -> bool {
+    datum.links.is_empty() || datum.is_fact() && datum.all(v::FIELD).all(|field| field == v::NAME)
+}
+
+/// Whether a datum fits a part by what it says itself. Of a kept answer that is asked for later.
+fn may_fit(part: &Part<'_, '_>, datum: &Datum) -> bool {
+    match part {
+        Part::Word(word) => matches!(datum.content(), Some(Content::Text(text)) if word.held_by(text)),
+        Part::Fact(field, is, linked) => {
+            Made::of_datum(datum) == Made::Fact
+                && datum.connects(Some(v::FIELD), *field)
+                && match is {
+                    Is::Content(content) => datum.content().is_some_and(|held| is_equal(held, content)),
+                    Is::Datum(_) => datum.all(v::VALUE).any(|to| linked.contains(&to)),
+                }
+        }
+        Part::Kept(_) => true,
+    }
+}
+
+/// Texts are compared without regard to letter case, and numbers by their amount (R1062).
+pub fn is_equal(one: &Content, other: &Content) -> bool {
+    match (one, other) {
+        (Content::Text(one), Content::Text(other)) => one == other || caseless(one) == caseless(other),
+        (Content::Whole(whole), Content::Fraction(fraction)) | (Content::Fraction(fraction), Content::Whole(whole)) => {
+            as_whole(*fraction) == Some(*whole)
+        }
+        (one, other) => one == other,
+    }
+}
+
+/// The whole number that a fraction is, if it is one that is kept exactly.
+pub fn as_whole(fraction: f64) -> Option<i64> {
+    let is_whole = fraction.fract() == 0.0 && (-9.2e18..9.2e18).contains(&fraction);
+    is_whole.then_some(fraction as i64)
+}
+
+fn is_by_name(parts: &[Part<'_, '_>], fitting: &Fitting) -> bool {
+    let mut words = parts
+        .iter()
+        .zip(fitting)
+        .filter(|(part, _)| matches!(part, Part::Word(_)))
+        .peekable();
+    words.peek().is_some() && words.all(|(_, fits)| fits.iter().any(|one| one.is_name && one.holds))
+}
+
+/// As few datums as say why a thing fits every part (R1066).
+fn reasons(fitting: Fitting) -> Vec<Fit> {
+    let mut all: HashMap<Id, (Evidence, Vec<usize>)> = HashMap::new();
+    for (part, fits) in fitting.iter().enumerate() {
+        for one in fits {
+            all.entry(one.datum).or_insert_with(|| (*one, vec![])).1.push(part);
+        }
+    }
+    let mut all: Vec<_> = all.into_values().collect();
+    all.sort_unstable_by_key(|(one, parts)| std::cmp::Reverse((one.holds, parts.len(), one.is_name, one.datum)));
+    let mut open: BTreeSet<usize> = (0..fitting.len()).collect();
+    let mut reasons = vec![];
+    for (one, parts) in all {
+        let before = open.len();
+        open.retain(|part| !parts.contains(part));
+        if open.len() < before && reasons.len() < MOST_FITS {
+            reasons.push(Fit {
+                datum: one.datum,
+                alias: one.alias,
+                holds: one.holds,
+            });
+        }
+    }
+    reasons
+}

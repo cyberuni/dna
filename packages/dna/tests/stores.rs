@@ -1296,7 +1296,7 @@ fn words_among_others(store: &mut dyn Store) -> Vec<String> {
         "the last set first"
     );
     told.push(format!("{sets:?}"));
-    assert_eq!(store.derivations(None, 9).unwrap().len(), 1);
+    assert_eq!(store.derivations(None, dna::ask::Toward::End, 9).unwrap().len(), 1);
     assert!(store.check().unwrap().is_whole());
     told
 }

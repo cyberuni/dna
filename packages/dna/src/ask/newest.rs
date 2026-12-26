@@ -78,7 +78,7 @@ pub fn is_for_itself(datum: &Datum) -> bool {
 
 /// Whether a datum was recorded only as a part of what was recorded together with it. What others say of it later changes
 /// nothing, so a thing stays a thing.
-fn is_a_part<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool, Refusal> {
+pub(super) fn is_a_part<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool, Refusal> {
     let Some(recording) = network.recording(id)? else {
         return Ok(false);
     };

@@ -7,6 +7,7 @@ use serde_json::Value;
 use std::{
     collections::{BTreeMap, BTreeSet},
     env, fs,
+    hash::{DefaultHasher, Hash, Hasher},
     io::Read,
     os::unix::fs::MetadataExt,
     path::Path,
@@ -25,6 +26,8 @@ struct Run {
     random: u64,
     /// What each file has to hold, or to say that it lacks something. A file is known by its number on the drive.
     expected: BTreeMap<u64, Held>,
+    /// Copies that were made together with their logs, by all of their bytes, and what each holds.
+    whole: Vec<(u64, Held)>,
     /// How often a store was opened without what is missing, because it said so.
     told: usize,
     /// How often a store said that it lacks something, and lacked nothing that is counted. The long texts are not.
@@ -49,6 +52,7 @@ impl Run {
             seed,
             random: seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1,
             expected: BTreeMap::new(),
+            whole: vec![],
             told: 0,
             wrongly: 0,
             slow: 0,
@@ -244,6 +248,32 @@ impl Run {
         self.expected.insert(self.file(to).unwrap(), held);
     }
 
+    /// All of the bytes of a store with a log, as one number.
+    fn bytes(&self, store: &str) -> Option<u64> {
+        let mut all = DefaultHasher::new();
+        for ending in WITH_LOG {
+            fs::read(self.place.at(&format!("{store}{ending}")))
+                .ok()?
+                .hash(&mut all);
+        }
+        self.has_log(store).then(|| all.finish())
+    }
+
+    /// A copy that was made with its log can be put together again from parts, and nothing tells that it was.
+    fn is_as_copied(&mut self, to: &str) {
+        let Some(bytes) = self.bytes(to) else { return };
+        if let Some((_, held)) = self.whole.iter().find(|(one, _)| *one == bytes) {
+            self.expected.insert(self.file(to).unwrap(), held.clone());
+        }
+    }
+
+    fn is_whole_copy(&mut self, to: &str) {
+        if let Some(bytes) = self.bytes(to) {
+            let held = self.expected[&self.file(to).unwrap()].clone();
+            self.whole.push((bytes, held));
+        }
+    }
+
     /// What the store at `to` has to hold, when its file has the very bytes of the other one.
     fn is_same(&self, store: &str, to: &str) -> Option<Held> {
         let bytes = |store: &str| fs::read(self.place.at(store)).ok();
@@ -295,6 +325,7 @@ impl Run {
                 if let Some(held) = same.filter(|_| what == 4) {
                     self.expected.insert(file, held);
                 }
+                self.is_as_copied(&to);
             }
             7 | 8 if is_other => {
                 let has_log = self.place.at(&format!("{store}-wal")).exists();
@@ -307,6 +338,10 @@ impl Run {
                 // A copy of the same bytes changes nothing, by whatever name.
                 if let Some(held) = same {
                     self.expected.insert(self.file(&to).unwrap(), held);
+                }
+                match what == 8 && has_log {
+                    true => self.is_whole_copy(&to),
+                    false => self.is_as_copied(&to),
                 }
             }
             9 => {
@@ -327,6 +362,7 @@ impl Run {
                     .status();
                 assert!(done.unwrap().success());
                 self.is_copied(file, &format!("{new}/x.dna"));
+                self.is_whole_copy(&format!("{new}/x.dna"));
             }
             11 if is_other && self.file(&to).is_none() => {
                 fs::hard_link(self.place.at(&store), self.place.at(&to)).unwrap();

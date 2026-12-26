@@ -31,7 +31,7 @@ fn as_json(typed: &[&str]) -> &'static [&'static str] {
 }
 
 /// What this program and its service say to each other (D107). A service that says less is replaced.
-const SPEAKS: u32 = 8;
+const SPEAKS: u32 = 9;
 
 struct Place {
     folder: tempfile::TempDir,

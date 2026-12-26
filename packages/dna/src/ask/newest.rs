@@ -150,12 +150,16 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     /// Whether it is the one that is listed of those that it was merged with: the first that was merged into no other, or,
     /// when none of these is there, the first of the others that are.
     fn stands_for_all(&self, id: Id) -> Result<bool, Refusal> {
-        let mut all = self.merged(id)?;
-        if all.len() == 1 {
+        let merged = self.all_merged(id)?;
+        if merged.len() == 1 {
             return Ok(true);
+        }
+        if let Some(listed) = self.listed.borrow().get(&merged[0]) {
+            return Ok(*listed == Some(id));
         }
         // One can be merged into several that were never merged into each other. Each of them all has to find the same one,
         // so all that were merged into no other come first, in the order they were recorded.
+        let mut all = merged.to_vec();
         all.sort_unstable();
         let (mut ends, mut others) = (vec![], vec![]);
         for one in all {
@@ -164,16 +168,18 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 false => others.push(one),
             }
         }
+        let mut listed = None;
         for one in ends.into_iter().chain(others) {
-            let is_listed = one == id
-                || !one.is_vocabulary()
-                    && self.is_there(one)?
-                    && is_for_itself(&*self.held(one)?)
-                    && !is_a_part(self.network, one)?;
-            if is_listed {
-                return Ok(one == id);
+            if !one.is_vocabulary()
+                && self.is_there(one)?
+                && is_for_itself(&*self.held(one)?)
+                && !is_a_part(self.network, one)?
+            {
+                listed = Some(one);
+                break;
             }
         }
-        Ok(false)
+        self.listed.borrow_mut().insert(merged[0], listed);
+        Ok(listed == Some(id))
     }
 }

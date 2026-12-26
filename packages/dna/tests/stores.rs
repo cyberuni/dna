@@ -13,7 +13,12 @@ use dna::{
 };
 use proptest::prelude::*;
 use serde_json::{json, Value};
-use std::{collections::HashSet, fs, path::Path};
+use std::{
+    collections::HashSet,
+    fs,
+    path::Path,
+    time::{Duration, Instant},
+};
 
 const NOW: i64 = 1_800_000_000_000_000;
 
@@ -1128,6 +1133,193 @@ fn corrections_and_removals_can_go_on_for_any_length() {
         store.capture(&links[LONG], NOW).unwrap();
         assert_eq!(holds(&store), 0, "K24, ask#R1032");
     }
+}
+
+/// Of one shape so many datums, each captured by itself, with the first and the last that a question names.
+fn shape_of(shape: &str, cast: &Cast, next: Id, many: usize) -> (Vec<NewDatum>, Id, Id) {
+    // Each is captured with its recording.
+    let nth = |n: usize| next.later(2 * n);
+    let (thing, field) = (cast.things[0], cast.fields[0]);
+    let fact = |n: usize| NewDatum::fact(thing, field).with(n as i64);
+    let part = || {
+        NewDatum::new()
+            .link(v::VIEW, cast.view)
+            .link(v::INCLUDES, cast.people[0])
+    };
+    let chain = |role: Id, datum: &dyn Fn(usize) -> NewDatum| -> Vec<NewDatum> {
+        let link = |n: usize| match n {
+            0 => datum(0),
+            _ => datum(n).link(role, nth(n - 1)),
+        };
+        (0..many).map(link).collect()
+    };
+    let named = |n: usize| NewDatum::saying(format!("{n}").as_str());
+    let merge = |one: Id, into: Id| NewDatum::new().link(v::DUPLICATE, one).link(v::OF, into);
+    let (first, last) = (nth(0), nth(many - 1));
+    match shape {
+        "corrected" => (chain(v::REPLACES, &fact), first, last),
+        "changed" => (
+            chain(v::FOLLOWS, &|n| fact(n).link(v::STARTS_AT, Ref::Recording)),
+            first,
+            last,
+        ),
+        "with another" => {
+            // Each replaces the one before and one beside that.
+            let one = |n: usize| match n {
+                0 | 1 => fact(n),
+                _ if n % 2 == 1 => fact(n),
+                _ => fact(n).link(v::REPLACES, nth(n - 2)).link(v::REPLACES, nth(n - 1)),
+            };
+            ((0..many).map(one).collect(), first, nth((many - 1) / 2 * 2))
+        }
+        "with a removed one" => {
+            // The same, and what is replaced beside the chain removes the one before of its kind.
+            let one = |n: usize| match n {
+                0 => fact(0),
+                1 => NewDatum::new().link(v::REMOVES, cast.things[1]),
+                _ if n % 2 == 1 => NewDatum::new().link(v::REMOVES, nth(n - 2)),
+                _ => fact(n).link(v::REPLACES, nth(n - 2)).link(v::REPLACES, nth(n - 1)),
+            };
+            ((0..many).map(one).collect(), first, nth((many - 1) / 2 * 2))
+        }
+        "sources" | "scopes" => {
+            // The first names very many, and each that corrects it takes all of them over.
+            let role = if shape == "sources" {
+                v::DERIVED_FROM
+            } else {
+                v::CLAIMED_IN
+            };
+            let half = many / 2;
+            let one = |n: usize| match n {
+                _ if n < half => named(n),
+                _ if n == half => (0..half).fold(fact(n), |fact, at| fact.link(role, nth(at))),
+                _ => fact(n).link(v::REPLACES, nth(n - 1)),
+            };
+            ((0..many).map(one).collect(), nth(half), last)
+        }
+        "overtaken" => {
+            let over = |n| fact(n).link(v::FOLLOWS, first).link(v::ADDED_BESIDE, first);
+            let one = |n: usize| match n {
+                0 => fact(0),
+                1 => over(1),
+                _ => over(n).link(v::REPLACES, nth(n - 1)),
+            };
+            ((0..many).map(one).collect(), first, first)
+        }
+        "facts" => (
+            (0..many).map(|n| fact(n).link(v::ADDED_BESIDE, field)).collect(),
+            first,
+            last,
+        ),
+        "removals" => {
+            let removals = (1..many).map(|_| NewDatum::new().link(v::REMOVES, first));
+            ([fact(0)].into_iter().chain(removals).collect(), first, first)
+        }
+        "fields" => {
+            let facts = (0..many).map(|n| NewDatum::fact(thing, nth(n)).with(n as i64));
+            (
+                (0..many).map(named).chain(facts).collect(),
+                nth(many),
+                nth(2 * many - 1),
+            )
+        }
+        "merged" => {
+            let merges = (0..many).map(|n| merge(nth(n), thing));
+            ((0..many).map(named).chain(merges).collect(), first, last)
+        }
+        "circle" => {
+            let merges = (0..many).map(|n| merge(nth(n), nth((n + 1) % many)));
+            ((0..many).map(named).chain(merges).collect(), first, last)
+        }
+        "view" => {
+            let mut all = chain(v::REPLACES, &|_| part());
+            all.push(fact(0));
+            (all, nth(many), nth(many))
+        }
+        _ => panic!("no shape {shape}"),
+    }
+}
+
+/// It took minutes when each step of a chain or a group read the whole of it again, and gigabytes when each fact of an
+/// answer repeated what it took over.
+#[test]
+fn no_shape_of_data_holds_up_a_question() {
+    const MANY: usize = 3_000;
+    const LONGEST: Duration = Duration::from_secs(10);
+    /// In bytes, for each datum that was recorded.
+    const LARGEST: usize = 1_000;
+    let shapes = [
+        "corrected",
+        "changed",
+        "with another",
+        "with a removed one",
+        "sources",
+        "scopes",
+        "overtaken",
+        "removals",
+        "facts",
+        "fields",
+        "merged",
+        "circle",
+        "view",
+    ];
+    let check = |shape: &str| {
+        let folder = tempfile::tempdir().unwrap();
+        let mut store = Sqlite::open(&folder.path().join("dna.db")).unwrap();
+        let cast = new_view(&mut store);
+        let next = store.last().unwrap().unwrap().id.later(1);
+        // What holds in the place of a fact is still looked at in each scope of each correction.
+        let many = if shape == "scopes" { MANY / 2 } else { MANY };
+        let (datums, first, last) = shape_of(shape, &cast, next, many);
+        let by = Some(cast.people[0].into());
+        let capture = |datum| Capture {
+            datums: vec![datum],
+            by,
+            ..Default::default()
+        };
+        let all: Vec<Capture> = datums.into_iter().map(capture).collect();
+        assert!(store.capture_all(&all, NOW).iter().all(Result::is_ok), "{shape}");
+        let mark = store.marks().unwrap()[0].1.clone();
+        let text = |id: Id| match id.kind() {
+            dna::datum::Kind::Minted(number) => format!("{mark}/{number}"),
+            dna::datum::Kind::Word(_) => panic!("a word"),
+        };
+        let (thing, first, last) = (text(cast.things[0]), text(first), text(last));
+        let view = text(cast.view);
+        // One scope of the many, or none.
+        let scopes = json!([(shape == "scopes").then(|| text(next))]);
+        let asked = json!({ "view": view, "scopes": scopes });
+        let mut questions = vec![
+            json!({ "do": "state", "thing": thing, "others_too": true, "scopes_too": true, "asked": asked }),
+            json!({ "do": "newest", "fields": [text(cast.fields[0])], "asked": asked }),
+            json!({ "do": "get", "ids": [first, last], "view": view }),
+            json!({ "do": "holding", "datums": [first, last], "asked": asked }),
+            json!({ "do": "connecting", "connects": [{ "role": "subject", "to": thing }], "asked": asked }),
+            json!({ "do": "search", "words": "t0", "asked": asked }),
+        ];
+        if !["merged", "circle", "removals", "with a removed one"].contains(&shape) {
+            let by = text(cast.people[0]);
+            let how = "recorded wrongly";
+            questions.push(json!({
+                "do": "edit", "fact": last, "content": 1, "meaning": how, "view": view, "by": by,
+            }));
+        }
+        for question in questions {
+            let request: dna::api::Request = serde_json::from_value(question.clone()).unwrap();
+            let started = Instant::now();
+            let told = dna::api::run(&mut store, &request, NOW);
+            let took = started.elapsed();
+            assert!(took < LONGEST, "R1113: {shape}, {took:?}: {question}");
+            let told = told.unwrap_or_else(|failure| panic!("{}: {question}", failure.message));
+            let size = told.to_string().len();
+            assert!(size < LARGEST * all.len(), "D153: {shape}, {size} bytes: {question}");
+        }
+    };
+    std::thread::scope(|scope| {
+        for shape in shapes {
+            scope.spawn(move || check(shape));
+        }
+    });
 }
 
 fn file_holds(folder: &Path, secret: &[u8]) -> bool {

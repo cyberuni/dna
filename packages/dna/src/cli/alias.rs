@@ -576,7 +576,7 @@ fn list(cli: &Cli<'_>, part: &Part, view: Option<&str>) -> Result<(), Stop> {
     shown.list("aliases", items, "0 aliases");
     if let Some(next) = next {
         shown.put("more", true);
-        shown.steps.go_on("--part", next);
+        shown.steps.go_on("--part", next, view);
     }
     if let Some(first) = first {
         shown.steps.offer(&["datum", "show", &first], view);

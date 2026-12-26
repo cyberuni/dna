@@ -9,7 +9,7 @@ export function Name({ of }: { of: { id: string; name: string } }) {
 
 /** Why a change did not work. Anything but a refusal of DNA is no answer at all. */
 export const said = (error: unknown) =>
-	error instanceof Refused ? error.message : 'DNA did not answer. The portal does not know whether this was recorded.'
+	error instanceof Refused ? error.message : 'DNA did not answer. The GUI does not know whether this was recorded.'
 
 export function Refusal({ error }: { error?: string }) {
 	return error ? (
@@ -66,7 +66,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
 	)
 }
 
-/** Removing deletes nothing, but the portal cannot bring it back, so it asks first. */
+/** Removing deletes nothing, but the GUI cannot bring it back, so it asks first. */
 export function ConfirmRemove({
 	name,
 	command,
@@ -81,7 +81,7 @@ export function ConfirmRemove({
 	return (
 		<Dialog title={`Remove ${name}`} onClose={onCancel}>
 			<p>
-				The portal cannot bring it back yet. <code>{command}</code>, given the removal, will, once DNA has it.
+				The GUI cannot bring it back yet. <code>{command}</code>, given the removal, will, once DNA has it.
 			</p>
 			<span className="buttons">
 				<button type="button" className="danger" onClick={onConfirm}>
@@ -124,13 +124,13 @@ export function CodeConfirm({
 			}}
 		>
 			<p>
-				Run <code>dna open --code</code> in your terminal, and type the code it shows. A program that only controls this
+				Run <code>dna gui --code</code> in your terminal, and type the code it shows. A program that only controls this
 				browser cannot read it.
 			</p>
 			{terminal && (
 				<figure className="sample">
 					<figcaption>
-						Sample for this draft: what your terminal would print. The real portal never gets the code.
+						Sample for this draft: what your terminal would print. The real GUI never gets the code.
 					</figcaption>
 					<pre data-testid="terminal">{terminal}</pre>
 				</figure>

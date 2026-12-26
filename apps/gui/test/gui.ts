@@ -1,4 +1,4 @@
-// What the flows share: the portal with a small sample store, used as a person uses it.
+// What the flows share: the GUI with a small sample store, used as a person uses it.
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createElement } from 'react'
@@ -27,5 +27,5 @@ export const openDatumMore = (user: ReturnType<typeof userEvent.setup>) =>
 	user.click(within(screen.getByRole('region', { name: 'The datum itself' })).getByText('More'))
 /** The code, as a person reads it in the terminal. */
 export const terminalCode = async () =>
-	/type this in the portal: (\w{6})/.exec((await screen.findByTestId('terminal')).textContent ?? '')?.[1] as string
+	/type this in the GUI: (\w{6})/.exec((await screen.findByTestId('terminal')).textContent ?? '')?.[1] as string
 export const table = (name: string | RegExp) => screen.findByRole('table', { name })

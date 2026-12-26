@@ -89,7 +89,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     fn authors(&self, id: Id, role: Id) -> Result<Vec<Id>, Refusal> {
         let mut authors = vec![];
         for named in self.held(id)?.all(role) {
-            authors.extend(self.merged(named)?);
+            authors.extend(self.all_merged(named)?.iter());
         }
         Ok(authors)
     }

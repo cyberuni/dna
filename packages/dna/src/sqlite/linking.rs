@@ -12,6 +12,7 @@ use rusqlite::{
 use std::{
     collections::{HashMap, HashSet},
     rc::Rc,
+    sync::Arc,
 };
 
 /// What a datum connects in one of these roles bears on whether the datum holds.
@@ -103,9 +104,8 @@ impl Sqlite {
             return Ok(None);
         }
         let mut but = vec![];
-        for datum in self.find_unusual(Link { role, to })? {
-            let has_field = datum.one(v::FIELD).is_some();
-            if has_field == (entries == Entries::WithField) && which.takes(Made::of_datum(&datum)) {
+        for datum in self.find_unusual(Link { role, to }, Some(entries))? {
+            if which.takes(Made::of_datum(&datum)) {
                 but.push(datum.id);
             }
         }
@@ -241,6 +241,13 @@ impl Sqlite {
 
     /// What something bears on, for a question about so many datums.
     pub(super) fn borne_on(&self, asked: usize) -> Result<BorneOn<'_>, Refusal> {
+        // One question can ask for each of thousands that were merged, so what was read is kept while the store is the same.
+        let mut version = self.file.prepare_cached("pragma data_version")?;
+        let version = (version.query_row([], |row| row.get(0))?, self.file.total_changes());
+        let known = self.bearing.borrow().clone();
+        if let Some(known) = known.filter(|known| known.version == version && known.is_enough_for(asked)) {
+            return Ok(BorneOn { store: self, known });
+        }
         let most = asked.max(self.few);
         let sql = format!("select target from attached where {} limit ?", bears());
         let mut find = self.file.prepare_cached(&sql)?;
@@ -257,11 +264,14 @@ impl Sqlite {
             let merge = self.find(merge?)?;
             merged.extend(merge.iter().flat_map(|merge| merge.all(v::OF)).map(stored));
         }
-        Ok(BorneOn {
-            store: self,
+        let known = Arc::new(Bearing {
+            version,
+            looked_at: most,
             all: (all.len() < most).then(|| all.into_iter().collect()),
             merged,
-        })
+        });
+        *self.bearing.borrow_mut() = Some(known.clone());
+        Ok(BorneOn { store: self, known })
     }
 
     pub(super) fn tell_authors(&self, found: &mut [Linking]) -> Result<(), Refusal> {
@@ -296,18 +306,33 @@ impl Sqlite {
 /// What something bears on. When it is little, it is read at once, and otherwise asked for one by one.
 pub(super) struct BorneOn<'s> {
     store: &'s Sqlite,
+    known: Arc<Bearing>,
+}
+
+/// What was read of that in one version of the store.
+pub(super) struct Bearing {
+    version: (i64, u64),
+    /// How many were looked for. When there are more, `all` is `None`.
+    looked_at: usize,
     all: Option<HashSet<i64>>,
     /// What something else was merged into.
     merged: HashSet<i64>,
 }
 
+impl Bearing {
+    /// Reading more of them at once pays only for a question about more datums.
+    fn is_enough_for(&self, asked: usize) -> bool {
+        self.all.is_some() || asked <= self.looked_at
+    }
+}
+
 impl BorneOn<'_> {
     pub(super) fn has(&self, datum: i64) -> Result<bool, Refusal> {
         let is_in = |all: &HashSet<i64>| !all.is_empty() && all.contains(&datum);
-        if is_in(&self.merged) {
+        if is_in(&self.known.merged) {
             return Ok(true);
         }
-        if let Some(all) = &self.all {
+        if let Some(all) = &self.known.all {
             return Ok(is_in(all));
         }
         let (roles, subject) = (roles(), stored(v::SUBJECT));

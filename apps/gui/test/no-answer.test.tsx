@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { heading, open, status } from './portal.ts'
+import { heading, open, status } from './gui.ts'
 
 vi.mock('../src/dna/index.ts', async (original) => ({
 	...(await original<typeof import('../src/dna/index.ts')>()),

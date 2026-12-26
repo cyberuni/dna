@@ -1,6 +1,6 @@
 //! What the `dna` command prints: groups, forms, refusals, lists, cuts, and the commands it offers next.
 
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::{fs, path::PathBuf, process::Command};
 
 mod alias;
@@ -74,6 +74,15 @@ impl Place {
     fn run(&self, typed: &[&str]) -> Told {
         let mut command = Command::new(DNA);
         Self::set(&mut command, self.folder.path());
+        command.arg("--store").arg(self.store()).args(typed);
+        Self::told(command)
+    }
+
+    /// Runs a command where the environment names the view.
+    fn run_in(&self, view: &str, typed: &[&str]) -> Told {
+        let mut command = Command::new(DNA);
+        Self::set(&mut command, self.folder.path());
+        command.env("DNA_VIEW", view);
         command.arg("--store").arg(self.store()).args(typed);
         Self::told(command)
     }
@@ -644,6 +653,49 @@ fn every_command_that_is_offered_is_done() {
     for typed in asked {
         let offered = place.run(typed).help();
         for one in offered {
+            let told = place.follow(&one, &me);
+            assert_eq!(
+                told.status, 0,
+                "R583: {typed:?} offered {one}: {}{}",
+                told.out, told.err
+            );
+        }
+    }
+    // More than is shown, in a view that only the environment names.
+    let facts: Vec<Value> = (0..32)
+        .flat_map(|n| {
+            let member = json!({ "content": n, "connects": { "member": format!("#thing{n}"), "set": thread } });
+            let fact =
+                json!({ "content": n, "connects": { "subject": thread, "field": "text", "added beside": "text" } });
+            [
+                json!({ "key": format!("thing{n}"), "content": format!("many {n}") }),
+                member,
+                fact,
+            ]
+        })
+        .collect();
+    let many = json!({ "do": "capture", "by": me, "datums": facts });
+    place.run(&["do", &many.to_string()]).done();
+    let asked: &[&[&str]] = &[
+        &["fact", "show", &thread],
+        &["fact", "show", &thread, "--history"],
+        &["fact", "show", "--", &thread],
+        &["datum", "show", &thread],
+        &["datum", "search", "many"],
+        &["set", "show", &thread],
+    ];
+    for typed in asked {
+        let told = place.run_in("chat", typed);
+        let offered = told.help();
+        assert!(
+            offered
+                .iter()
+                .any(|one| one.contains("--full") || one.contains("--part")),
+            "R581: {}",
+            told.out
+        );
+        for one in offered {
+            assert!(one.contains(" --view chat"), "R583: {typed:?} offered {one}");
             let told = place.follow(&one, &me);
             assert_eq!(
                 told.status, 0,

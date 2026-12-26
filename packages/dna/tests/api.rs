@@ -1767,3 +1767,382 @@ fn a_text_is_derived_from_the_fact_that_an_edit_beside_it_makes_of_an_older_one(
     );
     assert_eq!(told["answers"][0]["state"], "fresh", "R1074");
 }
+
+/// Ann with a field `job`, and who recorded them.
+fn ann_with_a_job(store: &mut Memory) -> (Value, Value, Value) {
+    let new_view = ok(
+        store,
+        json!({ "do": "new-view", "name": "work", "by": "me", "include": ["me"] }),
+    );
+    let me = new_view["by"].clone();
+    let datums = json!([{ "key": "ann", "content": "Ann" }, { "key": "job", "content": "job" }]);
+    let made = ok(store, json!({ "do": "capture", "by": me, "datums": datums }));
+    (me, made["keys"]["ann"].clone(), made["keys"]["job"].clone())
+}
+
+/// Captures datums one by one, of which each can name the one before as `$`.
+fn one_after_the_other(store: &mut Memory, me: &Value, many: usize, datum: impl Fn(usize) -> Value) -> Vec<Value> {
+    let mut ids: Vec<Value> = vec![];
+    for n in 0..many {
+        let before = ids.last().and_then(Value::as_str).unwrap_or_default();
+        let datum: Value = serde_json::from_str(&datum(n).to_string().replace('$', before)).unwrap();
+        ids.push(ok(store, json!({ "do": "capture", "by": me, "datums": [datum] }))["ids"][0].clone());
+    }
+    ids
+}
+
+#[test]
+fn a_replacement_tells_what_it_takes_over() {
+    let store = &mut Memory::default();
+    let (me, ann, job) = ann_with_a_job(store);
+    let fact = |more: Value| {
+        let mut connects = json!({ "subject": ann, "field": job });
+        connects
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        connects
+    };
+    let ids = one_after_the_other(store, &me, 4, |n| {
+        json!({ "content": n, "connects": match n {
+            0 => fact(json!({ "starts at": "#recording", "derived from": ann })),
+            1 => fact(json!({ "replaces": "$", "derived from": job })),
+            _ => fact(json!({ "replaces": "$" })),
+        } })
+    });
+    let roles = ["starts at", "ends at", "claimed in", "derived from", "follows"];
+    let get = json!({ "do": "get", "ids": ids, "view": "work", "takes_over": roles });
+    let got = ok(store, get.clone());
+    let start = got["datums"][0]["connects"]["starts at"].clone();
+    assert!(
+        start[0].is_string() && got["datums"][0]["takes_over"].is_null(),
+        "R1110: {got}"
+    );
+    assert_eq!(
+        got["datums"][1]["takes_over"],
+        json!({ "starts at": start, "derived from": [ann] }),
+        "R1110"
+    );
+    let takes_over = json!({ "starts at": start, "derived from": [job] });
+    assert_eq!(got["datums"][3]["takes_over"], takes_over, "R1110");
+    let state =
+        json!({ "do": "state", "thing": ann, "others_too": true, "takes_over": roles, "asked": { "view": "work" } });
+    let told = ok(store, state.clone());
+    assert_eq!(told["state"][0]["facts"][0]["takes_over"], takes_over, "R1110");
+    assert_eq!(told["state"][0]["others"][2]["takes_over"], takes_over, "R1110");
+    // Only the roles that are asked for, and none without.
+    for mut question in [get, state] {
+        let facts = |told: &Value| match told["datums"].is_null() {
+            true => told["state"][0]["facts"][0].clone(),
+            false => told["datums"][3].clone(),
+        };
+        question["takes_over"] = json!(["starts at"]);
+        let told = ok(store, question.clone());
+        assert_eq!(facts(&told)["takes_over"], json!({ "starts at": start }), "R1110");
+        question["takes_over"] = json!([]);
+        let told = ok(store, question.clone());
+        assert!(facts(&told)["takes_over"].is_null(), "R1110: {told}");
+        question["takes_over"] = json!(["subject"]);
+        assert_eq!(refused(store, question)["cause"], "not-understood", "R1110");
+    }
+    // What counts is said by a view.
+    let without = json!({ "do": "get", "ids": ids, "takes_over": roles });
+    assert_eq!(refused(store, without)["cause"], "not-understood", "R1110");
+}
+
+/// What another value was before is beside the named one too, so an edit leaves what stands in its place.
+#[test]
+fn an_edit_leaves_a_value_beside_it_that_was_corrected() {
+    let store = &mut Memory::default();
+    let everybody = json!(["Ann", "Bob", "Cleo"]);
+    let made = ok(
+        store,
+        json!({ "do": "new-view", "name": "work", "by": "Ann", "include": everybody }),
+    );
+    let ann = made["by"].clone();
+    let views = ok(store, json!({ "do": "views" }));
+    let people: Vec<Value> = views["views"][0]["includes"].as_array().unwrap().clone();
+    let others: Vec<&Value> = people.iter().filter(|one| **one != ann).collect();
+    let (bob, cleo) = (others[0], others[1]);
+    let named = ok(
+        store,
+        json!({ "do": "capture", "by": ann, "datums": [{ "key": "dan", "content": "Dan" }, { "key": "job", "content": "job" }] }),
+    );
+    let (dan, job) = (&named["keys"]["dan"], &named["keys"]["job"]);
+    let mut keep = |by: &Value, content: &str, role: &str, of: &Value| {
+        let mut connects = json!({ "subject": dan, "field": job });
+        if role == "withdraws" {
+            connects = json!({ "withdraws": of });
+        } else if !role.is_empty() {
+            connects[role] = of.clone();
+        }
+        if role == "follows" {
+            connects["starts at"] = "#recording".into();
+        }
+        let datum = json!({ "content": content, "connects": connects });
+        ok(store, json!({ "do": "capture", "by": by, "datums": [datum] }))["ids"][0].clone()
+    };
+    let cook = keep(bob, "cook", "", &Value::Null);
+    let vet = keep(bob, "vet", "follows", &cook);
+    let pilot = keep(&ann, "pilot", "follows", &vet);
+    keep(bob, "", "withdraws", &vet);
+    let corrected = keep(cleo, "cook2", "replaces", &cook);
+    let holds = |store: &mut Memory| {
+        let told = ok(
+            store,
+            json!({ "do": "state", "thing": dan, "field": job, "asked": { "view": "work" } }),
+        );
+        let facts = told["state"][0]["facts"].as_array().unwrap().clone();
+        facts.into_iter().map(|one| one["id"].clone()).collect::<Vec<_>>()
+    };
+    let mut all = vec![corrected.clone(), pilot.clone()];
+    all.sort_by_key(Value::to_string);
+    let mut now = holds(store);
+    now.sort_by_key(Value::to_string);
+    assert_eq!(now, all, "both hold");
+    let edited = ok(
+        store,
+        json!({ "do": "edit", "fact": pilot, "content": "driver", "by": ann, "view": "work", "meaning": "happened", "starts": "2021-01-01" }),
+    );
+    let now = holds(store);
+    assert!(
+        now.contains(&corrected) && now.contains(&edited["fact"]) && now.len() == 2,
+        "capture#R1037: {now:?}"
+    );
+}
+
+#[test]
+fn a_question_for_a_state_names_the_facts_that_it_wants() {
+    let store = &mut Memory::default();
+    let (me, ann, job) = ann_with_a_job(store);
+    let connects = |role: &str| json!({ "subject": ann, "field": job, role: "$" });
+    let ids = one_after_the_other(store, &me, 4, |n| match n {
+        0 => json!({ "content": 0, "connects": { "subject": ann, "field": job } }),
+        _ => json!({ "content": n, "connects": connects("replaces") }),
+    });
+    let later = json!([
+        { "key": "then", "content": "2099-01-01T00:00:00Z" },
+        { "key": "plan", "content": "boss", "connects": { "subject": ann, "field": job, "follows": ids[3], "starts at": "#then" } },
+    ]);
+    let made = ok(store, json!({ "do": "capture", "by": me, "datums": later }));
+    let plan = &made["keys"]["plan"];
+    let about = |more: Value| {
+        let mut request = json!({ "do": "state", "thing": ann, "asked": { "view": "work" } });
+        request
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        request
+    };
+    let named = |all: &Value| -> Vec<Value> { all.as_array().unwrap().iter().map(|one| one["id"].clone()).collect() };
+    let whole = ok(store, about(json!({ "others_too": true })));
+    assert_eq!(
+        whole["state"][0]["others"].as_array().unwrap().len(),
+        4,
+        "R1033: {whole}"
+    );
+    let only = ok(store, about(json!({ "others_too": true, "only": [ids[1]] })));
+    let mut expected = whole["state"][0].clone();
+    expected["facts"] = json!([]);
+    expected["others"] = json!([whole["state"][0]["others"][1]]);
+    assert_eq!(only["state"], json!([expected]), "R1111");
+    let only = ok(store, about(json!({ "others_too": true, "only": [ids[3]] })));
+    assert_eq!(only["state"][0]["facts"], whole["state"][0]["facts"], "R1111");
+    assert_eq!(only["state"][0]["others"], json!([]), "R1111");
+    let planned = ok(store, about(json!({ "planned_too": true })));
+    assert_eq!(named(&planned["state"][0]["facts"]), [ids[3].clone()], "R1111");
+    assert_eq!(planned["state"][0]["others"][0]["id"], *plan, "R1111");
+    assert_eq!(planned["state"][0]["others"].as_array().unwrap().len(), 1, "R1111");
+    for wrong in [
+        json!({ "only": [ids[0]] }),
+        json!({ "count_to": 3 }),
+        json!({ "others_too": true, "planned_too": true }),
+        json!({ "others_too": true, "most": 3 }),
+    ] {
+        assert_eq!(ask(store, about(wrong)), Err("not-understood".into()), "R1111, R1112");
+    }
+}
+
+#[test]
+fn a_question_for_a_state_gives_the_first_facts_and_counts_the_rest() {
+    let store = &mut Memory::default();
+    let (me, ann, _) = ann_with_a_job(store);
+    let fields = one_after_the_other(store, &me, 10, |n| json!({ "content": format!("field {n}") }));
+    let facts = one_after_the_other(
+        store,
+        &me,
+        20,
+        |n| json!({ "content": n, "connects": { "subject": ann, "field": fields[n / 2] } }),
+    );
+    let asked = json!({ "view": "work" });
+    let whole = ok(store, json!({ "do": "state", "thing": ann, "asked": asked }));
+    assert_eq!(whole["state"].as_array().unwrap().len(), 10);
+    let first = |state: &Value| -> Vec<Value> {
+        let all = state["state"].as_array().unwrap().iter();
+        all.flat_map(|field| field["facts"].as_array().unwrap().clone())
+            .collect()
+    };
+    assert_eq!(first(&whole).len(), 10, "{facts:?}");
+    let part = |store: &mut Memory, most: usize, count_to: Option<usize>| {
+        let request = json!({ "do": "state", "thing": ann, "most": most, "count_to": count_to, "asked": asked });
+        ok(store, request)
+    };
+    let some = part(store, 3, None);
+    assert_eq!(first(&some), first(&whole)[..3], "R1112");
+    assert_eq!(
+        (&some["count"], &some["counted_all"]),
+        (&json!(10), &json!(true)),
+        "R1112: {some}"
+    );
+    assert_eq!(
+        (&some["planned_count"], &some["scopes"]),
+        (&json!(0), &json!([null])),
+        "R1112: {some}"
+    );
+    let some = part(store, 3, Some(5));
+    assert_eq!(
+        (&some["count"], &some["counted_all"]),
+        (&json!(5), &json!(false)),
+        "R1112: {some}"
+    );
+    let some = part(store, 3, Some(10));
+    assert_eq!(
+        (&some["count"], &some["counted_all"]),
+        (&json!(10), &json!(true)),
+        "R1112: {some}"
+    );
+}
+
+#[test]
+fn a_replaced_text_is_in_no_name_of_what_holds() {
+    let store = &mut Memory::default();
+    let view = json!({ "do": "new-view", "name": "work", "by": "me", "include": ["me"] });
+    let me = ok(store, view)["by"].clone();
+    let post = json!({ "do": "capture", "by": me, "datums": [
+        { "key": "decisions", "content": "Decisions" },
+        { "key": "one" },
+        { "key": "says", "content": "Linux only", "connects": { "subject": "#one", "field": "text" } },
+        { "content": 1, "connects": { "member": "#one", "set": "#decisions" } },
+    ]});
+    let posted = ok(store, post);
+    let key = |key: &str| posted["keys"][key].clone();
+    let asked = json!({ "view": "work" });
+    let questions = [
+        json!({ "do": "members", "set": key("decisions"), "fields": ["text"], "asked": asked }),
+        json!({ "do": "state", "thing": key("one"), "asked": asked }),
+        json!({ "do": "state", "thing": key("one"), "field": "text", "asked": asked }),
+    ];
+    let mut fact = key("says");
+    let texts = ["Linux and macOS", "Linux, macOS and Windows"];
+    for (meaning, text) in ["happened", "recorded-wrongly"].into_iter().zip(texts) {
+        let edit = json!({ "do": "edit", "fact": fact, "content": text, "meaning": meaning, "by": me, "view": "work" });
+        let old = std::mem::replace(&mut fact, ok(store, edit)["fact"].clone());
+        for question in &questions {
+            let answer = ok(store, question.clone());
+            let names = &answer["names"];
+            assert!(names[old.as_str().unwrap()].is_null(), "R1102: {names}");
+            assert_eq!(names[fact.as_str().unwrap()], text, "R1102");
+            assert!(!answer.to_string().contains("Linux only"), "R1102: {answer}");
+            // The identity stays, so that the old one can be asked for.
+            assert!(answer.to_string().contains(old.as_str().unwrap()), "R1102: {answer}");
+        }
+        let got = ok(store, json!({ "do": "get", "ids": [old] }));
+        assert!(got["datums"][0]["content"].is_string(), "R1102");
+    }
+    // An edit from an earlier time names the old one as `added beside` too.
+    let edit = json!({ "do": "edit", "fact": fact, "content": "Any system", "meaning": "happened", "by": me, "view": "work", "starts": "2026-01-01" });
+    let edited = ok(store, edit);
+    let old = fact.as_str().unwrap();
+    let got = ok(store, json!({ "do": "get", "ids": [edited["fact"]] }));
+    assert_eq!(
+        got["datums"][0]["connects"]["added beside"],
+        json!([old]),
+        "capture#R1036"
+    );
+    for question in &questions {
+        let names = ok(store, question.clone())["names"].clone();
+        assert!(names[old].is_null(), "R1102: {names}");
+        assert_eq!(names[edited["fact"].as_str().unwrap()], "Any system", "R1102");
+    }
+    // A question about the past gives what held then.
+    for mut question in questions {
+        question["asked"]["recorded_by"] = posted["point"].clone();
+        let answer = ok(store, question);
+        assert_eq!(answer["names"][key("says").as_str().unwrap()], "Linux only", "R1102");
+    }
+}
+
+#[test]
+fn a_source_that_the_view_leaves_out_gives_way_to_an_edit_beside_it() {
+    for ben in ["corrects", "corrects, and the edit names the first", "plans", "removes"] {
+        let store = &mut Memory::default();
+        let new_view = |store: &mut Memory, name: &str, by: Value, include: Value| {
+            ok(
+                store,
+                json!({ "do": "new-view", "name": name, "by": by, "include": include }),
+            )["by"]
+                .clone()
+        };
+        let me = new_view(store, "mine", json!("me"), json!(["me"]));
+        let bens = new_view(store, "bens", json!("Ben"), json!(["Ben"]));
+        new_view(store, "both", me.clone(), json!([me, bens]));
+        let made = ok(
+            store,
+            json!({ "do": "capture", "by": me, "datums": [{ "key": "ada", "content": "Ada" }, { "key": "job", "content": "job" }] }),
+        );
+        let (ada, field) = (&made["keys"]["ada"], &made["keys"]["job"]);
+        let posted = ok(
+            store,
+            json!({ "do": "capture", "by": bens, "datums": [
+            { "key": "job", "content": "nurse", "connects": { "subject": ada, "field": field } },
+        ] }),
+        );
+        let job = &posted["keys"]["job"];
+        let mut edit = json!({ "do": "edit", "fact": job, "content": "Nurse", "by": bens, "view": "bens", "meaning": "recorded-wrongly" });
+        if ben == "plans" {
+            edit["meaning"] = "happened".into();
+            edit["starts"] = "2031-01-01".into();
+        }
+        // Nothing holds then, also not for who counts Ben.
+        let removal = json!({ "do": "capture", "by": bens, "datums": [{ "connects": { "removes": job, "starts at": "#recording" } }] });
+        let corrected = ok(
+            store,
+            if ben == "removes" {
+                json!({ "do": "about" })
+            } else {
+                edit
+            },
+        );
+        let named = if ben == "corrects" { &corrected["fact"] } else { job };
+        let made = ok(
+            store,
+            json!({ "do": "capture", "by": me, "datums": [
+                { "key": "text", "content": "A nurse", "connects": { "subject": ada, "field": "text", "derived from": job } },
+            ] }),
+        );
+        let text = &made["keys"]["text"];
+        if ben == "removes" {
+            ok(store, removal);
+        }
+        // The view counts only me, so it does not tell of the fact of Ben, which my edit follows all the same.
+        let done = ok(
+            store,
+            json!({ "do": "edit", "fact": text, "content": "A pilot", "by": me, "view": "mine", "meaning": "happened",
+                "also": [{ "fact": named, "content": "pilot" }] }),
+        );
+        let pilot = &done["also"][0];
+        assert_eq!(
+            done["sources_moved"],
+            json!([{ "datum": job, "now": [pilot] }]),
+            "R1074"
+        );
+        assert!(done.get("sources_left_out").is_none(), "R1074");
+        for view in ["mine", "both"] {
+            let told = ok(
+                store,
+                json!({ "do": "fresh", "answers": [done["fact"]], "asked": { "view": view } }),
+            );
+            assert_eq!(told["answers"][0]["state"], "fresh", "R1074: {ben}: {view}: {told}");
+        }
+    }
+}

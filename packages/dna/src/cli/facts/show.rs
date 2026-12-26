@@ -5,7 +5,7 @@ use super::{command, fact, replaced_by, scope_of, written};
 use crate::cli::{
     links::{self, MOST_OFFERED},
     names::Names,
-    run::{Cli, Stop, Told, SHOWN},
+    run::{identities, Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
     stale,
     steps::Word,
@@ -130,15 +130,15 @@ fn recalled(
     field: Option<&str>,
     words: &[String],
 ) -> Result<Recalled, Stop> {
-    let mut history = History::read(names, thing, field, question)?;
-    let fields = match field {
-        Some(field) => vec![field.to_owned()],
-        None => history.fields(),
-    };
+    let mut history = History::read(names, thing, field, None, question)?;
+    let mut fields = history.fields();
+    if let Some(field) = field {
+        let listed = fields.pop().map(|(_, listed)| listed).unwrap_or_default();
+        fields = vec![(field.to_owned(), listed)];
+    }
     let mut rows = vec![];
     let mut nothing = vec![];
-    for field in fields {
-        let listed = history.listed(&field);
+    for (field, listed) in fields {
         let of_field = history.rows(&listed)?;
         if !of_field.is_empty() && !of_field.iter().any(|row| row.became == Became::Holds) {
             nothing.push(match words.get(1) {
@@ -161,9 +161,22 @@ fn recalled(
 /// Asks of each of these that holds and is a kept answer whether it still stands.
 fn tell_stale(names: &Names<'_>, asked: &Value, rows: &mut [Row]) -> Result<(), Stop> {
     let mut kept = vec![];
+    let mut replaced = vec![];
     for row in rows.iter().filter(|row| row.became == Became::Holds) {
-        if stale::is_kept(&replaced_by(names, &row.value)?) {
-            kept.push(row.fact.clone());
+        match stale::is_kept(std::slice::from_ref(&row.value)) {
+            true => kept.push(row.fact.clone()),
+            false if row.value["connects"]["replaces"].is_null() => {}
+            // The history was not asked for the sources, because each fact of it could have a long list of them.
+            false => replaced.push(row.fact.as_str()),
+        }
+    }
+    for part in replaced.chunks(AT_ONCE) {
+        let request = json!({ "do": "get", "ids": part, "view": names.view()?, "takes_over": ["derived from"] });
+        let got = names.ask(&request)?;
+        for (fact, datum) in part.iter().zip(got["datums"].as_array().into_iter().flatten()) {
+            if !datum["takes_over"]["derived from"].is_null() {
+                kept.push((*fact).to_owned());
+            }
         }
     }
     let mut told = stale::of(names, asked, &kept)?;
@@ -177,8 +190,11 @@ fn tell_stale(names: &Names<'_>, asked: &Value, rows: &mut [Row]) -> Result<(), 
 pub struct Table {
     /// The first rows, as TOON and text show them.
     pub shown: Vec<Value>,
-    /// Every row, as JSON has it.
+    /// Every row, as JSON has it. When only the first are read, those that give its name.
     pub detail: Vec<Value>,
+    pub count: usize,
+    /// Whether DNA counted all that there are.
+    pub counted_all: bool,
     pub dropped: bool,
     /// Says that nothing holds, where rows are shown that do not hold.
     pub empty: Option<String>,
@@ -207,6 +223,8 @@ pub fn table(
         };
         return Ok(Table {
             shown,
+            count: told.rows.len(),
+            counted_all: true,
             detail: told.rows.iter().map(|row| row.detail(true)).collect(),
             dropped: told.dropped,
             empty: told.empty,
@@ -218,20 +236,31 @@ pub fn table(
                 .collect(),
         });
     }
-    let mut now = Now::read(names, asked, is_now, thing, None)?;
-    let count = now.rows.len();
-    let stale = now.tell_stale(cli, names, asked, most(count))?;
+    let limit = limit(cli);
+    let mut now = Now::read(names, asked, is_now, thing, None, limit)?;
+    let count = now.count;
+    let mut stale = now.tell_stale(cli, names, asked, most(count))?;
+    // Its name is told, also when it is not among the first facts.
+    if now.is_cut() {
+        let mut named = Now::read(names, asked, is_now, thing, Some("name"), limit)?;
+        stale.extend(named.tell_stale(cli, names, asked, SHOWN)?);
+        now.detail = named.detail;
+    }
+    let (count, counted_all, held) = (now.count, now.counted_all, now.held);
+    let (dropped, also_in) = (now.dropped, scopes_of(&now.answer));
     let shown = match cli.out.is_json() {
         true => vec![],
-        false => labelled(cli, names, now.rows, most(count))?,
+        false => labelled(cli, names, now.columns(), now.rows, most(count))?,
     };
     Ok(Table {
         shown,
         detail: now.detail,
-        dropped: now.dropped,
-        also_in: scopes_of(&now.answer),
+        count,
+        counted_all,
+        dropped,
+        also_in,
         stale,
-        empty: (now.held == 0 && count > 0).then(|| format!("0 facts hold about {typed:?}")),
+        empty: (held == 0 && count > 0 && counted_all).then(|| format!("0 facts hold about {typed:?}")),
     })
 }
 
@@ -277,21 +306,24 @@ impl Row {
             // A fact of no scope is told as it is there, whatever scope was named.
             question.asked["scopes"] = json!([null]);
         }
-        let mut history = History::read(names, thing, Some(field), question)?;
-        let listed = history.listed(field);
-        let rows = match listed.contains(&id) {
+        // The past of one fact can lie anywhere in the field. Without it, that fact is enough.
+        let only = [id.as_str()];
+        let mut history = History::read(names, thing, Some(field), (!past).then_some(&only[..]), question)?;
+        // Only that field was asked for.
+        let listed = history.fields().pop().map(|(_, listed)| listed).unwrap_or_default();
+        let is_listed: HashSet<&String> = listed.iter().collect();
+        let rows = match is_listed.contains(&id) {
             true => {
-                let mut wanted = vec![id.clone()];
-                let mut at = 0;
-                while past && at < wanted.len() {
+                let mut wanted = HashSet::from([id.clone()]);
+                let mut open = vec![id.clone()];
+                while let Some(at) = open.pop().filter(|_| past) {
                     for role in ["replaces", "follows"] {
-                        if let Some(before) = history.gathered.taken(&wanted[at], role)? {
-                            if listed.contains(&before) && !wanted.contains(&before) {
-                                wanted.push(before);
+                        if let Some(before) = history.gathered.taken(&at, role)? {
+                            if is_listed.contains(&before) && wanted.insert(before.clone()) {
+                                open.push(before);
                             }
                         }
                     }
-                    at += 1;
                 }
                 let mut rows = history.rows(&listed)?;
                 rows.retain(|row| wanted.contains(&row.fact));
@@ -408,12 +440,15 @@ impl Show {
         thing: &str,
         field: Option<&str>,
     ) -> Result<(), Stop> {
-        let mut read = Now::read(names, asked, !self.at_a_moment(), thing, field)?;
+        let mut read = Now::read(names, asked, !self.at_a_moment(), thing, field, limit(cli))?;
         read.tell_stale(cli, names, asked, SHOWN)?;
+        let columns = read.columns();
         let Now {
             mut answer,
             rows,
             detail,
+            count,
+            counted_all,
             held,
             dropped,
             ..
@@ -436,16 +471,15 @@ impl Show {
             cli.out.json(&answer);
             return Ok(());
         }
-        let count = rows.len();
         let most = if cli.out.full { count } else { count.min(SHOWN) };
-        let rows = labelled(cli, names, rows, most)?;
+        let rows = labelled(cli, names, columns, rows, most)?;
         let none = match self.words.get(1) {
             Some(field) => format!("0 facts hold in {field:?} for {:?}", self.words[0]),
             None => format!("0 facts hold about {:?}", self.words[0]),
         };
         let mut listing = Shown::new(cli.out.steps());
         listing.list("facts", rows, &none);
-        if held == 0 && count > 0 {
+        if held == 0 && count > 0 && counted_all {
             listing.put("holding", none);
         }
         if dropped {
@@ -457,7 +491,7 @@ impl Show {
         }
         if count > most {
             listing.put("more", true);
-            listing.steps.again_full();
+            listing.steps.again_full(Some(view));
         }
         for words in self.in_scopes(&also_in) {
             listing.steps.command(&words, Some(view));
@@ -573,13 +607,41 @@ pub struct Now {
     pub rows: Vec<Map<String, Value>>,
     /// The same as JSON has it.
     pub detail: Vec<Value>,
+    /// How many there are, also when only the first were read.
+    pub count: usize,
+    pub counted_all: bool,
     pub held: usize,
     pub dropped: bool,
     /// Those that hold and are kept answers.
     kept: Vec<String>,
 }
 
+/// Which columns the table of all facts has, also when only the first are read.
+#[derive(Clone, Copy)]
+pub struct Columns {
+    became: bool,
+    scope: bool,
+}
+
+/// How many facts are read for a table that shows only the first.
+fn limit(cli: &Cli<'_>) -> Option<usize> {
+    (!cli.out.is_json() && !cli.out.full).then_some(SHOWN)
+}
+
 impl Now {
+    fn is_cut(&self) -> bool {
+        self.rows.len() < self.count || !self.counted_all
+    }
+
+    fn columns(&self) -> Columns {
+        let scopes = self.answer["scopes"].as_array().into_iter().flatten();
+        Columns {
+            became: self.held < self.count,
+            scope: self.rows.iter().any(|row| row.contains_key("scope"))
+                || scopes.into_iter().any(|one| !one.is_null()),
+        }
+    }
+
     /// Tells of the kept answers among the first rows, or among all where all are shown, whether they still stand. What
     /// gives the name is among them. Of another moment in the world, DNA does not say it.
     fn tell_stale(
@@ -617,21 +679,18 @@ impl Now {
         planned_too: bool,
         thing: &str,
         field: Option<&str>,
+        most: Option<usize>,
     ) -> Result<Self, Stop> {
         // What is planned is asked for now, and not for another moment.
         let request = json!({
-            "do": "state", "thing": thing, "field": field, "others_too": planned_too, "scopes_too": true,
-            "asked": asked,
+            "do": "state", "thing": thing, "field": field, "planned_too": planned_too, "scopes_too": true,
+            "most": most, "count_to": most.map(|_| COUNTED), "takes_over": ["starts at", "derived from"], "asked": asked,
         });
         let answer = names.ask(&request)?;
         let mut gathered = Gathered::of(names);
         let shown = answer["state"].as_array().into_iter().flatten();
         gathered.ahead(shown.flat_map(|state| {
-            let planned = state["others"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|one| is_planned(one));
+            let planned = state["others"].as_array().into_iter().flatten();
             state["facts"].as_array().into_iter().flatten().chain(planned)
         }))?;
         let mut rows: Vec<Map<String, Value>> = vec![];
@@ -682,9 +741,7 @@ impl Now {
                 );
             }
             let planned = state["others"].as_array().into_iter().flatten();
-            let planned = planned
-                .filter(|one| is_planned(one))
-                .map(|one| (one.clone(), Became::NotYet));
+            let planned = planned.map(|one| (one.clone(), Became::NotYet));
             let facts = facts.into_iter().map(|one| (one, Became::Holds));
             for (one, became) in facts.chain(planned) {
                 let chain = replaced_by(names, &one)?;
@@ -714,10 +771,18 @@ impl Now {
                 put((value, links_to), since.into(), &became, by, one["id"].clone(), marks);
             }
         }
+        let told = |name: &str| answer[name].as_u64().and_then(|count| usize::try_from(count).ok());
+        let mut count = rows.len();
+        if let (Some(holding), Some(planned)) = (told("count"), told("planned_count")) {
+            (held, count) = (holding, holding + planned);
+            dropped = answer["history_dropped"] == true;
+        }
         Ok(Now {
+            counted_all: answer["counted_all"] != false,
             answer,
             rows,
             detail,
+            count,
             held,
             dropped,
             kept,
@@ -753,12 +818,11 @@ pub fn asked_there(mut all: Vec<Word>, asked: &Asked, scope: &str) -> Vec<Word> 
 pub fn labelled(
     cli: &Cli<'_>,
     names: &Names<'_>,
+    columns: Columns,
     mut rows: Vec<Map<String, Value>>,
     most: usize,
 ) -> Result<Vec<Value>, Stop> {
     // A column that some row fills stays, also when that row is not shown.
-    let all_hold = rows.iter().all(|row| row["became"] == "holds");
-    let has_scope = rows.iter().any(|row| row.contains_key("scope"));
     rows.truncate(most);
     let people = cli.people_of(names, rows.iter().flat_map(|row| [&row["by"], &row["links_to"]]))?;
     for row in &mut rows {
@@ -768,10 +832,10 @@ pub fn labelled(
         if !cli.out.full {
             row["value"] = shown::cut(row["value"].clone());
         }
-        if has_scope {
+        if columns.scope {
             row.entry("scope").or_insert(Value::Null);
         }
-        if all_hold {
+        if !columns.became {
             row.shift_remove("became");
         }
     }
@@ -787,12 +851,6 @@ fn scopes_of(answer: &Value) -> Vec<Value> {
     answer["also_holds_in"].as_array().cloned().unwrap_or_default()
 }
 
-/// Whether a fact that DNA gives beside those that hold is one that starts later and still stands.
-pub(super) fn is_planned(other: &Value) -> bool {
-    let is_none = |name: &str| other[name].as_array().is_none_or(Vec::is_empty);
-    other["starts_later"] == true && is_none("corrected_by") && is_none("removed_by") && is_none("ended_by")
-}
-
 /// The facts of a thing, in one field or in all, with what DNA says of each.
 struct History<'n, 'a> {
     gathered: Gathered<'n, 'a>,
@@ -802,15 +860,26 @@ struct History<'n, 'a> {
 
 impl<'n, 'a> History<'n, 'a> {
     /// Reads the facts of one field of a thing, or of every field.
-    fn read(names: &'n Names<'a>, thing: &str, field: Option<&str>, question: &Question) -> Result<Self, Stop> {
+    fn read(
+        names: &'n Names<'a>,
+        thing: &str,
+        field: Option<&str>,
+        only: Option<&[&str]>,
+        question: &Question,
+    ) -> Result<Self, Stop> {
         let mut history = History {
             gathered: Gathered::of(names),
             dropped: false,
             also_in: vec![],
         };
+        let mut roles = vec!["starts at", "ends at"];
+        // Only the past of one fact is told by what it followed.
+        if field.is_some() && only.is_none() {
+            roles.push("follows");
+        }
         let answer = names.ask(&json!({
-            "do": "state", "thing": thing, "field": field, "others_too": true, "scopes_too": true,
-            "asked": question.asked,
+            "do": "state", "thing": thing, "field": field, "others_too": true, "scopes_too": only.is_none(),
+            "only": only, "takes_over": roles, "asked": question.asked,
         }))?;
         history.also_in = scopes_of(&answer);
         for state in answer["state"].as_array().into_iter().flatten() {
@@ -835,6 +904,7 @@ impl<'n, 'a> History<'n, 'a> {
                         .into();
                     held.push(one);
                 }
+                held.retain(|one| only.is_none_or(|only| only.iter().any(|id| one["id"] == *id)));
             }
             let held = held.into_iter().map(|one| (one, true));
             let others = state["others"].as_array().into_iter().flatten();
@@ -860,23 +930,18 @@ impl<'n, 'a> History<'n, 'a> {
         Ok(history)
     }
 
-    /// The fields that have facts, the one that had a fact first first.
-    fn fields(&self) -> Vec<String> {
-        let mut all: Vec<String> = vec![];
-        for (_, past) in self.gathered.facts.values() {
-            if !all.contains(&past.field) {
-                all.push(past.field.clone());
-            }
+    /// The fields that have facts, the one that had a fact first first, each with its facts, the oldest first.
+    fn fields(&self) -> Vec<(String, Vec<String>)> {
+        let mut all: Vec<(String, Vec<String>)> = vec![];
+        let mut places: HashMap<&str, usize> = HashMap::new();
+        for (id, past) in self.gathered.facts.values() {
+            let place = *places.entry(&past.field).or_insert_with(|| {
+                all.push((past.field.clone(), vec![]));
+                all.len() - 1
+            });
+            all[place].1.push(id.clone());
         }
         all
-    }
-
-    /// The facts of one field, the oldest first.
-    fn listed(&self, field: &str) -> Vec<String> {
-        let all = self.gathered.facts.values();
-        all.filter(|(_, past)| past.field == field)
-            .map(|(id, _)| id.clone())
-            .collect()
     }
 
     /// The rows of these facts, newest first.
@@ -1132,16 +1197,17 @@ fn tell(cli: &Cli<'_>, names: &Names<'_>, view: &str, account: Account<'_>) -> R
         none,
         next,
     } = account;
-    let people = named_in(cli, names, &rows, of.1.is_none())?;
     if cli.out.is_json() {
         let facts: Vec<Value> = rows.iter().map(|row| row.detail(of.1.is_none())).collect();
         let mut answer = json!({
-            "thing": of.0, "field": of.1, "facts": facts, "history_dropped": dropped, "names": people["names"],
+            "thing": of.0, "field": of.1, "facts": facts, "history_dropped": dropped,
         });
         if about_it > 0 {
             answer["facts_about_it"] = about_it.into();
         }
         answer["also_holds_in"] = also_in.into();
+        let ids = identities(&answer);
+        answer["names"] = cli.people_of(names, ids.iter())?["names"].clone();
         cli.out.json(&answer);
         return Ok(());
     }
@@ -1150,6 +1216,7 @@ fn tell(cli: &Cli<'_>, names: &Names<'_>, view: &str, account: Account<'_>) -> R
     } else {
         rows.len().min(SHOWN)
     };
+    let people = named_in(cli, names, &rows[..shown], of.1.is_none())?;
     let mut listing = Shown::new(cli.out.steps());
     let items = items(cli, &people, &rows[..shown], of.1.is_none(), history);
     listing.list("facts", items, &none);
@@ -1167,7 +1234,7 @@ fn tell(cli: &Cli<'_>, names: &Names<'_>, view: &str, account: Account<'_>) -> R
     }
     if rows.len() > shown {
         listing.put("more", true);
-        listing.steps.again_full();
+        listing.steps.again_full(Some(view));
     }
     for words in next {
         listing.steps.command(&words, Some(view));
@@ -1217,6 +1284,9 @@ pub(super) struct Gathered<'n, 'a> {
     dates: BTreeMap<String, Option<String>>,
 }
 
+/// How many facts are counted for a table that shows only the first. Beyond that it says "at least".
+const COUNTED: usize = 1000;
+
 /// How many datums one request gets, so that no answer grows without end.
 const AT_ONCE: usize = 1000;
 
@@ -1253,11 +1323,13 @@ impl<'n, 'a> Gathered<'n, 'a> {
         let by = self
             .facts
             .values()
-            .flat_map(|(_, past)| past.corrected_by.iter().chain(&past.removed_by));
+            .flat_map(|(_, past)| [&past.corrected_by, &past.removed_by, &past.ended_by])
+            .flatten();
         let by: BTreeSet<&String> = by.filter(|id| !self.facts.contains_key(&number(id))).collect();
         let by: Vec<&String> = by.into_iter().collect();
         for part in by.chunks(AT_ONCE) {
-            let got = self.names.ask(&json!({ "do": "get", "ids": part }))?;
+            let request = json!({ "do": "get", "ids": part, "view": self.names.view()?, "takes_over": ["starts at"] });
+            let got = self.names.ask(&request)?;
             let datums = got["datums"].as_array().into_iter().flatten();
             self.others
                 .extend(part.iter().map(|id| (*id).clone()).zip(datums.cloned()));
@@ -1281,16 +1353,8 @@ impl<'n, 'a> Gathered<'n, 'a> {
 
     /// What a fact says in a role, or what the one that it replaced says (K18).
     fn taken(&self, id: &str, role: &str) -> Result<Option<String>, Stop> {
-        let mut at = self.datum(id)?;
-        loop {
-            if let Some(to) = first(&at, role) {
-                return Ok(Some(to.into()));
-            }
-            let Some(before) = first(&at, "replaces") else {
-                return Ok(None);
-            };
-            at = self.datum(before)?;
-        }
+        let chain = replaced_by(self.names, &self.datum(id)?)?;
+        Ok(chain.iter().find_map(|one| first(one, role)).map(Into::into))
     }
 
     pub(super) fn date(&mut self, point: &str) -> Result<Option<String>, Stop> {

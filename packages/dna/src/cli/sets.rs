@@ -475,11 +475,11 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
         shown::filled(shown::alike(items), &may_go),
         &format!("0 members of {root}"),
     );
+    let view = asked["view"].as_str();
     if order.len() > shown {
         listing.put("more", true);
-        listing.steps.again_full();
+        listing.steps.again_full(view);
     }
-    let view = asked["view"].as_str();
     if let Some(first) = order.first().and_then(|at| rows[*at].member["id"].as_str()) {
         listing.steps.offer(&["datum", "show", first], view);
     }

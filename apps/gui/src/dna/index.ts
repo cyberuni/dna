@@ -1,4 +1,4 @@
-// The only way the portal gets and changes data. One function for each command of DNA (issue 100).
+// The only way the GUI gets and changes data. One function for each command of DNA (issue 100).
 // Today it holds sample data in memory. Later, each function asks DNA through the TypeScript client,
 // and nothing outside this folder changes.
 
@@ -48,7 +48,7 @@ function changed() {
 	for (const listener of listeners) listener()
 }
 
-/** Like `log --follow`: tells the portal that something was recorded. */
+/** Like `log --follow`: tells the GUI that something was recorded. */
 export function follow(listener: () => void): () => void {
 	listeners.add(listener)
 	return () => listeners.delete(listener)
@@ -111,7 +111,7 @@ function confirmed(action: string, code: string | undefined) {
 /** Only for the draft, which has no terminal: a sample of what the terminal would print. */
 export const draftTerminal = () =>
 	pending &&
-	`$ dna open --code\nTo ${pending.what}, type this in the portal: ${pending.code}\nIt works once, for 5 minutes.`
+	`$ dna gui --code\nTo ${pending.what}, type this in the GUI: ${pending.code}\nIt works once, for 5 minutes.`
 
 // Reading
 
@@ -841,7 +841,7 @@ export async function storeCheck(): Promise<{ whole: boolean; says: string }> {
 	return { whole: true, says: 'The store is whole.' }
 }
 
-/** `store backup`. The portal names no file: DNA picks one in its own folder. */
+/** `store backup`. The GUI names no file: DNA picks one in its own folder. */
 export async function storeBackup(): Promise<Backup> {
 	const made = keep(freeName(`dna-${now().slice(0, 10)}`), false)
 	changed()

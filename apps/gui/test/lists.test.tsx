@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { BULK, datumSearch, list, listShow, PAGE } from '../src/dna/index.ts'
-import { heading, open, status, table } from './portal.ts'
+import { heading, open, status, table } from './gui.ts'
 
 const reading = { view: 'main' }
 

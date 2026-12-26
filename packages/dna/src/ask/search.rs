@@ -756,7 +756,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         if let Some(given) = work.given.get(&thing) {
             return Ok(*given);
         }
-        let mut all = self.merged(thing)?;
+        let mut all = self.all_merged(thing)?.to_vec();
         all.sort_unstable();
         let given = match all[..] {
             [one] => self.can_be_given(one, work.history)?.then_some(one),
@@ -890,12 +890,11 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         if Made::of_datum(&datum) == Made::Fact {
             for thing in datum.all(v::SUBJECT) {
                 for field in datum.all(v::FIELD) {
-                    let state = match self.field_in(thing, field, scope) {
+                    let others = match self.others_in(thing, field, scope) {
                         Err(Refusal::NotOnTimeline { .. }) => continue,
-                        state => state?,
+                        others => others?,
                     };
-                    let others = self.others(thing, &state)?;
-                    if let Some(other) = others.facts.into_iter().find(|other| other.fact.id == id) {
+                    if let Some(other) = others.get(&id).cloned() {
                         return Ok(Became {
                             corrected_by: other.corrected_by,
                             removed_by: other.removed_by,

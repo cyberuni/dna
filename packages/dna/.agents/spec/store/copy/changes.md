@@ -214,6 +214,8 @@ dna#127, 2026-12-26 (decisions#D157). It spoke of a copy only, and the log of a 
 
 Written for the capability of copying a store, D70 to D72.
 
+Cold judge, 2026-12-26. R724 speaks of another store too. Updated: text. Updated through the command: text.
+
 ## R723
 
 Written for the capability of copying a store, D70 to D72.
@@ -223,6 +225,10 @@ Written for the capability of copying a store, D70 to D72.
 Written for the capability of copying a store, D70 to D72.
 
 dna#127, 2026-12-26 (decisions#D157). `cp` writes into the file that is there, and that lost captures too. Updated: text.
+
+The rest of the last finding of the cold judge, as the brief of the work asked, 2026-12-26. What a request gets when another store that is no copy is there was not said. The program does the same for both. Updated: text. Updated through the command: text.
+
+Taken back, 2026-12-26, as the coordinating agent asked: the widening of UC30.4, E712 and R724 to "another store" moves to [dna#127](https://github.com/cyberuni/dna/issues/127), and the text is that of c0306b1 again.
 
 ## UC32
 

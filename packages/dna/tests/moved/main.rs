@@ -853,3 +853,37 @@ fn a_store_really_moves_between_two_drives() {
     place.dna(store, &["service", "stop"]).unwrap();
     assert!(said.iter().all(|text| held.contains(text)));
 }
+
+/// The service of a deleted store goes on, and once it stopped, a log that holds something is neither thrown away nor
+/// hidden by a new store.
+///
+/// reach#R1101, copy#R1112
+#[test]
+fn a_service_whose_store_was_deleted_goes_on_and_leaves_the_log() {
+    for holds_captures in [true, false] {
+        let (place, _) = Place::new();
+        place.stop();
+        place.dna("a/x.dna", &["service", "start"]).unwrap();
+        if holds_captures {
+            place.say("a/x.dna", "newest", 3).unwrap();
+        }
+        let (service, log) = (place.process("a/x.dna"), place.log("a/x.dna"));
+        fs::remove_file(place.at("a/x.dna")).unwrap();
+        // A file that was moved is seen within a second.
+        thread::sleep(Duration::from_secs(3));
+        assert_eq!(place.process("a/x.dna"), service);
+        assert_eq!(place.say("a/x.dna", "lost", 1).unwrap_err()["cause"], "store-gone");
+        place.dna("a/x.dna", &["service", "stop"]).unwrap();
+        ends(service);
+        assert_eq!(place.log("a/x.dna"), log);
+        let begins = place.dna("a/x.dna", &["view", "new", "home", "--by", "Ada"]);
+        if holds_captures {
+            assert!(log > 0);
+            assert_eq!(begins.unwrap_err()["cause"], "leftovers");
+            assert_eq!(place.log("a/x.dna"), log);
+            assert!(fs::metadata(place.at("a/x.dna")).is_err());
+        } else {
+            begins.unwrap();
+        }
+    }
+}

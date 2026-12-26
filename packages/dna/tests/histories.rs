@@ -494,4 +494,140 @@ fn an_edit_from_an_earlier_time_leaves_its_own_value() {
         Change(3, 0, None),
     ];
     assert_eq!(World::after(&story, Written::Today).holds(LATER), [4], "R1037");
+    // A value that overtook a plan did not come from it, so it goes on beside a change of what the plan was made from.
+    let story = [
+        Plain(0, None),
+        Change(0, 1, PLANNED),
+        Plain(1, PLANNED),
+        Correct(2, 0, y2012),
+        Change(0, 1, None),
+    ];
+    assert_eq!(left(&story), [3, 4], "R1021");
+    // Nor does an edit of that value end what the plan was made from.
+    let story = [
+        Plain(0, None),
+        Change(0, 1, PLANNED),
+        Plain(1, PLANNED),
+        Change(2, 1, None),
+        Correct(3, 0, y2012),
+    ];
+    assert_eq!(left(&story), [0, 4], "R1036");
+    // It goes on at a later date too.
+    let story = [
+        Plain(0, None),
+        Change(0, 1, PLANNED),
+        Plain(1, PLANNED),
+        Change(2, 1, None),
+        Change(0, 1, PLANNED),
+    ];
+    assert_eq!(World::after(&story, Written::Today).holds(LATER), [3, 4], "R1021");
+    // A plan that would have ended the named value ends the new one.
+    let story = [
+        Plain(0, Some(1)),
+        Plain(0, PLANNED),
+        Correct(1, 0, y2012),
+        Correct(2, 1, PLANNED),
+        Change(0, 0, None),
+    ];
+    assert_eq!(World::after(&story, Written::Today).holds(LATER), [3], "R1021");
+    // So does one that overtook it, however it came to be planned.
+    let begin = [Plain(0, None), Change(0, 1, PLANNED), Plain(1, PLANNED)];
+    let detour = [Change(2, 1, None), Correct(3, 1, PLANNED)];
+    let end = [Change(0, 1, None)];
+    let plain = World::after(&[&begin[..], &end].concat(), Written::Today);
+    assert_eq!((plain.holds(None), plain.holds(LATER)), (vec![3], vec![2]), "R1021");
+    let story = World::after(&[&begin[..], &detour, &end].concat(), Written::Today);
+    assert_eq!((story.holds(None), story.holds(LATER)), (vec![5], vec![4]), "R1021");
+    // Two values that hold beside each other both came from the first one, by a plan that was moved up.
+    let story = [
+        Add(0, y2012),
+        Change(0, 1, y2015),
+        Change(1, 1, PLANNED),
+        Correct(1, 1, PLANNED),
+        Change(2, 0, y2018),
+    ];
+    assert_eq!(left(&story), [0, 4]);
+    let edited = |edit: Step| left(&[&story[..], &[edit]].concat());
+    assert_eq!(edited(Change(4, 1, y2012)), [0, 5], "R1036");
+    assert_eq!(edited(Correct(4, 0, y2012)), [0, 5], "R1036");
+    assert_eq!(edited(Change(0, 1, None)), [4, 5], "R1021");
+    // Nor does what came from the named value, and has ended since, end the new one.
+    let story = [
+        Plain(0, y2012),
+        Change(0, 0, y2015),
+        Correct(1, 0, y2018),
+        Change(2, 1, PLANNED),
+        Correct(2, 0, PLANNED),
+        Change(3, 1, None),
+        Change(5, 0, y2012),
+        Change(6, 0, y2015),
+        Change(0, 1, y2012),
+    ];
+    assert_eq!(left(&story), [7, 8], "R1021");
+}
+
+/// Longer histories are too many to try all, so these are drawn. `HISTORIES_LONG` says how many.
+#[test]
+fn long_histories_keep_the_rules_of_an_edit() {
+    let count: u64 = std::env::var("HISTORIES_LONG").map_or(4_000, |count| count.parse().unwrap());
+    let workers = std::thread::available_parallelism().map_or(4, |count| count.get()) as u64;
+    std::thread::scope(|scope| {
+        for worker in 0..workers {
+            scope.spawn(move || {
+                for seed in (worker..count).step_by(workers as usize) {
+                    let mut state = (seed + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+                    let mut draw = |of: usize| {
+                        state ^= state << 13;
+                        state ^= state >> 7;
+                        state ^= state << 17;
+                        (state >> 11) as usize % of
+                    };
+                    let (mut steps, mut held) = (vec![], Held::default());
+                    for _ in 0..6 + seed % 4 {
+                        let all = next(&held);
+                        steps.push(all[draw(all.len())]);
+                        let world = World::after(&steps, Written::Today);
+                        let today = Held {
+                            now: world.holds(None),
+                            later: world.holds(LATER),
+                        };
+                        let rule = broken(&steps, &held, &today);
+                        // A plain fact is no edit. From 6 steps on it can still end another value (D154).
+                        if rule.is_some() && matches!(steps.last(), Some(Plain(..))) {
+                            break;
+                        }
+                        assert!(rule.is_none(), "R1037: {rule:?}: {steps:?}: {held:?}, then {today:?}");
+                        held = today;
+                    }
+                }
+            });
+        }
+    });
+}
+
+/// Every history of five steps that begins so. In them, one plan of a person overtakes another one.
+#[test]
+fn two_plans_in_one_line_keep_the_rules_of_an_edit() {
+    let tried = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for day in [None, Some(0), Some(1), Some(2)] {
+            let tried = &tried;
+            scope.spawn(move || {
+                let mut left = Left {
+                    today: Held::default(),
+                    is_as_before: true,
+                };
+                let mut steps = vec![];
+                for step in [Plain(0, day), Change(0, 1, PLANNED)] {
+                    steps.push(step);
+                    left = check(&steps, &left, tried);
+                }
+                steps.push(Plain(1, PLANNED));
+                check_all(&mut steps, &left, 5, tried);
+            });
+        }
+    });
+    let tried = tried.into_inner();
+    println!("{tried} histories");
+    assert!(tried > 5_000, "{tried} histories");
 }

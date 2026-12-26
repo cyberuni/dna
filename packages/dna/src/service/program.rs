@@ -14,7 +14,7 @@ use std::{
 
 /// What a program and a service of this DNA say to each other. It rises only when that changes, and not with the
 /// version. The client for TypeScript has a number of its own, in `client/index.js`.
-const SPEAKS: u32 = 8;
+const SPEAKS: u32 = 9;
 const SAID: &str = concat!("this is DNA ", env!("CARGO_PKG_VERSION"));
 
 /// The version of this DNA. The file of the program holds it only as text, in this sentence, so a test can make another
@@ -29,8 +29,9 @@ pub fn version() -> &'static str {
 /// so it refuses what `fact add` and `fact remove` capture, no `also` in an edit, and no `others_too` (D147). One from before 7
 /// does not know the request `newest`, nor `scopes_too` in a question for a state, nor `count_to`, `kind`, `not_kind` and
 /// `merged_too` in one for what connects a datum (D148). One from before 8 does not know the request `search`, nor
-/// `derived_from` in an edit (D150).
-const OLDEST_SERVICE: u32 = 8;
+/// `derived_from` in an edit (D150). One from before 9 does not know `most`, `count_to` and `planned_too` in a question for
+/// a state, nor `only_names` in one for datums, and does not tell what a datum takes over (D153).
+const OLDEST_SERVICE: u32 = 9;
 /// The lowest number of a program that a service of this DNA can work with.
 /// One from before 4 looks every text up by the old name of an alias, so it could name nothing by a text (D145).
 const OLDEST_PROGRAM: u32 = 4;

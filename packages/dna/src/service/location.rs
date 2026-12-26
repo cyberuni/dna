@@ -3,6 +3,8 @@
 use crate::api::Failure;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{
+    fs::File,
+    mem::ManuallyDrop,
     path::{Path, PathBuf},
     process::Command,
 };
@@ -166,9 +168,8 @@ pub struct Kept {
     file: Option<(u64, u64)>,
     /// It was seen away from its place, wherever it is now.
     was_moved: AtomicBool,
-    /// It is never closed, because that would let go of the locks that SQLite has on it.
-    #[cfg(unix)]
-    open: Option<std::mem::ManuallyDrop<std::fs::File>>,
+    /// It is never closed, because closing a file that SQLite has open would let go of its locks.
+    open: ManuallyDrop<Option<File>>,
 }
 
 #[cfg(unix)]
@@ -195,8 +196,7 @@ impl Kept {
             place: place.into(),
             file: which(place),
             was_moved: AtomicBool::new(false),
-            #[cfg(unix)]
-            open: std::fs::File::open(place).ok().map(std::mem::ManuallyDrop::new),
+            open: ManuallyDrop::new(File::open(place).ok()),
         }
     }
 
@@ -208,15 +208,13 @@ impl Kept {
         std::fs::metadata(&self.place).ok()
     }
 
-    /// How many names the file has now. None when it was deleted.
-    #[cfg(unix)]
+    /// How many names the file has now. None are left when it was deleted. Where the system does not tell, it is one.
     fn names(&self) -> u64 {
-        self.metadata()
-            .map_or(0, |file| std::os::unix::fs::MetadataExt::nlink(&file))
-    }
-
-    #[cfg(not(unix))]
-    fn names(&self) -> u64 {
+        #[cfg(unix)]
+        return self
+            .metadata()
+            .map_or(1, |file| std::os::unix::fs::MetadataExt::nlink(&file));
+        #[cfg(not(unix))]
         1
     }
 
@@ -237,15 +235,16 @@ impl Kept {
         self.is_moved() || self.was_moved.load(Ordering::SeqCst)
     }
 
-    /// The file has no name any more, and nothing took its place. Its log can be all that is left of the newest captures.
+    /// Whether no name leads to the file any more, so nobody else can ever open it. One that was moved, or that has
+    /// another hard link, has a name.
     pub fn is_deleted(&self) -> bool {
-        self.is_still_there().is_none() && self.names() == 0
+        self.names() == 0
     }
 
     /// Whether no other process has the file open with another log than this one.
     pub fn is_alone(&self) -> bool {
         #[cfg(unix)]
-        if let Some(file) = &self.open {
+        if let Some(file) = &*self.open {
             return super::elsewhere::is_alone(file, &self.place);
         }
         true
@@ -275,6 +274,25 @@ impl Kept {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_is_deleted_only_when_no_name_leads_to_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let [place, moved, link] = ["a.dna", "b.dna", "c.dna"].map(|name| folder.path().join(name));
+        std::fs::write(&place, "a store").unwrap();
+        let kept = Kept::of(&place);
+        assert!(!kept.is_deleted(), "R503");
+        std::fs::rename(&place, &moved).unwrap();
+        assert!(kept.is_still_there().is_none() && !kept.is_deleted(), "R1101: moved");
+        std::fs::write(&place, "another store").unwrap();
+        assert!(kept.is_still_there() == Some(false) && !kept.is_deleted(), "R1101");
+        std::fs::hard_link(&moved, &link).unwrap();
+        std::fs::remove_file(&moved).unwrap();
+        assert!(!kept.is_deleted(), "R1101: another link");
+        std::fs::remove_file(&link).unwrap();
+        assert!(kept.is_deleted(), "R1101");
+    }
 
     #[test]
     fn the_nearest_mount_decides() {

@@ -204,7 +204,7 @@ impl<'a> Steps<'a> {
     }
 
     /// The command that was typed, going on from a place.
-    pub fn go_on(&mut self, flag: &str, from: &str) {
+    pub fn go_on(&mut self, flag: &str, from: &str, view: Option<&str>) {
         if let Some(sent) = self.typed.sent {
             let mut next = sent.clone();
             match flag {
@@ -214,11 +214,11 @@ impl<'a> Steps<'a> {
             return self.send(&next);
         }
         let words = with(self.typed.words, flag, &[flag, from]);
-        self.again(&words);
+        self.again(words, view);
     }
 
     /// The command that was typed, showing more, for a list that cannot go on from a place.
-    pub fn larger(&mut self, shown: usize) {
+    pub fn larger(&mut self, shown: usize, view: Option<&str>) {
         let most = (shown * 2).max(100);
         if let Some(sent) = self.typed.sent {
             let mut next = sent.clone();
@@ -226,25 +226,37 @@ impl<'a> Steps<'a> {
             return self.send(&next);
         }
         let words = with(self.typed.words, "--most", &["--most", &most.to_string()]);
-        self.again(&words);
+        self.again(words, view);
     }
 
     /// The command that was typed, with everything of it shown.
-    pub fn again_full(&mut self) {
+    pub fn again_full(&mut self, view: Option<&str>) {
         // It takes no value, so only the flag itself goes.
         let mut words = self.typed.words.to_vec();
         let end = words.iter().position(|word| word == "--").unwrap_or(words.len());
         if !words[..end].iter().any(|word| word == "--full") {
             words.insert(end, "--full".to_owned());
         }
-        self.again(&words);
+        self.again(words, view);
     }
 
     fn send(&mut self, request: &Value) {
         self.offer(&["do", &request.to_string()], None);
     }
 
-    fn again(&mut self, words: &[String]) {
+    /// The command that was typed, with the view that it read in, which the environment may have named.
+    fn again(&mut self, mut words: Vec<String>, view: Option<&str>) {
+        let end = words.iter().position(|word| word == "--").unwrap_or(words.len());
+        let names_one = |word: &String| {
+            let flag = word.split('=').next().unwrap_or_default();
+            ["--view", "--instance"].contains(&flag) || word.starts_with("-i")
+        };
+        if let Some(view) = view.filter(|_| !words[..end].iter().any(names_one)) {
+            words.insert(end, format!("--view={view}"));
+            if !view.starts_with('-') {
+                words.splice(end..=end, ["--view".to_owned(), view.to_owned()]);
+            }
+        }
         if !words.iter().all(|word| can_be_written(word)) {
             return;
         }

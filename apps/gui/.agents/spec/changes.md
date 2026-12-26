@@ -2,7 +2,7 @@
 
 The record of the statements of `spec.md`.
 
-## Section: DNA portal
+## Section: DNA GUI
 
 Created through the command (accepted), from https://github.com/cyberuni/dna/issues/107.
 

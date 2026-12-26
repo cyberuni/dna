@@ -4,16 +4,16 @@ metadata:
   ail.imports.dna: https://github.com/cyberuni/dna/issues
 ---
 
-# DNA portal
+# DNA GUI
 
 (derived) A person manages all that their DNA store holds, in a browser.
 <!-- ail sdd.from: https://github.com/cyberuni/dna/issues/107 -->
 
 ## What
 
-The portal is a web page on the person's own machine. It does what the commands of DNA do, for a person.
+The GUI is a web page on the person's own machine. It does what the commands of DNA do, for a person.
 
-The portal gets and changes everything by asking DNA. UC13 says what it gives and takes. Today a sample in the browser answers in DNA's place.
+The GUI gets and changes everything by asking DNA. UC13 says what it gives and takes. Today a sample in the browser answers in DNA's place.
 
 A criterion that ends with "Waits for DNA" holds only when DNA can give what it names. The sample stands in for it until then.
 
@@ -25,16 +25,16 @@ A criterion that ends with "Waits for DNA" holds only when DNA can give what it 
 | DN4 | Where the page before starts, so that a person can go back |
 | DN8 | Telling whether a thing is a list, also one with no items |
 | DN9 | Removing a list or a view, and a command that brings it back |
-| DN10 | `dna open --code`, and the service checking the code |
+| DN10 | `dna gui --code`, and the service checking the code |
 | DN11 | The views, with who made each and whom it includes, for one person |
 
 DN1, DN2, DN10 and DN11 are the needs N1, N2, N10 and N11 of the design of the draft. DN3, DN4, DN8 and DN9 differ from N3, N4, N8 and N9. The other needs belong to what is Later. N alone labels a non-goal.
 
-What each command does is settled at the commands (see References). This spec says what each request takes and gives, and what the portal needs beyond them.
+What each command does is settled at the commands (see References). This spec says what each request takes and gives, and what the GUI needs beyond them.
 
 ### Later
 
-Left out of the first portal. None of these has a criterion.
+Left out of the first GUI. None of these has a criterion.
 
 - Search by field=value and field=@name, search of history, and finding what needs another look or was worked out from a thing.
 - One row among the newest for the many things that one command added.
@@ -46,10 +46,10 @@ Left out of the first portal. None of these has a criterion.
 - Erasing one fact.
 - Putting a thing on a list from its page.
 - Ordering a list by a field, reversed, seeing what was taken off, moving before another item, and moving to another list.
-- Bringing back a removed list or view in the portal, and seeing removed views and who used to be included.
+- Bringing back a removed list or view in the GUI, and seeing removed views and who used to be included.
 - Reading what anyone or one person recorded, and remembering who was acting.
 - A maker including themself in a view that does not include them.
-- Making a view from the portal when no view includes the one acting.
+- Making a view from the GUI when no view includes the one acting.
 - Narrowing the log by who and since when, and hearing of changes made elsewhere.
 - The state of the service.
 - Numbers, and true or false, as values.
@@ -76,7 +76,7 @@ Left out of the first portal. None of these has a criterion.
   <!-- ail sdd.from: dna#107 -->
 - **G2** (derived) Nothing is lost by accident: what cannot be undone says so first and asks again.
   <!-- ail sdd.from: ae3e2f2 -->
-- **G3** (derived) The portal can be connected to DNA without changing a page.
+- **G3** (derived) The GUI can be connected to DNA without changing a page.
   <!-- ail sdd.from: dna#107 -->
 
 ## Non-goals
@@ -89,14 +89,14 @@ Left out of the first portal. None of these has a criterion.
   <!-- ail sdd.from: dna#107 -->
 - **N4** (assumed) Updating DNA, starting and stopping the service, serving agents, and raw requests. They stay on the command line. (Q4, assumed)
   <!-- ail -->
-- **N5** (derived) Keeping data in the portal. It asks DNA each time. The browser may remember which views were used, and nothing that DNA holds.
+- **N5** (derived) Keeping data in the GUI. It asks DNA each time. The browser may remember which views were used, and nothing that DNA holds.
   <!-- ail sdd.from: ae3e2f2 -->
 
 ## Actors
 
 - **A1** (derived) The person who keeps the store. They want to see and change what it holds.
   <!-- ail sdd.from: dna#107 -->
-- **A2** (derived) The builder who connects the portal to DNA. They want to do it without changing a page.
+- **A2** (derived) The builder who connects the GUI to DNA. They want to do it without changing a page.
   <!-- ail sdd.from: dna#107 -->
 
 ## Use cases
@@ -285,7 +285,7 @@ Left out of the first portal. None of these has a criterion.
 
 <!-- ail sdd.from: ae3e2f2 -->
 
-- Trigger (derived) The person opens the portal on an empty store.
+- Trigger (derived) The person opens the GUI on an empty store.
   <!-- ail sdd.from: ae3e2f2 -->
 - Entry points (derived) Any page
   <!-- ail sdd.from: ae3e2f2 -->
@@ -312,13 +312,13 @@ Left out of the first portal. None of these has a criterion.
 - Extensions (derived) extensions: none, it is the same pages and tasks
   <!-- ail sdd.from: ae3e2f2 -->
 
-### **UC13** (derived) — Connect the portal to DNA (A2)
+### **UC13** (derived) — Connect the GUI to DNA (A2)
 
 <!-- ail sdd.from: ae3e2f2 -->
 
 - Trigger (derived) The sample is to be replaced by DNA.
   <!-- ail sdd.from: ae3e2f2 -->
-- Entry points (derived) Each request the portal makes
+- Entry points (derived) Each request the GUI makes
   <!-- ail sdd.from: ae3e2f2 -->
 - Inputs (derived) What each request takes and gives
   <!-- ail sdd.from: ae3e2f2 -->
@@ -379,7 +379,7 @@ Left out of the first portal. None of these has a criterion.
   <!-- ail sdd.from: UC4, ae3e2f2, UC5 -->
 - **R23** (derived) The person renames a thing.
   <!-- ail sdd.from: UC4, ae3e2f2 -->
-- **R24** (derived) After a change, every part of the portal that shows the thing shows the new state, with no reload.
+- **R24** (derived) After a change, every part of the GUI that shows the thing shows the new state, with no reload.
   <!-- ail sdd.from: UC4, ae3e2f2, UC5, UC6, UC8 -->
 - **R25** (derived) When DNA refuses a change, the page says why in words, and nothing is recorded.
   <!-- ail sdd.from: UC4, ae3e2f2, UC8 -->
@@ -409,11 +409,11 @@ Left out of the first portal. None of these has a criterion.
   <!-- ail sdd.from: UC6, ae3e2f2 -->
 - **R35** (derived) The person moves an item one step, to the start or to the end.
   <!-- ail sdd.from: UC6, ae3e2f2 -->
-- **R37** (derived) A list of 100,000 items shows one page at a time. To show it, and to search the store, the portal asks DNA for no more than one page.
+- **R37** (derived) A list of 100,000 items shows one page at a time. To show it, and to search the store, the GUI asks DNA for no more than one page.
   <!-- ail sdd.from: UC6, ae3e2f2, UC1 -->
 - **R38** (accepted) Every row of facts, of list items and of backups shows all its buttons at all times (Q59).
   <!-- ail sdd.from: UC6, dna#107, UC4, UC10 -->
-- **R95** (assumed) Before a list or a view is removed, the page says that the portal cannot bring it back yet, names the command that can, and asks the person to confirm. Without the confirmation nothing is removed. Waits for DNA: DN9.
+- **R95** (assumed) Before a list or a view is removed, the page says that the GUI cannot bring it back yet, names the command that can, and asks the person to confirm. Without the confirmation nothing is removed. Waits for DNA: DN9.
   <!-- ail sdd.from: UC6, UC8, ae3e2f2 -->
 
 ### UC7
@@ -447,7 +447,7 @@ Left out of the first portal. None of these has a criterion.
 
 - **R51** (derived) The Store page says how many datums the store holds, its size and its file. On demand it checks the store and says the result.
   <!-- ail sdd.from: UC10, ae3e2f2 -->
-- **R52** (accepted) The person makes a backup with one press. The portal names no file and writes and reads none outside DNA's own folder (Q56). Waits for DNA: DN2.
+- **R52** (accepted) The person makes a backup with one press. The GUI names no file and writes and reads none outside DNA's own folder (Q56). Waits for DNA: DN2.
   <!-- ail sdd.from: UC10, dna#107 -->
 - **R53** (derived) Before a restore, the page says how many steps would be lost, shows the latest ones, names what was erased since and would come back, and says that the store of now is kept. Waits for DNA: DN2.
   <!-- ail sdd.from: UC10, ae3e2f2 -->
@@ -458,7 +458,7 @@ Left out of the first portal. None of these has a criterion.
 
 ### UC11
 
-- **R55** (derived) On a store with no view, the portal asks the person's name before anything else, and refuses an empty one. Then they have a view that includes them, and the start page.
+- **R55** (derived) On a store with no view, the GUI asks the person's name before anything else, and refuses an empty one. Then they have a view that includes them, and the start page.
   <!-- ail sdd.from: UC11, ae3e2f2 -->
 
 ### UC12
@@ -472,7 +472,7 @@ Left out of the first portal. None of these has a criterion.
 
 ### UC13
 
-- **R59** (derived) All that the portal shows and changes goes through its requests to DNA. No page makes up what DNA holds, or keeps its own copy of it.
+- **R59** (derived) All that the GUI shows and changes goes through its requests to DNA. No page makes up what DNA holds, or keeps its own copy of it.
   <!-- ail sdd.from: UC13, ae3e2f2 -->
 - **R60** (derived) Reading the newest, a search, one thing, the lists and one list takes the view. Reading the log, the views and the store takes no view.
   <!-- ail sdd.from: UC13, ae3e2f2 -->
@@ -515,13 +515,14 @@ Left out of the first portal. None of these has a criterion.
 
 ## Open questions
 
-- Q4: What stays on the command line? (a) Updating DNA, starting and stopping the service, serving agents and raw requests. (b) The portal also does some of these. Recommended: (a). It is assumed.
-- Q11: (kept open by the Council's choice) The last judge round found that What said the portal never holds data of its own, against the views the browser remembers (N5, R41). It is mended in What and R59, and no judge has read the mend.
+- Q4: What stays on the command line? (a) Updating DNA, starting and stopping the service, serving agents and raw requests. (b) The GUI also does some of these. Recommended: (a). It is assumed.
+- Q11: (kept open by the Council's choice) The last judge round found that What said the GUI never holds data of its own, against the views the browser remembers (N5, R41). It is mended in What and R59, and no judge has read the mend.
 
 ## References
 
-Research: skipped, the portal shows and changes what the commands already do, and the Council judged a working draft of it.
+Research: skipped, the GUI shows and changes what the commands already do, and the Council judged a working draft of it.
 
-- The Council accepted the draft as the portal wanted, on [the issue](https://github.com/cyberuni/dna/issues/107). Q62 "Is this the portal you want, so that the pod can write the proper spec from it?": "q62. ok".
-- [The design of the draft](https://github.com/cyberuni/dna/issues/107#issuecomment-8079597087), with the pages and what the portal needs from DNA.
-- [The commands](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221) the portal asks for.
+- This spec called the GUI the portal, and `dna gui` `dna open`, until [the rename](https://github.com/cyberuni/dna/pull/123) on 2026-12-26. The command itself is renamed apart from it. Quoted words and the design of the draft use the old names.
+- The Council accepted the draft as the GUI wanted, on [the issue](https://github.com/cyberuni/dna/issues/107). Q62 "Is this the portal you want, so that the pod can write the proper spec from it?": "q62. ok".
+- [The design of the draft](https://github.com/cyberuni/dna/issues/107#issuecomment-8079597087), with the pages and what the GUI needs from DNA.
+- [The commands](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221) the GUI asks for.

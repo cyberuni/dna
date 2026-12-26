@@ -94,7 +94,7 @@ fn a_text_that_begins_like_a_flag_or_has_an_equals_sign_is_searched_as_words() {
     let rows = |out: &str| out.lines().take(32).collect::<Vec<_>>().join("\n");
     assert_eq!(rows(&ada.follow(&offered(&out)[0]).done()), rows(&first.out), "R944");
     let next = first.help().into_iter().find(|line| line.contains("--full")).unwrap();
-    assert!(next.ends_with(" --full -- -foo"), "R583: {next}");
+    assert!(next.ends_with(" --full --view chat -- -foo"), "R583: {next}");
     assert!(ada.follow(&next).done().starts_with("found[31]"), "R583");
     let out = ada.run(&["datum", "show", "milk=oa"]).out;
     assert_eq!(

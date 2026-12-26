@@ -1,6 +1,6 @@
 //! The datums that say some words, the one recorded last first.
 
-use super::{Reader, Reading, Refusal, Toward, Words};
+use super::{Aliased, Reader, Reading, Refusal, Toward, Words};
 use crate::datum::{vocabulary as v, Content, Id};
 use std::{
     collections::{BTreeSet, HashMap},
@@ -46,7 +46,23 @@ type Found = (Vec<String>, Option<Id>);
 
 /// What was found for each datum that a match of one scope led to, so that it is found once.
 #[derive(Default)]
-pub struct Listing(HashMap<Id, Rc<Found>>);
+pub struct Listing {
+    found: HashMap<Id, Rc<Found>>,
+    /// What is known of all that were merged with each other, by the first of them.
+    groups: HashMap<Id, Rc<Group>>,
+}
+
+/// Datums that were merged with each other. They can stand for several, as one datum can be merged into two.
+#[derive(Default)]
+struct Group {
+    /// For each datum that others are listed as, itself and these.
+    own: HashMap<Id, Vec<Id>>,
+    /// The aliases of them all that hold the words, ordered by their text, and where those of each datum are.
+    aliases: Vec<Aliased>,
+    aliases_of: HashMap<Id, Vec<usize>>,
+    /// The facts that name each datum now.
+    names_of: HashMap<Id, Vec<Id>>,
+}
 
 /// Some of the matches in one scope.
 #[derive(Clone, Debug, PartialEq)]
@@ -185,11 +201,11 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         }
         let mut leads = vec![];
         for datum in datums {
-            let lead = match listing.0.get(&datum) {
+            let lead = match listing.found.get(&datum) {
                 Some(lead) => lead.clone(),
                 None => {
-                    let lead = Rc::new(self.lead(words, datum, scope)?);
-                    listing.0.insert(datum, lead.clone());
+                    let lead = Rc::new(self.lead(words, datum, scope, &mut listing.groups)?);
+                    listing.found.insert(datum, lead.clone());
                     lead
                 }
             };
@@ -227,50 +243,81 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
     /// The aliases of a datum, and of all merged into it, that hold the words, and the one match that lists the datum:
     /// the datum itself when it is a match, else the one recorded last of those texts, of its names, and of the datums
     /// merged into it that hold the words.
-    fn lead(&self, words: &Words, datum: Id, scope: Option<Id>) -> Result<Found, Refusal> {
+    fn lead(
+        &self,
+        words: &Words,
+        datum: Id,
+        scope: Option<Id>,
+        groups: &mut HashMap<Id, Rc<Group>>,
+    ) -> Result<Found, Refusal> {
         let holds = |id: Id| -> Result<bool, Refusal> {
             let says = |content: Option<&Content>| matches!(content, Some(Content::Text(text)) if words.held_by(text));
             Ok(says(self.held(id)?.content()) && self.says(id, None, false, scope)?.is_some())
         };
+        let group = self.group(words, datum, scope, groups)?;
         // Those that are listed as this one. A datum that was merged into two is listed as one of them only.
-        let mut own = vec![];
-        for one in self.merged(datum)? {
-            if self.merged_into(one)? == datum {
-                own.push(one);
-            }
+        let own = group.own.get(&datum).map_or(&[][..], Vec::as_slice);
+        let mut held: Vec<usize> = vec![];
+        for one in own {
+            held.extend(group.aliases_of.get(one).into_iter().flatten());
         }
-        let found = self.aliased(None, Some(datum), false)?;
-        let held: Vec<_> = found
-            .iter()
-            .filter(|one| own.contains(&one.of) && words.held_by(&one.alias))
-            .collect();
-        let mut aliases: Vec<String> = held.iter().map(|one| one.alias.clone()).collect();
+        held.sort_unstable();
+        let mut aliases: Vec<String> = held.iter().map(|at| group.aliases[*at].alias.clone()).collect();
         // Ordered by the text already, as the answer is.
         aliases.dedup();
         if holds(datum)? {
             return Ok((aliases, Some(datum)));
         }
         let mut matches = vec![];
-        for one in held {
-            if holds(one.text)? {
-                matches.push(one.text);
+        for at in held {
+            let text = group.aliases[at].text;
+            if holds(text)? {
+                matches.push(text);
             }
         }
-        for &merged in &own {
+        for &merged in own {
             if merged != datum && holds(merged)? {
                 matches.push(merged);
             }
         }
-        if let Reading::Facts(facts) = self.field_in(datum, v::NAME, scope)?.reading {
-            for fact in facts {
-                let id = fact.fact.id;
-                let of_own = fact.fact.all(v::SUBJECT).any(|one| own.contains(&one));
-                if of_own && holds(id)? {
-                    matches.push(id);
-                }
+        for name in own.iter().filter_map(|one| group.names_of.get(one)).flatten() {
+            if holds(*name)? {
+                matches.push(*name);
             }
         }
         Ok((aliases, matches.into_iter().max()))
+    }
+
+    fn group(
+        &self,
+        words: &Words,
+        datum: Id,
+        scope: Option<Id>,
+        groups: &mut HashMap<Id, Rc<Group>>,
+    ) -> Result<Rc<Group>, Refusal> {
+        let all = self.all_merged(datum)?;
+        if let Some(group) = groups.get(&all[0]) {
+            return Ok(group.clone());
+        }
+        let mut group = Group::default();
+        for &one in all.iter() {
+            group.own.entry(self.merged_into(one)?).or_default().push(one);
+        }
+        group.aliases = self.aliased(None, Some(datum), false)?;
+        group.aliases.retain(|one| words.held_by(&one.alias));
+        for (at, one) in group.aliases.iter().enumerate() {
+            group.aliases_of.entry(one.of).or_default().push(at);
+        }
+        if let Reading::Facts(facts) = self.field_in(datum, v::NAME, scope)?.reading {
+            for fact in facts {
+                for one in fact.fact.all(v::SUBJECT) {
+                    group.names_of.entry(one).or_default().push(fact.fact.id);
+                }
+            }
+        }
+        let group = Rc::new(group);
+        groups.insert(all[0], group.clone());
+        Ok(group)
     }
 
     /// Whether a datum is a match, as far as its words go, and then whether it is corrected or removed.

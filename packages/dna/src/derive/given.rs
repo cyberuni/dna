@@ -5,7 +5,7 @@ use crate::{
     ask::{Network, Reader, Reading, Refusal},
     datum::{vocabulary as v, Id},
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 /// Fields that say what people still have to do with a thing, and nothing about the thing (R812).
 const ATTENTION: [Id; 3] = [v::AWAITS, v::READ_TO, v::DEALT_WITH];
@@ -189,18 +189,14 @@ fn rests_on<N: Network + ?Sized>(reader: &Reader<'_, N>, fact: Id, thing: Id) ->
 
 /// Every thing that some merge joins with this one, also a merge that does not count.
 pub fn joined<N: Network + ?Sized>(reader: &Reader<'_, N>, thing: Id) -> Result<Vec<Id>, Refusal> {
-    let mut all = vec![thing];
+    let (mut all, mut seen) = (vec![thing], HashSet::from([thing]));
     let mut next = 0;
     while next < all.len() {
         for (role, other) in [(v::DUPLICATE, v::OF), (v::OF, v::DUPLICATE)] {
             for merge in reader.attached(all[next], role)? {
                 let merge = reader.held(merge)?;
                 if merge.one(v::DUPLICATE).is_some() {
-                    for one in merge.all(other) {
-                        if !all.contains(&one) {
-                            all.push(one);
-                        }
-                    }
+                    all.extend(merge.all(other).filter(|one| seen.insert(*one)));
                 }
             }
         }

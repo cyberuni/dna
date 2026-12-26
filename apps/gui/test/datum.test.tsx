@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { goTo, heading, open, openDatumMore, search, table, terminalCode } from './portal.ts'
+import { goTo, heading, open, openDatumMore, search, table, terminalCode } from './gui.ts'
 
 async function openAnn() {
 	const user = await open()

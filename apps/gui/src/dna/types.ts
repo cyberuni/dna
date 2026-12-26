@@ -1,4 +1,4 @@
-// What the portal asks DNA and what it gets back. The words are those of the commands (issue 100).
+// What the GUI asks DNA and what it gets back. The words are those of the commands (issue 100).
 
 export type Id = string
 

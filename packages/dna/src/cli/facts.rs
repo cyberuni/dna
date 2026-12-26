@@ -2,7 +2,7 @@
 
 pub mod show;
 
-use show::{first, is_planned, Gathered, Show};
+use show::{first, Gathered, Show};
 
 use super::{
     links::{self, Kept, Meant, Reads},
@@ -838,34 +838,32 @@ fn still_holds(
     let thing = first(datum, "subject").unwrap_or_default();
     let field = first(datum, "field").unwrap_or_default();
     let scope = scope_of(&replaced_by(names, datum)?);
-    let state = state(names, thing, field, &scope, true)?;
+    let state = state_of(names, thing, field, &scope, &[id])?;
     let (mut held, ..) = held_in(names, thing, field, &scope)?;
     if held.iter().any(|one| one["fact"] == id) {
         return Ok(());
     }
-    let others = state["others"].as_array().cloned().unwrap_or_default();
-    let other = |id: &str| others.iter().find(|one| one["id"] == id);
     let by = datum["recording"]["by"].as_str().unwrap_or_default();
     let counted = names.included()?.iter().any(|one| one == by);
-    if let Some(one) = other(id) {
-        let is_none = |name: &str| one[name].as_array().is_none_or(Vec::is_empty);
+    let mut at = state["others"][0].clone();
+    if !at.is_null() {
+        let is_none = |name: &str| at[name].as_array().is_none_or(Vec::is_empty);
         let is_unplaced = state["unplaced"]
             .as_array()
             .is_some_and(|all| all.iter().any(|one| one == id));
         // One that starts later, or has no place on a timeline, holds nothing now and still stands.
         if ["corrected_by", "removed_by", "ended_by"].into_iter().all(is_none)
-            && (is_unplaced || one["starts_later"] == true)
+            && (is_unplaced || at["starts_later"] == true)
         {
             return Ok(());
         }
     }
     // What was said in its place, which can start later too.
-    let mut at = other(id);
-    while let Some(next) = at.and_then(|one| one["corrected_by"][0].as_str()) {
-        at = other(next);
+    while let Some(next) = at["corrected_by"][0].as_str() {
+        at = state_of(names, thing, field, &scope, &[next])?["others"][0].clone();
     }
-    if let Some(latest) = at.filter(|one| one["id"] != id && one["removed_by"][0].is_null()) {
-        held.push(row_of(latest));
+    if !at.is_null() && at["id"] != id && at["removed_by"][0].is_null() {
+        held.push(row_of(&at));
     }
     let message = match counted {
         true => format!("{id} holds no longer: it was changed, corrected, or removed, or it ended"),
@@ -1163,13 +1161,34 @@ impl Change {
         stands(value)?;
         let edits = [Edit::read(names, &id, value, &field, None)?];
         let was = row_of(&datum);
+        let scope = scope_of(&replaced_by(names, &datum)?);
+        // One that is planned can end what holds now, when it is moved up.
+        let held = held_in(names, &thing, &field, &scope)?.0;
+        let beside = match held.iter().any(|one| one["fact"] == was["fact"]) {
+            true => None,
+            false => Some(Beside {
+                thing: thing.clone(),
+                field: field.clone(),
+                scope: scope.clone(),
+                held,
+            }),
+        };
         let about = [
             ("about", cli.labels(names, std::slice::from_ref(&thing))?.into()),
             ("field", cli.labels(names, std::slice::from_ref(&field))?.into()),
         ];
-        let scope = scope_of(&replaced_by(names, &datum)?);
         let history = vec![(thing, names.typed(&field), scope)];
-        self.edit(cli, verb, names, by, &edits, vec![was], &about, history, vec![])
+        self.edit(
+            cli,
+            verb,
+            names,
+            by,
+            &edits,
+            (vec![was], beside),
+            &about,
+            history,
+            vec![],
+        )
     }
 
     /// Whether the start that was typed is one.
@@ -1219,7 +1238,7 @@ impl Change {
             names,
             by,
             &chosen.edits,
-            chosen.was,
+            (chosen.was, None),
             &[],
             history,
             chosen.folded,
@@ -1343,7 +1362,7 @@ impl Change {
         names: &Names<'_>,
         by: &str,
         edits: &[Edit],
-        was: Vec<Value>,
+        (mut was, beside): (Vec<Value>, Option<Beside>),
         about: &[(&str, Value)],
         history: Vec<(String, String, Value)>,
         folded: Vec<String>,
@@ -1446,6 +1465,9 @@ impl Change {
             [_] => told.put("field", cli.labels(names, &folded)?),
             _ => told.put("used_fields", cli.labels(names, &folded)?),
         }
+        if let Some(beside) = beside {
+            was.extend(beside.ended_by(names, &answer["fact"])?);
+        }
         told.put("was", said_by(cli, names, was)?);
         if let Some(moved) = answer["sources_moved"].as_array() {
             let rows = moved.iter().flat_map(|one| {
@@ -1463,6 +1485,31 @@ impl Change {
         told.put("point", answer["point"].clone());
         cli.out.shown(told);
         Ok(())
+    }
+}
+
+/// What held in a field beside a planned fact, before that one was given a new value.
+struct Beside {
+    thing: String,
+    field: String,
+    scope: Value,
+    held: Vec<Value>,
+}
+
+impl Beside {
+    /// Those of them that a new fact ended.
+    fn ended_by(self, names: &Names<'_>, fact: &Value) -> Result<Vec<Value>, Stop> {
+        if self.held.is_empty() {
+            return Ok(vec![]);
+        }
+        let held: Vec<&str> = self.held.iter().filter_map(|one| one["fact"].as_str()).collect();
+        let state = state_of(names, &self.thing, &self.field, &self.scope, &held)?;
+        let is_by = |one: &&Value| one["ended_by"].as_array().is_some_and(|by| by.contains(fact));
+        let others = state["others"].as_array().into_iter().flatten().filter(is_by);
+        let ended: Vec<&Value> = others.map(|one| &one["id"]).collect();
+        let mut held = self.held;
+        held.retain(|one| ended.contains(&&one["fact"]));
+        Ok(held)
     }
 }
 
@@ -1600,7 +1647,7 @@ impl Remove {
         let removal = json!([{ "connects": { "removes": id, "starts at": "#recording" } }]);
         // Nobody else has corrected or removed it meanwhile, or changed it where a change ends it: a field read as
         // "current" is the only one that a fact leaves when another one follows it (ask#R217, ask#R218).
-        let before = state(&names, &thing_id, &field_id, &scope, false)?;
+        let before = state(&names, &thing_id, &field_id, &scope, "")?;
         let roles = match before["rule"] == "current" {
             true => &["replaces", "removes", "follows"][..],
             false => &["replaces", "removes"],
@@ -1650,7 +1697,7 @@ impl Remove {
             answer["note"] = note.into();
         }
         // What is planned stands on its own, so it starts all the same.
-        let planned = planned(&names, &state(&names, &thing_id, &field_id, &scope, true)?)?;
+        let planned = planned(&names, &state(&names, &thing_id, &field_id, &scope, "planned_too")?)?;
         if !planned.is_empty() {
             for one in &planned[..shown(cli, planned.len())] {
                 let id = one["fact"].as_str().unwrap_or_default();
@@ -1674,19 +1721,29 @@ fn asked_in(names: &Names<'_>, scope: &Value) -> Result<Value, Stop> {
     Ok(asked)
 }
 
-/// The state of one field of a thing, and with it the facts that do not hold when `others_too`.
-fn state(names: &Names<'_>, thing: &str, field: &str, scope: &Value, others_too: bool) -> Result<Value, Stop> {
-    let asked = asked_in(names, scope)?;
+/// What is said of some facts in the state of their field.
+fn state_of(names: &Names<'_>, thing: &str, field: &str, scope: &Value, facts: &[&str]) -> Result<Value, Stop> {
     let answer = names.ask(&json!({
-        "do": "state", "thing": thing, "field": field, "others_too": others_too, "asked": asked,
+        "do": "state", "thing": thing, "field": field, "others_too": true, "only": facts,
+        "asked": asked_in(names, scope)?,
     }))?;
+    Ok(answer["state"][0].clone())
+}
+
+/// The state of one field of a thing, for `planned_too` with the facts that are planned.
+fn state(names: &Names<'_>, thing: &str, field: &str, scope: &Value, with: &str) -> Result<Value, Stop> {
+    let mut request = json!({ "do": "state", "thing": thing, "field": field, "asked": asked_in(names, scope)? });
+    if !with.is_empty() {
+        request[with] = true.into();
+        request["takes_over"] = json!(["starts at"]);
+    }
+    let answer = names.ask(&request)?;
     Ok(answer["state"][0].clone())
 }
 
 /// The facts of a state that start later and still stand: each with its identity, value, start, and author.
 fn planned(names: &Names<'_>, state: &Value) -> Result<Vec<Value>, Stop> {
-    let others = state["others"].as_array().into_iter().flatten();
-    let others: Vec<&Value> = others.filter(|one| is_planned(one)).collect();
+    let others: Vec<&Value> = state["others"].as_array().into_iter().flatten().collect();
     let mut gathered = Gathered::of(names);
     gathered.ahead(others.iter().copied())?;
     let mut planned = vec![];
@@ -1704,12 +1761,21 @@ fn planned(names: &Names<'_>, state: &Value) -> Result<Vec<Value>, Stop> {
     Ok(planned)
 }
 
-/// A fact, what it replaced, what that replaced, and so on.
+/// A fact, and what it has from all that it replaced, as if that were one datum. The service tells it, because a fact can
+/// have been corrected any number of times. Where the question for the fact named the roles, only those are there.
 pub(super) fn replaced_by(names: &Names<'_>, datum: &Value) -> Result<Vec<Value>, Stop> {
     let mut chain = vec![datum.clone()];
-    while let Some(replaced) = first(&chain[chain.len() - 1], "replaces") {
-        let got = names.ask(&json!({ "do": "get", "ids": [replaced] }))?;
-        chain.push(got["datums"][0].clone());
+    if first(datum, "replaces").is_some() {
+        let taken = match &datum["takes_over"] {
+            // It was not asked for.
+            Value::Null => {
+                let roles = ["starts at", "ends at", "claimed in", "derived from", "follows"];
+                let request = json!({ "do": "get", "ids": [datum["id"]], "view": names.view()?, "takes_over": roles });
+                names.ask(&request)?["datums"][0]["takes_over"].clone()
+            }
+            taken => taken.clone(),
+        };
+        chain.push(json!({ "connects": taken }));
     }
     Ok(chain)
 }

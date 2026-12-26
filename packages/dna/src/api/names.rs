@@ -8,12 +8,17 @@ use crate::{
     store::Store,
 };
 use serde_json::{Map, Value};
+use std::rc::Rc;
 
 /// The most of a text that is shown as the name of a datum.
 const LONGEST_NAME: usize = 80;
 
 /// What holds for the name of a datum (D56). When several do, all of them.
 fn name_of<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Option<String> {
+    // An answer can mention thousands, and most of what it mentions is a fact or a recording, which has no name.
+    if !reader.may_be_named(id).ok()? {
+        return None;
+    }
     // A name that cannot be read, such as at a point outside a story, leaves the datum to its own content.
     let states = reader.field(id, v::NAME).ok()?;
     let facts = states.iter().flat_map(|state| match &state.reading {
@@ -127,19 +132,33 @@ impl<'s> Names<'s> {
         }))
     }
 
-    /// Adds the short texts of the datums an answer mentions, so a reader need not ask for each one.
+    /// Adds the short texts of the datums an answer mentions, so a reader need not ask for each one. In an answer that
+    /// tells what holds, `holds_only`, a fact that is mentioned only as one that another took the place of, or stands
+    /// beside, has none, since nothing beside the text would say that it may not hold.
     pub fn with_names<N: Network + ?Sized>(
         &self,
         mut answer: Value,
         reader: Option<&Reader<'_, N>>,
+        holds_only: bool,
     ) -> Result<Value, Failure> {
-        let mut mentioned = vec![];
-        self.mentioned(&answer, &mut mentioned);
+        let (mut mentioned, mut old) = (vec![], vec![]);
+        self.mentioned(&answer, &mut mentioned, &mut old);
+        for id in old {
+            if !holds_only || !self.store.find(id)?.is_some_and(|datum| datum.is_fact()) {
+                mentioned.push(id);
+            }
+        }
         mentioned.sort_unstable();
         mentioned.dedup();
         let mut names = Map::new();
         for id in mentioned {
-            let own = || Ok::<_, Failure>(self.store.find(id)?.and_then(|datum| as_text(datum.content()?)));
+            let own = || {
+                let known = match reader {
+                    Some(reader) => reader.datum(id)?,
+                    None => self.store.find(id)?.map(Rc::new),
+                };
+                Ok::<_, Failure>(known.and_then(|datum| as_text(datum.content()?)))
+            };
             let named = reader.and_then(|reader| name_of(reader, id));
             if let Some(name) = named.map_or_else(own, |name| Ok(Some(name)))? {
                 names.insert(self.text(id), name.into());
@@ -149,17 +168,22 @@ impl<'s> Names<'s> {
         Ok(answer)
     }
 
-    fn mentioned(&self, value: &Value, found: &mut Vec<Id>) {
-        let mut note = |text: &str| found.extend(self.given(text));
+    /// What an answer mentions, and apart from that, what it mentions as the datum that another follows,
+    /// replaces, or was added beside.
+    fn mentioned(&self, value: &Value, found: &mut Vec<Id>, old: &mut Vec<Id>) {
         match value {
-            Value::String(text) => note(text),
-            Value::Array(all) => all.iter().for_each(|one| self.mentioned(one, found)),
+            Value::String(text) => found.extend(self.given(text)),
+            Value::Array(all) => all.iter().for_each(|one| self.mentioned(one, found, old)),
             Value::Object(all) => {
-                all.keys().for_each(|key| note(key));
-                // Content is what somebody wrote. It mentions nothing, whatever it looks like.
-                all.iter()
-                    .filter(|(key, _)| *key != "content")
-                    .for_each(|(_, one)| self.mentioned(one, found));
+                for (key, one) in all {
+                    found.extend(self.given(key));
+                    match key.as_str() {
+                        // Content is what somebody wrote. It mentions nothing, whatever it looks like.
+                        "content" => {}
+                        "follows" | "replaces" | "added beside" => self.mentioned(one, old, &mut vec![]),
+                        _ => self.mentioned(one, found, old),
+                    }
+                }
             }
             _ => {}
         }

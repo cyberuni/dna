@@ -161,7 +161,7 @@ impl Sqlite {
                     role: v::FIELD,
                     to: field,
                 };
-                for datum in self.find_unusual(link)? {
+                for datum in self.find_unusual(link, None)? {
                     if datum.id < before && fits(datum.id)? {
                         found.push((datum.id, false));
                     }

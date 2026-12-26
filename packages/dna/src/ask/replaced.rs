@@ -324,8 +324,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(by)
     }
 
-    /// Goes on while a datum does not stand and only one other replaced it, which replaced nothing else. Tells where that
-    /// ends, and after how many steps. For `removals` it also ends before one that says itself what it removes.
+    /// Goes on while a datum does not stand and only one other replaced it. Tells where that ends, and after how many
+    /// steps. Two ways that meet end in the same datum, and the shorter one gets there first. For `removals` it also ends before one that says itself what it removes.
     fn passes(&self, id: Id, removals: bool) -> Result<(Id, usize), Refusal> {
         let mut way = vec![];
         let mut at = id;
@@ -337,8 +337,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             if !self.stands(at)? {
                 if let [by] = self.attached(at, v::REPLACES)?[..] {
                     let datum = self.held(by)?;
-                    let is_only = datum.all(v::REPLACES).nth(1).is_none();
-                    if is_only && !(removals && datum.one(v::REMOVES).is_some()) {
+                    if !(removals && datum.one(v::REMOVES).is_some()) {
                         at = by;
                         continue;
                     }

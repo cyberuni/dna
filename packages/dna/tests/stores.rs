@@ -1163,6 +1163,24 @@ fn shape_of(shape: &str, cast: &Cast, next: Id, many: usize) -> (Vec<NewDatum>, 
             first,
             last,
         ),
+        "with another" => {
+            // Each replaces the one before and one beside that.
+            let one = |n: usize| match n {
+                0 | 1 => fact(n),
+                _ if n % 2 == 1 => fact(n),
+                _ => fact(n).link(v::REPLACES, nth(n - 2)).link(v::REPLACES, nth(n - 1)),
+            };
+            ((0..many).map(one).collect(), first, nth((many - 1) / 2 * 2))
+        }
+        "overtaken" => {
+            let over = |n| fact(n).link(v::FOLLOWS, first).link(v::ADDED_BESIDE, first);
+            let one = |n: usize| match n {
+                0 => fact(0),
+                1 => over(1),
+                _ => over(n).link(v::REPLACES, nth(n - 1)),
+            };
+            ((0..many).map(one).collect(), first, first)
+        }
         "facts" => (
             (0..many).map(|n| fact(n).link(v::ADDED_BESIDE, field)).collect(),
             first,
@@ -1205,6 +1223,8 @@ fn no_shape_of_data_holds_up_a_question() {
     let shapes = [
         "corrected",
         "changed",
+        "with another",
+        "overtaken",
         "removals",
         "facts",
         "fields",

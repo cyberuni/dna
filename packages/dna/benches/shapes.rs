@@ -170,6 +170,30 @@ const SHAPES: &[(&str, Shape)] = &[
         }
         vec![first, last]
     }),
+    ("corrected in a row, each time with another", |built, size| {
+        let first = built.fact("v0");
+        let mut last = built.put(first);
+        let first = last;
+        for at in 1..size / 2 {
+            let beside = built.put(built.fact("beside"));
+            let both = built.fact(&format!("v{at}")).link(v::REPLACES, last);
+            last = built.put(both.link(v::REPLACES, beside));
+        }
+        vec![first, last]
+    }),
+    ("overtaken by a fact that is corrected in a row", |built, size| {
+        let plan = built.fact("plan");
+        let plan = built.put(plan);
+        let over = move |built: &Built, at| {
+            let fact = built.fact(&format!("v{at}"));
+            fact.link(v::FOLLOWS, plan).link(v::ADDED_BESIDE, plan)
+        };
+        let first = over(built, 0).link(v::FOLLOWS, built.thing);
+        chain(built, size, first, |built, last, at| {
+            over(built, at).link(v::REPLACES, last)
+        });
+        vec![plan, plan]
+    }),
     ("said again", |built, size| {
         let ids: Vec<Id> = (0..size).map(|at| built.put(built.fact(&format!("v{at}")))).collect();
         vec![ids[0], ids[size - 1]]

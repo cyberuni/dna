@@ -183,6 +183,12 @@ fn which(_: &Path) -> Option<(u64, u64)> {
     Some((0, 0))
 }
 
+/// What changes when somebody writes into a file: its number, its size and its time.
+pub fn written(place: &Path) -> Option<((u64, u64), u64, std::time::SystemTime)> {
+    let file = std::fs::metadata(place).ok()?;
+    Some((which(place)?, file.len(), file.modified().ok()?))
+}
+
 impl Kept {
     pub fn of(place: &Path) -> Self {
         Kept {

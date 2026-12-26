@@ -317,12 +317,20 @@ fn may_be_mixed(store: &Path, left: &[PathBuf]) -> Failure {
 }
 
 impl Engine {
-    /// `file` is the one that the store is opened from.
-    pub fn start(store: &Path, file: &Arc<Kept>, opens: Opens) -> Result<Engine, Failure> {
+    /// `file` is the one that the store is opened from. `opens` counts as long as the file `is_as_judged`.
+    pub fn start(
+        store: &Path,
+        file: &Arc<Kept>,
+        opens: Opens,
+        is_as_judged: &dyn Fn() -> bool,
+    ) -> Result<Engine, Failure> {
         let (writes, to_write) = mpsc::channel();
         let (reads, to_read) = mpsc::channel();
         let (count, written) = watch::channel(0);
-        let mut writer = Sqlite::open_alone(store, &|| file.is_alone(), opens == Opens::Doubtful)
+        // A store that is only made now, or a copy that gets its mark, is written before this is asked, and has no log.
+        let had_log = !logs(store).is_empty();
+        let is_alone = || file.is_alone() && (!had_log || is_as_judged());
+        let mut writer = Sqlite::open_alone(store, &is_alone, opens == Opens::Doubtful)
             .map_err(|refusal| not_opened(store, refusal))?;
         if opens == Opens::WithoutLog && !writer.fold(Instant::now() + PATIENCE).map_err(Failure::from)? {
             return Err(Refusal::Read(0).into());

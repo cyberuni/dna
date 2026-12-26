@@ -500,3 +500,49 @@ fn a_file_that_was_written_over_gets_nothing_from_the_log() {
         "the log is kept"
     );
 }
+
+/// Two names lead to one file, and beside each is a log that goes on from it. Once one of them was put into the file, the
+/// other one fits no more, also for a service that looked at it before.
+///
+/// copy#R1113
+#[test]
+fn a_log_is_judged_again_when_the_file_was_written_since() {
+    thread::scope(|scope| {
+        for _ in 0..12 {
+            scope.spawn(|| {
+                let (place, _) = Place::new();
+                fs::copy(place.at("a/x.dna-wal"), place.at("b/x.dna-wal")).unwrap();
+                // So much that the parts of the store are not where the older log has them.
+                place.say("a/x.dna", &"x".repeat(50_000), 6).unwrap();
+                place.kill("a/x.dna");
+                fs::hard_link(place.at("a/x.dna"), place.at("b/x.dna")).unwrap();
+                let place = &place;
+                thread::scope(|scope| {
+                    for (store, text) in [
+                        ("a/x.dna", "one"),
+                        ("b/x.dna", "two"),
+                        ("a/x.dna", "three"),
+                        ("b/x.dna", "four"),
+                    ] {
+                        scope.spawn(move || match place.say(store, text, 1) {
+                            Ok(said) => match place.dna(store, &["change", "list"]) {
+                                Ok(held) => assert!(held.to_string().contains(&said[0]), "{store}"),
+                                Err(refused) => assert_eq!(refused["cause"], "leftovers", "{refused}"),
+                            },
+                            Err(refused) => {
+                                let causes = ["leftovers", "in-use", "result-not-known", "not-reached"];
+                                assert!(causes.iter().any(|cause| refused["cause"] == *cause), "{refused}");
+                            }
+                        });
+                    }
+                });
+                for store in ["a/x.dna", "b/x.dna"] {
+                    match place.dna(store, &["store", "check"]) {
+                        Ok(told) => assert_eq!(told["whole"], true, "{store}"),
+                        Err(refused) => assert_eq!(refused["cause"], "leftovers", "{refused}"),
+                    }
+                }
+            });
+        }
+    });
+}

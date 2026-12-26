@@ -3,7 +3,7 @@
 use super::{
     door::Left,
     door::{keep_private, make_private, own, same, Door},
-    elsewhere,
+    elsewhere::{self, shares_its_log},
     engine::{moved_just_now, opens, Copying, Engine},
     listed, location,
     location::Kept,
@@ -134,29 +134,42 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
     let is_new = !store.exists();
     // First, because it changes what is in the file.
     elsewhere::make_way(&store)?;
+    // What is found out of the file and the log counts for the file as it is now.
+    let judge = || {
+        (
+            location::written(&store),
+            opens(&store).and_then(|how| shares_its_log(&store).map(|()| how)),
+        )
+    };
     // Before there is a new file, because SQLite removes a log that is beside an empty one.
-    let opens = opens(&store)?;
-    elsewhere::shares_its_log(&store)?;
-    if is_new {
+    let (mut judged, mut how) = judge();
+    if how.is_ok() && is_new {
         keep_private(&store)?;
-    } else if !store.exists() {
+    } else if how.is_ok() && !store.exists() {
         return Err(moved_just_now(&store));
     }
     // Before the store is opened, so that a file that takes its place meanwhile is noticed.
-    let file = Arc::new(Kept::of(&store));
+    let mut file = Arc::new(Kept::of(&store));
     // Before the store is opened, so that an update sees every store that may get a newer form (D115).
     listed::add(&store);
     let (mut tries, since) = (0, Instant::now());
     let engine = loop {
-        match Engine::start(&store, &file, opens) {
+        // The service of another name of the file can have put its own log there. Then this log fits no more.
+        let is_as_judged = || judged.is_none() || location::written(&store) == judged;
+        let is_tried = how.is_ok();
+        match how.and_then(|how| Engine::start(&store, &file, how, &is_as_judged)) {
             // Others opened it at the same moment. Once they let go, each waits for another time.
-            Err(failure) if failure.cause == "in-use" && since.elapsed() < Duration::from_secs(8) => {
+            Err(failure)
+                if ((is_tried && failure.cause == "in-use") || !is_as_judged())
+                    && since.elapsed() < Duration::from_secs(8) =>
+            {
                 tries += 1;
-                elsewhere::make_way(&store)?;
-                elsewhere::shares_its_log(&store)?;
                 std::thread::sleep(
                     LOOK_AGAIN * (std::process::id().wrapping_mul(2_654_435_761_u32.wrapping_mul(tries) | 1) >> 28),
                 );
+                elsewhere::make_way(&store)?;
+                (judged, how) = judge();
+                file = Arc::new(Kept::of(&store));
             }
             started => break started,
         }
@@ -581,7 +594,7 @@ mod tests {
         let store = folder.path().join("a.dna");
         std::fs::File::create(&store).unwrap();
         let file = Arc::new(Kept::of(&store));
-        let engine = Engine::start(&store, &file, Opens::AsItIs).unwrap();
+        let engine = Engine::start(&store, &file, Opens::AsItIs, &|| true).unwrap();
         let used = Use {
             last: Instant::now(),
             taken: 0,

@@ -754,6 +754,8 @@ Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: 
 
 The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
 
+Revised on 2026-12-25 after the second round of a cold judge of the spec (decisions#D150). Updated: text.
+
 ## R582
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Q3 of cyberuni/dna#32.

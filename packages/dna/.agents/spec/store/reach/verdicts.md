@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 7 | C7 R578 still tells of what the removed answer commands and the old search show; C5 R1076 and R1081 differ on which rows of a search have stale; C5 R1081 does not say what datum show tells when only the name of a thing was derived; C5 R1077 does not say whether limits and counts are for each scope; C7 R1077 offers history beside a moment, which R1079 does not understand; C5 R1081 has no words for some reasons; C7 R581 and R1076 disagree on the rows of also_fits | claude-sonnet-5-6 |  |  |  | a74b13035ff9 | 2026-12-25 | 576cd9d |
+| README.md | 7, 1 | C7 R581 limits datum search to 30 items of a list, against R1077 | claude-sonnet-5-6 |  |  |  | 41f6d780be52 | 2026-12-25 | b645563 |

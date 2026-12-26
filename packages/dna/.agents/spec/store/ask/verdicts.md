@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 7 | C5 R1062 cites the wrong rules for what was derived from a datum; C5 R1065 does not say whether limits and counts are for each scope; C6 R1065 has no outcome for more than 1,000; C5 R1065 is vacuous about found by name without words; C5 R1066 contradicts itself on at most 10 fits; C5 R1068 gives no number for few; C6 UC49 has no extension or edge for a world time or a datum that is not held | claude-sonnet-5-6 |  |  |  | 5318c16039b1 | 2026-12-25 | 576cd9d |
+| README.md | 7, 4 | C7 UC49.5 refuses a field that the store does not hold, against reach R1075, and R1061 and the edge name neither field nor scope; C5 R1066 says as few as fit, against the order that follows; C5 R1061 does not say whether a dropped datum in derived_from is refused; C5 R1068 tells an internal step and does not define things looked at from their own side | claude-sonnet-5-6 |  |  |  | ad82db76b29c | 2026-12-25 | b645563 |

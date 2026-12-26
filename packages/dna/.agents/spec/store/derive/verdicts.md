@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 1 | C7 R1073 says a search gives what UC35 gives and also only what holds, against ask R1067 | claude-sonnet-5-6 |  |  |  | 5dd51a97aa5a | 2026-12-25 | 576cd9d |
+| README.md | 1, 0 |  | claude-sonnet-5-6 |  |  |  | 95be60320125 | 2026-12-25 | b645563 |

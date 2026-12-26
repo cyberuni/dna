@@ -1172,6 +1172,31 @@ fn shape_of(shape: &str, cast: &Cast, next: Id, many: usize) -> (Vec<NewDatum>, 
             };
             ((0..many).map(one).collect(), first, nth((many - 1) / 2 * 2))
         }
+        "with a removed one" => {
+            // The same, and what is replaced beside the chain removes the one before of its kind.
+            let one = |n: usize| match n {
+                0 => fact(0),
+                1 => NewDatum::new().link(v::REMOVES, cast.things[1]),
+                _ if n % 2 == 1 => NewDatum::new().link(v::REMOVES, nth(n - 2)),
+                _ => fact(n).link(v::REPLACES, nth(n - 2)).link(v::REPLACES, nth(n - 1)),
+            };
+            ((0..many).map(one).collect(), first, nth((many - 1) / 2 * 2))
+        }
+        "sources" | "scopes" => {
+            // The first names very many, and each that corrects it takes all of them over.
+            let role = if shape == "sources" {
+                v::DERIVED_FROM
+            } else {
+                v::CLAIMED_IN
+            };
+            let half = many / 2;
+            let one = |n: usize| match n {
+                _ if n < half => named(n),
+                _ if n == half => (0..half).fold(fact(n), |fact, at| fact.link(role, nth(at))),
+                _ => fact(n).link(v::REPLACES, nth(n - 1)),
+            };
+            ((0..many).map(one).collect(), nth(half), last)
+        }
         "overtaken" => {
             let over = |n| fact(n).link(v::FOLLOWS, first).link(v::ADDED_BESIDE, first);
             let one = |n: usize| match n {
@@ -1215,15 +1240,21 @@ fn shape_of(shape: &str, cast: &Cast, next: Id, many: usize) -> (Vec<NewDatum>, 
     }
 }
 
-/// It took minutes when each step of a chain or a group read the whole of it again.
+/// It took minutes when each step of a chain or a group read the whole of it again, and gigabytes when each fact of an
+/// answer repeated what it took over.
 #[test]
 fn no_shape_of_data_holds_up_a_question() {
     const MANY: usize = 3_000;
     const LONGEST: Duration = Duration::from_secs(10);
+    /// In bytes, for each datum that was recorded.
+    const LARGEST: usize = 1_000;
     let shapes = [
         "corrected",
         "changed",
         "with another",
+        "with a removed one",
+        "sources",
+        "scopes",
         "overtaken",
         "removals",
         "facts",
@@ -1253,7 +1284,9 @@ fn no_shape_of_data_holds_up_a_question() {
         };
         let (thing, first, last) = (text(cast.things[0]), text(first), text(last));
         let view = text(cast.view);
-        let asked = json!({ "view": view });
+        // One scope of the many, or none.
+        let scopes = json!([(shape == "scopes").then(|| text(next))]);
+        let asked = json!({ "view": view, "scopes": scopes });
         let mut questions = vec![
             json!({ "do": "state", "thing": thing, "others_too": true, "scopes_too": true, "asked": asked }),
             json!({ "do": "newest", "fields": [text(cast.fields[0])], "asked": asked }),
@@ -1262,7 +1295,7 @@ fn no_shape_of_data_holds_up_a_question() {
             json!({ "do": "connecting", "connects": [{ "role": "subject", "to": thing }], "asked": asked }),
             json!({ "do": "search", "words": "t0", "asked": asked }),
         ];
-        if !["merged", "circle", "removals"].contains(&shape) {
+        if !["merged", "circle", "removals", "with a removed one"].contains(&shape) {
             let by = text(cast.people[0]);
             let how = "recorded wrongly";
             questions.push(json!({
@@ -1275,7 +1308,9 @@ fn no_shape_of_data_holds_up_a_question() {
             let told = dna::api::run(&mut store, &request, NOW);
             let took = started.elapsed();
             assert!(took < LONGEST, "R1113: {shape}, {took:?}: {question}");
-            told.unwrap_or_else(|failure| panic!("{}: {question}", failure.message));
+            let told = told.unwrap_or_else(|failure| panic!("{}: {question}", failure.message));
+            let size = told.to_string().len();
+            assert!(size < LARGEST * all.len(), "D153: {shape}, {size} bytes: {question}");
         }
     };
     std::thread::scope(|scope| {

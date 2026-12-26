@@ -2,9 +2,9 @@
 //! goes through all of that for each datum of it.
 
 use super::{Network, Reader, Refusal};
-use crate::datum::{vocabulary as v, Datum, Id};
+use crate::datum::{vocabulary as v, Id};
 use std::{
-    cmp::{Ordering, Reverse},
+    cmp::Ordering,
     collections::{BTreeMap, HashMap, HashSet},
     rc::Rc,
 };
@@ -33,14 +33,16 @@ pub(crate) struct Taken {
     pub followed: Option<Id>,
     /// The nearest of its chain that follows something itself.
     pub following: Option<Id>,
-    /// What something removes of all that it replaced beside its chain, which goes on from the first one only where a
-    /// datum replaces several.
-    pub also_removed: Rc<Vec<Id>>,
+    /// The nearest of its chain that replaced several, where something removes what is in the chain of one of the others.
+    pub forked: Option<Id>,
     /// The last recorded of all it replaced, or itself, that says what it removes (D154).
     pub removes: Option<Id>,
     /// The nearest of its chain that was derived from something.
     pub derived: Option<Id>,
 }
+
+/// The roles that `takes_over` tells of.
+pub const TAKEN_OVER: [Id; 5] = [v::STARTS_AT, v::ENDS_AT, v::CLAIMED_IN, v::DERIVED_FROM, v::FOLLOWS];
 
 /// What a datum takes over in each role.
 pub type TakenOver = Vec<(Id, Vec<Id>)>;
@@ -84,30 +86,33 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         self.taken(id)
     }
 
-    /// What something removes of all that a datum replaced beside its chain.
-    fn removed_beside(&self, datum: &Datum) -> Result<Rc<Vec<Id>>, Refusal> {
-        let mut all = datum.all(v::REPLACES);
-        let Some(before) = all.next() else {
-            return Ok(Rc::default());
-        };
-        let known = self.taken(before)?.also_removed.clone();
-        let mut more = vec![];
-        for other in all.filter(|other| *other != before) {
-            more.extend(self.chain_where(other, |taken| taken.removed)?);
-            more.extend(self.taken(other)?.also_removed.iter());
-        }
-        if more.is_empty() {
-            return Ok(known);
-        }
-        let mut found = known.to_vec();
-        for one in more {
-            if !self.has_replaced(before, one)? {
-                found.push(one);
+    /// All of what a datum replaced, and itself, that something removes, also what is not in its chain because that goes on
+    /// from the first one only where a datum replaced several.
+    pub(super) fn removed_with(&self, id: Id) -> Result<Vec<Id>, Refusal> {
+        let mut found = self.chain_where(id, |taken| taken.removed)?;
+        let mut seen: HashSet<Id> = found.iter().copied().collect();
+        let (mut open, mut forks) = (vec![id], HashSet::new());
+        while let Some(at) = open.pop() {
+            let mut next = self.taken(at)?.forked;
+            // The rest of a chain that was met before was gone through then.
+            while let Some(fork) = next.filter(|fork| forks.insert(*fork)) {
+                for other in self.held(fork)?.all(v::REPLACES).skip(1) {
+                    let mut removed = self.taken(other)?.removed;
+                    while let Some(one) = removed.filter(|one| seen.insert(*one)) {
+                        found.push(one);
+                        removed = self.before(one)?.and_then(|before| before.removed);
+                    }
+                    open.push(other);
+                }
+                next = self.before(fork)?.and_then(|before| before.forked);
             }
         }
-        found.sort_unstable_by_key(|one| Reverse(*one));
-        found.dedup();
-        Ok(Rc::new(found))
+        Ok(found)
+    }
+
+    /// What the one before it in its chain takes over.
+    fn before(&self, id: Id) -> Result<Option<Rc<Taken>>, Refusal> {
+        self.taken(id)?.before.map(|before| self.taken(before)).transpose()
     }
 
     fn taking_over(&self, id: Id, old: Option<&Taken>) -> Result<Taken, Refusal> {
@@ -145,6 +150,11 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 removes = removes.max(self.taken(replaced)?.removes);
             }
         }
+        let mut is_fork = false;
+        for other in datum.all(v::REPLACES).skip(1) {
+            let other = self.taken(other)?;
+            is_fork |= other.removed.is_some() || other.forked.is_some();
+        }
         Ok(Taken {
             scopes: or(v::CLAIMED_IN, old.map(|old| &old.scopes)),
             starts: datum.one(v::STARTS_AT).or(old.and_then(|old| old.starts)),
@@ -161,30 +171,34 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             removed: nearest(self.has_role(id, v::REMOVES)?, old.and_then(|old| old.removed)),
             followed: nearest(self.has_role(id, v::FOLLOWS)?, old.and_then(|old| old.followed)),
             following: nearest(datum.one(v::FOLLOWS).is_some(), old.and_then(|old| old.following)),
-            also_removed: self.removed_beside(&datum)?,
+            forked: nearest(is_fork, old.and_then(|old| old.forked)),
             removes,
             derived: nearest(datum.one(v::DERIVED_FROM).is_some(), old.and_then(|old| old.derived)),
         })
     }
 
-    /// What a datum has from those before it in its chain, in the roles that a replacement need not say again. It is
-    /// `None` when it replaced nothing.
-    pub fn takes_over(&self, id: Id) -> Result<Option<TakenOver>, Refusal> {
+    /// What a datum has from those before it in its chain, in some of the roles that a replacement need not say again
+    /// (`TAKEN_OVER`). It is `None` when it replaced nothing.
+    pub fn takes_over(&self, id: Id, roles: &[Id]) -> Result<Option<TakenOver>, Refusal> {
         let Some(before) = self.taken(id)?.before else {
             return Ok(None);
         };
         let taken = self.taken(before)?;
-        let sources = match taken.derived {
-            Some(derived) => self.held(derived)?.all(v::DERIVED_FROM).collect(),
-            None => vec![],
-        };
-        let mut all = vec![
-            (v::STARTS_AT, taken.starts.into_iter().collect()),
-            (v::ENDS_AT, taken.ends.into_iter().collect()),
-            (v::CLAIMED_IN, taken.scopes.to_vec()),
-            (v::DERIVED_FROM, sources),
-            (v::FOLLOWS, taken.follows.to_vec()),
-        ];
+        let mut all = vec![];
+        for role in roles {
+            let to = match *role {
+                v::STARTS_AT => taken.starts.into_iter().collect(),
+                v::ENDS_AT => taken.ends.into_iter().collect(),
+                v::CLAIMED_IN => taken.scopes.to_vec(),
+                v::FOLLOWS => taken.follows.to_vec(),
+                v::DERIVED_FROM => match taken.derived {
+                    Some(derived) => self.held(derived)?.all(v::DERIVED_FROM).collect(),
+                    None => vec![],
+                },
+                _ => vec![],
+            };
+            all.push((*role, to));
+        }
         all.retain(|(_, to)| !to.is_empty());
         Ok(Some(all))
     }

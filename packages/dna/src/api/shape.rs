@@ -57,14 +57,19 @@ pub fn datum(names: &Names<'_>, datum: &Datum) -> Value {
     shown
 }
 
-/// Adds what a datum has from what it replaced, so that nobody has to follow a long chain for it (ask#R1110).
+/// Adds what a datum has in some roles from what it replaced, so that nobody has to follow a long chain for it
+/// (ask#R1110).
 pub fn put_takes_over<N: Network + ?Sized>(
     names: &Names<'_>,
     reader: &Reader<'_, N>,
     id: Id,
+    roles: &[Id],
     shown: &mut Value,
 ) -> Result<(), Failure> {
-    if let Some(all) = reader.takes_over(id)? {
+    if roles.is_empty() {
+        return Ok(());
+    }
+    if let Some(all) = reader.takes_over(id, roles)? {
         let all = all
             .into_iter()
             .map(|(role, to)| (names.text(role), names.texts(&to).into()));
@@ -118,7 +123,7 @@ pub fn field<N: Network + ?Sized>(
     reader: &Reader<'_, N>,
     state: &FieldState,
 ) -> Result<Value, Failure> {
-    field_with(names, reader, state, usize::MAX)
+    field_with(names, reader, state, usize::MAX, &[])
 }
 
 /// A field read as "every" has several facts, and they do not contradict each other.
@@ -127,12 +132,13 @@ pub fn disagree<N: Network + ?Sized>(reader: &Reader<'_, N>, state: &FieldState)
     is_current && matches!(&state.reading, Reading::Facts(facts) if facts.len() > 1)
 }
 
-/// The same with no more than so many of its facts.
+/// The same with no more than so many of its facts, each with what it takes over in some roles.
 pub fn field_with<N: Network + ?Sized>(
     names: &Names<'_>,
     reader: &Reader<'_, N>,
     state: &FieldState,
     most: usize,
+    taken: &[Id],
 ) -> Result<Value, Failure> {
     let rule = reader.schema().rule(state.field).0;
     let mut shown = json!({
@@ -146,7 +152,17 @@ pub fn field_with<N: Network + ?Sized>(
             shown["facts"] = facts
                 .iter()
                 .take(most)
-                .map(|one| fact(names, reader, &one.fact, &one.recording, one.source, one.in_doubt))
+                .map(|one| {
+                    fact(
+                        names,
+                        reader,
+                        &one.fact,
+                        &one.recording,
+                        one.source,
+                        one.in_doubt,
+                        taken,
+                    )
+                })
                 .collect::<Result<_, _>>()?;
         }
         Reading::Total(total) => {
@@ -168,17 +184,23 @@ fn fact<N: Network + ?Sized>(
     by: &Recording,
     source: Id,
     in_doubt: bool,
+    taken: &[Id],
 ) -> Result<Value, Failure> {
     let mut shown = datum(names, fact);
     shown["recording"] = recording(names, by);
     shown["source"] = names.text(source).into();
     shown["in_doubt"] = in_doubt.into();
-    put_takes_over(names, reader, fact.id, &mut shown)?;
+    put_takes_over(names, reader, fact.id, taken, &mut shown)?;
     Ok(shown)
 }
 
 /// A fact that its field does not give, with what became of it.
-pub fn other<N: Network + ?Sized>(names: &Names<'_>, reader: &Reader<'_, N>, other: &Other) -> Result<Value, Failure> {
+pub fn other<N: Network + ?Sized>(
+    names: &Names<'_>,
+    reader: &Reader<'_, N>,
+    other: &Other,
+    taken: &[Id],
+) -> Result<Value, Failure> {
     let mut shown = fact(
         names,
         reader,
@@ -186,6 +208,7 @@ pub fn other<N: Network + ?Sized>(names: &Names<'_>, reader: &Reader<'_, N>, oth
         &other.recording,
         other.source,
         other.in_doubt,
+        taken,
     )?;
     shown["corrected_by"] = names.texts(&other.corrected_by).into();
     shown["removed_by"] = names.texts(&other.removed_by).into();

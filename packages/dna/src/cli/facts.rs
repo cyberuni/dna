@@ -1735,6 +1735,7 @@ fn state(names: &Names<'_>, thing: &str, field: &str, scope: &Value, with: &str)
     let mut request = json!({ "do": "state", "thing": thing, "field": field, "asked": asked_in(names, scope)? });
     if !with.is_empty() {
         request[with] = true.into();
+        request["takes_over"] = json!(["starts at"]);
     }
     let answer = names.ask(&request)?;
     Ok(answer["state"][0].clone())
@@ -1761,14 +1762,15 @@ fn planned(names: &Names<'_>, state: &Value) -> Result<Vec<Value>, Stop> {
 }
 
 /// A fact, and what it has from all that it replaced, as if that were one datum. The service tells it, because a fact can
-/// have been corrected any number of times.
+/// have been corrected any number of times. Where the question for the fact named the roles, only those are there.
 pub(super) fn replaced_by(names: &Names<'_>, datum: &Value) -> Result<Vec<Value>, Stop> {
     let mut chain = vec![datum.clone()];
     if first(datum, "replaces").is_some() {
         let taken = match &datum["takes_over"] {
-            // It was asked for without a view.
+            // It was not asked for.
             Value::Null => {
-                let request = json!({ "do": "get", "ids": [datum["id"]], "view": names.view()? });
+                let roles = ["starts at", "ends at", "claimed in", "derived from", "follows"];
+                let request = json!({ "do": "get", "ids": [datum["id"]], "view": names.view()?, "takes_over": roles });
                 names.ask(&request)?["datums"][0]["takes_over"].clone()
             }
             taken => taken.clone(),

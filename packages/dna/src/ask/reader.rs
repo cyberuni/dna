@@ -20,6 +20,9 @@ type Seen<K, V> = RefCell<HashMap<K, V>>;
 /// A field of a thing in a scope. Things that were merged are one, so the first one of them stands for all.
 pub(super) type InField = (Id, Id, Option<Id>);
 
+/// The facts of a field, for each scope that they are of.
+pub(super) type InScopes = HashMap<Option<Id>, Vec<Id>>;
+
 /// A datum in a scope, at a place on its timeline.
 type Placed = (Id, Option<Id>, i64);
 
@@ -67,6 +70,8 @@ pub struct Reader<'n, N: Network + ?Sized> {
     values: Rc<Seen<Id, Option<Id>>>,
     pub(super) current: Seen<InField, Rc<HashSet<Id>>>,
     pub(super) left: Seen<InField, Rc<Left>>,
+    /// The facts of a field that stand, for each scope.
+    pub(super) standing: Seen<InField, Rc<InScopes>>,
     /// Which fact of a field ends which.
     pub(super) ends: Seen<InField, Rc<Lines>>,
     pub(super) states: Seen<InField, Rc<FieldState>>,
@@ -149,6 +154,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             values: Rc::default(),
             current: Seen::default(),
             left: Seen::default(),
+            standing: Seen::default(),
             ends: Seen::default(),
             states: Seen::default(),
             others: Seen::default(),
@@ -214,6 +220,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             values: self.values.clone(),
             current: Seen::default(),
             left: Seen::default(),
+            standing: Seen::default(),
             ends: Seen::default(),
             states: Seen::default(),
             others: Seen::default(),
@@ -460,9 +467,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     /// The same, also those that are removed themselves.
     fn removals_of(&self, id: Id, scope: Option<Id>, at: i64) -> Result<Vec<Id>, Refusal> {
         let (mut by, mut seen) = (vec![], HashSet::new());
-        let mut replaced = self.chain_where(id, |taken| taken.removed)?;
-        replaced.extend(self.taken(id)?.also_removed.iter());
-        for earlier in replaced {
+        for earlier in self.removed_with(id)? {
             let removals = self.attached(earlier, v::REMOVES)?;
             for removal in self.standing_for(removals, Some(earlier))? {
                 if self

@@ -24,6 +24,9 @@ pub enum Request {
         /// Gives only the names of the datums.
         #[serde(default)]
         only_names: bool,
+        /// Tells for each datum that replaced another what it takes over in these roles. For a question with a view.
+        #[serde(default)]
+        takes_over: Vec<String>,
     },
     /// What holds for a thing.
     State {
@@ -41,6 +44,10 @@ pub enum Request {
         most: Option<NonZeroUsize>,
         /// Goes on to the next field only while it has counted fewer than so many. For a question with `most`.
         count_to: Option<NonZeroUsize>,
+        /// Tells for each fact that replaced another what it takes over in these roles. A fact can have been corrected
+        /// any number of times, so the answer has it only where it is asked for.
+        #[serde(default)]
+        takes_over: Vec<String>,
         /// Tells also in which other scopes a fact about the thing holds.
         #[serde(default)]
         scopes_too: bool,

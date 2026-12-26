@@ -2,7 +2,7 @@
 
 use super::{
     line::{Lines, Place, Which},
-    reader::{InField, Span},
+    reader::{InField, InScopes, Span},
     Network, Reader, Refusal,
 };
 use crate::datum::{vocabulary as v, Content, Datum, Id, Recording};
@@ -454,14 +454,10 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         if let Some(left) = self.left.borrow().get(&key) {
             return Ok(left.clone());
         }
-        let mut ids = BTreeSet::new();
-        for &thing in self.all_merged(thing)?.iter() {
-            for id in self.facts(thing, v::SUBJECT, field)? {
-                if self.stands(id)? && self.in_scope(id, scope)? {
-                    ids.insert(id);
-                }
-            }
-        }
+        let ids: BTreeSet<Id> = match self.standing(thing, field)?.get(&scope) {
+            Some(ids) => ids.iter().copied().collect(),
+            None => BTreeSet::new(),
+        };
         let mut left = Left {
             placed: vec![],
             unplaced: vec![],
@@ -475,6 +471,33 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let left = Rc::new(left);
         self.left.borrow_mut().insert(key, left.clone());
         Ok(left)
+    }
+
+    /// The facts of a field that stand, for each scope that they are of. They are gone through once, however many scopes
+    /// are asked about.
+    fn standing(&self, thing: Id, field: Id) -> Result<Rc<InScopes>, Refusal> {
+        let key = self.in_field(thing, field, None)?;
+        if let Some(standing) = self.standing.borrow().get(&key) {
+            return Ok(standing.clone());
+        }
+        let mut standing = InScopes::new();
+        for &thing in self.all_merged(thing)?.iter() {
+            for id in self.facts(thing, v::SUBJECT, field)? {
+                if !self.stands(id)? {
+                    continue;
+                }
+                let scopes = self.scopes_of(id)?;
+                if scopes.is_empty() {
+                    standing.entry(None).or_default().push(id);
+                }
+                for scope in scopes {
+                    standing.entry(Some(scope)).or_default().push(id);
+                }
+            }
+        }
+        let standing = Rc::new(standing);
+        self.standing.borrow_mut().insert(key, standing.clone());
+        Ok(standing)
     }
 
     /// Which facts of a field end which, whenever they start.

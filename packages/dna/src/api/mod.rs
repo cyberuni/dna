@@ -14,7 +14,7 @@ use crate::{
     ask::{
         moment, newest, person, Aliased, Condition, FoundIn, Is, Listing, Made, Match, Member, Network, Only, Others,
         Place, Reader, Reading, Refusal, Said, Schema, Search, Settings, Toward, Way, Which, Whose, Words, WorldTime,
-        MOST_SCOPES,
+        MOST_SCOPES, TAKEN_OVER,
     },
     capture::{views, Capture, Edit, Edited, Meaning, NewDatum, NewView, Question, Ref, Start, Unless, Who, Written},
     copy::{self, elsewhere},
@@ -267,6 +267,21 @@ pub fn copied(store: &dyn Store, record: Id, recording: &Recording) -> Answer {
     }))
 }
 
+/// The roles in which a question wants to know what is taken over.
+fn to_taken(names: &Names<'_>, roles: &[String]) -> Result<Vec<Id>, Failure> {
+    let known = |role: &String| {
+        let id = names.id(role)?;
+        TAKEN_OVER.contains(&id).then_some(id).ok_or_else(|| {
+            let known = names.texts(&TAKEN_OVER).join(", ");
+            Failure::new(
+                "not-understood",
+                format!("`takes_over` takes some of these roles: {known}"),
+            )
+        })
+    };
+    roles.iter().map(known).collect()
+}
+
 fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
     let names = Names::of(store)?;
     // With a view, the names are read as facts too.
@@ -303,8 +318,17 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             }
             json!({ "views": found })
         }
-        Request::Get { ids, only_names, view } => {
+        Request::Get {
+            ids,
+            only_names,
+            view,
+            takes_over,
+        } => {
             used = names_in(store, &names, view.as_deref(), now)?;
+            let taken = to_taken(&names, takes_over)?;
+            if !taken.is_empty() && used.is_none() {
+                return Err(Failure::new("not-understood", "`takes_over` goes with `view`"));
+            }
             if *only_names {
                 for id in ids {
                     let id = names.id(id)?;
@@ -350,7 +374,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                         shown["merged_into"] = names.text(reader.merged_into(id)?).into();
                         shown["merged_connected_as"] = names.texts(&roles).into();
                     }
-                    shape::put_takes_over(&names, reader, id, &mut shown)?;
+                    shape::put_takes_over(&names, reader, id, &taken, &mut shown)?;
                 }
                 found.push(shown);
             }
@@ -454,9 +478,11 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             only,
             most,
             count_to,
+            takes_over,
             scopes_too,
             asked,
         } => {
+            let taken = to_taken(&names, takes_over)?;
             if *others_too && (*planned_too || most.is_some()) {
                 let why = "a question takes `others_too` without `planned_too` and `most`";
                 return Err(Failure::new("not-understood", why));
@@ -514,7 +540,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 if let (Some(only), Reading::Facts(facts)) = (&only, &mut state.reading) {
                     facts.retain(|one| only.contains(&one.fact.id));
                 }
-                let mut shown = shape::field_with(&names, &reader, &state, left)?;
+                let mut shown = shape::field_with(&names, &reader, &state, left, &taken)?;
                 if disagree {
                     shown["disagree"] = true.into();
                 }
@@ -522,7 +548,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 if *others_too || *planned_too {
                     let first = others.facts.iter().take(left);
                     shown["others"] = first
-                        .map(|one| shape::other(&names, &reader, one))
+                        .map(|one| shape::other(&names, &reader, one, &taken))
                         .collect::<Result<_, _>>()?;
                     shown["others_dropped"] = others.history_dropped.into();
                     left = left.saturating_sub(others.facts.len());

@@ -161,9 +161,22 @@ fn recalled(
 /// Asks of each of these that holds and is a kept answer whether it still stands.
 fn tell_stale(names: &Names<'_>, asked: &Value, rows: &mut [Row]) -> Result<(), Stop> {
     let mut kept = vec![];
+    let mut replaced = vec![];
     for row in rows.iter().filter(|row| row.became == Became::Holds) {
-        if stale::is_kept(&replaced_by(names, &row.value)?) {
-            kept.push(row.fact.clone());
+        match stale::is_kept(std::slice::from_ref(&row.value)) {
+            true => kept.push(row.fact.clone()),
+            false if row.value["connects"]["replaces"].is_null() => {}
+            // The history was not asked for the sources, because each fact of it could have a long list of them.
+            false => replaced.push(row.fact.as_str()),
+        }
+    }
+    for part in replaced.chunks(AT_ONCE) {
+        let request = json!({ "do": "get", "ids": part, "view": names.view()?, "takes_over": ["derived from"] });
+        let got = names.ask(&request)?;
+        for (fact, datum) in part.iter().zip(got["datums"].as_array().into_iter().flatten()) {
+            if !datum["takes_over"]["derived from"].is_null() {
+                kept.push((*fact).to_owned());
+            }
         }
     }
     let mut told = stale::of(names, asked, &kept)?;
@@ -671,7 +684,7 @@ impl Now {
         // What is planned is asked for now, and not for another moment.
         let request = json!({
             "do": "state", "thing": thing, "field": field, "planned_too": planned_too, "scopes_too": true,
-            "most": most, "count_to": most.map(|_| COUNTED), "asked": asked,
+            "most": most, "count_to": most.map(|_| COUNTED), "takes_over": ["starts at", "derived from"], "asked": asked,
         });
         let answer = names.ask(&request)?;
         let mut gathered = Gathered::of(names);
@@ -859,9 +872,14 @@ impl<'n, 'a> History<'n, 'a> {
             dropped: false,
             also_in: vec![],
         };
+        let mut roles = vec!["starts at", "ends at"];
+        // Only the past of one fact is told by what it followed.
+        if field.is_some() && only.is_none() {
+            roles.push("follows");
+        }
         let answer = names.ask(&json!({
             "do": "state", "thing": thing, "field": field, "others_too": true, "scopes_too": only.is_none(),
-            "only": only, "asked": question.asked,
+            "only": only, "takes_over": roles, "asked": question.asked,
         }))?;
         history.also_in = scopes_of(&answer);
         for state in answer["state"].as_array().into_iter().flatten() {
@@ -1310,10 +1328,8 @@ impl<'n, 'a> Gathered<'n, 'a> {
         let by: BTreeSet<&String> = by.filter(|id| !self.facts.contains_key(&number(id))).collect();
         let by: Vec<&String> = by.into_iter().collect();
         for part in by.chunks(AT_ONCE) {
-            // With the view, so that each comes with what it takes over.
-            let got = self
-                .names
-                .ask(&json!({ "do": "get", "ids": part, "view": self.names.view()? }))?;
+            let request = json!({ "do": "get", "ids": part, "view": self.names.view()?, "takes_over": ["starts at"] });
+            let got = self.names.ask(&request)?;
             let datums = got["datums"].as_array().into_iter().flatten();
             self.others
                 .extend(part.iter().map(|id| (*id).clone()).zip(datums.cloned()));

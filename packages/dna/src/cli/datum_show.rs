@@ -366,7 +366,9 @@ impl Show {
         let mut asked = self.asked.resolved(&names)?;
         let id = names.datum(&self.thing)?;
         asked["view"] = view.as_str().into();
-        let got = names.ask(&json!({ "do": "get", "ids": [id], "view": view }))?;
+        let got = names.ask(&json!({
+            "do": "get", "ids": [id], "view": view, "takes_over": ["starts at", "claimed in", "derived from"],
+        }))?;
         let datum = &got["datums"][0];
         // What connects one that it was merged with is told here too.
         let mut connected_as = strings(&datum["connected_as"]);

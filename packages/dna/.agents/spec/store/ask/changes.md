@@ -1200,6 +1200,8 @@ Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a s
 
 The commands followed a long chain of replacements with one request for each, 2026-12-26 ([dna#118](https://github.com/cyberuni/dna/issues/118), decisions#D153). The brief of the work asked for the speed. The form is the agent's choice. Added.
 
+An independent review, 2026-12-26 (decisions#D153). Each fact repeated the thousands of sources or scopes that it took over, and an answer grew with the square of what was recorded. It is given when the question names the roles. Updated: text.
+
 ## R1111
 
 To tell of one fact, or of what is planned, a command read all that a field ever held, 2026-12-26 ([dna#118](https://github.com/cyberuni/dna/issues/118), decisions#D153). The brief of the work asked for the speed. The form is the agent's choice. Added.

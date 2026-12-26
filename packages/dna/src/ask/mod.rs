@@ -19,6 +19,7 @@ pub use holding::{Lead, Listing, Proposed, Said, SaidPart};
 pub use left::{Condition, Only};
 pub use newest::{Made, Which};
 pub use reader::{Moment, Reader};
+pub use replaced::TAKEN_OVER;
 pub use schema::Schema;
 pub use search::{Found, FoundIn, Is, Kept, Search, MOST_SCOPES};
 pub use sets::Aliased;

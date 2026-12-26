@@ -238,7 +238,7 @@ test('a change whose answer is lost is not known, and is not sent again (R508, R
 	// No process can have this number, and it can work with every program, so nothing takes its place.
 	writeFileSync(
 		`${store}.door`,
-		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 8 }),
+		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 9 }),
 	)
 	const { ask } = dna({ store, program })
 	try {
@@ -273,7 +273,7 @@ test('an application is told in time when the service stops taking requests (R54
 	const store = join(folder, 'silent.dna')
 	writeFileSync(
 		`${store}.door`,
-		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 8 }),
+		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 9 }),
 	)
 	const since = Date.now()
 	try {
@@ -441,7 +441,7 @@ test('what a service does not have is named, and what may bring it (R557, R567)'
 	await new Promise((listening) => service.listen(0, '127.0.0.1', listening))
 	const store = join(folder, 'lacking.dna')
 	const refusal = async (version) => {
-		const door = { port: service.address().port, key: 'k', process: 999_999_999, version, speaks: 8 }
+		const door = { port: service.address().port, key: 'k', process: 999_999_999, version, speaks: 9 }
 		writeFileSync(`${store}.door`, JSON.stringify(door))
 		const error = await dna({ store, program })
 			.ask({ do: 'threads' })

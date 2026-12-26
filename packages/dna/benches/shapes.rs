@@ -181,6 +181,37 @@ const SHAPES: &[(&str, Shape)] = &[
         }
         vec![first, last]
     }),
+    (
+        "corrected in a row, each time with one that is removed",
+        |built, size| {
+            let first = built.fact("v0");
+            let mut last = built.put(first);
+            let first = last;
+            let mut removal = built.thing;
+            for at in 1..size / 2 {
+                removal = built.put(NewDatum::new().link(v::REMOVES, removal));
+                let both = built.fact(&format!("v{at}")).link(v::REPLACES, last);
+                last = built.put(both.link(v::REPLACES, removal));
+            }
+            vec![first, last]
+        },
+    ),
+    ("a fact with many sources, corrected in a row", |built, size| {
+        let mut first = built.fact("v0");
+        for one in things(built, size / 2) {
+            first = first.link(v::DERIVED_FROM, one);
+        }
+        chain(built, size / 2, first, |built, last, at| {
+            built.fact(&format!("v{at}")).link(v::REPLACES, last)
+        })
+    }),
+    ("facts each in a scope of its own", |built, size| {
+        let ids: Vec<Id> = things(built, size)
+            .into_iter()
+            .map(|scope| built.put(built.fact("v").link(v::CLAIMED_IN, scope)))
+            .collect();
+        vec![ids[0], ids[size - 1]]
+    }),
     ("overtaken by a fact that is corrected in a row", |built, size| {
         let plan = built.fact("plan");
         let plan = built.put(plan);
@@ -464,6 +495,14 @@ fn worked() -> f64 {
     )
 }
 
+/// The most memory that this program had since it was last cleared, in MB. `None` where the system does not tell.
+fn most_memory() -> Option<f64> {
+    let told = std::fs::read_to_string("/proc/self/status").ok()?;
+    let row = told.lines().find_map(|row| row.strip_prefix("VmHWM:"))?;
+    let kilobytes: f64 = row.trim().strip_suffix(" kB")?.parse().ok()?;
+    Some(kilobytes / 1024.0)
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).filter(|arg| arg != "--bench").collect();
     let only = args.first().cloned().unwrap_or_default();
@@ -484,6 +523,8 @@ fn main() {
             change["meaning"] = "happened".into();
             all.push(("correct it".into(), edit));
             all.push(("change it".into(), change));
+            let mut largest = 0;
+            let _ = std::fs::write("/proc/self/clear_refs", "5");
             for (at, (question, request)) in all.into_iter().enumerate() {
                 if rows.len() <= at {
                     rows.push((question, vec![]));
@@ -498,15 +539,15 @@ fn main() {
                 match request.changes_the_store() {
                     // Refused where the last one is no fact, or was removed, and that takes its time too.
                     true => drop(api::run(&mut built.store, &request, NOW)),
-                    false => drop(
-                        built
-                            .store
-                            .at_one_moment(|store| api::read(store, &request, NOW))
-                            .unwrap(),
-                    ),
+                    false => {
+                        let told = built.store.at_one_moment(|store| api::read(store, &request, NOW));
+                        largest = largest.max(told.unwrap().unwrap().to_string().len());
+                    }
                 }
                 took.push(Some(worked() - started));
             }
+            let most = most_memory().map_or(String::new(), |most| format!(", and it took up to {most:.0} MB in all"));
+            println!("{name}, {size}: the largest answer has {} KB{most}", largest / 1000);
         }
         println!("{name}: {sizes:?}, in ms");
         for (question, took) in rows {

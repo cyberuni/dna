@@ -115,15 +115,19 @@ export interface Requests {
 		/** More facts to edit in the same capture, with the same meaning and start: all are kept, or none. */
 		also?: { fact: Id; content?: Content; value?: Id }[]
 	} & Why
-	/** With `only_names`, it gives nothing of the datums but `names`. */
-	get: { ids: Id[]; view?: string; only_names?: boolean }
+	/**
+	 * With `only_names`, it gives nothing of the datums but `names`. With `takes_over`, which needs a `view`, it tells of
+	 * each datum that replaced another what it has from that one in these roles.
+	 */
+	get: { ids: Id[]; view?: string; only_names?: boolean; takes_over?: TakenRole[] }
 	/**
 	 * With `others_too`, each field also gives the facts that do not hold, and what became of each. With `scopes_too`, the
 	 * answer names the other scopes in which a fact about the thing holds.
 	 *
 	 * For a thing with a long history: `only` leaves out every fact but these, for a question with `others_too`.
 	 * `planned_too` gives of the others only those that start later and still stand. `most` gives the first facts, and
-	 * tells how many there are. With `count_to`, it stops at the first field after so many.
+	 * tells how many there are. With `count_to`, it stops at the first field after so many. `takes_over` tells of each
+	 * fact that replaced another what it has from that one in these roles, so ask it only for the roles that you read.
 	 */
 	state: {
 		thing: Id
@@ -133,6 +137,7 @@ export interface Requests {
 		planned_too?: boolean
 		most?: number
 		count_to?: number
+		takes_over?: TakenRole[]
 		scopes_too?: boolean
 		asked?: Asked
 	}
@@ -246,11 +251,14 @@ export interface Fact extends Datum {
 	takes_over?: TakesOver
 }
 
+/** A role that a replacement need not say again. */
+export type TakenRole = 'starts at' | 'ends at' | 'claimed in' | 'derived from' | 'follows'
+
 /**
- * Given for a datum that replaced another, by role: what it has from that one, or from the nearest before it that says
- * so. What it says itself goes before.
+ * Given for a datum that replaced another, by the roles that the question names in `takes_over`: what it has from that
+ * one, or from the nearest before it that says so. What it says itself goes before.
  */
-export type TakesOver = Partial<Record<'starts at' | 'ends at' | 'claimed in' | 'derived from' | 'follows', Id[]>>
+export type TakesOver = Partial<Record<TakenRole, Id[]>>
 
 /** A fact that its field does not give. With nothing in the lists and no `starts_later`, it reached its own end. */
 export interface Other extends Fact {

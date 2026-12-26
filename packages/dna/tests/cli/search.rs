@@ -542,6 +542,8 @@ fn a_number_is_found_as_a_word_and_an_alias_as_a_field() {
         (&["alias=nurse"], &[]),
         (&["alias=7"], &[]),
         (&["alias=water bill"], &[]),
+        (&["text=water bill"], &[]),
+        (&["name=water bill", "nurse"], &[]),
     ] {
         let told = ada.run(&[&["datum", "search"], typed].concat());
         assert_eq!(

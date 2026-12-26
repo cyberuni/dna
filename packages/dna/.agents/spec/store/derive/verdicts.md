@@ -7,10 +7,4 @@
 
 | Spec | Sections | Judge | Date | Commit | Inputs |
 | --- | --- | --- | --- | --- | --- |
-| README.md | all | claude-sonnet-5-6 | 2026-12-26 | 10225aa | README.md@29cd6170c7ea |
-
-## Review rounds
-
-| Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 0 |  | claude-sonnet-5-6 |  |  |  | 4b786d7b2d16 | 2026-12-26 | 40ad19d |
+| README.md | all | claude-sonnet-5-6 | 2026-12-26 | bbb73e8 | README.md@2ba0571a504b |

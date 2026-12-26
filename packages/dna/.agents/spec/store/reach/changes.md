@@ -664,6 +664,8 @@ The owner approved `alias` for the connection and what a person types, in place 
 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Updated: text.
 
+A judge of the text found that the JSON of some commands holds more than DNA answered, 2026-12-25 (decisions#D147). The text follows the program, as the agent chose. Updated: text.
+
 ## R577
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -693,6 +695,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+
+A judge of the text found that several values with no rule set are not marked as a disagreement, 2026-12-25 (decisions#D147). The text follows the program, as the agent chose. Updated: text.
 
 ## R579
 
@@ -1353,6 +1357,8 @@ A second independent review found that a removal said nothing of a value that is
 A third independent review found that a removal listed every planned value without end, 2026-12-25 (decisions#D147). Updated: text.
 
 A fourth independent review found that the list of what stays had no end, 2026-12-25 (decisions#D147). Updated: text.
+
+A judge of the text found that an earlier value is still given in a field read as "every" or as a sum, 2026-12-25 (decisions#D147). The text follows the program, as the agent chose. Updated: text.
 
 ## R1017
 

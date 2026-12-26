@@ -810,6 +810,8 @@ Agent's choice, 2026-12-24 (decisions#D124). Says whose answer counts, and that 
 
 Agent's choice, 2026-12-24. Wording from the spec judge. Merged people are one only for who captured the answer. Updated through the command: text.
 
+A judge of the text found that a wait stayed over by this text after what ended it was removed, 2026-12-25 (decisions#D147). The text follows the program, as the agent chose. Updated: text.
+
 ## K37
 
 Agent choice, D89. The inbox needs one meaning of what is unread.

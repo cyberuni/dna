@@ -8,12 +8,17 @@ use crate::{
     store::Store,
 };
 use serde_json::{Map, Value};
+use std::rc::Rc;
 
 /// The most of a text that is shown as the name of a datum.
 const LONGEST_NAME: usize = 80;
 
 /// What holds for the name of a datum (D56). When several do, all of them.
 fn name_of<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Option<String> {
+    // An answer can mention thousands, and most of what it mentions is a fact or a recording, which has no name.
+    if !reader.may_be_named(id).ok()? {
+        return None;
+    }
     // A name that cannot be read, such as at a point outside a story, leaves the datum to its own content.
     let states = reader.field(id, v::NAME).ok()?;
     let facts = states.iter().flat_map(|state| match &state.reading {
@@ -147,7 +152,13 @@ impl<'s> Names<'s> {
         mentioned.dedup();
         let mut names = Map::new();
         for id in mentioned {
-            let own = || Ok::<_, Failure>(self.store.find(id)?.and_then(|datum| as_text(datum.content()?)));
+            let own = || {
+                let known = match reader {
+                    Some(reader) => reader.datum(id)?,
+                    None => self.store.find(id)?.map(Rc::new),
+                };
+                Ok::<_, Failure>(known.and_then(|datum| as_text(datum.content()?)))
+            };
             let named = reader.and_then(|reader| name_of(reader, id));
             if let Some(name) = named.map_or_else(own, |name| Ok(Some(name)))? {
                 names.insert(self.text(id), name.into());

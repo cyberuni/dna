@@ -319,8 +319,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     /// aliases of a datum are those of all that are merged with it. Ordered by the text.
     pub fn aliased(&self, alias: Option<&str>, of: Option<Id>, any_case: bool) -> Result<Vec<Aliased>, Refusal> {
         let things = match of {
-            Some(of) if alias.is_none() => Some(self.merged(of)?),
-            of => of.map(|of| vec![of]),
+            Some(of) if alias.is_none() => Some(self.all_merged(of)?.iter().copied().collect()),
+            of => of.map(|of| HashSet::from([of])),
         };
         let connections = match (alias, &things) {
             (None, Some(things)) => {

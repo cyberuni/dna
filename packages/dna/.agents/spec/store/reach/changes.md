@@ -1458,6 +1458,8 @@ The owner approved that `fact show` takes the place of `fact history` and of `da
 
 A value that was planned for later could be neither seen nor cancelled, 2026-12-25 (decisions#D147). The brief of the work asked for both. Updated: text.
 
+`datum show` and `fact show` read every fact of a thing to show 30, 2026-12-26 ([dna#113](https://github.com/cyberuni/dna/issues/113), decisions#D153). Updated: text.
+
 ## R1026
 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
@@ -1561,6 +1563,8 @@ Revised on 2026-12-25 after a cold judge of the mended spec (decisions#D148). Up
 Revised again on 2026-12-25 after a third cold judge (decisions#D148). Updated: text.
 
 Revised on 2026-12-25 after a last cold judge and the test over random stores (decisions#D148). Updated: text.
+
+`datum show` and `fact show` read every fact of a thing to show 30, 2026-12-26 ([dna#113](https://github.com/cyberuni/dna/issues/113), decisions#D153). Updated: text.
 
 ## R1048
 

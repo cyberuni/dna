@@ -8,7 +8,7 @@ use super::{
     },
     links::{self, MOST_OFFERED},
     names::{is_identity, no_view, Names},
-    run::{Cli, Stop, Told, LISTED, SHOWN},
+    run::{identities, Cli, Stop, Told, LISTED, SHOWN},
     shown::{self, Shown},
     stale,
     steps::{self, Word, FIELD, IDENTITY, VALUE},
@@ -366,18 +366,13 @@ impl Show {
         let mut asked = self.asked.resolved(&names)?;
         let id = names.datum(&self.thing)?;
         asked["view"] = view.as_str().into();
-        let got = names.ask(&json!({ "do": "get", "ids": [id], "view": view }))?;
+        let got = names.ask(&json!({
+            "do": "get", "ids": [id], "view": view, "takes_over": ["starts at", "claimed in", "derived from"],
+        }))?;
         let datum = &got["datums"][0];
         // What connects one that it was merged with is told here too.
-        let merged = strings(&datum["merged_with"]);
         let mut connected_as = strings(&datum["connected_as"]);
-        let others = match merged.is_empty() {
-            true => Value::Null,
-            false => names.ask(&json!({ "do": "get", "ids": merged, "view": view }))?,
-        };
-        for one in others["datums"].as_array().into_iter().flatten() {
-            connected_as.extend(strings(&one["connected_as"]));
-        }
+        connected_as.extend(strings(&datum["merged_connected_as"]));
         connected_as.sort_unstable();
         connected_as.dedup();
         let is_fact = !datum["connects"]["subject"].is_null() && !datum["connects"]["field"].is_null();
@@ -560,8 +555,8 @@ impl Show {
             }
         };
         if !datum["merged_with"].is_null() {
-            match names.merged_into(&reading.id)? {
-                into if into != reading.id => put("merged_into", into.into()),
+            match &datum["merged_into"] {
+                into if *into != reading.id => put("merged_into", into.clone()),
                 _ => put("merged_from", datum["merged_with"].clone()),
             }
         }
@@ -574,8 +569,15 @@ impl Show {
         Ok(head)
     }
 
-    fn shown(&self, reading: &Reading<'_, '_>, view: &str, all: All) -> Result<(), Stop> {
+    fn shown(&self, reading: &Reading<'_, '_>, view: &str, mut all: All) -> Result<(), Stop> {
         let (cli, names) = (reading.cli, reading.names);
+        let mut merged_count = None;
+        if let Some(Value::Array(merged)) = all.head.get_mut("merged_from") {
+            if merged.len() > SHOWN && !cli.out.full {
+                merged_count = Some(merged.len());
+                merged.truncate(SHOWN);
+            }
+        }
         let known = cli.people_of(names, all.named())?;
         let mut told = Shown::new(cli.out.steps());
         for (name, value) in &all.head {
@@ -593,13 +595,22 @@ impl Show {
         }
         let typed = names.said(&reading.id);
         let mut is_cut = false;
-        let count = all.facts.detail.len();
+        if let Some(count) = merged_count {
+            told.put("merged_from_count", count);
+            is_cut = true;
+        }
+        let count = all.facts.count;
         let none = match self.history {
             true => format!("0 facts about {:?}", self.thing),
             false => format!("0 facts hold about {:?}", self.thing),
         };
-        if all.facts.shown.len() < count {
-            told.put("facts_count", count);
+        if all.facts.shown.len() < count || !all.facts.counted_all {
+            let counted = Linking {
+                datums: vec![],
+                count,
+                counted_all: all.facts.counted_all,
+            };
+            told.put("facts_count", counted.told());
             is_cut = true;
         }
         told.list("facts", all.facts.shown, &none);
@@ -661,7 +672,7 @@ impl Show {
         }
         if is_cut && !cli.out.full {
             told.put("more", true);
-            told.steps.again_full();
+            told.steps.again_full(Some(view));
         }
         let mut next: Vec<Vec<Word>> = also_in
             .iter()
@@ -777,7 +788,7 @@ impl Show {
             told.put("connects", rows.collect::<Vec<_>>());
             if connects.len() < count && !cli.out.full {
                 told.put("more", true);
-                told.steps.again_full();
+                told.steps.again_full(None);
             }
         }
         told.put("note", note);
@@ -821,10 +832,6 @@ impl All {
 
     fn json(self, reading: &Reading<'_, '_>) -> Result<(), Stop> {
         let facts = &self.facts.detail;
-        let of_facts = facts
-            .iter()
-            .flat_map(|row| [&row["field"], &row["links_to"], &row["by"], &row["removed_by"]]);
-        let known = reading.cli.people_of(reading.names, self.named().chain(of_facts))?;
         let mut answer = self.head.clone();
         for name in ["name", "content"] {
             answer.entry(name).or_insert(Value::Null);
@@ -873,8 +880,10 @@ impl All {
         for (name, rows) in rows {
             answer.insert(name.into(), rows.into());
         }
-        answer.insert("names".into(), known["names"].clone());
-        reading.cli.out.json(&answer.into());
+        let mut answer = Value::from(answer);
+        let ids = identities(&answer);
+        answer["names"] = reading.cli.people_of(reading.names, ids.iter())?["names"].clone();
+        reading.cli.out.json(&answer);
         Ok(())
     }
 }

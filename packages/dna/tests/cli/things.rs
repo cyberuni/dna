@@ -1055,3 +1055,80 @@ fn more_than_dna_looks_at_is_never_left_unsaid() {
         "R1047: {there}"
     );
 }
+
+/// Captures more datums than one would type.
+fn capture_all(ada: &Ada, datums: Vec<Value>) -> Vec<String> {
+    let mut ids = vec![];
+    for part in datums.chunks(400) {
+        let told = ada.json(&["do", &captured(&json!({ "by": ada.me, "datums": part }).to_string())]);
+        ids.extend(told["ids"].as_array().unwrap().iter().map(text));
+    }
+    ids
+}
+
+#[test]
+fn a_thing_with_very_many_facts_shows_the_first_and_counts_to_a_thousand() {
+    let ada = Ada::new();
+    let ann = ada.add(&["Ann"]);
+    let fields = (0..1100).map(|n| json!({ "content": format!("field {n}") }));
+    let fields = capture_all(&ada, fields.collect());
+    let fact = |field: &String| json!({ "content": "x", "connects": { "subject": ann, "field": field } });
+    capture_all(&ada, fields[..500].iter().map(fact).collect());
+    let some = ada.done(&["datum", "show", &ann]);
+    // Its name is a fact too.
+    assert!(
+        some.contains("facts_count: 501") && some.contains("facts[30]{"),
+        "R1047: {some}"
+    );
+    capture_all(&ada, fields[500..].iter().map(fact).collect());
+    let many = ada.done(&["datum", "show", &ann]);
+    assert!(many.contains("facts_count: at least 1000"), "R1047: {many}");
+    assert!(
+        many.contains("name: Ann") && many.contains("facts[30]{"),
+        "R1047: {many}"
+    );
+    assert!(many.contains("--full"), "R1047: {many}");
+    let full = ada.done(&["datum", "show", &ann, "--full"]);
+    assert!(
+        full.contains("facts[1101]{") && !full.contains("at least"),
+        "R1047: {full}"
+    );
+    assert_eq!(ada.json(&["datum", "show", &ann])["facts_count"], 1101, "R1047");
+    let shown = ada.done(&["fact", "show", &ann]);
+    assert!(
+        shown.starts_with("facts[30]{") && shown.contains("more: true"),
+        "R1047: {shown}"
+    );
+}
+
+#[test]
+fn a_thing_that_very_many_were_merged_into_names_the_first_of_them() {
+    let ada = Ada::new();
+    let ann = ada.add(&["Ann"]);
+    let others = capture_all(&ada, (0..40).map(|n| json!({ "content": n })).collect());
+    let merge = |one: &String| json!({ "connects": { "duplicate": one, "of": ann } });
+    capture_all(&ada, others.iter().map(merge).collect());
+    let shown = ada.done(&["datum", "show", &ann]);
+    let line = shown.lines().find(|line| line.starts_with("merged_from: ")).unwrap();
+    assert_eq!(line.matches(" / ").count(), 29, "R1047: {shown}");
+    assert!(
+        line.contains(&others[0]) && shown.contains("merged_from_count: 40"),
+        "R1047: {shown}"
+    );
+    let full = ada.done(&["datum", "show", &ann, "--full"]);
+    let line = full.lines().find(|line| line.starts_with("merged_from: ")).unwrap();
+    assert_eq!(line.matches(" / ").count(), 39, "R1047: {full}");
+    assert_eq!(
+        ada.json(&["datum", "show", &ann])["merged_from"]
+            .as_array()
+            .unwrap()
+            .len(),
+        40,
+        "R1047"
+    );
+    assert!(
+        ada.done(&["datum", "show", &others[3]])
+            .contains(&format!("merged_into: Ann ({ann})")),
+        "R1046"
+    );
+}

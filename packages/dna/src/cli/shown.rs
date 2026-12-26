@@ -62,7 +62,7 @@ pub fn show(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) 
         "connecting" => connecting(answer, how, shown),
         "alias" => alias(answer, how, shown),
         "named" => named(answer, how, shown),
-        "aliases" => aliases(answer, shown),
+        "aliases" => aliases(answer, how, shown),
         "words" => words(answer, how, shown),
         "state" => state(answer, how, shown),
         "get" => get(answer, how, shown),
@@ -364,7 +364,7 @@ fn threads(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     shown.list("threads", filled(items, &["name"]), &none);
     if more {
         shown.put("more", true);
-        shown.steps.larger(count);
+        shown.steps.larger(count, view);
     }
     match first {
         Some(first) => {
@@ -498,7 +498,7 @@ fn members(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     if more {
         shown.put("more", true);
         for next in nexts {
-            shown.steps.go_on("--part", next);
+            shown.steps.go_on("--part", next, view);
         }
     }
     if let Some(first) = first {
@@ -555,7 +555,7 @@ fn connecting(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     if more {
         shown.put("more", true);
         for next in nexts {
-            shown.steps.go_on("--part", next);
+            shown.steps.go_on("--part", next, view);
         }
     }
     if let Some(first) = first {
@@ -693,7 +693,7 @@ fn words(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     if more {
         shown.put("more", true);
         for next in nexts {
-            shown.steps.go_on("--part", next);
+            shown.steps.go_on("--part", next, view);
         }
     }
 }
@@ -728,7 +728,7 @@ fn named(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     shown.list("datums", items, "0 datums have this name");
 }
 
-fn aliases(answer: &Value, shown: &mut Shown<'_>) {
+fn aliases(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let items: Vec<Value> = each(answer, "aliases")
         .map(|one| {
             let id = one["of"].clone();
@@ -747,7 +747,7 @@ fn aliases(answer: &Value, shown: &mut Shown<'_>) {
     shown.list("aliases", items, "0 aliases");
     if let Some(next) = answer["next"].as_str() {
         shown.put("more", true);
-        shown.steps.go_on("--part", next);
+        shown.steps.go_on("--part", next, how.request["asked"]["view"].as_str());
     }
 }
 
@@ -950,7 +950,7 @@ fn derived(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     if answer["more"] == true {
         shown.put("more", true);
         if let Some(next) = answer["next"].as_str() {
-            shown.steps.go_on("--after", next);
+            shown.steps.go_on("--after", next, view);
         }
     }
     if let Some(first) = first {
@@ -1005,7 +1005,7 @@ fn changes(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         shown.put("more", true);
         if let Some(point) = point {
             let flag = if action == "changes" { "--after" } else { "--before" };
-            shown.steps.go_on(flag, point);
+            shown.steps.go_on(flag, point, view);
         }
     }
     let first = each(answer, "changes")

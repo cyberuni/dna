@@ -57,6 +57,27 @@ pub fn datum(names: &Names<'_>, datum: &Datum) -> Value {
     shown
 }
 
+/// Adds what a datum has in some roles from what it replaced, so that nobody has to follow a long chain for it
+/// (ask#R1110).
+pub fn put_takes_over<N: Network + ?Sized>(
+    names: &Names<'_>,
+    reader: &Reader<'_, N>,
+    id: Id,
+    roles: &[Id],
+    shown: &mut Value,
+) -> Result<(), Failure> {
+    if roles.is_empty() {
+        return Ok(());
+    }
+    if let Some(all) = reader.takes_over(id, roles)? {
+        let all = all
+            .into_iter()
+            .map(|(role, to)| (names.text(role), names.texts(&to).into()));
+        shown["takes_over"] = Value::Object(all.collect());
+    }
+    Ok(())
+}
+
 /// A member as it was captured, with the state of some of its fields.
 pub fn member<N: Network + ?Sized>(
     names: &Names<'_>,
@@ -78,12 +99,9 @@ pub fn member<N: Network + ?Sized>(
         let mut states = vec![];
         for asked in fields {
             let found = reader.field(member.datum, *asked)?;
-            states.extend(
-                found
-                    .iter()
-                    .filter(|state| state.scope == scope)
-                    .map(|state| field(names, reader, state)),
-            );
+            for state in found.iter().filter(|state| state.scope == scope) {
+                states.push(field(names, reader, state)?);
+            }
         }
         shown["state"] = states.into();
     }
@@ -100,22 +118,52 @@ pub fn recording(names: &Names<'_>, recording: &Recording) -> Value {
     })
 }
 
-pub fn field<N: Network + ?Sized>(names: &Names<'_>, reader: &Reader<'_, N>, state: &FieldState) -> Value {
+pub fn field<N: Network + ?Sized>(
+    names: &Names<'_>,
+    reader: &Reader<'_, N>,
+    state: &FieldState,
+) -> Result<Value, Failure> {
+    field_with(names, reader, state, usize::MAX, &[])
+}
+
+/// A field read as "every" has several facts, and they do not contradict each other.
+pub fn disagree<N: Network + ?Sized>(reader: &Reader<'_, N>, state: &FieldState) -> bool {
+    let is_current = reader.schema().rule(state.field).0 == v::CURRENT;
+    is_current && matches!(&state.reading, Reading::Facts(facts) if facts.len() > 1)
+}
+
+/// The same with no more than so many of its facts, each with what it takes over in some roles.
+pub fn field_with<N: Network + ?Sized>(
+    names: &Names<'_>,
+    reader: &Reader<'_, N>,
+    state: &FieldState,
+    most: usize,
+    taken: &[Id],
+) -> Result<Value, Failure> {
     let rule = reader.schema().rule(state.field).0;
     let mut shown = json!({
         "field": names.text(state.field), "scope": state.scope.map(|id| names.text(id)), "rule": names.text(rule),
     });
     match &state.reading {
         Reading::Facts(facts) => {
-            // A field read as "every" has several facts, and they do not contradict each other.
-            let is_current = rule == v::CURRENT;
-            shown["disagree"] = (is_current && facts.len() > 1).into();
+            shown["disagree"] = disagree(reader, state).into();
             // Whether an application says that the field holds one value, or DNA only reads it so.
             shown["rule_set"] = reader.schema().sets_rule(state.field).into();
             shown["facts"] = facts
                 .iter()
-                .map(|one| fact(names, &one.fact, &one.recording, one.source, one.in_doubt))
-                .collect();
+                .take(most)
+                .map(|one| {
+                    fact(
+                        names,
+                        reader,
+                        &one.fact,
+                        &one.recording,
+                        one.source,
+                        one.in_doubt,
+                        taken,
+                    )
+                })
+                .collect::<Result<_, _>>()?;
         }
         Reading::Total(total) => {
             shown["total"] = content(Some(total));
@@ -126,25 +174,47 @@ pub fn field<N: Network + ?Sized>(names: &Names<'_>, reader: &Reader<'_, N>, sta
     shown["rule_unusable"] = state.rule_unusable.into();
     shown["unplaced"] = names.texts(&state.unplaced).into();
     shown["history_dropped"] = state.history_dropped.into();
-    shown
+    Ok(shown)
 }
 
-fn fact(names: &Names<'_>, fact: &Datum, by: &Recording, source: Id, in_doubt: bool) -> Value {
+fn fact<N: Network + ?Sized>(
+    names: &Names<'_>,
+    reader: &Reader<'_, N>,
+    fact: &Datum,
+    by: &Recording,
+    source: Id,
+    in_doubt: bool,
+    taken: &[Id],
+) -> Result<Value, Failure> {
     let mut shown = datum(names, fact);
     shown["recording"] = recording(names, by);
     shown["source"] = names.text(source).into();
     shown["in_doubt"] = in_doubt.into();
-    shown
+    put_takes_over(names, reader, fact.id, taken, &mut shown)?;
+    Ok(shown)
 }
 
 /// A fact that its field does not give, with what became of it.
-pub fn other(names: &Names<'_>, other: &Other) -> Value {
-    let mut shown = fact(names, &other.fact, &other.recording, other.source, other.in_doubt);
+pub fn other<N: Network + ?Sized>(
+    names: &Names<'_>,
+    reader: &Reader<'_, N>,
+    other: &Other,
+    taken: &[Id],
+) -> Result<Value, Failure> {
+    let mut shown = fact(
+        names,
+        reader,
+        &other.fact,
+        &other.recording,
+        other.source,
+        other.in_doubt,
+        taken,
+    )?;
     shown["corrected_by"] = names.texts(&other.corrected_by).into();
     shown["removed_by"] = names.texts(&other.removed_by).into();
     shown["ended_by"] = names.texts(&other.ended_by).into();
     shown["starts_later"] = other.starts_later.into();
-    shown
+    Ok(shown)
 }
 
 /// A kept answer as it was captured, with whether it still stands.

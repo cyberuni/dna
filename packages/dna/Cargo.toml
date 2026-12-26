@@ -44,3 +44,11 @@ harness = false
 [[bench]]
 name = "words"
 harness = false
+
+[[bench]]
+name = "shapes"
+harness = false
+
+[[bench]]
+name = "compare"
+harness = false

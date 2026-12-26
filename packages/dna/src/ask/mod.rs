@@ -3,9 +3,11 @@
 mod connect;
 mod holding;
 mod left;
+mod line;
 pub mod moment;
 pub mod newest;
 mod reader;
+mod replaced;
 mod schema;
 pub mod search;
 mod sets;
@@ -17,12 +19,13 @@ pub use holding::{Lead, Listing, Proposed, Said, SaidPart};
 pub use left::{Condition, Only};
 pub use newest::{Made, Which};
 pub use reader::{Moment, Reader};
+pub use replaced::TAKEN_OVER;
 pub use schema::Schema;
 pub use search::{Found, FoundIn, Is, Kept, Search, MOST_SCOPES};
 pub use sets::Aliased;
 pub use sets::{Member, Members, MembersPart, Thread};
 pub use state::{FieldState, Other, Others, Reading, Standing};
-pub(crate) use state::{Starts, Taking};
+pub(crate) use state::{Starts, TakenOver, Taking};
 pub use words::Words;
 
 use crate::datum::{vocabulary as v, Content, Datum, Id, Recording};
@@ -134,6 +137,16 @@ pub trait Network {
         roles.sort_unstable();
         roles.dedup();
         Ok(roles)
+    }
+    /// The fields that the datums about a thing name, each datum by its first. A datum about it need not count.
+    fn fields_about(&self, thing: Id) -> Result<Vec<Id>, Refusal> {
+        let mut fields = vec![];
+        for (_, id) in self.attached(thing, Some(v::SUBJECT))? {
+            fields.extend(self.find(id)?.and_then(|datum| datum.one(v::FIELD)));
+        }
+        fields.sort_unstable();
+        fields.dedup();
+        Ok(fields)
     }
     /// Each datum that connects all the named ones, in the role given or in any, by datum. A store can begin
     /// with whichever of them the fewest datums connect.

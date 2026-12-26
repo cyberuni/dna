@@ -404,6 +404,18 @@ An independent review of dna#125, 2026-12-26 (decisions#D154). When somebody had
 
 Cold judge, 2026-12-26. It was not clear who counts, and what the last one is. Updated: text. Updated through the command: text.
 
+An independent review of dna#125, 2026-12-26 (decisions#D154). When a third person had changed the source again, the text named one that had ended. Updated: text.
+
+Cold judge, 2026-12-26. It was not clear when the next place is looked at, and when the source is named again. Updated: text.
+
+Second cold judge, 2026-12-26. It now uses the words of derive#R1086 and of the rule below it in place of its own. Updated: text.
+
+A second independent review, 2026-12-26 (decisions#D154). An edit could rest on what itself ended, and a text on a source that the same person had changed. What the other edits name is looked at first now, in place of three questions. Updated: text.
+
+Cold judge, 2026-12-26. It was not clear for which sources it goes, and what is named beside. Updated: text.
+
+Second cold judge, 2026-12-26. It is told as two steps in their order now, and not as a rule with exceptions. Updated: text.
+
 ## R1087
 
 Found on 2026-12-26, when a text that was said again kept a source that had ended (decisions#D150). The coordinating agent asked for it, and the form is the agent's choice. Added.

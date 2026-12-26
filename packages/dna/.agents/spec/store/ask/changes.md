@@ -1072,6 +1072,8 @@ Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: 
 
 Revised again on 2026-12-25 after a third cold judge (decisions#D148). Updated: text.
 
+The commands followed merges with one request for each, and read each merged datum with a list of all the others, 2026-12-26 ([dna#118](https://github.com/cyberuni/dna/issues/118), decisions#D153). Updated: text.
+
 ## UC49
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
@@ -1193,3 +1195,33 @@ Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a s
 Found on 2026-12-26, when a text that was said again kept a source that had ended (decisions#D150). The coordinating agent asked for it, and the form is the agent's choice. Added.
 
 Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
+
+## R1110
+
+The commands followed a long chain of replacements with one request for each, 2026-12-26 ([dna#118](https://github.com/cyberuni/dna/issues/118), decisions#D153). The brief of the work asked for the speed. The form is the agent's choice. Added.
+
+An independent review, 2026-12-26 (decisions#D153). Each fact repeated the thousands of sources or scopes that it took over, and an answer grew with the square of what was recorded. It is given when the question names the roles. Updated: text.
+
+Cold judge, 2026-12-26. It did not say what goes when a datum replaced several, or names the role itself. Updated: text.
+
+## R1111
+
+To tell of one fact, or of what is planned, a command read all that a field ever held, 2026-12-26 ([dna#118](https://github.com/cyberuni/dna/issues/118), decisions#D153). The brief of the work asked for the speed. The form is the agent's choice. Added.
+
+Cold judge, 2026-12-26. It could be read two ways which facts are left out, and when a corrected one is planned. Updated: text.
+
+Second cold judge, 2026-12-26. It did not say which fields are given, and what a sum gives. It says what the program does already. Updated: text.
+
+## R1112
+
+`datum show` read every fact of a thing to show 30, 2026-12-26 ([dna#113](https://github.com/cyberuni/dna/issues/113), decisions#D153). The brief of the work asked for the speed. The form is the agent's choice. Added.
+
+Cold judge, 2026-12-26. It could be read two ways whether ended facts are counted, and whether named ones go with the most. Updated: text.
+
+Second cold judge, 2026-12-26. It did not say the order, whether it is for each scope, and what is counted. It says what the program does already. Updated: text.
+
+## R1113
+
+Some shapes of data took time that grew with the square of their size, and held up everybody who used the service, 2026-12-26 ([dna#118](https://github.com/cyberuni/dna/issues/118), decisions#D153). The brief of the work asked for the speed. The form is the agent's choice. Added.
+
+Second cold judge, 2026-12-26. It did not say how large the store is. It names the one that the bench `shapes` makes. Updated: text.

@@ -13,8 +13,8 @@ pub use request::Request;
 use crate::{
     ask::{
         moment, newest, person, Aliased, Condition, FoundIn, Is, Listing, Made, Match, Member, Network, Only, Others,
-        Place, Reader, Refusal, Said, Schema, Search, Settings, Toward, Way, Which, Whose, Words, WorldTime,
-        MOST_SCOPES,
+        Place, Reader, Reading, Refusal, Said, Schema, Search, Settings, Toward, Way, Which, Whose, Words, WorldTime,
+        MOST_SCOPES, TAKEN_OVER,
     },
     capture::{views, Capture, Edit, Edited, Meaning, NewDatum, NewView, Question, Ref, Start, Unless, Who, Written},
     copy::{self, elsewhere},
@@ -120,7 +120,10 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                     },
                 )
             };
-            let edited = Edited::of(&*store, &settings, &edits)?;
+            // While it is worked out what an edit takes the place of, everybody who captures waits.
+            let mut edited = None;
+            store.at_one_state(&mut || edited = Some(Edited::of(&*store, &settings, &edits)))?;
+            let edited = edited.ok_or_else(|| Refusal::Trouble("the edit was not looked at".into()))??;
             let written = store.capture(&edited.capture, now)?;
             let names = Names::of(store)?;
             let ids = written.ids();
@@ -264,6 +267,21 @@ pub fn copied(store: &dyn Store, record: Id, recording: &Recording) -> Answer {
     }))
 }
 
+/// The roles in which a question wants to know what is taken over.
+fn to_taken(names: &Names<'_>, roles: &[String]) -> Result<Vec<Id>, Failure> {
+    let known = |role: &String| {
+        let id = names.id(role)?;
+        TAKEN_OVER.contains(&id).then_some(id).ok_or_else(|| {
+            let known = names.texts(&TAKEN_OVER).join(", ");
+            Failure::new(
+                "not-understood",
+                format!("`takes_over` takes some of these roles: {known}"),
+            )
+        })
+    };
+    roles.iter().map(known).collect()
+}
+
 fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
     let names = Names::of(store)?;
     // With a view, the names are read as facts too.
@@ -300,8 +318,24 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             }
             json!({ "views": found })
         }
-        Request::Get { ids, view } => {
+        Request::Get {
+            ids,
+            only_names,
+            view,
+            takes_over,
+        } => {
             used = names_in(store, &names, view.as_deref(), now)?;
+            let taken = to_taken(&names, takes_over)?;
+            if !taken.is_empty() && used.is_none() {
+                return Err(Failure::new("not-understood", "`takes_over` goes with `view`"));
+            }
+            if *only_names {
+                for id in ids {
+                    let id = names.id(id)?;
+                    store.find(id)?.ok_or_else(|| Failure::not_held(id))?;
+                }
+                return names.with_names(json!({ "ids": ids }), used.as_ref(), false);
+            }
             let mut found = vec![];
             for id in ids {
                 let id = names.id(id)?;
@@ -326,12 +360,21 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     if !followed_by.is_empty() {
                         shown["followed_by"] = names.texts(&followed_by).into();
                     }
-                    let mut merged = reader.merged(id)?;
+                    let mut merged = reader.all_merged(id)?.to_vec();
                     merged.retain(|one| *one != id);
                     if !merged.is_empty() {
                         merged.sort_unstable();
+                        let mut roles = vec![];
+                        for one in &merged {
+                            roles.extend(store.roles(*one)?);
+                        }
+                        roles.sort_unstable();
+                        roles.dedup();
                         shown["merged_with"] = names.texts(&merged).into();
+                        shown["merged_into"] = names.text(reader.merged_into(id)?).into();
+                        shown["merged_connected_as"] = names.texts(&roles).into();
                     }
+                    shape::put_takes_over(&names, reader, id, &taken, &mut shown)?;
                 }
                 found.push(shown);
             }
@@ -367,7 +410,9 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     let mut states = vec![];
                     for field in &fields {
                         let of = reader.field(*id, *field)?;
-                        states.extend(of.iter().map(|state| shape::field(&names, reader, state)));
+                        for state in &of {
+                            states.push(shape::field(&names, reader, state)?);
+                        }
                     }
                     one["state"] = states.into();
                 }
@@ -429,36 +474,97 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             thing,
             field,
             others_too,
+            planned_too,
+            only,
+            most,
+            count_to,
+            takes_over,
             scopes_too,
             asked,
         } => {
+            let taken = to_taken(&names, takes_over)?;
+            if *others_too && (*planned_too || most.is_some()) {
+                let why = "a question takes `others_too` without `planned_too` and `most`";
+                return Err(Failure::new("not-understood", why));
+            }
+            if count_to.is_some() && most.is_none() {
+                return Err(Failure::new("not-understood", "`count_to` goes with `most`"));
+            }
             let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
             let thing = names.id(thing)?;
-            let states = match field {
-                Some(field) => reader.field(thing, names.id(field)?)?,
-                None => reader.state_of_all(thing)?,
-            };
-            let mut told = vec![];
-            for state in &states {
-                let others = match others_too {
-                    true => reader.others(thing, state)?,
-                    false => Others::default(),
+            let of = field.as_deref().map(|field| names.id(field)).transpose()?;
+            let only = only
+                .as_ref()
+                .map(|only| only.iter().map(|one| names.id(one)).collect::<Result<Vec<_>, _>>());
+            let only = only.transpose()?;
+            if only.is_some() && !others_too {
+                return Err(Failure::new("not-understood", "`only` goes with `others_too`"));
+            }
+            let count_to = count_to.map_or(usize::MAX, NonZeroUsize::get);
+            let mut left = most.map_or(usize::MAX, NonZeroUsize::get);
+            let (mut count, mut planned, mut counted_all, mut history_dropped) = (0, 0, true, false);
+            let (mut told, mut scopes) = (vec![], vec![]);
+            for (scope, one) in reader.fields_in_scopes(thing, of)? {
+                if count + planned >= count_to {
+                    counted_all = false;
+                    break;
+                }
+                let mut state = reader.field_in(thing, one, scope)?;
+                let others = match (others_too, planned_too) {
+                    (true, _) => match &only {
+                        Some(only) => reader.others_of(thing, &state, only)?,
+                        None => reader.others(thing, &state)?,
+                    },
+                    (false, true) => reader.planned(thing, &state)?,
+                    (false, false) => Others::default(),
                 };
                 // A field that was not asked for by name is left out when there is nothing to say of it.
-                if field.is_none() && others == Others::default() && !state.says_something() {
+                if of.is_none() && others == Others::default() && !state.says_something() {
                     continue;
                 }
-                let mut shown = shape::field(&names, &reader, state);
-                if *others_too {
-                    shown["others"] = others.facts.iter().map(|one| shape::other(&names, one)).collect();
+                let held = match &state.reading {
+                    Reading::Facts(facts) => facts.len(),
+                    Reading::Total(_) => 1,
+                    Reading::NoTotal(_) => 0,
+                };
+                count += held;
+                planned += others.facts.len();
+                history_dropped |= state.history_dropped;
+                if held + others.facts.len() > 0 && scopes.last() != Some(&scope) {
+                    scopes.push(scope);
+                }
+                if left == 0 {
+                    continue;
+                }
+                let disagree = shape::disagree(&reader, &state);
+                if let (Some(only), Reading::Facts(facts)) = (&only, &mut state.reading) {
+                    facts.retain(|one| only.contains(&one.fact.id));
+                }
+                let mut shown = shape::field_with(&names, &reader, &state, left, &taken)?;
+                if disagree {
+                    shown["disagree"] = true.into();
+                }
+                left = left.saturating_sub(held);
+                if *others_too || *planned_too {
+                    let first = others.facts.iter().take(left);
+                    shown["others"] = first
+                        .map(|one| shape::other(&names, &reader, one, &taken))
+                        .collect::<Result<_, _>>()?;
                     shown["others_dropped"] = others.history_dropped.into();
+                    left = left.saturating_sub(others.facts.len());
                 }
                 told.push(shown);
             }
             let mut told = json!({ "state": told });
+            if most.is_some() {
+                told["scopes"] = scopes.iter().map(|scope| scope.map(|id| names.text(id))).collect();
+                told["count"] = count.into();
+                told["planned_count"] = planned.into();
+                told["counted_all"] = counted_all.into();
+                told["history_dropped"] = history_dropped.into();
+            }
             if *scopes_too {
-                let field = field.as_deref().map(|field| names.id(field)).transpose()?;
-                told["also_holds_in"] = names.texts(&reader.other_scopes(thing, field)?).into();
+                told["also_holds_in"] = names.texts(&reader.other_scopes(thing, of)?).into();
             }
             used = Some(reader);
             told

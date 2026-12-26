@@ -1,10 +1,15 @@
 //! What somebody recorded for itself, found without going through the facts, aliases and memberships between.
 
-use super::{number, packed, stored::stored, Sqlite};
+use super::{linking::Entries, number, packed, stored::stored, Sqlite, NO_FIELD};
 use crate::{
     ask::{newest::is_for_itself, Network, Refusal},
     datum::{vocabulary as v, Datum, Id, Link},
 };
+use rusqlite::{params, types::Value, CachedStatement, OptionalExtension};
+use std::rc::Rc;
+
+/// Among so many times `few` identities it looks before it tries another way. Nearly always that is enough.
+const AT_FIRST: i64 = 100;
 
 /// The pairs of roles with which nearly every datum begins that is not loose: a fact, a membership, an alias and a merge.
 const PAIRS: [(Id, Id); 8] = [
@@ -113,17 +118,175 @@ impl Sqlite {
     }
 
     /// The datums that connect this one in this role and are more than a fact or a pair: what is loose, and what is longer
-    /// than its pair. So nothing is missing but facts, and the memberships, aliases and merges of two connections.
-    pub(super) fn find_unusual(&self, link: Link) -> Result<Vec<Datum>, Refusal> {
+    /// than its pair. So nothing is missing but facts, and the memberships, aliases and merges of two connections. With
+    /// `entries` it gives only those of that part.
+    ///
+    /// What connects the datum, and what is loose or longer, can each be very many. It goes through both in turns, each
+    /// time twice as far, and ends with the one that ends first. So the time follows the smaller of the two.
+    pub(super) fn find_unusual(&self, link: Link, entries: Option<Entries>) -> Result<Vec<Datum>, Refusal> {
         let mut found = vec![];
-        for part in [is_loose(), is_longer()] {
-            let sql = format!("select id from datum where {part} and instr(links, ?) > 0");
-            let mut find = self.file.prepare_cached(&sql)?;
-            for id in find.query_map([packed::pack(&[link])], |row| number(row, 0))? {
-                // The bytes can be alike by chance.
-                found.extend(self.find(id?)?.filter(|datum| datum.links.contains(&link)));
+        for (name, part) in [("loose", is_loose()), ("longer", is_longer())] {
+            let mut last = self.file.prepare_cached(&format!(
+                "select id from datum indexed by {name} where {part} order by id desc limit 1"
+            ))?;
+            let Some(last) = last.query_row([], |row| row.get(0)).optional()? else {
+                continue;
+            };
+            let mut among = Among::new(self, (name, &part), link, last)?;
+            let mut connecting = Connecting::new(self, (name, &part), link, entries)?;
+            let mut far = i64::try_from(self.few).unwrap_or(1).saturating_mul(AT_FIRST).max(1);
+            let mut ids = loop {
+                if among.go_on(far)? {
+                    break among.found;
+                }
+                // To look one up takes about as long as to read forty. This way gets a third of the time, because it is the
+                // shorter one mostly for a datum with few connections, where it ends soon all the same.
+                if connecting.go_on(far / 128)? {
+                    break connecting.found;
+                }
+                far = far.saturating_mul(2);
+            };
+            ids.sort_unstable();
+            for id in ids {
+                // The bytes can be alike by chance. And of what names a field, only one of the two parts is asked for.
+                let is_so = |datum: &Datum| {
+                    let field = datum.one(v::FIELD).map_or(NO_FIELD, stored);
+                    datum.links.contains(&link) && entries.is_none_or(|entries| entries.has(field))
+                };
+                found.extend(self.find(id)?.filter(is_so));
             }
         }
         Ok(found)
+    }
+}
+
+/// Goes through what is loose, or what is longer, and keeps what connects a datum.
+struct Among<'s> {
+    find: CachedStatement<'s>,
+    link: Vec<u8>,
+    from: i64,
+    last: i64,
+    found: Vec<Id>,
+}
+
+impl<'s> Among<'s> {
+    fn new(store: &'s Sqlite, (name, part): (&str, &str), link: Link, last: i64) -> Result<Self, Refusal> {
+        let sql = format!(
+            "select id from datum indexed by {name} where {part} and id >= ? and id <= ? and instr(links, ?) > 0"
+        );
+        Ok(Among {
+            find: store.file.prepare_cached(&sql)?,
+            link: packed::pack(&[link]),
+            from: i64::MIN,
+            last,
+            found: vec![],
+        })
+    }
+
+    /// Reads what lies among so many identities, and says whether that was the end.
+    fn go_on(&mut self, far: i64) -> Result<bool, Refusal> {
+        // The words come first, and are few.
+        let until = self.from.max(0).saturating_add(far).min(self.last);
+        let found = self
+            .find
+            .query_map(params![self.from, until, self.link], |row| number(row, 0))?;
+        self.found.extend(found.collect::<Result<Vec<_>, _>>()?);
+        self.from = until.saturating_add(1);
+        Ok(until == self.last)
+    }
+}
+
+/// Goes through what connects a datum, and keeps what is loose, or what is longer.
+struct Connecting<'s> {
+    next_field: CachedStatement<'s>,
+    entries: Option<Entries>,
+    first: CachedStatement<'s>,
+    read: CachedStatement<'s>,
+    are: CachedStatement<'s>,
+    asked: [i64; 2],
+    field: Option<i64>,
+    from: i64,
+    found: Vec<Id>,
+}
+
+impl<'s> Connecting<'s> {
+    fn new(
+        store: &'s Sqlite,
+        (name, part): (&str, &str),
+        link: Link,
+        entries: Option<Entries>,
+    ) -> Result<Self, Refusal> {
+        let prepare = |sql: &str| store.file.prepare_cached(sql);
+        let mut connecting = Connecting {
+            next_field: prepare(
+                "select field from attached where target = ? and role = ? and field >= ? order by field limit 1",
+            )?,
+            entries,
+            first: prepare(&format!(
+                "select id from datum indexed by {name} where {part} and id >= ? order by id limit 1"
+            ))?,
+            read: prepare(
+                "select datum from attached where target = ? and role = ? and field = ? and datum >= ?
+                 order by datum limit ?",
+            )?,
+            are: prepare(&format!(
+                "select id from rarray(?) cross join datum indexed by {name} where id = value and {part}"
+            ))?,
+            asked: [stored(link.to), stored(link.role)],
+            field: None,
+            from: i64::MIN,
+            found: vec![],
+        };
+        connecting.field = connecting.field_from(i64::MIN)?;
+        Ok(connecting)
+    }
+
+    fn field_from(&mut self, mut from: i64) -> Result<Option<i64>, Refusal> {
+        let [to, role] = self.asked;
+        loop {
+            let next = self.next_field.query_row([to, role, from], |row| row.get(0));
+            let Some(field) = next.optional()? else {
+                return Ok(None);
+            };
+            match self.entries {
+                Some(entries) if !entries.has(field) => {
+                    from = match entries {
+                        Entries::WithField => field + 1,
+                        Entries::WithoutField if field < NO_FIELD => NO_FIELD,
+                        Entries::WithoutField => return Ok(None),
+                    }
+                }
+                _ => return Ok(Some(field)),
+            }
+        }
+    }
+
+    /// Looks at so many of them, and says whether that was the end.
+    fn go_on(&mut self, mut most: i64) -> Result<bool, Refusal> {
+        let [to, role] = self.asked;
+        while let Some(field) = self.field {
+            if most <= 0 {
+                return Ok(false);
+            }
+            most -= 1;
+            // What lies before the next one that is loose or longer is none.
+            let first = self.first.query_row([self.from], |row| row.get(0)).optional()?;
+            let mut some: Vec<i64> = vec![];
+            if let Some(first) = first {
+                let read = self
+                    .read
+                    .query_map([to, role, field, first, most.clamp(1, 1000)], |row| row.get(0))?;
+                some = read.collect::<Result<_, _>>()?;
+            }
+            let Some(last) = some.last() else {
+                (self.field, self.from) = (self.field_from(field + 1)?, i64::MIN);
+                continue;
+            };
+            (self.from, most) = (last + 1, most - some.len() as i64);
+            let some = Rc::new(some.into_iter().map(Value::from).collect::<Vec<_>>());
+            let found = self.are.query_map([some], |row| number(row, 0))?;
+            self.found.extend(found.collect::<Result<Vec<_>, _>>()?);
+        }
+        Ok(true)
     }
 }

@@ -21,6 +21,12 @@ pub enum Request {
         ids: Vec<String>,
         /// The view to read names in.
         view: Option<String>,
+        /// Gives only the names of the datums.
+        #[serde(default)]
+        only_names: bool,
+        /// Tells for each datum that replaced another what it takes over in these roles. For a question with a view.
+        #[serde(default)]
+        takes_over: Vec<String>,
     },
     /// What holds for a thing.
     State {
@@ -29,6 +35,19 @@ pub enum Request {
         /// Gives also the facts of the field that do not hold, with what became of each.
         #[serde(default)]
         others_too: bool,
+        /// Gives of those only the ones that start later and still stand.
+        #[serde(default)]
+        planned_too: bool,
+        /// Gives only these of the facts, whether or not they hold. For a question with `others_too`.
+        only: Option<Vec<String>>,
+        /// Gives no more facts than so many, of the first fields, and tells how many there are.
+        most: Option<NonZeroUsize>,
+        /// Goes on to the next field only while it has counted fewer than so many. For a question with `most`.
+        count_to: Option<NonZeroUsize>,
+        /// Tells for each fact that replaced another what it takes over in these roles. A fact can have been corrected
+        /// any number of times, so the answer has it only where it is asked for.
+        #[serde(default)]
+        takes_over: Vec<String>,
         /// Tells also in which other scopes a fact about the thing holds.
         #[serde(default)]
         scopes_too: bool,

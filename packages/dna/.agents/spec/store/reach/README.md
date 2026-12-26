@@ -658,5 +658,5 @@ flowchart TD
 
 The other questions about this capability are in the parent, so the owner finds them in one place.
 
-- Q52: When another store is at the place of a store that was deleted, and the service of the deleted one still runs, what do a request and a restart get (R571, R572)? No statement says it. [dna#127](https://github.com/cyberuni/dna/issues/127) is about it. It is kept open by the Council's choice.
-- Q53: What are the output fields `was` and `names`, which R1027, R1044, R1047, and R1048 name and no statement explains? It is noted in [dna#90](https://github.com/cyberuni/dna/issues/90). It is kept open by the Council's choice.
+- Q52: (kept open by the Council's choice, 2026-12-26) When another store is at the place of a store that was deleted, and the service of the deleted one still runs, what do a request and a restart get (R571, R572)? No statement says it. [dna#127](https://github.com/cyberuni/dna/issues/127) is about it.
+- Q53: (kept open by the Council's choice, 2026-12-26) What are the output fields `was` and `names`, which R1027, R1044, R1047, and R1048 name and no statement explains? It is noted in [dna#90](https://github.com/cyberuni/dna/issues/90).

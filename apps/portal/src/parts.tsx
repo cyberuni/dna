@@ -126,7 +126,7 @@ export function CodeConfirm({
 			}}
 		>
 			<p>
-				Run <code>dna open code</code> in your terminal, and type the code it shows. A program that only controls this
+				Run <code>dna open --code</code> in your terminal, and type the code it shows. A program that only controls this
 				browser cannot read it.
 			</p>
 			{terminal && (

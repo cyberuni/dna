@@ -109,7 +109,7 @@ function confirmed(action: string, code: string | undefined) {
 /** Only for the draft, which has no terminal: a sample of what the terminal would print. */
 export const draftTerminal = () =>
 	pending &&
-	`$ dna open code\nTo ${pending.what}, type this in the portal: ${pending.code}\nIt works once, for 5 minutes.`
+	`$ dna open --code\nTo ${pending.what}, type this in the portal: ${pending.code}\nIt works once, for 5 minutes.`
 
 // Reading
 

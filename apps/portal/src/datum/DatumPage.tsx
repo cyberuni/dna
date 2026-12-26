@@ -46,7 +46,7 @@ export function DatumPage({ id }: { id: string }) {
 	return (
 		<>
 			<Heading datum={datum} />
-			{datum.removed && (
+			{datum.removed && !datum.isList && (
 				<p className="notice">
 					{datum.removed.by.name} removed this on {day(datum.removed.at)}. It no longer turns up.{' '}
 					<button
@@ -117,7 +117,7 @@ export function DatumPage({ id }: { id: string }) {
 				<details className="more">
 					<summary>More</summary>
 					<div>
-						{!datum.removed && (
+						{!datum.removed && !datum.isList && (
 							<>
 								<button type="button" onClick={() => run(() => datumRemove(id, acting), `Removed ${datum.name}.`)}>
 									Remove

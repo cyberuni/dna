@@ -1,11 +1,15 @@
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useApp, useDna } from './app.ts'
-import { datumSearch, draftTerminal, type Page, type Summary } from './dna/index.ts'
+import { datumSearch, draftTerminal, type Page, Refused, type Summary } from './dna/index.ts'
 import { datumHref } from './route.ts'
 
 export function Name({ of }: { of: { id: string; name: string } }) {
 	return <a href={datumHref(of.id)}>{of.name}</a>
 }
+
+/** Why a change did not work. Anything but a refusal of DNA is no answer at all. */
+export const said = (error: unknown) =>
+	error instanceof Refused ? error.message : 'DNA did not answer. The portal does not know whether this was recorded.'
 
 export function Refusal({ error }: { error?: string }) {
 	return error ? (
@@ -65,16 +69,20 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
 /** Removing deletes nothing, but the portal cannot bring it back, so it asks first. */
 export function ConfirmRemove({
 	name,
+	command,
 	onConfirm,
 	onCancel,
 }: {
 	name: string
+	command: string
 	onConfirm: () => void
 	onCancel: () => void
 }) {
 	return (
 		<Dialog title={`Remove ${name}`} onClose={onCancel}>
-			<p>The portal cannot bring it back.</p>
+			<p>
+				The portal cannot bring it back yet. <code>{command}</code>, given the removal, will, once DNA has it.
+			</p>
 			<span className="buttons">
 				<button type="button" className="danger" onClick={onConfirm}>
 					Yes, remove it
@@ -110,8 +118,8 @@ export function CodeConfirm({
 				try {
 					await onConfirm(code)
 				} catch (error) {
-					setRefused((error as Error).message)
-					setCode('')
+					setRefused(said(error))
+					if (error instanceof Refused) setCode('')
 				}
 			}}
 		>

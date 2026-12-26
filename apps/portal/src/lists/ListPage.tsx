@@ -77,6 +77,7 @@ export function ListPage({ id }: { id: string }) {
 			{removing && (
 				<ConfirmRemove
 					name={data.name}
+					command="dna list remove"
 					onCancel={() => setRemoving(false)}
 					onConfirm={async () => {
 						if (await run(() => listRemove(id, acting), `Removed the list ${data.name}.`)) go('#/lists')

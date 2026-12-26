@@ -85,7 +85,7 @@ describe('who I am', () => {
 		await waitFor(() => expect(status()).toHaveTextContent('scouting does not include you'))
 	})
 
-	it('gives somebody with no view a way to make one', async () => {
+	it('says so and asks who to act as when the one acting sees no view', async () => {
 		const user = await open('#/views')
 		await screen.findByRole('region', { name: 'View main' })
 		await act(user, 'Bob')
@@ -97,9 +97,10 @@ describe('who I am', () => {
 		await waitFor(() => expect(status()).toHaveTextContent('You no longer see family. The view is now main.'))
 		await user.click(screen.getByRole('button', { name: 'Exclude John from main' }))
 
-		await heading('No view yet')
-		await user.type(screen.getByLabelText('Name of your view'), 'mine{Enter}')
-		expect(await screen.findByRole('region', { name: 'View mine' })).toBeVisible()
+		await heading('No view')
+		expect(screen.getByText(/Choose who to act as/)).toBeVisible()
+		await act(user, 'Ada')
+		await heading('Views')
 	})
 })
 

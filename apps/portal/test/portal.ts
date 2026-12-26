@@ -7,6 +7,9 @@ import { loadSample } from '../src/dna/index.ts'
 
 export async function open(path = '', options: { bulk?: number; empty?: boolean } = { bulk: 120 }) {
 	loadSample(options)
+	// The view that a test starts in, as if it was used last.
+	// biome-ignore lint/suspicious/noDocumentCookie: the store of cookies has no other way in every browser
+	document.cookie = 'dna-views=main; path=/'
 	location.hash = path
 	const user = userEvent.setup()
 	render(createElement(App))

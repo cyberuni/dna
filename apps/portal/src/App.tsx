@@ -1,11 +1,11 @@
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppContext, type AppState, remember, remembered, useDna } from './app.ts'
 import { DatumPage } from './datum/DatumPage.tsx'
-import { type Ref, viewList } from './dna/index.ts'
+import { lookAgain, type Ref, Refused, viewList } from './dna/index.ts'
 import { ListPage } from './lists/ListPage.tsx'
 import { ListsPage } from './lists/ListsPage.tsx'
 import { LogPage } from './log/LogPage.tsx'
-import { Refusal } from './parts.tsx'
+import { Refusal, said } from './parts.tsx'
 import { go, useRoute } from './route.ts'
 import { SearchPage } from './search/SearchPage.tsx'
 import { StorePage } from './store/StorePage.tsx'
@@ -56,10 +56,10 @@ export function App() {
 	const route = useRoute()
 	const { data: views, error } = useDna(() => viewList(), [])
 	const [byChoice, setBy] = useState(remembered('by'))
-	// The view last chosen by each one.
-	const [chosenViews, setChosenViews] = useState<Record<string, string>>({})
+	// The views used in this browser, the last one first.
+	const [recent, setRecent] = useState(() => remembered('views')?.split('\n') ?? [])
 	const [theme, setTheme] = useState(remembered('theme') ?? 'auto')
-	const [news, setNews] = useState<{ text: string; refused: boolean }>({ text: '', refused: false })
+	const [news, setNews] = useState<{ text: string; refused: boolean; unknown?: boolean }>({ text: '', refused: false })
 	const main = useRef<HTMLElement>(null)
 
 	// Who can be chosen: everyone who made a view or whom some view includes.
@@ -71,28 +71,33 @@ export function App() {
 	const actors = by ? unique([...people, by]) : people
 	const viewsOf = (who: string) =>
 		views?.filter((v) => v.madeBy.id === who || v.includes.some((p) => p.id === who)) ?? []
-	const lastOf = (who: string) => chosenViews[who] ?? remembered(`view-${who}`)
 	const theirs = by ? viewsOf(by.id) : []
-	const view = theirs.find((v) => v.name === (by && lastOf(by.id))) ?? theirs[0]
+	/** The one of these used last in this browser, else the first by name. */
+	const lastUsed = (seen: typeof theirs) =>
+		recent.map((name) => seen.find((v) => v.name === name)).find((v) => v !== undefined) ??
+		[...seen].sort((a, b) => a.name.localeCompare(b.name))[0]
+	const view = lastUsed(theirs)
 	const inView = !!view?.includes.some((p) => p.id === by?.id)
 
-	const chooseView = (who: string, name: string) => {
-		setChosenViews((all) => ({ ...all, [who]: name }))
-		remember(`view-${who}`, name)
-	}
-	/** Keeps the view in use when the next one sees it too, and says so when not. */
+	const chooseView = useCallback((name: string) => {
+		setRecent((before) => {
+			const next = [name, ...before.filter((n) => n !== name)]
+			remember('views', next.join('\n'))
+			return next
+		})
+	}, [])
+	useEffect(() => {
+		if (view && recent[0] !== view.name) chooseView(view.name)
+	})
 	const chooseBy = (who: string) => {
 		setBy(who)
 		remember('by', who)
 		setNews({ text: '', refused: false })
 		const next = viewsOf(who)
-		const kept = next.find((v) => v.name === view?.name)
-		const to = kept ?? next.find((v) => v.name === lastOf(who)) ?? next[0]
-		if (!to) return
-		chooseView(who, to.name)
+		if (!view || next.some((v) => v.name === view.name)) return
+		const to = lastUsed(next)
 		const name = actors.find((p) => p.id === who)?.name
-		if (!kept && view)
-			setNews({ text: `${name} does not see ${view.name}. The view is now ${to.name}.`, refused: false })
+		if (to) setNews({ text: `${name} does not see ${view.name}. The view is now ${to.name}.`, refused: false })
 	}
 
 	// Says so when the view in use is one they no longer see.
@@ -131,7 +136,7 @@ export function App() {
 			setNews({ text: typeof done === 'string' ? done : done(), refused: false })
 			return true
 		} catch (error) {
-			setNews({ text: (error as Error).message, refused: true })
+			setNews({ text: said(error), refused: true, unknown: !(error instanceof Refused) })
 			return false
 		}
 	}, [])
@@ -194,7 +199,7 @@ export function App() {
 					</label>
 					<label>
 						View
-						<select value={viewName} disabled={!view} onChange={(e) => chooseView(by.id, e.target.value)}>
+						<select value={viewName} disabled={!view} onChange={(e) => chooseView(e.target.value)}>
 							{!view && <option value="">None yet</option>}
 							{theirs.map((v) => (
 								<option key={v.name}>{v.name}</option>
@@ -231,7 +236,18 @@ export function App() {
 				{page()}
 			</main>
 			<p className={news.refused ? 'news refusal' : 'news'} role="status">
-				{news.text}
+				{news.text}{' '}
+				{news.unknown && (
+					<button
+						type="button"
+						onClick={() => {
+							setNews({ text: '', refused: false })
+							lookAgain()
+						}}
+					>
+						Look
+					</button>
+				)}
 			</p>
 			<p className="unseen" aria-live="polite" data-testid="page">
 				{heading}

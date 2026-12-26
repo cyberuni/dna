@@ -56,6 +56,9 @@ export function follow(listener: () => void): () => void {
 
 export const followed = () => version
 
+/** Reads everything again, as after an answer that never came. */
+export const lookAgain = () => changed()
+
 /** Only for the draft and its tests: starts again with sample data, or with an empty store. */
 export function loadSample(options: { bulk?: number; empty?: boolean } = {}) {
 	state = options.empty ? emptyState() : sampleState(options.bulk ?? BULK)

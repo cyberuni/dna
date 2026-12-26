@@ -24,7 +24,7 @@ A criterion that ends with "Waits for DNA" holds only when DNA can give what it 
 | DN3 | The exact number in all, also above 100,000, for each page of the newest, a search, a list and the log |
 | DN4 | Where the page before starts, so that a person can go back |
 | DN8 | Telling whether a thing is a list, also one with no items |
-| DN9 | Removing a list or a view |
+| DN9 | Removing a list or a view, and a command that brings it back |
 | DN10 | `dna open --code`, and the service checking the code |
 | DN11 | The views, with who made each and whom it includes, for one person |
 
@@ -46,7 +46,7 @@ Left out of the first portal. None of these has a criterion.
 - Erasing one fact.
 - Putting a thing on a list from its page.
 - Ordering a list by a field, reversed, seeing what was taken off, moving before another item, and moving to another list.
-- Bringing back a removed list or view, and seeing removed views and who used to be included.
+- Bringing back a removed list or view in the portal, and seeing removed views and who used to be included.
 - Reading what anyone or one person recorded, and remembering who was acting.
 - A maker including themself in a view that does not include them.
 - Making a view from the portal when no view includes the one acting.
@@ -228,6 +228,8 @@ Left out of the first portal. None of these has a criterion.
     <!-- ail sdd.from: ae3e2f2 -->
   - **UC7.2** (derived) The view does not include the chosen one.
     <!-- ail sdd.from: ae3e2f2 -->
+  - **UC7.4** (derived) The one acting sees no view.
+    <!-- ail sdd.from: ae3e2f2 -->
 
 ### **UC8** (derived) — Change views (A1)
 
@@ -257,8 +259,9 @@ Left out of the first portal. None of these has a criterion.
   <!-- ail sdd.from: ae3e2f2 -->
 - Success (derived) The person sees the steps, newest first.
   <!-- ail sdd.from: ae3e2f2 -->
-- Extensions (derived) extensions: none, the page only reads
-  <!-- ail sdd.from: ae3e2f2 -->
+- Extensions:
+  - **UC9.2** (derived) The log cannot be read, as in UC13.2.
+    <!-- ail sdd.from: ae3e2f2 -->
 
 ### **UC10** (derived) — Keep the store safe (A1)
 
@@ -326,6 +329,8 @@ Left out of the first portal. None of these has a criterion.
     <!-- ail sdd.from: ae3e2f2 -->
   - **UC13.2** (derived) DNA cannot be reached, or a read fails.
     <!-- ail sdd.from: ae3e2f2 -->
+  - **UC13.3** (derived) A change gets no answer.
+    <!-- ail sdd.from: ae3e2f2 -->
 
 ## Criteria
 
@@ -339,12 +344,12 @@ Left out of the first portal. None of these has a criterion.
   <!-- ail sdd.from: UC1, ae3e2f2, UC6, UC9 -->
 - **R6** (derived) When nothing fits, the page says so and offers to add it.
   <!-- ail sdd.from: UC1, ae3e2f2 -->
-- **R96** (derived) An answer that arrives after a newer request never replaces what the newer one gave.
+- **R96** (derived) The answer to a read that arrives after a newer one was asked never replaces what the newer one gave.
   <!-- ail sdd.from: UC1, UC7, dna#114 -->
 
 ### UC2
 
-- **R8** (derived) The person adds a thing with a name and any number of facts. A note's longer text is the fact in the field text. All of it is recorded, or none. The page then shows the new thing.
+- **R8** (derived) The person adds a thing with a name and any number of facts. All of it is recorded, or none. The page then shows the new thing.
   <!-- ail sdd.from: UC2, ae3e2f2 -->
 - **R9** (derived) A name that is empty or only spaces is refused, a fact needs a field and a value, and the page says why.
   <!-- ail sdd.from: UC2, ae3e2f2, UC4 -->
@@ -359,7 +364,7 @@ Left out of the first portal. None of these has a criterion.
   <!-- ail sdd.from: UC3, ae3e2f2 -->
 - **R18** (derived) A removed thing says who removed it and when. An erased thing says who erased it and when, keeps its id, and shows nothing that it said.
   <!-- ail sdd.from: UC3, ae3e2f2 -->
-- **R19** (derived) A thing that is a list leads to its items. Waits for DNA: DN8.
+- **R19** (derived) A thing that is a list leads to its items, and is removed only from there. Waits for DNA: DN8.
   <!-- ail sdd.from: UC3, ae3e2f2 -->
 - **R94** (derived) The page of an id that names nothing says so. The page of a thing about which the view in use reads no fact says that.
   <!-- ail sdd.from: UC3, ae3e2f2 -->
@@ -381,7 +386,7 @@ Left out of the first portal. None of these has a criterion.
 
 ### UC5
 
-- **R26** (derived) Removing a thing takes it out of the newest and of search, and one press brings it back. All stays recorded. An erased thing is not among the newest and not found by search either. Waits for DNA: DN1.
+- **R26** (derived) Removing a thing that is not a list takes it out of the newest and of search, and one press brings it back. All stays recorded. An erased thing is not among the newest and not found by search either. Waits for DNA: DN1.
   <!-- ail sdd.from: UC5, ae3e2f2 -->
 - **R27** (derived) Before erasing, the page says that it cannot be undone, what will be deleted, and what stays: the id, the copies that bring it back, and, when others recorded facts about it, how many, and that DNA may refuse to erase them.
   <!-- ail sdd.from: UC5, ae3e2f2 -->
@@ -408,7 +413,7 @@ Left out of the first portal. None of these has a criterion.
   <!-- ail sdd.from: UC6, ae3e2f2, UC1 -->
 - **R38** (accepted) Every row of facts, of list items and of backups shows all its buttons at all times (Q59).
   <!-- ail sdd.from: UC6, dna#107, UC4, UC10 -->
-- **R95** (derived) Before a list or a view is removed, the page says that the portal cannot bring it back, and asks the person to confirm.
+- **R95** (assumed) Before a list or a view is removed, the page says that the portal cannot bring it back yet, names the command that will once DNA has it, and asks the person to confirm. Without the confirmation nothing is removed. Waits for DNA: DN9.
   <!-- ail sdd.from: UC6, UC8, ae3e2f2 -->
 
 ### UC7
@@ -417,7 +422,7 @@ Left out of the first portal. None of these has a criterion.
   <!-- ail sdd.from: UC7, dna#107; sdd.decided-by: Council 2026-12-25 -->
 - **R40** (decided) The person can switch between the views that the one acting made or that include them, and no other view is offered. Waits for DNA: DN11.
   <!-- ail sdd.from: UC7, dna#107; sdd.decided-by: Council 2026-12-25 -->
-- **R41** (derived) When the one acting does not see the view in use, because another one acts or because the view was changed or removed, the view changes to the first view they see, and the page says so. Waits for DNA: DN11.
+- **R41** (assumed) When the one acting does not see the view in use, the view changes to the one of theirs used last in this browser, else the first of theirs by name, and the page says so. The page always shows which view is in use. When they see no view, the page says so and asks who to act as. Waits for DNA: DN11.
   <!-- ail sdd.from: UC7, ae3e2f2 -->
 - **R43** (derived) A view that does not include the one acting can be read and records nothing. The page says in one line that only somebody the view includes can change it, and offers no change to it. Waits for DNA: DN11.
   <!-- ail sdd.from: UC7, ae3e2f2 -->
@@ -458,8 +463,8 @@ Left out of the first portal. None of these has a criterion.
 
 ### UC12
 
-- **R56** (derived) Every task can be done with the keyboard alone, also choosing among the things that a box offers while the person types a name.
-  <!-- ail sdd.from: UC12, ae3e2f2 -->
+- **R56** (derived) Every task can be done with the keyboard alone. The box that adds an item to a list and the box that includes somebody in a view offer the things that fit what is typed, and a new one when none has that name, chosen with the arrow keys and Enter.
+  <!-- ail sdd.from: UC12, ae3e2f2, UC6, UC8 -->
 - **R91** (derived) When a page is drawn, a screen reader is told its heading without the person moving, and the document title names the page. The keyboard moves to the new page only then, not while the old one still stands.
   <!-- ail sdd.from: UC12, dna#114 -->
 - **R92** (derived) Text typed into the search field stays there and is searched for, also when a page is drawn while the person types.
@@ -503,8 +508,10 @@ Left out of the first portal. None of these has a criterion.
   <!-- ail sdd.from: UC13, ae3e2f2 -->
 - **R89** (derived) Wherever a request gives a thing, a person or an agent, it gives its id with its name, so that two with one name can be told apart.
   <!-- ail sdd.from: UC13, ae3e2f2 -->
-- **R93** (derived) When DNA cannot be reached, or a read fails, the page says why in words and shows no older answer in its place.
-  <!-- ail sdd.from: UC13, ae3e2f2 -->
+- **R93** (derived) When a read fails, or DNA cannot be reached for one, the page says why in words and shows no older answer in its place.
+  <!-- ail sdd.from: UC13, ae3e2f2, UC1, UC3, UC6, UC7, UC8, UC9, UC10 -->
+- **R97** (assumed) When a change gets no answer, the page says that it does not know whether it was recorded, keeps what was typed, and offers to look. Looking reads the page again.
+  <!-- ail sdd.from: UC13, UC2, UC4, UC5, UC6, UC8, UC10, UC11 -->
 
 ## Open questions
 

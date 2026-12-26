@@ -262,6 +262,8 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Updated through the command: text.
+
 ## R9
 
 No test yet.
@@ -295,6 +297,8 @@ Test: `test/datum.test.tsx`, "adds a thing with facts, removes it and brings it 
 ## R19
 
 No test yet.
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -341,6 +345,8 @@ Test: `test/views-log-store.test.tsx`, "reads a view that does not include you, 
 ## R26
 
 Test: `test/datum.test.tsx`, "adds a thing with facts, removes it and brings it back".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -450,6 +456,8 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+Choice of the unit that gives the work (ff922c), mail 1798266720694-02eb4d, not the Council's: "the first view is the one that the person used last in this browser, else the first by name; the page always shows which. When they see no view, the page says so and asks who to act as." Test: `test/views-log-store.test.tsx`, "says so and asks who to act as when the one acting sees no view".
+
 ## R43
 
 Test: `test/views-log-store.test.tsx`, "reads a view that does not include you, records nothing in it, and offers no change to it".
@@ -525,6 +533,8 @@ Test: `test/views-log-store.test.tsx`, "asks who you are first".
 ## R56
 
 Test: `test/views-log-store.test.tsx`, "reaches search with a slash, and picks in a list of suggestions with arrows".
+
+Updated through the command: text.
 
 Updated through the command: text.
 
@@ -790,6 +800,8 @@ Created through the command (derived), from ae3e2f2.
 
 No test yet.
 
+Updated through the command: text.
+
 ## UC3.4
 
 Created through the command (derived), from ae3e2f2.
@@ -802,6 +814,26 @@ No test yet.
 
 Test: `test/lists.test.tsx`, "adds and removes a list".
 
+Choice of the unit that gives the work (ff922c), mail 1798266720694-02eb4d, not the Council's: "a removed thing can be brought back, a removed list or view not yet in this first portal; say so where it is removed, with the command that does it as waiting for DNA." Test: `test/lists.test.tsx`, "adds and removes a list".
+
 ## R96
 
 No test yet.
+
+Updated through the command: text.
+
+## UC7.4
+
+Created through the command (derived), from ae3e2f2.
+
+## UC9.2
+
+Created through the command (derived), from ae3e2f2. Replaced the line of UC9: "- Extensions (derived) extensions: none, the page only reads".
+
+## UC13.3
+
+Created through the command (derived), from ae3e2f2.
+
+## R97
+
+Choice of the unit that gives the work (ff922c), mail 1798266720694-02eb4d, not the Council's: "the page says that it does not know whether it was recorded, keeps what was typed, and offers to look." Test: `test/no-answer.test.tsx`, "says that it does not know, keeps what was typed, and offers to look".

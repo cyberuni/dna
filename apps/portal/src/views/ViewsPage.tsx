@@ -88,6 +88,7 @@ function View({ view }: { view: ViewSummary }) {
 					{removing && (
 						<ConfirmRemove
 							name={view.name}
+							command="dna view remove"
 							onCancel={() => setRemoving(false)}
 							onConfirm={() => {
 								setRemoving(false)
@@ -101,27 +102,12 @@ function View({ view }: { view: ViewSummary }) {
 	)
 }
 
-/** Somebody whom no view includes, and who made none, can make one. */
+/** Somebody whom no view includes, and who made none, sees nothing to read. */
 export function NoView() {
-	const { acting, run } = useApp()
-	const [name, setName] = useState('')
 	return (
 		<>
-			<h1>No view yet</h1>
-			<p>No view includes you, and you made none. Make one to record and to read. It includes you.</p>
-			<form
-				className="row"
-				onSubmit={(e) => {
-					e.preventDefault()
-					run(() => viewAdd(name, [], acting), `Added the view ${name}.`)
-				}}
-			>
-				<label>
-					Name of your view
-					<input value={name} onChange={(e) => setName(e.target.value)} />
-				</label>
-				<button type="submit">Make the view</button>
-			</form>
+			<h1>No view</h1>
+			<p>No view includes you, and you made none. Choose who to act as, under Acting as.</p>
 		</>
 	)
 }

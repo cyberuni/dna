@@ -1202,13 +1202,19 @@ The commands followed a long chain of replacements with one request for each, 20
 
 An independent review, 2026-12-26 (decisions#D153). Each fact repeated the thousands of sources or scopes that it took over, and an answer grew with the square of what was recorded. It is given when the question names the roles. Updated: text.
 
+Cold judge, 2026-12-26. It did not say what goes when a datum replaced several, or names the role itself. Updated: text.
+
 ## R1111
 
 To tell of one fact, or of what is planned, a command read all that a field ever held, 2026-12-26 ([dna#118](https://github.com/cyberuni/dna/issues/118), decisions#D153). The brief of the work asked for the speed. The form is the agent's choice. Added.
 
+Cold judge, 2026-12-26. It could be read two ways which facts are left out, and when a corrected one is planned. Updated: text.
+
 ## R1112
 
 `datum show` read every fact of a thing to show 30, 2026-12-26 ([dna#113](https://github.com/cyberuni/dna/issues/113), decisions#D153). The brief of the work asked for the speed. The form is the agent's choice. Added.
+
+Cold judge, 2026-12-26. It could be read two ways whether ended facts are counted, and whether named ones go with the most. Updated: text.
 
 ## R1113
 

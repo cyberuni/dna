@@ -176,6 +176,8 @@ Revised on 2026-12-26 after an independent review found texts that were fresh fo
 
 A capture is never refused for what it says, so asking has to say it.
 
+[dna#145](https://github.com/cyberuni/dna/issues/145), 2026-12-27, found by a random test. The words are the agent's choice, and say what the code did for all but the fault. Updated: text.
+
 ## R822
 
 An actor wants to know what to look at again: it said open, and now it says closed.
@@ -343,6 +345,8 @@ Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: 
 ## R1152
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
+
+[dna#145](https://github.com/cyberuni/dna/issues/145), 2026-12-27, found by a random test. The words are the agent's choice, and say what the code did for all but the fault. Updated: text.
 
 ## R1153
 

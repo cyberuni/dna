@@ -1004,9 +1004,15 @@ fn a_reading_of_a_removed_thing_as_of_a_day_that_was_not_known_is_unclear() {
         assert_eq!(causes, [Cause::CannotTell(Why::UnclearMoment)], "{report:?}");
     };
     is_unclear(&w.report(answer));
+    // A start that was known, and is on no timeline, does not hide a removal.
+    let chapter = w.named("a chapter");
+    let off = w.put(read(ann).link(v::STARTS_AT, chapter));
+    let of_off = w.answer(&[off]);
+    assert_eq!(w.state(of_off), State::Unknown, "R821");
     let removal = w.put(NewDatum::new().link(v::REMOVES, ann));
     is_unclear(&w.report(answer));
-    assert_eq!(w.found(Some(&[removal])), [answer]);
+    assert_eq!(w.state(of_off), State::Stale, "R1152");
+    assert_eq!(w.found(Some(&[removal])), [answer, of_off]);
 }
 
 #[test]

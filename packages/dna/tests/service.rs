@@ -3037,6 +3037,44 @@ fn an_agent_whose_view_is_removed_while_it_runs_is_told() {
     by_identity.end();
 }
 
+/// A view that is replaced keeps its name, so nobody who uses it is locked out (capture#R1252).
+#[test]
+fn an_agent_whose_view_is_replaced_goes_on() {
+    let place = Place::new();
+    let me = place.me();
+    place
+        .dna(&["view", "add", "mission", "--by", &me, "--view", "chat"])
+        .unwrap();
+    let mission = place.dna(&["view", "list"]).unwrap()["views"][1]["id"].clone();
+    let mission = mission.as_str().unwrap();
+    let capture = json!({ "datums": [{ "content": "x" }] });
+    let mut by_name = Agent::new(&place, &["--by", &me, "--view", "mission"]);
+    let mut by_identity = Agent::new(&place, &["--by", &me, "--view", mission]);
+    assert_eq!(by_name.call("dna_capture", &capture)["isError"], false);
+    let replace = json!({ "datums": [{ "content": "the crew", "connects": { "replaces": mission } }] });
+    let second = by_name.call("dna_capture", &replace)["structuredContent"]["ids"][0].clone();
+    let second = second.as_str().unwrap();
+    for agent in [&mut by_name, &mut by_identity] {
+        assert_eq!(agent.call("dna_capture", &capture)["isError"], false);
+        assert_eq!(recorded_in(&place), mission);
+    }
+    let mut by_the_new_one = Agent::new(&place, &["--view", second]);
+    let as_me = json!({ "datums": [{ "content": "x" }], "by": me });
+    assert_eq!(by_the_new_one.call("dna_capture", &as_me)["isError"], false);
+    assert_eq!(recorded_in(&place), second);
+    // What asks a view to decide is told which one to name.
+    let (cause, message) = by_the_new_one.refusal("dna_recent", &json!({}));
+    assert_eq!(cause, "not-a-view");
+    assert!(message.contains(mission), "{message}");
+    // So is who starts one there with an author, who is looked up in the view.
+    let started = place.command(&["mcp", "--by", &me, "--view", second]).output().unwrap();
+    let told = String::from_utf8_lossy(&[started.stdout, started.stderr].concat()).into_owned();
+    assert!(!started.status.success() && told.contains(mission), "{told}");
+    by_name.end();
+    by_identity.end();
+    by_the_new_one.end();
+}
+
 /// R1257: the text of a view is erased, and another view gets its name.
 #[test]
 fn an_agent_is_told_when_the_name_of_its_view_leads_to_another_one() {

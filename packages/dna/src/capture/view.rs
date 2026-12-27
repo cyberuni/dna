@@ -5,7 +5,7 @@ use crate::{
     ask::{person, to_exclude, Network, Reader, Refusal, Schema, Settings, Whose},
     datum::{vocabulary as v, Id},
 };
-use std::rc::Rc;
+use std::{collections::HashSet, rc::Rc};
 
 /// A person or program that the store holds, or a new one with this name.
 #[derive(Clone, Debug, PartialEq)]
@@ -277,6 +277,24 @@ pub fn is_view<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool, Refusal
     Ok(false)
 }
 
+/// The view that this is, or in whose place it stands because it replaced it, directly or through others (store#K69). It is
+/// so also when the replacement was taken back: a view that was removed takes what names its identity too (R1252).
+pub fn view_replaced_by<N: Network + ?Sized>(network: &N, id: Id) -> Result<Option<Id>, Refusal> {
+    let (mut open, mut seen) = (vec![id], HashSet::new());
+    while let Some(id) = open.pop() {
+        if !seen.insert(id) {
+            continue;
+        }
+        if is_view(network, id)? {
+            return Ok(Some(id));
+        }
+        if let Some(datum) = network.find(id)? {
+            open.extend(datum.all(v::REPLACES));
+        }
+    }
+    Ok(None)
+}
+
 /// The view in which something is recorded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RecordIn {
@@ -301,9 +319,9 @@ impl RecordIn {
 /// named it is recorded in none. The new views will refuse that (`ask::inside::view_of_capture`).
 pub fn view_to_record_in<N: Network + ?Sized>(network: &N, named: Option<Id>) -> Result<RecordIn, Refusal> {
     if let Some(named) = named {
-        return match is_view(network, named)? {
-            true => Ok(RecordIn::View(named)),
-            false => Err(Refusal::NotAView(named)),
+        return match view_replaced_by(network, named)? {
+            Some(_) => Ok(RecordIn::View(named)),
+            None => Err(Refusal::NotAView(named)),
         };
     }
     let (mut only, mut are_several) = (None, false);

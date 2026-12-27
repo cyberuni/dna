@@ -132,6 +132,100 @@ fn what_is_no_view_is_refused_and_a_removed_one_takes_what_names_its_identity() 
     );
 }
 
+impl Both {
+    /// One datum with these connections, recorded in `main`.
+    fn connect(&mut self, by: &str, connects: Value) -> String {
+        let datums = json!([{ "content": "one", "connects": connects }]);
+        let made = self.ask(json!({ "do": "capture", "by": by, "datums": datums, "view": "main" }));
+        made["ids"][0].as_str().unwrap().into()
+    }
+
+    fn takes(&mut self, by: &str, view: &str) {
+        self.say(by, Some(view));
+        assert_eq!(self.last()["view"], json!(view), "R1252");
+    }
+}
+
+/// K69: what replaced a view stands in its place, however many came between.
+#[test]
+fn what_replaced_a_view_takes_what_is_recorded() {
+    let (mut both, _, mission, ada) = Both::two();
+    let second = both.connect(&ada, json!({ "replaces": mission }));
+    let third = both.connect(&ada, json!({ "replaces": second }));
+    let list = both.say(&ada, Some("main"));
+    let with_a_list = both.connect(&ada, json!({ "replaces": [list, mission] }));
+    for view in [&second, &third, &with_a_list, &mission] {
+        both.takes(&ada, view);
+    }
+    // The name goes on leading to the view that was set up with it.
+    both.say(&ada, Some("mission"));
+    assert_eq!(both.last()["view"], json!(mission));
+    both.say(&ada, None);
+    assert_eq!(both.last()["view"], Value::Null, "R1250");
+
+    // What replaced only a list never was a view, and neither was what only withdraws or removes one.
+    let of_a_list = both.connect(&ada, json!({ "replaces": list }));
+    let withdrawal = both.connect(&ada, json!({ "withdraws": second }));
+    for wrong in [of_a_list, withdrawal] {
+        let datums = json!([{ "content": "x" }]);
+        let asked = json!({ "do": "capture", "by": ada, "datums": datums, "view": wrong });
+        assert_eq!(both.refused(asked), "not-a-view", "R1252");
+    }
+}
+
+/// It is no view beside the one that it replaced, so a store with one view still has one.
+#[test]
+fn what_replaced_the_only_view_is_not_a_second_one() {
+    let mut both = Both::new();
+    let main = both.view("main", None);
+    let ada = both.last()["by"].as_str().unwrap().to_owned();
+    both.connect(&ada, json!({ "replaces": main }));
+    both.say(&ada, None);
+    assert_eq!(both.last()["view"], json!(main), "R1250");
+}
+
+/// Its identity goes on taking what is recorded, as that of a removed view does.
+#[test]
+fn what_replaced_a_view_and_was_taken_back_takes_what_names_its_identity() {
+    for how in ["withdraws", "removes"] {
+        let (mut both, _, mission, ada) = Both::two();
+        let second = both.connect(&ada, json!({ "replaces": mission }));
+        both.connect(&ada, json!({ how: second }));
+        both.takes(&ada, &second);
+        both.takes(&ada, &mission);
+        both.say(&ada, Some("mission"));
+        assert_eq!(both.last()["view"], json!(mission), "{how}");
+    }
+}
+
+/// What a view says is still read from the one that was set up. So a request that asks a view to decide is told which.
+#[test]
+fn what_replaced_a_view_decides_nothing_yet_and_the_refusal_names_the_view() {
+    let (mut both, _, mission, ada) = Both::two();
+    let thing = both.say(&ada, Some("main"));
+    // Bo writes a view of their own into a replacement, which must not let them erase or drop.
+    let datums = json!([
+        { "key": "bo", "content": "Bo" },
+        { "key": "second", "content": "second", "connects": { "replaces": mission } },
+        { "connects": { "view": "#second", "includes": "#bo" } },
+        { "connects": { "view": "#second", "may erase": "#bo" } },
+    ]);
+    let made = both.ask(json!({ "do": "capture", "by": "#bo", "datums": datums, "view": "main" }));
+    let (bo, second) = (&made["keys"]["bo"], &made["keys"]["second"]);
+    let before = both.last();
+    for asked in [
+        json!({ "do": "erase", "datums": [thing], "by": bo, "view": second }),
+        json!({ "do": "drop", "by": bo, "view": second }),
+        json!({ "do": "remove", "datum": thing, "by": bo, "view": second }),
+        json!({ "do": "view", "view": second }),
+    ] {
+        let (cause, message) = both.try_ask(&asked).unwrap_err();
+        assert_eq!(cause, "not-a-view", "R1253: {asked}");
+        assert!(message.contains(&mission), "{message}");
+    }
+    assert_eq!(both.last(), before, "nothing was recorded");
+}
+
 #[test]
 fn a_capture_that_sets_up_views_itself_is_recorded_in_the_first() {
     let mut both = Both::new();

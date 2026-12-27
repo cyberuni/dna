@@ -546,6 +546,8 @@ Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cy
 
 Cold judge, 2026-12-27, first round: J1, J6. Updated: text.
 
+Merge of the reworked definition, 2026-12-27: What replaced a view is a view for a capture, as K69 has it. Before, R1252 refused what R1211 describes. Decided by the coordinating agent. Updated: text.
+
 ## R1253
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
@@ -553,6 +555,8 @@ Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cy
 Cold judge, 2026-12-27, first round: J4, J5. Updated: text.
 
 Cold judge, 2026-12-27, second round: J14. Updated: text.
+
+Merge of the reworked definition, 2026-12-27: A replacement of a view takes what is recorded and decides nothing yet. Decided by the agent. Updated: text.
 
 ## R1254
 

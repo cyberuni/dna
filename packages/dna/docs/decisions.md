@@ -1128,7 +1128,7 @@ The word is `recorded in view`. People name a field `recorded in`, for a year or
 
 - The first view of a store is recorded in itself, so no store has a view that is recorded nowhere. Any later one is recorded in the view in use.
 - A capture that names no view goes to the only one. With several it names none, and is not refused yet. The switch refuses it (R1200). Refusing it now would stop programs of an older DNA before the new views give them anything.
-- What is no view is refused. A removed view that a program names by its identity still takes what is recorded, because ask#R1147 lets such a program go on. The command line refuses a removed view already (reach#R1185).
+- What is no view, and replaced none, is refused. What replaced a view takes a capture, because it stands in the place of that view (K69). It decides nothing before the switch, or whoever replaces a view could give themselves the right to erase. So a request that a view decides is refused when it names one, and is told the view to name. A removed view that a program names by its identity still takes what is recorded, because ask#R1147 lets such a program go on. The command line refuses a removed view already (reach#R1185).
 - An erasure goes to the view that its request names, which is the one that allows it. The command line names no view there more often than before, because that would let more people erase. So an erasure that names none is recorded in the only view, or in none.
 - `by` stays beside it. It says who recorded something, and the view says where. Neither says who may do so. The owner on 2026-12-27: "don't couple `--by` with authorization."
 - `datum show` of a view does not list what was recorded there, as it does not list for a person all that person recorded.

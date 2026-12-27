@@ -244,6 +244,8 @@ The rest of the last finding of the cold judge, as the brief of the work asked, 
 
 Taken back, 2026-12-26, as the coordinating agent asked: the widening of UC30.4, E712 and R724 to "another store" moves to [dna#127](https://github.com/cyberuni/dna/issues/127), and the text is that of c0306b1 again.
 
+The last review of dna#129, 2026-12-26 (decisions#D158): cases that DNA cannot notice. Updated: text.
+
 ## UC32
 
 Added for decisions#D88, from what cynapse needs.
@@ -408,6 +410,8 @@ The judge, 2026-12-26, second round: shorter, because most of the findings were 
 
 The judge, 2026-12-26, third round: one more case that the files do not tell, and clearer words. Updated: text.
 
+The last review of dna#129, 2026-12-26 (decisions#D158): cases that DNA cannot notice. Updated: text.
+
 ## R1127
 
 The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). What DNA cannot notice was spread over three statements. Added.
@@ -415,3 +419,5 @@ The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, 
 The judge, 2026-12-26, third round: one more case that the files do not tell, and clearer words. Updated: text.
 
 The judge, 2026-12-26, fourth round. Updated: text.
+
+The last review of dna#129, 2026-12-26 (decisions#D158): cases that DNA cannot notice. Updated: text.

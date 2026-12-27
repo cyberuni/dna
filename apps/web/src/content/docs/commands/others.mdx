@@ -88,7 +88,7 @@ To say only that a message refers to somebody, add a fact: `dna fact add <messag
 
 One small service has the store open, and the commands ask it. The first command starts it, and it stops by itself after an hour without a request, or after five minutes when the file of the store was deleted. You do not need to manage it. While it runs, a file beside the store, ending in `.door`, tells the commands how to reach it.
 
-`dna service status` tells whether it runs, and its version. `dna service restart` starts one from the DNA that is on the machine now, such as after you built a newer one. A stop and a restart wait for a [copy](/dna/using/copies/) that is being made, unless you add `--now`: that copy then ends unfinished. When the file of the store is gone, a restart is refused, because it would begin an empty store.
+`dna service status` tells whether it runs, and its version. `dna service restart` starts one from the DNA that is on the machine now, such as after you built a newer one. A stop and a restart wait for a [copy](/dna/using/copies/) that is being made, unless you add `--now`: that copy then ends unfinished. When the file of the store was deleted or moved, a restart is refused, because it would begin an empty store.
 
 ## Update DNA
 

@@ -608,6 +608,8 @@ Cold judge for R571, 2026-12-23. R571 refuses a restart when the file is gone. U
 
 The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
 
+The judge of the third round, 2026-12-26: an older gap. Updated: text.
+
 ## UC36.6
 
 Added on 2026-12-23 for D110.

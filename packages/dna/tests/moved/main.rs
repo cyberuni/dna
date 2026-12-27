@@ -704,7 +704,7 @@ fn an_empty_file_instead_of_a_deleted_store_is_a_new_one() {
 /// copy#R1127
 #[test]
 fn some_files_do_not_tell_that_something_is_missing() {
-    let ways: [fn(&Place); 5] = [
+    let ways: [fn(&Place); 6] = [
         |place| {
             // The log lost its end just after a change.
             let length = fs::metadata(place.at("a/x.dna-wal")).unwrap().len();
@@ -727,6 +727,18 @@ fn some_files_do_not_tell_that_something_is_missing() {
             reader.execute_batch("begin; select count(*) from datum").unwrap();
             place.say("a/x.dna", "newest", 1).unwrap();
             place.kill("a/x.dna");
+            let other = rusqlite::Connection::open(place.at("a/x.dna")).unwrap();
+            other
+                .query_row("pragma wal_checkpoint(passive)", [], |_| Ok(()))
+                .unwrap();
+            place.copies("a/x.dna", "b/x.dna", FILE);
+        },
+        |place| {
+            // Another program put a part of the log into the file, after a stop.
+            let reader = rusqlite::Connection::open(place.at("a/x.dna")).unwrap();
+            reader.execute_batch("begin; select count(*) from datum").unwrap();
+            place.say("a/x.dna", "newest", 1).unwrap();
+            place.dna("a/x.dna", &["service", "stop"]).unwrap();
             let other = rusqlite::Connection::open(place.at("a/x.dna")).unwrap();
             other
                 .query_row("pragma wal_checkpoint(passive)", [], |_| Ok(()))

@@ -268,7 +268,7 @@ flowchart TD
   S([A person controls the service of a store])
   S -->|E537: asks for its state| s1[Told it, and nothing is started or stopped]
   S -->|E546: asks for its state, and it runs and does not answer| s10[Told so]
-  S -->|E538: starts or restarts it, none runs, and E558 does not hold| s2[One is started from the current program]
+  S -->|E538: starts or restarts it, none runs, E558 does not hold, and nothing else refuses it| s2[One is started from the current program]
   S -->|E539: starts it, and one runs| s3[Told so, and it goes on]
   S -->|E540: stops it, and one runs that makes no copy| s4[It ends, and none runs]
   S -->|E547: stops or restarts it, by the name it was started for, and it is making a copy| s11[Told so, and it goes on until the copy ended, and ends then]
@@ -701,7 +701,7 @@ flowchart TD
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#{D107, D110} -->
 - **R568** (assumed) When the service of a store runs and does not answer within 20 seconds, a person who asks for its state is told so (E546).
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D107 -->
-- **R569** (assumed) When a person stops or restarts a service that is making a copy, by the name it was started for, did not ask to go on without waiting, and is not refused (R571), the person is told for which store DNA waits. The service goes on answering, and ends once it makes no copy, also none that was begun meanwhile. When the person ends the command meanwhile, the service is neither stopped nor restarted (E547).
+- **R569** (assumed) When a person stops or restarts a service that is making a copy, by the name it was started for, did not ask to go on without waiting, and is not refused (R563, R571), the person is told for which store DNA waits. The service goes on answering, and ends once it makes no copy, also none that was begun meanwhile. When the person ends the command meanwhile, the service is neither stopped nor restarted (E547).
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D110 -->
 - **R1125** (assumed) When a person asks for the state of a service or stops it, only a service that was started for the location they name counts as the one of that store. A service that has the same file open under another name is neither told of nor stopped. A start or a restart ends that one, as a request does, and is refused when it goes on, as during a copy (R1103, R1104, R1107) (E537, E538, E540, E542).
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D157 -->

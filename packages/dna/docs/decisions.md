@@ -1091,3 +1091,9 @@ What would change it: a way to say in a command that a view is meant, or a rule 
 A review found that `fact add` recorded a fact and then said that it was refused, so a retry recorded it twice. A word that could link is looked up after the fact is recorded, and that lookup was refused for the name of a removed view. What only adds a hint is now left out when it cannot be worked out, whatever the cause.
 Alternatives: each lookup is done before the write, which refuses a write for the sake of a hint; only the refusal for a removed view is caught, which leaves the next one.
 What would change it: a hint that a person cannot do without, which then belongs in the answer that the write gives.
+
+**D220. The version of Rust is pinned.** Owner, on 2026-12-27: "Yes, let's pin the Rust version too."
+GitHub's machines bring a Rust of their own, and an update there can make a check fail on code that nobody changed. `rust-toolchain.toml` names the version for the checks, the nights and the releases. It is 1.100.1, which those machines had on that day. The oldest version that DNA builds with is another thing, and stays in `Cargo.toml`.
+The cost: once GitHub's machines bring a newer one, each run first loads the pinned one, and somebody has to raise it.
+Alternatives: the version of the machine, as before; or `stable`, which changes by itself every six weeks.
+What would change it: loading it takes so long that it holds up the checks.

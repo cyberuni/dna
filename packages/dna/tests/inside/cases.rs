@@ -1,9 +1,12 @@
 //! The definition by hand: each row of the table of kinds, and each case that had to be decided.
 
-use crate::world::{entry, Entry, To, World};
+use crate::{
+    model::Moment,
+    world::{entry, Entry, To, World},
+};
 use dna::{
     ask::{
-        inside::{about, can_take_out, is_in, view_of_capture, Keys},
+        inside::{about, can_take_out, is_in, members_seen, view_of_capture, Keys},
         Refusal,
     },
     datum::{vocabulary as v, Id},
@@ -179,6 +182,35 @@ fn an_entry_that_was_replaced_goes_on_bringing_in() {
     assert!(!world.sees(mission, tom), "nothing that took its place holds");
 }
 
+/// K64: what stands in the place of an entry says what that one brings in.
+#[test]
+fn an_entry_that_was_replaced_brings_in_what_the_new_one_is_about() {
+    for in_mission in [true, false] {
+        let (mut world, main, mission) = two_views();
+        let place = Some(if in_mission { mission } else { main });
+        let [crew, tom, ben, text] = [(); 4].map(|()| world.thing(Some(main)));
+        let on_crew = |who: usize| [(v::SET, crew), (v::MEMBER, who)];
+        let wrong = world.say(Some(mission), &on_crew(tom));
+        assert!(world.sees(mission, tom) && !world.sees(mission, ben));
+        let right = world.say(place, &[&on_crew(ben)[..], &[(v::REPLACES, wrong)]].concat());
+        assert!(!world.sees(mission, tom), "nothing that holds is about them");
+        assert!(world.sees(mission, ben) && world.sees(mission, right) && !world.sees(mission, wrong));
+        for at in [tom, wrong, ben, right] {
+            assert!(world.sees_at(history(&world), mission, at));
+        }
+        // A replacement that names nothing says it of the one before it, and not of the first.
+        let again = world.say(place, &[(v::REPLACES, right)]);
+        assert!(world.sees(mission, ben) && world.sees(mission, again) && !world.sees(mission, tom));
+        world.say(Some(main), &[(v::REMOVES, again)]);
+        assert!(!world.sees(mission, ben) && !world.sees(mission, tom));
+        // An alias that was given to the wrong one.
+        let wrong = world.say(Some(mission), &[(v::ALIAS, text), (v::OF, tom)]);
+        assert!(world.sees(mission, tom));
+        world.say(place, &[(v::ALIAS, text), (v::OF, ben), (v::REPLACES, wrong)]);
+        assert!(!world.sees(mission, tom) && world.sees(mission, ben));
+    }
+}
+
 /// R1194 (G2): a membership is moved from one list to another.
 #[test]
 fn what_a_replacement_replaces_need_not_be_in() {
@@ -215,8 +247,8 @@ fn a_correction_or_a_recording_of_several_is_seen_when_one_is() {
     assert!(world.sees(mission, made[2]) && !world.sees(mission, made[0]));
 }
 
-fn history(world: &World) -> crate::model::Moment {
-    crate::model::Moment {
+fn history(world: &World) -> Moment {
+    Moment {
         for_history: true,
         ..world.now()
     }
@@ -275,11 +307,6 @@ fn a_list_gives_its_members_and_not_theirs() {
     assert!(world.sees(mission, ben) && world.sees(mission, joined));
     world.say(Some(main), &[(v::REMOVES, membership)]);
     assert!(!world.sees(mission, crew));
-    // Somebody who is on it only in a story is in as well: scope does not matter here.
-    let (story, king) = (world.thing(Some(main)), world.thing(Some(main)));
-    let on_list = [(v::SET, teams), (v::MEMBER, king), (v::CLAIMED_IN, story)];
-    world.say(Some(main), &on_list);
-    assert!(world.sees(mission, king));
     // A list that is only in the view, and not included, brings no member.
     let list = world.thing(Some(mission));
     world.say(Some(main), &[(v::SET, list), (v::MEMBER, mara)]);
@@ -362,7 +389,7 @@ fn a_saying_goes_with_what_it_is_about() {
     world.include(mission, job);
     assert!(world.sees(mission, fact));
     // What is not recorded by the moment is refused.
-    let before = crate::model::Moment {
+    let before = Moment {
         capture: world.model.all[inclusion].capture - 2,
         ..world.now()
     };
@@ -379,9 +406,11 @@ fn a_capture_that_names_no_view_goes_to_the_only_one() {
     assert_eq!(view_of_capture(None, &[main]), Ok(Some(main)));
     assert_eq!(view_of_capture(None, &[main, mission]), Err(Refusal::NoView));
     assert_eq!(view_of_capture(Some(mission), &[main, mission]), Ok(Some(mission)));
+    // `there` has no view that is removed. One that is named is taken all the same.
+    assert_eq!(view_of_capture(Some(mission), &[main]), Ok(Some(mission)));
     // What was recorded in no view is in none, until somebody includes it or says something of it there.
     let loose = world.thing(None);
-    for view in 0..world.ids.len() {
+    for view in (0..world.ids.len()).filter(|view| *view != loose) {
         assert!(!world.sees(view, loose));
     }
 }
@@ -512,7 +541,7 @@ fn a_question_about_the_past_is_told_what_was_in_the_view_then() {
         Some(main),
         &[&[(v::SET, list), (v::MEMBER, tom)][..], &from_to].concat(),
     );
-    let on = |day: i64| crate::model::Moment {
+    let on = |day: i64| Moment {
         date: day * 86_400_000_000,
         ..world.now()
     };
@@ -522,7 +551,7 @@ fn a_question_about_the_past_is_told_what_was_in_the_view_then() {
     );
     let before = world.now();
     world.exclude(mission, list);
-    let on_then = crate::model::Moment {
+    let on_then = Moment {
         date: before.date / 2,
         ..before
     };
@@ -532,4 +561,181 @@ fn a_question_about_the_past_is_told_what_was_in_the_view_then() {
         is_in(&told, world.look(mission, world.now()), world.ids[list]),
         Ok(false)
     );
+}
+
+/// K61, K65: Tom joins the crew at the third chapter of a story, and the view includes the crew.
+#[test]
+fn a_list_in_a_story_is_read_on_the_timeline_of_that_story() {
+    let (mut world, main, mission) = two_views();
+    let [crew, mara, tom, king, place] = [(); 5].map(|()| world.thing(Some(main)));
+    let (story, chapters, _) = world.story(Some(main), 4);
+    let other = world.thing(Some(main));
+    world.include(mission, crew);
+    world.include(mission, place);
+    world.say(Some(main), &[(v::SET, crew), (v::MEMBER, mara)]);
+    let joins = [(v::SET, crew), (v::MEMBER, tom), (v::CLAIMED_IN, story)];
+    world.say(Some(main), &[&joins[..], &[(v::STARTS_AT, chapters[2])]].concat());
+    world.say(Some(main), &[(v::SET, crew), (v::MEMBER, king), (v::CLAIMED_IN, other)]);
+    let now = world.now();
+    let sees = |scopes: [Option<usize>; 2], chapter: Option<usize>| {
+        let moment = Moment { scopes, chapter, ..now };
+        [mara, tom, king, place].map(|at| world.sees_at(moment, mission, at))
+    };
+    assert_eq!(sees([None, None], None), [true, false, false, true], "no story");
+    assert_eq!(sees([Some(story), None], None), [true, true, false, true], "the end");
+    assert_eq!(sees([Some(story), None], Some(chapters[1])), [true, false, false, true]);
+    assert_eq!(sees([Some(story), None], Some(chapters[2])), [true, true, false, true]);
+    assert_eq!(sees([Some(other), None], None), [true, false, true, true]);
+    assert_eq!(sees([Some(story), Some(other)], None), [true, true, true, true]);
+}
+
+/// K61: what the view itself says is of no scope, and a chapter is after all dates.
+#[test]
+fn what_a_view_says_is_the_same_in_a_story() {
+    let (mut world, main, mission) = two_views();
+    let [ann, ben] = [(); 2].map(|()| world.thing(Some(main)));
+    let (story, chapters, _) = world.story(Some(main), 2);
+    let date = Entry {
+        date: Some(100 * 86_400_000_000),
+        links: vec![],
+    };
+    let date = world.capture(None, &[date])[0];
+    let included = [(v::VIEW, mission), (v::INCLUDES, ann), (v::CLAIMED_IN, story)];
+    world.say(Some(mission), &included);
+    world.say(
+        Some(mission),
+        &[(v::VIEW, mission), (v::INCLUDES, ben), (v::STARTS_AT, date)],
+    );
+    let early = Moment { date: 0, ..world.now() };
+    let in_story = Moment {
+        scopes: [Some(story), None],
+        chapter: Some(chapters[0]),
+        ..early
+    };
+    assert!(world.sees_at(early, mission, ann) && !world.sees_at(early, mission, ben));
+    assert!(world.sees_at(in_story, mission, ann) && world.sees_at(in_story, mission, ben));
+}
+
+/// K65: what is said of a view is seen in it, wherever it was recorded.
+#[test]
+fn a_view_is_in_itself() {
+    let (mut world, main, mission) = two_views();
+    let current_date = world.thing(Some(mission));
+    let fact = world.fact(Some(main), mission, current_date);
+    assert!(world.sees(mission, mission) && world.sees(mission, fact));
+    // It does not take itself out.
+    world.exclude(mission, mission);
+    assert!(world.sees(mission, fact));
+    let can = |of: usize| can_take_out(&world.told(world.now()), world.ids[of], world.ids[mission]).unwrap();
+    assert!(!can(mission) && can(main));
+}
+
+/// K66: a membership with two members, of whom one is taken out.
+#[test]
+fn a_membership_is_seen_with_the_members_that_are() {
+    let (mut world, main, mission) = two_views();
+    let [crew, mara, ben] = [(); 3].map(|()| world.thing(Some(main)));
+    let both = world.say(Some(mission), &[(v::SET, crew), (v::MEMBER, mara), (v::MEMBER, ben)]);
+    let shown = |world: &World| {
+        let told = world.told(world.now());
+        members_seen(&told, world.look(mission, world.now()), world.ids[both]).unwrap()
+    };
+    assert_eq!(shown(&world), [world.ids[mara], world.ids[ben]]);
+    world.exclude(mission, ben);
+    assert!(world.sees(mission, both) && world.sees(mission, mara) && !world.sees(mission, ben));
+    assert_eq!(shown(&world), [world.ids[mara]]);
+    world.exclude(mission, mara);
+    assert!(!world.sees(mission, both), "no member is left");
+    world.include(mission, mara);
+    world.exclude(mission, crew);
+    assert!(!world.sees(mission, both), "the list is needed");
+}
+
+/// K65: two crews have Tom, and the one that is included later took them out.
+#[test]
+fn what_one_view_takes_out_can_come_through_another() {
+    for takes_out in [0, 1] {
+        let (mut world, main, mission) = two_views();
+        let tom = world.thing(Some(main));
+        let crews = [(); 2].map(|()| world.view(Some(main)));
+        for crew in crews {
+            world.include(crew, tom);
+            world.include(mission, crew);
+        }
+        world.exclude(crews[takes_out], tom);
+        assert!(world.sees(mission, tom), "{takes_out}");
+    }
+}
+
+/// R1199: what a view says holds for each view that it is merged with.
+#[test]
+fn a_saying_can_be_taken_out_of_a_view_that_is_merged_with_the_one_that_includes_it() {
+    let (mut world, main, mission) = two_views();
+    let other = world.view(Some(main));
+    let [tom, job] = [(); 2].map(|()| world.thing(Some(main)));
+    let fact = world.fact(Some(main), tom, job);
+    world.include(other, fact);
+    let can =
+        |world: &World, at: usize| can_take_out(&world.told(world.now()), world.ids[mission], world.ids[at]).unwrap();
+    assert!(!can(&world, fact) && can(&world, other));
+    world.say(Some(main), &[(v::DUPLICATE, other), (v::OF, mission)]);
+    assert!(can(&world, fact) && !can(&world, other), "the two are one view now");
+}
+
+/// K61 (ask#R972): Tom goes from one crew to another, and what a view says is followed by something else.
+#[test]
+fn what_follows_a_membership_or_an_inclusion_ends_it() {
+    let (mut world, main, mission) = two_views();
+    let [first, second, third, tom, ben] = [(); 5].map(|()| world.thing(Some(main)));
+    world.include(mission, first);
+    let was = world.say(Some(main), &[(v::SET, first), (v::MEMBER, tom)]);
+    assert!(world.sees(mission, tom));
+    let goes = world.say(Some(main), &[(v::SET, second), (v::MEMBER, tom), (v::FOLLOWS, was)]);
+    assert!(!world.sees(mission, tom));
+    // What was removed by its start never held, so it ended nothing.
+    world.say(Some(main), &[(v::REMOVES, goes)]);
+    assert!(world.sees(mission, tom));
+    let inclusion = world.include(mission, ben);
+    assert!(world.sees(mission, ben));
+    world.say(
+        Some(mission),
+        &[(v::VIEW, mission), (v::INCLUDES, second), (v::FOLLOWS, inclusion)],
+    );
+    assert!(world.sees(mission, second) && !world.sees(mission, ben));
+    // Of several that one replaced, the first says what follows it.
+    let other = world.say(Some(main), &[(v::SET, first), (v::MEMBER, ben)]);
+    world.say(Some(main), &[(v::SET, third), (v::MEMBER, ben), (v::FOLLOWS, other)]);
+    assert!(!world.sees(mission, ben));
+    let both = [
+        (v::SET, first),
+        (v::MEMBER, ben),
+        (v::REPLACES, was),
+        (v::REPLACES, other),
+    ];
+    let both = world.say(Some(main), &both);
+    assert!(world.sees(mission, ben));
+    world.say(Some(main), &[(v::WITHDRAWS, both)]);
+    let both = [
+        (v::SET, first),
+        (v::MEMBER, ben),
+        (v::REPLACES, other),
+        (v::REPLACES, was),
+    ];
+    world.say(Some(main), &both);
+    assert!(!world.sees(mission, ben));
+}
+
+/// K61 (ask#R1032): two removals that remove each other, because one replaced what the other removes.
+#[test]
+fn of_removals_in_a_circle_the_later_one_counts() {
+    let (mut world, main, mission) = two_views();
+    let [crew, tom] = [(); 2].map(|()| world.thing(Some(main)));
+    world.include(mission, crew);
+    let membership = world.say(Some(main), &[(v::SET, crew), (v::MEMBER, tom)]);
+    let first = world.say(Some(main), &[(v::REMOVES, membership)]);
+    let back = world.say(Some(main), &[(v::REMOVES, first)]);
+    assert!(world.sees(mission, tom));
+    let again = [(v::REPLACES, first), (v::REMOVES, membership), (v::REMOVES, back)];
+    world.say(Some(main), &again);
+    assert!(!world.sees(mission, tom), "the one said last removes the other");
 }

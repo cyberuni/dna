@@ -40,6 +40,12 @@ struct Maker {
     dates: Vec<At>,
     /// What says of each view that it includes Ada. DNA asks of these today whether a view is removed, so they stay.
     kept: Vec<At>,
+    /// A story with a timeline, its chapters, and one that has none.
+    story: At,
+    chapters: Vec<At>,
+    other: At,
+    /// How many captures there were when all of this was there.
+    begins: usize,
     said: Vec<String>,
 }
 
@@ -56,13 +62,21 @@ impl Maker {
         for _ in 0..3 {
             views.push(world.view(Some(first)));
         }
-        let kept = views.iter().map(|view| view + 2).collect();
+        let mut kept: Vec<At> = views.iter().map(|view| view + 2).collect();
+        let (story, chapters, said) = world.story(Some(first), 4);
+        kept.extend(said);
+        let other = world.thing(Some(first));
+        let begins = world.captures;
         Maker {
             dice: Dice(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1),
             world,
             views,
             dates,
             kept,
+            story,
+            chapters,
+            other,
+            begins,
             said: vec![],
         }
     }
@@ -130,9 +144,20 @@ impl Maker {
         };
         let is_removal = !self.world.model.removes(old).is_empty();
         if is_removal {
-            // It says the same or nothing, so that no two removals go round in a circle.
-            if self.dice.chance(2) {
-                links.extend(again(self, Role::Removes, v::REMOVES));
+            let To::There(other) = self.entry_to_correct() else {
+                return links;
+            };
+            // Today the views say who may remove them, so these go no such ways.
+            let is_free = !self.is_of_a_view(old) && !self.is_of_a_view(other);
+            match self.dice.roll(4) {
+                0 => {}
+                1 => links.extend(again(self, Role::Removes, v::REMOVES)),
+                // Something else, also a removal that removes this one, which makes a circle.
+                2 if is_free => links.push((v::REMOVES, To::There(other))),
+                3 if is_free && !self.world.model.removes(other).is_empty() => {
+                    links.push((v::REPLACES, To::There(other)));
+                }
+                _ => {}
             }
             return links;
         }
@@ -178,7 +203,11 @@ impl Maker {
                 (v::FIELD, field),
                 (v::VALUE, self.some_thing()),
             ],
-            5..=7 => vec![(v::SET, self.anything(count)), (v::MEMBER, self.anything(count))],
+            5..=7 => {
+                let members = (0..=self.dice.roll(2)).map(|_| (v::MEMBER, self.anything(count)));
+                let members: Vec<_> = members.collect();
+                [vec![(v::SET, self.anything(count))], members].concat()
+            }
             8 => vec![(v::ALIAS, self.some_thing()), (v::OF, self.anything(count))],
             9 => vec![(v::DUPLICATE, self.some_thing()), (v::OF, field)],
             10 => match self.dice.roll(3) {
@@ -214,15 +243,29 @@ impl Maker {
             links.push((v::WITHDRAWS, self.entry_to_correct()));
         }
         let is_scoped = |(role, _): &(Id, To)| [v::SET, v::VIEW].contains(role);
-        if links.iter().any(is_scoped) && self.dice.chance(8) {
-            links.push((v::CLAIMED_IN, self.some_thing()));
+        if links.iter().any(is_scoped) && self.dice.chance(4) {
+            let scope = match self.dice.roll(5) {
+                0..=2 => To::There(self.story),
+                3 => To::There(self.other),
+                _ => self.some_thing(),
+            };
+            links.push((v::CLAIMED_IN, scope));
+        }
+        if links.iter().any(is_scoped) && self.dice.chance(4) {
+            let mut before = self.entries();
+            before.retain(|at| !self.has(*at, Role::Set).is_empty() || !self.has(*at, Role::View).is_empty());
+            if !before.is_empty() {
+                links.push((v::FOLLOWS, To::There(self.dice.one(&before))));
+            }
         }
         let is_dated = |(role, _): &(Id, To)| [v::SET, v::VIEW, v::REMOVES].contains(role);
         if links.iter().any(is_dated) && self.dice.chance(4) {
+            let is_told = links.contains(&(v::CLAIMED_IN, To::There(self.story))) && !self.dice.chance(6);
+            let points = if is_told { &self.chapters } else { &self.dates };
             let from = self.dice.roll(2);
-            links.push((v::STARTS_AT, To::There(self.dates[from])));
+            links.push((v::STARTS_AT, To::There(points[from])));
             if self.dice.chance(2) {
-                links.push((v::ENDS_AT, To::There(self.dates[from + 1])));
+                links.push((v::ENDS_AT, To::There(points[from + 1])));
             }
         }
         links
@@ -272,13 +315,23 @@ fn check_world(seed: u64, store: Box<dyn Store>, met: &mut Met) {
     }
     let context = format!("seed {seed}\n{}", maker.said.join("\n"));
     let last = maker.world.captures - 1;
-    // All views are there from the sixth capture on.
-    let early = 6 + maker.dice.roll(last - 6);
-    for (capture, for_history) in [(early, false), (last, false), (last, true)] {
+    let early = maker.begins + maker.dice.roll(last - maker.begins);
+    let (story, other) = (Some(maker.story), Some(maker.other));
+    let chapter = maker.dice.one(&maker.chapters);
+    let asked = [
+        (early, false, [None; 2], None),
+        (last, false, [None, other], None),
+        (last, true, [None; 2], None),
+        (last, seed % 4 == 0, [story, None], Some(chapter)),
+        (early, false, [story, other], None),
+    ];
+    for (capture, for_history, scopes, chapter) in asked {
         let moment = Moment {
             capture,
             date: maker.dice.one(&[50, 150, 250, 40_000]) * DAY,
             for_history,
+            scopes,
+            chapter,
         };
         maker.world.check(moment, &maker.views, &context);
     }

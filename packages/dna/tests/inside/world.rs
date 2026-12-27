@@ -3,7 +3,7 @@
 use crate::model::{self, Answers, At, Kind, Moment, Role};
 use dna::{
     ask::{
-        inside::{about, is_in, is_seen, Change, Looked, Whole},
+        inside::{about, is_in, is_seen, members_seen, Change, Looked, Whole},
         moment, Reader, RecordedBy, Refusal, Settings, Whose, WorldTime,
     },
     capture::{Capture, NewDatum, Ref},
@@ -144,6 +144,9 @@ impl World {
             v::RECORDED => Role::Recorded,
             v::STARTS_AT => Role::StartsAt,
             v::ENDS_AT => Role::EndsAt,
+            v::FOLLOWS => Role::Follows,
+            v::CLAIMED_IN => Role::ClaimedIn,
+            v::TIMELINE => Role::Timeline,
             _ if role == self.excludes => Role::Excludes,
             _ => Role::Other,
         }
@@ -226,21 +229,49 @@ impl World {
             capture: self.captures - 1,
             date: 2 * START,
             for_history: false,
+            scopes: [None; 2],
+            chapter: None,
         }
+    }
+
+    /// A story with a timeline of its own, and the points of that. Gives the story, the points, and what says so.
+    pub fn story(&mut self, view: Option<At>, points: usize) -> (At, Vec<At>, Vec<At>) {
+        let (story, line) = (self.thing(view), self.thing(view));
+        let mut said = vec![self.say(view, &[(v::SUBJECT, story), (v::TIMELINE, line)])];
+        let points: Vec<At> = (0..points).map(|_| self.thing(view)).collect();
+        for point in &points {
+            said.push(self.say(view, &[(v::SET, line), (v::MEMBER, *point)]));
+        }
+        (story, points, said)
     }
 
     pub fn told(&self, moment: Moment) -> Told<'_> {
         let recording = self.model.all.iter().rposition(|one| one.capture <= moment.capture);
-        let settings = Settings {
-            view: None,
-            recorded_by: recording.map(|at| RecordedBy::Datum(self.ids[at])),
-            world_time: Some(WorldTime::Time(moment.date)),
-            scopes: vec![None],
-            whose: Whose::Every,
-            now: START + self.captures as i64,
+        let reader = |scope: Option<At>, world_time: Option<WorldTime>| {
+            let settings = Settings {
+                view: None,
+                recorded_by: recording.map(|at| RecordedBy::Datum(self.ids[at])),
+                world_time,
+                scopes: vec![scope.map(|scope| self.ids[scope])],
+                whose: Whose::Every,
+                now: START + self.captures as i64,
+            };
+            Reader::new(&*self.store, &settings).expect("a question")
         };
+        let date = moment.chapter.map_or(moment.date, |_| i64::MAX);
+        let dates = reader(None, Some(WorldTime::Time(date)));
+        let mut scopes = vec![];
+        for scope in moment.scopes.iter().flatten() {
+            let time = match (moment.chapter, dates.has_own_timeline(self.ids[*scope]).unwrap()) {
+                (Some(chapter), _) => Some(WorldTime::Point(self.ids[chapter])),
+                (None, true) => None,
+                (None, false) => Some(WorldTime::Time(date)),
+            };
+            scopes.push((self.ids[*scope], reader(Some(*scope), time)));
+        }
         Told {
-            reader: Reader::new(&*self.store, &settings).expect("a question"),
+            dates,
+            scopes,
             world: self,
         }
     }
@@ -261,6 +292,9 @@ impl World {
                 let inside = is_in(&told, look, *id).unwrap();
                 assert_eq!(inside, answers.within[*view].contains(&at), "K65: {whether}");
                 assert_eq!(is_seen(&told, look, *id).unwrap(), seen[at], "K66: {whether}");
+                let members = members_seen(&told, look, *id).unwrap();
+                let members: Vec<At> = members.iter().map(|id| self.places[id]).collect();
+                assert_eq!(members, answers.members_shown(at, &seen), "K66, members: {whether}");
             }
         }
     }
@@ -288,22 +322,25 @@ impl World {
 /// What the store tells for one moment. What holds is decided by the reader that DNA has, for a question that takes in what
 /// everybody recorded.
 pub struct Told<'w> {
-    reader: Reader<'w, dyn Store>,
+    /// Reads the timeline of dates.
+    dates: Reader<'w, dyn Store>,
+    /// One for each scope that the question names, which reads the timeline of that.
+    scopes: Vec<(Id, Reader<'w, dyn Store>)>,
     world: &'w World,
 }
 
 impl Told<'_> {
     fn attached(&self, to: Id, role: Id) -> Result<Vec<Id>, Refusal> {
-        let found = self.reader.network().attached(to, Some(role))?;
-        let recorded = found.into_iter().filter(|(_, id)| *id <= self.reader.moment_cut());
+        let found = self.dates.network().attached(to, Some(role))?;
+        let recorded = found.into_iter().filter(|(_, id)| *id <= self.dates.moment_cut());
         Ok(recorded.map(|(_, id)| id).collect())
     }
 
-    /// Those that hold at the date that is asked about, whatever scope they name.
+    /// Those that hold by the timeline of dates, whatever scope they name.
     fn holding(&self, to: Id, role: Id) -> Result<Vec<Datum>, Refusal> {
         let mut holding = vec![];
         for id in self.attached(to, role)? {
-            if self.reader.stands(id)? && self.reader.holds_in_time(id, None)? {
+            if self.dates.stands(id)? && self.dates.holds_in_time(id, None)? {
                 holding.extend(self.find(id)?);
             }
         }
@@ -313,16 +350,16 @@ impl Told<'_> {
 
 impl Whole for Told<'_> {
     fn find(&self, id: Id) -> Result<Option<Datum>, Refusal> {
-        let is_recorded = id <= self.reader.moment_cut();
+        let is_recorded = id <= self.dates.moment_cut();
         Ok(self
-            .reader
+            .dates
             .datum(id)?
             .filter(|_| is_recorded)
             .map(|datum| (*datum).clone()))
     }
 
     fn stands(&self, id: Id) -> Result<bool, Refusal> {
-        Ok(self.reader.stands(id)? && self.reader.removals(id)?.is_empty())
+        Ok(self.dates.stands(id)? && self.dates.what_removed(id, None)?.is_empty())
     }
 
     fn replaced_by(&self, id: Id) -> Result<Vec<Id>, Refusal> {
@@ -330,7 +367,7 @@ impl Whole for Told<'_> {
     }
 
     fn merged(&self, id: Id) -> Result<Vec<Id>, Refusal> {
-        self.reader.merged(id)
+        self.dates.merged(id)
     }
 
     fn recorded_in(&self, view: Id) -> Result<Vec<Id>, Refusal> {
@@ -359,11 +396,21 @@ impl Whole for Told<'_> {
     }
 
     fn members(&self, list: Id) -> Result<Vec<Id>, Refusal> {
-        let memberships = self.holding(list, v::SET)?;
-        Ok(memberships.iter().flat_map(|one| one.all(v::MEMBER)).collect())
+        let mut members = vec![];
+        for id in self.attached(list, v::SET)? {
+            let scopes = self.dates.scopes_of(id)?;
+            let mut holds = scopes.is_empty() && self.dates.stands(id)? && self.dates.holds_in_time(id, None)?;
+            for (scope, reader) in self.scopes.iter().filter(|(scope, _)| scopes.contains(scope)) {
+                holds |= reader.stands(id)? && reader.holds_in_time(id, Some(*scope))?;
+            }
+            if holds {
+                members.extend(self.find(id)?.iter().flat_map(|one| one.all(v::MEMBER)));
+            }
+        }
+        Ok(members)
     }
 
     fn is_view(&self, id: Id) -> Result<bool, Refusal> {
-        Ok(self.reader.types(id, None)?.contains(&v::VIEW))
+        Ok(self.dates.types(id, None)?.contains(&v::VIEW))
     }
 }

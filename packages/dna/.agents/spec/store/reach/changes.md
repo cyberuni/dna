@@ -894,6 +894,8 @@ Cold judge, 2026-12-26, after the review of dna#100 by hand (decisions#D162, dec
 
 The judge's round of 2026-12-27 after J37 was mended (J40 to J44): the words said more than DNA does. They say now what is so, and Q144, Q145 and Q146 keep the rest open. No behavior changed. The words are the agent's. Updated through the command: text.
 
+The judge's round of 2026-12-27 (J50): a fourth case in which `init` is offered and is then refused. It is kept open as Q148, for [dna#172](https://github.com/cyberuni/dna/issues/172). No behavior changed. The words are the agent's. Updated through the command: text.
+
 ## R584
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -2139,6 +2141,8 @@ The judge's round of 2026-12-27 after J37 was mended (J40 to J44): the words sai
 The judge's round of 2026-12-27 on the mended words (J45 to J49), each tried by hand. The words left out a service that does not answer and the usual place, and said too much of `service stop`. They say now what DNA does. No behavior changed. The words are the agent's. Updated through the command: text.
 
 The judge's round of 2026-12-27 (J51), tried by hand: the folder is made only when neither `--store` nor `DNA_STORE` names a store. No behavior changed. The words are the agent's. Updated through the command: text.
+
+The judge's round of 2026-12-27 (J50): a fourth case in which `init` is offered and is then refused. It is kept open as Q148, for [dna#172](https://github.com/cyberuni/dna/issues/172). No behavior changed. The words are the agent's. Updated through the command: text.
 
 ## R1179
 

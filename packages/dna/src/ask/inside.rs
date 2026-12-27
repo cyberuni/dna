@@ -10,8 +10,9 @@ use std::collections::{btree_map::Entry, BTreeMap, BTreeSet, HashMap, HashSet};
 /// What the definition has to know of a store, for the moment that a question asks about. All of it is so in the whole
 /// store: no view and no author changes it. An implementation only finds and tells what holds. It decides nothing about views.
 ///
-/// Two of these read the timeline of dates (K61): `stands` and `holds`. They read it at the date of the question, or at
-/// its end when the question is about a point of a story. Only `members` regards the scopes of the question.
+/// Two of these read the timeline of dates (K61): `stands` and `holds`. They read it at the date of the question, or at the
+/// present when the question names none, as one about a point of a story does. Only `members` regards the scopes of the
+/// question.
 pub trait Whole {
     /// The datum, or `None` when it was not recorded by the moment.
     fn find(&self, id: Id) -> Result<Option<Datum>, Refusal>;

@@ -67,6 +67,7 @@ pub struct Datum {
 pub struct Moment {
     /// The last capture that is part of it.
     pub capture: usize,
+    /// The date that the question names, or the present when it names none, such as when it names a point of a story.
     pub date: i64,
     pub for_history: bool,
     /// The scopes of the question. `None` is no scope.
@@ -377,9 +378,9 @@ impl Answers<'_> {
         (0..self.world.all.len()).filter(|at| self.is_recorded(*at))
     }
 
-    /// The date of the question. A point of a story is no date, so it is after them all (K61).
+    /// The date at which the timeline of dates is read, also when the question names a point of a story (K61).
     fn date(&self) -> i64 {
-        self.moment.chapter.map_or(self.moment.date, |_| i64::MAX)
+        self.moment.date
     }
 
     /// The points of the timeline that a story has of its own, in order.

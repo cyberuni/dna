@@ -286,7 +286,7 @@ impl Maker {
             }
         }
         let is_dated = |(role, _): &(Id, To)| [v::SET, v::VIEW, v::REMOVES].contains(role);
-        if links.iter().any(is_dated) && self.dice.chance(4) {
+        if links.iter().any(is_dated) && self.dice.chance(2) {
             let is_told = links.contains(&(v::CLAIMED_IN, To::There(self.story))) && !self.dice.chance(6);
             let points = if is_told { &self.chapters } else { &self.dates };
             let from = self.dice.roll(2);
@@ -588,6 +588,13 @@ struct Met {
     of_circles_cut: usize,
     of_views_that_give: usize,
     of_both: usize,
+    /// Worlds in which a date decides about something in a question about a chapter: a part of a view, a removal, and a
+    /// membership of no scope that holds at the present and not after every date, or the other way round. And those in which
+    /// that changes what a view has.
+    dated_words: usize,
+    dated_removals: usize,
+    dated_members: usize,
+    dated_things: usize,
     changed: BTreeMap<&'static str, BTreeMap<&'static str, usize>>,
 }
 
@@ -686,6 +693,26 @@ impl Met {
     }
 }
 
+impl Met {
+    fn note_dates(&mut self, maker: &Maker, in_chapter: Moment) {
+        let model = &maker.world.model;
+        let now = model.at(in_chapter);
+        let end = model.at(Moment {
+            date: i64::MAX,
+            ..in_chapter
+        });
+        let differs = |fits: &dyn Fn(At) -> bool| {
+            let all = 0..maker.world.ids.len();
+            usize::from(all.into_iter().any(|at| fits(at) && now.holds(at) != end.holds(at)))
+        };
+        self.dated_words += differs(&|at| !model.says_of_views(at).is_empty());
+        self.dated_removals += differs(&|at| !model.removes(at).is_empty());
+        let is_member = |at: At| !maker.has(at, Role::Set).is_empty() && maker.has(at, Role::ClaimedIn).is_empty();
+        self.dated_members += differs(&is_member);
+        self.dated_things += usize::from(maker.views.iter().any(|view| now.within[*view] != end.within[*view]));
+    }
+}
+
 fn check_world(seed: u64, store: Box<dyn Store>, met: &mut Met) {
     let mut maker = Maker::new(seed, store);
     for _ in 0..22 {
@@ -731,6 +758,7 @@ fn check_world(seed: u64, store: Box<dyn Store>, met: &mut Met) {
         ..moment
     });
     met.note_changes(&maker, &answers);
+    met.note_dates(&maker, asked[4]);
     met.ended_by_followers += answers.ended_by_followers();
     met.removals_in_circles += answers.removals_in_circles();
     for view in &maker.views {
@@ -781,6 +809,10 @@ fn the_functions_and_the_model_agree_on_random_worlds() {
         met.of_circles_cut,
         met.of_views_that_give,
         met.of_both,
+        met.dated_words,
+        met.dated_removals,
+        met.dated_members,
+        met.dated_things,
     ];
     assert!(rare.iter().all(|count| *count as u64 > most / 20), "{met:?}");
     let ways: usize = met.changed.values().map(|how| how.len()).sum();

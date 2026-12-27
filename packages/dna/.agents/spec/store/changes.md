@@ -1122,6 +1122,8 @@ The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its 
 
 A reader who saw only K24 and K61 to K72 answered 28 cases, 2026-12-27. The sentences behind the wrong answers are mended. Updated through the command: text.
 
+The owner, 2026-12-27 (Q172): "yes, read dates as of the moment you ask3 That's fine." So a question about a point of a story reads dates at the present, and not after every date. Updated through the command: text.
+
 ## K62
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds there, with G2 and G4 of the plan.
@@ -1449,6 +1451,8 @@ The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its 
 Independent review, 2026-12-27, F271.
 
 Cold judge after the review, 2026-12-27, first round: J1. Updated through the command: text.
+
+The owner, 2026-12-27 (Q172): "yes, read dates as of the moment you ask3 That's fine." So a question about a point of a story reads dates at the present, and not after every date. Updated through the command: text.
 
 ## R1207
 

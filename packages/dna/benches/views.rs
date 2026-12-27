@@ -670,7 +670,6 @@ fn adopt(folder: &Path) {
         me: last.by,
     };
     let me = loader.me;
-    // The first one is recorded in itself.
     let first = NewView {
         name: "all that is said".into(),
         by: Some(Who::Held(me)),
@@ -678,9 +677,9 @@ fn adopt(folder: &Path) {
         ..Default::default()
     };
     let made = first.capture(&loader.store).unwrap();
-    let recording = loader.store.capture(&made, START).unwrap().recording;
-    loader.next = recording.id.later(1);
-    let main = recording.view.unwrap();
+    let made = loader.store.capture(&made, START).unwrap();
+    loader.next = made.recording.id.later(1);
+    let main = made.ids()[0];
     let channels: Vec<Id> = (0..SPREAD).map(|_| loader.view(main, &[])).collect();
 
     let sql = Connection::open(file(folder)).unwrap();

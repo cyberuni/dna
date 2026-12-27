@@ -1795,3 +1795,5 @@ The review of [dna#135](https://github.com/cyberuni/dna/pull/135), 2026-12-26, d
 ## R1178
 
 The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8111888021), 2026-12-26 (decisions#D160). What programs get keeps its word by the choice of the agent. Added.
+
+The review of [dna#144](https://github.com/cyberuni/dna/pull/144), 2026-12-27, decided by the coordinating agent. Only the reason changed. Updated: text.

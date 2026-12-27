@@ -324,8 +324,12 @@ pub fn brought_over(
 }
 
 fn in_views(things: impl IntoIterator<Item = (Id, bool)>) -> Vec<Brings> {
-    let minted = things.into_iter().filter(|(thing, _)| !thing.is_vocabulary());
-    let brings = minted.map(|(thing, only_for_history)| Brings {
+    // An entry can name one thing as a list and as a member of it.
+    let mut all = Bringing::new();
+    for (thing, only_for_history) in things.into_iter().filter(|(thing, _)| !thing.is_vocabulary()) {
+        *all.entry(thing).or_insert(true) &= only_for_history;
+    }
+    let brings = all.into_iter().map(|(thing, only_for_history)| Brings {
         thing,
         only_for_history,
     });

@@ -233,6 +233,21 @@ fn forget_views(answer: &mut Value) {
     }
 }
 
+/// Each is noted once, whatever an entry connects twice.
+#[test]
+fn an_entry_that_names_one_thing_in_two_roles_is_recorded() {
+    let (mut both, _, _, ada) = Both::two();
+    let thing = both.say(&ada, Some("main"));
+    for connects in [
+        json!({ "set": thing, "member": thing }),
+        json!({ "subject": thing, "field": thing, "value": thing }),
+        json!({ "view": thing, "set": thing, "member": [thing, ada] }),
+        json!({ "confirms": thing, "withdraws": thing }),
+    ] {
+        both.ask(json!({ "do": "capture", "by": ada, "datums": [{ "connects": connects }], "view": "main" }));
+    }
+}
+
 #[test]
 fn a_recording_read_as_a_datum_connects_its_view() {
     let (mut both, main, _, ada) = Both::two();

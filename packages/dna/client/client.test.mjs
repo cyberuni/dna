@@ -96,6 +96,13 @@ async function everything({ ask }) {
 	await keep({ do: 'newest', most: 1, fields: ['name'], asked: { view: 'x' } })
 	await keep({ do: 'steps', from: keys.thread, ways: [{ pair: ['set', 'member'] }], asked })
 	await keep({ do: 'copy', place: join(folder, `copy-${count++}.dna`), by })
+	const { removal } = await keep({ do: 'remove', datum: keys.ann, by, view: 'x' })
+	const removed = await keep({ do: 'removed', most: 1, asked })
+	assert.deepEqual([removed.removals[0].removal, removed.removed[keys.ann]], [removal, [removal]], 'R1145, R1150')
+	const back = await ask({ do: 'remove', datum: removal, by, view: 'x' })
+	assert.deepEqual(back.brought_back, [keys.ann], 'R1132')
+	const only_told = await ask({ do: 'erase', datums: [keys.ann], what: 'whole', only_tell: true, by, view: 'x' })
+	assert.equal(only_told.parts.names, 1, 'R1164, R1175')
 	await keep({ do: 'erase', datums: [keys.gone], by })
 	await keep({ do: 'drop', by, view: 'x' }).catch((error) => {
 		assert.equal(error.cause, 'nothing-may-drop')

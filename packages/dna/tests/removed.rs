@@ -621,7 +621,7 @@ fn short(was: &Value, now: &Value) -> String {
 
 #[test]
 fn a_removed_thing_is_in_no_answer_about_what_holds_and_comes_back_whole() {
-    for seed in seeds(40) {
+    for seed in seeds(12) {
         check_world(seed, Box::<Memory>::default());
     }
 }

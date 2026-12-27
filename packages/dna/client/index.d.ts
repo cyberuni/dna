@@ -451,6 +451,8 @@ interface Named {
 	 * mentioned under `follows`, `replaces`, or `added beside` has none.
 	 */
 	names: Record<Id, string>
+	/** For each datum in the answer that is removed, what removed it. Given with a view, when there is one. */
+	removed?: Record<Id, Id[]>
 }
 
 /** What each request is answered with. */

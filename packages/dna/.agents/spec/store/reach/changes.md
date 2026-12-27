@@ -1874,6 +1874,8 @@ Third cold judge round on dna#127, 2026-12-26 (decisions#D157). Added.
 
 The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
 
+The judge, 2026-12-26: a refusal had no edge of its own. Updated: text.
+
 ## R1118
 
 Independent review of dna#129, 2026-12-26 (decisions#D158). A copied folder led to the store that it was copied from. Added.

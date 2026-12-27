@@ -201,4 +201,7 @@ flowchart TD
 
 ## Open questions
 
-None open. The questions about this capability are in the parent, so the owner finds them in one place.
+These two are kept open by a standing answer of the owner, who did not look at this spec. The other questions about this capability are in the parent, so the owner finds them in one place.
+
+- Q64: (kept open by the Council's choice, 2026-12-26) Does R1127 name now every case in which a log lost its end, also inside a change? R1127 was mended after the last round. The reviewer of the code read that mend, and no judge did. The cases of a stop while another program reads, and of a file that is copied over one in use, came after that review, which had asked for them.
+- Q65: (kept open by the Council's choice, 2026-12-26) Is it clear now that R722 holds only when no service of the earlier store runs, and R724 while one does? R722 was mended after the last round. The reviewer of the code read that mend, and no judge did. That R724 excepts the cases of R1127 came after that review, which had asked for it.

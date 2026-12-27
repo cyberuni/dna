@@ -7,11 +7,4 @@
 
 | Spec | Sections | Judge | Date | Commit | Inputs |
 | --- | --- | --- | --- | --- | --- |
-| README.md | all | claude-opus-5-6 | 2026-12-25 | 68e88ec | README.md@246d9934d395 |
-
-## Review rounds
-
-| Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 15, 8, 4, 2 | R1127: a log that lost its end inside a change is not noticed either; R722 against R724: an empty file, or another store, is put there while the service of the earlier store still runs | claude-sonnet-5-6 | One more clause for each finding makes the findings fewer. | 6 of the 8 findings of the second round were about words that the first round had added. So this round cuts, and gives what stays a test. | the owner on 2026-12-26, asked by the coordinating agent as Q97 whether the judge may do up to four more rounds on the two specs of dna#129: "q97 yes" | 3b8291e69985 | 2026-12-26 | 70e52d19 |
-| README.md | 11, 11, 12, 10 | R1110: a broken sentence; R1110 against UC30.6 and E717, when it is found; reach#R560 against R1108, R1112, R1113; R1113 leaves out state and stop; R722, R724: when it is answered and when refused; R1108: can hold captures; R1112: an empty file; V12: R1108; V12: R722; V12: R1110 | claude-sonnet-5-6 | Every store that lacks something can tell it by its own file, so a statement about the file alone covers each case. | Two files next to each other showed the opposite: the log of a killed service was read into another store, and a store of DNA 0.1.0 without its log opened without a word. R1113 and the last sentence of R1108 say so now. |  | 9697ec1822ba | 2026-12-26 | 7fb2ded |
+| README.md | all | claude-sonnet-5-6; findings left: Q64, Q65; accepted by the Council: a standing answer of the owner of 2026-12-26, to Q93 of the coordinating agent: "yes, accept specs by that rule". The rule: the rounds of the judge stopped, an independent reviewer would merge the code, what is open is only wording or missing detail, and each point is written down. The owner did not look at this spec. The coordinating agent applied the rule. The reviewer of the code, not the judge, read the mends of R1127 and R722; what that review asked for in R1127, R1126 and R724 was written after it | 2026-12-26 | 1120f702 | README.md@d8ab6eb7ef5d |

@@ -101,9 +101,8 @@ fn each_kind_of_datum_is_a_thing_or_a_saying_about_its_keys() {
     is("a replacement of a fact", &replacement, &[tom, field]);
 
     let both = world.capture(here, &[Entry::default(), Entry::default()]);
-    assert_eq!(
-        keys(&world, both[2]),
-        both[..2].iter().copied().collect(),
+    assert!(
+        keys(&world, both[2]).is_empty() && world.model.is_thing(both[2]),
         "a recording"
     );
 }
@@ -153,15 +152,33 @@ fn a_membership_is_seen_when_both_are_in() {
     assert!(world.sees(mission, membership));
 }
 
-/// K64: what a recording recorded brings something in, and not the recording. Else a withdrawn fact would go on through it.
+/// K64: a recording is a thing of the view that it was made in, and what it recorded does not go on through it.
 #[test]
-fn a_recording_brings_in_nothing_itself() {
+fn a_recording_is_in_the_view_that_it_was_made_in() {
     let (mut world, main, mission) = two_views();
     let (tom, job) = (world.thing(Some(main)), world.thing(Some(main)));
     let made = world.capture(Some(mission), &[entry(&[(v::SUBJECT, tom), (v::FIELD, job)])]);
-    assert!(world.sees(mission, made[1]), "its recording is seen with the fact");
+    assert!(world.sees(mission, made[1]) && !world.sees(main, made[1]));
+    assert!(world.sees(main, made[0]), "the fact is seen where its recording is not");
     world.say(Some(main), &[(v::WITHDRAWS, made[0])]);
-    assert!(!world.sees(mission, tom) && !world.sees(mission, made[1]));
+    assert!(!world.sees(mission, tom) && world.sees(mission, made[1]));
+}
+
+/// R1192: Ada notes in the mission where an import came from. The rows of the import stay where they were recorded.
+#[test]
+fn a_fact_about_an_import_brings_in_none_of_its_rows() {
+    let (mut world, main, mission) = two_views();
+    let source = world.thing(Some(main));
+    let rows = [(); 3].map(|()| Entry::default());
+    let import = world.capture(Some(main), &rows);
+    let fact = world.fact(Some(mission), import[3], source);
+    assert!(world.sees(mission, fact) && world.sees(mission, import[3]));
+    assert!(import[..3].iter().all(|row| !world.sees(mission, *row)));
+    // Neither does including the recording.
+    let (other, import) = (world.view(Some(main)), world.capture(Some(main), &rows));
+    world.include(other, import[3]);
+    assert!(world.sees(other, import[3]));
+    assert!(import[..3].iter().all(|row| !world.sees(other, *row)));
 }
 
 /// R1193 (G1): Ada corrects in `main` what Ben recorded in the mission.
@@ -229,7 +246,7 @@ fn what_a_replacement_replaces_need_not_be_in() {
 
 /// R1195 (G3): a removal names two things, and one is outside.
 #[test]
-fn a_correction_or_a_recording_of_several_is_seen_when_one_is() {
+fn a_correction_of_several_is_seen_when_one_is() {
     let (mut world, main, mission) = two_views();
     let (inside, outside) = (world.thing(Some(mission)), world.thing(Some(main)));
     for role in [v::REMOVES, v::WITHDRAWS, v::CONFIRMS] {
@@ -238,13 +255,6 @@ fn a_correction_or_a_recording_of_several_is_seen_when_one_is() {
         let one = world.say(Some(main), &[(role, outside)]);
         assert!(!world.sees_at(history(&world), mission, one), "{role:?}");
     }
-    let other = world.thing(Some(main));
-    let made = world.capture(
-        Some(main),
-        &[entry(&[(v::SUBJECT, other), (v::FIELD, other)]), Entry::default()],
-    );
-    world.include(mission, made[1]);
-    assert!(world.sees(mission, made[2]) && !world.sees(mission, made[0]));
 }
 
 fn history(world: &World) -> Moment {

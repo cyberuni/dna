@@ -130,19 +130,13 @@ impl World {
         if !keys.is_empty() {
             return (keys, true);
         }
-        let second = [
-            Role::Replaces,
-            Role::Withdraws,
-            Role::Confirms,
-            Role::Removes,
-            Role::Recorded,
-        ];
+        let second = [Role::Replaces, Role::Withdraws, Role::Confirms, Role::Removes];
         let keys = links.iter().filter(|(role, _)| second.contains(role));
         (keys.copied().collect(), false)
     }
 
     /// Whether a saying has enough of its keys among these: each one, but for the members of a membership and for what a
-    /// correction, a removal, a confirmation or a recording names, of which one is enough.
+    /// correction, a removal or a confirmation names, of which one is enough.
     fn has_enough(&self, at: At, those: &[bool]) -> bool {
         Self::are_enough(&self.all[at].links, those)
     }
@@ -288,7 +282,7 @@ impl World {
         answers.upheld = answers.what_each_leads_to(|at, key| {
             // A role of the first kind makes the others no keys.
             let (_, is_first) = answers.world.keys(at);
-            let upholds = [Role::Replaces, Role::Confirms, Role::Recorded];
+            let upholds = [Role::Replaces, Role::Confirms];
             is_first || upholds.iter().any(|role| answers.world.named(at, *role).contains(&key))
         });
         answers.changes = answers.all_changes();
@@ -656,7 +650,7 @@ impl Answers<'_> {
                 for entry in &all {
                     let datum = &world.all[*entry];
                     let is_here = datum.view.is_some_and(|named| self.are_one(named, *view));
-                    if is_here && datum.kind != Kind::Recording {
+                    if is_here {
                         more.extend(self.brings_in(*entry, self.moment.for_history));
                     }
                     if self.says(*view, *entry) != Some(Role::Includes) {

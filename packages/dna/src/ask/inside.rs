@@ -21,7 +21,7 @@ pub trait Whole {
     fn replaced_by(&self, id: Id) -> Result<Vec<Id>, Refusal>;
     /// Each datum that is one with it by a merge that is not corrected, itself included.
     fn merged(&self, id: Id) -> Result<Vec<Id>, Refusal>;
-    /// The entries whose recording names this view. The recordings themselves are not among them.
+    /// The entries of this view (K64): the recordings that name it, and what they recorded.
     fn recorded_in(&self, view: Id) -> Result<Vec<Id>, Refusal>;
     /// What this view says that it includes or takes out, as far as that holds, whatever its scope. Something of no scope
     /// that follows it ends it, as it ends an alias (R972).
@@ -55,7 +55,7 @@ pub enum Keys {
         /// The members that it puts on a list. One of them is enough.
         members: Vec<Id>,
     },
-    /// It is a correction, a confirmation, a removal or a recording. One of all these is enough for it to be seen.
+    /// It is a correction, a confirmation or a removal. One of all these is enough for it to be seen.
     Any {
         upheld: Vec<Id>,
         /// What it withdraws or removes. Recording that something no longer holds brings nothing into a view (K64).
@@ -88,7 +88,7 @@ impl Keys {
         if !all.is_empty() || !members.is_empty() {
             return Keys::Each { all, members };
         }
-        let upheld = named(&|role| [v::REPLACES, v::CONFIRMS, v::RECORDED].contains(&role));
+        let upheld = named(&|role| [v::REPLACES, v::CONFIRMS].contains(&role));
         let mut taken_back = named(&|role| [v::WITHDRAWS, v::REMOVES].contains(&role));
         taken_back.retain(|key| !upheld.contains(key));
         match upheld.is_empty() && taken_back.is_empty() {

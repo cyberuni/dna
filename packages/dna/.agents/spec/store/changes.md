@@ -1112,11 +1112,15 @@ The design of the new views and the plan for them, 2026-12-27 ([dna#161](https:/
 
 Cold judge, 2026-12-27, first round: J6. Updated through the command: text.
 
+The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
+
 ## K63
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G9 of the plan.
 
 Independent review, 2026-12-27, F273. Updated through the command: text.
+
+The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
 
 ## K64
 
@@ -1135,6 +1139,8 @@ Cold judge after the third review, 2026-12-27: J2. Updated through the command: 
 Fourth independent review, 2026-12-27, F295. One rule in place of the exceptions of F270, of J2 of the judge after the third review, and of F295. Updated through the command: text.
 
 The coordinator after the fourth independent review, 2026-12-27: one plain rule for what a correction says, role by role, in place of the exceptions. Updated through the command: text.
+
+The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
 
 ## K65
 
@@ -1162,11 +1168,15 @@ Cold judge, 2026-12-27, first round: J10. Updated through the command: text.
 
 Independent review, 2026-12-27, F273. Updated through the command: text.
 
+The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
+
 ## R1192
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds, with G4 of the plan.
 
 Renumbered through the command from R34 to R1192.
+
+The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
 
 ## R1193
 
@@ -1185,6 +1195,8 @@ The design of the new views and the plan for them, 2026-12-27 ([dna#161](https:/
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G3 of the plan.
 
 Independent review, 2026-12-27, F273. Updated through the command: text.
+
+The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
 
 ## R1196
 

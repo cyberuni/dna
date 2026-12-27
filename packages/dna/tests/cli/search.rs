@@ -291,7 +291,7 @@ fn history_finds_what_no_longer_holds_and_says_what_became_of_it() {
     let removal = json!({ "do": "capture", "by": ada.me, "datums": [{ "connects": { "withdraws": note } }] });
     ada.done(&["do", &removal.to_string()]);
     let out = ada.done(&["datum", "search", "quokka", "--history"]);
-    assert!(rows(&out, "found")[0].contains(",removed,removed"), "R1079: {out}");
+    assert!(rows(&out, "found")[0].ends_with(",removed"), "R1079: {out}");
     ada.done(&["alias", "remove", "ben"]);
     let out = ada.done(&["datum", "search", "ben", "--history"]);
     assert!(
@@ -411,9 +411,9 @@ fn a_reason_names_the_thing_whose_fact_changed() {
     );
     let gone = ada.add(&["Gone"]);
     let about = ada.add(&["About", "text=it", "--derived-from", &gone]);
-    ada.done(&["datum", "erase", &gone]);
+    ada.done(&["datum", "erase", &gone, "--yes"]);
     let out = ada.done(&["datum", "show", &about]);
-    assert!(out.contains(",Gone was erased"), "R1081: {out}");
+    assert!(out.contains(&format!(",{gone} was erased")), "R1081, R1162: {out}");
 }
 
 #[test]
@@ -585,7 +585,7 @@ fn an_erased_source_is_left_out_when_the_text_is_said_again() {
         &trip,
     ]);
     let one = ada.add(&["Leaflet", "text=of one", "--derived-from", &gone]);
-    ada.done(&["datum", "erase", &gone]);
+    ada.done(&["datum", "erase", &gone, "--yes"]);
     for id in [&both, &one] {
         let out = ada.done(&["fact", "change", id, "text=said again"]);
         assert!(

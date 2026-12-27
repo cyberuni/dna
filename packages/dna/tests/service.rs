@@ -31,7 +31,7 @@ fn as_json(typed: &[&str]) -> &'static [&'static str] {
 }
 
 /// What this program and its service say to each other (D107). A service that says less is replaced.
-const SPEAKS: u32 = 9;
+const SPEAKS: u32 = 10;
 
 struct Place {
     folder: tempfile::TempDir,
@@ -492,7 +492,7 @@ fn an_agent_uses_the_store_as_itself() {
     assert_eq!(found["supportedVersions"], json!(["2026-07-28"]));
     assert!(found["instructions"].as_str().unwrap().contains(&me));
     let listed = agent.ask("tools/list", &modern);
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 24);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 26);
 
     let datums = json!([{ "key": "thing" }, { "key": "field" },
         { "content": "plan", "connects": { "subject": "#thing", "field": "#field" } }]);
@@ -943,7 +943,7 @@ fn a_service_does_not_stop_before_an_erasure_is_finished() {
     let reader = rusqlite::Connection::open(place.store()).unwrap();
     reader.execute_batch("begin; select count(*) from datum").unwrap();
     assert_eq!(
-        place.dna(&["datum", "erase", &secret, "--by", &me]).unwrap()["pending"],
+        place.dna(&["datum", "erase", &secret, "--yes", "--by", &me]).unwrap()["pending"],
         true
     );
     place.kill();
@@ -1852,6 +1852,7 @@ fn each_tool_says_whether_it_reads_adds_or_removes_for_good() {
                 "named",
                 "newest",
                 "recent",
+                "removed",
                 "search",
                 "state",
                 "steps",
@@ -1859,7 +1860,7 @@ fn each_tool_says_whether_it_reads_adds_or_removes_for_good() {
                 "views",
                 "words"
             ],
-            vec!["capture", "edit", "new_view", "post"],
+            vec!["capture", "edit", "new_view", "post", "remove"],
             vec!["drop", "erase"],
         ],
         "R533"
@@ -2570,7 +2571,7 @@ fn a_person_starts_and_stops_a_service() {
     let reader = rusqlite::Connection::open(place.store()).unwrap();
     reader.execute_batch("begin; select count(*) from datum").unwrap();
     assert_eq!(
-        place.dna(&["datum", "erase", secret, "--by", &me]).unwrap()["pending"],
+        place.dna(&["datum", "erase", secret, "--yes", "--by", &me]).unwrap()["pending"],
         true
     );
     let since = Instant::now();

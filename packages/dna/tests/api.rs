@@ -573,8 +573,8 @@ fn an_erasure_says_what_still_holds_content() {
     let note = ok(store, note)["ids"][0].clone();
     let erase = json!({ "do": "erase", "datums": [message], "by": me });
     let left = json!([
-        { "id": words, "role": "subject", "field": "text" },
-        { "id": note, "role": "derived from", "field": null },
+        { "id": words, "role": "subject", "field": "text", "by": me, "also_about": [] },
+        { "id": note, "role": "derived from", "field": null, "by": other, "also_about": [] },
     ]);
     // Neither the place in the thread nor a recording is named. Asked again, the answer is the same.
     for _ in 0..2 {
@@ -603,7 +603,7 @@ fn an_erasure_takes_the_facts_of_the_named_fields_along() {
     assert_eq!(answer["erased"], json!([message, first, second]), "every version");
     assert_eq!(
         answer["left"],
-        json!([{ "id": name, "role": "subject", "field": "name" }])
+        json!([{ "id": name, "role": "subject", "field": "name", "by": me, "also_about": [] }])
     );
     let held = ok(store, json!({ "do": "get", "ids": [first, second, name] }));
     let gone = |at: usize| held["datums"][at]["gone"].clone();
@@ -627,7 +627,7 @@ fn an_erasure_through_a_field_leaves_what_is_not_theirs_and_names_it() {
     let erase = json!({ "do": "erase", "datums": [mine["ids"][0]], "fields": ["text"], "by": other });
     let answer = ok(store, erase.clone());
     assert_eq!(answer["erased"], json!([mine["ids"][0], mine["ids"][1]]));
-    let left = json!([{ "id": theirs["ids"][0], "role": "subject", "field": "text" }]);
+    let left = json!([{ "id": theirs["ids"][0], "role": "subject", "field": "text", "by": me, "also_about": [] }]);
     assert_eq!(answer["left"], left, "it is by someone else, so it stays");
     let mut named = erase.clone();
     named["datums"] = theirs["ids"].clone();
@@ -676,8 +676,8 @@ fn what_was_left_can_be_erased_by_asking_again_with_the_field() {
         (&json!([message]), &json!([words]))
     );
     let left = json!([
-        { "id": more[0], "role": "subject", "field": "text" },
-        { "id": more[1], "role": "subject", "field": "name" },
+        { "id": more[0], "role": "subject", "field": "text", "by": me, "also_about": [] },
+        { "id": more[1], "role": "subject", "field": "name", "by": me, "also_about": [] },
     ]);
     assert_eq!(answer["left"], left);
 }

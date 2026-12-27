@@ -184,7 +184,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
                 continue;
             }
             was_alias = true;
-            if self.stands(connection)? && self.holds_in_time(connection, None)? {
+            if self.leads_somewhere(connection)? {
                 targets.extend(self.held(connection)?.all(v::OF));
             }
         }
@@ -336,6 +336,9 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
             return Ok(None);
         }
         let holds = corrected || self.holds_in_time(id, scope)?;
+        if holds && !corrected_too && self.is_gone_along(id, &[])? {
+            return Ok(None);
+        }
         let removed = !holds && corrected_too && self.is_removed(id, scope, self.at(scope)?)?;
         Ok((holds || removed).then_some(Said {
             datum: id,

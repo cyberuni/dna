@@ -224,11 +224,28 @@ pub(super) fn who(answer: &Value, id: &Value) -> Value {
         return all.join(" / ").into();
     }
     match id.as_str() {
-        Some(id) => match answer["names"][id].as_str() {
+        Some(id) => match name_of(answer, &id.into()).as_str() {
             Some(name) if name != id => format!("{name} ({id})").into(),
+            _ if is_removed(answer, id) => format!("{id}{REMOVED}").into(),
             _ => id.into(),
         },
         None => Value::Null,
+    }
+}
+
+/// What follows the name of a datum that is removed (reach#R1172).
+const REMOVED: &str = " (removed)";
+
+fn is_removed(answer: &Value, id: &str) -> bool {
+    !answer["removed"][id].is_null()
+}
+
+/// The name of a datum for a person to read, or null when the answer has none.
+pub(super) fn name_of(answer: &Value, id: &Value) -> Value {
+    let id = id.as_str().unwrap_or_default();
+    match answer["names"][id].as_str() {
+        Some(name) if name != id && is_removed(answer, id) => format!("{name}{REMOVED}").into(),
+        _ => answer["names"][id].clone(),
     }
 }
 
@@ -319,7 +336,8 @@ fn views(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
             if how.full {
                 return one.clone();
             }
-            let includes: Vec<_> = each(one, "includes").map(|id| text(&who(answer, id))).collect();
+            let known = json!({ "names": answer["names"], "removed": one["removed"] });
+            let includes: Vec<_> = each(one, "includes").map(|id| text(&who(&known, id))).collect();
             json!({ "id": one["id"], "name": one["name"], "includes": includes.join("; ") })
         })
         .collect();
@@ -343,7 +361,7 @@ fn threads(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
                 true => one.as_object().cloned().unwrap_or_default(),
                 false => row([
                     ("id", one["id"].clone()),
-                    ("name", answer["names"][one["id"].as_str().unwrap_or_default()].clone()),
+                    ("name", name_of(answer, &one["id"])),
                     ("by", who(answer, &one["recording"]["by"])),
                     ("at", one["recording"]["at"].clone()),
                 ]),
@@ -386,7 +404,7 @@ fn field_of(answer: &Value, member: &Value, field: &str, full: bool) -> Value {
             Some(total) => totals.push(total.clone()),
             None => facts.extend(each(state, "facts").map(|fact| {
                 let mut fact = fact.clone();
-                fact["who"] = answer["names"][fact["recording"]["by"].as_str().unwrap_or_default()].clone();
+                fact["who"] = name_of(answer, &fact["recording"]["by"]);
                 fact
             })),
         }
@@ -569,7 +587,7 @@ fn said(answer: &Value, one: &Value, full: bool) -> Vec<(Map<String, Value>, Val
     let of = |role: &str| &one["connects"][role][0];
     let is_fact = !of("subject").is_null() && !of("field").is_null();
     let thing = if is_fact { of("subject") } else { &one["id"] };
-    let name = |id: &Value| answer["names"][id.as_str().unwrap_or_default()].clone();
+    let name = |id: &Value| name_of(answer, id);
     let own = |lead: Option<&Value>| {
         let mut item = match full {
             true => one.as_object().cloned().unwrap_or_default(),
@@ -700,7 +718,7 @@ fn words(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
 
 fn alias(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let items: Vec<Value> = each(answer, "datums")
-        .map(|id| json!({ "id": id, "name": answer["names"][id.as_str().unwrap_or_default()] }))
+        .map(|id| json!({ "id": id, "name": name_of(answer, id) }))
         .collect();
     if let Some(first) = each(answer, "datums").next().and_then(Value::as_str) {
         shown
@@ -709,7 +727,7 @@ fn alias(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     } else {
         let text = text(&how.request["alias"]);
         match how.request["asked"]["view"].as_str() {
-            Some(view) if has_word(&text) => shown.steps.search(&text, view),
+            Some(view) if has_word(&text) => shown.steps.search(&text, view, false),
             _ => shown.steps.offer(&["change", "recent"], None),
         }
     }
@@ -718,7 +736,7 @@ fn alias(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
 
 fn named(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let items: Vec<Value> = each(answer, "datums")
-        .map(|id| json!({ "id": id, "name": answer["names"][id.as_str().unwrap_or_default()] }))
+        .map(|id| json!({ "id": id, "name": name_of(answer, id) }))
         .collect();
     if let Some(first) = each(answer, "datums").next().and_then(Value::as_str) {
         shown
@@ -732,7 +750,7 @@ fn aliases(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let items: Vec<Value> = each(answer, "aliases")
         .map(|one| {
             let id = one["of"].clone();
-            json!({ "alias": one["alias"], "datum": id, "name": answer["names"][id.as_str().unwrap_or_default()] })
+            json!({ "alias": one["alias"], "datum": id, "name": name_of(answer, &id) })
         })
         .collect();
     shown.put("count", answer["count"].clone());

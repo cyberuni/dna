@@ -16,17 +16,22 @@ use crate::{
         Place, Reader, Reading, Refusal, Said, Schema, Search, Settings, Toward, Way, Which, Whose, Words, WorldTime,
         MOST_SCOPES, TAKEN_OVER,
     },
-    capture::{views, Capture, Edit, Edited, Meaning, NewDatum, NewView, Question, Ref, Start, Unless, Who, Written},
+    capture::{
+        is_removed_view, views, views_there, Capture, Edit, Edited, Meaning, NewDatum, NewView, Question, Ref,
+        RemoveRefusal, Removing, Start, Unless, Who, Written,
+    },
     copy::{self, elsewhere},
     datum::{vocabulary as v, Content, Id, Link, Recording},
     derive::{self, Gone, Judge, State, Wanted},
     follow::BEGINNING,
-    forget::{self, Erasure},
+    forget::{self, Erasure, What},
     store::Store,
 };
 use names::Names;
 use part::{After, Part};
-use request::{Asked, AskedCopy, AskedFact, AskedKind, AskedPart, AskedState, AskedUnless, AskedWithout, OneOrMany};
+use request::{
+    Asked, AskedCopy, AskedFact, AskedKind, AskedPart, AskedState, AskedUnless, AskedWhat, AskedWithout, OneOrMany,
+};
 use serde_json::{json, Map, Value};
 use std::{cell::RefCell, num::NonZeroUsize, rc::Rc};
 
@@ -150,6 +155,7 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             }
             Ok(told)
         }
+        Request::Remove(asked) => remove(store, asked, now),
         Request::NewView(asked) => {
             let capture = {
                 let names = Names::of(store)?;
@@ -195,9 +201,21 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                         Some(view) => names.view(Some(view))?,
                         None => None,
                     },
+                    what: match asked.what {
+                        None => What::Content,
+                        Some(AskedWhat::OnlyFields) => What::OnlyFields,
+                        Some(AskedWhat::Whole) => What::Whole,
+                    },
                 }
             };
-            let erased = store.erase(&request, now)?;
+            let erased = match asked.only_tell {
+                true => {
+                    let mut told = forget::plan_erasure(&*store, Id::BEFORE_MINTED, now, &request)?.0;
+                    told.record = None;
+                    told
+                }
+                false => store.erase(&request, now)?,
+            };
             let names = Names::of(store)?;
             let marks = store.marks()?;
             let own = marks.last().filter(|_| marks.len() > 1).map(|(first, _)| *first);
@@ -213,6 +231,8 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                     "id": names.text(one.id),
                     "role": names.said(one.role)?,
                     "field": one.field.map(|field| names.said(field)).transpose()?.flatten(),
+                    "by": store.recording(one.id)?.map(|recording| names.text(recording.by)),
+                    "also_about": names.texts(&one.also_about),
                 }));
             }
             Ok(json!({
@@ -221,10 +241,19 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                 "already_dropped": names.texts(&erased.already_dropped),
                 "record": erased.record.map(|id| names.text(id)),
                 "pending": erased.pending,
+                "linked": names.texts(&erased.linked),
+                "about": names.texts(&erased.about),
                 "left": left,
                 "more_left": erased.more_left,
                 "copies": copies,
                 "copied_from_another": elsewhere.copied_from,
+                "parts": {
+                    "names": erased.parts.names,
+                    "aliases": erased.parts.aliases,
+                    "facts": erased.parts.facts,
+                    "old_facts": erased.parts.old_facts,
+                },
+                "only_told": asked.only_tell,
             }))
         }
         Request::Drop(asked) => {
@@ -239,6 +268,104 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
         }
         _ => answer(store, request, now),
     }
+}
+
+/// How many facts are looked at that link to what is removed.
+const MOST_LINKS: usize = 100_000;
+
+/// Takes a datum away or brings it back, and tells what is there afterwards (R1138).
+fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answer {
+    let (id, by, why, settings) = {
+        let names = Names::of(store)?;
+        let by = person(names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?)?;
+        let why = asked.why.as_deref().map(|why| names.id(why)).transpose()?;
+        let view = names.view(asked.view.as_deref())?;
+        (
+            names.id(&asked.datum)?,
+            by,
+            why,
+            Settings {
+                view,
+                ..Settings::of(Id::BEFORE_MINTED, now)
+            },
+        )
+    };
+    let mut removing = None;
+    store.at_one_state(&mut || removing = Some(Removing::of(&*store, &settings, id, by, why)))?;
+    let removing = removing.ok_or_else(|| Refusal::Trouble("the datum was not looked at".into()))?;
+    let removing = match removing {
+        Err(RemoveRefusal::Already(id, by)) => {
+            let names = Names::of(store)?;
+            let mut each = vec![];
+            for removal in &by {
+                let Some(recorded) = store.recording(*removal)? else {
+                    continue;
+                };
+                let who = names.said(recorded.by)?.unwrap_or_else(|| names.text(recorded.by));
+                each.push(format!(
+                    "{who} at {} ({})",
+                    moment::format(recorded.at),
+                    names.text(*removal)
+                ));
+            }
+            let message = format!("{} is removed already, by {}", names.text(id), each.join(" and by "));
+            return Err(Failure::found("already-removed", message, names.texts(&by)));
+        }
+        removing => removing?,
+    };
+    let written = store.capture(&removing.capture, now)?;
+    let names = Names::of(store)?;
+    let reader = Reader::new(&*store, &settings)?;
+    let removal = written.ids()[0];
+    let (mut gone, mut back, mut still, mut leads) = (vec![], vec![], Map::new(), vec![]);
+    for one in &removing.about {
+        // A view decides itself whether it is there.
+        let is_gone = match views(&*store)?.contains(one) {
+            true => is_removed_view(&*store, *one)?,
+            false => reader.is_taken_away(*one)?,
+        };
+        if is_gone {
+            gone.push(*one);
+            let mut by = reader.removals(*one)?;
+            by.retain(|by| *by != removal);
+            if !by.is_empty() {
+                still.insert(names.text(*one), names.texts(&by).into());
+            }
+            continue;
+        }
+        back.push(*one);
+        for alias in reader.aliased(None, Some(*one), false)? {
+            for other in reader.by_alias_as(&alias.alias, true)? {
+                if !reader.all_merged(*one)?.contains(&other) {
+                    leads.push(json!({
+                        "alias": alias.alias, "of": names.text(alias.of), "also": names.text(other),
+                    }));
+                }
+            }
+        }
+    }
+    leads.dedup();
+    let (mut links, mut is_all) = (0, true);
+    for one in &removing.about {
+        let (count, all) = reader.count(v::VALUE, *one, None, MOST_LINKS)?;
+        links += count;
+        is_all &= all;
+    }
+    let told = json!({
+        "removal": names.text(removal),
+        "removes": removing.capture.datums[0].links.iter().filter(|link| link.role == Ref::Held(v::REMOVES))
+            .filter_map(|link| link.to.held()).map(|id| names.text(id)).collect::<Vec<_>>(),
+        "taken_away": names.texts(&gone),
+        "brought_back": names.texts(if removing.is_undo && reader.counted(removal)? { &back } else { &[] }),
+        "still_removed_by": still,
+        "also_leads_to": leads,
+        "linked_by_count": links,
+        "linked_by_counted_all": is_all,
+        "counts_here": reader.counted(removal)?,
+        "point": names.text(written.recording.id),
+        "at": moment::format(written.recording.at),
+    });
+    names.with_names(told, Some(&reader), false)
 }
 
 /// A request for a copy, once it is known who asks. The place is not looked at yet.
@@ -309,12 +436,18 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
         }
         Request::Views {} => {
             let mut found = vec![];
-            for id in views(store)? {
-                let now = store.last()?.map_or(id, |last| last.id);
-                let mut includes: Vec<Id> = Schema::read(store, id, now)?.includes.into_iter().collect();
+            for id in views_there(store)? {
+                let last = store.last()?.map_or(id, |last| last.id);
+                let mut includes: Vec<Id> = Schema::read(store, id, last)?.includes.into_iter().collect();
                 includes.sort_unstable();
-                found
-                    .push(json!({ "id": names.text(id), "name": names.said(id)?, "includes": names.texts(&includes) }));
+                let mut view =
+                    json!({ "id": names.text(id), "name": names.said(id)?, "includes": names.texts(&includes) });
+                // Views can differ about who is removed, so each says it for itself.
+                let removed = names.removed(&Reader::new(store, &Settings::of(id, now))?, &includes)?;
+                if !removed.is_empty() {
+                    view["removed"] = removed.into();
+                }
+                found.push(view);
             }
             json!({ "views": found })
         }
@@ -1037,6 +1170,26 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             drop(judge);
             used = Some(reader);
             json!({ "answers": answers })
+        }
+        Request::Removed { before, most, asked } => {
+            let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
+            let before = before.as_deref().map(|before| names.id(before)).transpose()?;
+            let most = most.map_or(MOST_RECENT, NonZeroUsize::get);
+            // One more than was asked for shows whether there is more.
+            let mut found = reader.removed(before, most.saturating_add(1))?;
+            let more = found.len() > most;
+            found.truncate(most);
+            let mut shown = vec![];
+            for one in &found {
+                shown.push(json!({
+                    "removal": names.text(one.removal),
+                    "removes": names.texts(&one.removes),
+                    "recording": store.recording(one.removal)?.map(|by| shape::recording(&names, &by)),
+                }));
+            }
+            let next = found.last().filter(|_| more).map(|one| names.text(one.removal));
+            used = Some(reader);
+            json!({ "removals": shown, "more": more, "next": next })
         }
         Request::Holding { datums, asked } => {
             let reader = Reader::new(store, &to_untimed(&names, asked, now)?)?;

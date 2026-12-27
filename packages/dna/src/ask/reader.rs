@@ -65,6 +65,8 @@ pub struct Reader<'n, N: Network + ?Sized> {
     leads_to: Seen<Id, Id>,
     /// The one of those that were merged that the newest things have, by the first of them.
     pub(super) listed: Seen<Id, Option<Id>>,
+    /// Whether all that were merged with each other are removed, by the first of them.
+    pub(super) away: Seen<Id, bool>,
     lines: Seen<Id, Option<Rc<HashMap<Id, i64>>>>,
     /// The line of values that each fact belongs to. What was captured decides it, so it never changes.
     values: Rc<Seen<Id, Option<Id>>>,
@@ -147,6 +149,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             merged: Seen::default(),
             leads_to: Seen::default(),
             listed: Seen::default(),
+            away: Seen::default(),
             roles: Rc::default(),
             attached: Rc::default(),
             facts: Rc::default(),
@@ -213,6 +216,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             merged: Seen::default(),
             leads_to: Seen::default(),
             listed: Seen::default(),
+            away: Seen::default(),
             roles: self.roles.clone(),
             attached: self.attached.clone(),
             facts: self.facts.clone(),
@@ -225,6 +229,15 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             states: Seen::default(),
             others: Seen::default(),
         })
+    }
+
+    /// The same question, when what everybody recorded counts.
+    pub fn of_everybody(&self) -> Result<Self, Refusal> {
+        let settings = Settings {
+            whose: Whose::Every,
+            ..self.settings.clone()
+        };
+        Reader::new(self.network, &settings)
     }
 
     /// The moment this question is recorded by. Its present is the time of that moment, or now.
@@ -468,7 +481,16 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     fn removals_of(&self, id: Id, scope: Option<Id>, at: i64) -> Result<Vec<Id>, Refusal> {
         let (mut by, mut seen) = (vec![], HashSet::new());
         for earlier in self.removed_with(id)? {
-            let removals = self.attached(earlier, v::REMOVES)?;
+            let mut removals = vec![];
+            for removal in self.attached(earlier, v::REMOVES)? {
+                if self.held(removal)?.one(v::ERASED).is_none() {
+                    removals.push(removal);
+                } else if self.is_recorded(removal)? && seen.insert(removal) {
+                    // What was erased as a whole is gone in every view and at every time, and nothing takes that back.
+                    self.removed.borrow_mut().insert((removal, scope, at), Rc::default());
+                    by.push(removal);
+                }
+            }
             for removal in self.standing_for(removals, Some(earlier))? {
                 if self
                     .span(removal, scope)?
@@ -686,7 +708,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     }
 
     /// Whether some datum connects this one in this role. Asked of each datum many times, and mostly it is not.
-    pub(super) fn has_role(&self, to: Id, role: Id) -> Result<bool, Refusal> {
+    pub(crate) fn has_role(&self, to: Id, role: Id) -> Result<bool, Refusal> {
         if let Some(roles) = self.roles.borrow().get(&to) {
             return Ok(roles.contains(&role));
         }

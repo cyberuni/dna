@@ -55,7 +55,7 @@ fn is_placeholder(word: &str) -> bool {
 }
 
 /// The flags of offered commands that take no value, and those that take one.
-const SWITCHES: [&str; 7] = [
+const SWITCHES: [&str; 8] = [
     "--help",
     "--full",
     "--follow",
@@ -63,6 +63,7 @@ const SWITCHES: [&str; 7] = [
     "--include-all",
     "--history",
     "--stale",
+    "--yes",
 ];
 const VALUED: [&str; 26] = [
     "--after",
@@ -185,11 +186,14 @@ impl<'a> Steps<'a> {
     }
 
     /// A search for a text that names nothing.
-    pub fn search(&mut self, words: &str, view: &str) {
+    pub fn search(&mut self, words: &str, view: &str, history: bool) {
         // A line break ends a word as a space does, and would split the line that offers this.
         let words = words.replace(char::is_control, " ");
         // A word with a `=` would be read as a fact.
         let mut all = vec!["datum".into(), "search".into()];
+        if history {
+            all.push("--history".into());
+        }
         if words.contains('=') {
             all.push(REST.into());
         }

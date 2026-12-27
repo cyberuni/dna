@@ -339,3 +339,11 @@ Asked for by a cold judge of the spec, 2026-12-26 (decisions#D150). The form is 
 Asked for by a cold judge of the spec, 2026-12-26 (decisions#D150). The form is the agent's choice. Added.
 
 Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: text.
+
+## R1152
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
+
+## R1153
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.

@@ -6,12 +6,14 @@ use std::{fs, path::PathBuf, process::Command};
 mod alias;
 mod answers;
 mod case;
+mod erased;
 mod facts;
 mod inbox;
 mod lines;
 mod links;
 mod names;
 mod nothing_lost;
+mod removed;
 mod renamed;
 mod reviewed;
 mod search;
@@ -149,7 +151,7 @@ impl Drop for Place {
 const GROUPS: [(&str, &[&str]); 9] = [
     ("store", &["show", "check", "copy"]),
     ("view", &["list", "new", "change"]),
-    ("datum", &["add", "show", "search", "erase"]),
+    ("datum", &["add", "show", "search", "remove", "erase"]),
     ("alias", &["add", "change", "remove", "show", "list"]),
     ("fact", &["add", "change", "correct", "remove", "show"]),
     ("set", &["show", "add", "move"]),
@@ -721,7 +723,7 @@ fn help_lists_what_is_used_every_day_first_and_keeps_erase_short() {
         .lines()
         .find(|line| line.trim_start().starts_with("erase "))
         .unwrap();
-    assert!(line.ends_with("Erase the content of datums for good"), "{line}");
+    assert!(line.ends_with("Erase all about a datum for good"), "{line}");
     let whole = place.run(&["datum", "erase", "--help"]).done();
     assert!(whole.contains("--field text"), "{whole}");
 }

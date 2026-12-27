@@ -357,7 +357,7 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
         Some(scopes) => scopes.clone(),
         None => vec![Value::Null],
     };
-    let mut said = Map::new();
+    let (mut said, mut removed) = (Map::new(), Map::new());
     let mut rows: Vec<Row> = vec![];
     let mut roots = vec![];
     let root = request["set"].as_str().unwrap_or_default().to_owned();
@@ -374,6 +374,9 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
             let answer = names.ask(&question)?;
             if let Some(found) = answer["names"].as_object() {
                 said.extend(found.clone());
+            }
+            if let Some(found) = answer["removed"].as_object() {
+                removed.extend(found.clone());
             }
             let members = answer["sets"][0]["members"].as_array().into_iter().flatten();
             Ok(members
@@ -427,10 +430,14 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
             .iter()
             .map(|at| place(&rows[*at], rows[*at].member.as_object().cloned().unwrap_or_default()))
             .collect();
-        cli.out.json(&json!({ "members": members, "names": said }));
+        let mut answer = json!({ "members": members, "names": said });
+        if !removed.is_empty() {
+            answer["removed"] = removed.into();
+        }
+        cli.out.json(&answer);
         return Ok(());
     }
-    let answer = json!({ "names": said });
+    let answer = json!({ "names": said, "removed": removed });
     let mut fields: Vec<String> = request["fields"]
         .as_array()
         .into_iter()

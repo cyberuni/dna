@@ -401,7 +401,8 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
         let id = datum.id;
         let mut told = vec![];
         for alias in self.beside(v::ALIAS, id) {
-            if self.reader.counted(alias.id).unwrap() {
+            // One that was erased leads nowhere, also when its text stays (forget#R1160).
+            if self.reader.counted(alias.id).unwrap() && !alias.is_erased() {
                 let holds = !self.reader.is_corrected(alias.id).unwrap() && self.in_time(alias.id, None);
                 told.extend(alias.all(v::OF).map(|of| (of, true, holds)));
             }
@@ -862,6 +863,7 @@ fn check(steps: &[Step], seed: usize) -> Result<(), TestCaseError> {
                     fields: vec![],
                     by: world.people[0],
                     why: None,
+                    what: Default::default(),
                     view: None,
                 };
                 prop_assert_eq!(file.erase(&request, NOW), memory.erase(&request, NOW));

@@ -20,6 +20,9 @@ pub(super) const OWN: [Id; 4] = [v::REPLACES, v::STARTS_AT, v::ENDS_AT, v::CLAIM
 /// What is connected in one of these roles may not hold because of it. The last one is of a merge.
 const BEARING: [Id; 5] = [v::WITHDRAWS, v::REPLACES, v::REMOVES, v::FOLLOWS, v::DUPLICATE];
 
+/// What a fact, a membership or an alias tells of.
+const TELLS_OF: [Id; 5] = [v::SUBJECT, v::MEMBER, v::SET, v::OF, v::TYPED];
+
 /// Holds only the datums that something bears on, and those that a datum of several fields connects. Like `derivation`,
 /// it needs no later form.
 pub(super) fn index() -> String {
@@ -144,6 +147,8 @@ impl Sqlite {
         let mut looked_at = 0;
         // The thing and the field of each that is a fact.
         let mut facts: Vec<(usize, i64, i64)> = vec![];
+        // What else each tells of. When that is removed, so is what tells of it (R1141).
+        let mut telling: Vec<(usize, i64)> = vec![];
         let mut look = |row: &Row<'_>| -> Result<(), Refusal> {
             let datum = number(row, 0)?;
             if row.get_ref(1)? == ValueRef::Null {
@@ -173,6 +178,12 @@ impl Sqlite {
             }
             if let ([Some(thing), Some(field)], true) = (fact, is_plain) {
                 facts.push((found.len(), thing, field));
+            }
+            if is_plain {
+                let others = links
+                    .iter()
+                    .filter(|link| TELLS_OF.contains(&link.role) && link.to != to);
+                telling.extend(others.map(|link| (found.len(), stored(link.to))));
             }
             found.push(Linking {
                 datum,
@@ -209,12 +220,45 @@ impl Sqlite {
         for (at, thing, _) in &facts {
             found[*at].is_plain = found[*at].is_plain && !borne_on.has(*thing)?;
         }
+        if self.has_removals()? {
+            for (at, thing) in &telling {
+                found[*at].is_plain = found[*at].is_plain && !borne_on.has(*thing)?;
+            }
+            for at in self.remarks(&telling)? {
+                found[at].is_plain = false;
+            }
+        }
         drop(borne_on);
         for at in self.beside_others(&facts)? {
             found[at].is_plain = false;
         }
         self.tell_authors(&mut found)?;
         Ok((found, looked_at <= most))
+    }
+
+    fn has_removals(&self) -> Result<bool, Refusal> {
+        let mut find = self.file.prepare_cached(&format!(
+            "select 1 from attached indexed by bearing where {} and role = {}",
+            bears(),
+            stored(v::REMOVES)
+        ))?;
+        Ok(find.exists([])?)
+    }
+
+    /// The places of those that tell of a datum which connects something itself, such as a remark on a fact.
+    fn remarks(&self, telling: &[(usize, i64)]) -> Result<Vec<usize>, Refusal> {
+        let told: HashSet<i64> = telling.iter().map(|(_, thing)| *thing).collect();
+        let told: Vec<Value> = told.into_iter().map(Value::from).collect();
+        let mut find = self
+            .file
+            .prepare_cached("select id from rarray(?) cross join datum where id = value and links <> x''")?;
+        let connecting = find.query_map([Rc::new(told)], |row| row.get::<_, i64>(0))?;
+        let connecting = connecting.collect::<Result<HashSet<_>, _>>()?;
+        Ok(telling
+            .iter()
+            .filter(|(_, thing)| connecting.contains(thing))
+            .map(|(at, _)| *at)
+            .collect())
     }
 
     /// Of facts, each with its place, its thing and its field, the places of those beside which something else says the
@@ -237,6 +281,19 @@ impl Sqlite {
         }
         let is_crowded = |(_, thing, field): &&(usize, i64, i64)| crowded.contains(&(*thing, *field));
         Ok(facts.iter().filter(is_crowded).map(|(at, ..)| *at).collect())
+    }
+
+    /// The index `bearing` holds them by what they remove, so SQLite sorts them. It keeps only as many as are asked for.
+    pub(super) fn find_removals(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
+        let mut find = self.file.prepare_cached(&format!(
+            "select distinct datum from attached indexed by bearing where {} and role = {} and datum < ?
+             order by datum desc limit ?",
+            bears(),
+            stored(v::REMOVES)
+        ))?;
+        let asked = [before.map_or(i64::MAX, stored), i64::try_from(most).unwrap_or(i64::MAX)];
+        let found = find.query_map(asked, |row| number(row, 0))?;
+        Ok(found.collect::<Result<_, _>>()?)
     }
 
     /// What something bears on, for a question about so many datums.

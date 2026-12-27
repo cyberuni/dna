@@ -16,6 +16,8 @@ enum Then {
     CorrectedTwice,
     /// And the correction is withdrawn, so that the first one is right again.
     CorrectionWithdrawn,
+    /// The first of two corrections is withdrawn. The second one replaced what that one replaced, and still does.
+    FirstOfTwoWithdrawn,
     /// A correction stays in force when it is removed (R1032), and nothing is there any more.
     CorrectionRemoved,
     Removed,
@@ -24,7 +26,8 @@ enum Then {
 }
 use Then::*;
 
-const ALL: [Then; 7] = [
+const ALL: [Then; 8] = [
+    FirstOfTwoWithdrawn,
     Corrected,
     CorrectedTwice,
     CorrectionWithdrawn,
@@ -36,7 +39,7 @@ const ALL: [Then; 7] = [
 
 impl Then {
     fn is_still_there(self) -> bool {
-        [Corrected, CorrectedTwice, CorrectionWithdrawn, RemovalRemoved].contains(&self)
+        ![CorrectionRemoved, Removed, Withdrawn].contains(&self)
     }
 
     /// Gives the last correction, or the thing itself.
@@ -47,6 +50,12 @@ impl Then {
             CorrectedTwice => {
                 let first = say(v::REPLACES, what);
                 say(v::REPLACES, first)
+            }
+            FirstOfTwoWithdrawn => {
+                let first = say(v::REPLACES, what);
+                let second = say(v::REPLACES, first);
+                say(v::WITHDRAWS, first);
+                second
             }
             CorrectionWithdrawn | CorrectionRemoved => {
                 let first = say(v::REPLACES, what);
@@ -199,9 +208,29 @@ fn a_correction_of_two_makes_them_one_until_it_is_withdrawn() {
         world.include(mission, crew);
         let both = world.say(Some(main), &[(v::REPLACES, crew), (v::REPLACES, team)]);
         sees_all(&world, mission, &[tom, ben, crew, team, both], &[]);
+        let again = world.say(Some(main), &[(v::REPLACES, both)]);
         world.say(Some(main), &[(v::WITHDRAWS, both)]);
+        sees_all(&world, mission, &[tom, ben, crew, team, again], &[]);
+        world.say(Some(main), &[(v::WITHDRAWS, again)]);
         sees_all(&world, mission, &[tom, crew], &[ben, team]);
     }
+}
+
+/// K67, K68: an included view or note is there, also when a correction says something else in its place.
+#[test]
+fn what_became_a_membership_is_still_there() {
+    let (mut world, main, [mission, crew]) = views();
+    let [tom, list, ben] = [(); 3].map(|()| world.thing(Some(main)));
+    world.include(crew, tom);
+    world.include(mission, crew);
+    world.say(Some(main), &[(v::REPLACES, crew), (v::SET, list), (v::MEMBER, ben)]);
+    sees_all(&world, mission, &[crew, tom, list, ben], &[]);
+    // So is a note on an included list.
+    let [note, notes, ann] = [(); 3].map(|()| world.thing(Some(main)));
+    world.say(Some(main), &[(v::SET, notes), (v::MEMBER, note)]);
+    world.include(mission, notes);
+    world.say(Some(main), &[(v::REPLACES, note), (v::SET, list), (v::MEMBER, ann)]);
+    sees_all(&world, mission, &[note, notes, ann], &[]);
 }
 
 /// A note, a person, or whatever has nothing in it is meant as it is now too, and so it is on an included list.

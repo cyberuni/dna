@@ -1148,6 +1148,8 @@ The coordinator after the fourth independent review, 2026-12-27: one plain rule 
 
 The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
 
+Cold judge after the rethink, 2026-12-27, first round: the first of two corrections is withdrawn, something on an included list is removed, and what is said in the role `replaces`. Updated through the command: text.
+
 ## K65
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G6 of the plan.
@@ -1200,6 +1202,10 @@ The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is an
 
 The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
 
+The random worlds, 2026-12-27: an included view is in the view that includes it, as it is in itself, also when a correction made something else of it. Updated through the command: text.
+
+The random worlds, 2026-12-27: what a view includes is in it while it is there, also when a correction made something else of it. So no view needs a link to itself. Updated through the command: text.
+
 ## K68
 
 The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
@@ -1207,6 +1213,8 @@ The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): w
 ## K69
 
 The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
+
+Cold judge after the rethink, 2026-12-27, first round: the first of two corrections is withdrawn, something on an included list is removed, and what is said in the role `replaces`. Updated through the command: text.
 
 ## K70
 
@@ -1407,3 +1415,5 @@ The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): wh
 The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
 
 The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements. Updated through the command: text.
+
+Cold judge after the rethink, 2026-12-27, first round: the first of two corrections is withdrawn, something on an included list is removed, and what is said in the role `replaces`. Updated through the command: text.

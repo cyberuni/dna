@@ -752,6 +752,15 @@ impl Answers<'_> {
             .collect()
     }
 
+    /// K67, K68. What a view has by including this: itself, while it is there, and what it would bring in as an entry.
+    fn given_by(&self, at: At) -> BTreeSet<At> {
+        let mut given = self.brings_in(at, true);
+        if self.is_there[at] && self.world.is_thing(at) {
+            given.insert(at);
+        }
+        given
+    }
+
     /// K67, K68. The links of a view, without those in the views that it includes.
     fn links_of(&self, view: At, all: &[At]) -> BTreeSet<Hangs> {
         let mut links = BTreeSet::new();
@@ -769,7 +778,7 @@ impl Answers<'_> {
             }
             let there = (self.now[*at], How::Included);
             links.insert((me, there));
-            let given = self.brings_in(*at, true).into_iter();
+            let given = self.given_by(*at).into_iter();
             links.extend(given.map(|thing| (there, (self.one[thing], How::Named))));
             if !self.is_there[*at] {
                 continue;
@@ -780,7 +789,7 @@ impl Answers<'_> {
                         let on_it = (self.now[member], How::Listed);
                         links.insert((there, on_it));
                         for same in all.iter().filter(|same| self.are_one_now(**same, member)) {
-                            let given = self.brings_in(*same, true).into_iter();
+                            let given = self.given_by(*same).into_iter();
                             links.extend(given.map(|thing| (on_it, (self.one[thing], How::Named))));
                         }
                     }

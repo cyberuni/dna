@@ -306,9 +306,6 @@ impl Linked {
         if !linked.out.is_disjoint(thing) {
             return Ok(Linked::default());
         }
-        if !views.is_disjoint(thing) {
-            has.insert(me);
-        }
         for view in views {
             for entry in whole.recorded_in(*view)? {
                 if !brings_in(whole, &BTreeSet::from([entry]), at.for_history, false)?.is_disjoint(thing) {
@@ -316,10 +313,15 @@ impl Linked {
                 }
             }
         }
+        // What is still there is in the view itself, and so is what it brings in. What is gone gives nothing.
+        let gives = |parts: &BTreeSet<Id>| -> Result<bool, Refusal> {
+            Ok(!parts.is_disjoint(thing) && any(parts, |part| whole.stands(part))?
+                || !brings_in(whole, parts, at.for_history, true)?.is_disjoint(thing))
+        };
         for (parts, _) in said.into_iter().filter(|(_, includes)| *includes) {
             let there = (key(&parts), true);
             linked.links.insert((me, there));
-            if !brings_in(whole, &parts, at.for_history, true)?.is_disjoint(thing) {
+            if gives(&parts)? {
                 has.insert(there);
             }
             // A list or a view that is gone leads nowhere.
@@ -329,7 +331,7 @@ impl Linked {
             for part in &parts {
                 for member in whole.members(*part)? {
                     let member = as_it_is_now(whole, member)?;
-                    if !brings_in(whole, &member, at.for_history, true)?.is_disjoint(thing) {
+                    if gives(&member)? {
                         linked.links.insert((there, (key(&member), false)));
                         has.insert((key(&member), false));
                     }

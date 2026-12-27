@@ -910,6 +910,14 @@ fn merged(story: &Story, [one, other, _]: [Key; 3], _: usize) -> Outcome {
         op.place = op.place.map(swap);
         op.links.iter_mut().for_each(|(_, to)| *to = swap(*to));
     }
+    // Of merged datums, each is removed by itself (K60).
+    let goes = |op: &Op, key: Key| names(op, Removes).contains(&key) || names(op, Withdraws).contains(&key);
+    let parts = |key: Key| {
+        let new = story.iter().filter(move |op| names(op, Replaces).contains(&key));
+        [key].into_iter().chain(new.map(|op| op.key))
+    };
+    let mut parts = parts(one).chain(parts(other));
+    only_if!(!parts.any(|key| story.iter().any(|op| goes(op, key))));
     // A merge of the two that is there already would name one thing twice.
     only_if!(!single
         .iter()

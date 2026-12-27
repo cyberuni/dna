@@ -344,6 +344,31 @@ fn many_ways_back_from_a_correction_are_not_kept_one_by_one() {
     });
 }
 
+/// K69: a list and a view get a new name again and again, and each new one replaces the two before it.
+#[test]
+fn a_list_and_a_view_that_were_corrected_often_are_found_in_time() {
+    in_time(|| {
+        for is_view in [false, true] {
+            let (mut world, main, [mission, crew]) = views();
+            let (tom, list) = (world.thing(Some(main)), world.thing(Some(main)));
+            let first = if is_view { crew } else { list };
+            world.include(mission, first);
+            let mut two = [first, world.say(Some(main), &[(v::REPLACES, first)])];
+            for _ in 0..230 {
+                let next = world.say(Some(main), &[(v::REPLACES, two[0]), (v::REPLACES, two[1])]);
+                two = [two[1], next];
+            }
+            match is_view {
+                true => world.include(two[1], tom),
+                false => world.say(Some(main), &[(v::SET, two[1]), (v::MEMBER, tom)]),
+            };
+            let start = std::time::Instant::now();
+            assert!(has(&world, mission, tom) && has(&world, mission, first));
+            println!("corrected 231 times, a view: {is_view}: {:?}", start.elapsed());
+        }
+    });
+}
+
 /// R1210: the mission includes the night shift itself. Once it is taken out, no way leads on to what that one includes.
 #[test]
 fn a_view_that_was_included_itself_leads_nowhere_when_it_is_taken_out() {

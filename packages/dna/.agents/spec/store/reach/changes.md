@@ -1678,6 +1678,8 @@ Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: 
 
 the review of dna#147 found an offered command that was refused (F158) Updated through the command: text.
 
+the second round of the judge found it, after the review of dna#147 Updated through the command: text.
+
 ## R1050
 
 The owner approved that the old forms go, and that each is refused with the new one, 2026-12-25 (decisions#D148). Added.
@@ -1902,6 +1904,8 @@ the review of dna#147 found that an alias made a second person (F151), and that 
 
 the judge of the mended statements found it, after the review of dna#147 Updated through the command: text.
 
+the second round of the judge found it, after the review of dna#147 Updated through the command: text.
+
 ## R1184
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
@@ -1951,3 +1955,5 @@ the review of dna#147 found that an alias made a second person (F151) Updated th
 the review of dna#147 found that a removed view was called unknown (F155)
 
 the judge of the mended statements found it, after the review of dna#147 Updated through the command: text.
+
+the second round of the judge found it, after the review of dna#147 Updated through the command: text.

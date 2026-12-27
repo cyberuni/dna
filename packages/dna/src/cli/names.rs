@@ -620,6 +620,10 @@ impl<'a> Names<'a> {
     /// The person that a text stands for. No person is made.
     pub fn person(&self, text: &str) -> Result<String, Stop> {
         if is_identity(text) {
+            // What somebody does in a view that was removed is refused before anything is recorded (reach#R1185).
+            if self.view.is_some() && !self.is_of_all {
+                self.view_entry()?;
+            }
             return Ok(text.into());
         }
         if self.word(text)?.is_some() {

@@ -1068,6 +1068,8 @@ the review of dna#147 found that an alias made a second person (F151) Updated th
 
 the judge of the mended statements found it, after the review of dna#147 Updated through the command: text.
 
+the second round of the judge found it, after the review of dna#147 Updated through the command: text.
+
 ## R31
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.

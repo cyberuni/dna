@@ -942,7 +942,10 @@ fn init_again_finds_who_is_included() {
     refused(&told, "several-named");
     let offers = told.help();
     assert!(
-        offers.len() == 2 && offers[0].contains(&ada) && offers[1].contains(&other),
+        offers.len() == 2
+            && [&ada, &other]
+                .iter()
+                .all(|id| offers.iter().any(|one| one.ends_with(*id))),
         "{offers:?}"
     );
     for one in &offers {
@@ -983,4 +986,38 @@ fn a_removed_view_offers_the_author_that_it_includes() {
         )
         .done();
     assert!(place.run(&["view", "list"]).done().contains("work"));
+}
+
+/// reach#R1185: a command that says who acts is refused in a removed view before it records anything.
+#[test]
+fn nothing_is_recorded_in_a_removed_view() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Ada"]).done();
+    let milk = place.json(&["datum", "add", "Milk", "price=2", "--by", "Ada"]);
+    let (milk, price) = (text(&milk["datum"]), text(&milk["facts"][0]["fact"]));
+    let made = place.json(&["view", "add", "work", "--by", "Ada"]);
+    let (work, ada) = (text(&made["view"]), text(&made["by"]));
+    place
+        .run(&["view", "remove", "work", "--by", "Ada", "--view", "main"])
+        .done();
+    let all = || asked(&place, &json!({ "do": "changes", "most": 100 }));
+    let before = all();
+    for typed in [
+        &["datum", "add", "Tea"][..],
+        &["fact", "add", &milk, "size=1"],
+        &["fact", "change", &price, "3"],
+        &["fact", "correct", &price, "3"],
+        &["fact", "remove", &price],
+        &["alias", "add", &milk, "m"],
+        &["set", "add", &milk, "--name", "Oat"],
+        &["thread", "post", &milk, "hello"],
+        &["datum", "remove", &milk],
+        &["view", "add", "new", "--include", &ada],
+        &["inbox"],
+    ] {
+        let told = place.run(&[typed, &["--by", &ada, "--view", &work]].concat());
+        refused(&told, "removed-view");
+        assert_eq!(all(), before, "{typed:?}");
+    }
+    place.run(&["datum", "show", &milk, "--view", &work]).done();
 }

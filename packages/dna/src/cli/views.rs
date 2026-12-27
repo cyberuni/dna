@@ -131,6 +131,28 @@ pub fn views_of(names: &Names<'_>) -> Result<Vec<Value>, Stop> {
     Ok(answer["views"].as_array().cloned().unwrap_or_default())
 }
 
+/// Those of whom a view includes that a text stands for there, by a name or an alias: first exactly, and then without
+/// regard to letter case (store#R31).
+pub fn included_as(names: &Names<'_>, view: &str, included: &[&str], text: &str) -> Result<Vec<String>, Stop> {
+    let asked = json!({ "view": view });
+    for any_case in [false, true] {
+        let named = json!({ "do": "named", "name": text, "any_case": any_case, "among": "included", "asked": asked });
+        let aliased = json!({ "do": "alias", "alias": text, "any_case": any_case, "asked": asked });
+        let mut found = [
+            strings(&names.ask(&named)?["datums"]),
+            strings(&names.ask(&aliased)?["datums"]),
+        ]
+        .concat();
+        found.retain(|one| included.contains(&one.as_str()));
+        found.sort_unstable();
+        found.dedup();
+        if !found.is_empty() {
+            return Ok(found);
+        }
+    }
+    Ok(vec![])
+}
+
 /// The commands that bring a removed view back, one for each removal. They name whoever asks when that view includes them,
 /// as they typed it where the other view knows them so, and else a placeholder.
 pub fn bring_back(names: &Names<'_>, id: &str, by: Option<&str>) -> Vec<Vec<Word>> {
@@ -154,14 +176,7 @@ pub fn bring_back(names: &Names<'_>, id: &str, by: Option<&str>) -> Vec<Vec<Word
         if included.contains(&by) {
             return Some(by.to_owned().into());
         }
-        let asked = json!({ "view": id });
-        let named = ask(json!({ "do": "named", "name": by, "any_case": true, "among": "included", "asked": asked }));
-        let aliased = ask(json!({ "do": "alias", "alias": by, "any_case": true, "asked": asked }));
-        let mut found = [strings(&named["datums"]), strings(&aliased["datums"])].concat();
-        found.retain(|one| included.contains(&one.as_str()));
-        found.sort_unstable();
-        found.dedup();
-        match found.as_slice() {
+        match included_as(names, id, &included, by).unwrap_or_default().as_slice() {
             [one] => Some(one.clone().into()),
             _ => None,
         }

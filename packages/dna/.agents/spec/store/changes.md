@@ -1130,6 +1130,8 @@ Cold judge after the review, 2026-12-27, first round: J1. Updated through the co
 
 Second independent review, 2026-12-27, F282. Updated through the command: text.
 
+Cold judge after the third review, 2026-12-27: J2. Updated through the command: text.
+
 ## K65
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G6 of the plan.
@@ -1145,6 +1147,8 @@ Second independent review, 2026-12-27, F280 and F281. Updated through the comman
 Cold judge after the second review, 2026-12-27: J2 and J3. Updated through the command: text.
 
 Third independent review, 2026-12-27, F285. Updated through the command: text.
+
+Cold judge after the third review, 2026-12-27: J1, J3 and J4. Updated through the command: text.
 
 ## K66
 
@@ -1202,6 +1206,8 @@ Second independent review, 2026-12-27, F280. Updated through the command: text.
 
 Cold judge after the second review, 2026-12-27: J1. Updated through the command: text.
 
+Cold judge after the third review, 2026-12-27: J5. Updated through the command: text.
+
 ## R1199
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G7 of the plan.
@@ -1231,6 +1237,8 @@ Cold judge, 2026-12-27, first round: J7 and J4. Updated through the command: tex
 Independent review, 2026-12-27, F270. Updated through the command: text.
 
 Cold judge after the second review, 2026-12-27: J4. Updated through the command: text.
+
+Cold judge after the third review, 2026-12-27: J6. Updated through the command: text.
 
 ## R1203
 
@@ -1271,3 +1279,5 @@ Second independent review, 2026-12-27, F281.
 Cold judge after the second review, 2026-12-27: J4. Updated through the command: text.
 
 Third independent review, 2026-12-27, F285. Updated through the command: text.
+
+Cold judge after the third review, 2026-12-27: J1 and J2. Updated through the command: text.

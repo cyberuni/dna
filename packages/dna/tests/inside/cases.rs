@@ -974,3 +974,50 @@ fn a_correction_of_several_has_the_last_place_of_them() {
         assert!(world.sees(mission, ben), "{is_turned}");
     }
 }
+
+/// K64: a removal is corrected, because it named the wrong thing. The same for a confirmation that was recorded in the view.
+#[test]
+fn a_correction_of_a_removal_says_itself_what_it_is_about() {
+    let (mut world, main, mission) = two_views();
+    let [tom, ben, ann, eve] = [(); 4].map(|()| world.thing(Some(main)));
+    for role in [v::REMOVES, v::WITHDRAWS] {
+        let wrong = world.say(Some(main), &[(role, tom)]);
+        world.include(mission, wrong);
+        assert!(world.sees(mission, tom));
+        let right = world.say(Some(main), &[(role, ben), (v::REPLACES, wrong)]);
+        assert!(!world.sees(mission, tom) && world.sees(mission, ben) && world.sees(mission, right));
+        // One that names nothing says the same as before.
+        let again = world.say(Some(main), &[(v::REPLACES, right)]);
+        assert!(!world.sees(mission, tom) && world.sees(mission, ben));
+        world.say(
+            Some(main),
+            &[(v::WITHDRAWS, again), (v::WITHDRAWS, right), (v::WITHDRAWS, wrong)],
+        );
+        assert!(!world.sees(mission, tom) && !world.sees(mission, ben));
+    }
+    let wrong = world.say(Some(mission), &[(v::CONFIRMS, ann)]);
+    world.say(Some(main), &[(v::CONFIRMS, eve), (v::REPLACES, wrong)]);
+    assert!(!world.sees(mission, ann) && world.sees(mission, eve));
+    // Where a note or a fact is replaced, what is withdrawn with it changes nothing.
+    let note = world.thing(Some(mission));
+    world.say(Some(main), &[(v::REPLACES, note), (v::WITHDRAWS, wrong)]);
+    assert!(world.sees(mission, note));
+}
+
+/// K65: an included removal is there for what it removed, also when it is an entry of the view. Taking out a saying ends
+/// what its correction gives.
+#[test]
+fn a_saying_is_included_and_taken_out_with_its_correction() {
+    let (mut world, main, mission) = two_views();
+    let [crew, tom, ben, note] = [(); 4].map(|()| world.thing(Some(main)));
+    let gone = world.say(Some(mission), &[(v::REMOVES, note)]);
+    assert!(!world.sees(mission, note));
+    world.include(mission, gone);
+    assert!(world.sees(mission, note));
+    let wrong = world.say(Some(main), &[(v::SET, crew), (v::MEMBER, tom)]);
+    world.include(mission, wrong);
+    world.say(Some(main), &[(v::SET, crew), (v::MEMBER, ben), (v::REPLACES, wrong)]);
+    assert!(world.sees(mission, ben));
+    world.exclude(mission, wrong);
+    assert!(!world.sees(mission, ben) && !world.sees(mission, tom));
+}

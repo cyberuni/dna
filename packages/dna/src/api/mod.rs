@@ -433,7 +433,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 "cannot_find": "content that was changed into other content that can be read",
             })
         }
-        Request::Views {} => people::all_views(store, &names, now)?,
+        Request::Views(asked) => people::all_views(store, &names, asked, now)?,
         // It names them as the view does.
         Request::View { view } => return people::one_view(store, &names, view, now),
         Request::Get {

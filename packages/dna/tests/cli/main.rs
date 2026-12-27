@@ -103,6 +103,7 @@ impl Place {
         let typed = typed
             .replace("<your-identity>", me)
             .replace("<you>", "Somebody")
+            .replace("<view>", "main")
             .replace("<text>", "more")
             .replace("<name>", "other")
             .replace("<alias>", "other-alias")

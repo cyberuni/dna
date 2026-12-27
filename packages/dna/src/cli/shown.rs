@@ -348,7 +348,20 @@ fn views(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         }
         None => shown.steps.command(&super::init::command(), None),
     }
+    if is_cut(answer) {
+        shown.put("views_count", answer["count"].clone());
+        shown.list("views", items, "");
+        shown.put("more", true);
+        shown.steps.offer(&["view", "list", "--full"], None);
+        return;
+    }
     shown.list("views", items, "0 views in this store");
+}
+
+/// Whether a list of views leaves some out.
+pub fn is_cut(views: &Value) -> bool {
+    let given = views["views"].as_array().map_or(0, Vec::len);
+    views["count"].as_u64().is_some_and(|all| all > given as u64)
 }
 
 fn threads(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {

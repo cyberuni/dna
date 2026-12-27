@@ -439,12 +439,112 @@ fn a_second_view_says_how_to_choose_one() {
 
     let told = place.run(&["datum", "add", "Tea", "price=2", "--by", "Ada"]);
     refused(&told, "no-view");
-    assert!(told.out.contains("views: a b, work, third, own."), "{}", told.out);
-    let offers = told.help();
-    assert_eq!(offers[0], "export DNA_VIEW='a b'");
-    place.follow(&offers[1], "Ada").done();
-    let shown = place.run(&["fact", "show", "Tea", "--view", "work"]).done();
-    assert!(shown.contains("price"), "{shown}");
+    assert!(told.out.contains("the store has 4 views."), "{}", told.out);
+}
+
+/// R1183: up to three views are all named, and what is offered can be used as it stands.
+#[test]
+fn two_or_three_views_are_all_named() {
+    let place = Place::new();
+    place.run(&["view", "add", "a b", "--by", "Ada"]).done();
+    place
+        .run(&["view", "add", "work", "--by", "Bo", "--include", "Bo"])
+        .done();
+    for (typed, listed, first) in [
+        (&["fact", "show", "Tea"][..], "views[2]: a b,work", "'a b'"),
+        (
+            &["datum", "add", "Tea", "price=2", "--by", "bo"],
+            "views[2]: a b,work",
+            "work",
+        ),
+        (&["datum", "add", "Tea", "--by", "Zed"], "views[2]: a b,work", "'a b'"),
+    ] {
+        let told = place.run(typed);
+        refused(&told, "no-view");
+        assert!(told.out.contains("the store has 2 views"), "{}", told.out);
+        assert!(told.out.contains(listed), "{}", told.out);
+        assert_eq!(told.out.contains("not clear"), typed.contains(&"Zed"), "{}", told.out);
+        let offers = told.help();
+        assert_eq!(offers[0], format!("export DNA_VIEW={first}"), "{}", told.out);
+        assert!(offers[1].contains(&format!("--view {first}")), "{offers:?}");
+        assert!(offers[2].ends_with("view list"), "{offers:?}");
+    }
+    let added = place.run(&["datum", "add", "Tea", "price=2", "--by", "Bo"]);
+    place.follow(&added.help()[1], "Bo").done();
+    place
+        .run(&["view", "add", "third", "--by", "Ada", "--include", "Ada"])
+        .done();
+    let told = place.run(&["fact", "show", "Tea"]);
+    assert!(told.out.contains("views[3]: a b,work,third"), "{}", told.out);
+    assert_eq!(told.help().len(), 3, "{}", told.out);
+}
+
+/// R1183: with more views than three, the refusal names three and stays as short, however many there are.
+#[test]
+fn many_views_are_not_all_named() {
+    let place = Place::new();
+    place.run(&["view", "add", "v1", "--by", "Ada"]).done();
+    let ada = text(&place.json(&["view", "list"])["views"][0]["includes"][0]);
+    let add = |at: usize| {
+        let who = if at % 2 == 0 { "Bo" } else { ada.as_str() };
+        let request = json!({ "do": "new-view", "name": format!("v{at}"), "by": who, "include": [who] });
+        place.run(&["do", &request.to_string()]).done();
+    };
+    (2..=4).for_each(add);
+    let ask = |by: &[&str]| {
+        let told = place.run(&[&["set", "add", "Tea", "--name", "Oat"], by].concat());
+        refused(&told, "no-view");
+        assert!(told.out.lines().count() <= 10, "{}", told.out);
+        let offers = told.help();
+        assert_eq!(offers[0], "export DNA_VIEW=<view>", "{}", told.out);
+        assert!(offers[1].ends_with("--view <view>"), "{}", told.out);
+        assert!(offers[2].ends_with("view list"), "{}", told.out);
+        told.out
+    };
+    let four = ask(&["--by", "Ada"]);
+    assert!(
+        four.contains("yours[2]: v3,v1") && !four.contains("yours_count"),
+        "{four}"
+    );
+    (5..=50).for_each(add);
+    let theirs = ask(&["--by", "ada"]);
+    assert!(theirs.contains("the store has 50 views."), "{theirs}");
+    assert!(theirs.contains("views_count: 50"), "{theirs}");
+    assert!(theirs.contains("yours_count: 25\nyours[3]: v49,v47,v45"), "{theirs}");
+    let nobody = ask(&["--by", "Zed"]);
+    assert!(nobody.contains("not clear which of them include"), "{nobody}");
+    assert!(nobody.contains("newest[3]: v50,v49,v48"), "{nobody}");
+    let unknown = place.run(&["fact", "show", "Tea"]);
+    assert!(unknown.out.contains("newest[3]: v50,v49,v48"), "{}", unknown.out);
+    assert!(!unknown.out.contains("yours"), "{}", unknown.out);
+    // The answer for programs says the same.
+    let told = place.run(&["fact", "show", "Tea", "--format", "json"]);
+    let told: Value = serde_json::from_str(&told.err).unwrap();
+    assert_eq!(told["newest"], json!(["v50", "v49", "v48"]), "{told}");
+    assert_eq!(told["views_count"], 50, "{told}");
+
+    // Somebody whom a view no longer includes, or includes later, is told by what holds now.
+    place
+        .run(&["view", "change", "v49", "--include", "Bo", "--by", "Ada"])
+        .done();
+    place
+        .run(&["view", "change", "v49", "--exclude", "Ada", "--by", "Ada"])
+        .done();
+    let theirs = ask(&["--by", "Ada"]);
+    assert!(theirs.contains("yours_count: 24\nyours[3]: v47,v45,v43"), "{theirs}");
+    let bo = ask(&["--by", "Bo"]);
+    assert!(bo.contains("yours_count: 26\nyours[3]: v50,v49,v48"), "{bo}");
+
+    // A list of views stops, says how many there are, and offers all of them.
+    for typed in [&["view", "list"][..], &["view"], &[]] {
+        let list = place.run(typed).done();
+        assert!(list.contains("views_count: 50\nviews[30]"), "{list}");
+        assert!(list.contains("view list --full"), "{list}");
+    }
+    let all = place.run(&["view", "list", "--full"]).done();
+    assert!(all.contains("views[50]") && !all.contains("views_count"), "{all}");
+    let all = place.json(&["view", "list"]);
+    assert_eq!(all["views"].as_array().unwrap().len(), 50);
 }
 
 /// R1179: the name of a removed view stays taken, and the refusal offers to bring that view back.

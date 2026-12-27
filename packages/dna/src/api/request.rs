@@ -11,7 +11,7 @@ pub enum Request {
     About {},
     /// Whether the store is whole.
     Check {},
-    Views {},
+    Views(AskedViews),
     /// All about one view: whom it includes and since when, whom it included, and how it reads.
     View {
         view: String,
@@ -368,6 +368,19 @@ pub struct AskedView {
     /// A name that nobody has exactly is looked for again without regard to letter case.
     #[serde(default)]
     pub any_case: bool,
+}
+
+/// Which views to list. Without any of these, all of them, the one that was set up first first.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedViews {
+    /// Gives no more than so many, and tells how many there are.
+    pub most: Option<NonZeroUsize>,
+    #[serde(default)]
+    pub newest_first: bool,
+    /// Gives only the views that include the one of this identity or name. Names are read in any letter case when nobody
+    /// has it exactly. When it is not one person that some view includes, it gives the views as if this was not asked.
+    pub including: Option<String>,
 }
 
 /// A change of whom a view includes.

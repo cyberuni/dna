@@ -836,7 +836,7 @@ impl Show {
             true => LISTED,
             false => SHOWN,
         });
-        let views = names.ask(&json!({ "do": "views" }))?;
+        let views = names.ask(&json!({ "do": "views", "most": MOST_OFFERED }))?;
         let views: Vec<&str> = views["views"]
             .as_array()
             .into_iter()

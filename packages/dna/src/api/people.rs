@@ -3,13 +3,13 @@
 use super::{
     held_or_named,
     names::Names,
-    request::{AskedChange, AskedView},
+    request::{AskedChange, AskedView, AskedViews},
     shape, to_meaning, Answer, Failure,
 };
 use crate::{
-    ask::{inclusions, moment, words::caseless, Reader, Settings},
+    ask::{inclusions, moment, words::caseless, Reader, Schema, Settings},
     capture::{is_removed_view, views, views_there, Capture, CaptureRefusal, ChangeView, NewView, Who, Written},
-    datum::Id,
+    datum::{vocabulary as v, Content, Id},
     store::Store,
 };
 use serde_json::{json, Map, Value};
@@ -198,10 +198,123 @@ pub fn change_view(store: &mut dyn Store, asked: &AskedChange, now: i64) -> Answ
     names.with_names(told, Some(&reader), false)
 }
 
-/// The views that were not removed, each with whom it includes, by the names that it gives them.
-pub fn all_views(store: &dyn Store, names: &Names<'_>, now: i64) -> Answer {
+/// What a view says of whom it includes, as far as it can be told without reading all that was ever said of it.
+struct Includes {
+    view: Id,
+    /// Each one that some part of the view includes, and whether that part surely has effect: it was captured with the
+    /// view itself, and nothing corrects it.
+    ones: Vec<(Id, bool)>,
+}
+
+impl Includes {
+    fn of(store: &dyn Store, view: Id) -> Result<Self, Failure> {
+        let mut ones = vec![];
+        let set_up = store.recording(view)?.map(|by| by.id);
+        for (_, part) in store.attached(view, Some(v::VIEW))? {
+            let Some(datum) = store.find(part)? else { continue };
+            let included: Vec<Id> = datum.all(v::INCLUDES).collect();
+            if included.is_empty() {
+                continue;
+            }
+            let is_first = store.recording(part)?.map(|by| by.id) == set_up;
+            let roles = store.roles(part)?;
+            let is_sure = is_first && !roles.contains(&v::WITHDRAWS) && !roles.contains(&v::REPLACES);
+            ones.extend(included.into_iter().map(|one| (one, is_sure)));
+        }
+        Ok(Includes { view, ones })
+    }
+
+    fn has(&self, store: &dyn Store, one: Id) -> Result<bool, Failure> {
+        let mut said = self.ones.iter().filter(|(who, _)| *who == one).peekable();
+        if said.peek().is_none() {
+            return Ok(false);
+        }
+        if said.any(|(_, is_sure)| *is_sure) {
+            return Ok(true);
+        }
+        let cut = store.last()?.map_or(self.view, |last| last.id);
+        Ok(Schema::read(store, self.view, cut)?.includes.contains(&one))
+    }
+}
+
+/// The views of these that include whoever a text names, with who that is. `None` when no view includes such a one, or
+/// when it names several.
+fn those_including(
+    store: &dyn Store,
+    names: &Names<'_>,
+    views: &[Id],
+    text: &str,
+    now: i64,
+) -> Result<Option<(Id, Vec<Id>)>, Failure> {
+    let all = views.iter().map(|view| Includes::of(store, *view));
+    let all = all.collect::<Result<Vec<_>, _>>()?;
+    let having = |one: Id| -> Result<Vec<Id>, Failure> {
+        let mut found = vec![];
+        for view in &all {
+            if view.has(store, one)? {
+                found.push(view.view);
+            }
+        }
+        Ok(found)
+    };
+    let ones: HashSet<Id> = all.iter().flat_map(|view| view.ones.iter().map(|one| one.0)).collect();
+    if let Some(id) = held_or_named(names, text)? {
+        let found = having(id)?;
+        return Ok((!found.is_empty()).then_some((id, found)));
+    }
+    let folded = caseless(text);
+    // Whoever was ever called so, of whom only few are read in a view.
+    let mut called: HashSet<Id> = HashSet::new();
+    for fact in store.saying_in_any_case(v::NAME, text)? {
+        if let Some(fact) = store.find(fact)? {
+            called.extend(fact.all(v::SUBJECT));
+        }
+    }
+    let (mut exactly, mut in_any_case) = (vec![], vec![]);
+    for one in in_order(&ones) {
+        let is_so = |datum: crate::datum::Datum| matches!(datum.content(), Some(Content::Text(said)) if caseless(said) == folded);
+        if !called.contains(&one) && !store.find(one)?.is_some_and(is_so) {
+            continue;
+        }
+        let found = having(one)?;
+        let Some(newest) = found.iter().max() else { continue };
+        let reader = Reader::new(store, &Settings::of(*newest, now))?;
+        let said = names.called(&reader, one)?;
+        if reader.is_away(one)? {
+            continue;
+        }
+        if said.iter().any(|said| said == text) {
+            exactly.push((one, found));
+        } else if said.iter().any(|said| caseless(said) == folded) {
+            in_any_case.push((one, found));
+        }
+    }
+    let mut found = if exactly.is_empty() { in_any_case } else { exactly };
+    Ok(found.pop().filter(|_| found.is_empty()))
+}
+
+/// The views that were not removed, each with whom it includes, by the names that it gives them. Only those that it
+/// gives are read.
+pub fn all_views(store: &dyn Store, names: &Names<'_>, asked: &AskedViews, now: i64) -> Answer {
     let mut found = vec![];
-    for id in views_there(store)? {
+    let mut there = views_there(store)?;
+    let count = there.len();
+    let mut told = json!({});
+    if let Some(text) = &asked.including {
+        if let Some((who, having)) = those_including(store, names, &there, text, now)? {
+            told["including"] = names.text(who).into();
+            told["including_count"] = having.len().into();
+            there = having;
+        }
+    }
+    if asked.newest_first {
+        there.reverse();
+    }
+    if let Some(most) = asked.most {
+        told["count"] = count.into();
+        there.truncate(most.get());
+    }
+    for id in there {
         let reader = Reader::new(store, &Settings::of(id, now))?;
         let includes = names.texts(&in_order(&reader.schema().includes));
         let named = names.with_names(json!({ "includes": includes }), Some(&reader), false)?;
@@ -214,7 +327,8 @@ pub fn all_views(store: &dyn Store, names: &Names<'_>, now: i64) -> Answer {
         }
         found.push(view);
     }
-    Ok(json!({ "views": found }))
+    told["views"] = found.into();
+    Ok(told)
 }
 
 /// All about one view (store#R33).

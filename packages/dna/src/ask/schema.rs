@@ -1,6 +1,6 @@
 //! What a view says of itself. Each part is a datum attached to the view.
 
-use super::{reader::attached, Made, Network, Refusal};
+use super::{reader::attached, Network, Refusal};
 use crate::datum::{vocabulary as v, Datum, Id, Recording};
 use std::{
     cell::RefCell,
@@ -158,26 +158,20 @@ pub fn left_empty<N: Network + ?Sized>(
     Ok(None)
 }
 
-/// The views of which some datums correct a part, or a correction of one, however far.
+/// The views of which some datums correct a part, or a correction of one, however far. A fact can correct a part too, so
+/// the versions of a fact are followed like anything else.
 fn views_corrected<N: Network + ?Sized>(network: &N, datums: &[Datum]) -> Result<BTreeSet<Id>, Refusal> {
-    let (mut found, mut seen, mut open) = (BTreeSet::new(), HashSet::new(), vec![]);
-    let corrected = |datum: &Datum, open: &mut Vec<(Id, Option<Made>)>| {
-        // A fact that is edited, and a place in a set that changes, can have many versions, and what each corrects beside
-        // the one before it goes on. So the ones before are not looked at.
-        let made = Some(Made::of_datum(datum)).filter(|made| [Made::Fact, Made::Membership].contains(made));
-        open.extend(datum.all(v::WITHDRAWS).map(|of| (of, None)));
-        open.extend(datum.all(v::REPLACES).map(|of| (of, made)));
-    };
-    datums.iter().for_each(|datum| corrected(datum, &mut open));
-    while let Some((id, made)) = open.pop() {
-        let Some(datum) = network.find(id)?.filter(|_| seen.insert(id)) else {
-            continue;
-        };
-        found.extend(datum.all(v::VIEW));
-        if made.is_some_and(|made| made == Made::of_datum(&datum)) {
+    let corrected = |datum: &Datum| -> Vec<Id> { datum.all(v::WITHDRAWS).chain(datum.all(v::REPLACES)).collect() };
+    let mut open: Vec<Id> = datums.iter().flat_map(corrected).collect();
+    let (mut found, mut seen) = (BTreeSet::new(), HashSet::new());
+    while let Some(id) = open.pop() {
+        if !seen.insert(id) {
             continue;
         }
-        corrected(&datum, &mut open);
+        if let Some(datum) = network.find(id)? {
+            found.extend(datum.all(v::VIEW));
+            open.extend(corrected(&datum));
+        }
     }
     Ok(found)
 }

@@ -259,7 +259,7 @@ impl World {
         let by = self.people[by].0.clone();
         let view = self.views[at].id.clone();
         let is_in = self.views[at].includes.contains(&by);
-        match dice.roll(12) {
+        match dice.roll(14) {
             // Through the request that removes, which refuses.
             0..=3 => {
                 let mut of = vec![view.clone()];
@@ -348,11 +348,23 @@ impl World {
                 format!("{ask}: {told:?}")
             }
             // A program corrects by itself what says whom the view includes. Nobody may be left out so that none remains.
-            6 if dice.roll(2) == 0 => {
+            12 | 13 => {
                 let mut parts = self.parts(&view);
-                parts.retain(|_| dice.roll(3) > 0);
+                match dice.roll(3) {
+                    0 => parts.retain(|_| dice.roll(3) > 0),
+                    // Often only the newest, which corrects others.
+                    1 => parts = parts.pop().into_iter().collect(),
+                    _ if !parts.is_empty() => parts = vec![dice.one(&parts)],
+                    _ => {}
+                }
                 let role = dice.one(&["withdraws", "replaces", "removes"]);
-                let mut datums = vec![json!({ "connects": { role: parts } })];
+                let mut connects = json!({ role: parts });
+                if dice.roll(2) == 0 {
+                    // It is a fact as well.
+                    connects["subject"] = json!(self.people[0].0);
+                    connects["field"] = json!("text");
+                }
+                let mut datums = vec![json!({ "content": "x", "connects": connects })];
                 if dice.roll(4) == 0 {
                     datums.push(json!({ "connects": { "view": view, "includes": by } }));
                 }
@@ -369,6 +381,9 @@ impl World {
                         assert_eq!(now, self.views[at].includes, "{context}");
                     }
                     Ok(_) => self.views[at].includes = now,
+                    Err(why) if why.cause == "replaces-another-fact" => {
+                        assert_eq!(now, self.views[at].includes, "{context}");
+                    }
                     Err(why) => {
                         assert_eq!(why.cause, "nothing-included", "{context}");
                         assert!(is_in && role != "removes" && datums.len() == 1, "{context}");
@@ -648,4 +663,30 @@ fn somebody_stays_included() {
     check_somebody_stays_included(Box::new(Memory::default()));
     let folder = tempfile::tempdir().unwrap();
     check_somebody_stays_included(Box::new(Sqlite::open(&folder.path().join("a.dna")).unwrap()));
+}
+
+/// capture#R1142: a fact can withdraw what includes somebody too. When it was withdrawn itself, and is then edited like
+/// any fact, it does so again.
+fn check_an_edited_fact_leaves_somebody(store: Box<dyn Store>) {
+    let mut world = World::new(store, false);
+    let (ada, view) = (world.people[0].0.clone(), world.views[2].id.clone());
+    let parts = world.parts(&view);
+    let raw = |by: &str, connects: Value| json!({ "do": "capture", "by": by, "datums": [{ "content": "x", "connects": connects }] });
+    let made = world.done(&json!({ "do": "change-view", "view": view, "by": ada, "include": ["bob"] }));
+    let bob = texts(&made["included"]).remove(0);
+    let fact = json!({ "subject": ada, "field": "text", "withdraws": parts });
+    let fact = text(&world.done(&raw(&ada, fact))["ids"][0]);
+    assert_eq!(world.included(&json!({ "view": view })), std::slice::from_ref(&bob));
+    world.done(&raw(&bob, json!({ "withdraws": fact })));
+    world.done(&json!({ "do": "change-view", "view": view, "by": ada, "exclude": [bob] }));
+    let ask = raw(&ada, json!({ "subject": ada, "field": "text", "replaces": fact }));
+    let why = world.change(&ask).expect_err("R1142: refused");
+    assert_eq!(why.cause, "nothing-included", "{ask}: {why:?}");
+}
+
+#[test]
+fn an_edited_fact_leaves_somebody() {
+    check_an_edited_fact_leaves_somebody(Box::new(Memory::default()));
+    let folder = tempfile::tempdir().unwrap();
+    check_an_edited_fact_leaves_somebody(Box::new(Sqlite::open(&folder.path().join("a.dna")).unwrap()));
 }

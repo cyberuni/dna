@@ -1104,6 +1104,8 @@ Independent review, 2026-12-27, F271 and F275. Updated through the command: text
 
 Cold judge after the review, 2026-12-27, first round: J2, J4, J6 and J9. Updated through the command: text.
 
+Cold judge after the review, 2026-12-27, second round: J10. Updated through the command: text.
+
 ## K62
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds there, with G2 and G4 of the plan.

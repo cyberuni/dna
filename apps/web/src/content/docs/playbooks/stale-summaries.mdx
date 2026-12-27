@@ -19,8 +19,9 @@ You need the `dna` program, from [step 1 of the tutorial](/dna/start/#1-install-
 Skip this step if you did [Give an agent a memory](/dna/playbooks/agent-memory/), which ends with the same facts.
 
 ```sh
-export DNA_VIEW=home DNA_BY=Ada
+export DNA_BY=Ada
 dna view new home --include Ada --include helper
+export DNA_VIEW=home
 dna datum add "web server" os="Ubuntu 24.04" "ssh port"=2222 --alias web-server
 ```
 

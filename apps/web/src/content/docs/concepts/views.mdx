@@ -12,7 +12,7 @@ dna view list
 
 ```text
 views[1]{id,name,includes}:
-  qgt4tf2b/1,notebook,Ada (qgt4tf2b/3); helper (qgt4tf2b/5)
+  0frshajj/1,notebook,Ada (0frshajj/3); helper (0frshajj/5)
 help[1]:
   dna thread list --view notebook
 ```
@@ -54,7 +54,16 @@ dna do '{ "do": "new-view", "name": "family", "by": "Ada", "include": ["Ada"],
   "reads": { "name": "every" }, "edits": { "text": "recorded wrongly" }, "may_drop": ["text"], "may_erase": ["keeper"] }'
 ```
 
-`by` and `include` take an identity here too. Give the one that `dna view list` shows, when the person is in the store already: a name makes a new person.
+## Another view for the same people
+
+`dna view new` reads a name as the view in use has it. So name a view that you have, and Ada and `helper` are the same ones in the new view:
+
+```sh
+export DNA_VIEW=notebook
+dna view new home --by Ada --include Ada --include helper
+```
+
+When no view is named, a name makes a new person, and the answer lists that one under `new`. In the request above, give the identity that `dna view list` shows: there a name always makes a new person.
 
 ## A schema guides, it does not fence
 

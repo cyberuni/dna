@@ -1965,6 +1965,7 @@ fn only_a_process_that_runs_this_dna_serves_a_store_for_it() {
     let serving = |store: &Path| processes::serving(store, &beside(store, ".lock"), &new);
     let found = [&store, &by_hand, &other].map(|store| serving(store));
     let first = running[0].id();
+    let users = processes::users_by_lsof(&store);
     let (listed, files, runs) = (
         processes::all_by_ps(),
         processes::files_by_lsof(first),
@@ -1980,6 +1981,7 @@ fn only_a_process_that_runs_this_dna_serves_a_store_for_it() {
         found, wanted,
         "R864: neither what is around it, nor one of another version"
     );
+    assert!(files.is_none() || users == [first], "reach#R1107: {users:?}");
     let is_told = |(process, typed): &(u32, String)| {
         *process == first && typed.ends_with(&format!(" --store {} serve", name(&store)))
     };

@@ -3,6 +3,8 @@
 use super::{
     client::{as_refused, send, Heard, Refused},
     door::is_owned,
+    engine::opens,
+    location::typed,
     processes, refused, Client, Door, Program, LOOK_AGAIN, SOON,
 };
 use serde_json::{json, Value};
@@ -94,21 +96,37 @@ impl Client {
     /// Has a new service of the current program run, whether or not one ran before.
     pub fn restart(&self, now: bool, waits: impl Fn()) -> Result<Value, Refused> {
         let until = Instant::now() + SOON;
-        let door = Door::find(&self.store).filter(|_| is_owned(&self.store).unwrap_or(true));
+        let door = Door::here(&self.store).filter(|_| is_owned(&self.store).unwrap_or(true));
+        let keeps = || self.keeps_its_file().map_err(|gone| self.moved().unwrap_or(gone));
         if self.is_served()? {
-            self.keeps_its_file()?;
+            keeps()?;
         }
         // Whether the next one can serve the store is known before this one ends (R563).
         self.successor(door.as_ref(), until)?;
-        let ended = self.end(now, |_| true, || self.keeps_its_file(), waits, until)?;
+        let ended = self.end(now, |_| true, keeps, waits, until)?;
         if ended.is_some() {
-            self.keeps_its_file()?;
+            keeps()?;
         }
         let door = self.begin()?;
         Ok(json!({
             "store": self.store.to_string_lossy(), "running": true, "stopped": ended.is_some(),
             "version": door.program.version, "copies_ended": ended.unwrap_or_default()["copies_ended"],
         }))
+    }
+
+    /// The refusal for a store whose file is not there because it was moved. While its service runs, that one has the file
+    /// open where it is now. Later there is a note.
+    fn moved(&self) -> Option<Refused> {
+        if Door::find(&self.store).is_some_and(|door| door.has_its_store_elsewhere()) {
+            let store = self.store.display();
+            let message = format!(
+                "the store that was at {store} was moved away while it was in use, and its service did not end yet. Give its \
+                 new place with --store or DNA_STORE"
+            );
+            return Some(refused("store-moved", message));
+        }
+        let left = opens(&self.store).err()?;
+        (left.cause == "store-moved").then(|| as_refused(&left))
     }
 
     /// Tells which DNA serves the store, and waits for that while a service starts or ends. `None` when none runs.
@@ -124,7 +142,7 @@ impl Client {
             if Instant::now() >= until {
                 // It does not answer. What it told last is still beside the store, unless it never told anything.
                 return Ok(Some(
-                    Door::find(&self.store).map(|door| door.program).unwrap_or_default(),
+                    Door::here(&self.store).map(|door| door.program).unwrap_or_default(),
                 ));
             }
             std::thread::sleep(LOOK_AGAIN);
@@ -133,7 +151,7 @@ impl Client {
 
     /// Whether a service that is `wanted` answers.
     pub fn answers(&self, wanted: impl Fn(&Program) -> bool) -> bool {
-        let is_wanted = Door::find(&self.store).is_some_and(|door| wanted(&door.program));
+        let is_wanted = Door::here(&self.store).is_some_and(|door| wanted(&door.program));
         let until = Instant::now() + SOON;
         is_wanted && matches!(self.running(until), Ok(Some(door)) if wanted(&door.program))
     }
@@ -142,7 +160,7 @@ impl Client {
     pub fn renew(&self, is_older: impl Fn(&Program) -> bool, waits: impl Fn()) -> Renewal {
         let until = Instant::now() + SOON;
         let ended = self
-            .successor(Door::find(&self.store).as_ref(), until)
+            .successor(Door::here(&self.store).as_ref(), until)
             .and_then(|_| self.end(false, is_older, || self.keeps_its_file(), waits, until));
         match ended {
             Err(why) if why["cause"] == "store-gone" => Renewal::Gone,
@@ -160,8 +178,8 @@ impl Client {
         if why["cause"] == "cannot-tell" {
             why["message"] = format!(
                 "the service is too old to tell whether it is making a copy, so it was left as it is. When no copy is \
-                 being made, run: dna --store '{}' service restart --now",
-                self.store.display()
+                 being made, run: dna --store {} service restart --now",
+                typed(&self.store)
             )
             .into();
         }
@@ -206,7 +224,7 @@ impl Client {
     /// The door of the service, when one runs and answers. Nothing is started.
     fn running(&self, until: Instant) -> Result<Option<Door>, Refused> {
         while Instant::now() < until {
-            let Some(door) = Door::find(&self.store) else {
+            let Some(door) = Door::here(&self.store) else {
                 return Ok(None);
             };
             let line = match door.line(until) {
@@ -278,13 +296,13 @@ impl Client {
         let (mut going, mut is_told): (Option<(Door, Value)>, bool) = (None, false);
         while Instant::now() < until {
             // Someone may have needed the store at once, and then the next service runs already.
-            let is_next = |gone: &Door| Door::find(&self.store).is_some_and(|door| door != *gone);
+            let is_next = |gone: &Door| Door::here(&self.store).is_some_and(|door| door != *gone);
             if !self.is_served()? || going.as_ref().is_some_and(|(gone, _)| is_next(gone)) {
                 let mut told = going.map(|(_, told)| told).unwrap_or_default();
                 finished_after_all(&mut told);
                 return Ok(Some(told));
             }
-            let door = Door::find(&self.store).filter(|_| going.is_none());
+            let door = Door::here(&self.store).filter(|_| going.is_none());
             // Another actor restarted it meanwhile.
             if door.as_ref().is_some_and(|door| !is_meant(&door.program)) {
                 return Ok(None);

@@ -22,6 +22,13 @@ pub fn files_by_lsof(process: u32) -> Option<Vec<PathBuf>> {
     Some(files.map(PathBuf::from).collect())
 }
 
+/// The processes that have a file open, as macOS tells it. It is public so that a test tries it on Linux too.
+pub fn users_by_lsof(place: &Path) -> Vec<u32> {
+    let told = said("lsof", &["-w", "-n", "-P", "-F", "p", "--", &place.to_string_lossy()]).unwrap_or_default();
+    let users = told.lines().filter_map(|line| line.strip_prefix('p')?.parse().ok());
+    users.collect()
+}
+
 /// The file of the program that a process runs, and not of a shell or another program around it.
 pub fn runs(process: u32) -> Option<PathBuf> {
     if !cfg!(target_os = "linux") {
@@ -56,6 +63,26 @@ pub fn serving(store: &Path, lock: &Path, program: &Path) -> Vec<u32> {
     found.map(|(process, _)| process).collect()
 }
 
+/// The place that the service of a store was started with, when the process is one. It is empty when none was typed.
+pub fn store_of(process: u32) -> Option<PathBuf> {
+    // To look through every process takes long on a busy machine.
+    let typed = match cfg!(target_os = "linux") {
+        true => typed_for(&PathBuf::from(format!("/proc/{process}")))?,
+        false => all().into_iter().find(|(number, _)| *number == process)?.1,
+    };
+    let before = typed
+        .strip_suffix(" serve")
+        .or_else(|| Some(typed.split_once(" serve ")?.0))?;
+    Some(before.split_once(" --store ").map_or("", |(_, place)| place).into())
+}
+
+/// What was typed to start a process, on Linux.
+fn typed_for(process: &Path) -> Option<String> {
+    let typed = fs::read(process.join("cmdline")).ok()?;
+    let typed = String::from_utf8_lossy(&typed).replace('\0', " ");
+    Some(typed.trim_end().to_owned())
+}
+
 /// Each process, and what was typed to start it.
 fn all() -> Vec<(u32, String)> {
     if !cfg!(target_os = "linux") {
@@ -63,9 +90,7 @@ fn all() -> Vec<(u32, String)> {
     }
     let read = |process: fs::DirEntry| {
         let number = process.file_name().to_str()?.parse().ok()?;
-        let typed = fs::read(process.path().join("cmdline")).ok()?;
-        let typed = String::from_utf8_lossy(&typed).replace('\0', " ");
-        Some((number, typed.trim_end().to_owned()))
+        Some((number, typed_for(&process.path())?))
     };
     let processes = fs::read_dir("/proc").into_iter().flatten().flatten();
     processes.filter_map(read).collect()

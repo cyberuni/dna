@@ -286,6 +286,8 @@ pub trait Network {
 /// Why nothing was done. Nothing in the store changed (K16).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Refusal {
+    /// Another process reads the store, and until it is done nothing can be confirmed. 0 when it is not known which.
+    Read(u32),
     /// The store never held this datum, or did not hold it yet at the chosen point.
     NotHeld(Id),
     Dropped(Id),

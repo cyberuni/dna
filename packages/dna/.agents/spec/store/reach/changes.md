@@ -180,6 +180,10 @@ The actor cannot see that the service was about to stop.
 
 Revised on 2026-12-23 for D105 and D107: the same holds for every reason to stop. Updated through the command: text; added sdd.decided-by decisions#D105; added sdd.decided-by decisions#D107.
 
+Cold judge, 2026-12-26, on dna#127 (decisions#D157): a service also ends for a store that was moved. Updated: text.
+
+The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
+
 ## R506
 
 Without it, an update of DNA would have no effect until the service happens to stop. Asked in the parent, Q28.
@@ -196,6 +200,12 @@ D111, 2026-12-23: the owner answered "I guess so", so Q28 of the parent is answe
 
 Cold judge for R571, 2026-12-23. R572 is the exception. Updated through the command: text. Updated through the command: text.
 
+Cold judge, 2026-12-26, on dna#127 (decisions#D157): a file that was moved is not gone, so it says deleted. Updated: text.
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It left out a store that was deleted while another is at its place, and one that was moved away. Updated: text.
+
+The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
+
 ## R507
 
 Otherwise two versions in use on one machine would keep replacing each other.
@@ -203,6 +213,14 @@ Otherwise two versions in use on one machine would keep replacing each other.
 Edge added on 2026-12-23: a program that is too old is refused (R556), and the service goes on. Updated through the command: text.
 
 Second cold judge round, 2026-12-23. Control works whatever the versions are. Updated through the command: text.
+
+Cold judge, 2026-12-26, on dna#127 (decisions#D157): a file can have several names, each with its own service in turn. Updated: text.
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It did not say of which service it speaks when a file has two names, nor what becomes of a copy then. Updated: text.
+
+The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
+
+The judge, 2026-12-26, second round: shorter, because most of the findings were about words that the first round had added. Updated: text.
 
 ## R508
 
@@ -227,6 +245,8 @@ A mistyped folder would otherwise give an empty store, which looks like lost inf
 ## R512
 
 Otherwise two services could open one file.
+
+Cold judge, 2026-12-26, on dna#127 (decisions#D157): a file can have several names, each with its own service in turn. Updated: text.
 
 ## R513
 
@@ -484,6 +504,12 @@ Moved out of R506 on 2026-12-23, where it was said only of a service that is rep
 
 Revised on 2026-12-23 for D110: a person also waits for a copy, unless they ask not to. Q48 of the parent is answered and gone. Updated through the command: text; added sdd.decided-by decisions#D110.
 
+Cold judge, 2026-12-26, on dna#127 (decisions#D157): a service also ends for a store that was moved. Updated: text.
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It did not say what becomes of a copy that is made through another name. Updated: text.
+
+The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
+
 ## R554
 
 The other half of R506: most versions change nothing that the two say to each other.
@@ -522,6 +548,8 @@ From D107.
 
 From D107. Starting is not a way to replace a service.
 
+Third cold judge round on dna#127, 2026-12-26: a store that was moved away gets no new one. Updated: text.
+
 ## R561
 
 From D107. The next request starts a service, as UC1 of the parent asks. A stop does not wait for an erasure, unlike a stop for lack of use (R504), because the person asked for it.
@@ -543,6 +571,8 @@ What can be known before a service is ended is looked at first. D109: an older D
 The limit of R549. Asked in the parent, Q27.
 
 Revised on 2026-12-23 for D110: the time of a copy does not count. Updated through the command: text; added sdd.decided-by decisions#D110.
+
+Second cold judge round on dna#127, 2026-12-26: a start has the same limit, as E545 says. Updated: text.
 
 ## R565
 
@@ -576,6 +606,10 @@ Cold judge on D109 and D110, 2026-12-23. It says what holds for a copy that is b
 
 Cold judge for R571, 2026-12-23. R571 refuses a restart when the file is gone. Updated through the command: text. Updated through the command: text.
 
+The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
+
+The judge of the third round, 2026-12-26: an older gap. Updated: text.
+
 ## UC36.6
 
 Added on 2026-12-23 for D110.
@@ -590,6 +624,8 @@ Found by the cold judge, 2026-12-23. The program does so already, and no criteri
 
 Cold review of the code, 2026-12-23. A new service would make an empty store in its place.
 
+Cold judge, 2026-12-26, on dna#127 (decisions#D157): a file that was moved is not gone, so it says deleted. Updated: text.
+
 ## R571
 
 Cold review of the code, 2026-12-23. That service can be the last one that holds the data, and a new one would make an empty store in its place. An update leaves such a service alone too (install#R857). R562 speaks only of a restart that the person is told was done, so both hold.
@@ -598,9 +634,25 @@ dna#50, 2026-12-26 (decisions#D156). It goes on, but an unused one no longer for
 
 The rest of the last finding of the cold judge, as the brief of the work asked, 2026-12-26. Gone means that no file is there. Updated: text. Updated through the command: text.
 
+Cold judge, 2026-12-26, on dna#127 (decisions#D157): a file that was moved is not gone, so it says deleted. Updated: text.
+
+dna#127, 2026-12-26 (decisions#D157), when the texts of dna#125 and dna#129 came together. A file that was moved is not deleted, and copy#R724 says what holds when another store is at the place, for a restart too. That was the open question Q52, which is removed. Updated: text.
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). A store that was moved away while a copy is made was left out. Updated: text.
+
+The third review of dna#129, 2026-12-26 (decisions#D158). A restart told that the file is gone when the store was moved. Updated: text.
+
+Deleting all files of a store, 2026-12-27 (decisions#D156): the statement did not say that it needs the file that tells how to reach the service. What DNA does then is assumed, and Q125 stays open. Updated: text.
+
+The reviewer of the code tried it again, 2026-12-27 (decisions#D158): what is a fault is told as one ([dna#166](https://github.com/cyberuni/dna/issues/166)), and the conditions are those of the program. Updated: text.
+
+The judge of the spec of copies, 2026-12-27: with the log left, DNA refuses, and the two specs did not agree. Updated: text.
+
 ## UC17.12
 
 Cold judge for R571, 2026-12-23. The service refuses such a request already. Whether it may be replaced was open, and a new one would make an empty store in its place.
+
+Cold judge, 2026-12-26, on dna#127 (decisions#D157): a file that was moved is not gone, so it says deleted. Updated: text.
 
 ## R572
 
@@ -611,6 +663,20 @@ Second cold judge for R571, 2026-12-23. Other criteria name other causes for a r
 dna#50, 2026-12-26 (decisions#D156). It goes on, but an unused one no longer for an hour. The reason stays: it can be the last that holds the data. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D156.
 
 The rest of the last finding of the cold judge, as the brief of the work asked, 2026-12-26. Gone means that no file is there. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26, on dna#127 (decisions#D157): a file that was moved is not gone, so it says deleted. Updated: text.
+
+dna#127, 2026-12-26 (decisions#D157), when the texts of dna#125 and dna#129 came together. A file that was moved is not deleted, and copy#R724 says what holds when another store is at the place, for a restart too. That was the open question Q52, which is removed. Updated: text.
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It named only one of two statements on when a service is unused. Updated: text.
+
+The reviewer of the code tried it, 2026-12-27 (decisions#D158): the text said more than DNA does. Updated: text.
+
+Deleting all files of a store, 2026-12-27 (decisions#D156): the statement did not say that it needs the file that tells how to reach the service. What DNA does then is assumed, and Q125 stays open. Updated: text.
+
+The reviewer of the code tried it again, 2026-12-27 (decisions#D158): what is a fault is told as one ([dna#166](https://github.com/cyberuni/dna/issues/166)), and the conditions are those of the program. Updated: text.
+
+The judge of the spec of copies, 2026-12-27: with the log left, DNA refuses, and the two specs did not agree. Updated: text.
 
 ## R573
 
@@ -1746,6 +1812,10 @@ An independent review of dna#125, 2026-12-26 (decisions#D156). Somebody can go o
 
 Cold judge, 2026-12-26, in the first of the two rounds that were allowed after the stop. A move to another file system deletes the file here. Updated: text. Updated through the command: text.
 
+dna#127, 2026-12-26 (decisions#D157). A file that was moved gets everything, and its service ends at once, so it needs no hour. A log that is left is kept. Updated: text.
+
+The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
+
 ## R1102
 
 dna#99, 2026-12-26 (decisions#D154). An agent that read a list of decisions got the replaced text beside the current one, with nothing that told them apart. No statement named `names` before. Added.
@@ -1759,6 +1829,112 @@ An independent review of dna#125, 2026-12-26 (decisions#D154). An edit from an e
 Cold judge, 2026-12-26, in the first of the two rounds that were allowed after the stop. It was not clear which text is given, how short it is, and which past a question means, and the name of the output field was pinned. Updated: text. Updated through the command: text.
 
 Cold judge, 2026-12-26, in the second of the two rounds that were allowed after the stop. A question has two times, and it was not clear what is cut. No judge has read this text yet. Updated: text. Updated through the command: text.
+
+## UC17.13
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+## UC17.14
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+## UC17.15
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+Independent review of dna#129, 2026-12-26 (decisions#D158): a program that only reads keeps nobody away. Updated: text.
+
+## R1103
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+## R1104
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+## R1105
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It did not say what the service does when another program keeps the log from being put into the file. Updated: text.
+
+The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). It follows from copy#R1126 now. Updated: text.
+
+The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
+
+The judge, 2026-12-26, second round: shorter, because most of the findings were about words that the first round had added. Updated: text.
+
+## R1106
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+dna#127, 2026-12-26 (decisions#D157). It names R1101 too. Updated: text.
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It did not say what a start and a restart get while the old service still runs. Updated: text.
+
+The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
+
+The judge of the joined text, 2026-12-27: what the statements left out, or said in two ways. Updated: text.
+
+## R1107
+
+dna#127, 2026-12-26 (decisions#D157). Added.
+
+Independent review of dna#129, 2026-12-26 (decisions#D158): a program that only reads keeps nobody away. Updated: text.
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). A cause could be read as a condition. Updated: text.
+
+## UC36.8
+
+Third cold judge round on dna#127, 2026-12-26 (decisions#D157). Added.
+
+## R1125
+
+Third cold judge round on dna#127, 2026-12-26 (decisions#D157). Added.
+
+2026-12-26. It was R1115 on this branch until now. Another item had that label before, and lost it in c543e26.
+
+The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
+
+The judge, 2026-12-26: a refusal had no edge of its own. Updated: text.
+
+The judge of the joined text, 2026-12-27: what the statements left out, or said in two ways. Updated: text.
+
+## R1118
+
+Independent review of dna#129, 2026-12-26 (decisions#D158). A copied folder led to the store that it was copied from. Added.
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). A folder that changed while it was copied was left out. Updated: text.
+
+The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). It follows from copy#R1126 now. Updated: text.
+
+## R1119
+
+Independent review of dna#129, 2026-12-26 (decisions#D158). A move that was undone kept everybody away for an hour. Added.
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It left out a copy, and a request after the service ended. Updated: text.
+
+The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). It follows from copy#R1126 now. Updated: text.
+
+The judge of the joined text, 2026-12-27: what the statements left out, or said in two ways. Updated: text.
+
+The reviewer of the code tried it, 2026-12-27 (decisions#D158): the text said more than DNA does. Updated: text.
+
+The reviewer of the code tried it again, 2026-12-27 (decisions#D158): what is a fault is told as one ([dna#166](https://github.com/cyberuni/dna/issues/166)), and the conditions are those of the program. Updated: text.
+
+## R1120
+
+Independent review of dna#129, 2026-12-26 (decisions#D158). Another program kept DNA from a store that main opens. Added.
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It named only a program that opened the store during a move, and not one from before it. Updated: text.
+
+The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
+
+The judge, 2026-12-26, second round: shorter, because most of the findings were about words that the first round had added. Updated: text.
+
+The judge of the joined text, 2026-12-27: what the statements left out, or said in two ways. Updated: text.
+
+The reviewer of the code tried it, 2026-12-27 (decisions#D158): the text said more than DNA does. Updated: text.
 
 ## R1170
 
@@ -1797,6 +1973,14 @@ The fault report [dna#137](https://github.com/cyberuni/dna/issues/137), 2026-12-
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
 
 The review of [dna#135](https://github.com/cyberuni/dna/pull/135), 2026-12-26, decided by the coordinating agent (decisions#D151). Updated: text.
+
+## UC17.16
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). No extension covered these. Added.
+
+## UC17.17
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). No extension covered this refusal. Added.
 
 ## R1178
 

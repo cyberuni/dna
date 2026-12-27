@@ -806,13 +806,25 @@ fn right_at_first(story: &Story, [entry, ..]: [Key; 3], number: usize) -> Outcom
     corrected(story, entry, number, None)
 }
 
+/// A correction of what a view said need not say again what stays the same.
+fn corrected_in_part(story: &Story, [entry, ..]: [Key; 3], number: usize) -> Outcome {
+    only_if!(of(story, entry).is_some_and(|one| !names(one, View).is_empty()));
+    let mut rng = Dice(number as u64 | 1);
+    rng.roll(2);
+    let right = some!(changed(&mut rng, story, entry));
+    let last = right[right.len() - 1..].to_vec();
+    let [whole, part] =
+        [right, last].map(|links| with(story, &[op(NEW, None, &[vec![(Replaces, entry)], links].concat())]));
+    same(&some!(play(&whole)).shown(), &some!(play(&part)).shown(), &[])
+}
+
 /// Where the correction is recorded matters only in that place.
 fn corrected_elsewhere(story: &Story, [entry, place, _]: [Key; 3], number: usize) -> Outcome {
     only_if!(VIEWS.contains(&place) && of(story, entry).is_some_and(|one| names(one, View).is_empty()));
     corrected(story, entry, number, Some(Some(place)))
 }
 
-/// Correcting a list, a view or a thing, such as its name, changes nothing in any view.
+/// A datum that replaces a list, a view or a thing itself changes nothing in any view.
 fn rewritten(story: &Story, [what, ..]: [Key; 3], number: usize) -> Outcome {
     only_if!(what < NAMES.len());
     let told = some!(play(story));
@@ -974,9 +986,13 @@ fn as_view(story: &Story, list: Key) -> Outcome {
     same(&some!(play(story)).shown(), &some!(play(&as_view)).shown(), &sets)
 }
 
-const LAWS: [(&str, Law); 30] = [
+const LAWS: [(&str, Law); 31] = [
+    (
+        "A correction of what a view says can leave out what stays the same",
+        corrected_in_part,
+    ),
     ("Correcting a thing, a list or a view changes nothing", rewritten),
-    ("The new name means what the old one means", under_the_new_name),
+    ("The new one means what the old one means", under_the_new_name),
     ("A list or a view that is gone gives nothing", gone),
     ("The past stays as it was", past),
     ("The order of what does not name each other does not matter", order),

@@ -344,7 +344,7 @@ fn many_ways_back_from_a_correction_are_not_kept_one_by_one() {
     });
 }
 
-/// K69: a list and a view get a new name again and again, and each new one replaces the two before it.
+/// K69: a list and a view are themselves replaced again and again, and each new one replaces the two before it.
 #[test]
 fn a_list_and_a_view_that_were_corrected_often_are_found_in_time() {
     in_time(|| {

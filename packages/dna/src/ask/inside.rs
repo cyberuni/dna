@@ -10,7 +10,7 @@ use std::collections::{btree_map::Entry, BTreeMap, BTreeSet, HashMap, HashSet};
 /// What the definition has to know of a store, for the moment that a question asks about. All of it is so in the whole
 /// store: no view and no author changes it. An implementation only finds and tells what holds. It decides nothing about views.
 ///
-/// Two of these read the timeline of dates (K61): `stands` and `changes_of`. They read it at the date of the question, or at
+/// Two of these read the timeline of dates (K61): `stands` and `holds`. They read it at the date of the question, or at
 /// its end when the question is about a point of a story. Only `members` regards the scopes of the question.
 pub trait Whole {
     /// The datum, or `None` when it was not recorded by the moment.
@@ -25,22 +25,17 @@ pub trait Whole {
     fn merged(&self, id: Id) -> Result<Vec<Id>, Refusal>;
     /// The entries of this view (K64): the recordings that name it, and what they recorded.
     fn recorded_in(&self, view: Id) -> Result<Vec<Id>, Refusal>;
-    /// What this view says that it includes or takes out, as far as that holds, whatever its scope. Something of no scope
-    /// that follows it ends it, as it ends an alias (R972).
-    fn changes_of(&self, view: Id) -> Result<Vec<Change>, Refusal>;
+    /// What was recorded by the moment and names this view in the role `view`.
+    fn naming_view(&self, view: Id) -> Result<Vec<Id>, Refusal>;
+    /// Whether something that a view says holds, whatever its scope. Something of no scope that follows it ends it, as it
+    /// ends an alias (R972).
+    fn holds(&self, id: Id) -> Result<bool, Refusal>;
+    /// The role in which a view takes something out. DNA has no word for it yet.
+    fn takes_out(&self) -> Id;
     /// What a membership that holds puts on this list. It is of no scope, and is read by dates, or it is of a scope that the
     /// question asks about, and is read on the timeline of that one. What follows it in the same scope ends it (R972).
     fn members(&self, list: Id) -> Result<Vec<Id>, Refusal>;
     fn is_view(&self, id: Id) -> Result<bool, Refusal>;
-}
-
-/// One entry in which a view includes something or takes it out.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Change {
-    pub entry: Id,
-    pub view: Id,
-    pub what: Id,
-    pub includes: bool,
 }
 
 /// What a datum names in key roles (K62).
@@ -398,10 +393,18 @@ fn as_it_is_now(whole: &impl Whole, id: Id) -> Result<BTreeSet<Id>, Refusal> {
 /// Each datum of which these views, which are one, say something, with all that it is one with, and whether they include it
 /// or take it out (K72). To take out a view itself or a word says nothing (K70).
 fn said_by(whole: &impl Whole, views: &BTreeSet<Id>) -> Result<Vec<(BTreeSet<Id>, bool)>, Refusal> {
-    let mut changes = vec![];
+    let mut naming = BTreeSet::new();
     for view in views {
-        for change in whole.changes_of(*view)? {
-            changes.push(((place(whole, change.entry)?, change.entry, !change.includes), change));
+        naming.extend(whole.naming_view(*view)?);
+    }
+    let mut changes = vec![];
+    // A correction can leave out the view that it is about.
+    for entry in reached_from(&naming, |id| whole.replaced_by(id))? {
+        if whole.holds(entry)? {
+            let place = place(whole, entry)?;
+            for (what, includes) in changes_by(whole, entry, views)? {
+                changes.push(((place, entry, !includes), Change { what, includes }));
+            }
         }
     }
     let (mut said, mut met) = (vec![], HashSet::<Id>::new());
@@ -420,6 +423,55 @@ fn said_by(whole: &impl Whole, views: &BTreeSet<Id>) -> Result<Vec<(BTreeSet<Id>
         }
     }
     Ok(said)
+}
+
+/// Something that a view includes or takes out.
+struct Change {
+    what: Id,
+    includes: bool,
+}
+
+/// What an entry says that these views include or take out. As in K64, a correction says what each that it replaced said, but
+/// where it names something itself, that. To include and to take out are two answers to one question, so one takes the place
+/// of the other (K72).
+fn changes_by(whole: &impl Whole, entry: Id, views: &BTreeSet<Id>) -> Result<BTreeSet<(Id, bool)>, Refusal> {
+    let roles = [v::VIEW, v::INCLUDES, whole.takes_out()];
+    let mut said: HashMap<Id, BTreeSet<[Vec<Id>; 3]>> = HashMap::new();
+    // What replaces something is recorded after it, and has the greater identity.
+    for id in reached(entry, |id| replaced(whole, id))? {
+        let Some(datum) = whole.find(id)? else { continue };
+        let own = roles.map(|role| datum.all(role).collect::<Vec<_>>());
+        let before: Vec<_> = datum
+            .all(v::REPLACES)
+            .filter_map(|one| said.get(&one))
+            .flatten()
+            .collect();
+        let all = match before.is_empty() {
+            true => BTreeSet::from([own]),
+            false => {
+                let [of, includes, out] = &own;
+                let (names_view, answers) = (!of.is_empty(), !includes.is_empty() || !out.is_empty());
+                let new = |before: &[Vec<Id>; 3]| {
+                    let from = |is_own: bool| if is_own { &own } else { before };
+                    [
+                        from(names_view)[0].clone(),
+                        from(answers)[1].clone(),
+                        from(answers)[2].clone(),
+                    ]
+                };
+                before.into_iter().map(new).collect()
+            }
+        };
+        said.insert(id, all);
+    }
+    let mut changes = BTreeSet::new();
+    for [of, includes, out] in said.remove(&entry).into_iter().flatten() {
+        if of.iter().any(|view| views.contains(view)) {
+            changes.extend(includes.into_iter().map(|what| (what, true)));
+            changes.extend(out.into_iter().map(|what| (what, false)));
+        }
+    }
+    Ok(changes)
 }
 
 /// Where something that a view said has its place (K72): where it was recorded, or, for a correction, the last place of what

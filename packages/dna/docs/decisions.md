@@ -1112,12 +1112,14 @@ Alternatives for a view: only its own name goes; or only what it has of its own 
 What would change it: somebody who takes out a view and is surprised by what goes.
 
 **D169. What a view includes is meant as it is now.** The coordinating agent, on 2026-12-27, assumed. It takes effect with D165. The owner has not seen it.
-The mission includes the crew. Then somebody corrects the name of the crew, or removes the crew. The definition had an answer of its own for a list, a view, a fact and a removal, and the judge of the specs found gaps between them two times in a row. So there is one principle for all of them, and for what is taken out (K69, R1209, R1211): what was replaced is one with what replaced it, and what was removed or withdrawn gives nothing.
-Before, a list or a view that was corrected gave nothing any more. So a new name would have emptied every view that included it.
+The mission includes the crew. Then somebody records a datum that replaces the crew itself, or removes the crew. The definition had an answer of its own for a list, a view, a fact and a removal, and the judge of the specs found gaps between them two times in a row. So there is one principle for all of them, and for what is taken out (K69, R1209, R1211): what was replaced is one with what replaced it, and what was removed or withdrawn gives nothing.
+Before, a list or a view that was corrected gave nothing any more. So one such correction would have emptied every view that included it. No command makes one, because the name of a thing is a fact of its own. A program can.
 What was removed is not in the including view itself either, as it is for what was recorded in the view (K64). A question for history finds it.
 When one correction replaces two lists, they become one, as if they were merged, until it is withdrawn. Whoever takes out one of them takes out both.
 Two special cases stay. An included removal has what it removed, while one that was only recorded in the view does not (D167). A list or a view that is only on a list gives nothing of its own (G6 in D166).
 Alternatives: only the new one counts, so that whoever joins under the old name is lost; or a view keeps what it had when it included something, which would be a copy that nobody updates.
+How corrections and withdrawals work together is said once, in K24, for every datum, as DNA does it today. It was said in several places, each a little differently, and the judge failed that two more times. What is said of a correction is not moved to what it replaced. So whoever takes out the crew under a datum that replaced it, has the crew back when that datum is withdrawn, and what was recorded in that datum goes with it (Q73).
+A correction of what a view said leaves the rest as it was, role by role (K72). To include and to take out are one answer in this. Else a correction from "Tom is out" to "Tom is in" would say both, and Tom would stay out. That last part is of the agent that wrote the definition.
 What would change it: somebody who corrects two lists into one, and is surprised who is in a view then.
 
 ## Known tensions

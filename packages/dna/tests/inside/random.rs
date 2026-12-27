@@ -431,8 +431,39 @@ impl Maker {
         }
     }
 
+    /// What a view said is corrected by one that says only a part of it anew: the start, the view, or whom it is about.
+    fn corrected_in_part(&mut self) {
+        let mut said = self.entries();
+        said.retain(|at| !self.world.model.says_of_views(*at).is_empty());
+        for _ in 0..1 + self.dice.roll(3) {
+            let near = said.len().min(8);
+            if near == 0 {
+                return;
+            }
+            let old = said[said.len() - 1 - self.dice.roll(near)];
+            let mut links = vec![(v::REPLACES, To::There(old))];
+            match self.dice.roll(6) {
+                0 | 1 => links.push((v::STARTS_AT, To::There(self.dates[self.dice.roll(3)]))),
+                2 => links.push((v::VIEW, self.some_view())),
+                3 => links.push((v::INCLUDES, self.some_thing())),
+                4 => links.push((self.world.excludes, self.some_thing())),
+                _ => {
+                    let other = self.dice.one(&said);
+                    if other != old && self.are_few(old, other) {
+                        links.push((v::REPLACES, To::There(other)));
+                    }
+                }
+            }
+            let entries = [Entry { date: None, links }];
+            let made = self.world.try_capture(None, self.world.ada, &entries);
+            self.said.push(format!("None {made:?} {entries:?}"));
+            said.extend(made.map(|made| made[0]));
+        }
+    }
+
     pub fn step(&mut self) {
         match self.dice.roll(24) {
+            7 | 8 => return self.corrected_in_part(),
             4..=6 => return self.changed_after_it_was_spoken_of(),
             2 | 3 => return self.rewritten_with_another(),
             0 => return self.circle(),
@@ -479,6 +510,8 @@ struct Met {
     removals_in_circles: usize,
     /// Worlds in which a view includes or takes out a list or a view that was corrected, removed or withdrawn.
     worlds: usize,
+    /// Worlds in which something that holds names no view, or nothing that it includes or takes out, and still says so.
+    in_part: usize,
     changed: BTreeMap<&'static str, BTreeMap<&'static str, usize>>,
 }
 
@@ -515,6 +548,11 @@ impl Met {
                 met.insert((names[what], "taken out"));
             }
         }
+        self.in_part += usize::from((0..maker.world.ids.len()).any(|at| {
+            let answers_itself = maker.has(at, Role::Includes).len() + maker.has(at, Role::Excludes).len() > 0;
+            let is_whole = !maker.has(at, Role::View).is_empty() && answers_itself;
+            !is_whole && answers.holds(at) && !maker.world.model.says_of_views(at).is_empty()
+        }));
         self.worlds += usize::from(!met.is_empty());
         for (name, how) in met {
             *self.changed.entry(name).or_default().entry(how).or_default() += 1;
@@ -605,6 +643,7 @@ fn the_functions_and_the_model_agree_on_random_worlds() {
         met.ended_by_followers,
         met.removals_in_circles,
         met.worlds,
+        met.in_part,
     ];
     assert!(each.iter().all(|count| *count as u64 > most / 4), "{met:?}");
     let ways: usize = met.changed.values().map(|how| how.len()).sum();

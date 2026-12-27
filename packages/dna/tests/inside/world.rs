@@ -3,7 +3,7 @@
 use crate::model::{self, Answers, At, Kind, Moment, Role};
 use dna::{
     ask::{
-        inside::{about, is_in, is_seen, members_seen, Change, Looked, Whole},
+        inside::{about, is_in, is_seen, members_seen, Looked, Whole},
         moment, Reader, RecordedBy, Refusal, Settings, Whose, WorldTime,
     },
     capture::{Capture, NewDatum, Ref},
@@ -342,7 +342,8 @@ struct Known {
     replaced_by: Kept<Vec<Id>>,
     stands: Kept<bool>,
     is_corrected: Kept<bool>,
-    changes: Kept<Vec<Change>>,
+    naming_view: Kept<Vec<Id>>,
+    holds: Kept<bool>,
     members: Kept<Vec<Id>>,
     is_view: Kept<bool>,
 }
@@ -363,32 +364,6 @@ impl Told<'_> {
         let found = self.dates.network().attached(to, Some(role))?;
         let recorded = found.into_iter().filter(|(_, id)| *id <= self.dates.moment_cut());
         Ok(recorded.map(|(_, id)| id).collect())
-    }
-
-    fn changes_in(&self, datum: &Datum) -> Vec<Change> {
-        let mut changes = vec![];
-        for view in datum.all(v::VIEW) {
-            for (role, includes) in [(v::INCLUDES, true), (self.world.excludes, false)] {
-                changes.extend(datum.all(role).map(|what| Change {
-                    entry: datum.id,
-                    view,
-                    what,
-                    includes,
-                }));
-            }
-        }
-        changes
-    }
-
-    /// Those that hold by the timeline of dates, whatever scope they name.
-    fn holding(&self, to: Id, role: Id) -> Result<Vec<Datum>, Refusal> {
-        let mut holding = vec![];
-        for id in self.attached(to, role)? {
-            if self.dates.stands(id)? && self.dates.holds_in_time(id, None)? {
-                holding.extend(self.find(id)?);
-            }
-        }
-        Ok(holding)
     }
 }
 
@@ -433,12 +408,18 @@ impl Whole for Told<'_> {
         Ok(found)
     }
 
-    fn changes_of(&self, view: Id) -> Result<Vec<Change>, Refusal> {
-        once(&self.known.changes, view, || {
-            let holding = self.holding(view, v::VIEW)?;
-            let changes = holding.iter().flat_map(|datum| self.changes_in(datum));
-            Ok(changes.filter(|change| change.view == view).collect())
+    fn naming_view(&self, view: Id) -> Result<Vec<Id>, Refusal> {
+        once(&self.known.naming_view, view, || self.attached(view, v::VIEW))
+    }
+
+    fn holds(&self, id: Id) -> Result<bool, Refusal> {
+        once(&self.known.holds, id, || {
+            Ok(self.dates.stands(id)? && self.dates.holds_in_time(id, None)?)
         })
+    }
+
+    fn takes_out(&self) -> Id {
+        self.world.excludes
     }
 
     fn members(&self, list: Id) -> Result<Vec<Id>, Refusal> {

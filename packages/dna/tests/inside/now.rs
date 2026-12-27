@@ -299,3 +299,67 @@ fn an_alias_that_goes_on_is_an_entry_only_where_it_was_recorded() {
         assert_eq!(world.sees(mission, ben), in_mission);
     }
 }
+
+/// K72, K64: a correction of what a view said says the same in each role in which it names nothing.
+#[test]
+fn a_correction_of_what_a_view_said_says_the_rest_as_before() {
+    for is_out in [false, true] {
+        let (mut world, main, [mission, crew]) = views();
+        let [tom, ben, reason] = [(); 3].map(|()| world.thing(Some(main)));
+        let role = if is_out { world.excludes } else { v::INCLUDES };
+        if is_out {
+            // Else there is nobody to take out.
+            for view in [mission, crew] {
+                world.fact(Some(view), tom, ben);
+            }
+        }
+        let says_only = |world: &World, said: (usize, usize)| {
+            for view in [mission, crew] {
+                for who in [tom, ben] {
+                    assert_eq!(
+                        world.sees(view, who),
+                        (said == (view, who)) != is_out,
+                        "{who} in {view}"
+                    );
+                }
+            }
+        };
+        let first = world.say(Some(main), &[(v::VIEW, mission), (role, tom)]);
+        says_only(&world, (mission, tom));
+        // Only the reason is new, then only the view, and then only whom it is about.
+        let second = world.say(Some(main), &[(v::REPLACES, first), (v::BECAUSE, reason)]);
+        says_only(&world, (mission, tom));
+        let third = world.say(Some(main), &[(v::REPLACES, second), (v::VIEW, crew)]);
+        says_only(&world, (crew, tom));
+        let last = world.say(Some(main), &[(v::REPLACES, third), (role, ben)]);
+        says_only(&world, (crew, ben));
+        world.say(Some(main), &[(v::WITHDRAWS, last)]);
+        says_only(&world, (crew, tom));
+    }
+}
+
+/// K72: somebody said that Tom is out and meant in, or the other way round.
+#[test]
+fn a_correction_can_turn_what_a_view_said() {
+    let (mut world, main, [mission]) = views();
+    let (tom, out) = (world.thing(Some(main)), world.excludes);
+    let said = world.exclude(mission, tom);
+    let turned = world.say(Some(main), &[(v::REPLACES, said), (v::INCLUDES, tom)]);
+    sees_all(&world, mission, &[tom], &[]);
+    let again = world.say(Some(main), &[(v::REPLACES, turned), (v::VIEW, mission), (out, tom)]);
+    sees_all(&world, mission, &[], &[tom]);
+    world.say(Some(main), &[(v::WITHDRAWS, again)]);
+    sees_all(&world, mission, &[tom], &[]);
+}
+
+/// One correction of two says what each of them said, and mixes nothing.
+#[test]
+fn a_correction_of_two_inclusions_says_each_apart() {
+    let (mut world, main, [mission, crew]) = views();
+    let [tom, ben] = [(); 2].map(|()| world.thing(Some(main)));
+    let one = world.say(Some(main), &[(v::VIEW, mission), (v::INCLUDES, tom)]);
+    let other = world.say(Some(main), &[(v::VIEW, crew), (v::INCLUDES, ben)]);
+    world.say(Some(main), &[(v::REPLACES, one), (v::REPLACES, other)]);
+    sees_all(&world, mission, &[tom], &[ben]);
+    sees_all(&world, crew, &[ben], &[tom]);
+}

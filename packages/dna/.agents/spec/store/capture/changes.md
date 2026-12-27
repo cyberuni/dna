@@ -509,3 +509,27 @@ F201 of the third review of dna#147, 2026-12-27 (decisions#D162). The words are 
 ## R1142
 
 F201 of the third review of dna#147: a raw capture could leave a view that includes nobody, with no way back. The words are the agent's.
+
+## UC3.9
+
+Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
+
+## R1250
+
+Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
+
+## R1251
+
+Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
+
+## R1252
+
+Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
+
+## R1253
+
+Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
+
+## R1254
+
+Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.

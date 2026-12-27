@@ -74,7 +74,7 @@ first referenced**, such as GitHub's `node_id` or Asana's `gid`.
 ## Capturing
 
 **Capturing** writes one or more datums together, all or none. A **recording** is a datum attached to
-everything captured together. It says when and by whom, and may say from where and why. A recording has
+everything captured together. It says when and by whom, in which view it was made when that is known, and may say from where and why. A recording has
 no recording of its own. Only DNA writes recordings and the records of erasing, dropping and copying, so nobody can change who said
 something. It counts by the time and author it states, so "who posted this?" has an answer.
 
@@ -303,7 +303,7 @@ datum that stands for both.
 | For | Roles |
 | --- | --- |
 | Facts | subject, field, value, because, added beside |
-| Recording | recorded, by, from, why |
+| Recording | recorded, by, recorded in, from, why |
 | World time | starts at, ends at, follows, timeline |
 | Correction and removal | replaces, withdraws, confirms, removes |
 | Sets and scope | member, set, claimed in |

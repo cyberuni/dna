@@ -6,6 +6,7 @@ metadata:
   ail.imports.plan: ../../../docs/plan.md
   ail.imports.docs-issue: https://github.com/cyberuni/dna/issues/41
   ail.imports.client-issue: https://github.com/cyberuni/dna/issues/38
+  ail.imports.capture: ./capture/README.md
   ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 ---
 
@@ -452,6 +453,10 @@ flowchart TD
   <!-- ail sdd.from: UC1; sdd.decided-by: Council 2026-12-24, decisions#D138 -->
 - **R29** (assumed) A word of the starting vocabulary keeps its identity from one release to the next, and its content is the name that the DNA that answers gives it. So a store that an older DNA wrote gives the word that was named `instance` as `view`, and the one that was named `voice` as `includes`. This is the one exception to what R28 says of content (E1).
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D144 -->
+- **R1255** (assumed) A store that an older DNA wrote names no view in the recordings that it has, and DNA adds none to them. A question about it has the same answer before and after, but that the view of a recording is told as none (capture#R1254) (E1).
+  <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D181 -->
+- **R1256** (assumed) A program of an older DNA records through a newer service as before, without a view, so capture#R1250 decides the view. A newer program that would send the view to a service that does not know it does not send its request there: that service is replaced first, or, where it cannot be, the request is refused, naming the cause (E1).
+  <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D182 -->
 
 ### UC2
 

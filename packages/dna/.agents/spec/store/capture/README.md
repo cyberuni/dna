@@ -5,6 +5,7 @@ metadata:
   ail.imports.store: ../README.md
   ail.imports.derive: ../derive/README.md
   ail.imports.ask: ../ask/README.md
+  ail.imports.copy: ../copy/README.md
   ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
 ---
 
@@ -42,6 +43,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail sdd.decided-by: decisions#D86 -->
   - **UC3.8** (assumed) The capture would remove the view that always stays, or leave a view that includes nobody: refused (E925).
     <!-- ail sdd.decided-by: decisions#D162 -->
+  - **UC3.9** (assumed) The capture names as its view a datum that is no view, or a view that is removed: refused (E926).
+    <!-- ail sdd.decided-by: decisions#D180 -->
 
 ### **UC4** (induced) — Correct what was recorded wrongly (A1.1, A6.1, A10.1)
 <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D19, D37}; sdd.serves: store#{A1.1, A6.1, A10.1} -->
@@ -106,6 +109,7 @@ flowchart TD
   C -->|E106: DNA or the machine stops before confirming| cut[Kept whole or not at all]
   C -->|E112: a question that must find nothing finds something| there[Refused, naming what was found]
   C -->|E925: it would remove the view that always stays, or leave a view with nobody| lasting[Refused, saying why]
+  C -->|E926: the view that it names is no view, or is removed| noview[Refused, naming what it named]
   C -->|E113: such a question cannot be answered, or cannot tell| unsure[Refused, saying why]
   X([An edit of a fact])
   X -->|E107: something happened| follows[A new fact follows the named one]
@@ -184,6 +188,16 @@ flowchart TD
   <!-- ail sdd.from: UC3, store#K49; sdd.decided-by: decisions#D119 -->
 - **R1142** (assumed) A capture after which a view that includes somebody would include nobody is refused, and nothing is recorded, because nothing that anybody records would then have effect in the view, not even what includes somebody again. It is so for every view, also one that was removed, and in whatever way the capture corrects what says whom the view includes, or a correction of that: by withdrawing it or by replacing it. A capture that also includes somebody else in the view is kept. So is one that has no effect on the view, such as one of somebody whom the view does not include (store#R18), or a removal of what includes somebody, because only a correction changes a view. The cause is the one that store#R32 has for a change of a view (E925).
   <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D162 -->
+- **R1250** (assumed) The recording of a capture names one view at most, in the role `recorded in`: the one in which the capture was made. That is the view that the request names. When the request names none, it is the only view of the store that is not removed. When it names none and several are there, the recording names no view, and the capture is not refused for that (E100).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#{D165, D180} -->
+- **R1251** (assumed) In a store where no view is there that is not removed, a capture that sets up a view is recorded in that view itself, or, when it sets up several, in the first of them. Any other capture in such a store that names no view is recorded in none (E100).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D180 -->
+- **R1252** (assumed) A capture that names as its view a datum that is no view, or a view that is removed (ask#R1147), is refused, naming what it named, and nothing is recorded (E926).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D180 -->
+- **R1253** (assumed) What R1250 to R1252 say of a capture holds for every recording that DNA makes: also for those of an edit, a removal, a view that is set up or changed, an erasure, a drop, and the record of a copy. An edit, a removal, an erasure, and a drop are recorded in the view that the request names for what it is to decide, and a change of whom a view includes in the view that is changed. The withdrawal of the record of a copy (copy#R711) is recorded in the view of that record (E100).
+  <!-- ail sdd.from: UC3, copy#R711; sdd.decided-by: decisions#D180 -->
+- **R1254** (assumed) In which view something was recorded changes no answer, except that wherever the service gives a recording with its author, it gives the view too, or says that there is none. What a view includes, who may do what, and what an answer finds stay as they were. Until the new views take effect (K61 of the parent), this statement goes before what R1192 to R1204 of the parent say (E100).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D180 -->
 
 ### UC4
 

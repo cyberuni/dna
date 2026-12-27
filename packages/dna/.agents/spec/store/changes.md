@@ -1197,3 +1197,11 @@ The design of the new views and the plan for them, 2026-12-27 ([dna#161](https:/
 Cold judge, 2026-12-27, first round: J2. The source of a fact, a wait and a reading mark still go by their author. Updated through the command: text.
 
 Cold judge, 2026-12-27, second round: J14. The owner agreed to the rule, and the exceptions in it are words of the agent, so the whole is assumed (decisions#D165). Updated through the command: state directed to assumed; removed sdd.decided-by Council 2026-12-27.
+
+## R1255
+
+Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
+
+## R1256
+
+Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.

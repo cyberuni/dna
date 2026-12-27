@@ -2207,3 +2207,11 @@ the third round of the judge found it, after the review of dna#147 Updated throu
 F162 of the second review of dna#147 Updated through the command: text.
 
 the judge of the specs, in the round after the second review of dna#147 (J22) Updated through the command: text.
+
+## R1257
+
+Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
+
+## R1258
+
+Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.

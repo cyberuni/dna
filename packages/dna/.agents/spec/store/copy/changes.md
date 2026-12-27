@@ -270,6 +270,8 @@ The owner approved `alias` for the connection and what a person types, in place 
 
 Second cold judge round on dna#127, 2026-12-26: R946 leaves out what is not prepared yet, and this did not. Updated: text.
 
+Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161), decisions#D181). The words are the agent's. Updated: text.
+
 ## R726
 
 decisions#D88

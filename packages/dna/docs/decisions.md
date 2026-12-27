@@ -1098,6 +1098,36 @@ Five more cases that the design does not name:
 Alternative for the first: let a removal bring in only what no removed entry was about, which needs a second look at every entry.
 What would change it: people who look in a view for a withdrawal that they made there, and do not find it.
 
+**D180. A recording says in which view it was made.** Agent, on 2026-12-27, all assumed. It is step 2 of the build that the owner chose on [dna#161](https://github.com/cyberuni/dna/issues/161), and what the new views (D165) need first. No answer about what holds changes by it.
+The word is `recorded in`. It is a role of its own, and not `view`, because `view` gathers the parts of a view, and reading those would then read every recording made there. The view is on the recording and not on each entry, since all that was captured together was made in one place.
+
+- The first view of a store is recorded in itself, so no store has a view that is recorded nowhere. Any later one is recorded in the view in use.
+- A capture that names no view goes to the only one. With several it names none, and is not refused yet. The switch refuses it (R1200). Refusing it now would stop programs of an older DNA before the new views give them anything.
+- A view that is removed takes nothing more, and neither does a datum that is no view. The command line refuses a removed view already (reach#R1185). A recording never changes, so a wrong view could not be mended later.
+- An erasure goes to the view that its request names, which is the one that allows it. The command line names no view there more often than before, because that would let more people erase. So an erasure that names none is recorded in the only view, or in none.
+- `by` stays beside it. It says who recorded something, and the view says where. Neither says who may do so. The owner on 2026-12-27: "don't couple `--by` with authorization."
+- `datum show` of a view does not list what was recorded there, as it does not list for a person all that person recorded.
+
+Alternatives: to refuse a capture without a view at once; to take the first view when there are several, which nobody chose; and a view for each entry.
+What would change it: captures of one request that belong in several views.
+
+**D181. The store keeps what each entry can bring into a view.** Agent, on 2026-12-27, all assumed. This is form 7 of the store.
+Beside the datums, SQLite keeps for each entry the things that it is about in the end, under the view of its recording (`brought`), the way back from a thing to its views (`brought_other`), and the further views of an entry that replaces one of another view (`taken_over`). They are written with the capture, and are never changed after it. They only say where to look. Whether an entry still stands is asked at the moment of the question, so a correction, a removal, and one that is taken back change no row.
+Three parts are not in the plan:
+
+- `taken_over`. When "Ben is on the crew" replaces "Tom is on the crew" of the mission, Ben is in the mission, also when the replacement was recorded in `main`. So the replacement gets rows for the views of what it replaces, those that were taken over there included. A chain of replacements is followed one step at each capture. The alternative is to walk back along the chain in each question, which is slow for a text that was edited a thousand times.
+- A mark on a row of `brought` that holds only for a question about history, because the entry only withdrew or removed something (D167).
+- No row for a word of DNA, since each word is in every view.
+
+A store from before gets the empty tables and a column. Its recordings name no view, so there is nothing to work out, and it opens as fast as before. What its entries bring in by their authors comes with the switch. That will read every datum once, whether or not this step had made a start, so nothing is lost by waiting. No DNA with form 7 alone is to be released.
+Memory keeps no such tables. It has the datums at hand, and works it out when asked.
+Alternatives: to work it out in each question, which reads all that was recorded in a view; and to keep the finished answer for each view, which a correction or a new member would have to mend in every view that includes this one.
+What would change it: a definition in which what an entry is about can change after it was recorded.
+
+**D182. The protocol numbers rise to 12.** Agent, on 2026-12-27, assumed. The commands and the client send `view` with each request that records, and a service of 11 refuses a part that it does not know. So a newer program replaces an older service, as with every number before (D107). An older program still works with a newer service. It names no view, so what it records goes to the only view, or to none when there are several.
+Alternative: to leave out the view when the service is older. Then the same command would record it or not, and nobody would be told.
+What would change it: programs of several versions that have to share one service for long.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

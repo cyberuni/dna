@@ -1106,3 +1106,59 @@ fn a_service_whose_store_was_deleted_goes_on_and_leaves_the_log() {
         }
     }
 }
+
+/// The file of a store is gone, and something of it is left. A command that does not say who acts tells that, as one that
+/// says it does, and offers no `init`, which would be refused.
+///
+/// reach#R1184
+#[test]
+fn a_store_whose_file_is_gone_is_not_told_as_new() {
+    type Goes = fn(&Place);
+    let ways: [(Goes, &str); 3] = [
+        (
+            |place| {
+                let process = place.process("a/x.dna");
+                place.moves("a/x.dna", "b/x.dna", FILE);
+                ends(process);
+            },
+            "store-moved",
+        ),
+        (|place| fs::remove_file(place.at("a/x.dna")).unwrap(), "store-gone"),
+        (
+            |place| {
+                place.kill("a/x.dna");
+                place.moves("a/x.dna", "b/x.dna", FILE);
+            },
+            "leftovers",
+        ),
+    ];
+    for (goes, cause) in ways {
+        let (place, _) = Place::new();
+        goes(&place);
+        let refused = place.dna("a/x.dna", &["init", "--by", "Ada"]).unwrap_err();
+        assert_eq!(refused["cause"], cause, "{refused}");
+        let told = place.dna("a/x.dna", &["datum", "add", "x"]).unwrap_err();
+        assert_eq!(told, refused, "R1184: {cause}");
+        assert!(!place.at("a/x.dna").exists(), "R1184: {cause}");
+    }
+    // The same where no store can be: in a folder that is not there.
+    let place = Place::empty();
+    let refused = place.dna("no/x.dna", &["init", "--by", "Ada"]).unwrap_err();
+    let told = place.dna("no/x.dna", &["datum", "add", "x"]).unwrap_err();
+    assert_eq!(told, refused, "R1184");
+}
+
+/// A service that was stopped leaves its lock and an empty log. Without the file, a new store can be made there.
+///
+/// reach#R1184
+#[test]
+fn a_store_that_was_deleted_after_its_service_stopped_can_be_new() {
+    let (place, _) = Place::new();
+    place.dna("a/x.dna", &["service", "stop"]).unwrap();
+    fs::remove_file(place.at("a/x.dna")).unwrap();
+    assert!(place.at("a/x.dna.lock").exists());
+    let told = place.dna("a/x.dna", &["datum", "add", "x"]).unwrap_err();
+    assert!(message(&told).contains("has no view yet"), "R1184: {told}");
+    assert!(!place.at("a/x.dna").exists(), "R1184: it makes no file");
+    place.dna("a/x.dna", &["init", "--by", "Ada"]).unwrap();
+}

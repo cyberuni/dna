@@ -1,7 +1,8 @@
 //! `init`, and the commands of a view: who is included since when, one person across views, and what leads there.
 
-use super::{names::Ada, Place, Told};
+use super::{names::Ada, Place, Told, DNA};
 use serde_json::{json, Value};
+use std::process::Command;
 
 fn text(value: &Value) -> String {
     value.as_str().unwrap().to_owned()
@@ -1243,4 +1244,22 @@ fn nothing_offers_to_remove_the_first_view() {
             place.follow(&one, &ada).done();
         }
     }
+}
+
+/// reach#R1184: at the usual place, whose folder is made with the store, the first command offers `init`.
+#[test]
+fn the_first_command_of_all_offers_init() {
+    let place = Place::new();
+    let run = |typed: &[&str]| {
+        let mut command = Command::new(DNA);
+        Place::set(&mut command, place.folder.path());
+        command.args(typed);
+        Place::told(command)
+    };
+    let told = run(&["datum", "add", "Tea"]);
+    assert_eq!(told.status, 2, "{}", told.out);
+    assert_eq!(told.help()[0], "dna init --by <you>", "{}", told.out);
+    assert!(!place.folder.path().join(".local").exists(), "it makes nothing");
+    run(&["init", "--by", "Ada"]).done();
+    run(&["service", "stop"]).done();
 }

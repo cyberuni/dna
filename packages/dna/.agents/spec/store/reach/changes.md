@@ -72,6 +72,8 @@ Revised on 2026-12-24 for cyberuni/dna#32 (the command line follows AXI). The ol
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
 
+The judge of the joined text with dna#129, 2026-12-27 (J38): the question for the views, which a command that does not say who acts can send, was not told of here. The words are the agent's. Updated through the command: text.
+
 ## UC19.4
 
 From the decision graph, for cyberuni/dna#32.
@@ -308,9 +310,13 @@ Revised on 2026-12-24 after the cold judge's first round. Updated through the co
 
 Revised on 2026-12-24 after the cold judge's second round. Updated through the command: text.
 
+The judge of the joined text with dna#129, 2026-12-27 (J38): the question for the views, which a command that does not say who acts can send, was not told of here. The words are the agent's. Updated through the command: text.
+
 ## R524
 
 See UC19.2.
+
+The judge of the joined text with dna#129, 2026-12-27 (J38): the question for the views, which a command that does not say who acts can send, was not told of here. The words are the agent's. Updated through the command: text.
 
 ## R525
 
@@ -1039,6 +1045,8 @@ Agent's choice, 2026-12-24 (decisions#D123). An agent sets who it is once, as it
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
 
 Agent's choice, 2026-12-24 (decisions#D123). `mcp` takes `--by` and needs none. Updated through the command: text.
+
+The judge of the joined text with dna#129, 2026-12-27 (J38): the question for the views, which a command that does not say who acts can send, was not told of here. The words are the agent's. Updated through the command: text.
 
 ## R885
 
@@ -2119,6 +2127,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
 Cold judge, 2026-12-26, after the review of dna#100 by hand (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+The judge of the joined text with dna#129, 2026-12-27 (J37, J38): `init` was offered where it is refused, because something of a store is left there, and the question for the views could end another service without a word here. The coordinating agent decided it. The words are the agent's. Updated through the command: text.
 
 ## R1179
 

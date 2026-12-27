@@ -269,13 +269,20 @@ pub fn run() -> ExitCode {
                 let store = typed_store(&words);
                 let message = "say who does this with --by, or set DNA_BY";
                 let stop = match is_new(store.clone().map(PathBuf::from)) {
-                    true => {
+                    Err(refused) => {
+                        let next = match refused["cause"] == "store-gone" {
+                            true => vec![vec!["service".into(), "stop".into()]],
+                            false => vec![],
+                        };
+                        Stop::misread(refused, Told::Commands(next, None))
+                    }
+                    Ok(true) => {
                         let message = format!("{message}. The store has no view yet: `dna init` makes the first one");
                         let refused = json!({ "cause": "not-understood", "message": message });
                         let help = path.iter().map(|word| word.clone().into()).chain(["--help".into()]);
                         Stop::misread(refused, Told::Commands(vec![init::command(), help.collect()], None))
                     }
-                    false => Stop::NotUnderstood(message.into()),
+                    Ok(false) => Stop::NotUnderstood(message.into()),
                 };
                 let named = words
                     .iter()
@@ -815,16 +822,28 @@ fn removed_view(client: &Client, by: Option<&str>, stop: Stop) -> Stop {
     Stop::offered(refused, Told::Commands(commands, None))
 }
 
-/// Whether a store has no view yet. It makes no file, and says no when it cannot tell.
-fn is_new(store: Option<PathBuf>) -> bool {
+/// Whether a store has no view yet. It makes no file, and says no when it cannot tell. Where no file is, it is refused
+/// when a new store would be, because something of a store is left there, or none can be kept there (reach#R1184).
+fn is_new(store: Option<PathBuf>) -> Result<bool, Value> {
+    let is_usual = store.is_none();
     let Some(store) = store.or_else(|| usual_place().ok()) else {
-        return false;
+        return Ok(false);
     };
-    if !store.exists() {
-        return true;
+    // The folder of the usual place is made with the store.
+    if is_usual && store.parent().is_some_and(|folder| !folder.exists()) {
+        return Ok(true);
     }
-    let views = Client::of(&store).and_then(|client| client.ask(&json!({ "do": "views", "most": 1 }), Duration::ZERO));
-    views.is_ok_and(|views| views["views"].as_array().is_some_and(Vec::is_empty))
+    let is_there = store.exists();
+    let client = match Client::of(&store) {
+        Ok(client) => client,
+        Err(_) if is_there => return Ok(false),
+        Err(refused) => return Err(refused),
+    };
+    if !is_there {
+        return client.takes_no_new_store().map_or(Ok(true), Err);
+    }
+    let views = client.ask(&json!({ "do": "views", "most": 1 }), Duration::ZERO);
+    Ok(views.is_ok_and(|views| views["views"].as_array().is_some_and(Vec::is_empty)))
 }
 
 /// The store that is named in words that were not understood as a whole.

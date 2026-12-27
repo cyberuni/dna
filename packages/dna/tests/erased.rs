@@ -30,6 +30,8 @@ struct Plain {
     field: Option<&'static str>,
     why: Option<usize>,
     is_erased: bool,
+    /// It is a thing or a note, and was erased as a whole.
+    is_no_more: bool,
 }
 
 impl Plain {
@@ -163,6 +165,7 @@ impl World {
                 field,
                 why,
                 is_erased: false,
+                is_no_more: false,
             });
         }
         let mut request = json!({ "do": "capture", "by": self.people[by], "datums": datums });
@@ -198,7 +201,7 @@ impl World {
             return;
         };
         let other = self.some(dice, is_thing).filter(|other| *other != thing);
-        match dice.roll(16) {
+        match dice.roll(19) {
             0 => {
                 self.add(by, why, true, vec![], None);
             }
@@ -261,6 +264,23 @@ impl World {
                 let message = (false, vec![("answers", thing)], None);
                 self.add_all(by, why, vec![message, (true, words, Some("text"))]);
             }
+            // A fact that links to whatever there is, such as the text of an alias.
+            15 => {
+                if let Some(to) = self.some(dice, |one| !one.is_erased) {
+                    self.add(by, why, false, vec![("subject", thing), ("value", to)], Some(field));
+                }
+            }
+            16 | 17 => {
+                if let Some(reason) = self.some(dice, |_| true) {
+                    self.add(
+                        by,
+                        why,
+                        true,
+                        vec![("subject", thing), ("because", reason)],
+                        Some(field),
+                    );
+                }
+            }
             _ => {
                 self.add(by, why, true, vec![("derived from", thing)], None);
             }
@@ -276,9 +296,9 @@ impl World {
         (0..self.all.len()).filter(move |at| self.all[*at].to(role).any(|one| one == to))
     }
 
-    /// Whether everything that a datum tells of in the end is one of these.
+    /// Whether everything that a datum tells of in the end is one of these, or was erased as a whole before.
     fn is_only_of(&self, at: usize, named: &BTreeSet<usize>) -> bool {
-        named.contains(&at) || {
+        named.contains(&at) || self.all[at].is_no_more || {
             let told = self.all[at].told();
             !told.is_empty() && told.iter().all(|one| self.is_only_of(*one, named))
         }
@@ -294,12 +314,16 @@ impl World {
         let may = |at: &usize| by == 0 || self.all[*at].by == by;
         let mut takes: BTreeSet<usize> = match what {
             "whole" => (0..self.all.len())
-                .filter(|at| !self.all[*at].has("set") && self.is_only_of(*at, named))
+                .filter(|at| !self.all[*at].has("set") && self.is_only_of(*at, named) && self.is_also_of(*at, named))
                 .collect(),
             _ => (0..self.all.len())
                 .filter(|at| {
                     let one = &self.all[*at];
-                    one.field == Some("text") && one.to("subject").all(|thing| named.contains(&thing))
+                    one.field == Some("text")
+                        && one.to("subject").any(|thing| named.contains(&thing))
+                        && one
+                            .to("subject")
+                            .all(|thing| named.contains(&thing) || self.all[thing].is_no_more)
                 })
                 .collect(),
         };
@@ -319,8 +343,20 @@ impl World {
             let is_free = others
                 .into_iter()
                 .all(|one| takes.contains(&one) || self.all[one].is_erased);
-            let needs = ["subject", "member", "set", "of", "duplicate", "answers", "derived from"];
+            let needs = [
+                "subject",
+                "member",
+                "set",
+                "of",
+                "duplicate",
+                "answers",
+                "derived from",
+                "because",
+            ];
+            // An erased fact links to nothing.
+            let is_value = |one: usize| !takes.contains(&one) && !self.all[one].is_erased;
             let is_needed = needs.iter().any(|role| self.connecting(text, role).next().is_some())
+                || self.connecting(text, "value").any(is_value)
                 || self.all.iter().any(|one| one.why == Some(text))
                 || !self.all[text].links.is_empty();
             if is_free && !is_needed && may(&text) {
@@ -333,7 +369,7 @@ impl World {
     /// Whether a person can still read words of it: its own, or those of a fact about it.
     fn has_words(&self, at: usize) -> bool {
         let one = &self.all[at];
-        let says = |one: &Plain| !one.is_erased && one.text.is_some();
+        let says = |one: &Plain| !one.is_erased && (one.text.is_some() || one.has("value"));
         says(one)
             || !one.is_erased
                 && one.told().is_empty()
@@ -391,6 +427,13 @@ impl World {
         );
         for at in &takes {
             self.all[*at].is_erased = true;
+        }
+        for at in named.iter().filter(|_| what == "whole") {
+            let one = &mut self.all[*at];
+            one.is_no_more = !["alias", "set", "duplicate", "withdraws", "removes"]
+                .iter()
+                .any(|role| one.has(role))
+                && !one.is_fact();
         }
         self.is_whole(&seen);
 
@@ -452,7 +495,7 @@ impl World {
             let held = self.told(&json!({ "do": "get", "ids": [one.id] }))["datums"][0].clone();
             assert_eq!(held["gone"] == "erased", one.is_erased, "R403: {seen}: {at} {one:?}");
             let mut links: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-            for (role, to) in &one.links {
+            for (role, to) in one.links.iter().filter(|(role, _)| !one.is_erased || *role != "value") {
                 links
                     .entry((*role).into())
                     .or_default()
@@ -507,12 +550,15 @@ impl World {
             }
             let is_place = one.has("set") && one.text.is_none();
             let links = one.links.iter().any(|(_, to)| takes.contains(to));
+            let is_because = takes
+                .iter()
+                .any(|taken| self.all[*taken].to("because").any(|reason| reason == at));
             let tells = what == "whole" && self.is_also_of(at, named) && !one.told().is_empty();
             let is_text = takes
                 .iter()
                 .any(|taken| self.all[*taken].to("alias").any(|text| text == at));
             let is_reason = what == "whole" && takes.iter().any(|taken| self.all[*taken].why == Some(at));
-            if !is_place && (links || tells || is_text || is_reason) {
+            if !is_place && (links || tells || is_text || is_reason || is_because) {
                 expected.insert(one.id.clone());
             }
         }

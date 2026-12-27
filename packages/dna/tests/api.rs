@@ -573,8 +573,8 @@ fn an_erasure_says_what_still_holds_content() {
     let note = ok(store, note)["ids"][0].clone();
     let erase = json!({ "do": "erase", "datums": [message], "by": me });
     let left = json!([
-        { "id": words, "role": "subject", "field": "text", "by": me, "also_about": [] },
-        { "id": note, "role": "derived from", "field": null, "by": other, "also_about": [] },
+        { "id": words, "what": "fact", "alias": null, "role": "subject", "field": "text", "by": me, "also_about": [] },
+        { "id": note, "what": "links", "alias": null, "role": "derived from", "field": null, "by": other, "also_about": [] },
     ]);
     // Neither the place in the thread nor a recording is named. Asked again, the answer is the same.
     for _ in 0..2 {
@@ -603,7 +603,7 @@ fn an_erasure_takes_the_facts_of_the_named_fields_along() {
     assert_eq!(answer["erased"], json!([message, first, second]), "every version");
     assert_eq!(
         answer["left"],
-        json!([{ "id": name, "role": "subject", "field": "name", "by": me, "also_about": [] }])
+        json!([{ "id": name, "what": "fact", "alias": null, "role": "subject", "field": "name", "by": me, "also_about": [] }])
     );
     let held = ok(store, json!({ "do": "get", "ids": [first, second, name] }));
     let gone = |at: usize| held["datums"][at]["gone"].clone();
@@ -627,7 +627,7 @@ fn an_erasure_through_a_field_leaves_what_is_not_theirs_and_names_it() {
     let erase = json!({ "do": "erase", "datums": [mine["ids"][0]], "fields": ["text"], "by": other });
     let answer = ok(store, erase.clone());
     assert_eq!(answer["erased"], json!([mine["ids"][0], mine["ids"][1]]));
-    let left = json!([{ "id": theirs["ids"][0], "role": "subject", "field": "text", "by": me, "also_about": [] }]);
+    let left = json!([{ "id": theirs["ids"][0], "what": "fact", "alias": null, "role": "subject", "field": "text", "by": me, "also_about": [] }]);
     assert_eq!(answer["left"], left, "it is by someone else, so it stays");
     let mut named = erase.clone();
     named["datums"] = theirs["ids"].clone();
@@ -676,8 +676,8 @@ fn what_was_left_can_be_erased_by_asking_again_with_the_field() {
         (&json!([message]), &json!([words]))
     );
     let left = json!([
-        { "id": more[0], "role": "subject", "field": "text", "by": me, "also_about": [] },
-        { "id": more[1], "role": "subject", "field": "name", "by": me, "also_about": [] },
+        { "id": more[0], "what": "fact", "alias": null, "role": "subject", "field": "text", "by": me, "also_about": [] },
+        { "id": more[1], "what": "fact", "alias": null, "role": "subject", "field": "name", "by": me, "also_about": [] },
     ]);
     assert_eq!(answer["left"], left);
 }
@@ -2145,4 +2145,19 @@ fn a_source_that_the_view_leaves_out_gives_way_to_an_edit_beside_it() {
             assert_eq!(told["answers"][0]["state"], "fresh", "R1074: {ben}: {view}: {told}");
         }
     }
+}
+
+#[test]
+fn what_an_erasure_would_take_is_asked_without_writing() {
+    // R1164.
+    let store = &mut Memory::default();
+    let (me, _, message) = a_message(store);
+    let erase = json!({ "do": "erase", "datums": [message], "what": "whole", "by": me, "view": "chat" });
+    let mut tell = erase.clone();
+    tell["only_tell"] = true.into();
+    let tell: api::Request = serde_json::from_value(tell).unwrap();
+    let erase: api::Request = serde_json::from_value(erase).unwrap();
+    assert!(!tell.changes_the_store() && erase.changes_the_store());
+    let told = api::read(store, &tell, 0).unwrap();
+    assert_eq!(told["erased"].as_array().unwrap().len(), 2, "R1164: {told}");
 }

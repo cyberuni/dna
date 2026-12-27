@@ -394,7 +394,7 @@ fn an_erasure_says_first_what_goes_and_then_leaves_only_the_identity() {
     let parts = "parts[4]{what,count}:\n  names,1\n  aliases,1\n  current facts,3\n  old facts,1\n";
     assert!(out.contains(parts), "R1175: {out}");
     assert!(
-        out.contains("left[1]{datum,role,field,by}:") && out.contains(",value,friend,Ada"),
+        out.contains("left[1]{datum,what,field,by}:") && out.contains(",a fact that links to it,friend,Ada"),
         "R1175: {out}"
     );
     assert_eq!(ada.last(), before, "R1164: nothing changed");

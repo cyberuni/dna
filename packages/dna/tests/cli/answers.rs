@@ -405,3 +405,46 @@ fn the_group_answer_is_gone_and_each_command_tells_its_new_form() {
     assert!(out.starts_with("answers["), "R1083: {out}");
     ada.follow_all(&ada.run(&["do", &derived.to_string()]));
 }
+
+/// R1081: a field that holds many values does not fill the answer (dna#132).
+#[test]
+fn a_reason_with_many_values_counts_them() {
+    let ada = Ada::new();
+    ada.add(&["Ann", "--alias", "ann", "job=nurse"]);
+    let text = ada.add(&["Ann is a nurse.", "--derived-from", "ann"]);
+    ada.done(&["fact", "add", "ann", "note=n0"]);
+    let shown = |full: &[&str]| ada.done(&[&["datum", "show", &text][..], full].concat());
+    assert!(
+        shown(&[]).contains("Ann: note was nothing, now n0"),
+        "R1081: {}",
+        shown(&[])
+    );
+    ada.done(&["fact", "add", "ann", "note=n1"]);
+    assert!(
+        shown(&[]).contains("Ann: note: 2 new, n0 / n1"),
+        "R1081: {}",
+        shown(&[])
+    );
+    for at in 2..40 {
+        ada.done(&["fact", "add", "ann", &format!("note=n{at}")]);
+    }
+    let told = shown(&[]);
+    assert!(
+        told.contains("Ann: note: 40 new, such as n0 / n1 / n2"),
+        "R1081: {told}"
+    );
+    assert!(!told.contains("n3") && told.contains("--full"), "R1081: {told}");
+    assert!(
+        shown(&["--full"]).contains("n3 / n4 / n5"),
+        "R1081: {}",
+        shown(&["--full"])
+    );
+    let found = ada.done(&["datum", "search", "--stale"]);
+    assert!(
+        found.contains("40 new, such as n0 / n1 / n2") && !found.contains("n3"),
+        "R1081: {found}"
+    );
+    let json = ada.json(&["datum", "show", &text]);
+    assert!(json["stale"].as_str().unwrap().contains("n39"), "R1081: {json}");
+    assert_eq!(json["because"][0]["now"].as_array().unwrap().len(), 40, "R1081");
+}

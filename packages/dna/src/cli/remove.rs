@@ -194,6 +194,20 @@ fn is(names: &Names<'_>, id: &str, role: &str) -> bool {
     !got["datums"][0]["connects"][role].is_null()
 }
 
+/// What something that stays is to what goes, as a person reads it.
+fn what_it_is(left: &Value) -> String {
+    let role = left["role"].as_str().unwrap_or_default();
+    match left["what"].as_str().unwrap_or_default() {
+        "fact" => "a fact about it".into(),
+        "value" => "a fact that links to it".into(),
+        "alias" => "an alias of it".into(),
+        "alias-text" => "the word of an alias of it".into(),
+        "merged" => "merged with it".into(),
+        "reason" => "a reason for it".into(),
+        _ => format!("links to it as {role}"),
+    }
+}
+
 impl Erase {
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = cli.names(self.view.as_deref());
@@ -247,10 +261,20 @@ impl Erase {
                 true => Value::Null,
                 false => who(&one["also_about"]),
             };
-            json!({
-                "datum": who(&one["id"]), "role": one["role"], "field": one["field"], "by": who(&one["by"]),
-                "also_about": also,
-            })
+            let mut row = json!({
+                "datum": who(&one["id"]), "what": what_it_is(one), "role": one["role"], "field": one["field"],
+                "by": who(&one["by"]), "also_about": also, "alias": one["alias"],
+            });
+            if let Some(row) = row.as_object_mut().filter(|_| is_shown) {
+                // What connects an alias is known by its word, and the words of `what` say the role.
+                if let Some(alias) = one["alias"].as_str() {
+                    let id = one["id"].as_str().unwrap_or_default();
+                    row["datum"] = format!("{} ({id})", shown::cut(alias.into()).as_str().unwrap_or(alias)).into();
+                }
+                row.shift_remove("role");
+                row.shift_remove("alias");
+            }
+            row
         };
         if cli.out.is_json() {
             let rows: Vec<Value> = left.iter().map(|one| row(one, false)).collect();

@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 6 | R1182 with --all against R883, R881 and R1048; R896 offered a view remove that is refused with one view; R1177 and R585 named a first view without an order; R1181 had no outcome for an author whom the view does not include; R1181 did not say which other view is in use; R907 left open when the only view is fixed | claude-sonnet-5-6 |  |  |  | cb7353d1a224 | 2026-12-26 | db09884 |
+| README.md | 6, 9, 1, 1 | R895 did not say letter case for a name of another view | claude-sonnet-5-6 | Each fix assumed that the statements that say when a view is needed were all found when `--all` without a view was added (R1182). | A search of the three files for every sentence that names a view in use found R891, R899, and R1024, which still needed one. They are mended, and no other command that takes --all says so. |  | 84dd4dba51b1 | 2026-12-26 | b70bbab |

@@ -488,7 +488,9 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
         }
         all.retain(|one| !one.is_vocabulary() && self.may_be_given(*one));
         let listed = all.iter().copied().find(|one| self.listed.contains(one));
-        listed.or(all.into_iter().min())
+        // What is old never takes the place of what is there.
+        let there = all.iter().copied().filter(|one| !self.is_gone(*one)).min();
+        listed.or(there).or(all.into_iter().min())
     }
 
     fn may_be_given(&self, id: Id) -> bool {
@@ -496,9 +498,12 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
             return true;
         }
         let is_there = !self.find(id).is_dropped() && self.reader.recording(id).unwrap().is_some();
-        let is_gone =
-            || self.reader.is_corrected(id).unwrap() || !self.reader.what_removed(id, None).unwrap().is_empty();
-        is_there && (self.asked.history_too || !is_gone())
+        is_there && (self.asked.history_too || !self.is_gone(id))
+    }
+
+    /// Whether it was corrected or removed.
+    fn is_gone(&self, id: Id) -> bool {
+        self.reader.is_corrected(id).unwrap() || !self.reader.what_removed(id, None).unwrap().is_empty()
     }
 
     /// What fits one part, by the thing that it tells of.
@@ -961,10 +966,10 @@ fn check(steps: &[Step], seed: usize) -> Result<(), TestCaseError> {
     Ok(())
 }
 
-/// R1064: when the newest things would give none of those that were merged, a search with the history gives the first
-/// recorded, and not one that was removed because it was listed before.
+/// R1064: of those that were merged, a search with the history gives the one that it gives without it. When that is none, it
+/// gives the first recorded.
 #[test]
-fn a_removed_one_of_the_merged_is_not_given_for_one_recorded_before_it() {
+fn a_removed_one_of_the_merged_is_not_given_for_one_that_is_there() {
     let folder = tempfile::tempdir().unwrap();
     let mut stores: [Box<dyn Store>; 2] = [
         Box::new(Memory::default()),
@@ -987,6 +992,12 @@ fn a_removed_one_of_the_merged_is_not_given_for_one_recorded_before_it() {
         put(me, NewDatum::fact(mine, world.fields[0]).with("plumber"));
         put(me, NewDatum::new().link(v::REMOVES, mine));
         put(me, NewDatum::new().link(v::DUPLICATE, mine).link(v::OF, first));
+        // The same, where the removed one was recorded first.
+        let dan = put(me, NewDatum::saying("Dan"));
+        let there = put(stranger, NewDatum::saying("Dan Ott"));
+        put(me, NewDatum::fact(dan, world.fields[0]).with("baker"));
+        put(me, NewDatum::new().link(v::REMOVES, dan));
+        put(me, NewDatum::new().link(v::DUPLICATE, dan).link(v::OF, there));
         // Both of these count, and both are removed. The first was merged into the other.
         let old = put(me, NewDatum::saying("Cleo Ott"));
         let new = put(me, NewDatum::saying("Cleo"));
@@ -997,6 +1008,8 @@ fn a_removed_one_of_the_merged_is_not_given_for_one_recorded_before_it() {
         for (words, history_too, given) in [
             ("plumber", false, vec![first]),
             ("plumber", true, vec![first]),
+            ("baker", false, vec![there]),
+            ("baker", true, vec![there]),
             ("cook", false, vec![]),
             ("cook", true, vec![old]),
         ] {

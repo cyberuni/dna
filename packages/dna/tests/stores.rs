@@ -177,7 +177,7 @@ fn step() -> impl Strategy<Value = Step> {
         1 => (0..3usize, (0..4usize, 0..4usize), (0..4usize, 0..4usize))
             .prop_map(|(by, things, fields)| Step::Several { by, things, fields }),
         1 => (0..3usize, n).prop_map(|(by, what)| Step::Erase { by, what }),
-        3 => (0..3usize, 0..4usize, prop::option::of(0..8usize), prop::option::of(0..8usize), any::<bool>(), prop::option::of(any_one()))
+        3 => (0..3usize, 0..4usize, prop::option::of(0..9usize), prop::option::of(0..8usize), any::<bool>(), prop::option::of(any_one()))
             .prop_map(|(by, thing, part, start, scope, seen)| Step::Read { by, thing, part, start, scope, seen }),
         8 => (0..3usize, prop::collection::vec(any_one(), 1..4), prop::option::of((0..4usize, 0..4usize)), any::<bool>(), prop::option::of(any_one()))
             .prop_map(|(by, from, about, scope, seen)| Step::Derive { by, from, about, scope, seen }),
@@ -401,7 +401,7 @@ fn act(step: &Step, cast: &Cast, store: &Memory, facts: &[Id], all: &[Id]) -> Ac
             scope,
             seen,
         } => {
-            let parts = [&cast.fields[..], &[v::BECAUSE, v::SET, v::SUBJECT, v::VALUE]].concat();
+            let parts = [&cast.fields[..], &[v::BECAUSE, v::SET, v::SUBJECT, v::VALUE, v::MEMBER]].concat();
             let mut reading = NewDatum::new().link(v::OF, cast.things[*thing]);
             if let Some(part) = part {
                 reading = reading.link(v::PART, parts[*part]);
@@ -1239,6 +1239,61 @@ fn shape_of(shape: &str, cast: &Cast, next: Id, many: usize) -> (Vec<NewDatum>, 
             (all, nth(many), nth(many))
         }
         _ => panic!("no shape {shape}"),
+    }
+}
+
+/// derive#R830: what a removal reaches is asked after each one, so the readings of a thing are looked at once, and not once
+/// for each datum that tells of it or names it.
+#[test]
+fn what_a_removal_reaches_does_not_take_the_square_of_what_tells_of_it() {
+    const MANY: usize = 10_000;
+    const LONGEST: Duration = Duration::from_secs(5);
+    let check = |shape: &str| {
+        let folder = tempfile::tempdir().unwrap();
+        let mut store = Sqlite::open(&folder.path().join("dna.db")).unwrap();
+        let cast = new_view(&mut store);
+        let [ann, bo] = [cast.things[0], cast.things[1]];
+        let reading = |of: Id| NewDatum::new().link(v::OF, of);
+        let each = |_| match shape {
+            "readings" => vec![reading(ann)],
+            "aliases" => vec![NewDatum::new().link(v::ALIAS, cast.things[2]).link(v::OF, ann)],
+            "facts of two" => vec![
+                NewDatum::fact(ann, cast.fields[0]).link(v::SUBJECT, bo).with(1),
+                reading(bo).link(v::PART, cast.fields[0]),
+            ],
+            "links to one" => vec![
+                NewDatum::fact(ann, cast.fields[0]).link(v::VALUE, bo),
+                reading(bo).link(v::PART, v::VALUE),
+            ],
+            _ => vec![
+                NewDatum::new().link(v::MEMBER, bo).link(v::SET, ann),
+                reading(bo).link(v::PART, v::MEMBER),
+            ],
+        };
+        let mut capture = |datums: Vec<NewDatum>| {
+            let capture = Capture {
+                datums,
+                by: Some(cast.people[0].into()),
+                ..Default::default()
+            };
+            store.capture(&capture, NOW).unwrap().ids()
+        };
+        capture((0..MANY).flat_map(each).collect());
+        let answer = capture(vec![NewDatum::saying("a text").link(v::DERIVED_FROM, ann)])[0];
+        let removal = capture(vec![NewDatum::new().link(v::REMOVES, ann)])[0];
+        let started = Instant::now();
+        let found = kept(&store, &cast, Some(&[removal]), Whose::Included, None);
+        let took = started.elapsed();
+        assert_eq!(
+            found.iter().map(|one| one.answer).collect::<Vec<_>>(),
+            [answer],
+            "{shape}"
+        );
+        println!("TOOK {shape} {took:?}");
+        assert!(took < LONGEST, "{shape}, {took:?}");
+    };
+    for shape in ["readings", "aliases", "facts of two", "links to one", "members"] {
+        check(shape);
     }
 }
 

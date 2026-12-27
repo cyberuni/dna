@@ -990,6 +990,20 @@ fn a_removed_thing_reaches_what_was_derived_from_all_that_tells_of_it() {
     assert_eq!(w.found(Some(&[both])), [of_merge], "R830");
 }
 
+/// R830: a membership goes with its set too (ask#R1141), so which sets a member is in changes.
+#[test]
+fn a_removed_set_reaches_what_was_derived_from_the_sets_of_a_member() {
+    let mut w = World::new();
+    let [ben, trip] = ["Ben", "a trip"].map(|name| w.named(name));
+    w.put(NewDatum::new().link(v::MEMBER, ben).link(v::SET, trip));
+    let sets = w.put(read(ben).link(v::PART, v::MEMBER));
+    let answer = w.answer(&[sets]);
+    assert_eq!(w.state(answer), State::Fresh);
+    let removal = w.put(NewDatum::new().link(v::REMOVES, trip));
+    assert_eq!(w.state(answer), State::Stale);
+    assert_eq!(w.found(Some(&[removal])), [answer], "R830");
+}
+
 /// R1152: a removed thing is looked for at the time of a reading, which may not have been known at the moment read.
 #[test]
 fn a_reading_of_a_removed_thing_as_of_a_day_that_was_not_known_is_unclear() {

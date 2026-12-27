@@ -486,7 +486,7 @@ fn many_views_are_not_all_named() {
     place.run(&["view", "add", "v1", "--by", "Ada"]).done();
     let ada = text(&place.json(&["view", "list"])["views"][0]["includes"][0]);
     let add = |at: usize| {
-        let who = if at % 2 == 0 { "Bo" } else { ada.as_str() };
+        let who = if at.is_multiple_of(2) { "Bo" } else { ada.as_str() };
         let request = json!({ "do": "new-view", "name": format!("v{at}"), "by": who, "include": [who] });
         place.run(&["do", &request.to_string()]).done();
     };

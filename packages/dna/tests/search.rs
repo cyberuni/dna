@@ -961,6 +961,57 @@ fn check(steps: &[Step], seed: usize) -> Result<(), TestCaseError> {
     Ok(())
 }
 
+/// R1064: when the newest things would give none of those that were merged, a search with the history gives the first
+/// recorded, and not one that was removed because it was listed before.
+#[test]
+fn a_removed_one_of_the_merged_is_not_given_for_one_recorded_before_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut stores: [Box<dyn Store>; 2] = [
+        Box::new(Memory::default()),
+        Box::new(Sqlite::open(&folder.path().join("a.dna")).unwrap()),
+    ];
+    for store in &mut stores {
+        let world = new_world(store.as_mut());
+        let (me, stranger) = (world.people[0], world.people[2]);
+        let mut put = |by: Id, datum: NewDatum| {
+            let capture = Capture {
+                datums: vec![datum],
+                by: Some(by.into()),
+                ..Default::default()
+            };
+            store.capture(&capture, NOW).unwrap().datums[0].id
+        };
+        // The view does not trust who recorded the first one.
+        let first = put(stranger, NewDatum::saying("Ben Ott"));
+        let mine = put(me, NewDatum::saying("Ben"));
+        put(me, NewDatum::fact(mine, world.fields[0]).with("plumber"));
+        put(me, NewDatum::new().link(v::REMOVES, mine));
+        put(me, NewDatum::new().link(v::DUPLICATE, mine).link(v::OF, first));
+        // Both of these count, and both are removed. The first was merged into the other.
+        let old = put(me, NewDatum::saying("Cleo Ott"));
+        let new = put(me, NewDatum::saying("Cleo"));
+        put(me, NewDatum::fact(new, world.fields[0]).with("cook"));
+        put(me, NewDatum::new().link(v::DUPLICATE, old).link(v::OF, new));
+        put(me, NewDatum::new().link(v::REMOVES, old).link(v::REMOVES, new));
+        let settings = Settings::of(world.view, NOW);
+        for (words, history_too, given) in [
+            ("plumber", false, vec![first]),
+            ("plumber", true, vec![first]),
+            ("cook", false, vec![]),
+            ("cook", true, vec![old]),
+        ] {
+            let asked = Asked {
+                words: Some(words),
+                history_too,
+                ..Default::default()
+            };
+            let (found, ..) = searched(store.as_ref(), &settings, &asked, Limits::default());
+            let found: Vec<Id> = found[0].found.iter().map(|one| one.datum).collect();
+            assert_eq!(found, given, "R1064: {asked:?}");
+        }
+    }
+}
+
 /// Nothing in a search may need more room for each step of a chain, or a service would stop.
 #[test]
 fn a_remark_at_the_end_of_a_long_chain_tells_of_its_thing() {

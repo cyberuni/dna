@@ -777,24 +777,19 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                     }
                 }
                 ends.extend(others);
-                let mut listed = None;
-                let (mut was_listed, mut other) = (None, None);
+                let (mut listed, mut other) = (None, None);
                 for one in ends {
                     if one.is_vocabulary() || !self.can_be_given(one, work.history)? {
                         continue;
                     }
                     // When none would be listed, it is the one that was recorded first.
                     other = Some(other.map_or(one, |other: Id| other.min(one)));
-                    if self.is_listed(one, false)? {
+                    if self.is_listed(one)? {
                         listed = Some(one);
                         break;
                     }
-                    // With the history, one that is removed is given as it was before.
-                    if work.history && was_listed.is_none() && self.is_listed(one, true)? {
-                        was_listed = Some(one);
-                    }
                 }
-                listed.or(was_listed).or(other)
+                listed.or(other)
             }
         };
         for one in all {
@@ -804,12 +799,12 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     }
 
     /// Whether the newest things and notes would have it, but for others that it was merged with.
-    fn is_listed(&self, id: Id, history: bool) -> Result<bool, Refusal> {
+    fn is_listed(&self, id: Id) -> Result<bool, Refusal> {
         let datum = self.held(id)?;
         Ok(self.counted(id)?
             && !datum.is_gone()
             && !self.is_corrected(id)?
-            && self.can_be_given(id, history)?
+            && self.can_be_given(id, false)?
             && is_for_itself(&datum)
             && !is_a_part(self.network, id)?)
     }

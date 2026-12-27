@@ -2,7 +2,7 @@
 //! removed or withdrawn after the view spoke of it.
 
 use crate::boundary::{is, sees_all, views};
-use crate::world::World;
+use crate::world::{Entry, To, World};
 use dna::{
     ask::inside::can_take_out,
     datum::{vocabulary as v, Id},
@@ -363,6 +363,76 @@ fn what_was_put_together_gives_all_that_it_says() {
     let both = [(v::REPLACES, of_tom), (v::REPLACES, of_ben), (v::BECAUSE, reason)];
     world.say(Some(main), &both);
     sees_all(&world, mission, &[crew, tom, ben], &[]);
+}
+
+/// K64: a correction names only the new member. It says the list as well, so it brings that in where it was recorded.
+#[test]
+fn a_correction_brings_in_what_it_says_and_a_fact_about_it_what_it_names() {
+    let (mut world, main, [mission, other]) = views();
+    let [crew, tom, ben, job] = [(); 4].map(|()| world.thing(Some(main)));
+    let old = world.say(Some(mission), &[(v::SET, crew), (v::MEMBER, tom)]);
+    let new = world.say(Some(main), &[(v::REPLACES, old), (v::MEMBER, ben)]);
+    sees_all(&world, mission, &[crew, ben, new], &[tom, old]);
+    // A fact about the correction leads on by its keys, and these are what the correction names.
+    let fact = world.fact(Some(other), new, job);
+    sees_all(&world, other, &[ben, new, job, fact], &[crew, tom]);
+}
+
+/// K68, K69, Q74: a membership puts on a list, and a merge makes one, only what it names, as DNA has it today.
+#[test]
+fn a_correction_puts_on_a_list_and_merges_only_what_it_names() {
+    let (mut world, main, [mission]) = views();
+    let [crew, tom, ben, ann, reason] = [(); 5].map(|()| world.thing(Some(main)));
+    let member = world.say(Some(main), &[(v::SET, crew), (v::MEMBER, tom)]);
+    let merge = world.say(Some(main), &[(v::DUPLICATE, ann), (v::OF, ben)]);
+    world.include(mission, crew);
+    world.include(mission, ben);
+    sees_all(&world, mission, &[crew, tom, ben, ann], &[]);
+    for old in [member, merge] {
+        world.say(Some(main), &[(v::REPLACES, old), (v::BECAUSE, reason)]);
+    }
+    sees_all(&world, mission, &[crew, ben], &[tom, ann]);
+}
+
+/// K60, K69: one datum replaces two lists. A removal of one removes what replaced it, and nothing is left of the other.
+/// Merged lists are removed each by itself.
+#[test]
+fn a_removal_of_one_of_two_that_were_replaced_removes_both() {
+    for is_merged in [false, true] {
+        let (mut world, main, [mission]) = views();
+        let [(crew, tom), (team, ben)] = [(); 2].map(|()| with_tom(&mut world, main, false));
+        world.include(mission, team);
+        let both = match is_merged {
+            false => world.say(Some(main), &[(v::REPLACES, crew), (v::REPLACES, team)]),
+            true => world.say(Some(main), &[(v::DUPLICATE, crew), (v::OF, team)]),
+        };
+        sees_all(&world, mission, &[crew, team, both, tom, ben], &[]);
+        world.say(Some(main), &[(v::REMOVES, crew)]);
+        match is_merged {
+            false => sees_all(&world, mission, &[], &[crew, team, both, tom, ben]),
+            true => sees_all(&world, mission, &[team, tom, ben], &[]),
+        }
+    }
+}
+
+/// K63, K64: one datum replaces two memberships. One of them has a member that is about nothing beside Tom, and so it brings
+/// in its list. The other has only that member, and brings in nothing.
+#[test]
+fn one_member_that_leads_somewhere_is_enough_for_each_apart() {
+    let (mut world, main, [mission]) = views();
+    let [crew, team, tom, job, reason] = [(); 5].map(|()| world.thing(Some(main)));
+    let about = |other: usize| Entry {
+        date: None,
+        links: vec![(v::SUBJECT, To::New(other)), (v::FIELD, To::There(job))],
+    };
+    let nothing = world.capture(Some(main), &[about(1), about(0)])[0];
+    let one = [(v::SET, crew), (v::MEMBER, tom), (v::MEMBER, nothing)];
+    let one = world.say(Some(main), &one);
+    let other = world.say(Some(main), &[(v::SET, team), (v::MEMBER, nothing)]);
+    world.include(mission, one);
+    let both = [(v::REPLACES, one), (v::REPLACES, other), (v::BECAUSE, reason)];
+    world.say(Some(main), &both);
+    sees_all(&world, mission, &[crew, tom], &[team]);
 }
 
 /// K62, K66: a correction names only the new member. It is seen where that one is, also without the list.

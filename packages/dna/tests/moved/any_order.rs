@@ -27,7 +27,7 @@ struct Of {
     held: Held,
     /// What was erased from it for good.
     erased: Held,
-    /// It was copied or erased from. That is a change too, and can be what is missing.
+    /// Something else than a text can be what is missing: the record of a copy or of an erasure, or the note alone.
     is_noted: bool,
     /// Which of the two stores it is, or a copy of that.
     store: usize,
@@ -413,8 +413,10 @@ impl Run {
 
     /// The file of a store is at another place too, as it was at the one, and whatever was there is gone.
     fn is_copied(&mut self, from: u64, to: &str) {
-        let held = self.expected.get(&from).cloned().unwrap_or_default();
-        self.expected.insert(self.file(to).unwrap(), held);
+        let mut of = self.expected.get(&from).cloned().unwrap_or_default();
+        // A service that ends writes to the file twice, and the copy can be from between the two (D158).
+        of.is_noted = true;
+        self.expected.insert(self.file(to).unwrap(), of);
     }
 
     /// All of the bytes of a store with a log, as one number.

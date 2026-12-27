@@ -429,3 +429,72 @@ fn a_history_in_a_story_goes_by_its_timeline_and_not_by_the_names_of_its_points(
         .find(|one| one["value"] == "inn");
     assert_eq!(inn.unwrap()["became"], "never-held", "R1026: {homes}");
 }
+
+#[test]
+fn a_history_of_points_with_no_known_order_does_not_say_that_a_fact_never_held() {
+    let ada = Ada::new();
+    let ann = ada.add(&["Ann"]);
+    ada.done(&["fact", "add", &ann, "job=none", "home=none"]);
+    let field = |name: &str| ada.json(&["alias", "show", &format!("field:{name}")])["datum"].clone();
+    let (job, home) = (field("job"), field("home"));
+    // "chapter 9" is not on the timeline, so nothing says whether it is before "chapter 10".
+    let story = json!({ "by": ada.me, "datums": [
+        { "key": "story", "content": "story" },
+        { "key": "ten", "content": "chapter 10" },
+        { "key": "loose", "content": "chapter 9" },
+        { "key": "line", "content": "line" },
+        { "connects": { "member": "#ten", "set": "#line" } },
+        { "connects": { "subject": "#story", "timeline": "#line" } },
+        { "key": "nurse", "content": "nurse",
+          "connects": { "subject": ann, "field": job, "claimed in": "#story", "starts at": "#loose" } },
+        { "content": "vet",
+          "connects": { "subject": ann, "field": job, "claimed in": "#story", "starts at": "#ten", "follows": "#nurse" } },
+        { "key": "inn", "content": "inn",
+          "connects": { "subject": ann, "field": home, "claimed in": "#story", "starts at": "#ten" } },
+        { "content": "ship",
+          "connects": { "subject": ann, "field": home, "claimed in": "#story", "starts at": "#loose", "follows": "#inn" } },
+    ] });
+    let keys = ada.json(&["do", &captured(&story.to_string())])["keys"].clone();
+    let scope = keys["story"].as_str().unwrap();
+
+    // Each row: the value, since when, until when, and what became of it.
+    let told = |typed: &[&str]| -> Vec<Value> {
+        let text = ada.done(typed);
+        assert!(!text.contains("never-held"), "R1026: {text}");
+        let all = ada.json(typed)["facts"].as_array().unwrap().clone();
+        let row = |one: &Value| json!([one["value"], one["since"], one["until"], one["became"]]);
+        all.iter().map(row).collect()
+    };
+    // Whether the point without a place is that of the fact before or of the one that follows it, DNA says which fact has
+    // no place, and no end of the other.
+    for (field, rows) in [
+        (
+            "job",
+            [
+                json!(["vet", "chapter 10", null, "holds"]),
+                json!(["nurse", "chapter 9", null, "unplaced"]),
+            ],
+        ),
+        (
+            "home",
+            [
+                json!(["ship", "chapter 9", null, "unplaced"]),
+                json!(["inn", "chapter 10", null, "holds"]),
+            ],
+        ),
+    ] {
+        let typed = ["fact", "show", &ann, field, "--history", "--scope", scope];
+        assert_eq!(told(&typed), rows, "R1026: {field}");
+    }
+    let nurse = keys["nurse"].as_str().unwrap();
+    assert_eq!(
+        told(&["fact", "show", nurse]),
+        [json!(["nurse", "chapter 9", null, "unplaced"])],
+        "R1028"
+    );
+    let shown = ada.done(&["datum", "show", nurse]);
+    assert!(
+        shown.contains("became: unplaced\n") && !shown.contains("until:"),
+        "R1046: {shown}"
+    );
+}

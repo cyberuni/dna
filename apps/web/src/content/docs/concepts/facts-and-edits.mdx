@@ -17,9 +17,9 @@ dna fact show Mara job --history
 
 ```text
 facts[3]{value,since,until,became,into,by,fact}:
-  surgeon,2026-09-01,"",holds,"",Ada (qqn6v6nv/3),qqn6v6nv/17
-  doctor,"",2026-09-01,changed,qqn6v6nv/17,Ada (qqn6v6nv/3),qqn6v6nv/15
-  nurse,"","",corrected,qqn6v6nv/15,Ada (qqn6v6nv/3),qqn6v6nv/13
+  surgeon,2026-09-01,"",holds,"",Ada (5w48t5sm/3),5w48t5sm/17
+  doctor,"",2026-09-01,changed,5w48t5sm/17,Ada (5w48t5sm/3),5w48t5sm/15
+  nurse,"","",corrected,5w48t5sm/15,Ada (5w48t5sm/3),5w48t5sm/13
 help[1]:
   dna fact show Mara job --view notebook
 ```
@@ -63,8 +63,8 @@ dna fact show Mara language
 
 ```text
 facts[2]{value,by,fact}:
-  Italian,Ada (qqn6v6nv/3),qqn6v6nv/23
-  Danish,Ada (qqn6v6nv/3),qqn6v6nv/24
+  Italian,Ada (5w48t5sm/3),5w48t5sm/23
+  Danish,Ada (5w48t5sm/3),5w48t5sm/24
 help[1]:
   dna fact show Mara language --history --view notebook
 ```
@@ -82,15 +82,15 @@ dna fact show Mara job --history
 
 ```text
 facts[3]{value,since,until,became,into,by,removed_by,fact}:
-  surgeon,2026-09-01,"2026-12-27T03:46:43.430433Z",removed,"",Ada (qqn6v6nv/3),Ada (qqn6v6nv/3),qqn6v6nv/17
-  doctor,"",2026-09-01,changed,qqn6v6nv/17,Ada (qqn6v6nv/3),"",qqn6v6nv/15
-  nurse,"","",corrected,qqn6v6nv/15,Ada (qqn6v6nv/3),"",qqn6v6nv/13
+  surgeon,2026-09-01,"2026-12-27T03:48:43.086627Z",removed,"",Ada (5w48t5sm/3),Ada (5w48t5sm/3),5w48t5sm/17
+  doctor,"",2026-09-01,changed,5w48t5sm/17,Ada (5w48t5sm/3),"",5w48t5sm/15
+  nurse,"","",corrected,5w48t5sm/15,Ada (5w48t5sm/3),"",5w48t5sm/13
 holding: "0 facts hold in \"job\" for \"Mara\""
 help[1]:
   dna fact show Mara job --view notebook
 ```
 
-The older values do not come back. To take a mistaken edit back, say the earlier value again: with `fact correct` when the change never happened, or with `fact change` when the world has changed back.
+The older values do not come back. When the removal was a mistake, remove it in turn: the answer to `fact remove` gives the command. To take back a mistaken change, say the earlier value again, with `fact correct` when the change never happened, or with `fact change` when the world has changed back.
 
 ## What became of a fact
 
@@ -120,11 +120,33 @@ A replacement is a **correction**. So is withdrawing: a datum that takes a fact 
 
 ## Removing
 
-A thing, a note, a list or a view that is no longer wanted can be **removed**. It then turns up in no answer about what holds, and nothing is deleted: a question about the time before still has it. The removal is a datum, so removing the removal brings back what it took away.
+A thing, a note, a list or a view that is no longer wanted can be **removed**:
+
+```sh
+dna datum add Ben job=pilot
+dna datum remove Ben
+```
+
+```text
+removed: Ben (5w48t5sm/28)
+removal: 5w48t5sm/32
+linked_by_count: 0
+point: 5w48t5sm/33
+at: "2026-12-27T03:48:43.208105Z"
+help[2]:
+  dna datum remove 5w48t5sm/32 --by Ada --view notebook
+  dna datum show 5w48t5sm/28 --view notebook
+```
+
+It then turns up in no answer about what holds, and its name and aliases lead nowhere. Nothing is deleted: a question about the time before still has it. The removal is a datum, so removing the removal brings back what it took away. The first `help` line is the command for that.
+
+What links to Ben stays, and shows `Ben (removed)`. A text that was [derived from](/dna/concepts/kept-answers/) Ben is stale. A list goes without its members, and a view without the facts that it shows. To find what was removed, search with `--history`.
 
 ## Erasing
 
-Sometimes content has to go, such as a password pasted by mistake. **Erasing** removes the content of a datum for good, from every file DNA controls. What a fact links to goes with it. The identity and a record of the erasure stay. A [copy you made](/dna/using/copies/) is a store of its own, so the answer names it, and you erase there too.
+Sometimes content has to go, such as a password pasted by mistake. **Erasing** removes the content of a datum for good, from every file DNA controls. What a fact links to goes with it. The identity and a record of the erasure stay. That cannot be undone, so `dna datum erase <datum>` only says what would go, and what would be left. With `--yes`, it erases.
+
+A [copy you made](/dna/using/copies/) is a store of its own, so the answer names it, and you erase there too.
 
 A view may also **drop** facts that were replaced and that nothing depends on. A question that would have needed them then says that history was dropped.
 

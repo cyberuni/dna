@@ -87,6 +87,8 @@ How words match:
 - Japanese, Chinese, Thai, Lao, Khmer and Burmese are written without spaces, so there a word is found anywhere: `会議` finds "東京で会議室を予約した". Korean writes spaces, so there a word is found at its beginning.
 - A number finds that number in any field: `42` finds `age=42`, and not 420. `<field>=<value>` finds it in one field.
 
+Each row of the answer says which field fitted, and with what. When several words or facts fitted different facts of one thing, the others are in the table `also_fits`.
+
 What was erased or dropped is never found. When a dropped fact could have been a match, the answer says `history_dropped`. When very many datums hold a word, DNA does not look at all of them, and the count of what was found then says "at least".
 
 ## Following connections

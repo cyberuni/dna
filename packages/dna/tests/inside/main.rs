@@ -1,4 +1,4 @@
-//! What is in a view and what is seen in it, as the new views will have it (store#K61 to K66, R1192 to R1203). Each case is
+//! What is in a view and what is seen in it, as the new views will have it (store#K61 to K66, R1192 to R1210). Each case is
 //! asked of the functions in `ask::inside` and of the model beside this file, which shares nothing with them.
 //!
 //! No command and no request uses the definition yet. DNA has no words yet for the view of a recording and for taking
@@ -6,6 +6,7 @@
 //!
 //! `VIEW_WORLDS=5000` tries more random worlds than a test run does.
 
+mod boundary;
 mod cases;
 mod model;
 mod random;

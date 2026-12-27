@@ -1106,6 +1106,8 @@ Cold judge after the review, 2026-12-27, first round: J2, J4, J6 and J9. Updated
 
 Cold judge after the review, 2026-12-27, second round: J10. Updated through the command: text.
 
+The boundary of a view and what is taken out with a list, 2026-12-27 (decisions#D168). Updated through the command: text.
+
 ## K62
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds there, with G2 and G4 of the plan.
@@ -1160,6 +1162,8 @@ Third independent review, 2026-12-27, F285. Updated through the command: text.
 
 Cold judge after the third review, 2026-12-27: J1, J3 and J4. Updated through the command: text.
 
+The boundary of a view and what is taken out with a list, 2026-12-27 (decisions#D168). Updated through the command: text.
+
 ## K66
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G3 of the plan.
@@ -1169,6 +1173,8 @@ Cold judge, 2026-12-27, first round: J10. Updated through the command: text.
 Independent review, 2026-12-27, F273. Updated through the command: text.
 
 The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
+
+The fifth independent review, 2026-12-27, F300. Updated through the command: text.
 
 ## R1192
 
@@ -1206,11 +1212,15 @@ Cold judge, 2026-12-27, first round: J1. What is taken out stays out, as the own
 
 Cold judge, 2026-12-27, second round: J14. The owner agreed to the rule, and the exceptions in it are words of the agent, so the whole is assumed (decisions#D165). Updated through the command: state directed to assumed; removed sdd.decided-by Council 2026-12-27.
 
+The boundary of a view and what is taken out with a list, 2026-12-27 (decisions#D168). Updated through the command: text.
+
 ## R1197
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner agreed to the first sentence (Q122: "yes"). The second is G6 of the plan.
 
 Cold judge after the review, 2026-12-27, first round: J1. Updated through the command: text.
+
+The boundary of a view and what is taken out with a list, 2026-12-27 (decisions#D168). Updated through the command: text.
 
 ## R1198
 
@@ -1301,3 +1311,7 @@ Third independent review, 2026-12-27, F285. Updated through the command: text.
 Cold judge after the third review, 2026-12-27: J1 and J2. Updated through the command: text.
 
 The coordinator after the fourth independent review, 2026-12-27: one plain rule for what a correction says, role by role, in place of the exceptions. Updated through the command: text.
+
+## R1210
+
+.agents/spec/store/changes.md

@@ -133,6 +133,16 @@ impl Maker {
                 .any(|role| self.has(at, *role).iter().any(|one| self.is_of_a_view(*one)))
     }
 
+    /// On how many ways it replaced something. The model goes each of them, so there are only a few.
+    fn ways_back(&self, at: At) -> usize {
+        let before = self.has(at, Role::Replaces);
+        before.iter().map(|one| self.ways_back(*one)).sum::<usize>().max(1)
+    }
+
+    fn are_few(&self, one: At, other: At) -> bool {
+        self.ways_back(one) + self.ways_back(other) <= 4
+    }
+
     fn replacement(&mut self, count: usize) -> Vec<(Id, To)> {
         let To::There(old) = self.entry_to_correct() else {
             return vec![];
@@ -154,7 +164,7 @@ impl Maker {
                 1 => links.extend(again(self, Role::Removes, v::REMOVES)),
                 // Something else, also a removal that removes this one, which makes a circle.
                 2 if is_free => links.push((v::REMOVES, To::There(other))),
-                3 if is_free && !self.world.model.removes(other).is_empty() => {
+                3 if is_free && self.are_few(old, other) && !self.world.model.removes(other).is_empty() => {
                     links.push((v::REPLACES, To::There(other)));
                 }
                 _ => {}
@@ -191,7 +201,8 @@ impl Maker {
             _ => {
                 let other = self.entry_to_correct();
                 let To::There(at) = other else { return links };
-                if self.world.model.removes(at).is_empty() && self.has(at, Role::Subject).is_empty() {
+                let is_other = self.world.model.removes(at).is_empty() && self.has(at, Role::Subject).is_empty();
+                if is_other && self.are_few(old, at) {
                     links.push((v::REPLACES, other));
                 }
             }

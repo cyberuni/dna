@@ -1099,3 +1099,16 @@ fn a_correction_of_another_kind_says_what_was_said_before_too() {
     world.say(Some(main), &[(v::REPLACES, confirms), (v::WITHDRAWS, eve)]);
     assert!(world.sees(mission, ann));
 }
+
+/// K64: a membership is replaced in the mission, and then both are replaced by one that names nothing. In the mission it
+/// says only what the second one said, because the first was recorded elsewhere.
+#[test]
+fn what_replaces_an_entry_and_what_that_one_replaced_says_the_entry() {
+    let (mut world, main, mission) = two_views();
+    let [crew, tom, ann] = [(); 3].map(|()| world.thing(Some(main)));
+    let first = world.say(Some(main), &[(v::SET, crew), (v::MEMBER, tom)]);
+    let second = world.say(Some(mission), &[(v::SET, crew), (v::MEMBER, ann), (v::REPLACES, first)]);
+    assert!(world.sees(mission, ann) && !world.sees(mission, tom));
+    world.say(Some(main), &[(v::REPLACES, first), (v::REPLACES, second)]);
+    assert!(world.sees(mission, ann) && !world.sees(mission, tom));
+}

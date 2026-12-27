@@ -222,62 +222,143 @@ pub fn is_in(whole: &impl Whole, at: Looked, thing: Id) -> Result<bool, Refusal>
         return Ok(true);
     }
     let gives = |id: Id| -> Result<bool, Refusal> { Ok(!gives(whole, id, at.for_history)?.is_disjoint(&one)) };
-    let (mut open, mut seen) = (vec![at.view], HashSet::new());
-    while let Some(view) = open.pop() {
-        if !seen.insert(view) {
-            continue;
-        }
-        // Views that were merged are one, so each says something for all of them.
-        let views = whole.merged(view)?;
-        seen.extend(&views);
+    let inner = Inner::from(whole, at.view)?;
+    for (nth, there) in inner.0.iter().enumerate() {
         // It is in itself, and cannot take itself out.
-        if views.contains(&thing) {
-            return Ok(true);
-        }
-        let mut changes = vec![];
-        for view in &views {
-            changes.extend(whole.changes_of(*view)?);
-        }
-        match newest(whole, &changes, &one)? {
-            // Here it ends. Another way may still lead to it.
-            Some(false) => continue,
-            Some(true) => return Ok(true),
-            None => {}
-        }
-        for view in &views {
-            for entry in whole.recorded_in(*view)? {
-                if !brings_in(whole, entry, at.for_history, false)?.is_disjoint(&one) {
-                    return Ok(true);
+        let mut is_there = there.views.contains(&thing);
+        if !is_there && there.says(whole, &one)? != Some(false) {
+            for view in &there.views {
+                for entry in whole.recorded_in(*view)? {
+                    is_there = is_there || !brings_in(whole, entry, at.for_history, false)?.is_disjoint(&one);
                 }
             }
-        }
-        let named: BTreeSet<Id> = changes.iter().map(|change| change.what).collect();
-        for what in named {
-            let merged: BTreeSet<Id> = whole.merged(what)?.into_iter().collect();
-            if newest(whole, &changes, &merged)? != Some(true) {
-                continue;
+            for part in there.includes.iter().flat_map(|what| &what.parts) {
+                is_there = is_there || gives(*part)?;
             }
-            let mut is_there = false;
-            for part in &merged {
-                if gives(*part)? {
-                    return Ok(true);
-                }
-                is_there |= whole.stands(*part)?;
-            }
-            // A list or a view that is gone has nothing to give.
-            for part in merged.iter().filter(|_| is_there) {
-                for member in whole.members(*part)? {
-                    if gives(member)? {
-                        return Ok(true);
+            // Each list is a way of its own, because a view on the way may take it out.
+            for what in there.includes.iter().filter(|what| what.stands) {
+                for part in &what.parts {
+                    for member in whole.members(*part)? {
+                        if gives(member)? && inner.leads_to(whole, nth, &[&one, &what.parts])? {
+                            return Ok(true);
+                        }
                     }
                 }
-                if whole.is_view(*part)? {
-                    open.push(*part);
-                }
             }
+        }
+        if is_there && inner.leads_to(whole, nth, &[&one])? {
+            return Ok(true);
         }
     }
     Ok(false)
+}
+
+/// A view that a question looks into, together with those that it is merged with. They are one, so each says something for
+/// all of them.
+struct There {
+    views: BTreeSet<Id>,
+    changes: Vec<Change>,
+    includes: Vec<Included>,
+    /// The places of the views that it includes.
+    next: Vec<usize>,
+}
+
+/// What a view includes, with all that is merged with it.
+struct Included {
+    parts: BTreeSet<Id>,
+    /// A list or a view that is gone has nothing to give.
+    stands: bool,
+}
+
+impl There {
+    fn from(whole: &impl Whole, views: BTreeSet<Id>) -> Result<There, Refusal> {
+        let (mut changes, mut includes) = (vec![], vec![]);
+        for view in &views {
+            changes.extend(whole.changes_of(*view)?);
+        }
+        let mut met: BTreeSet<Id> = BTreeSet::new();
+        for change in &changes {
+            if met.contains(&change.what) {
+                continue;
+            }
+            let parts: BTreeSet<Id> = whole.merged(change.what)?.into_iter().collect();
+            met.extend(&parts);
+            if newest(whole, &changes, &parts)? == Some(true) {
+                let mut stands = false;
+                for part in &parts {
+                    stands = stands || whole.stands(*part)?;
+                }
+                includes.push(Included { parts, stands });
+            }
+        }
+        let next = vec![];
+        Ok(There {
+            views,
+            changes,
+            includes,
+            next,
+        })
+    }
+
+    fn says(&self, whole: &impl Whole, one: &BTreeSet<Id>) -> Result<Option<bool>, Refusal> {
+        newest(whole, &self.changes, one)
+    }
+}
+
+/// A view, which is the first, and each one that it includes, directly or through others. Each is there once, so a circle
+/// ends.
+struct Inner(Vec<There>);
+
+impl Inner {
+    fn from(whole: &impl Whole, view: Id) -> Result<Inner, Refusal> {
+        let first = There::from(whole, whole.merged(view)?.into_iter().collect())?;
+        let mut places: HashMap<Id, usize> = first.views.iter().map(|view| (*view, 0)).collect();
+        let (mut all, mut nth) = (vec![first], 0);
+        while nth < all.len() {
+            let parts = all[nth]
+                .includes
+                .iter()
+                .filter(|what| what.stands)
+                .flat_map(|what| &what.parts);
+            for part in parts.copied().collect::<Vec<_>>() {
+                if !whole.is_view(part)? {
+                    continue;
+                }
+                if !places.contains_key(&part) {
+                    let there = There::from(whole, whole.merged(part)?.into_iter().collect())?;
+                    places.extend(there.views.iter().map(|view| (*view, all.len())));
+                    all.push(there);
+                }
+                let next = places[&part];
+                all[nth].next.push(next);
+            }
+            nth += 1;
+        }
+        Ok(Inner(all))
+    }
+
+    /// Whether a way leads from the first view to this one on which no view takes out this one, or one of these (K65). It is
+    /// one walk: a view that takes one of them out leads no further.
+    fn leads_to(&self, whole: &impl Whole, to: usize, through: &[&BTreeSet<Id>]) -> Result<bool, Refusal> {
+        let (mut open, mut seen) = (vec![0], HashSet::new());
+        while let Some(nth) = open.pop() {
+            if nth == to {
+                return Ok(true);
+            }
+            if !seen.insert(nth) {
+                continue;
+            }
+            let there = &self.0[nth];
+            let mut is_out = there.says(whole, &self.0[to].views)? == Some(false);
+            for one in through {
+                is_out = is_out || there.says(whole, one)? == Some(false);
+            }
+            if !is_out {
+                open.extend(&there.next);
+            }
+        }
+        Ok(false)
+    }
 }
 
 /// Whether somebody who looks at the view is shown this datum (K66). Whether it still holds is another question.

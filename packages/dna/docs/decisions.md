@@ -1065,7 +1065,7 @@ The rules, as the design has them:
 
 The owner answered the questions that led there, and did not see the exact words. On a view through a view: "yes. That's what I envision with set theory." On using a field in a view, which includes it: "I would choose o16." On a value, which is shown and need not be inside: "yes". On corrections and removals, which hold for the whole store: "yes to all". On the build: "yes to both, build the new views for 0.2.0". The words "and what that is about" and "still holds" are of the agent, and came later.
 On who may do something the owner said: "don't couple `--by` with authorization." So nothing in the definition asks who recorded an entry. The older rules that do ask go with the switch.
-The agent wrote the definition out (K61 to K66 and R1192 to R1209 of the [store spec](../.agents/spec/store/README.md)). A datum is a thing or a saying, by the roles in which it names others. One role of a pair is enough: a datum with only a `subject`, such as the one that gives a story its timeline, is about that. The lists of newest things and notes ask for both (`Made`), and may have to follow at the switch.
+The agent wrote the definition out (K61 to K66 and R1192 to R1210 of the [store spec](../.agents/spec/store/README.md)). A datum is a thing or a saying, by the roles in which it names others. One role of a pair is enough: a datum with only a `subject`, such as the one that gives a story its timeline, is about that. The lists of newest things and notes ask for both (`Made`), and may have to follow at the switch.
 The definition is in the code as pure functions, which no command uses, and in the tests as a small model that shares nothing with them. The functions are public in the library, so no lint had to be switched off. DNA has no words yet for the view of a recording and for taking something out, because a new word needs a new form of the store.
 Alternatives: a list of authors, as today, where a person who leaves takes along what they recorded; and to give each view its own truth, where a removal could take away itself.
 What would change it: a view in which people miss something that they recorded there, or one that fills with things that nobody wanted.
@@ -1102,6 +1102,14 @@ Ten more cases that the design does not name:
 
 Alternative for the first: let a removal bring in only what no removed entry was about, which needs a second look at every entry.
 What would change it: people who look in a view for a withdrawal that they made there, and do not find it.
+
+**D168. Where a view ends, and what goes when a list is taken out.** Agent, on 2026-12-27, assumed. It takes effect with D165.
+The owner had asked what the boundary of a view is: Ada is in the view, Ada's job is nurse, so is nurse in it? The answer put to the owner was that a thing is in a view only when it was included, directly or through a list or another view, or when somebody recorded something about it there, and that a value is only shown by its name. The owner said (Q153): "I think so. Test it out." So it was played as a story, which is in the tests, and it came out so (K65, K66). It is not settled beyond that.
+From it follows what goes with a list that a view takes out (R1210). Who came in only through the list has no reason of their own to be there, so they go too, wherever the list came in. Before, they stayed when the list came in through another view. This rule is of the agent. The owner had asked back what removing a list means, clearing it or deleting it (Q150), and has not answered on this.
+A view that is taken out follows the same rule, because then one sentence serves both: it takes along what it has by itself. What it only has from a further view stays. The mission has the crew, the crew has the night shift, and the night shift has the guests. When the mission takes out the night shift, who was recorded there goes, and the guests stay until the mission takes them out too.
+It is one walk through the views for each list and each view that has the thing. Circles of views end, because each view is looked at once.
+Alternatives for a view: its own name goes and all that it holds stays, as it was before; or all goes to which only that view leads, however far. The last is what a person may expect. To follow it exactly, each way has to be remembered with all that was taken out on it, and in a trial the time doubled with each step.
+What would change it: somebody who takes out a view and is surprised by what stays.
 
 ## Known tensions
 

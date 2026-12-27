@@ -1124,6 +1124,8 @@ A reader who saw only K24 and K61 to K72 answered 28 cases, 2026-12-27. The sent
 
 The owner, 2026-12-27 (Q172): "yes, read dates as of the moment you ask3 That's fine." So a question about a point of a story reads dates at the present, and not after every date. Updated through the command: text.
 
+The owner, 2026-12-27 (Q172): "yes, read dates as of the moment you ask3 That's fine." It is so for the start of a removal as well as for its end. Updated through the command: text.
+
 ## K62
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds there, with G2 and G4 of the plan.

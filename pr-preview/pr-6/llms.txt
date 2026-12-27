@@ -26,9 +26,16 @@ These pages describe DNA 0.1.0. An installed `dna` can be another version: `dna 
 - [Grow a mind map](https://cyberuni.github.io/dna/pr-preview/pr-6/playbooks/mind-map/): Branch out from one idea, see the whole map, move a branch, and connect ideas across branches.
 - [Keep a second brain](https://cyberuni.github.io/dna/pr-preview/pr-6/playbooks/second-brain/): Save links, notes and what you learned, find them again by their words, and let an agent add to them.
 
+## Commands
+
+- [Overview](https://cyberuni.github.io/dna/pr-preview/pr-6/using/command-line/): Which command to use, and what all commands share. How to name a thing, write a fact, say who speaks, and read an answer.
+- [dna datum](https://cyberuni.github.io/dna/pr-preview/pr-6/commands/datum/): Add a person, a note or any other thing, look at it, find it again, take it away, or erase it for good.
+- [dna fact](https://cyberuni.github.io/dna/pr-preview/pr-6/commands/fact/): Say something about a thing, change it when the world changes, correct a mistake, and see how it was before.
+- [dna alias](https://cyberuni.github.io/dna/pr-preview/pr-6/commands/alias/): Give a thing a short text that finds it again, change or remove that text, and see which ones there are.
+- [The others](https://cyberuni.github.io/dna/pr-preview/pr-6/commands/others/): Views, lists, messages, changes, the store and its service, requests as JSON, and updates.
+
 ## Using DNA
 
-- [Command line](https://cyberuni.github.io/dna/pr-preview/pr-6/using/command-line/): What the commands of the dna program are for, how a command is built, and the rules that hold for all of them.
 - [Dashboard](https://cyberuni.github.io/dna/pr-preview/pr-6/using/dashboard/): Browse the store in your browser, see what waits for you, read and join threads, follow what is recorded, and ask about any point in time.
 - [Agents](https://cyberuni.github.io/dna/pr-preview/pr-6/using/agents/): Give an agent a DNA store over MCP, so it can record what it learns, ask what holds, and take part in threads.
 - [Programs](https://cyberuni.github.io/dna/pr-preview/pr-6/using/programs/): Use DNA from TypeScript or JavaScript. The client starts DNA when needed, follows changes, and has a type for every request.

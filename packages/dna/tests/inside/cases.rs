@@ -794,11 +794,11 @@ fn a_correction_of_what_a_view_said_keeps_its_place() {
         assert_eq!(world.sees(mission, tom), !is_out);
         let again = world.say(Some(main), &corrects(again, old, tom));
         assert_eq!(world.sees(mission, tom), !is_out);
-        // A thing that is new in the correction is said by the correction.
+        // It is so for a thing that is new in the correction as well.
         world.say(Some(mission), &[(v::VIEW, mission), (new, ben)]);
         let both = [&corrects(again, old, tom)[..], &[(old, ben)]].concat();
         let both = world.say(Some(mission), &both);
-        assert_eq!([tom, ben].map(|who| world.sees(mission, who)), [!is_out, is_out]);
+        assert_eq!([tom, ben].map(|who| world.sees(mission, who)), [!is_out; 2]);
         // Once the newer one is gone, the older one decides, at the place that it always had.
         let gone = world.say(Some(mission), &[(v::REMOVES, second)]);
         assert_eq!(world.sees(mission, tom), is_out);
@@ -815,9 +815,9 @@ fn a_correction_of_what_a_view_said_keeps_its_place() {
     }
 }
 
-/// K65: only what a correction replaced directly gives it a place. The view had Tom, then Ben in their place, and Tom again.
+/// K65: a correction always keeps its place. The view had Tom, took them out, had Ben in the first place, and Tom again.
 #[test]
-fn a_thing_that_a_correction_left_out_is_new_when_it_comes_back() {
+fn a_thing_that_a_correction_left_out_comes_back_in_its_old_place() {
     let (mut world, main, mission) = two_views();
     let [tom, ben] = [(); 2].map(|()| world.thing(Some(main)));
     let includes = |who: usize, one: usize| [(v::VIEW, mission), (v::INCLUDES, who), (v::REPLACES, one)];
@@ -826,7 +826,21 @@ fn a_thing_that_a_correction_left_out_is_new_when_it_comes_back() {
     let second = world.say(Some(mission), &includes(ben, first));
     assert!(!world.sees(mission, tom) && world.sees(mission, ben));
     world.say(Some(mission), &includes(tom, second));
-    assert!(world.sees(mission, tom) && !world.sees(mission, ben));
+    assert!(!world.sees(mission, tom) && !world.sees(mission, ben));
+}
+
+/// R1208: Ben is included by mistake, Tom is taken out, and then "Ben" is corrected to "Tom".
+#[test]
+fn a_correction_to_what_was_taken_out_since_does_not_bring_it_in() {
+    let (mut world, main, mission) = two_views();
+    let [tom, ben] = [(); 2].map(|()| world.thing(Some(main)));
+    let wrong = world.include(mission, ben);
+    world.exclude(mission, tom);
+    let right = [(v::VIEW, mission), (v::INCLUDES, tom), (v::REPLACES, wrong)];
+    world.say(Some(mission), &right);
+    assert!(!world.sees(mission, tom) && !world.sees(mission, ben));
+    world.include(mission, tom);
+    assert!(world.sees(mission, tom));
 }
 
 /// K65: a saying that the view includes is taken out, and then the inclusion is corrected.
@@ -843,16 +857,16 @@ fn a_correction_keeps_its_place_for_a_saying_too() {
     assert!(!world.sees(mission, tom));
 }
 
-/// R1208: what was said of another view is no earlier word of this one.
+/// R1208: a correction that names another view has the place of what it corrects there too.
 #[test]
-fn a_correction_that_names_another_view_is_new_there() {
+fn a_correction_that_names_another_view_keeps_its_place() {
     let (mut world, main, mission) = two_views();
     let tom = world.thing(Some(main));
     let other = world.include(main, tom);
     world.exclude(mission, tom);
     let moved = [(v::VIEW, mission), (v::INCLUDES, tom), (v::REPLACES, other)];
     world.say(Some(main), &moved);
-    assert!(world.sees(mission, tom));
+    assert!(!world.sees(mission, tom));
 }
 
 /// R1209: an included saying brings in what it would bring in as an entry of the view.
@@ -959,7 +973,7 @@ fn a_correction_that_names_a_merged_thing_keeps_its_place() {
     world.exclude(mission, thomas);
     let again = [(v::VIEW, mission), (v::INCLUDES, thomas), (v::REPLACES, inclusion)];
     world.say(Some(mission), &again);
-    assert!(world.sees(mission, thomas), "they are two, so it is new");
+    assert!(!world.sees(mission, thomas), "it was taken out later");
     world.say(Some(main), &[(v::DUPLICATE, thomas), (v::OF, tom)]);
     assert!(!world.sees(mission, tom) && !world.sees(mission, thomas));
 }

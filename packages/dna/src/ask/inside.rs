@@ -5,7 +5,7 @@
 
 use super::Refusal;
 use crate::datum::{vocabulary as v, Datum, Id, Link};
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{btree_map::Entry, BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// What the definition has to know of a store, for the moment that a question asks about. All of it is so in the whole
 /// store: no view and no author changes it. An implementation only finds and tells what holds. It decides nothing about views.
@@ -26,8 +26,6 @@ pub trait Whole {
     /// What this view says that it includes or takes out, as far as that holds, whatever its scope. Something of no scope
     /// that follows it ends it, as it ends an alias (R972).
     fn changes_of(&self, view: Id) -> Result<Vec<Change>, Refusal>;
-    /// The same of one datum, for each view that it names, whether it holds or not.
-    fn changes_by(&self, entry: Id) -> Result<Vec<Change>, Refusal>;
     /// What a membership that holds puts on this list. It is of no scope, and is read by dates, or it is of a scope that the
     /// question asks about, and is read on the timeline of that one. What follows it in the same scope ends it (R972).
     fn members(&self, list: Id) -> Result<Vec<Id>, Refusal>;
@@ -221,144 +219,209 @@ pub fn is_in(whole: &impl Whole, at: Looked, thing: Id) -> Result<bool, Refusal>
     if one.iter().any(|one| one.is_vocabulary()) {
         return Ok(true);
     }
-    let gives = |id: Id| -> Result<bool, Refusal> { Ok(!gives(whole, id, at.for_history)?.is_disjoint(&one)) };
-    let inner = Inner::from(whole, at.view)?;
-    for (nth, there) in inner.0.iter().enumerate() {
-        // It is in itself, and cannot take itself out.
-        let mut is_there = there.views.contains(&thing);
-        if !is_there && there.says(whole, &one)? != Some(false) {
-            for view in &there.views {
-                for entry in whole.recorded_in(*view)? {
-                    is_there = is_there || !brings_in(whole, entry, at.for_history, false)?.is_disjoint(&one);
+    let first: BTreeSet<Id> = whole.merged(at.view)?.into_iter().collect();
+    if first.contains(&thing) {
+        return Ok(true);
+    }
+    let mut views: BTreeMap<Id, Linked> = BTreeMap::new();
+    let (mut has, mut inner_first) = (HashSet::new(), vec![]);
+    let mut open = vec![(first.clone(), false)];
+    while let Some((view, is_done)) = open.pop() {
+        let name = key(&view);
+        if is_done {
+            inner_first.push(name);
+        } else if let Entry::Vacant(place) = views.entry(name) {
+            let linked = place.insert(Linked::of(whole, at, &view, &one, &mut has)?);
+            let inner = linked.inner.iter().map(|inner| (inner.clone(), false));
+            open.extend([(view, true)].into_iter().chain(inner));
+        }
+    }
+    // Mostly nothing is taken out that could lead to something. Then all that the walk came by is there.
+    let leads: HashSet<Id> = views
+        .values()
+        .flat_map(|view| &view.links)
+        .map(|(_, to)| to.0)
+        .collect();
+    if has.is_empty()
+        || views
+            .values()
+            .all(|view| view.out.iter().all(|out| !leads.contains(out)))
+    {
+        return Ok(!has.is_empty());
+    }
+    // Views can include each other. The links only get more, so this ends.
+    let mut all: HashMap<Id, BTreeSet<Hold>> = HashMap::new();
+    loop {
+        let mut is_new = false;
+        for view in &inner_first {
+            let links = views[view].joined(*view, &all);
+            is_new |= all.get(view).is_none_or(|before| before.len() < links.len());
+            all.insert(*view, links);
+        }
+        if !is_new {
+            break;
+        }
+    }
+    let first = (key(&first), true);
+    Ok(has.contains(&first) || all[&first.0].iter().any(|(_, to)| has.contains(to)))
+}
+
+/// What leads on to other things (K65): a view, a list or a saying, by one of those that it is merged with. A list or a view
+/// is only told where a view includes it, and a saying also where it is on a list. That is the second part.
+type Leads = (Id, bool);
+
+fn key(merged: &BTreeSet<Id>) -> Id {
+    *merged.first().expect("a datum is one with itself")
+}
+
+/// The links of a view of its own, for one thing that is asked about: those between what leads on. What leads to the thing
+/// itself is told beside it.
+#[derive(Default)]
+struct Linked {
+    links: BTreeSet<Hold>,
+    out: BTreeSet<Id>,
+    inner: Vec<BTreeSet<Id>>,
+}
+
+/// From what leads on, to what leads on.
+type Hold = (Leads, Leads);
+
+impl Linked {
+    /// `has` gets what leads to the thing.
+    fn of(
+        whole: &impl Whole,
+        at: Looked,
+        views: &BTreeSet<Id>,
+        thing: &BTreeSet<Id>,
+        has: &mut HashSet<Leads>,
+    ) -> Result<Linked, Refusal> {
+        let (mut linked, me) = (Linked::default(), (key(views), true));
+        let said = said_by(whole, views)?;
+        for (parts, _) in said.iter().filter(|(_, includes)| !includes) {
+            linked.out.extend(parts);
+        }
+        // A view that takes the thing out has no links for it.
+        if !linked.out.is_disjoint(thing) {
+            return Ok(Linked::default());
+        }
+        if !views.is_disjoint(thing) {
+            has.insert(me);
+        }
+        for view in views {
+            for entry in whole.recorded_in(*view)? {
+                if !brings_in(whole, entry, at.for_history, false)?.is_disjoint(thing) {
+                    has.insert(me);
                 }
             }
-            for part in there.includes.iter().flat_map(|what| &what.parts) {
-                is_there = is_there || gives(*part)?;
+        }
+        let gives = |parts: &BTreeSet<Id>| -> Result<bool, Refusal> {
+            for part in parts {
+                if is_saying(whole, *part)? && !brings_in(whole, *part, at.for_history, true)?.is_disjoint(thing) {
+                    return Ok(true);
+                }
             }
-            // Each list is a way of its own, because a view on the way may take it out.
-            for what in there.includes.iter().filter(|what| what.stands) {
-                for part in &what.parts {
-                    for member in whole.members(*part)? {
-                        if gives(member)? && inner.leads_to(whole, nth, &[&one, &what.parts])? {
-                            return Ok(true);
-                        }
+            Ok(false)
+        };
+        for (parts, _) in said.into_iter().filter(|(_, includes)| *includes) {
+            let there = (key(&parts), true);
+            linked.links.insert((me, there));
+            if !parts.is_disjoint(thing) {
+                has.insert(me);
+            }
+            if gives(&parts)? {
+                has.insert(there);
+            }
+            let mut stands = false;
+            for part in &parts {
+                stands = stands || whole.stands(*part)?;
+            }
+            // A list or a view that is gone leads nowhere.
+            for part in parts.iter().filter(|_| stands) {
+                for member in whole.members(*part)? {
+                    let member: BTreeSet<Id> = whole.merged(member)?.into_iter().collect();
+                    if !member.is_disjoint(thing) {
+                        has.insert(there);
+                    }
+                    if gives(&member)? {
+                        linked.links.insert((there, (key(&member), false)));
+                        has.insert((key(&member), false));
                     }
                 }
-            }
-        }
-        if is_there && inner.leads_to(whole, nth, &[&one])? {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
-/// A view that a question looks into, together with those that it is merged with. They are one, so each says something for
-/// all of them.
-struct There {
-    views: BTreeSet<Id>,
-    changes: Vec<Change>,
-    includes: Vec<Included>,
-    /// The places of the views that it includes.
-    next: Vec<usize>,
-}
-
-/// What a view includes, with all that is merged with it.
-struct Included {
-    parts: BTreeSet<Id>,
-    /// A list or a view that is gone has nothing to give.
-    stands: bool,
-}
-
-impl There {
-    fn from(whole: &impl Whole, views: BTreeSet<Id>) -> Result<There, Refusal> {
-        let (mut changes, mut includes) = (vec![], vec![]);
-        for view in &views {
-            changes.extend(whole.changes_of(*view)?);
-        }
-        let mut met: BTreeSet<Id> = BTreeSet::new();
-        for change in &changes {
-            if met.contains(&change.what) {
-                continue;
-            }
-            let parts: BTreeSet<Id> = whole.merged(change.what)?.into_iter().collect();
-            met.extend(&parts);
-            if newest(whole, &changes, &parts)? == Some(true) {
-                let mut stands = false;
-                for part in &parts {
-                    stands = stands || whole.stands(*part)?;
+                if whole.is_view(*part)? {
+                    linked.inner.push(whole.merged(*part)?.into_iter().collect());
                 }
-                includes.push(Included { parts, stands });
             }
         }
-        let next = vec![];
-        Ok(There {
-            views,
-            changes,
-            includes,
-            next,
-        })
+        Ok(linked)
     }
 
-    fn says(&self, whole: &impl Whole, one: &BTreeSet<Id>) -> Result<Option<bool>, Refusal> {
-        newest(whole, &self.changes, one)
+    /// Its own links and those of the views that it includes, without those from or to what it takes out, and of these the
+    /// ones that still hang on it.
+    fn joined(&self, me: Id, all: &HashMap<Id, BTreeSet<Hold>>) -> BTreeSet<Hold> {
+        let inner = self.inner.iter().filter_map(|view| all.get(&key(view))).flatten();
+        let mut links: BTreeSet<Hold> = self.links.iter().chain(inner).copied().collect();
+        links.retain(|(from, to)| !self.out.contains(&from.0) && !self.out.contains(&to.0));
+        let mut leads_to: HashMap<Leads, Vec<Leads>> = HashMap::new();
+        for (from, to) in links {
+            leads_to.entry(from).or_default().push(to);
+        }
+        let (mut open, mut hanging) = (vec![(me, true)], BTreeSet::new());
+        while let Some(from) = open.pop() {
+            for to in leads_to.remove(&from).into_iter().flatten() {
+                hanging.insert((from, to));
+                open.push(to);
+            }
+        }
+        hanging
     }
 }
 
-/// A view, which is the first, and each one that it includes, directly or through others. Each is there once, so a circle
-/// ends.
-struct Inner(Vec<There>);
-
-impl Inner {
-    fn from(whole: &impl Whole, view: Id) -> Result<Inner, Refusal> {
-        let first = There::from(whole, whole.merged(view)?.into_iter().collect())?;
-        let mut places: HashMap<Id, usize> = first.views.iter().map(|view| (*view, 0)).collect();
-        let (mut all, mut nth) = (vec![first], 0);
-        while nth < all.len() {
-            let parts = all[nth]
-                .includes
-                .iter()
-                .filter(|what| what.stands)
-                .flat_map(|what| &what.parts);
-            for part in parts.copied().collect::<Vec<_>>() {
-                if !whole.is_view(part)? {
-                    continue;
-                }
-                if !places.contains_key(&part) {
-                    let there = There::from(whole, whole.merged(part)?.into_iter().collect())?;
-                    places.extend(there.views.iter().map(|view| (*view, all.len())));
-                    all.push(there);
-                }
-                let next = places[&part];
-                all[nth].next.push(next);
-            }
-            nth += 1;
+/// Each datum of which these views, which are one, say something, with those that it is merged with, and whether they
+/// include it or take it out (K65). To take out a view itself or a word says nothing.
+fn said_by(whole: &impl Whole, views: &BTreeSet<Id>) -> Result<Vec<(BTreeSet<Id>, bool)>, Refusal> {
+    let mut changes = vec![];
+    for view in views {
+        for change in whole.changes_of(*view)? {
+            changes.push(((place(whole, change.entry)?, change.entry, !change.includes), change));
         }
-        Ok(Inner(all))
     }
-
-    /// Whether a way leads from the first view to this one on which no view takes out this one, or one of these (K65). It is
-    /// one walk: a view that takes one of them out leads no further.
-    fn leads_to(&self, whole: &impl Whole, to: usize, through: &[&BTreeSet<Id>]) -> Result<bool, Refusal> {
-        let (mut open, mut seen) = (vec![0], HashSet::new());
-        while let Some(nth) = open.pop() {
-            if nth == to {
-                return Ok(true);
-            }
-            if !seen.insert(nth) {
-                continue;
-            }
-            let there = &self.0[nth];
-            let mut is_out = there.says(whole, &self.0[to].views)? == Some(false);
-            for one in through {
-                is_out = is_out || there.says(whole, one)? == Some(false);
-            }
-            if !is_out {
-                open.extend(&there.next);
-            }
+    let (mut said, mut met) = (vec![], HashSet::<Id>::new());
+    for (_, change) in &changes {
+        if met.contains(&change.what) {
+            continue;
         }
-        Ok(false)
+        let parts: BTreeSet<Id> = whole.merged(change.what)?.into_iter().collect();
+        met.extend(&parts);
+        let stays = !parts.is_disjoint(views) || parts.iter().any(|part| part.is_vocabulary());
+        let of_it = changes
+            .iter()
+            .filter(|(_, one)| parts.contains(&one.what) && (one.includes || !stays));
+        if let Some((_, last)) = of_it.max_by_key(|(place, _)| *place) {
+            said.push((parts, last.includes));
+        }
     }
+    Ok(said)
+}
+
+/// Where something that a view said has its place (K65): where it was recorded, or, for a correction, the last place of what
+/// it replaced.
+fn place(whole: &impl Whole, entry: Id) -> Result<Id, Refusal> {
+    let mut last = None;
+    for id in reached(entry, |id| replaced(whole, id))? {
+        if replaced(whole, id)?.is_empty() {
+            last = last.max(Some(id));
+        }
+    }
+    Ok(last.unwrap_or(entry))
+}
+
+fn replaced(whole: &impl Whole, id: Id) -> Result<Vec<Id>, Refusal> {
+    let datum = whole.find(id)?;
+    Ok(datum.iter().flat_map(|datum| datum.all(v::REPLACES)).collect())
+}
+
+fn is_saying(whole: &impl Whole, id: Id) -> Result<bool, Refusal> {
+    Ok(whole.find(id)?.is_some_and(|datum| Keys::of(&datum).is_saying()))
 }
 
 /// Whether somebody who looks at the view is shown this datum (K66). Whether it still holds is another question.
@@ -378,29 +441,12 @@ pub fn members_seen(whole: &impl Whole, at: Looked, membership: Id) -> Result<Ve
     Ok(seen)
 }
 
-/// What a view has from something that it includes, or that is on a list that it includes (K65): that itself, or for a saying
-/// what it would bring in as an entry of the view, and also what it withdraws or removes. A clean-up of the view should keep
-/// nothing in it, but somebody who includes a removal wants to see it.
-fn gives(whole: &impl Whole, id: Id, for_history: bool) -> Result<BTreeSet<Id>, Refusal> {
-    match whole.find(id)?.is_some_and(|datum| Keys::of(&datum).is_saying()) {
-        true => brings_in(whole, id, for_history, true),
-        false => Ok(BTreeSet::from([id])),
-    }
-}
-
 /// The things that an entry brings into the view that it was recorded in (K64). What replaced it is an entry of that view
 /// too, so it tells what each of them says, while that one stands. A question for history leaves out nothing.
 fn brings_in(whole: &impl Whole, entry: Id, for_history: bool, also_taken_back: bool) -> Result<BTreeSet<Id>, Refusal> {
-    let replaced = |id: Id| -> Result<Vec<Id>, Refusal> {
-        Ok(whole
-            .find(id)?
-            .iter()
-            .flat_map(|datum| datum.all(v::REPLACES))
-            .collect())
-    };
-    let mut said: HashMap<Id, HashSet<Vec<Link>>> = HashMap::new();
+    let mut said: HashMap<Id, Ways> = HashMap::new();
     // What replaces something is recorded after it, and has the greater identity.
-    for id in reached(entry, replaced)? {
+    for id in reached(entry, |id| replaced(whole, id))? {
         said.insert(id, says(whole, id, &said)?);
     }
     // Only what is said in place of the entry matters from here on.
@@ -431,25 +477,105 @@ fn reached(from: Id, next: impl Fn(Id) -> Result<Vec<Id>, Refusal>) -> Result<BT
     Ok(all)
 }
 
+/// What an entry says on the ways on which it replaced something (K64). Each of these stands for all ways that lead to the
+/// same: they name something in the same key roles, and rest alike. So there are no more of them for longer chains.
+type Ways = Vec<Vec<Link>>;
+
+/// Tells whether a datum is about something in the end.
+type Rests<'r> = dyn FnMut(Id) -> Result<bool, Refusal> + 'r;
+
 /// What a datum says, once for each way on which it replaced something (K64): what that one `said`, but in each role in which
 /// it names something itself, that. In the role `replaces` it is only the thing that the way began with.
-fn says(whole: &impl Whole, id: Id, said: &HashMap<Id, HashSet<Vec<Link>>>) -> Result<HashSet<Vec<Link>>, Refusal> {
+fn says(whole: &impl Whole, id: Id, said: &HashMap<Id, Ways>) -> Result<Ways, Refusal> {
     let Some(datum) = whole.find(id)? else {
-        return Ok(HashSet::new());
+        return Ok(vec![]);
     };
     let own = datum.links.iter().filter(|link| link.role != v::REPLACES).copied();
     let mut own: Vec<Link> = own.collect();
     if datum.one(v::REPLACES).is_none() {
         let role = v::REPLACES;
         own.extend((!Keys::of(&datum).is_saying()).then_some(Link { role, to: id }));
-        return Ok(HashSet::from([own]));
+        return Ok(vec![own]);
     }
     let before = datum.all(v::REPLACES).filter_map(|one| said.get(&one)).flatten();
-    let in_place_of = |before: &Vec<Link>| {
-        let is_kept = |link: &&Link| own.iter().all(|one| one.role != link.role);
-        before.iter().filter(is_kept).chain(&own).copied().collect()
+    says_after(&own, before.collect(), &mut |id| Ok(!about(whole, id)?.is_empty()))
+}
+
+/// How a way ends: for each role that every datum needs to be seen by, and for `member`, whether it names nothing in it, or
+/// whether that rests, and whether it names an alias or a duplicate.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
+struct Shape {
+    roles: [u8; 7],
+    leads: bool,
+}
+
+impl Shape {
+    const ROLES: [Id; 7] = [v::SUBJECT, v::FIELD, v::SET, v::TYPED, v::VIEW, v::MEMBER, v::OF];
+    const RESTS: u8 = 1;
+    const RESTS_NOT: u8 = 2;
+
+    fn of<'l>(links: impl Iterator<Item = &'l Link>, rests: &mut Rests<'_>) -> Result<Shape, Refusal> {
+        let mut shape = Shape::default();
+        for link in links {
+            shape.leads |= [v::ALIAS, v::DUPLICATE].contains(&link.role);
+            let Some(at) = Shape::ROLES.iter().position(|role| *role == link.role) else {
+                continue;
+            };
+            let now = if rests(link.to)? {
+                Shape::RESTS
+            } else {
+                Shape::RESTS_NOT
+            };
+            shape.roles[at] = match (shape.roles[at], link.role) {
+                (0, _) => now,
+                // One member is enough, and of the others each is needed.
+                (before, v::MEMBER) => before.min(now),
+                (before, _) => before.max(now),
+            };
+        }
+        Ok(shape)
+    }
+
+    /// Of two that name nothing in the same role.
+    fn and(mut self, other: Shape) -> Shape {
+        for (one, other) in self.roles.iter_mut().zip(other.roles) {
+            *one = (*one).max(other);
+        }
+        self.leads |= other.leads;
+        self
+    }
+
+    /// Whether its keys are of the first kind (K62). A later correction adds roles and takes none away, so it stays so, and
+    /// what it names in the roles of the other kind is no key again.
+    fn is_each(self) -> bool {
+        self.roles[..6].iter().any(|role| *role > 0) || (self.leads && self.roles[6] > 0)
+    }
+}
+
+/// What a datum with these connections says after those: what each of them says, but in each role in which it names something
+/// itself, that. Ways of one shape are put together role by role. What they are about in the end is the same as apart, also
+/// after further corrections, because these change each role as a whole.
+fn says_after(own: &[Link], before: Vec<&Vec<Link>>, rests: &mut Rests<'_>) -> Result<Ways, Refusal> {
+    let is_kept = |link: &&Link| own.iter().all(|one| one.role != link.role);
+    if let [only] = before.as_slice() {
+        return Ok(vec![only.iter().filter(is_kept).chain(own).copied().collect()]);
+    }
+    let roles: BTreeSet<Id> = own.iter().map(|link| link.role).collect();
+    let its_shape = Shape::of(own.iter(), rests)?;
+    let mut found: HashMap<Shape, BTreeSet<(Id, Id)>> = HashMap::new();
+    for way in before {
+        let kept = || way.iter().filter(|link| !roles.contains(&link.role));
+        let shape = its_shape.and(Shape::of(kept(), rests)?);
+        let all = found.entry(shape).or_default();
+        let is_key =
+            |role: Id| !shape.is_each() || ![v::REPLACES, v::CONFIRMS, v::WITHDRAWS, v::REMOVES].contains(&role);
+        all.extend(kept().filter(|link| is_key(link.role)).map(|link| (link.role, link.to)));
+    }
+    let whole = |all: BTreeSet<(Id, Id)>| {
+        let kept = all.into_iter().map(|(role, to)| Link { role, to });
+        kept.chain(own.iter().copied()).collect()
     };
-    Ok(before.map(in_place_of).collect())
+    Ok(found.into_values().map(whole).collect())
 }
 
 /// What is said by these links is about these things in the end (K63).
@@ -470,44 +596,6 @@ fn led_to_by(whole: &impl Whole, links: &[Link], also_taken_back: bool) -> Resul
     Ok(things)
 }
 
-/// What a view said last of a thing or of one that is merged with it: that it includes it, or that it takes it out. Of two
-/// with one place the one recorded last counts, and one entry that says both takes it out.
-fn newest(whole: &impl Whole, changes: &[Change], one: &BTreeSet<Id>) -> Result<Option<bool>, Refusal> {
-    let mut last = None;
-    for change in changes.iter().filter(|change| one.contains(&change.what)) {
-        let place = (place(whole, change, one)?, change.entry, !change.includes);
-        last = last.max(Some((place, change.includes)));
-    }
-    Ok(last.map(|(_, includes)| includes))
-}
-
-/// Where something that a view said of a thing has its place (K65): where it was recorded, or, for a correction of what the
-/// view said of that thing before, the place of that. Of several that it corrects, the last place counts.
-fn place(whole: &impl Whole, change: &Change, one: &BTreeSet<Id>) -> Result<Id, Refusal> {
-    let views = whole.merged(change.view)?;
-    let (mut open, mut seen, mut last) = (vec![change.entry], HashSet::new(), None);
-    while let Some(entry) = open.pop() {
-        if !seen.insert(entry) {
-            continue;
-        }
-        let mut is_first = true;
-        for before in whole.find(entry)?.iter().flat_map(|datum| datum.all(v::REPLACES)) {
-            let said = whole.changes_by(before)?;
-            if said
-                .iter()
-                .any(|said| views.contains(&said.view) && one.contains(&said.what))
-            {
-                is_first = false;
-                open.push(before);
-            }
-        }
-        if is_first {
-            last = last.max(Some(entry));
-        }
-    }
-    Ok(last.unwrap_or(change.entry))
-}
-
 /// Whether a view can take this out (R1199). A word stays, and so does the view itself, and what is merged with one of
 /// them. A single saying can only be taken out where the view includes that saying itself. Else it goes with what it is
 /// about, or it is removed.
@@ -522,11 +610,9 @@ pub fn can_take_out(whole: &impl Whole, view: Id, id: Id) -> Result<bool, Refusa
     if !Keys::of(&datum).is_saying() {
         return Ok(true);
     }
-    let mut changes = vec![];
-    for view in whole.merged(view)? {
-        changes.extend(whole.changes_of(view)?);
-    }
-    Ok(newest(whole, &changes, &one)? == Some(true))
+    let views = whole.merged(view)?.into_iter().collect();
+    let said = said_by(whole, &views)?;
+    Ok(said.iter().any(|(parts, includes)| *includes && parts.contains(&id)))
 }
 
 /// The view that a capture is recorded in (R1200): the one that it names, also a removed one, or else the only one that is

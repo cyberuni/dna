@@ -1170,6 +1170,10 @@ The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is an
 
 The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
 
+The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): what a view takes out is gone, with everything that came only through it, and a correction always keeps its place. Updated through the command: text.
+
+The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): what a view takes out is gone, with everything that came only through it, and a correction always keeps its place. Updated through the command: text.
+
 ## K66
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G3 of the plan.
@@ -1224,6 +1228,8 @@ The boundary of a view and what is taken out with a list, 2026-12-27 (decisions#
 
 The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
 
+The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): what a view takes out is gone, with everything that came only through it, and a correction always keeps its place. Updated through the command: text.
+
 ## R1197
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner agreed to the first sentence (Q122: "yes"). The second is G6 of the plan.
@@ -1246,6 +1252,8 @@ Cold judge after the third review, 2026-12-27: J5. Updated through the command: 
 
 The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
 
+The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): what a view takes out is gone, with everything that came only through it, and a correction always keeps its place. Updated through the command: text.
+
 ## R1199
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G7 of the plan.
@@ -1255,6 +1263,8 @@ Cold judge, 2026-12-27, second round: J13. Updated through the command: text.
 Independent review, 2026-12-27, F272. Updated through the command: text.
 
 The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
+
+The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): what a view takes out is gone, with everything that came only through it, and a correction always keeps its place. Updated through the command: text.
 
 ## R1200
 
@@ -1318,6 +1328,8 @@ Independent review, 2026-12-27, F272. The owner on 2026-12-27: "View is a datum,
 
 Second independent review, 2026-12-27, F280.
 
+The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): what a view takes out is gone, with everything that came only through it, and a correction always keeps its place. Updated through the command: text.
+
 ## R1209
 
 Second independent review, 2026-12-27, F281.
@@ -1339,3 +1351,5 @@ Cold judge, 2026-12-27, on 3e394a7e: J1. Updated through the command: text.
 The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
 
 The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
+
+The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): what a view takes out is gone, with everything that came only through it, and a correction always keeps its place. Updated through the command: text.

@@ -83,8 +83,16 @@ pub struct World {
 /// A place on the timeline of a scope.
 type Placed = (Option<At>, i64);
 
-/// A thing, the list that it is on, and the view that has it of its own.
-type Held = (At, Option<At>, At);
+/// How a link names what it leads to. Of what is only named, nothing leads on. Of what is on a list, only a saying does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum How {
+    Named,
+    Listed,
+    Included,
+}
+
+/// A link in a view, from something to something.
+type Hangs = ((At, How), (At, How));
 
 /// What is in each view and what is seen in it, at one moment.
 pub struct Answers<'w> {
@@ -519,7 +527,7 @@ impl Answers<'_> {
             .any(|scope| self.is_of(membership, *scope) && self.holds_on(membership, *scope))
     }
 
-    fn are_one(&self, one: At, other: At) -> bool {
+    pub fn are_one(&self, one: At, other: At) -> bool {
         self.one[one] == self.one[other]
     }
 
@@ -585,15 +593,14 @@ impl Answers<'_> {
     }
 
     /// K65. Where a datum has its place that says of a view that it includes or takes out something: where it was recorded,
-    /// or the last place of those that it replaced and that say so of the same two.
-    fn place_of_change(&self, entry: At, view: At, of: At) -> At {
-        let is_said = |one: &At| {
-            let names = |role: Role, what: At| self.world.named(*one, role).iter().any(|to| self.are_one(*to, what));
-            names(Role::View, view) && (names(Role::Includes, of) || names(Role::Excludes, of))
-        };
-        let before = self.world.named(entry, Role::Replaces).into_iter().filter(is_said);
-        let places = before.map(|one| self.place_of_change(one, view, of));
-        places.max().unwrap_or(entry)
+    /// or the last place of those that it replaced.
+    fn place_of_change(&self, entry: At) -> At {
+        let before = self
+            .world
+            .replaced(entry)
+            .into_iter()
+            .filter(|one| !self.world.has(*one, Role::Replaces));
+        before.max().unwrap_or(entry)
     }
 
     /// For each view, what it said last of each datum: that it includes it, or that it takes it out.
@@ -605,7 +612,13 @@ impl Answers<'_> {
             for role in [Role::Includes, Role::Excludes] {
                 for named in self.world.named(entry, Role::View) {
                     for what in self.world.named(entry, role) {
-                        let place = (self.place_of_change(entry, named, what), entry);
+                        let is_same = |at: At| self.are_one(at, what);
+                        let is_word = (0..count).any(|at| self.world.is_word(at) && is_same(at));
+                        // It says nothing when a view takes out itself or a word.
+                        if role == Role::Excludes && (is_word || is_same(named)) {
+                            continue;
+                        }
+                        let place = (self.place_of_change(entry), entry);
                         for view in (0..count).filter(|one| self.are_one(*one, named)) {
                             for of in (0..count).filter(|one| self.are_one(*one, what)) {
                                 if place >= places[view][of] {
@@ -634,87 +647,125 @@ impl Answers<'_> {
         })
     }
 
-    /// K65. What is in a view that includes this one: itself, or for a saying what it would bring in as an entry there.
-    fn gives(&self, at: At) -> BTreeSet<At> {
-        match self.world.is_thing(at) {
-            true => BTreeSet::from([at]),
-            false => self.brings_in(at, true),
-        }
-    }
-
-    /// K65. All views at once, because they can include each other. Each thing is there with the view that has it itself, and
-    /// the list, if any, that it is on there.
+    /// K65. All views at once, because they can include each other, and for each thing apart. Most things are taken out by
+    /// nobody, so the links are the same for many.
     fn fill_the_views(&mut self) {
         let world = self.world;
         let all: Vec<At> = self.recorded().collect();
-        let mut held: Vec<BTreeSet<Held>> = vec![BTreeSet::new(); world.all.len()];
-        for view in &all {
-            held[*view] = self.held_itself(*view, &all);
-        }
-        loop {
-            let before = held.clone();
-            for view in &all {
-                let is_out = |at: At| self.says(*view, at) == Some(Role::Excludes);
-                for other in self.included(*view, &all).filter(|one| self.is_view(*one)) {
-                    let more = before[other]
-                        .iter()
-                        .filter(|(thing, list, from)| !is_out(*thing) && !is_out(*from) && !list.is_some_and(is_out));
-                    held[*view].extend(more);
+        let views: Vec<At> = all.iter().copied().filter(|at| world.is_thing(*at)).collect();
+        let own: Vec<(At, BTreeSet<Hangs>)> = views.iter().map(|view| (*view, self.links_of(*view, &all))).collect();
+        let mut known: BTreeMap<Vec<At>, BTreeMap<At, BTreeSet<Hangs>>> = BTreeMap::new();
+        for thing in all.iter().copied().filter(|at| world.is_thing(*at)) {
+            let takers: Vec<At> = views.iter().copied().filter(|view| self.is_out(*view, thing)).collect();
+            let links = known
+                .entry(takers.clone())
+                .or_insert_with(|| self.joined(&own, &takers));
+            let same = self.one[thing];
+            let is_word = all.iter().any(|one| world.is_word(*one) && self.are_one(*one, thing));
+            for view in &views {
+                let is_led_to = links[view].iter().any(|(_, (to, _))| *to == same);
+                if is_word || self.are_one(*view, thing) || is_led_to {
+                    self.within[*view].insert(thing);
                 }
             }
-            if held == before {
-                break;
+        }
+    }
+
+    /// K65. The links in each view, when these views have none: its own and those of what it includes, without what is out,
+    /// and then without what the view does not lead to any more.
+    fn joined(&self, own: &[(At, BTreeSet<Hangs>)], none: &[At]) -> BTreeMap<At, BTreeSet<Hangs>> {
+        let mut now: BTreeMap<At, BTreeSet<Hangs>> = own.iter().map(|(view, _)| (*view, BTreeSet::new())).collect();
+        loop {
+            let before = now.clone();
+            for (view, own) in own.iter().filter(|(view, _)| !none.contains(view)) {
+                let mut links = own.clone();
+                for (_, (to, how)) in own {
+                    if *how == How::Included && self.stands_as_one(*to) {
+                        let same = before
+                            .iter()
+                            .filter(|(one, _)| self.one[**one] == *to && self.is_view_as_one(**one));
+                        same.for_each(|(_, more)| links.extend(more));
+                    }
+                }
+                links.retain(|((from, _), (to, _))| !self.is_out(*view, *from) && !self.is_out(*view, *to));
+                let mut led_to = BTreeSet::from([(self.one[*view], How::Included)]);
+                loop {
+                    let more = links
+                        .iter()
+                        .filter(|(from, _)| led_to.contains(from))
+                        .map(|(_, to)| *to);
+                    let more: BTreeSet<_> = more.filter(|(_, how)| *how != How::Named).collect();
+                    if more.is_subset(&led_to) {
+                        break;
+                    }
+                    led_to.extend(more);
+                }
+                links.retain(|(from, _)| led_to.contains(from));
+                now.insert(*view, links);
+            }
+            if now == before {
+                return now;
             }
         }
-        for view in &all {
-            let words = all.iter().copied().filter(|one| world.is_word(*one));
-            let things: BTreeSet<At> = held[*view].iter().map(|(thing, ..)| *thing).chain(words).collect();
-            let is_there = |at: &At| things.iter().any(|one| self.are_one(*one, *at));
-            self.within[*view] = all
-                .iter()
-                .copied()
-                .filter(|at| world.is_thing(*at) && is_there(at))
-                .collect();
-        }
     }
 
-    /// What this view includes and what is not gone.
-    fn included<'a>(&'a self, view: At, all: &'a [At]) -> impl Iterator<Item = At> + 'a {
-        let stands = |at: At| all.iter().any(|one| self.are_one(*one, at) && self.stands(*one));
-        let includes = move |at: &At| self.says(view, *at) == Some(Role::Includes) && stands(*at);
-        all.iter().copied().filter(includes)
+    fn stands_as_one(&self, at: At) -> bool {
+        self.recorded().any(|one| self.are_one(one, at) && self.stands(one))
     }
 
-    /// K65. What a view has of its own: what is brought in, and what it includes, with who is on the lists among that.
-    fn held_itself(&self, view: At, all: &[At]) -> BTreeSet<Held> {
-        let mut held = BTreeSet::new();
+    fn is_view_as_one(&self, at: At) -> bool {
+        self.recorded().any(|one| self.are_one(one, at) && self.is_view(one))
+    }
+
+    /// K65. The links of a view of its own.
+    fn links_of(&self, view: At, all: &[At]) -> BTreeSet<Hangs> {
+        let mut links = BTreeSet::new();
+        let one = |at: At| self.one[at];
+        let me = (one(view), How::Included);
         for at in all {
             if self.world.all[*at].view.is_some_and(|named| self.are_one(named, view)) {
                 let things = self.brings_in(*at, self.moment.for_history);
-                held.extend(things.into_iter().map(|thing| (thing, None, view)));
+                links.extend(things.into_iter().map(|thing| (me, (one(thing), How::Named))));
             }
-            if self.says(view, *at) == Some(Role::Includes) {
-                held.extend(self.gives(*at).into_iter().map(|thing| (thing, None, view)));
+            if self.says(view, *at) != Some(Role::Includes) {
+                continue;
             }
-        }
-        for list in self.included(view, all) {
+            let there = (one(*at), How::Included);
+            links.insert((me, there));
+            self.links_of_saying(*at, there, &mut links);
+            if !self.stands_as_one(*at) {
+                continue;
+            }
             for membership in all.iter().filter(|one| self.puts_on(**one)) {
-                if self.world.named(*membership, Role::Set).contains(&list) {
+                if self.world.named(*membership, Role::Set).contains(at) {
                     for member in self.world.named(*membership, Role::Member) {
-                        held.extend(self.gives(member).into_iter().map(|thing| (thing, Some(list), view)));
+                        links.insert((there, (one(member), How::Named)));
+                        links.insert((there, (one(member), How::Listed)));
+                        for same in all.iter().filter(|same| self.are_one(**same, member)) {
+                            self.links_of_saying(*same, (one(member), How::Listed), &mut links);
+                        }
                     }
                 }
             }
         }
-        held.retain(|(thing, ..)| self.says(view, *thing) != Some(Role::Excludes));
-        // A view is in itself, and does not take itself out.
-        held.insert((view, None, view));
-        held
+        links
+    }
+
+    fn links_of_saying(&self, at: At, there: (At, How), links: &mut BTreeSet<Hangs>) {
+        if !self.world.is_thing(at) {
+            let things = self.brings_in(at, true).into_iter();
+            links.extend(things.map(|thing| (there, (self.one[thing], How::Named))));
+        }
     }
 
     /// Whether the view took it out last.
     pub fn is_out(&self, view: At, at: At) -> bool {
         self.says(view, at) == Some(Role::Excludes)
+    }
+
+    /// Whether the view included it last.
+    pub fn is_included(&self, view: At, at: At) -> bool {
+        self.says(view, at) == Some(Role::Includes)
     }
 
     /// Whether it is in the view, which neither has an entry about it nor includes it by itself.

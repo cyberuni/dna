@@ -8,6 +8,7 @@
 
 mod boundary;
 mod cases;
+mod laws;
 mod model;
 mod random;
 mod world;

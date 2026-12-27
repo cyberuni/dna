@@ -11,46 +11,46 @@ use dna::{
     store::Store,
 };
 
-const DAY: i64 = 86_400_000_000;
+pub const DAY: i64 = 86_400_000_000;
 
 /// A small generator, so that a failure can be repeated by its seed.
-struct Dice(u64);
+pub struct Dice(pub u64);
 
 impl Dice {
-    fn roll(&mut self, sides: usize) -> usize {
+    pub fn roll(&mut self, sides: usize) -> usize {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         (self.0 >> 11) as usize % sides
     }
 
-    fn one<T: Copy>(&mut self, of: &[T]) -> T {
+    pub fn one<T: Copy>(&mut self, of: &[T]) -> T {
         of[self.roll(of.len())]
     }
 
-    fn chance(&mut self, one_in: usize) -> bool {
+    pub fn chance(&mut self, one_in: usize) -> bool {
         self.roll(one_in) == 0
     }
 }
 
-struct Maker {
+pub struct Maker {
     dice: Dice,
-    world: World,
-    views: Vec<At>,
+    pub world: World,
+    pub views: Vec<At>,
     dates: Vec<At>,
     /// What says of each view that it includes Ada. DNA asks of these today whether a view is removed, so they stay.
     kept: Vec<At>,
     /// A story with a timeline, its chapters, and one that has none.
-    story: At,
-    chapters: Vec<At>,
+    pub story: At,
+    pub chapters: Vec<At>,
     other: At,
     /// How many captures there were when all of this was there.
     begins: usize,
-    said: Vec<String>,
+    pub said: Vec<String>,
 }
 
 impl Maker {
-    fn new(seed: u64, store: Box<dyn Store>) -> Self {
+    pub fn new(seed: u64, store: Box<dyn Store>) -> Self {
         let mut world = World::new(store);
         let first = world.view(None);
         let dates = [100, 200, 300].map(|day| Entry {
@@ -375,7 +375,7 @@ impl Maker {
         }
     }
 
-    fn step(&mut self) {
+    pub fn step(&mut self) {
         match self.dice.roll(24) {
             2 | 3 => return self.rewritten_with_another(),
             0 => return self.circle(),

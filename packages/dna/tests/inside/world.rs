@@ -404,10 +404,6 @@ impl Whole for Told<'_> {
         Ok(changes.filter(|change| change.view == view).collect())
     }
 
-    fn changes_by(&self, entry: Id) -> Result<Vec<Change>, Refusal> {
-        Ok(self.find(entry)?.map_or(vec![], |datum| self.changes_in(&datum)))
-    }
-
     fn members(&self, list: Id) -> Result<Vec<Id>, Refusal> {
         let mut members = vec![];
         for id in self.attached(list, v::SET)? {

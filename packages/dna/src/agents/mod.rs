@@ -49,7 +49,10 @@ impl Agent {
         if self.began_in.get() == Some(view) {
             return Ok(Some(view.clone()));
         }
-        let found = client.ask(&json!({ "do": "view", "view": view }), Duration::ZERO);
+        let found = client.ask(
+            &json!({ "do": "view", "view": view, "only_identity": true }),
+            Duration::ZERO,
+        );
         let now = match (&found, self.began_in.get()) {
             (Ok(found), _) => found["view"].as_str().unwrap_or(view),
             (Err(refusal), None) if refusal["cause"] == "not-a-view" => return Ok(Some(view.clone())),
@@ -263,7 +266,7 @@ fn call(client: &Client, agent: &Agent, params: &Value) -> Result<Value, Fault> 
     if filled_in || (agent.view.is_some() && !questions.is_empty()) {
         let view = match agent.view_now(client) {
             Ok(view) => Value::from(view),
-            Err(refusal) => return Ok(result(&refusal, true)),
+            Err(refusal) => return Ok(result(&for_an_agent(refusal), true)),
         };
         questions
             .iter_mut()
@@ -284,8 +287,17 @@ fn call(client: &Client, agent: &Agent, params: &Value) -> Result<Value, Fault> 
     }
     Ok(match told {
         Ok(told) => result(&for_a_reader(told), false),
-        Err(refusal) => result(&refusal, true),
+        Err(refusal) => result(&for_an_agent(refusal), true),
     })
+}
+
+/// A refusal as an agent gets it, which has no commands to go on with.
+fn for_an_agent(mut refusal: Value) -> Value {
+    if refusal["cause"] == "removed-view" {
+        let message = refusal["message"].as_str().unwrap_or_default();
+        refusal["message"] = format!("{message}. Name another view in the call").into();
+    }
+    refusal
 }
 
 /// Where a request names the view in use.

@@ -233,6 +233,53 @@ fn a_view_is_removed_and_brought_back() {
 }
 
 /// R1177: `init` makes the first view and its person, once.
+/// F316: one view that was made by hand and includes nobody.
+#[test]
+fn a_view_that_includes_nobody_is_listed_and_can_be_removed() {
+    let place = Place::new();
+    assert_eq!(place.run(&["init", "--by", "Ada"]).status, 0);
+    let odd = json!({ "do": "capture", "by": place.json(&["view", "list"])["views"][0]["includes"][0], "datums": [
+        { "key": "odd", "content": "odd" }, { "connects": { "typed": "#odd", "type": "view" } },
+    ] });
+    let odd = text(&asked(&place, &odd)["keys"]["odd"]);
+    let done = |typed: &[&str]| {
+        let told = place.run(typed);
+        assert_eq!(told.status, 0, "{typed:?}: {}{}", told.out, told.err);
+        told
+    };
+    let listed = done(&["view", "list"]).out;
+    assert!(listed.contains("odd") && listed.contains("main"), "{listed}");
+    let shown = done(&["view", "show", "odd"]);
+    assert!(shown.out.contains("view remove odd --by"), "{}", shown.out);
+    done(&["view", "add", "mission", "--by", "Ada", "--view", "main"]);
+    done(&["view", "add", "night", "--by", "Ada", "--include", "Ada"]);
+    done(&["view", "change", "mission", "--by", "Ada", "--include", "Ben"]);
+    done(&["view", "remove", "mission", "--by", "Ada"]);
+    refused(
+        &place.run(&["view", "remove", "odd", "--by", "Ada", "--view", "odd"]),
+        "view-in-use",
+    );
+    let removed = done(&["view", "remove", "odd", "--by", "Ada"]);
+    let removal = removed
+        .out
+        .lines()
+        .find_map(|line| line.strip_prefix("removal: "))
+        .unwrap();
+    assert!(!done(&["view", "list"]).out.contains("odd"));
+    done(&["view", "show", &odd]);
+    refused(&place.run(&["view", "remove", "odd", "--by", "Ada"]), "removed-view");
+    done(&[
+        "datum",
+        "remove",
+        removal.trim_matches('"'),
+        "--by",
+        "Ada",
+        "--view",
+        "main",
+    ]);
+    assert!(done(&["view", "list"]).out.contains("odd"));
+}
+
 #[test]
 fn init_makes_the_first_view_and_says_how_to_go_on() {
     let place = Place::new();

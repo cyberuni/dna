@@ -480,6 +480,8 @@ the owner answered Q103 on 2026-12-26: the view `main` can never be removed or e
 
 the judge of the specs, in the round after the second review of dna#147 (J24) Updated through the command: text.
 
+Independent review, 2026-12-27, F316: a view made by hand that includes nobody made `view list`, `view add` and `view remove` fail. Updated: text.
+
 ## R1138
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
@@ -533,6 +535,8 @@ Cold judge, 2026-12-27, next round: J2. The rule is said anew. Updated: text.
 Cold judge, 2026-12-27, last round: J3. Updated: text.
 
 Merge of the reworked definition, 2026-12-27: R1200 refuses such a capture after the switch. Updated: text.
+
+Independent review, 2026-12-27, F316: a view made by hand that includes nobody made `view list`, `view add` and `view remove` fail. Updated: text.
 
 ## R1251
 

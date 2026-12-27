@@ -131,6 +131,11 @@ pub fn views_of(names: &Names<'_>) -> Result<Vec<Value>, Stop> {
     Ok(answer["views"].as_array().cloned().unwrap_or_default())
 }
 
+/// Whether a view includes anybody. One that was made by hand can include nobody, and then nothing is read or said in it.
+fn includes_somebody(view: &Value) -> bool {
+    !strings(&view["includes"]).is_empty()
+}
+
 /// Those of whom a view includes that a text stands for there, by a name or an alias: first exactly, and then without
 /// regard to letter case (store#R31).
 pub fn included_as(names: &Names<'_>, view: &str, included: &[&str], text: &str) -> Result<Vec<String>, Stop> {
@@ -162,7 +167,12 @@ pub fn bring_back(names: &Names<'_>, id: &str, by: Option<&str>) -> Vec<Vec<Word
         others["including"] = by.into();
     }
     let others = ask(others);
-    let Some(other) = others["views"].as_array().and_then(|all| all.first()).and_then(called) else {
+    let mut first = others["views"][0].clone();
+    if !first.is_null() && !includes_somebody(&first) {
+        let all = views_of(names).unwrap_or_default();
+        first = all.into_iter().find(includes_somebody).unwrap_or_default();
+    }
+    let Some(other) = called(&first) else {
         return vec![];
     };
     let entry = ask(json!({ "do": "view", "view": id }));
@@ -174,6 +184,10 @@ pub fn bring_back(names: &Names<'_>, id: &str, by: Option<&str>) -> Vec<Vec<Word
     let included: Vec<&str> = rows.filter_map(|row| row["datum"].as_str()).collect();
     let its_own = || -> Option<Word> {
         let by = by?;
+        if included.is_empty() {
+            // It includes nobody, so anybody can.
+            return (is_identity(by) || others["including"].is_string()).then(|| by.to_owned().into());
+        }
         if let Some(known) = others["including"].as_str() {
             return included.contains(&known).then(|| by.to_owned().into());
         }
@@ -261,7 +275,7 @@ impl Add {
         let named = self.view.as_deref().filter(|view| *view != self.name);
         let used = match (named, views.as_slice()) {
             (Some(named), _) => Some(named),
-            (None, [only]) => called(only),
+            (None, [only]) if includes_somebody(only) => called(only),
             _ => None,
         };
         let names = cli.names(used);
@@ -593,7 +607,8 @@ impl Change {
         let mut commands = vec![with_by(words, &self.by)];
         let views = views_of(names).unwrap_or_default();
         // The one that was set up first always stays.
-        let first = views.first().filter(|view| !is_view(view, &self.view)).and_then(called);
+        let first = views.first().filter(|view| !is_view(view, &self.view));
+        let first = first.filter(|view| includes_somebody(view)).and_then(called);
         if let Some(other) = first {
             let words = vec!["view".into(), "remove".into(), written(&self.view)];
             commands.push([with_by(words, &self.by), command(&["--view", other])].concat());
@@ -672,8 +687,12 @@ impl Show {
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = cli.names(None);
         let answer = names.ask(&json!({ "do": "view", "view": self.view }))?;
+        let includes_nobody = answer["includes"].as_array().is_none_or(Vec::is_empty);
         let removals = strings(&answer["removed_by"]);
         let removal = match removals.first() {
+            Some(removal) if includes_nobody => {
+                names.ask(&json!({ "do": "get", "ids": [removal], "only": "every" }))?
+            }
             Some(removal) => names.ask(&json!({ "do": "get", "ids": [removal], "view": answer["view"] }))?,
             None => Value::Null,
         };
@@ -744,7 +763,7 @@ impl Show {
             told.steps.offer(&["view", "list"], None);
         } else if let Some(removal) = removals.first() {
             let views = views_of(&names)?;
-            if let Some(other) = views.first().and_then(called) {
+            if let Some(other) = views.iter().find(|view| includes_somebody(view)).and_then(called) {
                 let words = vec![
                     "datum".into(),
                     "remove".into(),
@@ -753,6 +772,18 @@ impl Show {
                     IDENTITY.into(),
                 ];
                 told.steps.command(&words, Some(other));
+            }
+        } else if includes_nobody {
+            // Nobody can say anything of it, so all that helps is to remove it.
+            let words = [
+                vec!["view".into(), "remove".into(), written(&self.view)],
+                command(&["--by"]),
+            ]
+            .concat();
+            let views = views_of(&names)?;
+            if let Some(other) = views.iter().find(|view| includes_somebody(view)).and_then(called) {
+                told.steps
+                    .command(&[words, vec![IDENTITY.into()]].concat(), Some(other));
             }
         } else {
             let view = called(&answer).filter(|_| answer["name"].is_string());
@@ -767,7 +798,7 @@ impl Show {
             "--by".into(),
             IDENTITY.into(),
         ];
-        if removals.is_empty() {
+        if removals.is_empty() && !includes_nobody {
             told.steps.command(&words, None);
         }
         cli.out.shown(told);
@@ -785,10 +816,18 @@ impl Remove {
             .filter_map(|row| row["datum"].as_str())
             .map(Into::into)
             .collect();
-        let by = acting(&cli.names(Some(&id)), &included, &self.name, &self.by)
-            .map_err(|stop| its_own.stays(&id).unwrap_or(stop))?;
         let views = views_of(&its_own)?;
-        let others: Vec<&Value> = views.iter().filter(|view| view["id"] != id.as_str()).collect();
+        let others = views.iter().filter(|view| view["id"] != id.as_str());
+        let others: Vec<&Value> = others.filter(|view| includes_somebody(view)).collect();
+        let by = match included.is_empty() {
+            // Anybody can remove it, and nobody has a name there, so who acts is read in another view.
+            true => {
+                let of_others = others.first().and_then(|view| called(view));
+                cli.names(of_others).person(&self.by)
+            }
+            false => acting(&cli.names(Some(&id)), &included, &self.name, &self.by),
+        };
+        let by = by.map_err(|stop| its_own.stays(&id).unwrap_or(stop))?;
         // A view that includes who does this can also bring the other one back by the same name.
         let knows = |view: &&&Value| strings(&view["includes"]).contains(&by);
         let other = others

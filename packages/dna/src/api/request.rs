@@ -15,6 +15,9 @@ pub enum Request {
     /// All about one view: whom it includes and since when, whom it included, and how it reads.
     View {
         view: String,
+        /// Gives only the identity, for which nothing that the view says is read.
+        #[serde(default)]
+        only_identity: bool,
     },
     NewView(AskedView),
     /// Includes and excludes, in one capture or not at all.

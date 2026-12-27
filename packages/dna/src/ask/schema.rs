@@ -121,6 +121,10 @@ pub(super) struct Times {
 }
 
 impl Times {
+    pub fn is_nobody(&self) -> bool {
+        self.of.is_empty()
+    }
+
     /// Whether the view included the author when this was recorded. What set the view up counts whoever made it.
     pub fn counts(&self, recording: &Recording) -> bool {
         let id = recording.id;

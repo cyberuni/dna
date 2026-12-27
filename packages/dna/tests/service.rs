@@ -3028,7 +3028,14 @@ fn an_agent_whose_view_is_removed_while_it_runs_is_told() {
         .dna(&["view", "remove", "mission", "--by", &me, "--view", "chat"])
         .unwrap();
     let before = place.dna(&["store", "show"]).unwrap();
-    assert_eq!(by_name.refusal("dna_capture", &capture).0, "removed-view");
+    let (cause, message) = by_name.refusal("dna_capture", &capture);
+    assert_eq!(cause, "removed-view");
+    assert!(message.ends_with("Name another view in the call"), "{message}");
+    // So is a call that names the view itself.
+    let named = json!({ "datums": [{ "content": "x" }], "view": "mission" });
+    let (cause, message) = by_identity.refusal("dna_capture", &named);
+    assert_eq!(cause, "removed-view");
+    assert!(message.ends_with("Name another view in the call"), "{message}");
     assert_eq!(place.dna(&["store", "show"]).unwrap(), before, "nothing was recorded");
     // Whoever named the identity meant this view, removed or not.
     assert_eq!(by_identity.call("dna_capture", &capture)["isError"], false);

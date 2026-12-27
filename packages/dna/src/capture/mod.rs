@@ -9,8 +9,8 @@ pub use edit::{Edit, Edited, Meaning, Start};
 pub use remove::{RemoveRefusal, Removing};
 pub use unless::{Question, Unless};
 pub use view::{
-    is_removed_view, is_view, lasting_among, runner, view_replaced_by, view_to_record_in, views, views_there,
-    would_be_removed, ChangeRefusal, ChangeView, NewView, RecordIn, Who,
+    as_it_reads, is_removed_view, is_view, itself_or_everybody, lasting_among, runner, view_replaced_by,
+    view_to_record_in, views, views_there, would_be_removed, ChangeRefusal, ChangeView, NewView, RecordIn, Who,
 };
 
 use crate::{

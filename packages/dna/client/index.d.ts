@@ -85,8 +85,8 @@ export interface Requests {
 	 * names nobody, all are given.
 	 */
 	views: { most?: number; newest_first?: boolean; including?: string }
-	/** All about one view, by name or identity. */
-	view: { view: string }
+	/** All about one view, by name or identity. With `only_identity`, it gives only `view`, however many the view includes. */
+	view: { view: string; only_identity?: boolean }
 	/** Each text is an identity, a name or an alias. A name or an alias that some view has for one whom it includes means that one,
 	 * and else a new person. */
 	'new-view': {

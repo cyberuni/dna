@@ -249,10 +249,14 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     }
 
     /// A question to a view about itself: whether it is removed. What somebody recorded counts when the view included them
-    /// at that point, so whether the view is there does not change with whom it includes (R1147).
+    /// at that point, so whether the view is there does not change with whom it includes (R1147). One that never included
+    /// anybody has nobody who could say so, and is refused as no view.
     pub fn of_view_itself(network: &'n N, view: Id, now: i64) -> Result<Self, Refusal> {
         let mut reader = Reader::new(network, &Settings::of(view, now))?;
         let times = reader.parts.as_ref().map(|parts| parts.times());
+        if times.as_ref().is_some_and(Times::is_nobody) {
+            return Err(Refusal::NotAView(view));
+        }
         reader.itself = times.map(|times| (view, Rc::new(times)));
         Ok(reader)
     }
@@ -265,8 +269,9 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         for said in self.attached(id, v::TYPED)? {
             if self.held(said)?.one(v::TYPE) == Some(v::VIEW) {
                 let judge = match Reader::of_view_itself(self.network, id, self.settings.now) {
-                    // It includes nobody who could say so, so it is judged as any other datum.
-                    Err(Refusal::NotAView(_)) => return Ok(None),
+                    // It includes nobody who could say so, so everybody can (capture#R1250).
+                    Err(Refusal::NotAView(_)) if self.counts.is_none() && self.itself.is_none() => return Ok(None),
+                    Err(Refusal::NotAView(_)) => self.of_everybody()?,
                     judge => judge?,
                 };
                 let moment = Moment {

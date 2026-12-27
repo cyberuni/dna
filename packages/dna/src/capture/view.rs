@@ -213,14 +213,28 @@ pub fn is_removed_view<N: Network + ?Sized>(network: &N, view: Id) -> Result<boo
     itself_or_everybody(network, view, now)?.is_away(view)
 }
 
-/// Who says whether a view is removed.
-fn itself_or_everybody<N: Network + ?Sized>(network: &N, view: Id, now: i64) -> Result<Reader<'_, N>, Refusal> {
+/// Who says whether a view is removed: the view itself, or everybody, when it includes nobody (R1250).
+pub fn itself_or_everybody<N: Network + ?Sized>(network: &N, view: Id, now: i64) -> Result<Reader<'_, N>, Refusal> {
+    or_everybody(network, Reader::of_view_itself(network, view, now), now)
+}
+
+/// What a view reads, to tell of the view. One that says nothing of itself, which only a raw capture makes, sets no rule
+/// and includes nobody. It is still listed and shown, and must not take that away from the others.
+pub fn as_it_reads<N: Network + ?Sized>(network: &N, view: Id, now: i64) -> Result<Reader<'_, N>, Refusal> {
+    or_everybody(network, Reader::new(network, &Settings::of(view, now)), now)
+}
+
+fn or_everybody<'n, N: Network + ?Sized>(
+    network: &'n N,
+    reader: Result<Reader<'n, N>, Refusal>,
+    now: i64,
+) -> Result<Reader<'n, N>, Refusal> {
     let everybody = Settings {
         view: None,
         whose: Whose::Every,
-        ..Settings::of(view, now)
+        ..Settings::of(Id::BEFORE_MINTED, now)
     };
-    match Reader::of_view_itself(network, view, now) {
+    match reader {
         Err(Refusal::NotAView(_)) => Reader::new(network, &everybody),
         reader => reader,
     }

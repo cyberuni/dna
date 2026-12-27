@@ -8,7 +8,9 @@ use super::{
 };
 use crate::{
     ask::{inclusions, moment, words::caseless, Reader, Settings},
-    capture::{is_removed_view, views, views_there, Capture, CaptureRefusal, ChangeView, NewView, Who, Written},
+    capture::{
+        as_it_reads, is_removed_view, views, views_there, Capture, CaptureRefusal, ChangeView, NewView, Who, Written,
+    },
     datum::{vocabulary as v, Content, Datum, Id},
     store::Store,
 };
@@ -163,7 +165,7 @@ impl<'a> People<'a> {
         if let Some(reader) = self.readers.borrow().get(&view) {
             return Ok(reader.clone());
         }
-        let reader = Rc::new(Reader::new(self.store, &Settings::of(view, self.now))?);
+        let reader = Rc::new(as_it_reads(self.store, view, self.now)?);
         self.readers.borrow_mut().insert(view, reader.clone());
         Ok(reader)
     }
@@ -453,7 +455,7 @@ pub fn all_views(store: &dyn Store, names: &Names<'_>, asked: &AskedViews, now: 
         there.truncate(most.get());
     }
     for id in there {
-        let reader = Reader::new(store, &Settings::of(id, now))?;
+        let reader = as_it_reads(store, id, now)?;
         let includes = names.texts(&in_order(reader.schema().includes.iter().copied()));
         let named = names.with_names(json!({ "includes": includes }), Some(&reader), false)?;
         let mut view = json!({ "id": names.text(id), "name": names.said(id)?, "includes": includes });
@@ -472,7 +474,7 @@ pub fn all_views(store: &dyn Store, names: &Names<'_>, asked: &AskedViews, now: 
 /// All about one view (store#R33).
 pub fn one_view(store: &dyn Store, names: &Names<'_>, view: &str, now: i64) -> Answer {
     let id = names.view(Some(view))?.ok_or(crate::ask::Refusal::NoView)?;
-    let reader = Reader::new(store, &Settings::of(id, now))?;
+    let reader = as_it_reads(store, id, now)?;
     let schema = reader.schema();
     let recorded = |recording: Id| -> Result<(String, String), Failure> {
         let found = store

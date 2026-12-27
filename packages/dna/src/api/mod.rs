@@ -456,7 +456,14 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
         }
         Request::Views(asked) => people::all_views(store, &names, asked, now)?,
         // It names them as the view does.
-        Request::View { view } => return people::one_view(store, &names, view, now),
+        Request::View {
+            view,
+            only_identity: true,
+        } => {
+            let id = names.view(Some(view))?.ok_or(Refusal::NoView)?;
+            return Ok(json!({ "view": names.text(id) }));
+        }
+        Request::View { view, .. } => return people::one_view(store, &names, view, now),
         Request::Get {
             ids,
             only_names,

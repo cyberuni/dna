@@ -283,10 +283,10 @@ fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answ
         links += count;
         is_all &= all;
     }
-    // Whom a view includes decides about it, whatever view is in use.
+    // Whether it holds, not whether it is shown. Whom a view includes decides about the view, whatever view is in use.
     let all = views(&*store)?;
     let is_of_views = !removing.about.is_empty() && removing.about.iter().all(|one| all.contains(one));
-    let counts = is_of_views || reader.counted(removal)?;
+    let counts = is_of_views || reader.stands(removal)?;
     let told = json!({
         "removal": names.text(removal),
         "removes": removing.capture.datums[0].links.iter().filter(|link| link.role == Ref::Held(v::REMOVES))

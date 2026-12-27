@@ -506,3 +506,61 @@ fn what_a_view_gives_when_it_is_included_is_no_link_of_its_own() {
         sees_all(&world, shift, &[tom], &[]);
     }
 }
+
+/// K70 (F345): what a view gives only when it is included. The mission is a list with Tom on it, or it was replaced by a datum
+/// that also withdraws, confirms or removes Tom. So whoever includes the mission has Tom, and the mission has Tom only while
+/// something that it includes leads back to it.
+#[test]
+fn a_view_has_what_it_gives_only_while_something_leads_back_to_it() {
+    for role in [None, Some(v::WITHDRAWS), Some(v::CONFIRMS), Some(v::REMOVES)] {
+        let start = || {
+            let (mut world, main, all) = views::<3>();
+            let tom = world.thing(None);
+            match role {
+                None => world.say(Some(main), &[(v::SET, all[0]), (v::MEMBER, tom)]),
+                Some(role) => world.say(Some(main), &[(v::REPLACES, all[0]), (role, tom)]),
+            };
+            (world, all, tom)
+        };
+        // The two include each other, so they have the same (R1196).
+        let (mut world, [mission, crew, _], tom) = start();
+        sees_all(&world, mission, &[], &[tom]);
+        world.include(crew, mission);
+        sees_all(&world, crew, &[tom], &[]);
+        sees_all(&world, mission, &[], &[tom]);
+        world.include(mission, crew);
+        for view in [mission, crew] {
+            sees_all(&world, view, &[mission, crew, tom], &[]);
+        }
+        // The mission takes out the crew, and nothing leads back to the mission any more.
+        world.exclude(mission, crew);
+        sees_all(&world, mission, &[], &[tom, crew]);
+        sees_all(&world, crew, &[tom], &[]);
+
+        // The crew includes the night, the night the mission, and the mission takes out the night.
+        let (mut world, [mission, crew, night], tom) = start();
+        world.include(mission, crew);
+        world.include(crew, night);
+        world.include(night, mission);
+        for view in [mission, crew, night] {
+            sees_all(&world, view, &[tom], &[]);
+        }
+        let out = world.exclude(mission, night);
+        sees_all(&world, mission, &[crew], &[tom, night]);
+        sees_all(&world, crew, &[tom, night], &[]);
+        sees_all(&world, night, &[tom], &[]);
+        // Whoever includes the mission has Tom still, by the mission itself.
+        let over = world.view(None);
+        world.include(over, mission);
+        sees_all(&world, over, &[tom, crew], &[night]);
+        world.say(None, &[(v::REMOVES, out)]);
+        sees_all(&world, mission, &[tom, night], &[]);
+
+        // It includes itself.
+        let (mut world, [mission, ..], tom) = start();
+        let itself = world.include(mission, mission);
+        sees_all(&world, mission, &[tom], &[]);
+        world.say(None, &[(v::REMOVES, itself)]);
+        sees_all(&world, mission, &[], &[tom]);
+    }
+}

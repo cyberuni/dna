@@ -1270,6 +1270,8 @@ A second reader who saw only K24 and K61 to K72 answered the same 28 cases, 2026
 
 A third reader who saw only K24 and K60 to K72 answered 32 cases, 2026-12-27. R1199 says this, and K70 left it open. Updated through the command: text.
 
+The review of the laws of the views, 2026-12-27 (F345, decisions#D168): a view that something it includes leads back to. Updated through the command: text.
+
 ## K71
 
 The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.

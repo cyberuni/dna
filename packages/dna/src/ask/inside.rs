@@ -258,9 +258,18 @@ pub fn is_in(whole: &impl Whole, at: Looked, thing: Id) -> Result<bool, Refusal>
     Ok(all[&key(&first)].iter().any(|(_, to)| to.is_none()))
 }
 
-/// What leads on to other things (K67, K68): a view, or what one includes, by one of those that it is one with. What is only
-/// on a list is told apart, because a list or a view there leads no further. That is the second part.
-type Leads = (Id, bool);
+/// What leads on to other things (K67, K68), by one of those that it is one with.
+type Leads = (Id, As);
+
+/// The same datum can lead to something in one of these ways, and not in another.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+enum As {
+    /// The view whose links these are. What it gives only when it is included is no link of it (K70).
+    Itself,
+    Included,
+    /// A list or a view that is on a list leads no further.
+    OnList,
+}
 
 fn key(merged: &BTreeSet<Id>) -> Id {
     *merged.first().expect("a datum is one with itself")
@@ -279,7 +288,7 @@ type Hold = (Leads, Option<Leads>);
 
 impl Linked {
     fn of(whole: &impl Whole, at: Looked, views: &BTreeSet<Id>, thing: &BTreeSet<Id>) -> Result<Linked, Refusal> {
-        let (mut linked, me) = (Linked::default(), (key(views), true));
+        let (mut linked, me) = (Linked::default(), (key(views), As::Itself));
         let said = said_by(whole, views)?;
         for (parts, _) in said.iter().filter(|(_, includes)| !includes) {
             linked.out.extend(parts);
@@ -301,7 +310,7 @@ impl Linked {
                 || !brings_in(whole, parts, at.for_history, true)?.is_disjoint(thing))
         };
         for (parts, _) in said.into_iter().filter(|(_, includes)| *includes) {
-            let there = (key(&parts), true);
+            let there = (key(&parts), As::Included);
             linked.links.insert((me, Some(there)));
             if gives(&parts)? {
                 linked.links.insert((there, None));
@@ -314,7 +323,7 @@ impl Linked {
                 for member in whole.members(*part)? {
                     let member = as_it_is_now(whole, member)?;
                     if gives(&member)? {
-                        let member = (key(&member), false);
+                        let member = (key(&member), As::OnList);
                         linked.links.extend([(there, Some(member)), (member, None)]);
                     }
                 }
@@ -330,14 +339,19 @@ impl Linked {
     /// ones that still hang on it.
     fn joined(&self, me: Id, all: &HashMap<Id, BTreeSet<Hold>>) -> BTreeSet<Hold> {
         let inner = self.inner.iter().filter_map(|view| all.get(&key(view))).flatten();
-        let mut links: BTreeSet<Hold> = self.links.iter().chain(inner).copied().collect();
+        // Those views are included here.
+        let inner = inner.map(|&((id, how), to)| {
+            let how = if how == As::Itself { As::Included } else { how };
+            ((id, how), to)
+        });
+        let mut links: BTreeSet<Hold> = self.links.iter().copied().chain(inner).collect();
         let is_out = |leads: &Leads| self.out.contains(&leads.0);
         links.retain(|(from, to)| !is_out(from) && !to.as_ref().is_some_and(is_out));
         let mut leads_to: HashMap<Leads, Vec<Option<Leads>>> = HashMap::new();
         for (from, to) in links {
             leads_to.entry(from).or_default().push(to);
         }
-        let (mut open, mut hanging) = (vec![(me, true)], BTreeSet::new());
+        let (mut open, mut hanging) = (vec![(me, As::Itself)], BTreeSet::new());
         while let Some(from) = open.pop() {
             for to in leads_to.remove(&from).into_iter().flatten() {
                 hanging.insert((from, to));

@@ -90,6 +90,8 @@ enum How {
     Named,
     Listed,
     Included,
+    /// The view whose links are told. It leads only to what was recorded in it and to what it includes.
+    Asked,
 }
 
 /// The datums on a way back from a correction, from the newest on, each with the views that it says on this way.
@@ -760,11 +762,16 @@ impl Answers<'_> {
                 for (_, (to, how)) in own {
                     if *how == How::Included && self.is_there[*to] && self.is_view_now[*to] {
                         let same = before.iter().filter(|(one, _)| self.are_one_now(**one, *to));
-                        same.for_each(|(_, more)| links.extend(more));
+                        // There it is one that is included.
+                        let told = |((from, how), to): &Hangs| match how {
+                            How::Asked => ((*from, How::Included), *to),
+                            _ => ((*from, *how), *to),
+                        };
+                        same.for_each(|(_, more)| links.extend(more.iter().map(told)));
                     }
                 }
                 links.retain(|((from, _), (to, _))| !self.is_out(*view, *from) && !self.is_out(*view, *to));
-                let mut led_to = BTreeSet::from([(self.now[*view], How::Included)]);
+                let mut led_to = BTreeSet::from([(self.now[*view], How::Asked)]);
                 loop {
                     let more = links
                         .iter()
@@ -813,7 +820,7 @@ impl Answers<'_> {
     /// K67, K68. The links of a view, without those in the views that it includes.
     fn links_of(&self, view: At, all: &[At]) -> BTreeSet<Hangs> {
         let mut links = BTreeSet::new();
-        let me = (self.now[view], How::Included);
+        let me = (self.now[view], How::Asked);
         for at in all {
             if self.world.all[*at]
                 .view

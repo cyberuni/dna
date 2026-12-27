@@ -190,12 +190,14 @@ pub fn plan_erasure<N: Network + ?Sized>(
     }
     datums.sort_unstable();
     datums.dedup();
-    for text in texts_of(network, &datums)? {
-        match may_erase(network, request.by, allowed, &text)? && is_needed_by_none(network, &text, &datums)? {
-            true => datums.push(text.id),
+    let (going, mut texts) = (datums.clone(), vec![]);
+    for text in texts_of(network, &going)? {
+        match may_erase(network, request.by, allowed, &text)? && is_needed_by_none(network, &text, &going)? {
+            true => texts.push(text.id),
             false => found.texts.push(text),
         }
     }
+    datums.append(&mut texts);
     datums.sort_unstable();
     datums.dedup();
     let mut planned = Erased::default();

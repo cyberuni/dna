@@ -1,7 +1,7 @@
 //! What an erasure takes, keeps and names (forget#R1160 to R1177), in random stores against a plain version that is made
 //! from the words of the spec.
 //!
-//! `ERASED_WORLDS=2000` tries more random stores than a test run does.
+//! `ERASED_WORLDS=2000` tries more random stores than a test run does, and `ERASED_FROM=1192` begins at that one.
 
 use dna::{api, memory::Memory, sqlite::Sqlite, store::Store};
 use serde_json::{json, Value};
@@ -586,11 +586,10 @@ fn goes_well(seed: u64) {
 
 #[test]
 fn an_erasure_takes_what_it_says_and_nothing_that_another_datum_needs() {
-    let worlds = std::env::var("ERASED_WORLDS")
-        .ok()
-        .and_then(|all| all.parse().ok())
-        .unwrap_or(40);
-    for seed in 1..=worlds {
+    let number = |name: &str| std::env::var(name).ok().and_then(|all| all.parse().ok());
+    let first = number("ERASED_FROM").unwrap_or(1);
+    let worlds = number("ERASED_WORLDS").unwrap_or(40);
+    for seed in first..first + worlds {
         if let Err(why) = std::panic::catch_unwind(|| goes_well(seed)) {
             eprintln!("seed {seed}");
             std::panic::resume_unwind(why);

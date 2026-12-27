@@ -54,6 +54,19 @@ fn an_alias_is_erased_with_its_text_whichever_part_is_named() {
     }
 }
 
+/// R1161: of many aliases, each goes with its text.
+#[test]
+fn all_aliases_of_a_thing_go_with_their_texts() {
+    let ada = Ada::new();
+    let ids = [ada.add(&["Aa"]), ada.add(&["Bb"])];
+    for (at, name) in ["one", "two", "three", "four", "five", "six"].iter().enumerate() {
+        ada.done(&["alias", "add", &ids[at % 2], &format!("secret-{name}")]);
+    }
+    let told = ada.done(&["datum", "erase", &ids[0], &ids[1], "--yes"]);
+    assert!(told.contains("aliases,6") && told.contains("left: 0"), "R1161: {told}");
+    assert!(!is_in_the_files(&ada, "secret-"), "R1160");
+}
+
 /// F100, R1160: a text that may not go is named, still leads nowhere, and is no thing.
 #[test]
 fn the_text_of_an_alias_that_may_not_go_is_left_and_is_no_thing() {

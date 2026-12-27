@@ -776,6 +776,10 @@ The brief of the work moved the search and the kept answers to other commands, 2
 
 Revised on 2026-12-25 after the second round of a cold judge of the spec (decisions#D150). Updated: text.
 
+The owner asked on 2026-12-26 what a refusal says in a store with 50 views (decisions#D163). It has to stay as short as with two. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26 (decisions#D163): two people could build it in two ways. Updated: text. Updated through the command: text.
+
 ## R582
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Q3 of cyberuni/dna#32.
@@ -1899,3 +1903,7 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 Tried by hand in the review of dna#100, 2026-12-26 (decisions#D163). Assumed: R1183, what a refusal says when several views are there and none is named.
 
 Cold judge, 2026-12-26, after the review of dna#100 by hand (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+The owner asked on 2026-12-26 what a refusal says in a store with 50 views (decisions#D163). It has to stay as short as with two. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26 (decisions#D163): two people could build it in two ways. Updated: text. Updated through the command: text.

@@ -1706,6 +1706,8 @@ Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a s
 
 The fault report [dna#132](https://github.com/cyberuni/dna/issues/132), 2026-12-26, decided by the coordinating agent. The wording is the agent's choice. Updated: text.
 
+The review of [dna#143](https://github.com/cyberuni/dna/pull/143), 2026-12-27, decided by the coordinating agent. The wording is the agent's choice. Updated: text.
+
 ## R1082
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.

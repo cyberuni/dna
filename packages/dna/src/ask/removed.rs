@@ -233,6 +233,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     }
 }
 
+/// The roles in which a datum names what it only tells of, as `tells_of` has them.
+pub const TELLS_OF: [Id; 4] = [v::SUBJECT, v::MEMBER, v::OF, v::TYPED];
+
 /// What a datum that only says something of others tells of, or `None` when it says something by itself.
 pub(super) fn tells_of(datum: &Datum) -> Option<Vec<Id>> {
     let of: Vec<Id> = match Made::of_datum(datum) {

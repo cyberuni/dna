@@ -838,7 +838,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             next += 1;
             let mut more = vec![];
             for role in self.network.roles(id)? {
-                if [v::SUBJECT, v::MEMBER, v::OF, v::TYPED].contains(&role) {
+                if super::TELLS_OF.contains(&role) {
                     for one in self.attached(id, role)? {
                         more.push(one);
                         if role == v::OF {

@@ -163,6 +163,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         }
         let mut is_of_removed = false;
         for connection in self.attached(id, v::ALIAS)? {
+            // An alias that is not shown keeps its text too.
             if !self.stands(connection)? {
                 continue;
             }
@@ -221,7 +222,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             before = Some(*last);
             for removal in part {
                 // The record of an erasure removes too, and nobody can bring that back.
-                if !self.stands(removal)? || self.held(removal)?.one(v::ERASED).is_some() {
+                if !self.is_shown(removal)? || !self.stands(removal)? || self.held(removal)?.one(v::ERASED).is_some() {
                     continue;
                 }
                 let mut removes = vec![];

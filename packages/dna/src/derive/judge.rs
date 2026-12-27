@@ -293,7 +293,7 @@ impl<N: Network + ?Sized> Twice<'_, N> {
     /// Whether the author of a source counts at one of the two moments (R816), and whether the source was erased, which
     /// is told also when the author does not count (R803).
     fn itself(&self, source: Id, own: &mut Own) -> Result<bool, Refusal> {
-        let counts = self.now.heeds(source)? || self.then.heeds(source)?;
+        let counts = self.now.is_shown_whenever_recorded(source)? || self.then.is_shown_whenever_recorded(source)?;
         if !counts {
             own.reasons.push(cannot_tell(source, Why::NotCounted));
         }
@@ -406,7 +406,7 @@ impl<N: Network + ?Sized> Twice<'_, N> {
         let id = thing.id;
         // A datum that connects nothing, such as a person, makes no claim, whoever captured it.
         if !thing.links.is_empty() {
-            if !self.now.heeds(id)? && !self.then.heeds(id)? {
+            if !self.now.is_shown_whenever_recorded(id)? && !self.then.is_shown_whenever_recorded(id)? {
                 own.reasons.push(cannot_tell(id, Why::NotCounted));
             } else {
                 for scope in own_scopes {

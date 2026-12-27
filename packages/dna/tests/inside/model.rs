@@ -257,6 +257,9 @@ impl World {
     }
 }
 
+/// The keys of the second kind but `replaces`.
+const FOUR: [Role; 4] = [Role::Withdraws, Role::Confirms, Role::Removes, Role::Recorded];
+
 impl Answers<'_> {
     pub fn is_recorded(&self, at: At) -> bool {
         self.world.is_word(at) || self.world.all[at].capture <= self.moment.capture
@@ -524,21 +527,24 @@ impl Answers<'_> {
         }
     }
 
-    /// K64. What it is about while it stands, and what those that took its place are about while they do. `said` is the last
-    /// one on the way that says it itself, and `things` what that one is about. `also_gone` is for what was removed or
-    /// withdrawn on the way.
-    fn brings_in(&self, entry: At, said: At, things: &BTreeSet<At>, also_gone: bool) -> BTreeSet<At> {
+    /// K64. What each brings in that stands on a way from the entry: `kept`, and what is said in the four roles, which the
+    /// next one that says something in these takes the place of. `also_gone` is for what was removed or withdrawn on the way.
+    fn brings_in(&self, at: At, kept: &BTreeSet<At>, in_four: &BTreeSet<At>, also_gone: bool) -> BTreeSet<At> {
         let mut all = BTreeSet::new();
-        if self.moment.for_history || self.stands(entry) {
-            all.extend(things);
+        if self.moment.for_history || self.stands(at) {
+            all.extend(kept | in_four);
         }
+        let nothing = BTreeSet::new();
         for by in self
             .recorded()
-            .filter(|by| self.world.named(*by, Role::Replaces).contains(&entry))
+            .filter(|by| self.world.named(*by, Role::Replaces).contains(&at))
         {
-            all.extend(match self.says_itself(by, said) {
-                false => self.brings_in(by, said, things, also_gone),
-                true => self.brings_in(by, by, &self.about_beside_what_it_replaced(by, also_gone), also_gone),
+            let is_first = self.world.keys(by).1;
+            let is_in_four = FOUR.iter().any(|role| self.world.has(by, *role));
+            all.extend(match (is_first, is_in_four) {
+                (true, _) => self.brings_in(by, &self.leads_to(also_gone)[by], &nothing, also_gone),
+                (_, true) => self.brings_in(by, kept, &self.said_in_four(by, also_gone), also_gone),
+                _ => self.brings_in(by, kept, in_four, also_gone),
             });
         }
         all
@@ -552,30 +558,35 @@ impl Answers<'_> {
         }
     }
 
-    fn says_itself(&self, by: At, said: At) -> bool {
-        let second = [Role::Withdraws, Role::Confirms, Role::Removes, Role::Recorded];
-        let (before, was_first) = self.world.keys(said);
-        let is_second = !before.is_empty() && !was_first;
-        self.world.keys(by).1 || (is_second && second.iter().any(|role| self.world.has(by, *role)))
+    /// What its own keys in the four roles lead to.
+    fn said_in_four(&self, at: At, also_gone: bool) -> BTreeSet<At> {
+        let is_told = |role: &&Role| also_gone || ![Role::Withdraws, Role::Removes].contains(*role);
+        let keys = FOUR.iter().filter(is_told).flat_map(|role| self.world.named(at, *role));
+        keys.flat_map(|key| self.leads_to(also_gone)[key].clone()).collect()
     }
 
-    fn about_beside_what_it_replaced(&self, at: At, also_gone: bool) -> BTreeSet<At> {
-        let leads_to = self.leads_to(also_gone);
-        if self.world.keys(at).1 {
-            return leads_to[at].clone();
+    /// What it and all that it replaced, directly or through others, say in the four roles, and what else they are about.
+    fn apart(&self, at: At, also_gone: bool, met: &mut BTreeSet<At>) -> [BTreeSet<At>; 2] {
+        if !met.insert(at) {
+            return Default::default();
         }
-        let mut roles = vec![Role::Confirms, Role::Recorded];
-        if also_gone {
-            roles.extend([Role::Withdraws, Role::Removes]);
+        let (keys, is_first) = self.world.keys(at);
+        if keys.is_empty() || is_first {
+            return [self.leads_to(also_gone)[at].clone(), BTreeSet::new()];
         }
-        let keys = roles.iter().flat_map(|role| self.world.named(at, *role));
-        keys.flat_map(|key| leads_to[key].clone()).collect()
+        let mut both = [BTreeSet::new(), self.said_in_four(at, also_gone)];
+        for one in self.world.named(at, Role::Replaces) {
+            let before = self.apart(one, also_gone, met);
+            both.iter_mut().zip(before).for_each(|(all, more)| all.extend(more));
+        }
+        both
     }
 
     /// What a view has from one of its entries, or from a saying that it includes, which is also there for what it removed.
     fn has_from(&self, saying: At, is_included: bool) -> BTreeSet<At> {
         let also_gone = is_included || self.moment.for_history;
-        self.brings_in(saying, saying, &self.leads_to(also_gone)[saying], also_gone)
+        let [kept, in_four] = self.apart(saying, also_gone, &mut BTreeSet::new());
+        self.brings_in(saying, &kept, &in_four, also_gone)
     }
 
     /// K65. Where a datum has its place that says of a view that it includes or takes out something: where it was recorded,

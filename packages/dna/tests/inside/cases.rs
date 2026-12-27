@@ -1021,3 +1021,44 @@ fn a_saying_is_included_and_taken_out_with_its_correction() {
     world.exclude(mission, wrong);
     assert!(!world.sees(mission, ben) && !world.sees(mission, tom));
 }
+
+/// K64: Ada rewrites a note of `main` in the mission. Where it is rewritten again, something else is withdrawn or confirmed
+/// along with it, once and once more. The note stays, with its newest text.
+#[test]
+fn a_rewritten_note_stays_when_something_else_is_taken_back_with_it() {
+    for (role, is_with_the_first) in [
+        (v::WITHDRAWS, false),
+        (v::CONFIRMS, false),
+        (v::REMOVES, false),
+        (v::WITHDRAWS, true),
+        (v::CONFIRMS, true),
+    ] {
+        let (mut world, main, mission) = two_views();
+        let [note, one, other, third] = [(); 4].map(|()| world.thing(Some(main)));
+        let mut links = vec![(v::REPLACES, note)];
+        links.extend(is_with_the_first.then_some((role, third)));
+        let mut newest = world.say(Some(mission), &links);
+        assert!(world.sees(mission, note));
+        for along in [one, other] {
+            newest = world.say(Some(main), &[(v::REPLACES, newest), (role, along)]);
+            assert!(world.sees(mission, note) && world.sees(mission, newest));
+            // What is confirmed along with it comes in, and in the next one another takes its place.
+            assert_eq!(world.sees(mission, along), role == v::CONFIRMS);
+            assert!(!world.sees(mission, third));
+        }
+        assert!(!world.sees(mission, one));
+    }
+}
+
+/// K64: a removal is corrected twice, the first time by one that names nothing else, and a view includes that one.
+#[test]
+fn what_a_replaced_removal_removed_goes_when_the_next_one_removes_something_else() {
+    let (mut world, main, mission) = two_views();
+    let [tom, ben] = [(); 2].map(|()| world.thing(Some(main)));
+    let wrong = world.say(Some(main), &[(v::REMOVES, tom)]);
+    let same = world.say(Some(main), &[(v::REPLACES, wrong)]);
+    world.include(mission, same);
+    assert!(world.sees(mission, tom));
+    world.say(Some(main), &[(v::REPLACES, same), (v::REMOVES, ben)]);
+    assert!(!world.sees(mission, tom) && world.sees(mission, ben));
+}

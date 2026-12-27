@@ -1132,6 +1132,8 @@ Second independent review, 2026-12-27, F282. Updated through the command: text.
 
 Cold judge after the third review, 2026-12-27: J2. Updated through the command: text.
 
+Fourth independent review, 2026-12-27, F295. One rule in place of the exceptions of F270, of J2 of the judge after the third review, and of F295. Updated through the command: text.
+
 ## K65
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G6 of the plan.

@@ -328,8 +328,45 @@ impl Maker {
         self.said.push(format!("None {made:?} {entries:?}"));
     }
 
+    /// Something is rewritten again and again, and something else is withdrawn, confirmed or removed along with it.
+    fn rewritten_with_another(&mut self) {
+        let mut old = self.some_thing();
+        if self.dice.chance(3) {
+            old = self.entry_to_correct();
+        }
+        for _ in 0..2 + self.dice.roll(2) {
+            let To::There(at) = old else { return };
+            // A fact is only replaced by one about the same, and today the views say who may take back what is theirs.
+            if !self.has(at, Role::Subject).is_empty() || self.is_of_a_view(at) {
+                return;
+            }
+            let mut links = vec![(v::REPLACES, old)];
+            if !self.dice.chance(4) {
+                let role = self.dice.one(&[v::WITHDRAWS, v::CONFIRMS, v::CONFIRMS, v::REMOVES]);
+                let other = self.some_thing();
+                let To::There(one) = other else { return };
+                if !self.is_of_a_view(one) {
+                    links.push((role, other));
+                }
+            }
+            let view = self.views[self.dice.roll(self.views.len())];
+            let entries = [Entry { date: None, links }];
+            let made = self.world.try_capture(Some(view), self.world.ada, &entries);
+            self.said.push(format!("{view} {made:?} {entries:?}"));
+            let Some(made) = made else { return };
+            old = To::There(made[0]);
+            if self.dice.chance(4) {
+                let links = vec![(v::VIEW, self.some_view()), (v::INCLUDES, old)];
+                let entries = [Entry { date: None, links }];
+                let made = self.world.try_capture(None, self.world.ada, &entries);
+                self.said.push(format!("None {made:?} {entries:?}"));
+            }
+        }
+    }
+
     fn step(&mut self) {
         match self.dice.roll(24) {
+            2 | 3 => return self.rewritten_with_another(),
             0 => return self.circle(),
             1 => return self.joins_in_the_story(),
             _ => {}

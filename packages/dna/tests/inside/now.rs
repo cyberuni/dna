@@ -394,6 +394,26 @@ fn a_correction_puts_on_a_list_and_merges_only_what_it_names() {
     sees_all(&world, mission, &[crew, ben], &[tom, ann]);
 }
 
+/// R1211: what was recorded in a replacement of the crew goes when that is withdrawn, unless it was itself replaced.
+#[test]
+fn what_was_recorded_in_a_replacement_stays_while_another_stands_in_its_place() {
+    for is_replaced in [true, false] {
+        let (mut world, main, [mission]) = views();
+        let (crew, tom) = with_tom(&mut world, main, true);
+        world.include(mission, crew);
+        let second = world.say(Some(main), &[(v::REPLACES, crew)]);
+        let ben = world.thing(Some(main));
+        world.say(Some(second), &[(v::SUBJECT, ben)]);
+        if is_replaced {
+            world.say(Some(main), &[(v::REPLACES, second)]);
+        }
+        sees_all(&world, mission, &[crew, tom, ben], &[]);
+        world.say(Some(main), &[(v::WITHDRAWS, second)]);
+        sees_all(&world, mission, &[crew, tom], &[]);
+        assert_eq!(world.sees(mission, ben), is_replaced);
+    }
+}
+
 /// K69: two people each correct the same list, or the same view. All three are one, until one of the corrections is withdrawn.
 #[test]
 fn two_corrections_of_the_same_are_one() {

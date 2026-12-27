@@ -888,6 +888,26 @@ fn an_inclusion_that_is_moved_to_another_view_is_new_there() {
     }
 }
 
+/// K72: a correction of a correction names one thing in place of two that were said at different places. The last one decides.
+#[test]
+fn one_thing_in_place_of_two_has_the_last_place_of_them() {
+    let (mut world, _, mission) = two_views();
+    let [tom, ben, ann, reason] = [(); 4].map(|()| world.thing(None));
+    let first = world.include(mission, ben);
+    world.exclude(mission, ann);
+    let second = world.include(mission, tom);
+    let both = [(v::REPLACES, first), (v::REPLACES, second), (v::BECAUSE, reason)];
+    let both = world.say(None, &both);
+    let last = world.say(None, &[(v::REPLACES, both), (v::INCLUDES, ann)]);
+    assert_eq!(
+        [tom, ben, ann].map(|who| world.sees(mission, who)),
+        [false, false, true]
+    );
+    world.exclude(mission, ann);
+    world.say(None, &[(v::REPLACES, last)]);
+    assert!(!world.sees(mission, ann));
+}
+
 /// K69, K72, Q75 (F344): an inclusion is moved to a view that had taken Tom out, and then one datum replaces both views. They
 /// are one from then on, so the inclusion was always of this view, and has its first place.
 #[test]

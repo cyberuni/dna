@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 2 | C7, K72 with R1208: whether what was replaced through another gives a place, wording (J4); C7, K72 and K64 with R1208: one correction of an inclusion in this view and one in another view, which names this view, has one place for both things (J5) | claude-sonnet-5-6 |  |  |  | 679e48ac94fb | 2026-12-27 | bf50d7ca |
+| README.md | 2 | C7, K72: the place of a thing that a correction names in place of several that one correction said at different places (J1); C7, R1211 with K24 and K69: what was recorded in a replacement that is withdrawn after it was itself replaced (J2) | claude-sonnet-5-6 |  |  | https://github.com/cyberuni/dna/pull/174#issuecomment-8121941576 (Q152): "I think we should apply the 2-fail -> rethink approach? And you can loop that a few times (e.g. 6 times)?" It allows rounds and approves no text. This is loop 6, the last. | 3ec89922397d | 2026-12-27 | 88e49d47 |

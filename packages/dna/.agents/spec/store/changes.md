@@ -1288,6 +1288,8 @@ The review and the judge, 2026-12-27 (F342, J4 and J5, decisions#D168): the plac
 
 A third reader who saw only K24 and K60 to K72 answered 32 cases, 2026-12-27. "Place" was read as where, and not as when. Updated through the command: text.
 
+A new judge after the rethink of the place, 2026-12-27, first round (J1, J2). Updated through the command: text.
+
 ## R1192
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds, with G4 of the plan.
@@ -1505,3 +1507,5 @@ The rethink of 2026-12-27 on corrections and withdrawals (decisions#D169): how t
 The review of the code, 2026-12-27 (F340): as DNA does it with facts today. Updated through the command: text.
 
 The review of the laws of the views, 2026-12-27 (F343): what K69 gives already is taken out. Updated through the command: text.
+
+A new judge after the rethink of the place, 2026-12-27, first round (J1, J2). Updated through the command: text.

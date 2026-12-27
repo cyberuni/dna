@@ -1462,6 +1462,8 @@ The review of the laws of the views, 2026-12-27 (F342, decisions#D168): a correc
 
 The review and the judge, 2026-12-27 (F342, J4 and J5, decisions#D168): the place goes with each thing that is said, and not with the correction. Updated through the command: text.
 
+The review of the laws of the views, 2026-12-27 (F343, decisions#D168): what K72 gives already is taken out, and "or a view", which said the opposite of it. Updated through the command: text.
+
 ## R1209
 
 Second independent review, 2026-12-27, F281.
@@ -1501,3 +1503,5 @@ Cold judge after the rethink, 2026-12-27, first round: the first of two correcti
 The rethink of 2026-12-27 on corrections and withdrawals (decisions#D169): how they work together is said once, in K24, for every datum and as it is today. The statements on views lean on it. Updated through the command: text.
 
 The review of the code, 2026-12-27 (F340): as DNA does it with facts today. Updated through the command: text.
+
+The review of the laws of the views, 2026-12-27 (F343): what K69 gives already is taken out. Updated through the command: text.

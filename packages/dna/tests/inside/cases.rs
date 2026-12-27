@@ -888,6 +888,20 @@ fn an_inclusion_that_is_moved_to_another_view_is_new_there() {
     }
 }
 
+/// K69, K72, Q75 (F344): an inclusion is moved to a view that had taken Tom out, and then one datum replaces both views. They
+/// are one from then on, so the inclusion was always of this view, and has its first place.
+#[test]
+fn a_moved_inclusion_has_its_first_place_once_the_views_are_one() {
+    let (mut world, _, mission) = two_views();
+    let (crew, tom) = (world.view(None), world.thing(None));
+    let first = world.include(crew, tom);
+    world.exclude(mission, tom);
+    world.say(None, &[(v::REPLACES, first), (v::VIEW, mission)]);
+    assert!(world.sees(mission, tom) && !world.sees(crew, tom));
+    let both = world.say(None, &[(v::REPLACES, crew), (v::REPLACES, mission)]);
+    assert!([mission, crew, both].iter().all(|view| !world.sees(*view, tom)));
+}
+
 /// R1208 (F342): one correction replaces two things that were said, of one view or of two. Each keeps its own place.
 #[test]
 fn each_thing_that_a_correction_says_keeps_its_own_place() {

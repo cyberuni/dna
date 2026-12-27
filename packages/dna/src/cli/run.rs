@@ -1616,7 +1616,7 @@ fn act(typed: &Typed, out: &Out<'_>, view: Option<Option<String>>, by: Option<&s
                 }
                 None => None,
             };
-            agents::attend(client, agents::Agent { by, view });
+            agents::attend(client, agents::Agent::new(by, view));
             return Ok(());
         }
         Some(What::Change {

@@ -443,7 +443,8 @@ impl Sqlite {
             for entry in first.until(id) {
                 let is_named = expected.named.has(entry);
                 if expected.replacing.has(entry) {
-                    for (view, says) in self.said(entry, &mut said)?.into_iter().flat_map(Said::keys) {
+                    let found = self.said(entry, &mut said, &mut keys_of)?;
+                    for (view, says) in found.into_iter().flat_map(Said::keys) {
                         views.push(Some(view));
                         entries.push((entry, says));
                     }

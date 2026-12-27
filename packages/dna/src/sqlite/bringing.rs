@@ -6,7 +6,7 @@
 use super::{packed, stored::stored, Sqlite};
 use crate::{
     ask::{
-        inside::{brought_by, replaced_in, Keys, Said},
+        inside::{brought_by, replaced_in, rests, Keys, KeysOf, Said},
         Network, Refusal,
     },
     capture::Written,
@@ -79,7 +79,13 @@ impl Sqlite {
     }
 
     /// What an entry says in each view that it is in. `known` has that of others that replaced something, and gets it.
-    pub(super) fn said<'k>(&self, entry: Id, known: &'k mut HashMap<Id, Said>) -> Result<Option<&'k Said>, Refusal> {
+    pub(super) fn said<'k>(
+        &self,
+        entry: Id,
+        known: &'k mut HashMap<Id, Said>,
+        keys_of: &mut KeysOf<'_>,
+    ) -> Result<Option<&'k Said>, Refusal> {
+        let mut does_rest: HashMap<Id, bool> = HashMap::new();
         let (mut found, mut open) = (HashMap::new(), vec![entry]);
         while let Some(one) = open.pop() {
             if known.contains_key(&one) || found.contains_key(&one) {
@@ -98,7 +104,14 @@ impl Sqlite {
             };
             let links = &found[&one];
             let before: Vec<&Said> = replaced_in(links).filter_map(|old| known.get(&old)).collect();
-            let said = Said::of(one, links, own, &before);
+            let said = Said::of(one, links, own, &before, &mut |id| {
+                if let Some(does) = does_rest.get(&id) {
+                    return Ok(*does);
+                }
+                let does = rests(id, keys_of)?;
+                does_rest.insert(id, does);
+                Ok(does)
+            })?;
             known.insert(one, said);
         }
         // There are many that replaced nothing, and each is found again at once.
@@ -112,10 +125,21 @@ impl Sqlite {
 
     /// Notes what the entries of a capture bring in. All its datums have to be written, because one can name a later one.
     pub(super) fn bring(&self, written: &Written) -> Result<(), Refusal> {
+        // Facts of one capture are mostly about the same few things.
+        let mut known: HashMap<Id, Option<Keys>> = HashMap::new();
+        let mut keys_of = |id: Id| {
+            if let Some(keys) = known.get(&id) {
+                return Ok(keys.clone());
+            }
+            let keys = self.keys(id)?;
+            known.insert(id, keys.clone());
+            Ok(keys)
+        };
         let (mut views, mut entries, mut said) = (vec![], vec![], HashMap::new());
         for datum in written.datums.iter().filter(|datum| datum.id != written.recording.id) {
             if replaced_in(&datum.links).next().is_some() {
-                for (view, says) in self.said(datum.id, &mut said)?.into_iter().flat_map(Said::keys) {
+                let said = self.said(datum.id, &mut said, &mut keys_of)?;
+                for (view, says) in said.into_iter().flat_map(Said::keys) {
                     views.push(view);
                     entries.push((datum.id, says));
                 }
@@ -127,19 +151,7 @@ impl Sqlite {
         if entries.is_empty() {
             return Ok(());
         }
-        // Facts of one capture are mostly about the same few things.
-        let mut known: HashMap<Id, Option<Keys>> = HashMap::new();
-        for datum in &written.datums {
-            known.insert(datum.id, Some(Keys::of(datum)));
-        }
-        let brought = brought_by(&entries, &mut |id| {
-            if let Some(keys) = known.get(&id) {
-                return Ok(keys.clone());
-            }
-            let keys = self.keys(id)?;
-            known.insert(id, keys.clone());
-            Ok(keys)
-        })?;
+        let brought = brought_by(&entries, &mut keys_of)?;
         let mut keep = self.file.prepare_cached("insert into brought values (?, ?, ?, ?)")?;
         let mut way_back = self
             .file

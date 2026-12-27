@@ -264,7 +264,11 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         }
         for said in self.attached(id, v::TYPED)? {
             if self.held(said)?.one(v::TYPE) == Some(v::VIEW) {
-                let judge = Reader::of_view_itself(self.network, id, self.settings.now)?;
+                let judge = match Reader::of_view_itself(self.network, id, self.settings.now) {
+                    // It includes nobody who could say so, so it is judged as any other datum.
+                    Err(Refusal::NotAView(_)) => return Ok(None),
+                    judge => judge?,
+                };
                 let moment = Moment {
                     cut: self.cut,
                     present: self.present,

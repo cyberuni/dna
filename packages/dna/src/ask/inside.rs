@@ -324,8 +324,12 @@ pub fn replaced_in(links: &[Link]) -> impl Iterator<Item = Id> + '_ {
     links.iter().filter(|link| link.role == v::REPLACES).map(|link| link.to)
 }
 
-/// What an entry says, once for each way on which it replaced something (K64).
-type Ways = HashSet<Vec<Link>>;
+/// What an entry says on the ways on which it replaced something (K64). Each of these stands for all ways that lead to the
+/// same: they name something in the same key roles, and rest alike. So there are no more of them for longer chains.
+type Ways = Vec<Vec<Link>>;
+
+/// Tells whether a datum is about something in the end.
+pub type Rests<'r> = dyn FnMut(Id) -> Result<bool, Refusal> + 'r;
 
 /// What an entry says in each view that it is in: the one that it was recorded in, and those of each entry that it replaced,
 /// also over others. When Ben takes the place of Tom in a fact of the mission, Ben is in the mission, wherever that was
@@ -338,18 +342,38 @@ pub struct Said {
 
 impl Said {
     /// `own` is the view in which it was recorded, and `before` is this of each that it replaces.
-    pub fn of(id: Id, links: &[Link], own: Option<Id>, before: &[&Said]) -> Said {
+    pub fn of(
+        id: Id,
+        links: &[Link],
+        own: Option<Id>,
+        before: &[&Said],
+        rests: &mut Rests<'_>,
+    ) -> Result<Said, Refusal> {
         let links: Vec<Link> = links.iter().filter(|link| Keys::looks_at(link.role)).copied().collect();
-        let whole = says_after(id, &links, before.iter().map(|one| &one.whole));
-        let mut in_views: BTreeMap<Id, Ways> = BTreeMap::new();
-        for view in before.iter().flat_map(|one| one.in_views.keys()) {
-            if Some(*view) != own && !in_views.contains_key(view) {
-                let there = before.iter().filter_map(|one| one.in_views.get(view));
-                in_views.insert(*view, says_after(id, &links, there));
+        if replaced_in(&links).next().is_none() {
+            let itself = Link {
+                role: v::REPLACES,
+                to: id,
+            };
+            let is_thing = !Keys::among(&links).is_saying();
+            let whole = vec![links.into_iter().chain(is_thing.then_some(itself)).collect()];
+            let in_views = own.map(|view| (view, Ways::clone(&whole))).into_iter().collect();
+            return Ok(Said { whole, in_views });
+        }
+        let links: Vec<Link> = links.into_iter().filter(|link| link.role != v::REPLACES).collect();
+        let whole = says_after(&links, before.iter().flat_map(|one| &one.whole).collect(), rests)?;
+        let mut there: BTreeMap<Id, Vec<&Vec<Link>>> = BTreeMap::new();
+        for (view, ways) in before.iter().flat_map(|one| &one.in_views) {
+            if Some(*view) != own {
+                there.entry(*view).or_default().extend(ways);
             }
         }
+        let mut in_views: BTreeMap<Id, Ways> = BTreeMap::new();
+        for (view, ways) in there {
+            in_views.insert(view, says_after(&links, ways, rests)?);
+        }
         in_views.extend(own.map(|view| (view, whole.clone())));
-        Said { whole, in_views }
+        Ok(Said { whole, in_views })
     }
 
     /// The keys of what it says in each view, for `brought_by`.
@@ -357,6 +381,92 @@ impl Said {
         let keys = |ways: &Ways| ways.iter().map(|links| Keys::among(links)).collect();
         self.in_views.iter().map(move |(view, ways)| (*view, keys(ways)))
     }
+}
+
+/// How a way ends: for each role that every datum needs to be seen by, and for `member`, whether it names nothing in it, or
+/// whether that rests, and whether it names an alias or a duplicate.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
+struct Shape {
+    roles: [u8; 7],
+    leads: bool,
+}
+
+impl Shape {
+    const ROLES: [Id; 7] = [v::SUBJECT, v::FIELD, v::SET, v::TYPED, v::VIEW, v::MEMBER, v::OF];
+    const RESTS: u8 = 1;
+    const RESTS_NOT: u8 = 2;
+
+    fn of<'l>(links: impl Iterator<Item = &'l Link>, rests: &mut Rests<'_>) -> Result<Shape, Refusal> {
+        let mut shape = Shape::default();
+        for link in links {
+            shape.leads |= [v::ALIAS, v::DUPLICATE].contains(&link.role);
+            let Some(at) = Shape::ROLES.iter().position(|role| *role == link.role) else {
+                continue;
+            };
+            let now = if rests(link.to)? {
+                Shape::RESTS
+            } else {
+                Shape::RESTS_NOT
+            };
+            shape.roles[at] = match (shape.roles[at], link.role) {
+                (0, _) => now,
+                // One member is enough, and of the others each is needed.
+                (before, v::MEMBER) => before.min(now),
+                (before, _) => before.max(now),
+            };
+        }
+        Ok(shape)
+    }
+
+    /// Of two that name nothing in the same role.
+    fn and(mut self, other: Shape) -> Shape {
+        for (one, other) in self.roles.iter_mut().zip(other.roles) {
+            *one = (*one).max(other);
+        }
+        self.leads |= other.leads;
+        self
+    }
+
+    /// Whether its keys are of the first kind (K62). A later correction adds roles and takes none away, so it stays so, and
+    /// what it names in the roles of the other kind is no key again.
+    fn is_each(self) -> bool {
+        self.roles[..6].iter().any(|role| *role > 0) || (self.leads && self.roles[6] > 0)
+    }
+}
+
+/// What a datum with these connections says after those: what each of them says, but in each role in which it names something
+/// itself, that. Ways of one shape are put together role by role. What they are about in the end is the same as apart, also
+/// after further corrections, because these change each role as a whole.
+fn says_after(own: &[Link], before: Vec<&Vec<Link>>, rests: &mut Rests<'_>) -> Result<Ways, Refusal> {
+    let is_kept = |link: &&Link| own.iter().all(|one| one.role != link.role);
+    if let [only] = before.as_slice() {
+        return Ok(vec![only.iter().filter(is_kept).chain(own).copied().collect()]);
+    }
+    let roles: BTreeSet<Id> = own.iter().map(|link| link.role).collect();
+    let its_shape = Shape::of(own.iter(), rests)?;
+    let mut found: HashMap<Shape, BTreeSet<(Id, Id)>> = HashMap::new();
+    for way in before {
+        let kept = || way.iter().filter(|link| !roles.contains(&link.role));
+        let shape = its_shape.and(Shape::of(kept(), rests)?);
+        let all = found.entry(shape).or_default();
+        let is_key =
+            |role: Id| !shape.is_each() || ![v::REPLACES, v::CONFIRMS, v::WITHDRAWS, v::REMOVES].contains(&role);
+        all.extend(kept().filter(|link| is_key(link.role)).map(|link| (link.role, link.to)));
+    }
+    let whole = |all: BTreeSet<(Id, Id)>| {
+        let kept = all.into_iter().map(|(role, to)| Link { role, to });
+        kept.chain(own.iter().copied()).collect()
+    };
+    Ok(found.into_values().map(whole).collect())
+}
+
+/// Whether a datum is about something in the end (K63).
+pub fn rests(id: Id, keys_of: &mut KeysOf<'_>) -> Result<bool, Refusal> {
+    if keys_of(id)? == Some(Keys::None) {
+        return Ok(true);
+    }
+    let way = Way::of(vec![id], keys_of)?;
+    Ok(way.resting_in_order(|_| Ok(true))?.contains(&id))
 }
 
 /// What a datum is about in the end (K63): itself when it is a thing, and else the things to which its keys lead.
@@ -537,23 +647,19 @@ fn says(whole: &impl Whole, id: Id, said: &HashMap<Id, HashSet<Vec<Link>>>) -> R
     let Some(datum) = whole.find(id)? else {
         return Ok(HashSet::new());
     };
-    let before = datum.all(v::REPLACES).filter_map(|one| said.get(&one));
-    Ok(says_after(id, &datum.links, before))
-}
-
-/// The same, by the connections of the datum and what each that it replaces `said`.
-fn says_after<'s>(id: Id, links: &[Link], said: impl Iterator<Item = &'s Ways>) -> Ways {
-    let mut own: Vec<Link> = links.iter().filter(|link| link.role != v::REPLACES).copied().collect();
-    if replaced_in(links).next().is_none() {
+    let own = datum.links.iter().filter(|link| link.role != v::REPLACES).copied();
+    let mut own: Vec<Link> = own.collect();
+    if datum.one(v::REPLACES).is_none() {
         let role = v::REPLACES;
-        own.extend((!Keys::among(links).is_saying()).then_some(Link { role, to: id }));
-        return HashSet::from([own]);
+        own.extend((!Keys::of(&datum).is_saying()).then_some(Link { role, to: id }));
+        return Ok(HashSet::from([own]));
     }
+    let before = datum.all(v::REPLACES).filter_map(|one| said.get(&one)).flatten();
     let in_place_of = |before: &Vec<Link>| {
         let is_kept = |link: &&Link| own.iter().all(|one| one.role != link.role);
         before.iter().filter(is_kept).chain(&own).copied().collect()
     };
-    said.flatten().map(in_place_of).collect()
+    Ok(before.map(in_place_of).collect())
 }
 
 /// What is said by these links is about these things in the end (K63).

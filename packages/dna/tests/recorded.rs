@@ -185,6 +185,40 @@ fn the_name_of_a_view_leads_to_the_first_one_that_has_it() {
     assert_eq!(both.last()["view"], made["keys"]["again"]);
 }
 
+/// A view that was typed by hand includes nobody, so no one in it can say that it is removed. Anybody can (capture#R1250).
+#[test]
+fn a_view_that_includes_nobody_can_be_removed_and_stops_nothing() {
+    let mut both = Both::new();
+    both.ask(json!({ "do": "new-view", "name": "main", "by": "Ada", "include": ["Ada"] }));
+    let main = both.last()["view"].as_str().unwrap().to_owned();
+    let ada = both.last()["by"].as_str().unwrap().to_owned();
+    let made = both.ask(json!({ "do": "capture", "by": ada, "view": "main", "datums": [
+        { "key": "bare", "content": "bare" }, { "connects": { "typed": "#bare", "type": "view" } },
+    ] }));
+    let bare = &made["keys"]["bare"];
+    let inside =
+        both.ask(json!({ "do": "capture", "by": ada, "view": "bare", "datums": [{ "key": "x", "content": "x" }] }));
+    let inside = &inside["keys"]["x"];
+    let no_view = json!({ "do": "capture", "by": ada, "datums": [{ "content": "y" }] });
+    both.ask(no_view.clone());
+    assert_eq!(both.last()["view"], Value::Null, "two are there");
+    let gone = both.ask(json!({ "do": "capture", "by": ada, "view": "main", "datums": [
+        { "key": "gone", "connects": { "removes": bare } },
+    ] }));
+    both.ask(no_view.clone());
+    assert_eq!(both.last()["view"], json!(main), "one is there");
+    for view in [json!("main"), Value::Null] {
+        let got = both.ask(json!({ "do": "get", "ids": [inside], "view": view }));
+        assert_eq!(got["datums"][0]["recording"]["view"], *bare, "{got}");
+    }
+    assert_eq!(both.ask(json!({ "do": "views" }))["views"].as_array().unwrap().len(), 1);
+    both.ask(json!({ "do": "capture", "by": ada, "view": "main", "datums": [
+        { "connects": { "removes": gone["keys"]["gone"] } },
+    ] }));
+    both.ask(no_view);
+    assert_eq!(both.last()["view"], Value::Null, "it is back");
+}
+
 #[test]
 fn every_request_that_records_says_where() {
     let (mut both, main, mission, ada) = Both::two();

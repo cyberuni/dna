@@ -2,7 +2,7 @@
 
 use super::{Capture, CaptureRefusal, Meaning, NewDatum, Ref};
 use crate::{
-    ask::{person, to_exclude, Network, Reader, Refusal, Schema},
+    ask::{person, to_exclude, Network, Reader, Refusal, Schema, Settings, Whose},
     datum::{vocabulary as v, Id},
 };
 use std::rc::Rc;
@@ -203,13 +203,27 @@ pub fn views<N: Network + ?Sized>(network: &N) -> Result<Vec<Id>, Refusal> {
     Ok(found)
 }
 
-/// Whether a view was removed, by somebody whom it included itself at that point (R1147).
+/// Whether a view was removed, by somebody whom it included itself at that point (R1147). One that includes nobody, which
+/// only a raw capture makes, can be removed by anybody.
 pub fn is_removed_view<N: Network + ?Sized>(network: &N, view: Id) -> Result<bool, Refusal> {
     if !network.roles(view)?.contains(&v::REMOVES) {
         return Ok(false);
     }
     let now = network.last()?.map_or(0, |last| last.at);
-    Reader::of_view_itself(network, view, now)?.is_away(view)
+    itself_or_everybody(network, view, now)?.is_away(view)
+}
+
+/// Who says whether a view is removed.
+fn itself_or_everybody<N: Network + ?Sized>(network: &N, view: Id, now: i64) -> Result<Reader<'_, N>, Refusal> {
+    let everybody = Settings {
+        view: None,
+        whose: Whose::Every,
+        ..Settings::of(view, now)
+    };
+    match Reader::of_view_itself(network, view, now) {
+        Err(Refusal::NotAView(_)) => Reader::new(network, &everybody),
+        reader => reader,
+    }
 }
 
 /// Whether a view that is there would be removed if some datums were, such as a removal of its removal.
@@ -218,7 +232,7 @@ pub fn would_be_removed<N: Network + ?Sized>(network: &N, view: Id, removes: &[I
         return Ok(removes.contains(&view));
     }
     let now = network.last()?.map_or(0, |last| last.at);
-    let its_own = Reader::of_view_itself(network, view, now)?;
+    let its_own = itself_or_everybody(network, view, now)?;
     let after = its_own.taking_as_removed(Rc::new(removes.to_vec()));
     Ok(!is_removed_view(network, view)? && after.is_away(view)?)
 }
@@ -263,12 +277,32 @@ pub fn is_view<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool, Refusal
     Ok(false)
 }
 
+/// The view in which something is recorded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecordIn {
+    /// The one that is named, or the only one that is there.
+    View(Id),
+    /// None is named, and several are there.
+    NoneOfSeveral,
+    /// No view is there.
+    NoneYet,
+}
+
+impl RecordIn {
+    pub fn view(self) -> Option<Id> {
+        match self {
+            RecordIn::View(view) => Some(view),
+            _ => None,
+        }
+    }
+}
+
 /// The view in which DNA records something for a request that names this one (R1250, R1252). With several there and none
 /// named it is recorded in none. The new views will refuse that (`ask::inside::view_of_capture`).
-pub fn view_to_record_in<N: Network + ?Sized>(network: &N, named: Option<Id>) -> Result<Option<Id>, Refusal> {
+pub fn view_to_record_in<N: Network + ?Sized>(network: &N, named: Option<Id>) -> Result<RecordIn, Refusal> {
     if let Some(named) = named {
         return match is_view(network, named)? {
-            true => Ok(Some(named)),
+            true => Ok(RecordIn::View(named)),
             false => Err(Refusal::NotAView(named)),
         };
     }
@@ -280,7 +314,11 @@ pub fn view_to_record_in<N: Network + ?Sized>(network: &N, named: Option<Id>) ->
         }
         Ok(are_several)
     })?;
-    Ok(only.filter(|_| !are_several))
+    Ok(match only {
+        Some(_) if are_several => RecordIn::NoneOfSeveral,
+        Some(only) => RecordIn::View(only),
+        None => RecordIn::NoneYet,
+    })
 }
 
 /// The person who runs the store: the author of the first view (R20).

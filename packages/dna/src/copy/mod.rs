@@ -83,7 +83,7 @@ pub fn plan_copy<N: Network + ?Sized>(
         body: Body::Held(None),
         links: vec![link(v::TYPED, next), link(v::TYPE, v::COPIED)],
     };
-    let view = view_to_record_in(network, view)?;
+    let view = view_to_record_in(network, view)?.view();
     written(network, vec![record, typed], now, by, why, view)
 }
 

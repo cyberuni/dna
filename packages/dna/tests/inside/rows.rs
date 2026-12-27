@@ -1,6 +1,9 @@
 //! What a store in a file keeps to find a thing in a view again, against the definition (decisions#D181).
 
-use crate::{random::Maker, world::World};
+use crate::{
+    random::Maker,
+    world::{Entry, To, World},
+};
 use dna::{
     ask::inside::Keys,
     capture::{Capture, NewDatum, NewView, Who, Written},
@@ -280,4 +283,100 @@ fn a_fact_about_the_recording_of_an_import_has_one_row() {
         Rows::from([vec![in_file(recording)], vec![in_file(field)]])
     );
     assert_eq!(store.check().unwrap().problems, vec![]);
+}
+
+/// K64: each way on which something was replaced counts. Here datums of every kind replace several others, of which some are
+/// only about each other, so there are many ways of many shapes.
+#[test]
+fn the_rows_are_right_where_many_replace_several() {
+    let roles = [
+        v::SET,
+        v::MEMBER,
+        v::MEMBER,
+        v::OF,
+        v::ALIAS,
+        v::DUPLICATE,
+        v::TYPED,
+        v::CONFIRMS,
+        v::WITHDRAWS,
+        v::REMOVES,
+    ];
+    let (mut taken, mut made_in_all) = (0, 0);
+    for seed in 1..=60_u64 {
+        let folder = tempfile::tempdir().unwrap();
+        let place = folder.path().join("a.dna");
+        let mut world = World::new(Box::new(Sqlite::open(&place).unwrap()));
+        let mut state = seed;
+        let mut roll = |most: usize| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (state >> 33) as usize % most
+        };
+        let main = world.view(None);
+        let views = [main, world.view(Some(main))];
+        let mut said = vec![];
+        let mut others: Vec<usize> = (0..4).map(|_| world.thing(Some(views[0]))).collect();
+        // Two that are only about each other lead nowhere.
+        let circle = [1, 0].map(|other| Entry {
+            date: None,
+            links: vec![(v::CONFIRMS, To::New(other))],
+        });
+        others.extend(world.capture(Some(views[0]), &circle));
+        for _ in 0..16 {
+            let mut links = vec![];
+            for _ in 0..roll(4).min(said.len()) {
+                links.push((v::REPLACES, To::There(said[said.len() - 1 - roll(said.len().min(5))])));
+            }
+            for _ in 0..roll(3) + usize::from(links.is_empty()) {
+                links.push((roles[roll(roles.len())], To::There(others[roll(others.len())])));
+            }
+            let entries = [Entry { date: None, links }];
+            if let Some(made) = world.try_capture(Some(views[roll(2)]), world.ada, &entries) {
+                said.push(made[0]);
+                made_in_all += 1;
+            }
+        }
+        taken += compare(&world, &place, &format!("seed {seed}")).1;
+    }
+    assert!(taken > 100 && made_in_all > 500, "{taken} {made_in_all}");
+}
+
+/// F310: ten datums replace the same one, each naming something else, and one replaces those ten, again and again. There are
+/// ten times as many ways after each round.
+#[test]
+fn what_is_kept_of_many_ways_grows_only_with_what_was_replaced() {
+    let folder = tempfile::tempdir().unwrap();
+    let place = folder.path().join("a.dna");
+    let (mut store, main, me) = a_store(&place);
+    let roles = [
+        v::SET,
+        v::MEMBER,
+        v::OF,
+        v::ALIAS,
+        v::DUPLICATE,
+        v::TYPED,
+        v::CONFIRMS,
+        v::WITHDRAWS,
+        v::REMOVES,
+        v::FIELD,
+    ];
+    let thing = |text: &str| NewDatum::saying(text);
+    let things = recorded(&mut store, me, main, (0..10).map(|_| thing("x")).collect()).ids();
+    let mut last = things[0];
+    let began = std::time::Instant::now();
+    for _ in 0..20 {
+        let ten: Vec<Id> = roles
+            .iter()
+            .zip(&things)
+            .flat_map(|(role, to)| {
+                let one = NewDatum::new().link(v::REPLACES, last).link(*role, *to);
+                recorded(&mut store, me, main, vec![one]).ids()
+            })
+            .collect();
+        let one = ten.iter().fold(NewDatum::new(), |one, old| one.link(v::REPLACES, *old));
+        last = recorded(&mut store, me, main, vec![one]).ids()[0];
+    }
+    assert_eq!(store.check().unwrap().problems, vec![]);
+    assert!(began.elapsed().as_secs() < 30, "{:?}", began.elapsed());
 }

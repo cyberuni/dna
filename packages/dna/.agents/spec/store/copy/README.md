@@ -35,6 +35,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail -->
   - **UC29.5** (assumed) DNA stops before the copy is finished: nothing is at the place, and nobody has to clear up (E706).
     <!-- ail -->
+  - **UC29.6** (assumed) Another program is in the middle of reading the store, and does not end that: refused (E719).
+    <!-- ail sdd.decided-by: decisions#D158 -->
 
 ### **UC30** (assumed) — Go on from a copy (A9.5)
 <!-- ail sdd.decided-by: decisions#D70; sdd.serves: store#A9.5 -->
@@ -42,8 +44,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Trigger:** the store is lost, damaged, or holds a mistake, or the person wants to try something without touching the store. Or the files of a store were moved or copied by hand.
 - **Entry node:** `G`
 - **Entry points:** every way into DNA that takes the location of a store: the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** the location of the copy, and any request to a store.
-- **Success:** the copy answers with everything the store held when the copy was made, and takes captures, with nothing to convert or to bring back first.
+- **Inputs:** the location of the copy, or of the store that was moved, and any request to a store.
+- **Success:** a copy that DNA made answers with everything the store held when the copy was made, and takes captures, with nothing to convert or to bring back first. A store that was moved or copied by hand does so too, or the person is told what is missing and how to go on.
 - **Extensions:**
   - **UC30.1** (assumed) The copy and the store are both captured to: each keeps its own, and no identity stands for two datums (E708).
     <!-- ail -->
@@ -57,6 +59,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail sdd.decided-by: decisions#D157 -->
   - **UC30.6** (assumed) What is at the location is a copy that a person made by hand of a store in use, and its parts do not agree: refused (E717).
     <!-- ail sdd.decided-by: decisions#D157 -->
+  - **UC30.7** (assumed) Another program is in the middle of reading the store when it is changed, and does not end that: refused (E718).
+    <!-- ail sdd.decided-by: decisions#D158 -->
 
 ### **UC32** (assumed) — Learn whether a store is whole (A9.5)
 <!-- ail sdd.decided-by: decisions#D88; sdd.serves: store#A9.5 -->
@@ -77,23 +81,25 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 ```mermaid
 flowchart TD
   C([A request to copy a store])
-  C -->|E700: none of the other three| c1[The copy is recorded, and begun]
+  C -->|E700: none of the other four| c1[The copy is recorded, and begun]
   C -->|E701: something is at the place, or a copy is being made there| c2[Refused, naming it, and what is there unchanged]
   C -->|E702: a store cannot be kept at the place| c3[Refused, naming it]
   C -->|E703: no author, or an author or a reason the store does not hold or has dropped| c4[Refused, naming what is missing]
+  C -->|E719: another program that reads the store prevents a safe answer| c5[Refused, naming that program, and nothing recorded]
   M([A copy that is begun])
   M -->|E704: it is finished| m1[The copy is at the place, and the actor, when still there, is told so]
   M -->|E705: it cannot be finished| m2[No copy is at the place, and the actor is told why]
   M -->|E706: DNA stops before it is finished| m3[No copy is at the place, and DNA cleans up when it next runs]
-  G([A request to a copy, or to a store that was copied])
+  G([A request to a copy, or to a store that was copied or moved])
   G -->|E707: it asks about, or follows, what was recorded before the copy was made| g1[Both answer alike]
   G -->|E711: it asks about, or follows, anything later| g5[Answered from what that one holds]
   G -->|E708: it captures, and names only what is held there| g2[Kept there, under an identity that no other copy gives]
   G -->|E709: it names a datum or a point that only the other one recorded| g3[Refused]
   G -->|E710: it erases what both hold| g4[Erased there, and the other one keeps it]
   G -->|E712: what is left of an earlier store there, its files or its service, keeps the copy from being read safely| g6[Refused, naming it]
-  G -->|E716: a log is there without its store, or a store without a log that it needs| g7[Refused, naming the log or the store that has it, until both are together or the person goes on without it]
+  G -->|E716: a log is there without its store, or a store without the log that it needs, or with an older one| g7[Refused, naming the log or the store that has it, until both are together or the person goes on without it]
   G -->|E717: it was copied by hand, and its parts do not agree| g8[Refused, and unchanged]
+  G -->|E718: it changes the store, and another program that reads the store prevents a safe answer| g9[Refused, naming that program, and nothing of it kept]
   K([A request to check a store])
   K -->|E713: nothing is wrong| k1[Told that it is whole]
   K -->|E714: something is wrong| k2[Told what, and nothing is changed]
@@ -153,15 +159,15 @@ flowchart TD
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D71 -->
 - **R721** (assumed) A copy never cleans up, and never withdraws a record, for a copy that was begun in the store it was made from, its own included (E707).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#{D70, D71} -->
-- **R722** (assumed) When a copy or another store is put where files are left that belonged beside an earlier store, a request to it is either answered with what the copy or that other store holds and nothing of the earlier store, or, when the log of an earlier store is among those files, refused, naming them, with what was put there and those files unchanged (E707, E712).
+- **R722** (assumed) When a copy or another store is put where files are left that belonged beside an earlier store, a request to it is answered with what the copy or that other store holds and nothing of the earlier store. When the log of an earlier store is among those files, it is refused instead, naming that log, with what was put there and those files unchanged (E707, E712).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D70 -->
 - **R724** (assumed) When a copy is put at the location of a store whose earlier file was removed, moved away, replaced, or written over, while the service of the earlier store still runs, each request sent after that is answered from the copy, or refused, naming why. None is answered from the earlier store, and no capture is confirmed that the copy will not hold. The same holds when the file that is put there is another store, or one that a person copied by hand (E707, E708, E712).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#{D70, D157} -->
-- **R1108** (assumed) The log of a store is the file beside it that can hold its newest captures while a service runs, or after one was killed. When the file of a store is at a place without its log, no service has that file open (reach#R1103), and a service took a capture since it was last ended in order, a request to the store, other than one that asks for the state of its service or stops it, is refused and the file is unchanged. The refusal names the place where the log was last and the place where it belongs. When another file is at the place where the log was last, and it is the same store, the refusal names that store and says how to make a copy (K35) of it. When it is another store, the refusal says so, and does not name it as one to copy from. No refusal says to remove the file. An empty log counts as none. Three examples are a file that came alone to another drive, one that was moved alone after its service was killed, and one that a person copied by hand from a store in use. When DNA 0.1.0 took the last capture, the file does not tell that it lacks its log. Then a file that was moved without its log is answered from, and lacks its newest captures without a word (E711, E716).
+- **R1108** (assumed) The log of a store is the file beside it that can hold its newest captures while a service runs, or after one was killed. When the file of a store is at a place without a log that holds what the file lacks, no service has that file open (reach#R1103), and a service took a change (parent R3) since one last stopped with everything in the file (R1124), a request to the store, other than one that asks for the state of its service or stops it, is refused and the file is unchanged. When the same store is still at the place where the log was last, the refusal names that store and says how to make a copy (K35) of it. Otherwise it names the place where the log was last and the place where it belongs. When another store is at the first one, the refusal says so, and does not name that store as one to copy from. No refusal says to remove the file. An empty log counts as none. Three examples are a file that came alone to another drive, one that was moved alone after its service was killed, and one that a person copied by hand from a store in use. When DNA 0.1.0 took the last capture, the file does not tell that it lacks its log. Then a file that was moved without its log is answered from, and lacks its newest captures without a word (E711, E716).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D157 -->
-- **R1109** (assumed) Once the log is put where the refusal says (R1108), requests to the store are answered with every capture that the file and that log hold. Each refusal of R1108 also gives a command with which a person goes on without the log. Once it was run, requests are answered with what the file holds. It counts for one opening of the store (E711, E716).
+- **R1109** (assumed) Once the log is put where it belongs (R1108), requests to the store are answered with every capture that the file and that log hold. Each refusal of R1108 also gives a command with which a person goes on without the log. Once it was run, requests are answered with what the file holds. It counts for one opening of the store (E711, E716).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D157 -->
-- **R1112** (assumed) When the log of a store is at a place and no file of a store is there, or an empty one, a request to that place, other than one that asks for the state of its service or stops it, is refused, naming the log. No store is made there, and the log is unchanged (E716).
+- **R1112** (assumed) When the log of a store is at a place and holds something, no file of a store is there, or an empty one, and no service of that place runs, a request to that place, other than one that asks for the state of its service or stops it, is refused, naming the log. No store is made there, and the log is unchanged. While a service of that place runs, reach#R572 holds. When the store was also moved away (reach#R1106), this refusal is given first. Once the log is moved away, reach#R1106 holds for a store that was moved away, and otherwise the place counts as one where no store was (E716).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D157 -->
 - **R1113** (assumed) When the log beside a store belongs to another store, or goes on from another state of the same one, such as when an older copy was written over a store, a request to the store, other than one that asks for the state of its service or stops it, is refused, naming the log and saying to move it away and to keep it. The store and the log are unchanged. This holds also when nothing tells of the earlier store but its log. Once the log is moved away, R1108 and R1109 say what a request gets (E712).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D157 -->
@@ -171,11 +177,11 @@ flowchart TD
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D157 -->
 - **R1111** (assumed) When a store is moved to another drive while its service runs, every capture that was confirmed before the move began is found at the new place, once the log is there too (R1108). A capture that is confirmed while the move goes on can be missing there (E711, E716).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D157 -->
-- **R1116** (assumed) A service confirms a capture only once the file of the store itself tells that it needs its log (R1108). When another program is in the middle of reading the store, and the file cannot be made to tell so within 5 seconds, the capture is refused, naming that program by its number where the system tells it, and nothing of the capture is kept. A copy (R700) is refused in the same way. Questions are answered meanwhile, and also after such a refusal, without waiting for that program (E716).
+- **R1116** (assumed) A service confirms a change (parent R3) only when the file would be refused if it came to another place without its log (R1108). When another program that is in the middle of reading the store prevents that for 5 seconds, the change is refused, naming that program by its number where the system tells it, and nothing of the change is kept (E718). A copy (R700) is refused in the same way (E719), after the causes of E703 and E702, and before that of E701 (R707). Questions are answered meanwhile, and also after such a refusal, without waiting for that program.
+  <!-- ail sdd.from: UC29, UC30; sdd.decided-by: decisions#D158 -->
+- **R1117** (assumed) When another program copied a store in use as a whole, as a backup of a database does, or put the whole log of a killed service into the file, requests to that file are answered with every capture that was confirmed before that, and none is refused for lack of the log. There is one exception. When the copy was made, or the service was killed, in the milliseconds in which the service took its first change, the file is refused as R1108 says, though it is whole (E711, E716).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D158 -->
-- **R1117** (assumed) When another program copied a store in use as a whole, as SQLite can, or put the whole log of a killed service into the file, requests to that file are answered with every capture that was confirmed before that, and none is refused for lack of the log (E711).
-  <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D158 -->
-- **R1121** (assumed) When the log beside a store goes on from its file, and the log that was left at the last place of the store does so too and holds captures that the first one lacks, a request is refused. The refusal names both logs, says what to do when the store was moved without its log, and gives a command that opens a store that was copied together with the first one. Both logs and the store are unchanged. When a store is still at the last place, nothing is refused (E716).
+- **R1121** (assumed) When the log beside a store goes on from its file, and the log that was left at the last place of the store does so too and holds captures that the first one lacks, a request, other than one that asks for the state of its service or stops it, is refused. The refusal names both logs, says what to do when the store was moved without its log, and gives a command that opens a store that was copied together with the first one. Both logs and the store are unchanged. When a store is still at the last place, nothing is refused (E716).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D158 -->
 - **R1124** (assumed) Once the service of a store stopped with everything in the file, the file does not hold the path of the folder where the store is, unless somebody captured it or a copy was made to that folder (E711).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D158 -->

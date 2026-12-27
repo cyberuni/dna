@@ -18,6 +18,8 @@ Written for the capability of copying a store, D70 to D72.
 
 Third cold judge round on dna#127, 2026-12-26. The criteria on moved files belong to it. Updated: text.
 
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). The inputs and the success did not name a store that was moved. Updated: text.
+
 ## UC29.1
 
 Written for the capability of copying a store, D70 to D72.
@@ -210,6 +212,8 @@ Written for the capability of copying a store, D70 to D72.
 
 dna#127, 2026-12-26 (decisions#D157). It spoke of a copy only, and the log of a killed service was read into another store that was put there. Updated: text.
 
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It could be read as if either answer were free. Updated: text.
+
 ## UC30.4
 
 Written for the capability of copying a store, D70 to D72.
@@ -300,11 +304,15 @@ dna#127, 2026-12-26 (decisions#D157). Added.
 
 Independent review of dna#129, 2026-12-26 (decisions#D158): the file can be the only one that is left, and another store can be at the old place. An empty log is no sign. Updated: text.
 
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It counted captures only, refused a file whose log had been put into it, and named a place for a log that is not needed. Updated: text.
+
 ## R1109
 
 dna#127, 2026-12-26 (decisions#D157). Added.
 
 Independent review of dna#129, 2026-12-26 (decisions#D158): every refusal names a way on that works. Updated: text.
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). The place is the one where the log belongs. Updated: text.
 
 ## R1110
 
@@ -326,6 +334,8 @@ dna#127, 2026-12-26 (decisions#D157). Added.
 
 dna#127, 2026-12-26 (decisions#D157). Finding of the cold judge. Added. It held already, and no statement said so.
 
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It did not say what holds while a service runs, for a store that was moved away, and after the log is moved away. Updated: text.
+
 ## R1113
 
 dna#127, 2026-12-26 (decisions#D157). Found while dna#125 was tried. Added.
@@ -342,14 +352,28 @@ Independent review of dna#129, 2026-12-26 (decisions#D158). The first capture co
 
 Second review of dna#129, 2026-12-26 (decisions#D158). A refused copy held up each question after it. Updated: text.
 
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It counted captures only, named an inner step, and did not say when a copy is refused so. Updated: text.
+
 ## R1117
 
 Independent review of dna#129, 2026-12-26 (decisions#D158). A whole copy was refused. Added.
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). A whole file is refused in one moment, and no statement said so. Updated: text.
 
 ## R1121
 
 The random test of dna#129, 2026-12-26 (decisions#D158). An older copy of the log hid the newest captures. Added.
 
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). The state and the stop of the service were left out. Updated: text.
+
 ## R1124
 
 Second review of dna#129, 2026-12-26 (decisions#D158). A file told the folder of its store after a stop. Added.
+
+## UC29.6
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). No extension covered this refusal. Added.
+
+## UC30.7
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). No extension covered this refusal. Added.

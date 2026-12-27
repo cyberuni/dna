@@ -11,6 +11,7 @@ use crate::cli::{
     steps::Word,
     Asked,
 };
+use crate::service::date_time;
 use clap::Args;
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -1030,15 +1031,7 @@ impl<'n, 'a> History<'n, 'a> {
             return Ok((Became::Removed(by), until.filter(|_| !past.starts_later)));
         }
         if !past.ended_by.is_empty() {
-            let mut until = None;
-            for one in &past.ended_by {
-                let since = self.gathered.since(one)?;
-                until = match (until, since) {
-                    (Some(known), Some(since)) => Some(std::cmp::min(known, since)),
-                    (known, since) => known.or(since),
-                };
-            }
-            return self.changed(id, past.ended_by.clone(), until);
+            return self.changed(id, &past.scope, past.ended_by.clone());
         }
         if past.is_unplaced {
             return Ok((Became::Unplaced, None));
@@ -1052,18 +1045,32 @@ impl<'n, 'a> History<'n, 'a> {
         Ok((Became::Gone, None))
     }
 
-    /// What became of a fact that others followed, the first of them from `until`.
-    fn changed(
-        &mut self,
-        id: &str,
-        into: Vec<String>,
-        until: Option<String>,
-    ) -> Result<(Became, Option<String>), Stop> {
-        let since = self.gathered.since(id)?;
-        if since.is_some_and(|since| until.as_ref().is_some_and(|until| *until <= since)) {
+    /// What became of a fact that others followed, and until when it held. What is before what on the timeline of its
+    /// scope says it, and never the names of the points (R234).
+    fn changed(&mut self, id: &str, scope: &Value, into: Vec<String>) -> Result<(Became, Option<String>), Stop> {
+        // The starts of the followers that have one, each with its place.
+        let mut starts = vec![];
+        for one in &into {
+            if let Some(point) = self.gathered.taken(one, "starts at")? {
+                starts.push((self.gathered.place(scope, &point)?, point));
+            }
+        }
+        // Of several, which is first is known only when each has a place.
+        if starts.len() > 1 && starts.iter().any(|(place, _)| place.is_none()) {
+            return Ok((Became::Changed(into), None));
+        }
+        let Some((until, point)) = starts.into_iter().min_by_key(|(place, _)| *place) else {
+            return Ok((Became::Changed(into), None));
+        };
+        let since = match self.gathered.taken(id, "starts at")? {
+            Some(point) => self.gathered.place(scope, &point)?,
+            None => None,
+        };
+        // Where the order is not known, it is not said that it never held.
+        if since.zip(until).is_some_and(|(since, until)| until <= since) {
             return Ok((Became::NeverHeld(into), None));
         }
-        Ok((Became::Changed(into), until))
+        Ok((Became::Changed(into), self.gathered.date(&point)?))
     }
 
     /// The row of one fact that no history lists, and why it does not.
@@ -1308,6 +1315,8 @@ pub(super) struct Gathered<'n, 'a> {
     /// What corrected or removed them.
     others: BTreeMap<String, Value>,
     dates: BTreeMap<String, Option<String>>,
+    /// The places of the points of each scope that was asked about, or none where it is on the timeline of dates.
+    timelines: BTreeMap<String, Option<HashMap<String, i64>>>,
 }
 
 /// How many facts are counted for a table that shows only the first. Beyond that it says "at least".
@@ -1323,6 +1332,7 @@ impl<'n, 'a> Gathered<'n, 'a> {
             facts: BTreeMap::new(),
             others: BTreeMap::new(),
             dates: BTreeMap::new(),
+            timelines: BTreeMap::new(),
         }
     }
 
@@ -1392,6 +1402,28 @@ impl<'n, 'a> Gathered<'n, 'a> {
         let date = got["datums"][0]["content"].as_str().map(str::to_owned);
         self.dates.insert(point.into(), date.clone());
         Ok(date)
+    }
+
+    /// Where a point stands on the timeline of a scope, or none when it has no place there.
+    fn place(&mut self, scope: &Value, point: &str) -> Result<Option<i64>, Stop> {
+        if let Some(scope) = scope.as_str() {
+            if !self.timelines.contains_key(scope) {
+                // What holds is worked out from all the points, also from those that the view does not show.
+                let asked = json!({ "view": self.names.view_if_any(), "only": "every" });
+                let got = self
+                    .names
+                    .ask(&json!({ "do": "timeline", "scope": scope, "asked": asked }))?;
+                let places = got["points"].as_array().map(|points| {
+                    let points = points.iter().filter_map(|point| point.as_str().map(str::to_owned));
+                    points.zip(0..).collect()
+                });
+                self.timelines.insert(scope.to_owned(), places);
+            }
+            if let Some(Some(places)) = self.timelines.get(scope) {
+                return Ok(places.get(point).copied());
+            }
+        }
+        Ok(self.date(point)?.as_deref().and_then(date_time))
     }
 
     fn since(&mut self, id: &str) -> Result<Option<String>, Stop> {

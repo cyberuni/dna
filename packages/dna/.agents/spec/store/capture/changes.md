@@ -452,6 +452,10 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
 
+the judge of the mended statements found it, after the review of dna#147 Updated through the command: text.
+
+the second round of the judge found it, after the review of dna#147 Updated through the command: text.
+
 ## R1134
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
@@ -464,9 +468,17 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
 
+the review of dna#147 found that an exclusion could take a view away (F150, F152) Updated through the command: text.
+
 ## R1137
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
+
+the review of dna#147 found that an exclusion could take a view away (F150, F152) Updated through the command: text.
+
+the owner answered Q103 on 2026-12-26: the view `main` can never be removed or erased, in place of the check for the last view (dna#147, decisions#D162). Updated through the command: text.
+
+the judge of the specs, in the round after the second review of dna#147 (J24) Updated through the command: text.
 
 ## R1138
 
@@ -475,3 +487,25 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 ## R1139
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
+
+## R1140
+
+the owner answered Q103 on 2026-12-26: the view `main` can never be removed or erased, in place of the check for the last view (dna#147, decisions#D162). The words are the agent's.
+
+## R1141
+
+the coordinator of dna#147 added this to the owner's rule on 2026-12-26 (decisions#D162). The words are the agent's.
+
+the judge of the specs, in the round after the second review of dna#147 (J19) Updated through the command: text.
+
+F201 of the third review of dna#147 gave a capture an edge of its own for this Updated through the command: text.
+
+the owner on 2026-12-27, to the coordinating agent, on the words of the refusal: "How about \"main is a built-in view and cannot be removed.\"?" (decisions#D162). The words for an erasure are the coordinating agent's. No behavior changed but the message. Updated through the command: text.
+
+## UC3.8
+
+F201 of the third review of dna#147, 2026-12-27 (decisions#D162). The words are the agent's. Added.
+
+## R1142
+
+F201 of the third review of dna#147: a raw capture could leave a view that includes nobody, with no way back. The words are the agent's.

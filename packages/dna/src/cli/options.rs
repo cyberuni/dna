@@ -11,7 +11,7 @@ use std::{collections::BTreeSet, fs, path::Path};
 const FOLDER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../apps/web/src/content/docs");
 const OVERVIEW: &str = "using/command-line.mdx";
 /// The groups that have a page of their own, which has to hold every command of the group.
-const GROUPS: [&str; 3] = ["datum", "fact", "alias"];
+const GROUPS: [&str; 4] = ["datum", "fact", "alias", "view"];
 
 const START: &str = "{/* options of dna ";
 const END: &str = "{/* end of options */}";
@@ -20,7 +20,7 @@ const ALWAYS: [&str; 4] = ["--store", "--format", "--full", "--help"];
 /// They go with the command, and mean the same everywhere.
 const SHARED: [&str; 2] = ["--by", "--view"];
 /// The settings of a question.
-const SETTINGS: [&str; 5] = ["--at", "--recorded-by", "--only", "--include-all", "--scope"];
+const SETTINGS: [&str; 5] = ["--at", "--recorded-by", "--only", "--all", "--scope"];
 
 fn flag(option: &Arg) -> String {
     format!("--{}", option.get_long().unwrap_or_default())
@@ -121,9 +121,11 @@ fn made(words: &str, only: &[&str]) -> String {
     if has_settings {
         also += " It also takes the [settings of a question](/dna/using/command-line/#choose-what-counts).";
     }
-    match own.is_empty() {
-        true => format!("{also}\n"),
-        false => format!("{}\n{also}\n", table(&own)),
+    match (own.is_empty(), also.is_empty()) {
+        (true, true) => "It has no options of its own.\n".into(),
+        (true, false) => format!("{also}\n"),
+        (false, true) => table(&own),
+        (false, false) => format!("{}\n{also}\n", table(&own)),
     }
 }
 

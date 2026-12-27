@@ -441,13 +441,15 @@ impl<'n, 'a> Known<'n, 'a> {
         self.connects(id, "member").zip(self.connects(id, "set"))
     }
 
-    fn is_erased(&self, id: &str) -> bool {
-        self.datums.get(id).is_some_and(|one| one["gone"] == "erased")
+    /// Whether it was erased and DNA has no name for it any more. One of which only the content was erased can have a name
+    /// still. It is told by that name then, and so is what changes in its fields.
+    fn is_nameless(&self, id: &str) -> bool {
+        !self.has_name(id) && self.datums.get(id).is_some_and(|one| one["gone"] == "erased")
     }
 
     /// The end of a place in a list by its name, or in words when it was erased.
     fn end(&self, id: &str, what: &str) -> String {
-        match !self.has_name(id) && self.is_erased(id) {
+        match self.is_nameless(id) {
             true => format!("a {what} that was erased"),
             false => self.name(id),
         }
@@ -711,18 +713,19 @@ impl<'n, 'a> Known<'n, 'a> {
         for reason in each(&report.because) {
             all.extend(self.reason(reason, is_unknown, &own, &report.id)?);
         }
-        // Of a thing that was erased as a whole, or of a place in a list with one, nothing else needs to be told.
+        // Of a thing that was erased and has no name left, or of a place in a list with one, nothing else is told.
         let erased = each(&report.because).filter(|reason| reason["cause"] == "erased");
         let erased: HashSet<&str> = erased.flat_map(|reason| strings(&reason["was"])).collect();
         let was: HashSet<&str> = each(&report.because)
             .flat_map(|reason| strings(&reason["was"]))
             .collect();
-        let is_erased = |thing: &str| {
-            let is_told = |end: &str| was.contains(end) && self.is_erased(end);
+        let is_left_out = |thing: &str| {
+            let is_told = |end: &str| was.contains(end) && self.is_nameless(end);
             let ends = self.place(thing);
-            erased.contains(thing) || ends.is_some_and(|(member, set)| is_told(member) || is_told(set))
+            erased.contains(thing) && self.is_nameless(thing)
+                || ends.is_some_and(|(member, set)| is_told(member) || is_told(set))
         };
-        all.retain(|line| line.is_named || !is_erased(&line.thing));
+        all.retain(|line| line.is_named || !is_left_out(&line.thing));
         let things: HashSet<&str> = all.iter().map(|line| line.thing.as_str()).collect();
         let is_own = things.iter().all(|thing| *thing == own);
         let mut lines: Vec<Reason> = vec![];
@@ -982,7 +985,7 @@ impl<'n, 'a> Known<'n, 'a> {
 
     /// The words for the list or the member of a place that a source tells of, when it was erased.
     fn erased_end(&self, source: &str, one: &str) -> Option<String> {
-        if self.has_name(one) || !self.is_erased(one) {
+        if !self.is_nameless(one) {
             return None;
         }
         // What the source is about is followed to a place in a list. What is said of others can be a long chain.
@@ -991,7 +994,7 @@ impl<'n, 'a> Known<'n, 'a> {
             if let Some((member, set)) = self.place(at) {
                 return match (set == one, member == one) {
                     (true, _) => Some("a list was erased".into()),
-                    (_, true) if self.is_erased(set) => Some("a member was erased".into()),
+                    (_, true) if self.is_nameless(set) => Some("a member was erased".into()),
                     (_, true) => Some(format!("a member of {} was erased", short(&self.name(set)))),
                     _ => None,
                 };

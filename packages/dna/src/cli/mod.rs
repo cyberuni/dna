@@ -7,6 +7,7 @@ mod encode;
 mod examples;
 mod facts;
 mod inbox;
+mod init;
 mod links;
 mod names;
 mod new_datum;
@@ -181,7 +182,9 @@ enum What {
         #[arg(long)]
         no_browser: bool,
     },
-    /// Views: what each includes of what was recorded, and how to read it
+    /// Make yourself and the first view of a store, `main`. Start here
+    Init(init::Init),
+    /// Views: whom each includes, and how it reads what they recorded
     View {
         #[command(subcommand)]
         what: Option<ViewDo>,
@@ -278,10 +281,17 @@ enum StoreDo {
 enum ViewDo {
     /// List the views of the store
     List,
-    /// Make a view: whose records it includes, and how to read them
-    New(views::New),
-    /// Change what a view includes, such as to include a person or a program
+    /// Make another view. It starts from the view in use: whom that one includes, and how it reads
+    Add(views::Add),
+    /// Include somebody in a view, or exclude somebody from it
     Change(views::Change),
+    /// Take a view away. Nothing that was recorded is deleted
+    Remove(views::Remove),
+    /// Show whom a view includes, since when, and how it reads
+    Show(views::Show),
+    /// What `add` was called before it was released
+    #[command(hide = true)]
+    New(views::New),
 }
 
 #[derive(Subcommand)]
@@ -428,8 +438,8 @@ fn field_is_a_fact_command(thing: &str, field: &str, history: bool, asked: &Aske
             words.extend([word(flag), word(value)]);
         }
     }
-    if asked.include_all {
-        words.push(word("--include-all"));
+    if asked.all {
+        words.push(word("--all"));
     }
     if history {
         words.push(word("--history"));
@@ -456,9 +466,9 @@ struct Asked {
     /// Count only what these recorded, in place of what the view includes
     #[arg(long)]
     only: Vec<String>,
-    /// Count what everyone recorded, whatever the view includes
+    /// Include what anyone recorded, whatever the view includes. It needs no view
     #[arg(long, conflicts_with = "only")]
-    include_all: bool,
+    all: bool,
 }
 
 impl Asked {
@@ -476,7 +486,7 @@ impl Asked {
                 .collect();
             put("scopes", json!(scopes));
         }
-        if self.include_all {
+        if self.all {
             put("only", json!("every"));
         } else if !self.only.is_empty() {
             put("only", json!(self.only));

@@ -12,7 +12,7 @@ Most commands are a group and then what to do, such as `dna datum add`. Find you
 | [`dna datum`](/dna/commands/datum/) | Things and notes | `add`, `show`, `search`, `remove`, `erase` |
 | [`dna fact`](/dna/commands/fact/) | What you know about a thing | `add`, `change`, `correct`, `remove`, `show` |
 | [`dna alias`](/dna/commands/alias/) | Short texts that find a thing again | `add`, `change`, `remove`, `show`, `list` |
-| [`dna view`](/dna/commands/others/#views) | Whose datums count | `new`, `change`, `list` |
+| [`dna view`](/dna/commands/view/) | Whose datums you see | `add`, `change`, `remove`, `show`, `list` |
 | [`dna set`](/dna/commands/others/#lists) | Lists and outlines | `show`, `add`, `move` |
 | [`dna thread`, `dna inbox`](/dna/commands/others/#ask-somebody) | Messages, and those that wait for you | `list`, `read`, `post` |
 | [`dna change`](/dna/commands/others/#what-changed) | What was recorded, and when | `recent`, `list` |
@@ -21,6 +21,7 @@ Most commands are a group and then what to do, such as `dna datum add`. Find you
 
 | Command | It is for |
 | --- | --- |
+| [`dna init`](/dna/commands/others/#begin) | Yourself and the first view of a new store |
 | [`dna open`](/dna/using/dashboard/) | The dashboard in your browser |
 | [`dna mcp`](/dna/using/agents/), `dna skill` | Giving an agent the store, and its instructions |
 | [`dna do`](/dna/commands/others/#requests-as-json) | Any request as JSON, for programs |
@@ -101,7 +102,7 @@ An exact match wins over one that differs by letter case. A text that leads to n
 
 - **A person,** as in `--by`, `--awaits` and `--only`, is one that the view includes. Otherwise the refusal offers `dna view change`.
 - **A field** is found by its name, such as `job`. The name of a thing is never taken for a field.
-- **A new person** is made only by `dna view new` and `dna view change`. The answer lists each new one under `new`.
+- **A new person** is made only by `dna init`, `dna view add` and `dna view change`. The answer lists each new one under `new`.
 - **`dna do`** takes identities, as its JSON has them.
 
 ## Say who speaks, and who counts
@@ -143,7 +144,7 @@ help[1]:
   dna fact show Ann job --history --view notebook
 ```
 
-{/* options of dna fact show: --history --at --recorded-by --only --include-all --scope */}
+{/* options of dna fact show: --history --at --recorded-by --only --all --scope */}
 
 | Option | What it does |
 | --- | --- |
@@ -151,7 +152,7 @@ help[1]:
 | `--at <at>` | As it was in the world at a date, or at a point on a timeline |
 | `--recorded-by <recorded-by>` | As recorded by a time, or by a point |
 | `--only <only>` | Count only what these recorded, in place of what the view includes |
-| `--include-all` | Count what everyone recorded, whatever the view includes |
+| `--all` | Include what anyone recorded, whatever the view includes. It needs no view |
 | `--scope <scopes>` | Ask in this scope, such as a story. `none` stands for facts in no scope |
 
 {/* end of options */}
@@ -186,7 +187,7 @@ In an answer, the name of a part has `_` between its words, so that a program ca
 | Variable | What it sets |
 | --- | --- |
 | `DNA_STORE` | The file of the store, as `--store` does. Without it, your own store in `$XDG_DATA_HOME/dna/store.dna`, which is `~/.local/share/dna/store.dna` unless you changed it. See [How many stores](/dna/using/stores/) |
-| `DNA_VIEW` | The view, for each command that uses one. Only `dna view change` has you name the view |
+| `DNA_VIEW` | The view, for each command that uses one. The only view of a store needs no name. `dna view change`, `show` and `remove` have you name the view |
 | `DNA_BY` | Who is speaking, for every command that takes `--by`, and for `dna mcp` |
 
 An option wins over its variable.

@@ -72,6 +72,8 @@ Revised on 2026-12-24 for cyberuni/dna#32 (the command line follows AXI). The ol
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
 
+The judge of the joined text with dna#129, 2026-12-27 (J38): the question for the views, which a command that does not say who acts can send, was not told of here. The words are the agent's. Updated through the command: text.
+
 ## UC19.4
 
 From the decision graph, for cyberuni/dna#32.
@@ -308,9 +310,15 @@ Revised on 2026-12-24 after the cold judge's first round. Updated through the co
 
 Revised on 2026-12-24 after the cold judge's second round. Updated through the command: text.
 
+The judge of the joined text with dna#129, 2026-12-27 (J38): the question for the views, which a command that does not say who acts can send, was not told of here. The words are the agent's. Updated through the command: text.
+
 ## R524
 
 See UC19.2.
+
+The judge of the joined text with dna#129, 2026-12-27 (J38): the question for the views, which a command that does not say who acts can send, was not told of here. The words are the agent's. Updated through the command: text.
+
+The judge's round of 2026-12-27 after J37 was mended (J40 to J44): the words said more than DNA does. They say now what is so, and Q144, Q145 and Q146 keep the rest open. No behavior changed. The words are the agent's. Updated through the command: text.
 
 ## R525
 
@@ -722,6 +730,8 @@ The brief of the work moved the search and the kept answers to other commands, 2
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). `datum remove`. Updated: text.
 
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
+
 ## R575
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). cyberuni/dna#32 proposes the defaults in a table.
@@ -798,6 +808,10 @@ Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: 
 
 The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text, after a cold judge of the spec.
 
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
+
+Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
 ## R579
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -840,6 +854,10 @@ The brief of the work moved the search and the kept answers to other commands, 2
 
 Revised on 2026-12-25 after the second round of a cold judge of the spec (decisions#D150). Updated: text.
 
+The owner asked on 2026-12-26 what a refusal says in a store with 50 views (decisions#D163). It has to stay as short as with two. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26 (decisions#D163): two people could build it in two ways. Updated: text. Updated through the command: text.
+
 ## R582
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Q3 of cyberuni/dna#32.
@@ -866,6 +884,18 @@ The option `--starts` is now `--since`, 2026-12-25 (decisions#D147). Updated: te
 
 `datum add`, `datum show`, and `datum` alone use the only view of a store, 2026-12-25 (decisions#D148). Updated: text.
 
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
+
+Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+Tried by hand in the review of dna#100, 2026-12-26 (decisions#D162, decisions#D163). After a second view, and with the name of a removed one, a person was sent to a list and not to the next command. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26, after the review of dna#100 by hand (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+The judge's round of 2026-12-27 after J37 was mended (J40 to J44): the words said more than DNA does. They say now what is so, and Q144, Q145 and Q146 keep the rest open. No behavior changed. The words are the agent's. Updated through the command: text.
+
+The judge's round of 2026-12-27 (J50): a fourth case in which `init` is offered and is then refused. It is kept open as Q148, for [dna#172](https://github.com/cyberuni/dna/issues/172). No behavior changed. The words are the agent's. Updated through the command: text.
+
 ## R584
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -882,6 +912,10 @@ The owner approved that `dna datum` shows the newest things and notes, 2026-12-2
 
 The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
 
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
+
+Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
 ## R585
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -895,6 +929,10 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 Independent spec judge, 2026-12-25, after the rename (decisions#D144). It did not say that the old variable is refused here too.
 
 The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
+
+Cold judge, 2026-12-26, first round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
 ## R586
 
@@ -922,6 +960,8 @@ The key 32 was changed through the command to cli-issue (.agents/spec/store/reac
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
+
 ## R880
 
 Agent's choice, 2026-12-24 (decisions#D123). Commands took identities only, so common jobs needed one command to find a number and another to use it.
@@ -940,6 +980,8 @@ Letter case is read as R1002 says, and `datum find` is gone (decisions#D146). Up
 
 `datum capture` went, 2026-12-25 (decisions#D148). Updated: text.
 
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
+
 ## R881
 
 Agent's choice, 2026-12-24 (decisions#D123). A wrong or a shared handle must not change, or erase, some other datum.
@@ -951,6 +993,10 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Upda
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 A name is now read wherever a datum is taken, so a text can lead to none or to several by name too (decisions#D145). Updated: text.
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
+
+Cold judge, 2026-12-26, first round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
 ## R882
 
@@ -976,6 +1022,8 @@ An exact alias or name of a datum that is not included is not passed over (decis
 
 `datum capture` went, 2026-12-25 (decisions#D148). Updated: text.
 
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
+
 ## R883
 
 Agent's choice, 2026-12-24 (decisions#D123). A handle and a voice are read in an instance, so each command that reads one must be able to name it.
@@ -992,6 +1040,10 @@ The owner approved that `drop-replaced` leaves the command line, 2026-12-25 (dec
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
 
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D163.
+
+Cold judge, 2026-12-26, first round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
 ## R884
 
 Agent's choice, 2026-12-24 (decisions#D123). An agent sets who it is once, as it already does for `mcp`.
@@ -999,6 +1051,8 @@ Agent's choice, 2026-12-24 (decisions#D123). An agent sets who it is once, as it
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Updated through the command: text.
 
 Agent's choice, 2026-12-24 (decisions#D123). `mcp` takes `--by` and needs none. Updated through the command: text.
+
+The judge of the joined text with dna#129, 2026-12-27 (J38): the question for the views, which a command that does not say who acts can send, was not told of here. The words are the agent's. Updated through the command: text.
 
 ## R885
 
@@ -1118,6 +1172,8 @@ A value that was planned for later could be neither seen nor cancelled, 2026-12-
 
 A second independent review found that the history of a field with 2,000 values took minutes to order, 2026-12-25 (decisions#D147). Updated: text.
 
+Cold judge, 2026-12-26, third round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
 ## R892
 
 Agent's choice, 2026-12-24 (decisions#D123). Only the dashboard showed what waits for a person. The rule is that of its inbox (browse#{R669, R674, R675}).
@@ -1148,6 +1204,14 @@ Updated with the word `alias` (decisions#D145). That a name someone included has
 
 A name that one datum has includes that datum, where it made a second one (decisions#D145). Updated: text.
 
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
+
+Cold judge, 2026-12-26, fourth round on dna#100 (decisions#D162, decisions#D163). Two people could build it in two ways. Updated: text. Updated through the command: text.
+
+the review of dna#147 found that an alias made a second person (F151) Updated through the command: text.
+
+the owner answered Q107 on 2026-12-26: "include" in place of "count" for what a view includes Updated through the command: text.
+
 ## R896
 
 Agent's choice, 2026-12-24 (decisions#D123). An addition by someone who does not count has no effect (store#R18), and a second person with the name of a voice could not be told from the first.
@@ -1161,6 +1225,14 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums, and app
 Second code review, 2026-12-25 (decisions#D144). One command could include two of one name, whom no name could tell apart later.
 
 The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
+
+Cold judge, 2026-12-26, first round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+F200 of the third review of dna#147 Updated through the command: text.
 
 ## R897
 
@@ -1179,6 +1251,12 @@ Independent review, 2026-12-25 (decisions#D146). `view new --by Bob` set the vie
 The owner approved this fix, 2026-12-25 (decisions#D146). `view new` read `--by` as it read `--include`, so `--by Dee` was refused when the view in use included one Dee and the store held another. In every other command `--by Dee` takes the included one. `--by` of `view new` now takes it too, and only then looks at the others. `--include` is unchanged, except that the same text as `--by` means the same one. The answer now shows who was taken for `--by` by name and identity. Updated: text.
 
 The name was read in the new view, which may not include who gave it, so one that was not included showed no name. Found in review, 2026-12-25 (decisions#D146).
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
+
+Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+the review of dna#147 found that an alias made a second person (F151) Updated through the command: text.
 
 ## R898
 
@@ -1201,6 +1279,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From the decision graph.
 Agent's choice, 2026-12-24 (decisions#D123). `set` is the model's word, and a list is read with a command about sets. It replaces `datum members`.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+Cold judge, 2026-12-26, third round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
 ## R900
 
@@ -1288,6 +1368,10 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D163.
+
+Cold judge, 2026-12-26, first round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
 ## UC20.7
 
 Agent's choice, 2026-12-24 (decisions#D123). From the decision graph.
@@ -1330,6 +1414,8 @@ The rename of 2026-12-25 (decisions#D144). An old name that was ignored without 
 
 Independent spec judge, 2026-12-25, after the rename (decisions#D144). A handle may have the old name of a word, `view new` and the tools for agents were left out, and so was E507.
 
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
+
 ## R984
 
 The owner approved `alias add` as the command, 2026-12-25 (decisions#D145). Added.
@@ -1359,6 +1445,8 @@ So that two of one name can be told apart without another option (decisions#D145
 ## R989
 
 A mistyped name silently made a datum (decisions#D145). Added. Also tells what was there before (decisions#D145).
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
 
 ## R990
 
@@ -1423,6 +1511,8 @@ Independent review, 2026-12-25 (decisions#D146). Points to R897 for `view new --
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). The commands have new names. Updated: text.
 
 A field that was used was named only when it was the only one, found by a review, 2026-12-25 (decisions#D147). Updated: text.
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
 
 ## R1004
 
@@ -1527,6 +1617,8 @@ A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The m
 A link and a word are not one kind of data, 2026-12-25 (decisions#D148). Updated: text.
 
 The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
+
+Cold judge, 2026-12-26, third round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
 ## R1025
 
@@ -1654,6 +1746,10 @@ The table `connects` had no limit, found by an independent review, 2026-12-25 (d
 
 The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
 
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D163.
+
+Cold judge, 2026-12-26, first round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
 The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8111888021), 2026-12-26 (decisions#D160). Updated: text.
 
 ## R1049
@@ -1663,6 +1759,10 @@ The owner approved that `dna datum` shows the newest things and notes, 2026-12-2
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
 
 `--full` printed the raw answer, found by an independent review, 2026-12-25 (decisions#D148). Updated: text.
+
+the review of dna#147 found an offered command that was refused (F158) Updated through the command: text.
+
+the second round of the judge found it, after the review of dna#147 Updated through the command: text.
 
 ## R1050
 
@@ -1780,6 +1880,12 @@ The review of [dna#143](https://github.com/cyberuni/dna/pull/143), 2026-12-27, d
 
 [dna#157](https://github.com/cyberuni/dna/issues/157), 2026-12-26, from the review of [dna#154](https://github.com/cyberuni/dna/pull/154): another person of the same name was told as said again, and a plan for another day as the same plan. The words are the agent's choice. Updated: text.
 
+[dna#157](https://github.com/cyberuni/dna/issues/157), 2026-12-27, from the judge's round after the merge of [dna#164](https://github.com/cyberuni/dna/pull/164): the statement did not say whose missing name leaves out the name before a removal (J28), whether an erasure that leaves a name is meant (J29), and whether a member and a set that were both erased are one reason or two (J30). The words now say what DNA does already. No behavior changed. The words are the agent's. Updated through the command: text.
+
+The judge's round of 2026-12-27 after J31: the statement did not say how an erased member or list that is itself a source is named (J33), and DNA left out a changed value in a field of a thing of which only the content was erased (J32). J32 is mended in the code, and the words say it now. Q67 is new. The words are the agent's. Updated through the command: text.
+
+The judge's fourth round, 2026-12-27: the statement did not say where an erased thing without a name is called in words and where by its identity (J34), and it left open more than Q67 asked (J36). It says now also what DNA does when an erased source tells of an erased thing, and Q68 asks whether that is right (J35). No behavior changed. The words are the agent's. Updated through the command: text.
+
 ## R1082
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
@@ -1797,6 +1903,8 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 ## R1085
 
 An independent review of the work found that a field that only others use was not found, 2026-12-26 (decisions#D150). Added.
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D163.
 
 ## R1101
 
@@ -1829,6 +1937,12 @@ An independent review of dna#125, 2026-12-26 (decisions#D154). An edit from an e
 Cold judge, 2026-12-26, in the first of the two rounds that were allowed after the stop. It was not clear which text is given, how short it is, and which past a question means, and the name of the output field was pinned. Updated: text. Updated through the command: text.
 
 Cold judge, 2026-12-26, in the second of the two rounds that were allowed after the stop. A question has two times, and it was not clear what is cut. No judge has read this text yet. Updated: text. Updated through the command: text.
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D163.
+
+Cold judge, 2026-12-26, first round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
 ## UC17.13
 
@@ -1952,6 +2066,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
 
+F200 of the third review of dna#147 Updated through the command: text.
+
 ## R1174
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
@@ -1987,3 +2103,107 @@ A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). 
 The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8111888021), 2026-12-26 (decisions#D160). What programs get keeps its word by the choice of the agent. Added.
 
 The review of [dna#144](https://github.com/cyberuni/dna/pull/144), 2026-12-27, decided by the coordinating agent. Only the reason changed. Updated: text.
+
+## R1177
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
+
+Cold judge, 2026-12-26, first round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+Tried by hand in the review of dna#100, 2026-12-26 (decisions#D162, decisions#D163). After a second view, and with the name of a removed one, a person was sent to a list and not to the next command. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26, after the review of dna#100 by hand (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+the review of dna#147 found that an alias made a second person (F151), and that an empty name was taken (F158) Updated through the command: text.
+
+the judge of the mended statements found it, after the review of dna#147 Updated through the command: text.
+
+the second round of the judge found it, after the review of dna#147 Updated through the command: text.
+
+F163 of the second review of dna#147 Updated through the command: text.
+
+the judge of the specs, in the round after the second review of dna#147 (J18, J22) Updated through the command: text.
+
+## R1184
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
+
+Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26, after the review of dna#100 by hand (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+The judge of the joined text with dna#129, 2026-12-27 (J37, J38): `init` was offered where it is refused, because something of a store is left there, and the question for the views could end another service without a word here. The coordinating agent decided it. The words are the agent's. Updated through the command: text.
+
+The judge's round of 2026-12-27 after J37 was mended (J40 to J44): the words said more than DNA does. They say now what is so, and Q144, Q145 and Q146 keep the rest open. No behavior changed. The words are the agent's. Updated through the command: text.
+
+The judge's round of 2026-12-27 on the mended words (J45 to J49), each tried by hand. The words left out a service that does not answer and the usual place, and said too much of `service stop`. They say now what DNA does. No behavior changed. The words are the agent's. Updated through the command: text.
+
+The judge's round of 2026-12-27 (J51), tried by hand: the folder is made only when neither `--store` nor `DNA_STORE` names a store. No behavior changed. The words are the agent's. Updated through the command: text.
+
+The judge's round of 2026-12-27 (J50): a fourth case in which `init` is offered and is then refused. It is kept open as Q148, for [dna#172](https://github.com/cyberuni/dna/issues/172). No behavior changed. The words are the agent's. Updated through the command: text.
+
+## R1179
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
+
+Tried by hand in the review of dna#100, 2026-12-26 (decisions#D162, decisions#D163). After a second view, and with the name of a removed one, a person was sent to a list and not to the next command. Updated: text. Updated through the command: text.
+
+the owner on 2026-12-27, to the coordinating agent, on the words of the note after a second view: "maybe don't need to count and or maybe showing the hierarchy of views?" (decisions#D163). The new words are the coordinating agent's. No behavior changed but the message. Updated through the command: text.
+
+## R1180
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
+
+Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+F162 of the second review of dna#147 Updated through the command: text.
+
+the judge of the specs, in the round after the second review of dna#147 (J21) Updated through the command: text.
+
+## R1181
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
+
+Cold judge, 2026-12-26, first round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+the owner answered Q103 on 2026-12-26: the view `main` can never be removed or erased, in place of the check for the last view (dna#147, decisions#D162). F162 of its review: a view that was erased cannot come back. Updated through the command: text.
+
+the judge of the specs, in the round after the second review of dna#147 (J17) Updated through the command: text.
+
+## R1182
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D163). The form is the agent's choice. Added.
+
+## R1183
+
+Tried by hand in the review of dna#100, 2026-12-26 (decisions#D163). Assumed: R1183, what a refusal says when several views are there and none is named.
+
+Cold judge, 2026-12-26, after the review of dna#100 by hand (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+The owner asked on 2026-12-26 what a refusal says in a store with 50 views (decisions#D163). It has to stay as short as with two. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26 (decisions#D163): two people could build it in two ways. Updated: text. Updated through the command: text.
+
+the review of dna#147 found that an alias made a second person (F151) Updated through the command: text.
+
+the owner on 2026-12-27, to the coordinating agent, on the words of the note after a second view: "maybe don't need to count and or maybe showing the hierarchy of views?" (decisions#D163). The new words are the coordinating agent's. No behavior changed but the message. Updated through the command: text.
+
+## R1185
+
+the review of dna#147 found that a removed view was called unknown (F155)
+
+the judge of the mended statements found it, after the review of dna#147 Updated through the command: text.
+
+the second round of the judge found it, after the review of dna#147 Updated through the command: text.
+
+the third round of the judge found it, after the review of dna#147 Updated through the command: text.
+
+the third round of the judge found it, after the review of dna#147 Updated through the command: text.
+
+F162 of the second review of dna#147 Updated through the command: text.
+
+the judge of the specs, in the round after the second review of dna#147 (J22) Updated through the command: text.

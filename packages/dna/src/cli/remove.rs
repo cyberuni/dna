@@ -77,7 +77,7 @@ impl Remove {
             return facts::Remove::one(&self.datum, &self.by, self.view.clone()).run(cli);
         }
         let request = json!({ "do": "remove", "datum": id, "by": by, "view": view });
-        let answer = names.ask(&request).map_err(|stop| self.refused(stop, &view))?;
+        let answer = names.ask(&request).map_err(|stop| self.refused(&names, stop, &view))?;
         if cli.out.is_json() {
             cli.out.json(&answer);
             return Ok(());
@@ -169,11 +169,14 @@ impl Remove {
     }
 
     /// A refusal with the command that helps: to bring back what is removed, or to show what is in its way.
-    fn refused(&self, stop: Stop, view: &str) -> Stop {
+    fn refused(&self, names: &Names<'_>, stop: Stop, view: &str) -> Stop {
         stop.map_refused(|refused| {
             let found = || strings(&refused["found"]).take(MOST_OFFERED);
             let offered = match refused["cause"].as_str() {
-                Some("already-removed") => found().map(|by| self.typed(by)).collect(),
+                Some("already-removed") => found()
+                    .filter(|by| names.stays(by).is_none())
+                    .map(|by| self.typed(by))
+                    .collect(),
                 Some("corrected") => found().map(|id| command(&["datum", "show", id])).collect(),
                 Some("field-in-use" | "erased" | "no-end") => {
                     vec![[command(&["datum", "show"]), written(&[&self.datum])].concat()]

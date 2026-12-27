@@ -30,6 +30,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     /// The removals in effect of a datum that is for itself, such as a thing or a note. A fact, a membership and an alias
     /// have none here, since what they tell of says when they hold (R1032).
     pub fn thing_removed_by(&self, id: Id) -> Result<Vec<Id>, Refusal> {
+        if self.without.contains(&id) {
+            return Ok(vec![id]);
+        }
         // Asked of everything that an answer has, and mostly nothing ever removed it.
         if id.is_vocabulary() || !self.has_role(id, v::REMOVES)? && self.held(id)?.one(v::REPLACES).is_none() {
             return Ok(vec![]);
@@ -44,6 +47,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     pub fn is_away(&self, id: Id) -> Result<bool, Refusal> {
         if self.thing_removed_by(id)?.is_empty() {
             return Ok(false);
+        }
+        if let Some(judge) = self.judge_of(id)? {
+            return judge.is_away(id);
         }
         let merged = self.all_merged(id)?;
         if let Some(known) = self.away.borrow().get(&merged[0]) {

@@ -32,18 +32,19 @@ pub fn is_new_word(text: &str) -> bool {
 pub fn typed(old: &str, words: &[String]) -> Option<&'static str> {
     Some(match old {
         "instance" => "view",
-        "set-up" => "new",
+        "set-up" => "add",
+        "--include-all" => "--all",
         "add-voice" => "change",
         "--handle" => "--alias",
         "--instance" | "-i" => "--view",
         "--voice"
-            if words
-                .windows(2)
-                .any(|two| two == ["view", "new"] || two == ["view", "change"]) =>
+            if words.windows(2).any(|two| {
+                ["add", "new", "set-up"].iter().any(|verb| two == ["view", verb]) || two == ["view", "change"]
+            }) =>
         {
             "--include"
         }
-        "--voice" if every_voice(words) => "--include-all",
+        "--voice" if every_voice(words) => "--all",
         "--voice" => "--only",
         _ => return None,
     })

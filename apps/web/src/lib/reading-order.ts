@@ -35,6 +35,7 @@ export const readingOrder: (Entry | Group)[] = [
 			{ label: 'dna datum', link: '/commands/datum/' },
 			{ label: 'dna fact', link: '/commands/fact/' },
 			{ label: 'dna alias', link: '/commands/alias/' },
+			{ label: 'dna view', link: '/commands/view/' },
 			{ label: 'The others', link: '/commands/others/' },
 		],
 	},

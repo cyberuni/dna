@@ -206,7 +206,7 @@ fn the_time_of_a_recording_is_called_recorded_at() {
             "R1178: {typed:?}: {out}"
         );
     }
-    ada.done(&["view", "new", "second", "--by", &ada.me]);
+    ada.done(&["view", "add", "second", "--by", &ada.me]);
     let mut command = std::process::Command::new(super::DNA);
     super::Place::set(&mut command, ada.place.folder.path());
     let bare = command

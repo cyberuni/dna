@@ -145,9 +145,9 @@ fn nothing_found_says_what_was_typed_and_offers_what_may_find_it() {
         "R1077"
     );
     // A value that could link is offered with an `@`, and that finds it.
-    let next = offered(&ada, &["datum", "search", "guide=Ben", "--include-all"]);
+    let next = offered(&ada, &["datum", "search", "guide=Ben", "--all"]);
     assert!(
-        next.contains(&format!("dna datum search guide=@Ben --include-all {view}")),
+        next.contains(&format!("dna datum search guide=@Ben --all {view}")),
         "R1077: {next:?}"
     );
     // Not again what was typed.
@@ -370,7 +370,7 @@ fn the_only_view_needs_no_name_and_two_do() {
     let told = ada.place.run(&["datum", "search", "ben"]);
     assert_eq!(found(&told.out), [ben.as_str()], "R1075: {}", told.out);
     ada.follow_all(&told);
-    ada.done(&["view", "new", "second"]);
+    ada.done(&["view", "add", "second"]);
     let told = ada.place.run(&["datum", "search", "ben"]);
     assert!(
         told.status == 1 && told.out.contains("cause: no-view"),
@@ -470,7 +470,7 @@ fn every_stale_text_of_a_thing_is_shown_or_counted() {
 #[test]
 fn what_only_others_named_is_found_when_their_datums_are_read() {
     let World { ada, .. } = world();
-    ada.done(&["view", "new", "solo", "--by", "Zed", "--include", "Zed"]);
+    ada.done(&["view", "add", "solo", "--by", "Zed", "--include", "Zed"]);
     let zed = |typed: &[&str]| {
         let mut command = ada.command(typed);
         command.env("DNA_VIEW", "solo").env("DNA_BY", "Zed");
@@ -489,7 +489,7 @@ fn what_only_others_named_is_found_when_their_datums_are_read() {
         .as_str()
         .unwrap()
         .to_owned();
-    for whose in [&["--include-all"][..], &["--only", &by]] {
+    for whose in [&["--all"][..], &["--only", &by]] {
         for typed in [
             &["datum", "search", "colour=red"][..],
             &["datum", "show", "car"],
@@ -510,7 +510,7 @@ fn what_only_others_named_is_found_when_their_datums_are_read() {
     let out = ada.done(&["datum", "search", "colour=red"]);
     assert!(out.contains("no field has the alias or the name"), "R1075: {out}");
     let own = ada.add(&["Our car", "colour=blue", "--alias", "car"]);
-    let out = ada.done(&["datum", "show", "car", "--include-all"]);
+    let out = ada.done(&["datum", "show", "car", "--all"]);
     assert!(out.contains(&format!("datum: {own}")), "R1085: {out}");
 }
 
@@ -922,7 +922,7 @@ fn a_source_that_the_view_does_not_count_is_not_lost() {
     let eve = ada.add(&["Eve"]);
     ada.done(&[
         "view",
-        "new",
+        "add",
         "both",
         "--by",
         &ada.me,

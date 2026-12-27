@@ -1,13 +1,13 @@
 ---
 title: The other commands
-description: Views, lists, messages, changes, the store and its service, requests as JSON, and updates.
+description: Beginning a store, lists, messages, changes, the store and its service, requests as JSON, and updates.
 ---
 
 These groups have no page of their own yet. For every option of a command, run it with `--help`, such as `dna set show --help`.
 
 | You want to | Command |
 | --- | --- |
-| Say whose datums count | [`dna view`](#views) |
+| Begin a new store | [`dna init`](#begin) |
 | Keep a list or an outline | [`dna set`](#lists) |
 | Write to somebody, and see what waits for you | [`dna thread`, `dna inbox`](#ask-somebody) |
 | See what was recorded last | [`dna change`](#what-changed) |
@@ -21,16 +21,15 @@ These groups have no page of their own yet. For every option of a command, run i
 
 The examples assume that `DNA_VIEW` and `DNA_BY` [are set](/dna/using/command-line/#say-who-speaks-and-who-counts).
 
-## Views
+## Begin
 
-A [view](/dna/concepts/views/) says whose datums count. The first command makes one that includes you. The second includes what Ben records too:
+DNA records who says each thing, so a new store begins with your name:
 
 ```sh
-dna view new notebook --by Ada
-dna view change notebook --include Ben
+dna init --by Ada
 ```
 
-`dna view list` shows each view, and whom it includes.
+This makes you and the first view, which is called `main` and includes you. In a store that has views already it makes nothing: it tells you the first one that includes you, and offers the same next steps. [Get started](/dna/start/#3-say-who-you-are) goes on from here, and [`dna view`](/dna/commands/view/) has the commands for more views.
 
 ## Lists
 

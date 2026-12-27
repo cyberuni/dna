@@ -1,28 +1,33 @@
 /**
- * Parts of the page `using/command-line` that are on other pages now. An address with such a part still leads there. The
- * browser alone knows the part of an address, so a small script on that page looks at it.
+ * Parts of pages that are on other pages now. An address with such a part still leads there. The browser alone knows the
+ * part of an address, so a small script on the old page looks at it.
  */
 import { defineRouteMiddleware } from '@astrojs/starlight/route-data'
 
-const from = 'using/command-line'
-
-/** Each heading that went, with the page that has it now, as seen from the old one. The heading kept its words. */
-export const moved: Record<string, string> = {
-	search: '../../commands/datum/',
-	'remove-and-bring-back': '../../commands/datum/',
-	'erase-for-good': '../../commands/datum/',
-	'ask-somebody': '../../commands/others/',
-	'requests-as-json': '../../commands/others/',
-	'capture-something-only-if-it-is-not-there-yet': '../../commands/others/',
-	'the-service': '../../commands/others/',
-	'check-a-store': '../../commands/others/',
-	'update-dna': '../../commands/others/',
+/** For each page, each heading that went, with the address that it has now, as seen from the old page. */
+export const moved: Record<string, Record<string, string>> = {
+	'using/command-line': {
+		search: '../../commands/datum/#search',
+		'remove-and-bring-back': '../../commands/datum/#remove-and-bring-back',
+		'erase-for-good': '../../commands/datum/#erase-for-good',
+		'ask-somebody': '../../commands/others/#ask-somebody',
+		'requests-as-json': '../../commands/others/#requests-as-json',
+		'capture-something-only-if-it-is-not-there-yet':
+			'../../commands/others/#capture-something-only-if-it-is-not-there-yet',
+		'the-service': '../../commands/others/#the-service',
+		'check-a-store': '../../commands/others/#check-a-store',
+		'update-dna': '../../commands/others/#update-dna',
+	},
+	'commands/others': { views: '../view/' },
 }
 
-export const script = `{const go=()=>{const part=location.hash.slice(1);const page=new Map(${JSON.stringify(Object.entries(moved))}).get(part);if(page)location.replace(page+'#'+part)};go();addEventListener('hashchange',go)}`
+/** Always the same. The addresses are in an attribute of its element, so no code is built from them. */
+export const script = `{const moved=JSON.parse(document.currentScript.dataset.moved);const go=()=>{const to=new Map(moved).get(location.hash.slice(1));if(to)location.replace(to)};go();addEventListener('hashchange',go)}`
+
+export const addresses = (page: string) => JSON.stringify(Object.entries(moved[page]))
 
 /** Starlight runs this for each page. */
 export const onRequest = defineRouteMiddleware(({ locals }) => {
 	const { id, head } = locals.starlightRoute
-	if (id === from) head.unshift({ tag: 'script', attrs: {}, content: script })
+	if (Object.hasOwn(moved, id)) head.unshift({ tag: 'script', attrs: { 'data-moved': addresses(id) }, content: script })
 })

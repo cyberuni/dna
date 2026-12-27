@@ -100,6 +100,7 @@ fn a_set_is_shown_in_order_with_what_is_left_out() {
     ada.not_understood(&["set", "add", &todo]);
     ada.not_understood(&["set", "add", &todo, &other, "--name", "x"]);
     ada.not_understood(&["set", "add", &todo, &other, "--alias", "x/y"]);
+    ada.done(&["view", "add", "second"]);
     let told = ada.place.run(&["set", "add", &todo, "--name", "x", "--by", &ada.me]);
     assert!(
         told.status == 1 && told.out.contains("cause: no-view"),

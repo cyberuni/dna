@@ -19,7 +19,9 @@ pub fn action(tool: &str) -> Option<&'static str> {
 const ACTIONS: &[&str] = &[
     "about",
     "views",
+    "view",
     "new-view",
+    "change-view",
     "capture",
     "post",
     "threads",
@@ -48,7 +50,7 @@ const ACTIONS: &[&str] = &[
 pub fn has_author(action: &str) -> bool {
     matches!(
         action,
-        "capture" | "post" | "edit" | "remove" | "erase" | "new-view" | "drop"
+        "capture" | "post" | "edit" | "remove" | "erase" | "new-view" | "change-view" | "drop"
     )
 }
 
@@ -196,18 +198,42 @@ pub fn all() -> Vec<Value> {
         tool("dna_about", "About this store", "Show the store and the last thing recorded.", &[], json!({}), reads()),
         tool("dna_views", "List views", "List the views: whose records each includes.", &[], json!({}), reads()),
         tool(
+            "dna_view",
+            "Show a view",
+            "Show one view: whom it includes, since when and by whom, who was excluded, and how it reads each field.",
+            &["view"],
+            json!({ "view": text("The view, by name or identity") }),
+            reads(),
+        ),
+        tool(
             "dna_new_view",
             "Set up a view",
-            "Set up a new view. Needed once for each use of DNA, before asking anything.",
+            "Set up a new view. A store needs one before anything can be asked. A name or an alias that a view of the \
+             store has for somebody means that one, and any other name makes a new person.",
             &["name"],
             json!({
                 "name": text("What to call it"),
-                "by": text("Who sets it up: an identity, or a name for a new person"),
-                "include": texts("Whose records the view includes: identities, or names for new people. What each recorded comes in, not the datum itself"),
+                "by": text("Who sets it up: an identity, a name or an alias, or a name for a new person"),
+                "include": texts("Whose records the view includes: identities, names or aliases, or names for new people. What each recorded comes in, not the datum itself"),
                 "may_erase": texts("Who else may erase"),
                 "reads": { "type": "object", "description": "Field to reading rule: current, every, or sum" },
                 "edits": { "type": "object", "description": "Field to what an ordinary edit means: happened or recorded wrongly" },
-                "may_drop": texts("Fields whose replaced facts may be dropped")
+                "may_drop": texts("Fields whose replaced facts may be dropped"),
+                "any_case": any_case()
+            }),
+            adds(),
+        ),
+        tool(
+            "dna_change_view",
+            "Change whom a view includes",
+            "Include and exclude, all or nothing. The view no longer includes what an excluded one recorded. It stays in the store.",
+            &["view"],
+            json!({
+                "view": text("The view to change, by name or identity"),
+                "by": text("Who changes it, whom the view must include"),
+                "include": texts("Whose records are to come in: identities, names or aliases. A name that nobody has makes a new person"),
+                "exclude": texts("Whose records the view is to include no longer: identities, names or aliases of those that the view includes"),
+                "any_case": any_case()
             }),
             adds(),
         ),
@@ -524,7 +550,8 @@ pub fn all() -> Vec<Value> {
             "Remove, or bring back",
             "Take a thing, a note, a fact, a list or a view away from now on. Nothing is deleted: it is in no search and no \
              list any more, no alias or name leads to it, and its identity still shows it. What links to it stays. The \
-             answer has the identity of the removal under `removal`. Give that as `datum` to bring back what it took away.",
+             answer has the identity of the removal under `removal`. Give that as `datum` to bring back what it took away. \
+             The first view of a store, such as `main`, is a built-in view and cannot be removed.",
             &["datum"],
             json!({
                 "datum": text("The identity of what to remove, or of the removal to take back"),

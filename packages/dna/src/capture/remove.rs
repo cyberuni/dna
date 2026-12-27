@@ -1,6 +1,6 @@
 //! Taking away what was recorded, and bringing it back (R1130 to R1139). Nothing is deleted.
 
-use super::{is_removed_view, views, Capture, CaptureRefusal, NewDatum, Ref};
+use super::{is_removed_view, lasting_among, views, would_be_removed, Capture, CaptureRefusal, NewDatum, Ref};
 use crate::{
     ask::{Made, Network, Reader, Refusal, Settings, Toward},
     datum::{vocabulary as v, Datum, Id},
@@ -63,14 +63,23 @@ impl Removing {
         }
         let reader = Reader::new(network, settings)?;
         let datum = reader.named(id)?;
+        // Of a view, the view itself says what counts, whatever view is in use (R1137).
+        let about = match datum.is_removal() {
+            true => reader.removes_in_the_end(id)?,
+            false => vec![id],
+        };
+        let all = views(network)?;
+        let of_views: Vec<Id> = about.into_iter().filter(|one| all.contains(one)).collect();
+        let reader = match of_views.first() {
+            Some(view) => Reader::of_view_itself(network, *view, settings.now)?,
+            None => reader,
+        };
         let removes = match datum.is_removal() {
             true => vec![id],
             false => what_goes(&reader, &datum)?,
         };
         can_go(&reader, &datum)?;
-        if views(network)?.contains(&id) {
-            can_view_go(network, settings, id, by)?;
-        }
+        can_views_change(network, settings, (&of_views, &removes), by)?;
         let about = match datum.is_removal() {
             true => reader.removes_in_the_end(id)?,
             false => removes.clone(),
@@ -180,16 +189,35 @@ fn is_field_in_use<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Resul
     Ok(false)
 }
 
-fn can_view_go<N: Network + ?Sized>(network: &N, settings: &Settings, view: Id, by: Id) -> Result<(), RemoveRefusal> {
-    if settings.view == Some(view) {
-        return Err(RemoveRefusal::ViewInUse(view));
+/// Whether somebody can remove some views, or a removal of them: one whom each view includes. The one that always stays
+/// does not go then, and neither does the one in use. `removes` is what the removal names, with the views that were
+/// merged.
+fn can_views_change<N: Network + ?Sized>(
+    network: &N,
+    settings: &Settings,
+    (views, removes): (&[Id], &[Id]),
+    by: Id,
+) -> Result<(), RemoveRefusal> {
+    if views.is_empty() {
+        return Ok(());
     }
-    let its_own = Reader::new(network, &Settings::of(view, settings.now))?;
-    if !its_own.schema().includes.contains(&by) {
-        return Err(RemoveRefusal::ViewOfOthers(view));
+    if let Some(view) = lasting_among(network, removes)? {
+        return Err(CaptureRefusal::Stays(view).into());
     }
-    if is_removed_view(network, view)? {
-        return Err(RemoveRefusal::Already(view, its_own.thing_removed_by(view)?));
+    for view in views {
+        if settings.view == Some(*view) && removes.contains(view) {
+            return Err(RemoveRefusal::ViewInUse(*view));
+        }
+        let its_own = Reader::of_view_itself(network, *view, settings.now)?;
+        if !its_own.schema().includes.contains(&by) {
+            return Err(RemoveRefusal::ViewOfOthers(*view));
+        }
+        if removes.contains(view) && is_removed_view(network, *view)? {
+            return Err(RemoveRefusal::Already(*view, its_own.thing_removed_by(*view)?));
+        }
     }
-    Ok(())
+    match settings.view.filter(|used| views.contains(used)) {
+        Some(used) if would_be_removed(network, used, removes)? => Err(RemoveRefusal::ViewInUse(used)),
+        _ => Ok(()),
+    }
 }

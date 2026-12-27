@@ -1,7 +1,7 @@
 use super::record;
 use crate::{
     ask::{person, Made, Network, Refusal, Schema, Toward},
-    capture::{runner, Written},
+    capture::{lasting_among, runner, Written},
     datum::{vocabulary as v, Content, Datum, Id, Link, Recording},
 };
 use std::collections::HashSet;
@@ -48,6 +48,8 @@ pub enum EraseRefusal {
     NoDatum,
     /// The view in use is not erased as a whole (R1166).
     ViewInUse(Id),
+    /// This view always stays (capture#R1141).
+    Stays(Id),
     Asking(Refusal),
 }
 
@@ -177,6 +179,11 @@ pub fn plan_erasure<N: Network + ?Sized>(
     };
     let allowed = allowed || runner(network)? == Some(request.by);
     let named = datums.clone();
+    if request.what != What::OnlyFields {
+        if let Some(view) = lasting_among(network, &named)? {
+            return Err(EraseRefusal::Stays(view));
+        }
+    }
     if request.what == What::Whole {
         if let Some(view) = request.view.filter(|view| named.contains(view)) {
             return Err(EraseRefusal::ViewInUse(view));

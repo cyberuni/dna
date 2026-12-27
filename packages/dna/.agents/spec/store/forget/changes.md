@@ -298,6 +298,8 @@ The fault report [dna#137](https://github.com/cyberuni/dna/issues/137), 2026-12-
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
 
+the owner answered Q103 on 2026-12-26: the view `main` can never be removed or erased, in place of the check for the last view (dna#147, decisions#D162). Updated through the command: text.
+
 ## R1177
 
 The review of [dna#135](https://github.com/cyberuni/dna/pull/135), 2026-12-26, decided by the coordinating agent (decisions#D151). The form is the agent's choice. Added.

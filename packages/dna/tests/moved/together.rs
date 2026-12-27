@@ -100,7 +100,7 @@ fn a_log_is_not_judged_by_what_another_store_shares() {
     let (place, mut said) = Place::new();
     place.stop();
     said.extend(place.say("a/x.dna", "newest", 2).unwrap());
-    place.dna("b/x.dna", &["view", "new", "home", "--by", "Ada"]).unwrap();
+    place.dna("b/x.dna", &["view", "add", "home", "--by", "Ada"]).unwrap();
     place.say("b/x.dna", &"y".repeat(20_000), 9).unwrap();
     let other = Connection::open(place.at("b/x.dna")).unwrap();
     other.query_row("select count(*) from datum", [], |_| Ok(())).unwrap();
@@ -120,7 +120,7 @@ fn a_log_is_not_judged_by_what_another_store_shares() {
 fn a_log_that_was_written_over_goes_into_no_store() {
     for is_moved in [true, false] {
         let (place, said) = Place::new();
-        place.dna("b/x.dna", &["view", "new", "home", "--by", "Ada"]).unwrap();
+        place.dna("b/x.dna", &["view", "add", "home", "--by", "Ada"]).unwrap();
         place.say("b/x.dna", "other", 5).unwrap();
         let service = place.process("a/x.dna");
         let store = if is_moved { "c/x.dna" } else { "a/x.dna" };
@@ -153,7 +153,7 @@ fn a_log_that_was_written_over_goes_into_no_store() {
 #[test]
 fn questions_show_nothing_of_a_log_that_was_written_over() {
     let (place, _) = Place::new();
-    place.dna("b/x.dna", &["view", "new", "home", "--by", "Ada"]).unwrap();
+    place.dna("b/x.dna", &["view", "add", "home", "--by", "Ada"]).unwrap();
     place.say("b/x.dna", "other", 12).unwrap();
     place.dna("a/x.dna", &["change", "list"]).unwrap();
     place.copies("b/x.dna", "a/x.dna", &["-wal"]);

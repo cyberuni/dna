@@ -1074,6 +1074,8 @@ Revised again on 2026-12-25 after a third cold judge (decisions#D148). Updated: 
 
 The commands followed merges with one request for each, and read each merged datum with a list of all the others, 2026-12-26 ([dna#118](https://github.com/cyberuni/dna/issues/118), decisions#D153). Updated: text.
 
+the judge of the specs, in the last round on dna#147 (J26) Updated through the command: text.
+
 ## UC49
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
@@ -1266,6 +1268,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 The review of [dna#135](https://github.com/cyberuni/dna/pull/135), 2026-12-26, decided by the coordinating agent (decisions#D151). Updated: text.
 
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
+
 ## R1146
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
@@ -1273,6 +1277,10 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 ## R1147
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
+
+the review of dna#147 found that an exclusion could take a view away (F150, F152) Updated through the command: text.
+
+the judge of the specs, in the last round on dna#147 (J27) Updated through the command: text.
 
 ## R1148
 

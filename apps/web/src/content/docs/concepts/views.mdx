@@ -6,7 +6,7 @@ description: A view includes what was recorded by the datums you choose, and say
 A view decides whose datums count when you ask. Everybody can record in a store, and you see what the view includes:
 
 ```sh
-dna view new notebook --by Ada --include Ada --include helper
+dna view add notebook --by Ada --include Ada --include helper
 dna view list
 ```
 
@@ -14,7 +14,7 @@ dna view list
 views[1]{id,name,includes}:
   0frshajj/1,notebook,Ada (0frshajj/3); helper (0frshajj/5)
 help[1]:
-  dna thread list --view notebook
+  dna view show notebook
 ```
 
 This view includes Ada and an agent called `helper`. Name it with `--view notebook`, or once for all commands with `DNA_VIEW`.
@@ -31,7 +31,7 @@ Its **schema** answers the questions that a reader should not have to ask each t
 
 | It says | Example | On the command line or in a capture |
 | --- | --- | --- |
-| Whose datums count | Ada and her two agents | `dna view new notebook --by Ada --include Ada --include helper` |
+| Whose datums it includes | Ada and her two agents | `dna view add notebook --by Ada --include Ada --include helper` |
 | How a field is read | Job has one value at a time. Notes are all kept. | `reads`, `by rule` |
 | What an ordinary edit means | An edit of an age is a birthday. An edit of a text is a fix. | `edits as` |
 | What may be dropped | Replaced drafts | `may drop` |
@@ -56,14 +56,21 @@ dna do '{ "do": "new-view", "name": "family", "by": "Ada", "include": ["Ada"],
 
 ## Another view for the same people
 
-`dna view new` reads a name as the view in use has it. So name a view that you have, and Ada and `helper` are the same ones in the new view:
+`dna view add` starts from the view in use: whom it includes, and how it reads. The two are apart from then on:
 
 ```sh
-export DNA_VIEW=notebook
-dna view new home --by Ada --include Ada --include helper
+dna view add home --by Ada
 ```
 
-When no view is named, a name makes a new person, and the answer lists that one under `new`. In the request above, give the identity that `dna view list` shows: there a name always makes a new person.
+From the second view on, name the one you mean with `--view` or `DNA_VIEW`. A command that needs a view and names none is refused, and shows a few of your views to choose from.
+
+With `--include` it starts with only those that you name. A name stands for the same person in each view, so Ada and `helper` are the same ones in the new view:
+
+```sh
+dna view add plans --by Ada --include Ada --include helper
+```
+
+The answer lists each new person under `new`. When two people have one name in different views, the command is refused and names both. Give the identity of the one you mean. The request above reads a name in the same way, and there letter case matters unless you add `"any_case": true`.
 
 ## A schema guides, it does not fence
 

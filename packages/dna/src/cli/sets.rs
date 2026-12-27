@@ -307,7 +307,7 @@ impl Move {
 
 impl Show {
     fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let names = cli.names(self.asked.view.as_deref());
+        let names = cli.asking(&self.asked);
         let asked = self.asked.resolved(&names)?;
         let set = names.datum(&self.set)?;
         let fields = names.fields(&self.fields)?;
@@ -330,7 +330,7 @@ impl Show {
 
 impl Read {
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let names = cli.names(self.asked.view.as_deref());
+        let names = cli.asking(&self.asked);
         let asked = self.asked.resolved(&names)?;
         let thread = names.datum(&self.thread)?;
         let after = names.optional(self.after.as_ref())?;

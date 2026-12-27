@@ -13,7 +13,7 @@ pub struct Ada {
 impl Ada {
     pub fn new() -> Self {
         let place = Place::new();
-        let new_view = place.json(&["view", "new", "chat", "--by", "Ada"]);
+        let new_view = place.json(&["view", "add", "chat", "--by", "Ada"]);
         let me = new_view["by"].as_str().unwrap().to_owned();
         Ada { place, me }
     }
@@ -206,7 +206,7 @@ fn a_datum_is_named_by_identity_word_or_handle() {
 
     // The only view of a store needs no name, and without a view an alias cannot be read.
     ada.place.run(&["datum", "show", "shop/milk"]).done();
-    ada.done(&["view", "new", "second", "--by", &ada.me]);
+    ada.done(&["view", "add", "second", "--by", &ada.me]);
     let told = ada.place.run(&["datum", "show", "shop/milk"]);
     assert!(
         told.status == 1 && told.out.contains("cause: no-view"),
@@ -233,7 +233,7 @@ fn a_person_is_named_by_identity_handle_or_the_name_of_one_that_the_view_include
     ada.refused(&["datum", "show", &thread, "--only", "Bob"], "no-such-included");
     ada.refused(&["inbox", "--by", "Bob"], "no-such-included");
     ada.refused(&["datum", "add", "x", "--by", "subject"], "not-a-person");
-    ada.done(&["datum", "show", &thread, "--include-all"]);
+    ada.done(&["datum", "show", &thread, "--all"]);
     ada.done(&["datum", "show", &thread, "--only", "Ada"]);
 
     // A name is read after an alias.
@@ -256,14 +256,15 @@ fn a_person_is_named_by_identity_handle_or_the_name_of_one_that_the_view_include
     let refused = ada.refused(&["datum", "add", "x", "--by", "Cy"], "several-named");
     assert_eq!(refused["found"].as_array().unwrap().len(), 2, "R882: {refused}");
 
+    // The only view of a store needs no name.
+    ada.place.run(&["datum", "add", "x", "--by", "Ada"]).done();
+    ada.done(&["view", "add", "second"]);
     let told = ada.place.run(&["inbox", "--by", "Ada"]);
     assert!(
         told.status == 1 && told.out.contains("cause: no-view"),
         "R883: {}",
         told.out
     );
-    // The only view of a store needs no name here.
-    ada.place.run(&["datum", "add", "x", "--by", "Ada"]).done();
 }
 
 #[test]
@@ -354,7 +355,7 @@ fn what_is_included_counts_from_then_on() {
     let ada = Ada::new();
     let out = ada.done(&["view", "change", "chat", "--include", "helper"]);
     assert!(
-        out.starts_with("included[1]: helper (") && out.contains("point: "),
+        out.contains("\nincluded[1]: helper (") && out.contains("point: "),
         "R895, R579: {out}"
     );
     let listed = ada.done(&["view", "list"]);
@@ -368,7 +369,7 @@ fn what_is_included_counts_from_then_on() {
     // An identity or an alias adds that datum.
     let person = ada.add(&["Ben", "--alias", "who/ben"]);
     let added = ada.json(&["view", "change", "chat", "--include", "who/ben"]);
-    assert_eq!(added["keys"], json!({}), "R895");
+    assert!(added["new"].is_null(), "R895: {added}");
     let other = ada.add(&["Cy"]);
     ada.done(&["view", "change", "chat", "--include", &other]);
     let includes = ada.json(&["view", "list"])["views"][0]["includes"].clone();
@@ -421,7 +422,7 @@ fn several_are_included_in_one_capture() {
         "Dee",
     ];
     let added = ada.json(&[&typed[..], &["--include", "Cy", "--include", &held]].concat());
-    let (cy, dee) = (&added["keys"]["who1"], &added["keys"]["who2"]);
+    let (cy, dee) = (&added["new"][0], &added["new"][1]);
     let now = includes(&ada);
     assert_eq!(now.len(), 4, "R895: {now:?}");
     for one in [cy, dee, &Value::from(held.clone())] {
@@ -432,7 +433,7 @@ fn several_are_included_in_one_capture() {
         assert_eq!(got["recording"]["id"], added["point"], "R895, one capture");
     }
     let out = ada.done(&["view", "change", "chat", "--include", "Eve", "--include", "Flo"]);
-    assert!(out.starts_with("included[2]: Eve (") && out.contains("Flo ("), "{out}");
+    assert!(out.contains("\nincluded[2]: Eve (") && out.contains("Flo ("), "{out}");
 }
 
 #[test]
@@ -487,7 +488,7 @@ fn a_new_view_takes_a_name_for_a_new_person() {
     let person = ada.add(&["--alias", "ben-alias"]);
     let new_view = ada.json(&[
         "view",
-        "new",
+        "add",
         "team",
         "--by",
         "ben-alias",
@@ -498,25 +499,24 @@ fn a_new_view_takes_a_name_for_a_new_person() {
     ]);
     assert_eq!(new_view["by"], *person, "R897");
     ada.done(&["datum", "add", "y", "--by", "Cy", "--view", "team"]);
-    // Without DNA_VIEW, an alias is not read, and the text names a new person.
-    let new_view = ada.place.json(&["view", "new", "solo", "--by", "ben-alias"]);
+    // With no view in use, an alias is not read, and the text names a new person.
+    let new_view = ada.place.json(&["view", "add", "solo", "--by", "ben-alias"]);
     assert_ne!(new_view["by"], *person, "R897");
 
-    // A name that one of the view in DNA_VIEW has is that one, so no second datum of the name is made. Without
-    // DNA_VIEW no name is read.
-    let new_view = ada.json(&["view", "new", "again", "--by", "Ada"]);
+    // A name that one of any view has is that one, so no second datum of the name is made, with a view in use or none.
+    let new_view = ada.json(&["view", "add", "again", "--by", "Ada"]);
     assert_eq!(new_view["by"], *ada.me, "R897");
     assert!(new_view["new"].is_null(), "R989: {new_view}");
-    let new_view = ada.place.json(&["view", "new", "apart", "--by", "Ada"]);
-    assert_ne!(new_view["by"], *ada.me, "R897");
-    assert_eq!(new_view["new"], json!([new_view["by"]]), "R989");
+    let new_view = ada.place.json(&["view", "add", "apart", "--by", "Ada"]);
+    assert_eq!(new_view["by"], *ada.me, "R897");
+    assert!(new_view["new"].is_null(), "R989: {new_view}");
 
     let two = format!(
         r##"{{"by":"{}","datums":[{{"key":"h","content":"both"}},{{"connects":{{"alias":"#h","of":"{}"}}}},{{"connects":{{"alias":"#h","of":"{person}"}}}}]}}"##,
         ada.me, ada.me
     );
     ada.done(&["do", &captured(&two)]);
-    ada.refused(&["view", "new", "more", "--by", "both"], "several-named");
+    ada.refused(&["view", "add", "more", "--by", "both"], "several-named");
 }
 
 #[test]

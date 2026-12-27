@@ -74,6 +74,7 @@ fn a_fact_is_added_and_makes_its_field() {
     ada.refused(&["fact", "add", &ann, "nothing/999=1"], "another-store");
     ada.refused(&["fact", "add", &ann, "since=1", "--since", "soon"], "not-a-date");
     ada.refused(&["datum", "show", "field:since"], "not-named");
+    ada.done(&["view", "add", "second"]);
     let told = ada.place.run(&["fact", "add", &ann, "age=1", "--by", &ada.me]);
     assert!(
         told.status == 1 && told.out.contains("cause: no-view"),

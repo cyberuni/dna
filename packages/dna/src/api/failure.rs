@@ -3,11 +3,12 @@
 use super::names::Names;
 use crate::{
     ask::Refusal,
-    capture::{CaptureRefusal, Ref, RemoveRefusal},
+    capture::{CaptureRefusal, ChangeRefusal, Ref, RemoveRefusal},
     copy::CopyRefusal,
-    datum::{vocabulary as v, Id},
+    datum::{vocabulary as v, Content, Id},
     derive::FreshRefusal,
     forget::{DropRefusal, EraseRefusal},
+    store::Store,
 };
 use serde::Serialize;
 
@@ -67,6 +68,20 @@ impl Failure {
         self
     }
 
+    /// The same, with the view that always stays called by its name too. Its identity alone says little to a person.
+    pub(super) fn called(mut self, store: &dyn Store, names: &Names<'_>) -> Self {
+        if let ("view-stays", Some(view)) = (self.cause, self.about.first().copied()) {
+            let found = store.find(view).ok().flatten();
+            if let Some(Content::Text(name)) = found.as_ref().and_then(|view| view.content()) {
+                self.message = self
+                    .message
+                    .replacen("{}", &format!("{name} ({})", names.text(view)), 1);
+                self.about.clear();
+            }
+        }
+        self
+    }
+
     /// About one of the questions that must find nothing.
     fn question(cause: &'static str, at: usize, why: &str) -> Self {
         Failure {
@@ -97,6 +112,19 @@ impl Failure {
 
     pub fn not_held(id: Id) -> Self {
         Failure::about("not-held", "the store does not hold {}", &[id])
+    }
+
+    fn nobody_left() -> Self {
+        Failure::new(
+            "nothing-included",
+            "nobody would be left in the view, and then it would include nothing that is recorded",
+        )
+    }
+
+    /// The view that nobody can remove or erase (capture#R1141), and which of the two was asked.
+    fn stays(view: Id, asked: &str) -> Self {
+        let message = format!("{{}} is a built-in view and cannot be {asked}");
+        Failure::about("view-stays", &message, &[view])
     }
 }
 
@@ -233,7 +261,9 @@ impl From<CaptureRefusal> for Failure {
             CaptureRefusal::NothingIncluded => {
                 Failure::new("nothing-included", "a view needs to include at least one datum")
             }
+            CaptureRefusal::NobodyLeft => Failure::nobody_left(),
             CaptureRefusal::NameInUse(_) => Failure::new("name-in-use", "another view has this name"),
+            CaptureRefusal::Stays(view) => Failure::stays(view, "removed"),
             CaptureRefusal::AlreadyThere { question, found } => Failure {
                 about: found,
                 ..Failure::question(ALREADY_THERE, question, "found something")
@@ -293,7 +323,7 @@ impl From<RemoveRefusal> for Failure {
             ),
             RemoveRefusal::ViewOfOthers(id) => Failure::about(
                 "not-allowed",
-                "only somebody whom the view {} includes can remove it",
+                "only somebody whom the view {} includes can remove it or bring it back",
                 &[id],
             ),
             RemoveRefusal::NoEnd(id) => Failure::about(
@@ -302,6 +332,27 @@ impl From<RemoveRefusal> for Failure {
                 &[id],
             ),
             RemoveRefusal::Capturing(refusal) => refusal.into(),
+        }
+    }
+}
+
+impl From<ChangeRefusal> for Failure {
+    fn from(refusal: ChangeRefusal) -> Self {
+        match refusal {
+            ChangeRefusal::NobodyNamed => Failure::new(
+                "not-understood",
+                "a change of a view names somebody to include or to exclude",
+            ),
+            ChangeRefusal::NotIncluded(id) => Failure::about("not-included", "the view does not include {}", &[id]),
+            ChangeRefusal::Included(id) => Failure {
+                about: vec![id],
+                ..Failure::new(ALREADY_THERE, "the view includes this one already")
+            },
+            ChangeRefusal::Both(id) => {
+                Failure::about("not-understood", "{} is named both to include and to exclude", &[id])
+            }
+            ChangeRefusal::Empty => Failure::nobody_left(),
+            ChangeRefusal::Capturing(refusal) => refusal.into(),
         }
     }
 }
@@ -324,6 +375,7 @@ impl From<EraseRefusal> for Failure {
         match refusal {
             EraseRefusal::NotAllowed(id) => Failure::about("not-allowed", "this person may not erase {}", &[id]),
             EraseRefusal::NotHeld(id) => Failure::not_held(id),
+            EraseRefusal::Stays(view) => Failure::stays(view, "erased"),
             EraseRefusal::ViewInUse(id) => Failure::about(
                 "view-in-use",
                 "{} is the view in use, so it is not erased. Name another view to erase it from",

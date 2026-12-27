@@ -1208,3 +1208,170 @@ fn a_place_in_a_list_is_named_by_its_member_and_its_list() {
         "R1081"
     );
 }
+
+/// R1081: an erased thing that still has a name is told by it, and so is what changed in its fields. One that has no name
+/// any more is told in words or by its identity, and nothing of its fields is.
+#[test]
+fn erased_and_without_a_name_are_two_things() {
+    let ada = Ada::new();
+    let [role, job, hotel] = ["role", "job", "hotel"].map(|field| ada.content(field));
+    // Only what it holds goes, and its name stays.
+    let content = |id: &str| {
+        ada.json(&[
+            "do",
+            &json!({ "do": "erase", "datums": [id], "by": ada.me }).to_string(),
+        ]);
+    };
+    let whole = |id: &str| {
+        ada.done(&["datum", "erase", id, "--yes"]);
+    };
+    let told = |erase: &dyn Fn(&str, &str)| {
+        let datums = json!([
+            { "key": "ben", "content": "Ben B" },
+            { "content": "Ben", "connects": { "subject": "#ben", "field": ["name"] } },
+            { "key": "job", "content": "nurse", "connects": { "subject": "#ben", "field": [job] } },
+            { "key": "trip", "content": "a trip" },
+            { "content": "Rome", "connects": { "subject": "#trip", "field": ["name"] } },
+            { "key": "hotel", "content": "Hilton", "connects": { "subject": "#trip", "field": [hotel] } },
+            { "key": "place", "connects": { "member": "#ben", "set": "#trip" } },
+            { "key": "role", "content": "driver", "connects": { "subject": "#place", "field": [role] } },
+        ]);
+        let made = ada.json(&["do", &captured(&json!({ "by": ada.me, "datums": datums }).to_string())]);
+        let id = |key: &str| made["keys"][key].as_str().unwrap().to_owned();
+        let [ben, job, trip, hotel, role] = ["ben", "job", "trip", "hotel", "role"].map(id);
+        let from = |sources: &[&String]| {
+            let mut words = vec!["A text"];
+            words.extend(sources.iter().flat_map(|one| ["--derived-from", one.as_str()]));
+            ada.add(&words)
+        };
+        let texts = [
+            from(&[&ben]),
+            from(&[&job]),
+            from(&[&ben, &job]),
+            from(&[&trip]),
+            from(&[&hotel]),
+            from(&[&trip, &hotel]),
+            from(&[&role]),
+            from(&[&ben, &role]),
+            from(&[&trip, &role]),
+        ];
+        erase(&ben, &trip);
+        for (fact, value) in [(&job, "doctor"), (&hotel, "Ritz"), (&role, "cook")] {
+            ada.done(&["fact", "correct", fact, value]);
+        }
+        texts.map(|text| {
+            let told = stale(&ada, &text, "name");
+            let told = told.as_str().unwrap_or("fresh");
+            told.replace(&ben, "<Ben>").replace(&trip, "<Rome>")
+        })
+    };
+    // What the texts rest on: Ben, the job of Ben, or both; the list, its hotel, or both; the role, or it with Ben or the list.
+    // Nothing was erased.
+    assert_eq!(
+        told(&|_, _| ()),
+        [
+            "Ben: job was nurse, now doctor",
+            "Ben: job was nurse, now doctor",
+            "Ben: job was nurse, now doctor",
+            "Rome: hotel was Hilton, now Ritz",
+            "Rome: hotel was Hilton, now Ritz",
+            "Rome: hotel was Hilton, now Ritz",
+            "Ben in Rome: role was driver, now cook",
+            "Ben: job was nurse, now doctor; Ben in Rome: role was driver, now cook",
+            "Rome: hotel was Hilton, now Ritz; Ben in Rome: role was driver, now cook"
+        ],
+        "R1081"
+    );
+    // The content of Ben.
+    assert_eq!(
+        told(&|ben, _| content(ben)),
+        [
+            "Ben was erased; Ben: job was nurse, now doctor",
+            "Ben: job was nurse, now doctor",
+            "Ben was erased; Ben: job was nurse, now doctor",
+            "Rome: hotel was Hilton, now Ritz",
+            "Rome: hotel was Hilton, now Ritz",
+            "Rome: hotel was Hilton, now Ritz",
+            "Ben in Rome: role was driver, now cook",
+            "Ben was erased; Ben: job was nurse, now doctor; Ben in Rome: role was driver, now cook",
+            "Rome: hotel was Hilton, now Ritz; Ben in Rome: role was driver, now cook"
+        ],
+        "R1081"
+    );
+    // The content of the list.
+    assert_eq!(
+        told(&|_, trip| content(trip)),
+        [
+            "Ben: job was nurse, now doctor",
+            "Ben: job was nurse, now doctor",
+            "Ben: job was nurse, now doctor",
+            "Rome was erased; Rome: hotel was Hilton, now Ritz",
+            "Rome: hotel was Hilton, now Ritz",
+            "Rome was erased; Rome: hotel was Hilton, now Ritz",
+            "Ben in Rome: role was driver, now cook",
+            "Ben: job was nurse, now doctor; Ben in Rome: role was driver, now cook",
+            "Rome was erased; Rome: hotel was Hilton, now Ritz; Ben in Rome: role was driver, now cook"
+        ],
+        "R1081"
+    );
+    // The content of both.
+    assert_eq!(
+        told(&|ben, trip| {
+            content(ben);
+            content(trip);
+        }),
+        [
+            "Ben was erased; Ben: job was nurse, now doctor",
+            "Ben: job was nurse, now doctor",
+            "Ben was erased; Ben: job was nurse, now doctor",
+            "Rome was erased; Rome: hotel was Hilton, now Ritz",
+            "Rome: hotel was Hilton, now Ritz",
+            "Rome was erased; Rome: hotel was Hilton, now Ritz",
+            "Ben in Rome: role was driver, now cook",
+            "Ben was erased; Ben: job was nurse, now doctor; Ben in Rome: role was driver, now cook",
+            "Rome was erased; Rome: hotel was Hilton, now Ritz; Ben in Rome: role was driver, now cook"
+        ],
+        "R1081"
+    );
+    // All of Ben.
+    assert_eq!(told(&|ben, _| whole(ben)), ["<Ben> was erased", "<Ben> was removed; <Ben>: job was something that was erased, now doctor", "<Ben> was erased; <Ben> was removed", "Rome: hotel was Hilton, now Ritz; a member that was erased is no longer in Rome", "Rome: hotel was Hilton, now Ritz", "Rome: hotel was Hilton, now Ritz; a member that was erased is no longer in Rome", "a member of Rome was erased", "<Ben> was erased; a member of Rome was erased", "Rome: hotel was Hilton, now Ritz; a member that was erased is no longer in Rome; a member of Rome was erased"], "R1081");
+    // All of the list.
+    assert_eq!(
+        told(&|_, trip| whole(trip)),
+        [
+            "Ben: job was nurse, now doctor",
+            "Ben: job was nurse, now doctor",
+            "Ben: job was nurse, now doctor",
+            "<Rome> was erased",
+            "<Rome> was removed; <Rome>: hotel was something that was erased, now Ritz",
+            "<Rome> was erased; <Rome> was removed",
+            "a list was erased",
+            "Ben: job was nurse, now doctor; a list was erased",
+            "<Rome> was erased; a list was erased"
+        ],
+        "R1081"
+    );
+    // All of both.
+    assert_eq!(told(&|ben, trip| { whole(ben); whole(trip); }), ["<Ben> was erased", "<Ben> was removed; <Ben>: job was something that was erased, now doctor", "<Ben> was erased; <Ben> was removed", "<Rome> was erased; a member that was erased is no longer in a list that was erased", "<Rome> was removed; <Rome>: hotel was something that was erased, now Ritz", "<Rome> was erased; a member that was erased is no longer in a list that was erased; <Rome> was removed", "a member was erased; a list was erased", "<Ben> was erased; a member was erased; a list was erased", "<Rome> was erased; a member that was erased is no longer in a list that was erased; a member was erased; a list was erased"], "R1081");
+    // All of Ben, and the content of the list.
+    assert_eq!(told(&|ben, trip| { whole(ben); content(trip); }), ["<Ben> was erased", "<Ben> was removed; <Ben>: job was something that was erased, now doctor", "<Ben> was erased; <Ben> was removed", "Rome was erased; Rome: hotel was Hilton, now Ritz; a member that was erased is no longer in Rome", "Rome: hotel was Hilton, now Ritz", "Rome was erased; Rome: hotel was Hilton, now Ritz; a member that was erased is no longer in Rome", "a member of Rome was erased", "<Ben> was erased; a member of Rome was erased", "Rome was erased; Rome: hotel was Hilton, now Ritz; a member that was erased is no longer in Rome; a member of Rome was erased"], "R1081");
+    // The content of Ben, and all of the list.
+    assert_eq!(
+        told(&|ben, trip| {
+            content(ben);
+            whole(trip);
+        }),
+        [
+            "Ben was erased; Ben: job was nurse, now doctor",
+            "Ben: job was nurse, now doctor",
+            "Ben was erased; Ben: job was nurse, now doctor",
+            "<Rome> was erased",
+            "<Rome> was removed; <Rome>: hotel was something that was erased, now Ritz",
+            "<Rome> was erased; <Rome> was removed",
+            "a list was erased",
+            "Ben was erased; Ben: job was nurse, now doctor; a list was erased",
+            "<Rome> was erased; a list was erased"
+        ],
+        "R1081"
+    );
+}

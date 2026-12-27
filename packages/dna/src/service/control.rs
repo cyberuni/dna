@@ -2,9 +2,9 @@
 
 use super::{
     client::{as_refused, send, Heard, Refused},
-    door::is_owned,
+    door::{beside, is_owned},
     engine::opens,
-    location::typed,
+    location::{self, typed},
     processes, refused, Client, Door, Program, LOOK_AGAIN, SOON,
 };
 use serde_json::{json, Value};
@@ -127,6 +127,25 @@ impl Client {
         }
         let left = opens(&self.store).err()?;
         (left.cause == "store-moved").then(|| as_refused(&left))
+    }
+
+    /// Why DNA would not make a new store at this place, where no file of one is. Nothing is made or started to tell.
+    pub fn takes_no_new_store(&self) -> Option<Refused> {
+        match self.running(Instant::now() + SOON) {
+            Ok(None) => {}
+            Ok(Some(_)) => {
+                let message = format!("the file of the store at {} is gone", self.store.display());
+                return Some(self.moved().unwrap_or_else(|| refused("store-gone", message)));
+            }
+            Err(why) => return Some(why),
+        }
+        let folder = self
+            .store
+            .parent()
+            .map_or(Ok(()), |folder| fs::metadata(folder).map(drop));
+        let folder = folder.map_err(|error| location::refused(&beside(&self.store, ".lock"), &error.to_string()));
+        let why = folder.and_then(|()| opens(&self.store).map(drop));
+        why.err().map(|failure| as_refused(&failure))
     }
 
     /// Tells which DNA serves the store, and waits for that while a service starts or ends. `None` when none runs.

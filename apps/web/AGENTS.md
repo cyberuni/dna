@@ -49,7 +49,7 @@ Begin with the need. Run every command on a new store first, and show only answe
 `{/* end of options */}`. `pnpm --filter @cyberuni/dna options` fills them from the help of the program, and a test of the program
 (`packages/dna/src/cli/options.rs`) fails when they are out of date. For a new page, add its group to `GROUPS` there.
 
-When a heading of `using/command-line` moves to another page, name it in `src/lib/moved.ts`, so that links to it go on working.
+When a heading moves to another page, name it in `src/lib/moved.ts`, so that links to it go on working.
 
 ## The reading order
 

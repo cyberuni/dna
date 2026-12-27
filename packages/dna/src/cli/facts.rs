@@ -352,10 +352,10 @@ pub fn unspaced(names: &Names<'_>, words: &[String]) -> Result<Option<Vec<String
 }
 
 /// The refusal of such a field, with the command without the space.
-pub fn spaced(offered: Vec<Word>, view: &str) -> Stop {
+pub fn spaced(offered: Vec<Word>, view: Option<&str>) -> Stop {
     let message = "a field does not start or end with a space. Write field=value with none around the field";
     let refused = json!({ "cause": "not-named", "message": message });
-    Stop::offered(refused, Told::Commands(vec![offered], Some(view.into())))
+    Stop::offered(refused, Told::Commands(vec![offered], view.map(Into::into)))
 }
 
 /// Refuses a `field=value` of which a longer part before a later `=` is a field too, because it cannot be told which of
@@ -476,7 +476,7 @@ impl Add {
         let checked = |pairs: &[String]| -> Result<Facts, Stop> {
             if let Some(meant) = unspaced(&names, pairs)? {
                 let meant = links::settled(&names, &meant, Reads::Pairs)?;
-                return Err(spaced(self.typed(&self.thing, &meant), &view));
+                return Err(spaced(self.typed(&self.thing, &meant), Some(&view)));
             }
             if self.starts.is_some() {
                 let refused = json!({ "cause": "not-understood", "message": NOW_SINCE });
@@ -844,7 +844,7 @@ fn still_holds(
         return Ok(());
     }
     let by = datum["recording"]["by"].as_str().unwrap_or_default();
-    let counted = names.included()?.iter().any(|one| one == by);
+    let counted = names.counted()?.iter().any(|one| one == by);
     let mut at = state["others"][0].clone();
     if !at.is_null() {
         let is_none = |name: &str| at[name].as_array().is_none_or(Vec::is_empty);
@@ -885,7 +885,7 @@ fn still_holds(
     let refused = json!({ "cause": "not-holding", "message": message, "facts": facts });
     Err(Stop::offered(
         refused,
-        Told::Commands(lines, Some(names.view()?.into())),
+        Told::Commands(lines, names.view_if_any().map(Into::into)),
     ))
 }
 
@@ -914,7 +914,7 @@ fn several(
     let refused = json!({ "cause": "several-facts", "message": message, "facts": facts });
     Ok(Stop::offered(
         refused,
-        Told::Commands(lines, Some(names.view()?.into())),
+        Told::Commands(lines, names.view_if_any().map(Into::into)),
     ))
 }
 
@@ -933,7 +933,7 @@ fn only_named(names: &Names<'_>, of: (&str, &str), id: &str, held: &str, offered
     let refused = json!({ "cause": "shared-fact", "message": message });
     Err(Stop::offered(
         refused,
-        Told::Commands(vec![offered], Some(names.view()?.into())),
+        Told::Commands(vec![offered], names.view_if_any().map(Into::into)),
     ))
 }
 
@@ -1297,7 +1297,7 @@ impl Change {
             let meant = links::settled(names, &meant, Reads::Pairs)?;
             let mut words = vec![target];
             words.extend(meant.iter().map(String::as_str));
-            return Err(spaced(self.typed(verb, &words), &view));
+            return Err(spaced(self.typed(verb, &words), Some(&view)));
         }
         for word in pairs {
             one_field(names, word)?;
@@ -1786,7 +1786,8 @@ pub(super) fn replaced_by(names: &Names<'_>, datum: &Value) -> Result<Vec<Value>
             // It was not asked for.
             Value::Null => {
                 let roles = ["starts at", "ends at", "claimed in", "derived from", "follows"];
-                let request = json!({ "do": "get", "ids": [datum["id"]], "view": names.view()?, "takes_over": roles });
+                let request =
+                    json!({ "do": "get", "ids": [datum["id"]], "view": names.view_if_any(), "takes_over": roles });
                 names.ask(&request)?["datums"][0]["takes_over"].clone()
             }
             taken => taken.clone(),
@@ -1824,7 +1825,7 @@ fn can_end(names: &Names<'_>, id: &str, thing: &str, field: &str, scope: &Value)
     let offered = command(&["datum", "show", id]);
     Err(Stop::offered(
         refused,
-        Told::Commands(vec![offered], Some(names.view()?.into())),
+        Told::Commands(vec![offered], names.view_if_any().map(Into::into)),
     ))
 }
 

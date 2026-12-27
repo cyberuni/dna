@@ -40,6 +40,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail sdd.decided-by: decisions#D86 -->
   - **UC3.7** (assumed) A question that must find nothing cannot be answered, or its answer cannot tell: refused (E113).
     <!-- ail sdd.decided-by: decisions#D86 -->
+  - **UC3.8** (assumed) The capture would remove the view that always stays, or leave a view that includes nobody: refused (E925).
+    <!-- ail sdd.decided-by: decisions#D162 -->
 
 ### **UC4** (induced) — Correct what was recorded wrongly (A1.1, A6.1, A10.1)
 <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D19, D37}; sdd.serves: store#{A1.1, A6.1, A10.1} -->
@@ -86,7 +88,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail -->
   - **UC51.2** (assumed) It is removed already, or is back already: refused (E912).
     <!-- ail -->
-  - **UC51.3** (assumed) The datum is a view that others use, or the one in use: refused (E913).
+  - **UC51.3** (assumed) The datum is a view that does not include who asks, the view in use, or the one that always stays: refused (E913).
     <!-- ail -->
 
 ## Decision graph
@@ -103,6 +105,7 @@ flowchart TD
   C -->|E105: the store cannot take it| full[Refused, and none of it held]
   C -->|E106: DNA or the machine stops before confirming| cut[Kept whole or not at all]
   C -->|E112: a question that must find nothing finds something| there[Refused, naming what was found]
+  C -->|E925: it would remove the view that always stays, or leave a view with nobody| lasting[Refused, saying why]
   C -->|E113: such a question cannot be answered, or cannot tell| unsure[Refused, saying why]
   X([An edit of a fact])
   X -->|E107: something happened| follows[A new fact follows the named one]
@@ -114,7 +117,7 @@ flowchart TD
   Z -->|E910: it can be removed| z1[A removal of it]
   Z -->|E911: it is a word, a field in use, or something that a removal does not end| z2[Refused, saying why]
   Z -->|E912: it is removed already, or is a removal that is itself removed| z3[Refused, naming what removed it]
-  Z -->|E913: it is the view in use, or a view that does not include who asks| z4[Refused, saying why]
+  Z -->|E913: it is the view in use, the view that always stays, or a view that does not include who asks| z4[Refused, saying why]
 ```
 
 ## Criteria
@@ -179,6 +182,8 @@ flowchart TD
   <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D117 -->
 - **R139** (assumed) DNA adds no mention (K49 of the parent) that a request does not give as a fact of its own: none for a post, and none for a text that names a participant (E100).
   <!-- ail sdd.from: UC3, store#K49; sdd.decided-by: decisions#D119 -->
+- **R1142** (assumed) A capture after which a view that includes somebody would include nobody is refused, and nothing is recorded, because nothing that anybody records would then have effect in the view, not even what includes somebody again. It is so for every view, also one that was removed, and in whatever way the capture corrects what says whom the view includes, or a correction of that: by withdrawing it or by replacing it. A capture that also includes somebody else in the view is kept. So is one that has no effect on the view, such as one of somebody whom the view does not include (store#R18), or a removal of what includes somebody, because only a correction changes a view. The cause is the one that store#R32 has for a change of a view (E925).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D162 -->
 
 ### UC4
 
@@ -238,20 +243,24 @@ flowchart TD
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
 - **R1132** (assumed) A request to remove a removal brings back what that removal took away, as far as nothing else removes it. When the removal had itself brought something back, that is removed again. Of several merged datums of which one was erased as a whole since, the others come back, and the erased one stays removed. The answer says which datums are there again and which are removed, and by what those still are (E910).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
-- **R1133** (assumed) Anyone can remove what somebody else recorded. The removal counts for the questions that count its author, as a correction does, and for no others. So a removal by somebody whom the view in use does not include is recorded and changes nothing there, and the answer says so (E910).
+- **R1133** (assumed) Anyone can remove what somebody else recorded. The removal counts for the questions that count its author, as a correction does, and for no others. Only for the removal of a view does the view itself decide this (ask#R1147). So a removal of anything else by somebody whom the view in use does not include is recorded and changes nothing there, and the answer says so (E910).
   <!-- ail sdd.from: UC51, ask#R1032; sdd.decided-by: decisions#D151 -->
 - **R1134** (assumed) A request to remove is refused for a word of the starting vocabulary, a recording, a record of an erasure, a drop, or a copy (K35 of the parent), a merge, a part of a view, and a withdrawal. The refusal names the cause (E911).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
 - **R1135** (assumed) A request to remove a datum that is in use as a field is refused. It is in use while some view reads it by a rule, or some fact in that field, whoever recorded it and in whatever scope, is now neither corrected nor removed by anybody, and is about something that is not now removed (E911).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
-- **R1136** (assumed) A request to remove what is removed already in the view in use is refused, and names each removal with who recorded it and when. A datum whose merged whole is not removed is not refused as removed already (K60 of the parent). A request to remove a removal that is itself removed is refused in the same way. One for a datum that was corrected is refused, naming what is in its place. One for a datum that is in a scope with a timeline of its own is refused, because it cannot end now (E912).
+- **R1136** (assumed) A request to remove what is removed already in the view in use, or for a view in that view itself (ask#R1147), is refused, and names each removal with who recorded it and when. A datum whose merged whole is not removed is not refused as removed already (K60 of the parent). A request to remove a removal that is itself removed is refused in the same way. One for a datum that was corrected is refused, naming what is in its place. One for a datum that is in a scope with a timeline of its own is refused, because it cannot end now (E912).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
-- **R1137** (assumed) A view is removed (ask#R1147) only by somebody whom that view itself includes. A request by anyone else is refused. So is a request to remove the view in use, so the last view of a store stays (E913).
+- **R1137** (assumed) A view is removed (ask#R1147) only by somebody whom that view itself includes when they ask, whatever view is in use. The same holds for a removal of its removal, and so on in turn. A request by anyone else is refused, and nothing is recorded. So is a request after which the view in use would be removed. In a request, the view that always stays comes before all of this (R1140, R1141). The command line reads who acts before it sends one, and may refuse that first (reach#R882), except in `view remove` (reach#R1181) (E913).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
 - **R1138** (assumed) The answer to a request to remove gives the identity of the removal, the datums that it names, the point of the change, and how many facts link to them as their value, looking at no more than 100,000. For something that was brought back it gives each of its aliases that leads to another datum too by now, with that datum (E910).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
 - **R1139** (assumed) The checks of a request to remove and the capture are one step, so of two such requests for one datum at once, one is refused (E912).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
+- **R1140** (approved) The view `main`, which began the store, is never removed or erased (forget#R1166). Whatever would do so is refused, whoever asks and in whatever way, and nothing is recorded (E913).
+  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D162 -->
+- **R1141** (assumed) What R1140 keeps is the view itself, known by its identity: the one that was set up first in the store, whatever it is called. In a store whose first view an earlier DNA let somebody remove, it is the one that was set up first of those that are not removed (ask#R1147), so it is the same for everybody. A request to remove is refused, and so is any capture, also of one whom that view does not include, when it names that view as removed, or when it removes, withdraws, or corrects a removal without which that view would be removed, whatever the correction says. The refusal has a cause of its own. It names the view, whatever it is called, and says that it is a built-in view and cannot be removed, or, when it was to be erased (forget#R1166), that it cannot be erased (E913, E925).
+  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D162 -->
 
 ## Open questions
 

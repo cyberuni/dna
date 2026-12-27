@@ -313,8 +313,7 @@ impl Add {
 
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let name = self.name.as_deref().unwrap_or_default();
-        let view = cli.view_in_use(self.view.as_deref())?;
-        let names = cli.names(view.as_deref());
+        let names = cli.names(self.view.as_deref());
         if !self.aliases.is_empty() || !self.pairs.is_empty() {
             names.view()?;
         }
@@ -337,7 +336,7 @@ impl Add {
         let checked = |pairs: &[String]| -> Result<Facts, Stop> {
             if let Some(meant) = unspaced(&names, pairs)? {
                 let meant = links::settled(&names, &meant, Reads::Pairs)?;
-                return Err(spaced(self.typed(Some(name), &meant), names.view()?));
+                return Err(spaced(self.typed(Some(name), &meant), names.view_if_any()));
             }
             Facts::read(
                 &names,

@@ -3,6 +3,7 @@
 mod failure;
 mod names;
 mod part;
+mod people;
 mod reading;
 pub mod renamed;
 mod request;
@@ -15,12 +16,12 @@ pub use request::Request;
 use crate::{
     ask::{
         moment, newest, person, Aliased, Condition, FoundIn, Is, Listing, Made, Match, Member, Network, Only, Others,
-        Place, Reader, Reading, Refusal, Said, Schema, Search, Settings, Toward, Way, Which, Whose, Words, WorldTime,
+        Place, Reader, Reading, Refusal, Said, Search, Settings, Toward, Way, Which, Whose, Words, WorldTime,
         MOST_SCOPES, TAKEN_OVER,
     },
     capture::{
-        is_removed_view, views, views_there, Capture, Edit, Edited, Meaning, NewDatum, NewView, Question, Ref,
-        RemoveRefusal, Removing, Start, Unless, Who, Written,
+        views, views_there, Capture, Edit, Edited, Meaning, NewDatum, Question, Ref, RemoveRefusal, Removing, Start,
+        Unless, Written,
     },
     copy::{self, elsewhere},
     datum::{vocabulary as v, Content, Id, Link, Recording},
@@ -32,8 +33,8 @@ use crate::{
 use names::Names;
 use part::{After, Part};
 use request::{
-    Asked, AskedCopy, AskedErase, AskedFact, AskedKind, AskedPart, AskedState, AskedUnless, AskedWhat, AskedWithout,
-    OneOrMany,
+    Among, Asked, AskedCopy, AskedErase, AskedFact, AskedKind, AskedPart, AskedState, AskedUnless, AskedWhat,
+    AskedWithout, OneOrMany,
 };
 use serde_json::{json, Map, Value};
 use std::{cell::RefCell, num::NonZeroUsize, rc::Rc};
@@ -44,6 +45,10 @@ type Answer = Result<Value, Failure>;
 const MOST: usize = 1000;
 const MOST_RECENT: usize = 100;
 const MOST_FOUND: usize = 30;
+
+/// In a new store, no other view can be named instead.
+pub const NO_VIEW_YET: &str =
+    "the store has no view yet. `dna init --by <you>` makes the first one, and says who you are";
 
 /// Does what a request asks, and gives the answer.
 pub fn run(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
@@ -59,7 +64,14 @@ pub fn read(store: &dyn Store, request: &Request, now: i64) -> Answer {
 /// Says what is wrong with the datums as an actor knows them.
 pub fn named(store: &dyn Store, failure: Failure) -> Failure {
     match Names::of(store) {
-        Ok(names) => failure.named(&names),
+        Ok(names) => {
+            let needs_a_view = matches!(failure.cause, "no-view" | "not-a-view");
+            let failure = failure.called(store, &names).named(&names);
+            match needs_a_view && views_there(store).is_ok_and(|all| all.is_empty()) {
+                true => Failure::new(failure.cause, NO_VIEW_YET),
+                false => failure,
+            }
+        }
         Err(_) => failure,
     }
 }
@@ -160,38 +172,21 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
         }
         Request::Remove(asked) => remove(store, asked, now),
         Request::NewView(asked) => {
-            let capture = {
-                let names = Names::of(store)?;
-                // A person is named by identity, or by a name that makes a new datum.
-                let who = |text: &String| {
-                    let held = held_or_named(&names, text)?;
-                    Ok::<_, Failure>(held.map_or_else(|| Who::Named(text.clone()), Who::Held))
-                };
-                let mut new = NewView {
-                    name: asked.name.clone(),
-                    by: asked.by.as_ref().map(who).transpose()?,
-                    ..Default::default()
-                };
-                new.include = asked.include.iter().map(who).collect::<Result<_, _>>()?;
-                new.may_erase = asked.may_erase.iter().map(who).collect::<Result<_, _>>()?;
-                for (field, rule) in &asked.reads {
-                    new.reads.push((names.id(field)?, names.id(rule)?));
-                }
-                for (field, meaning) in &asked.edits {
-                    new.edits.push((names.id(field)?, to_meaning(meaning)?));
-                }
-                new.may_drop = asked
-                    .may_drop
-                    .iter()
-                    .map(|field| names.id(field))
-                    .collect::<Result<_, _>>()?;
-                new.capture(store)?
-            };
+            let capture = people::to_new_view(store, asked, now)?;
+            let capture = capture
+                .capture(store)
+                .map_err(|refusal| people::name_taken(store, refusal))?;
             let written = store.capture(&capture, now)?;
             let names = Names::of(store)?;
             let (view, by) = (names.text(written.ids()[0]), names.text(written.recording.by));
-            Ok(json!({ "view": view, "by": by, "point": names.text(written.recording.id) }))
+            let mut told = json!({ "view": view, "by": by, "point": names.text(written.recording.id) });
+            let made = people::new_ones(&written, &capture);
+            if !made.is_empty() {
+                told["new"] = names.texts(&made).into();
+            }
+            Ok(told)
         }
+        Request::ChangeView(asked) => people::change_view(store, asked, now),
         Request::Erase(asked) if !asked.only_tell => {
             let request = to_erasure(&Names::of(store)?, asked)?;
             let erased = store.erase(&request, now)?;
@@ -260,11 +255,7 @@ fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answ
     let removal = written.ids()[0];
     let (mut gone, mut back, mut still, mut leads) = (vec![], vec![], Map::new(), vec![]);
     for one in &removing.about {
-        // A view decides itself whether it is there.
-        let is_gone = match views(&*store)?.contains(one) {
-            true => is_removed_view(&*store, *one)?,
-            false => reader.is_taken_away(*one)?,
-        };
+        let is_gone = reader.is_taken_away(*one)?;
         if is_gone {
             gone.push(*one);
             let mut by = reader.removals(*one)?;
@@ -292,17 +283,21 @@ fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answ
         links += count;
         is_all &= all;
     }
+    // Whom a view includes decides about it, whatever view is in use.
+    let all = views(&*store)?;
+    let is_of_views = !removing.about.is_empty() && removing.about.iter().all(|one| all.contains(one));
+    let counts = is_of_views || reader.counted(removal)?;
     let told = json!({
         "removal": names.text(removal),
         "removes": removing.capture.datums[0].links.iter().filter(|link| link.role == Ref::Held(v::REMOVES))
             .filter_map(|link| link.to.held()).map(|id| names.text(id)).collect::<Vec<_>>(),
         "taken_away": names.texts(&gone),
-        "brought_back": names.texts(if removing.is_undo && reader.counted(removal)? { &back } else { &[] }),
+        "brought_back": names.texts(if removing.is_undo && counts { &back } else { &[] }),
         "still_removed_by": still,
         "also_leads_to": leads,
         "linked_by_count": links,
         "linked_by_counted_all": is_all,
-        "counts_here": reader.counted(removal)?,
+        "counts_here": counts,
         "point": names.text(written.recording.id),
         "at": moment::format(written.recording.at),
     });
@@ -458,33 +453,33 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 "cannot_find": "content that was changed into other content that can be read",
             })
         }
-        Request::Views {} => {
-            let mut found = vec![];
-            for id in views_there(store)? {
-                let last = store.last()?.map_or(id, |last| last.id);
-                let mut includes: Vec<Id> = Schema::read(store, id, last)?.includes.into_iter().collect();
-                includes.sort_unstable();
-                let mut view =
-                    json!({ "id": names.text(id), "name": names.said(id)?, "includes": names.texts(&includes) });
-                // Views can differ about who is removed, so each says it for itself.
-                let removed = names.removed(&Reader::new(store, &Settings::of(id, now))?, &includes)?;
-                if !removed.is_empty() {
-                    view["removed"] = removed.into();
-                }
-                found.push(view);
-            }
-            json!({ "views": found })
-        }
+        Request::Views(asked) => people::all_views(store, &names, asked, now)?,
+        // It names them as the view does.
+        Request::View { view } => return people::one_view(store, &names, view, now),
         Request::Get {
             ids,
             only_names,
             view,
+            only,
             takes_over,
         } => {
-            used = names_in(store, &names, view.as_deref(), now)?;
+            used = match only {
+                None => names_in(store, &names, view.as_deref(), now)?,
+                Some(_) => Some(Reader::new(
+                    store,
+                    &Settings {
+                        view: names.view(view.as_deref())?,
+                        whose: Whose::Every,
+                        ..Settings::of(Id::BEFORE_MINTED, now)
+                    },
+                )?),
+            };
             let taken = to_taken(&names, takes_over)?;
             if !taken.is_empty() && used.is_none() {
-                return Err(Failure::new("not-understood", "`takes_over` goes with `view`"));
+                return Err(Failure::new(
+                    "not-understood",
+                    "`takes_over` goes with `view` or `only`",
+                ));
             }
             if *only_names {
                 for id in ids {
@@ -898,9 +893,23 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             }
             told
         }
-        Request::Named { name, any_case, asked } => {
+        Request::Named {
+            name,
+            any_case,
+            among,
+            asked,
+        } => {
             let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
-            let told = json!({ "datums": names.texts(&reader.by_name_as(name, *any_case)?) });
+            let text = (name.as_str(), *any_case);
+            let found = match among {
+                None => reader.by_name_as(name, *any_case)?,
+                Some(Among::Included(_)) => people::named_among(&names, store, &reader, None, text)?,
+                Some(Among::These(these)) => {
+                    let these: Vec<Id> = these.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?;
+                    people::named_among(&names, store, &reader, Some(&these), text)?
+                }
+            };
+            let told = json!({ "datums": names.texts(&found) });
             used = Some(reader);
             told
         }

@@ -23,28 +23,30 @@ Without this step, DNA uses your own store, in `~/.local/share/dna/store.dna`, o
 export DNA_STORE=/tmp/practice.dna
 ```
 
-## 3. Set up a view
+## 3. Say who you are
 
-A **view** is a way of using DNA, such as a notebook. It says whose datums count.
+DNA records who said each thing, so begin with your name. Any name will do:
 
 ```sh
-dna view new notebook --by Ada
+dna init --by Ada
 ```
 
 ```text
-view: hkg2qh3e/1
-by: Ada (hkg2qh3e/3)
-point: hkg2qh3e/5
-includes[1]: Ada (hkg2qh3e/3)
-new[1]: Ada (hkg2qh3e/3)
-help[1]:
-  dna thread list --view notebook
+store: /tmp/practice.dna
+view: main (4dqyj5t9/1)
+by: Ada (4dqyj5t9/3)
+help[3]:
+  export DNA_BY=Ada
+  dna datum add 'Buy milk' --by Ada
+  dna view change main --include <name> --by Ada
 ```
 
-Everything in DNA has an identity, such as `hkg2qh3e/3` for Ada, who is a datum now. Yours will differ. The `help` lines offer commands that may come next. Make the notebook the view for the commands that follow, and say once who is speaking:
+This made you and a view, each a datum. A **view** is a way of using DNA, and says whose datums you see. This one is called `main` and includes you. As it is the only one of the store, no command has to name it.
+
+Everything in DNA has an identity, such as `4dqyj5t9/3` for Ada. Yours will differ. The `help` lines offer commands that may come next. Take the first one, which says once who is speaking:
 
 ```sh
-export DNA_VIEW=notebook DNA_BY=Ada
+export DNA_BY=Ada
 ```
 
 ## 4. Write down what you know
@@ -63,15 +65,15 @@ dna fact show Mara job
 
 ```text
 facts[1]{value,by,fact}:
-  nurse,Ada (hkg2qh3e/3),hkg2qh3e/13
+  nurse,Ada (4dqyj5t9/3),4dqyj5t9/13
 help[1]:
-  dna fact show Mara job --history --view notebook
+  dna fact show Mara job --history --view main
 ```
 
 The answer has one fact, with the value `nurse`. It says who recorded it, and the identity of the fact. Keep that identity for step 7:
 
 ```sh
-FACT=hkg2qh3e/13
+FACT=4dqyj5t9/13
 ```
 
 ## 5. Correct a mistake
@@ -119,17 +121,17 @@ dna datum show Mara
 ```
 
 ```text
-datum: hkg2qh3e/8
+datum: 4dqyj5t9/8
 name: Mara
-by: Ada (hkg2qh3e/3)
-recorded_at: "2026-12-26T02:26:39.292006Z"
+by: Ada (4dqyj5t9/3)
+recorded_at: "2026-12-27T05:21:32.755511Z"
 facts[2]{field,value,since,by,fact}:
-  name,Mara,"",Ada (hkg2qh3e/3),hkg2qh3e/9
-  job (hkg2qh3e/10),surgeon,2026-09-01,Ada (hkg2qh3e/3),hkg2qh3e/17
+  name,Mara,"",Ada (4dqyj5t9/3),4dqyj5t9/9
+  job (4dqyj5t9/10),surgeon,2026-09-01,Ada (4dqyj5t9/3),4dqyj5t9/17
 linked_by[1]{from,field,by,fact}:
-  Plans (hkg2qh3e/20),about (hkg2qh3e/22),Ada (hkg2qh3e/3),hkg2qh3e/25
+  Plans (4dqyj5t9/20),about (4dqyj5t9/22),Ada (4dqyj5t9/3),4dqyj5t9/25
 help[1]:
-  dna datum show Mara --history --view notebook
+  dna datum show Mara --history --view main
 ```
 
 Post a message, and read the thread:
@@ -143,10 +145,10 @@ dna thread read Plans
 
 ```text
 members[1]{id,by,text}:
-  hkg2qh3e/27,Ada (hkg2qh3e/3),Book the train
+  4dqyj5t9/27,Ada (4dqyj5t9/3),Book the train
 help[2]:
-  dna datum show hkg2qh3e/27 --view notebook
-  dna thread post Plans <text> --by <your-identity> --view notebook
+  dna datum show 4dqyj5t9/27 --view main
+  dna thread post Plans <text> --by <your-identity> --view main
 ```
 
 Each message comes with its identity, who recorded it, and its text.

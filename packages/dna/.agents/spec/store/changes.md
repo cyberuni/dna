@@ -530,6 +530,10 @@ From the graph.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+## UC2.4
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
+
 ## UC2.3
 
 From the graph.
@@ -626,6 +630,8 @@ See UC2.2.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+Tried by hand in the review of dna#100, 2026-12-26 (decisions#D162, decisions#D163). After a second view, and with the name of a removed one, a person was sent to a list and not to the next command. Updated: text. Updated through the command: text.
+
 ## R16
 
 See UC2.3 and K15.
@@ -633,6 +639,10 @@ See UC2.3 and K15.
 Finding of the cold judge, second round, 2026-12-22. It agrees with R24. Updated through the command: text.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D163). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D163.
+
+Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
 ## R17
 
@@ -751,6 +761,14 @@ The independent spec judge, second round, 2026-12-24, accepted by the coordinati
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
+
+Cold judge, 2026-12-26, third round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26, fourth round on dna#100 (decisions#D162, decisions#D163). Two people could build it in two ways. Updated: text. Updated through the command: text.
+
+the review of dna#147 found that an alias made a second person (F151), and that a view could have an empty name (F157) Updated through the command: text.
 
 ## K33
 
@@ -1037,3 +1055,37 @@ Renumbered through the command from Q49 to Q51.
 ## K60
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
+
+## R30
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
+
+Cold judge, 2026-12-26, third round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26, fourth round on dna#100 (decisions#D162, decisions#D163). Two people could build it in two ways. Updated: text. Updated through the command: text.
+
+the review of dna#147 found that an alias made a second person (F151) Updated through the command: text.
+
+the judge of the mended statements found it, after the review of dna#147 Updated through the command: text.
+
+the second round of the judge found it, after the review of dna#147 Updated through the command: text.
+
+## R31
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
+
+the review of dna#147 found that an alias made a second person (F151) Updated through the command: text.
+
+the owner answered Q104 on 2026-12-26, that an alias goes on as it does (decisions#D162), and the words said too much Updated through the command: text.
+
+the judge of the specs, in the round after the second review of dna#147 (J20) Updated through the command: text.
+
+## R32
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
+
+## R33
+
+The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
+
+Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.

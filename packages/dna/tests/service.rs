@@ -31,7 +31,7 @@ fn as_json(typed: &[&str]) -> &'static [&'static str] {
 }
 
 /// What this program and its service say to each other (D107). A service that says less is replaced.
-const SPEAKS: u32 = 10;
+const SPEAKS: u32 = 11;
 
 struct Place {
     folder: tempfile::TempDir,
@@ -88,7 +88,7 @@ impl Place {
 
     /// Sets up a view, and gives the identity of the person who did.
     fn me(&self) -> String {
-        self.dna(&["view", "new", "chat", "--by", "me"]).unwrap()["by"]
+        self.dna(&["view", "add", "chat", "--by", "me"]).unwrap()["by"]
             .as_str()
             .unwrap()
             .into()
@@ -165,7 +165,7 @@ fn commands_that_race_to_start_the_service_reach_the_same_one() {
     let names: BTreeSet<String> = (0..32).map(|at| format!("work {at}")).collect();
     let running: Vec<Child> = names
         .iter()
-        .map(|name| place.command(&["view", "new", name, "--by", "me"]).spawn().unwrap())
+        .map(|name| place.command(&["view", "add", name, "--by", "me"]).spawn().unwrap())
         .collect();
     for one in running {
         told(&one.wait_with_output().unwrap()).expect("R501");
@@ -492,7 +492,7 @@ fn an_agent_uses_the_store_as_itself() {
     assert_eq!(found["supportedVersions"], json!(["2026-07-28"]));
     assert!(found["instructions"].as_str().unwrap().contains(&me));
     let listed = agent.ask("tools/list", &modern);
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 26);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 28);
 
     let datums = json!([{ "key": "thing" }, { "key": "field" },
         { "content": "plan", "connects": { "subject": "#thing", "field": "#field" } }]);
@@ -1339,7 +1339,7 @@ fn a_change_whose_answer_is_lost_is_not_known_and_is_not_sent_again() {
     for typed in [
         &["datum", "add", "x", "--by", "a/1"][..],
         &["do", r#"{"do":"edit","fact":"a/1","content":"x","by":"a/1"}"#],
-        &["view", "new", "x", "--by", "me"],
+        &["view", "add", "x", "--by", "me"],
         &["datum", "erase", "a/1", "--by", "a/1"],
         &["do", r#"{"do":"drop","by":"a/1","view":"x"}"#],
     ] {
@@ -1685,6 +1685,9 @@ fn every_request(for_agents: bool, mut send: impl FnMut(&str, Value) -> Value) {
     let by = send("new-view", json!({ "name": "x", "by": "me", "include": ["me"] }))["by"].clone();
     send("about", json!({}));
     send("views", json!({}));
+    send("view", json!({ "view": "x" }));
+    send("change-view", json!({ "view": "x", "by": by, "include": ["Bo"] }));
+    send("change-view", json!({ "view": "x", "by": by, "exclude": ["Bo"] }));
     let datums = json!([
         { "key": "thread" }, { "key": "field" }, { "key": "gone", "content": "gone" },
         { "key": "fact", "content": 1, "connects": { "subject": "#thread", "field": "#field" } },
@@ -1861,10 +1864,11 @@ fn each_tool_says_whether_it_reads_adds_or_removes_for_good() {
                 "state",
                 "steps",
                 "threads",
+                "view",
                 "views",
                 "words"
             ],
-            vec!["capture", "edit", "new_view", "post", "remove"],
+            vec!["capture", "change_view", "edit", "new_view", "post", "remove"],
             vec!["drop", "erase"],
         ],
         "R533"
@@ -1877,7 +1881,10 @@ fn each_tool_says_whether_it_reads_adds_or_removes_for_good() {
 fn an_agent_with_no_fixed_author_records_as_the_one_it_names() {
     let place = Place::new();
     place.me();
-    let other = place.dna(&["view", "new", "other", "--by", "another"]).unwrap()["by"].clone();
+    let other = place
+        .dna(&["view", "add", "other", "--by", "another", "--include", "another"])
+        .unwrap()["by"]
+        .clone();
     let mut agent = Agent::new(&place, &[]);
     let datums = json!([{ "content": "x" }]);
     let captured = agent.call("dna_capture", &json!({ "by": other, "datums": datums }));
@@ -1915,7 +1922,10 @@ fn an_agent_with_no_fixed_author_records_as_the_one_it_names() {
 fn an_erasure_uses_the_view_that_was_fixed_for_an_agent() {
     let place = Place::new();
     let me = place.me();
-    let keeper = place.dna(&["view", "new", "other", "--by", "keeper"]).unwrap()["by"].clone();
+    let keeper = place
+        .dna(&["view", "add", "other", "--by", "keeper", "--include", "keeper"])
+        .unwrap()["by"]
+        .clone();
     let keeper = keeper.as_str().unwrap();
     let new = json!({ "do": "new-view", "name": "kept", "by": me, "include": [me], "may_erase": [keeper] });
     place.dna(&["do", &new.to_string()]).unwrap();
@@ -2802,9 +2812,9 @@ fn a_word_of_dna_is_refused_as_a_person_on_each_way_in() {
     let store = place.store().with_extension("copy.dna");
     let copy = store.to_str().unwrap();
     let typed: [&[&str]; 11] = [
-        &["view", "new", "other", "--by", "awaits"],
-        &["view", "new", "other", "--by", "read-to"],
-        &["view", "new", "other", "--by", &me, "--include", "awaits"],
+        &["view", "add", "other", "--by", "awaits"],
+        &["view", "add", "other", "--by", "read-to"],
+        &["view", "add", "other", "--by", &me, "--include", "awaits"],
         &["thread", "post", thread, "hi", "--by", "awaits"],
         &["thread", "post", thread, "hi", "--by", "read-to"],
         &["thread", "post", thread, "hi", "--by", &me, "--awaits", "awaits"],
@@ -2859,7 +2869,7 @@ fn dna_mcp_reads_a_handle_or_a_name_once_when_it_starts() {
     let added = place
         .dna(&["view", "change", "chat", "--include", "helper", "--by", &me])
         .unwrap();
-    let helper = added["keys"].as_object().unwrap().values().next().unwrap().clone();
+    let helper = added["new"][0].clone();
     place
         .dna(&[
             "datum", "add", "thing", "--alias", "who/it", "--by", &me, "--view", "chat",
@@ -2919,7 +2929,13 @@ fn dna_mcp_is_refused_when_its_author_leads_nobody_and_speaks_no_protocol() {
     };
     assert_eq!(refused(&["--by", "nobody", "--view", "chat"]), "no-such-included");
     assert_eq!(refused(&["--by", "awaits", "--view", "chat"]), "not-a-person");
-    assert_eq!(refused(&["--by", "nobody"]), "no-view");
+    // The only view is in use when nobody names one, and none is when there are several.
+    assert_eq!(refused(&["--by", "nobody"]), "no-such-included");
+    let mut agent = Agent::new(&place, &["--by", "me"]);
+    let listed = agent.call("dna_threads", &json!({}));
+    assert_eq!(listed["isError"], false, "R907: {listed}");
+    agent.end();
+    place.dna(&["view", "add", "other", "--by", &me]).unwrap();
     assert_eq!(refused(&["--by", "me"]), "no-view");
     let twice = format!(
         r##"{{"by":"{me}","datums":[{{"key":"h","content":"both"}},{{"connects":{{"alias":"#h","of":"{me}"}}}},{{"key":"o"}},{{"connects":{{"alias":"#h","of":"#o"}}}}]}}"##

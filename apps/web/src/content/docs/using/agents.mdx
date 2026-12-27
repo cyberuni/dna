@@ -25,7 +25,7 @@ Most agents take a configuration like this one:
 In a new store, set up a view for you and one agent:
 
 ```sh
-dna view new notebook --by Ada --include Ada --include helper
+dna view add notebook --by Ada --include Ada --include helper
 dna view list
 ```
 
@@ -34,10 +34,10 @@ The second command lists who the view includes, in that order.
 When you have a view already, as after [the tutorial](/dna/start/), add the agent to it:
 
 ```sh
-dna view change notebook --include helper --by Ada
+dna view change main --include helper --by Ada
 ```
 
-Its name, `helper`, goes after `--by` in the configuration.
+In the configuration, its name, `helper`, goes after `--by`, and the view, here `main`, after `--view`.
 
 ## What the agent gets
 

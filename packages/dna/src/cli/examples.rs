@@ -8,16 +8,25 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
     ("store show", &["dna store show"]),
     ("store check", &["dna store check"]),
     ("store copy", &["dna store copy <file> --by <your-identity>"]),
-    ("view", &["dna view list", "dna view new notebook --by <you>"]),
+    ("init", &["dna init --by Ada"]),
+    ("view", &["dna view list", "dna view add notebook --by <you>"]),
     ("view list", &["dna view list"]),
     (
-        "view new",
+        "view add",
         &[
-            "dna view new notebook --by <you>",
-            "dna view new team --by <you> --include <you> --include helper",
+            "dna view add notebook --by <you>",
+            "dna view add team --include <you> --include helper --by <you>",
         ],
     ),
-    ("view change", &["dna view change <view> --include helper --by <you>"]),
+    (
+        "view change",
+        &[
+            "dna view change <view> --include helper --by <you>",
+            "dna view change <view> --include Cy --exclude helper --by <you>",
+        ],
+    ),
+    ("view remove", &["dna view remove <view> --by <you>"]),
+    ("view show", &["dna view show <view>", "dna view show <view> --history"]),
     ("datum", &["dna datum add 'Buy milk' --by <you> --view <view>"]),
     (
         "datum add",

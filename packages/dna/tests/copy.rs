@@ -751,7 +751,7 @@ impl Place {
     }
 
     fn me(&self) -> String {
-        let new_view = self.dna("a.dna", &["view", "new", "copying", "--by", "me"]).unwrap();
+        let new_view = self.dna("a.dna", &["view", "add", "copying", "--by", "me"]).unwrap();
         new_view["by"].as_str().unwrap().into()
     }
 
@@ -1239,7 +1239,7 @@ fn the_log_of_a_store_itself_is_no_leftover() {
 fn killed(names: [&str; 2]) -> (Place, [Value; 2]) {
     let place = Place::new();
     let held = names.map(|name| {
-        let me = place.dna(name, &["view", "new", name, "--by", "me"]).unwrap()["by"].clone();
+        let me = place.dna(name, &["view", "add", name, "--by", "me"]).unwrap()["by"].clone();
         place.dna(name, &["service", "stop"]).unwrap();
         for at in 0..30 {
             let text = format!("{name} {at} {}", "x".repeat(3000));

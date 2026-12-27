@@ -114,7 +114,7 @@ fn a_copy_that_is_the_only_one_left_is_never_to_be_removed() {
     place.kill("a/x.dna");
     fs::remove_dir_all(place.at("a")).unwrap();
     fs::create_dir(place.at("a")).unwrap();
-    place.dna("a/x.dna", &["view", "new", "home", "--by", "Ada"]).unwrap();
+    place.dna("a/x.dna", &["view", "add", "home", "--by", "Ada"]).unwrap();
     place.say("a/x.dna", "of another", 2).unwrap();
     let refused = place.dna("b/backup.dna", &["store", "show"]).unwrap_err();
     assert!(!message(&refused).contains("store copy"), "{refused}");
@@ -384,7 +384,7 @@ fn the_commands_of_a_refusal_work_in_a_folder_of_any_name() {
 #[test]
 fn a_program_that_knows_another_log_is_named_until_it_ends() {
     let (place, mut said) = Place::new();
-    place.dna("b/x.dna", &["view", "new", "home", "--by", "Ada"]).unwrap();
+    place.dna("b/x.dna", &["view", "add", "home", "--by", "Ada"]).unwrap();
     place.kill("a/x.dna");
     let reader = reads(&place, "b/x.dna");
     place.kill("b/x.dna");
@@ -632,7 +632,7 @@ fn a_store_that_is_back_already_was_moved() {
     ends(process);
     place.moves("a/x.dna", "b/x.dna", FILE);
     let refused = place
-        .dna("a/x.dna", &["view", "new", "home", "--by", "Ada"])
+        .dna("a/x.dna", &["view", "add", "home", "--by", "Ada"])
         .unwrap_err();
     assert_eq!(refused["cause"], "store-moved", "{refused}");
     assert!(fs::metadata(place.at("a/x.dna")).is_err());

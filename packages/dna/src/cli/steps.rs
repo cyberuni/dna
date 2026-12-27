@@ -29,6 +29,7 @@ pub static TOPIC: &str = "<topic>";
 pub static WORDS: &str = "<words>";
 pub static VALUE: &str = "<value>";
 pub static FILE: &str = "<file>";
+pub static VIEW: &str = "<view>";
 
 /// Before words that are all taken as they are, also one with a hyphen or a `=`. A command that is offered has it once.
 /// It is known by being this very text, as a placeholder is.
@@ -49,7 +50,7 @@ fn is_the_text(one: &str, word: &str) -> bool {
 
 fn is_placeholder(word: &str) -> bool {
     let all = [
-        YOU, IDENTITY, DATUM, FIELD, ALIAS, TEXT, NAME, TOPIC, WORDS, VALUE, FILE,
+        YOU, IDENTITY, DATUM, FIELD, ALIAS, TEXT, NAME, TOPIC, WORDS, VALUE, FILE, VIEW,
     ];
     all.iter().any(|one| is_the_text(one, word))
 }
@@ -60,12 +61,12 @@ const SWITCHES: [&str; 8] = [
     "--full",
     "--follow",
     "--corrected-too",
-    "--include-all",
+    "--all",
     "--history",
     "--stale",
     "--yes",
 ];
-const VALUED: [&str; 26] = [
+const VALUED: [&str; 27] = [
     "--after",
     "--alias",
     "--at",
@@ -75,6 +76,7 @@ const VALUED: [&str; 26] = [
     "--by",
     "--connect",
     "--derived-from",
+    "--exclude",
     "--fact",
     "--field",
     "--find",
@@ -201,6 +203,13 @@ impl<'a> Steps<'a> {
         self.command(&all, Some(view));
     }
 
+    /// What sets a variable in the shell, for the commands after it.
+    pub fn export(&mut self, name: &str, value: &str) {
+        if can_be_written(value) {
+            self.add(format!("export {name}={}", quoted(value)));
+        }
+    }
+
     /// A command on another store.
     pub fn offer_in(&mut self, store: &str, words: &[&str]) {
         let line = Self::line(Some(store), words, None);
@@ -233,6 +242,11 @@ impl<'a> Steps<'a> {
         self.again(words, view);
     }
 
+    /// A command that was typed, in a view that nobody named.
+    pub fn again_in(&mut self, words: Vec<String>, view: &str) {
+        self.again(words, Some(view));
+    }
+
     /// The command that was typed, with everything of it shown.
     pub fn again_full(&mut self, view: Option<&str>) {
         // It takes no value, so only the flag itself goes.
@@ -251,20 +265,27 @@ impl<'a> Steps<'a> {
     /// The command that was typed, with the view that it read in, which the environment may have named.
     fn again(&mut self, mut words: Vec<String>, view: Option<&str>) {
         let end = words.iter().position(|word| word == "--").unwrap_or(words.len());
+        // Where a placeholder stands, which is not quoted.
+        let mut is_open = None;
         let names_one = |word: &String| {
             let flag = word.split('=').next().unwrap_or_default();
             ["--view", "--instance"].contains(&flag) || word.starts_with("-i")
         };
         if let Some(view) = view.filter(|_| !words[..end].iter().any(names_one)) {
-            words.insert(end, format!("--view={view}"));
-            if !view.starts_with('-') {
-                words.splice(end..=end, ["--view".to_owned(), view.to_owned()]);
+            match view.starts_with('-') {
+                true => words.insert(end, format!("--view={view}")),
+                false => drop(words.splice(end..end, ["--view".to_owned(), view.to_owned()])),
             }
+            is_open = is_placeholder(view).then_some(end + 1);
         }
         if !words.iter().all(|word| can_be_written(word)) {
             return;
         }
-        let words: Vec<_> = words.iter().map(|word| quoted(word)).collect();
+        let words = words.iter().enumerate().map(|(at, word)| match is_open == Some(at) {
+            true => word.clone(),
+            false => quoted(word),
+        });
+        let words: Vec<_> = words.collect();
         let line = format!("dna {}", words.join(" "));
         self.add(line);
     }

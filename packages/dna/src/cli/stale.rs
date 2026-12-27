@@ -991,7 +991,7 @@ impl<'n, 'a> Known<'n, 'a> {
             if let Some((member, set)) = self.place(at) {
                 return match (set == one, member == one) {
                     (true, _) => Some("a list was erased".into()),
-                    (_, true) if self.is_erased(set) => Some("a member was erased".into()),
+                    (_, true) if self.is_erased(set) && !self.has_name(set) => Some("a member was erased".into()),
                     (_, true) => Some(format!("a member of {} was erased", short(&self.name(set)))),
                     _ => None,
                 };

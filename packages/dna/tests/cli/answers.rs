@@ -1269,4 +1269,16 @@ fn a_place_in_a_list_tells_its_values_while_its_ends_have_names() {
     let list = "a list was erased";
     let both = format!("{trip} was erased; {list}");
     assert_eq!(texts, [list, list, &both, &both], "R1081");
+    // The list still has its name when only what it holds was erased.
+    let ([ben, _], texts) = told(&|ben, trip| {
+        whole(ben);
+        content(trip);
+    });
+    let one = format!("{ben} was erased");
+    let rest = format!("{is_trip}; {left}; {member}");
+    assert_eq!(
+        texts,
+        [member, &format!("{one}; {member}"), &rest, &format!("{one}; {rest}")],
+        "R1081"
+    );
 }

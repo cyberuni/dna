@@ -7,6 +7,7 @@ use super::{
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
 };
+use crate::service::for_a_reader;
 use clap::Args;
 use serde_json::{json, Value};
 
@@ -140,9 +141,8 @@ impl Remove {
                 steps.push(with_by(words, &self.by));
             }
         }
-        for part in ["point", "at"] {
-            told.put(part, answer[part].clone());
-        }
+        told.put("point", answer["point"].clone());
+        told.put("recorded_at", answer["at"].clone());
         if !counts {
             told.put("note", "the view does not count who said this, so nothing changed here");
         }
@@ -355,7 +355,8 @@ impl Erase {
                 false => "0 datums that link to it stay",
             },
         );
-        let copies = answer["copies"].as_array().cloned().unwrap_or_default();
+        let copies = for_a_reader(answer["copies"].clone());
+        let copies = copies.as_array().cloned().unwrap_or_default();
         told.list("copies", copies, "0 copies are known");
         if self.yes {
             told.put("pending", answer["pending"].clone());

@@ -394,6 +394,30 @@ fn a_correction_puts_on_a_list_and_merges_only_what_it_names() {
     sees_all(&world, mission, &[crew, ben], &[tom, ann]);
 }
 
+/// K69: two people each correct the same list, or the same view. All three are one, until one of the corrections is withdrawn.
+#[test]
+fn two_corrections_of_the_same_are_one() {
+    for is_view in [false, true] {
+        let (mut world, main, [mission, other]) = views();
+        let (first, tom) = with_tom(&mut world, main, is_view);
+        let [one, two] = [(); 2].map(|()| world.say(Some(main), &[(v::REPLACES, first)]));
+        let ben = world.thing(Some(main));
+        match is_view {
+            true => world.include(two, ben),
+            false => world.say(Some(main), &[(v::SET, two), (v::MEMBER, ben)]),
+        };
+        for view in [mission, other] {
+            world.include(view, one);
+        }
+        world.exclude(other, two);
+        sees_all(&world, mission, &[first, one, two, tom, ben], &[]);
+        sees_all(&world, other, &[], &[first, one, two, tom, ben]);
+        world.say(Some(main), &[(v::WITHDRAWS, two)]);
+        sees_all(&world, mission, &[first, one, tom], &[ben]);
+        sees_all(&world, other, &[first, one, tom], &[ben]);
+    }
+}
+
 /// K60, K69: one datum replaces two lists. A removal of one removes what replaced it, and nothing is left of the other.
 /// Merged lists are removed each by itself.
 #[test]

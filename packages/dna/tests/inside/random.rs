@@ -442,15 +442,35 @@ impl Maker {
             }
             let old = said[said.len() - 1 - self.dice.roll(near)];
             let mut links = vec![(v::REPLACES, To::There(old))];
-            match self.dice.roll(6) {
+            match self.dice.roll(8) {
                 0 | 1 => links.push((v::STARTS_AT, To::There(self.dates[self.dice.roll(3)]))),
                 2 => links.push((v::VIEW, self.some_view())),
                 3 => links.push((v::INCLUDES, self.some_thing())),
                 4 => links.push((self.world.excludes, self.some_thing())),
                 _ => {
-                    let other = self.dice.one(&said);
+                    let mut other = self.dice.one(&said);
+                    if self.dice.chance(2) {
+                        // One that another view said.
+                        let model = &self.world.model;
+                        let is_elsewhere = |at: &At| model.views_said(*at).is_disjoint(&model.views_said(old));
+                        let elsewhere: Vec<At> = said.iter().copied().filter(is_elsewhere).collect();
+                        if !elsewhere.is_empty() {
+                            other = self.dice.one(&elsewhere);
+                        }
+                    }
+                    let third = self.dice.one(&said);
                     if other != old && self.are_few(old, other) {
                         links.push((v::REPLACES, To::There(other)));
+                        let ways: usize = [old, other, third].iter().map(|one| self.ways_back(*one)).sum();
+                        if ![old, other].contains(&third) && ways <= 4 && self.dice.chance(3) {
+                            links.push((v::REPLACES, To::There(third)));
+                        }
+                        // All of it is put into the view of one of them, or into another one.
+                        if !self.dice.chance(3) {
+                            let views = self.world.model.views_said(old).into_iter().next().map(To::There);
+                            let view = if self.dice.chance(4) { None } else { views };
+                            links.push((v::VIEW, view.unwrap_or_else(|| self.some_view())));
+                        }
                     }
                 }
             }
@@ -512,9 +532,13 @@ struct Met {
     worlds: usize,
     /// Worlds in which something that holds names no view, or nothing that it includes or takes out, and still says so.
     in_part: usize,
-    /// Worlds in which a correction that holds replaced what two views said, and in which one moved it to another view.
+    /// Worlds in which a correction that holds replaced several things that one view said, or that two did, three or more
+    /// things, or moved one to another view, or put together what this view and another one said.
+    of_one_view: usize,
     of_two_views: usize,
+    of_three: usize,
     moved: usize,
+    put_together: usize,
     changed: BTreeMap<&'static str, BTreeMap<&'static str, usize>>,
 }
 
@@ -566,14 +590,18 @@ impl Met {
             views.filter(|views| !views.is_empty()).collect()
         };
         let holding: Vec<At> = (0..maker.world.ids.len()).filter(corrects_words).collect();
-        self.of_two_views += usize::from(holding.iter().any(|at| {
-            let before = before(*at);
-            before.iter().any(|views| views.is_disjoint(&before[0]))
-        }));
-        self.moved += usize::from(holding.iter().any(|at| {
-            let (before, now) = (before(*at), model.views_said(*at));
-            !before.is_empty() && before.iter().all(|views| views.is_disjoint(&now))
-        }));
+        let some = |fits: &dyn Fn(&[BTreeSet<At>], &BTreeSet<At>) -> bool| {
+            let is_so = |at: &At| fits(&before(*at), &model.views_said(*at));
+            usize::from(holding.iter().any(is_so))
+        };
+        self.of_one_view += some(&|before, _| before.len() > 1 && before.iter().all(|one| *one == before[0]));
+        self.of_two_views += some(&|before, _| before.iter().any(|one| one.is_disjoint(&before[0])));
+        self.of_three += some(&|before, _| before.len() > 2);
+        self.moved += some(&|before, now| !before.is_empty() && before.iter().all(|one| one.is_disjoint(now)));
+        self.put_together += some(&|before, now| {
+            let moved = before.iter().filter(|one| one.is_disjoint(now)).count();
+            now.len() == 1 && moved > 0 && moved < before.len()
+        });
         self.worlds += usize::from(!met.is_empty());
         for (name, how) in met {
             *self.changed.entry(name).or_default().entry(how).or_default() += 1;
@@ -667,12 +695,14 @@ fn the_functions_and_the_model_agree_on_random_worlds() {
         met.in_part,
     ];
     assert!(each.iter().all(|count| *count as u64 > most / 4), "{met:?}");
-    assert!(
-        [met.of_two_views, met.moved]
-            .iter()
-            .all(|count| *count as u64 > most / 20),
-        "{met:?}"
-    );
+    let corrections = [
+        met.of_one_view,
+        met.of_two_views,
+        met.of_three,
+        met.moved,
+        met.put_together,
+    ];
+    assert!(corrections.iter().all(|count| *count as u64 > most / 20), "{met:?}");
     let ways: usize = met.changed.values().map(|how| how.len()).sum();
     assert_eq!(
         ways, 10,

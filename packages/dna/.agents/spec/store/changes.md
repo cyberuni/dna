@@ -1264,6 +1264,8 @@ The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): w
 
 A second reader who saw only K24 and K61 to K72 answered the same 28 cases, 2026-12-27. The sentences behind the wrong answers are mended. Updated through the command: text.
 
+A third reader who saw only K24 and K60 to K72 answered 32 cases, 2026-12-27. R1199 says this, and K70 left it open. Updated through the command: text.
+
 ## K71
 
 The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
@@ -1279,6 +1281,12 @@ The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its 
 A reader who saw only K24 and K61 to K72 answered 28 cases, 2026-12-27. The sentences behind the wrong answers are mended. Updated through the command: text.
 
 The review of the laws of the views, 2026-12-27 (F342, decisions#D168): a correction has a place in each view apart. Updated through the command: text.
+
+The review and the judge, 2026-12-27 (F342, J4 and J5, decisions#D168): the place goes with each thing that is said, and not with the correction. Updated through the command: text.
+
+The review and the judge, 2026-12-27 (F342, J4 and J5, decisions#D168): the place goes with each thing that is said, and not with the correction. Updated through the command: text.
+
+A third reader who saw only K24 and K60 to K72 answered 32 cases, 2026-12-27. "Place" was read as where, and not as when. Updated through the command: text.
 
 ## R1192
 
@@ -1451,6 +1459,8 @@ Second independent review, 2026-12-27, F280.
 The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): what a view takes out is gone, with everything that came only through it, and a correction always keeps its place. Updated through the command: text.
 
 The review of the laws of the views, 2026-12-27 (F342, decisions#D168): a correction has a place in each view apart. Updated through the command: text.
+
+The review and the judge, 2026-12-27 (F342, J4 and J5, decisions#D168): the place goes with each thing that is said, and not with the correction. Updated through the command: text.
 
 ## R1209
 

@@ -193,6 +193,11 @@ impl World {
     /// K72. What a datum says that a view includes or takes out: the view, which of the two, and the thing. A correction has
     /// the view from what it replaced when it names none, and what is said of it when it neither includes nor takes out.
     pub fn says_of_views(&self, at: At) -> Vec<(At, Role, At)> {
+        self.says_on_ways(at).into_iter().map(|(_, said)| said).collect()
+    }
+
+    /// The same, each with the datums on its way back, and the views that each of these says on this way.
+    fn says_on_ways(&self, at: At) -> Vec<(Vec<(At, Vec<At>)>, (At, Role, At))> {
         let is_answer = |role: Role| [Role::Includes, Role::Excludes].contains(&role);
         let pick = |links: &[(Role, At)], fits: &dyn Fn(Role) -> bool| -> Vec<(Role, At)> {
             links.iter().filter(|(role, _)| fits(*role)).copied().collect()
@@ -211,8 +216,17 @@ impl World {
                 let named = way.iter().map(|one| pick(&self.all[*one].links, fits));
                 named.into_iter().find(|named| !named.is_empty()).unwrap_or_default()
             };
+            let views = |from: usize| {
+                let named = way[from..].iter().map(|one| self.named(*one, Role::View));
+                named.into_iter().find(|named| !named.is_empty()).unwrap_or_default()
+            };
+            let back: Vec<_> = way.iter().enumerate().map(|(nth, one)| (*one, views(nth))).collect();
             for (_, view) in newest(&|role| role == Role::View) {
-                said.extend(newest(&is_answer).into_iter().map(|(role, what)| (view, role, what)));
+                said.extend(
+                    newest(&is_answer)
+                        .into_iter()
+                        .map(|(role, what)| (back.clone(), (view, role, what))),
+                );
             }
         }
         said
@@ -658,17 +672,11 @@ impl Answers<'_> {
         self.now[one] == self.now[other]
     }
 
-    /// K72. Where a datum has its place that says of a view that it includes or takes out something: the last place of those
-    /// that it replaced and that say this view too, or where it was recorded when there is none.
-    fn place_of_change(&self, entry: At, view: At) -> At {
-        let is_of_it = |one: &At| {
-            self.world
-                .views_said(*one)
-                .iter()
-                .any(|said| self.are_one_now(*said, view))
-        };
-        let before = self.world.named(entry, Role::Replaces).into_iter().filter(is_of_it);
-        before.map(|one| self.place_of_change(one, view)).max().unwrap_or(entry)
+    /// K72. The place of what a datum says on one way back: that of the one before it, and of the one before that, as long as
+    /// each of them says this view too.
+    fn place_of_change(&self, back: &[(At, Vec<At>)], view: At) -> At {
+        let is_of_it = |(_, views): &&(At, Vec<At>)| views.iter().any(|said| self.are_one_now(*said, view));
+        back.iter().take_while(is_of_it).last().expect("the newest says it").0
     }
 
     /// For each view, what it said last of each datum: that it includes it, or that it takes it out.
@@ -677,7 +685,7 @@ impl Answers<'_> {
         let mut last = vec![vec![None; count]; count];
         let mut places = vec![vec![(0, 0, false); count]; count];
         for entry in self.recorded().filter(|entry| self.holds(*entry)) {
-            for (named, role, what) in self.world.says_of_views(entry) {
+            for (back, (named, role, what)) in self.world.says_on_ways(entry) {
                 let is_same = |at: At| self.are_one_now(at, what);
                 let is_word = (0..count).any(|at| self.world.is_word(at) && is_same(at));
                 // It says nothing when a view takes out itself or a word.
@@ -685,7 +693,7 @@ impl Answers<'_> {
                     continue;
                 }
                 // One that says both takes out.
-                let place = (self.place_of_change(entry, named), entry, role == Role::Excludes);
+                let place = (self.place_of_change(&back, named), entry, role == Role::Excludes);
                 for view in (0..count).filter(|one| self.are_one_now(*one, named)) {
                     for of in (0..count).filter(|one| self.are_one_now(*one, what)) {
                         if place >= places[view][of] {

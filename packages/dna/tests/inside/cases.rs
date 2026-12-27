@@ -888,24 +888,59 @@ fn an_inclusion_that_is_moved_to_another_view_is_new_there() {
     }
 }
 
-/// R1208: one correction replaces what two views said. In each view it has the place of what it replaced there.
+/// R1208 (F342): one correction replaces two things that were said, of one view or of two. Each keeps its own place.
 #[test]
-fn a_correction_of_what_two_views_said_has_a_place_in_each() {
-    for is_turned in [true, false] {
+fn each_thing_that_a_correction_says_keeps_its_own_place() {
+    for (is_turned, is_one_view) in [(true, true), (true, false), (false, true), (false, false)] {
         let (mut world, _, mission) = two_views();
-        let crew = world.view(None);
+        let crew = if is_one_view { mission } else { world.view(None) };
         let [tom, ben, reason] = [(); 3].map(|()| world.thing(None));
         let first = world.include(mission, tom);
         world.exclude(mission, tom);
         let second = world.include(crew, ben);
-        world.exclude(crew, ben);
         let (one, other) = if is_turned { (second, first) } else { (first, second) };
         let both = [(v::REPLACES, one), (v::REPLACES, other), (v::BECAUSE, reason)];
         let both = world.say(None, &both);
-        assert!(!world.sees(mission, tom) && !world.sees(crew, ben));
+        assert!(!world.sees(mission, tom) && world.sees(crew, ben));
+        world.exclude(crew, ben);
         // And one more correction of that one.
         world.say(None, &[(v::REPLACES, both)]);
         assert!(!world.sees(mission, tom) && !world.sees(crew, ben));
+    }
+}
+
+/// R1208 (J5): one correction puts what the mission and the crew said into the mission. Only what the crew said is new there.
+#[test]
+fn of_what_a_correction_brings_together_only_what_was_moved_is_new() {
+    let (mut world, _, mission) = two_views();
+    let crew = world.view(None);
+    let [tom, ann] = [(); 2].map(|()| world.thing(None));
+    let of_crew = world.include(crew, tom);
+    let of_mission = world.include(mission, ann);
+    world.exclude(mission, tom);
+    world.exclude(mission, ann);
+    let both = [(v::REPLACES, of_mission), (v::REPLACES, of_crew), (v::VIEW, mission)];
+    world.say(None, &both);
+    assert!(world.sees(mission, tom) && !world.sees(mission, ann) && !world.sees(crew, tom));
+}
+
+/// R1208: one correction of three. When it says one thing in place of all of them, that has the last place of them.
+#[test]
+fn a_correction_of_three_says_each_at_its_place() {
+    for is_same in [true, false] {
+        let (mut world, _, mission) = two_views();
+        let [tom, ben, ann, eve] = [(); 4].map(|()| world.thing(None));
+        let first = world.include(mission, tom);
+        let second = world.include(mission, ben);
+        for who in [tom, ben, ann, eve] {
+            world.exclude(mission, who);
+        }
+        let third = world.include(mission, ann);
+        let mut all = vec![(v::REPLACES, third), (v::REPLACES, first), (v::REPLACES, second)];
+        all.extend(is_same.then_some((v::INCLUDES, eve)));
+        world.say(None, &all);
+        let seen = [tom, ben, ann, eve].map(|who| world.sees(mission, who));
+        assert_eq!(seen, [false, false, !is_same, is_same]);
     }
 }
 

@@ -236,3 +236,48 @@ fn set_add_says_which_view_differs_from_a_new_name_only_by_case() {
     let added = ada.json(&["set", "add", &list, "--name", "Chat"]);
     assert_eq!(added["name_differs_by_case_from"], json!([chat]));
 }
+
+/// Q149: a name is looked up when it is used. Once it leads to no thing, it leads to the view of that name, as it would
+/// lead to another thing of that name.
+#[test]
+fn a_name_that_no_longer_leads_to_a_thing_leads_to_the_view_of_that_name() {
+    let wrote_on_the_view = |ada: &Ada, chat: &str| {
+        ada.done(&["fact", "add", "chat", "current_date=0893-06-01"]);
+        assert!(held(ada, chat).contains("0893-06-01"));
+    };
+    // The thing is removed.
+    let ada = Ada::new();
+    let chat = view(&ada, "chat");
+    let thing = ada.add(&["chat"]);
+    assert_eq!(
+        several(&ada, &["fact", "add", "chat", "current_date=0893-06-01"]).len(),
+        2
+    );
+    ada.done(&["datum", "remove", &thing]);
+    wrote_on_the_view(&ada, &chat);
+
+    // The thing is renamed.
+    let ada = Ada::new();
+    let chat = view(&ada, "chat");
+    let thing = ada.add(&["chat"]);
+    ada.done(&["fact", "change", &thing, "name=Ben"]);
+    wrote_on_the_view(&ada, &chat);
+
+    // Its alias is taken off.
+    let ada = Ada::new();
+    let chat = view(&ada, "chat");
+    ada.add(&["Ben", "--alias", "chat"]);
+    ada.done(&["alias", "remove", "chat"]);
+    wrote_on_the_view(&ada, &chat);
+
+    // The command is typed with a view that does not see the alias.
+    let ada = Ada::new();
+    let chat = view(&ada, "chat");
+    let thing = ada.add(&["Ben", "--alias", "chat"]);
+    ada.done(&["view", "add", "other", "--by", "Ada", "--include", "Cleo"]);
+    assert_eq!(ada.json(&["datum", "show", "chat"])["datum"], thing.as_str());
+    assert_eq!(
+        ada.json(&["datum", "show", "chat", "--view", "other"])["datum"],
+        chat.as_str()
+    );
+}

@@ -1083,5 +1083,6 @@ What would change it: views that are named by their field `name`, like other thi
 **D171. A text that could mean a thing or a view is refused.** Agent, on 2026-12-27. Assumed.
 Two datums of one name are refused with the list of both. The same holds when one of them is a view. A script that named a thing keeps working while no view has a like name. When one has, it is refused, and never comes to mean the view. An alias or a word that is exactly the text is read first, as before. A removed view is not in the way, as the name of no removed datum is.
 `datum add` with the name of a view says so, as it does for the name of any datum.
+A name is looked up at the moment it is used. Once it no longer leads to the thing, such as after the thing was removed, it leads to the view, as it would lead to another thing of that name today. A rule for views alone would be a special rule. The judge of the specs called this wrong behavior. The coordinating agent counted it as following the rule for names, and the owner has not seen it (reach Q149).
 Alternatives: the thing is read without a word, so a person who types the name of the view changes the wrong datum; the view is read, so a script that named a thing changes meaning.
 What would change it: a way to say in a command that a view is meant, or a rule that no thing may be named like a view.

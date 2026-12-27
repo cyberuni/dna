@@ -2224,6 +2224,8 @@ Agent's choice, 2026-12-27 (decisions#D171). Two datums of one name are refused 
 
 Cold judge, 2026-12-27, first round (F1, F2, F6): the last sentence claimed more than the rule does, and the order with R1002 could be read in two ways. Updated through the command: text.
 
+A name is looked up at the moment it is used (reach Q149, 2026-12-27). Once the text leads to no other datum it leads to the view, as between two datums of one name. A rule for views alone would be a special rule. The judge called this wrong behavior. The coordinating agent, not the owner, counted it as following the rule, and the owner has not seen it.
+
 ## R1242
 
 Agent's choice, 2026-12-27 (decisions#D171). A removed datum is found by no name.

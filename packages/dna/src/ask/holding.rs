@@ -180,7 +180,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         // What the alias connections say, as far as they count in the view and by the moment that is asked about.
         let (mut was_alias, mut targets) = (false, BTreeSet::new());
         for connection in self.attached(id, v::ALIAS)? {
-            if !self.counted(connection)? {
+            if !self.is_shown(connection)? {
                 continue;
             }
             was_alias = true;
@@ -189,7 +189,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
             }
         }
         // A text that is an alias, and connects nothing that counts, only holds that text.
-        let only_alias = was_alias && held.links.is_empty() && !self.is_used_otherwise(id, scope)?;
+        let only_alias = was_alias && held.links.is_empty() && !self.is_shown_in_other_use(id, scope)?;
         if !only_alias {
             let subjects: Vec<Id> = held.all(v::SUBJECT).collect();
             let is_name = held.all(v::FIELD).any(|field| field == v::NAME) && subjects.len() == 1;
@@ -225,14 +225,28 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         Ok((!plain).then_some(leads))
     }
 
-    /// Whether a datum that counts and holds connects this one in another role than `alias`.
+    /// Whether a datum that holds connects this one in another role than `alias`, also one that is not shown.
     pub(super) fn is_used_otherwise(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+        self.is_used_by(id, scope, |_| Ok(true))
+    }
+
+    /// The same, by a datum that is shown too.
+    pub(super) fn is_shown_in_other_use(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+        self.is_used_by(id, scope, |one| self.is_shown(one))
+    }
+
+    fn is_used_by(
+        &self,
+        id: Id,
+        scope: Option<Id>,
+        fits: impl Fn(Id) -> Result<bool, Refusal>,
+    ) -> Result<bool, Refusal> {
         for role in self.network.roles(id)? {
             if role == v::ALIAS {
                 continue;
             }
             for one in self.attached(id, role)? {
-                if self.stands(one)? && self.holds_in_time(one, scope)? {
+                if fits(one)? && self.stands(one)? && self.holds_in_time(one, scope)? {
                     return Ok(true);
                 }
             }
@@ -328,7 +342,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         corrected_too: bool,
         scope: Option<Id>,
     ) -> Result<Option<Said>, Refusal> {
-        if !self.counted_by(id, by)? {
+        if !self.is_shown_by(id, by)? {
             return Ok(None);
         }
         let corrected = self.is_corrected(id)?;

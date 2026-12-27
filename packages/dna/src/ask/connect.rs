@@ -102,7 +102,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(found)
     }
 
-    /// Adds one datum with the roles in which it connects the named ones, when it counts. Says whether it was dropped.
+    /// Adds one datum with the roles in which it connects the named ones, when it is shown. Says whether it was dropped.
     pub(super) fn matches_of(
         &self,
         id: Id,
@@ -111,7 +111,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         scope: Option<Id>,
         found: &mut Vec<Match>,
     ) -> Result<bool, Refusal> {
-        if named.is_empty() || !self.counted(id)? {
+        if named.is_empty() || !self.is_shown(id)? {
             return Ok(false);
         }
         let corrected = self.is_corrected(id)?;
@@ -199,7 +199,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 continue;
             }
             if one.is_plain && is_simple {
-                if self.counted_by(one.datum, one.by)? {
+                // Nothing bears on it, so it holds.
+                if self.is_shown_by(one.datum, one.by)? {
                     counted(one.datum);
                     count += 1;
                 }
@@ -398,8 +399,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     /// Each datum one step away, with the datum between the two when there is one.
     /// A datum that connects nothing, such as a person, makes no claim, so no scope keeps it out (R264).
     fn can_be_reached(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
-        Ok(self.counted(id)?
-            && !self.is_corrected(id)?
+        Ok(self.is_shown(id)?
+            && self.stands(id)?
             && (self.held(id)?.links.is_empty() || self.is_about(id, scope)?)
             && self.holds_in_time(id, scope)?)
     }

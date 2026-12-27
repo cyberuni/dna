@@ -150,13 +150,16 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let mut listed: Option<Place> = None;
         let mut last = None;
         for id in memberships {
+            if !self.is_shown(*id)? {
+                continue;
+            }
             if self.holds(*id, scope)? {
                 let place = Place::of(&*self.held(*id)?);
                 listed = Some(match listed {
                     Some(first) if first.order(&place).is_le() => first,
                     _ => place,
                 });
-            } else if self.counted(*id)? && self.in_scope(*id, scope)? {
+            } else if self.in_scope(*id, scope)? {
                 let at = self.at(scope)?;
                 if self.span(*id, scope)?.is_some_and(|span| span.started(at)) {
                     last = last.max(Some(*id));

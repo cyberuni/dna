@@ -122,7 +122,7 @@ impl<N: Network + ?Sized> Judge<'_, N> {
         Ok((found.into_iter().rev().collect(), is_all))
     }
 
-    /// Counted, neither corrected nor removed, and of a scope that the question asks about. What only tells of something
+    /// Shown, neither corrected nor removed, and of a scope that the question asks about. What only tells of something
     /// removed is not given, unless the question names that (R1153).
     fn is_given(&self, id: Id, named: &[Id]) -> Result<bool, Refusal> {
         let now = self.now();
@@ -130,7 +130,7 @@ impl<N: Network + ?Sized> Judge<'_, N> {
         for scope in now.scopes() {
             is_about = is_about || (now.is_about(id, *scope)? && now.what_removed(id, *scope)?.is_empty());
         }
-        Ok(is_about && now.stands(id)? && !now.is_gone_along(id, named)?)
+        Ok(is_about && now.is_shown(id)? && now.stands(id)? && !now.is_gone_along(id, named)?)
     }
 }
 

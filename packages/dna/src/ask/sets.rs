@@ -61,7 +61,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             .map(|scope| {
                 let mut holding = vec![];
                 for id in &memberships {
-                    if self.holds(*id, *scope)? {
+                    if self.is_shown_and_holds(*id, *scope)? {
                         holding.push(*id);
                     }
                 }
@@ -206,7 +206,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             let Some(last) = part.last() else { return Ok(None) };
             after = Some(*last);
             for id in part {
-                if !self.holds(id, scope)? {
+                if !self.is_shown_and_holds(id, scope)? {
                     continue;
                 }
                 for member in self.held(id)?.all(v::MEMBER) {
@@ -222,7 +222,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     pub fn types(&self, id: Id, scope: Option<Id>) -> Result<Vec<Id>, Refusal> {
         let mut types = vec![];
         for typing in self.attached(id, v::TYPED)? {
-            if self.holds(typing, scope)? {
+            if self.is_shown_and_holds(typing, scope)? {
                 types.extend(self.held(typing)?.all(v::TYPE));
             }
         }
@@ -238,7 +238,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         way: Toward,
     ) -> Result<Vec<(Place, Member)>, Refusal> {
         let membership = place.membership;
-        if !self.holds(membership, scope)? {
+        if !self.is_shown_and_holds(membership, scope)? {
             return Ok(vec![]);
         }
         let mut found: Vec<(Place, Member)> = vec![];
@@ -249,7 +249,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                     .network
                     .together(&[(Some(v::MEMBER), datum), (Some(v::SET), set)])?
                 {
-                    if other != membership && self.holds(other, scope)? {
+                    if other != membership && self.is_shown_and_holds(other, scope)? {
                         first &= place.order(&Place::of(&*self.held(other)?)) == Ordering::Less;
                     }
                 }
@@ -387,9 +387,12 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(found)
     }
 
-    /// Whether an alias holds. One that was erased leads nowhere, also when its text stays (forget#R1160).
+    /// Whether an alias is shown and holds. One that was erased leads nowhere, also when its text stays (forget#R1160).
     pub(super) fn leads_somewhere(&self, alias: Id) -> Result<bool, Refusal> {
-        Ok(self.stands(alias)? && self.holds_in_time(alias, None)? && !self.held(alias)?.is_erased())
+        Ok(self.is_shown(alias)?
+            && self.stands(alias)?
+            && self.holds_in_time(alias, None)?
+            && !self.held(alias)?.is_erased())
     }
 
     fn aliases_with(&self, alias: &str, any_case: bool) -> Result<Vec<Id>, Refusal> {

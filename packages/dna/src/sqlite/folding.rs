@@ -28,6 +28,10 @@ use std::{
 pub const TABLE: &str = "create table if not exists fold (place text not null, needs_log integer not null, \
                          name text not null, earlier text not null, log text not null)";
 
+/// Without locks, SQLite reads a file and its log by itself, and not by what other programs share. That can be about another
+/// log, and the right one would seem to be the wrong one.
+const ALONE: &str = if cfg!(windows) { "win32-none" } else { "unix-none" };
+
 /// Before the name of the note itself, and not before the earlier ones, so that a log can be searched for it.
 const NAMED: &str = "fold:";
 
@@ -92,8 +96,9 @@ fn fits(path: &Path, alone: rusqlite::Result<Option<Fold>>) -> Together {
         return lacks().unwrap_or(Together::Whole);
     }
     let both = || {
-        let file = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let file = Connection::open_with_flags_and_vfs(path, OpenFlags::SQLITE_OPEN_READ_ONLY, ALONE)?;
         super::keep_log(&file, true)?;
+        file.pragma_update(None, "locking_mode", "exclusive")?;
         last(&file)
     };
     let both = both().unwrap_or(None);

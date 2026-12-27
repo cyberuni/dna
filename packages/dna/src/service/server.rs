@@ -146,8 +146,7 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
     let judge = || {
         (
             location::written(&store),
-            // First, because SQLite reads the log by what those programs share, and it would seem to be another one.
-            shares_its_log(&store).and_then(|()| opens(&store)),
+            opens(&store).and_then(|how| shares_its_log(&store).map(|()| how)),
         )
     };
     // Before there is a new file, because SQLite removes a log that is beside an empty one.

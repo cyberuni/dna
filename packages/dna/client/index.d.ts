@@ -622,6 +622,10 @@ export interface Answers {
 		/** What is attached and still holds content, at most 100. */
 		left: {
 			id: Id
+			/** What it is to a datum that goes. `alias-text` is the text of an alias, and `links` anything that connects it in `role`. */
+			what: 'fact' | 'value' | 'alias' | 'alias-text' | 'merged' | 'reason' | 'links'
+			/** The text of an alias that stays. */
+			alias: string | null
 			role: string | null
 			field: string | null
 			by: Id | null

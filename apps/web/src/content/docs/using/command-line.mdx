@@ -14,7 +14,7 @@ datum: patyp23j/15
 name: Ann
 aliases: ann-lee
 by: Ada (patyp23j/3)
-at: "2026-12-27T03:49:37.190970Z"
+recorded_at: "2026-12-27T03:49:37.190970Z"
 facts[3]{field,value,links_to,by,fact}:
   name,Ann,null,Ada (patyp23j/3),patyp23j/16
   job (patyp23j/10),nurse,null,Ada (patyp23j/3),patyp23j/19
@@ -160,8 +160,8 @@ dna datum erase Ann --yes
 
 The first only says what would go: the name, the aliases, and the facts, also old ones. With `--yes` they are erased, and only the identity is left. That cannot be undone. `--field notes` erases only the facts in that field, and the identity of one fact only that fact.
 
-- **Look at what stays.** The answer names under `left` each datum that is attached and can still be read, up to 100, such as an answer that quotes a message. DNA cannot tell whether other texts say the same.
-- **What others recorded stays,** unless you may erase it. A fact about two things stays for the other one, which `also_about` names. To erase such a fact, name the fact itself.
+- **Look at what stays.** The answer names under `left` each datum that is attached and can still be read, up to 100, such as an answer that quotes a message. The column `what` says what it is to Ann, such as `a fact about it`, `an alias of it`, or `a reason for it`. DNA cannot tell whether other texts say the same.
+- **What others recorded stays,** unless you may erase it. A fact about two things stays for the other one, which `also_about` names. It goes when that one is erased too. To erase it before, name the fact itself.
 - **What is recorded between the two commands goes too.** The answer says what was erased.
 
 ## Ask somebody

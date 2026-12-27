@@ -247,10 +247,11 @@ pub enum Request {
 impl Request {
     pub fn changes_the_store(&self) -> bool {
         use Request::{Capture, Copy, Drop, Edit, Erase, NewView, Post, Remove};
-        matches!(
-            self,
-            NewView(_) | Capture(_) | Post(_) | Edit(_) | Erase(_) | Drop(_) | Copy(_) | Remove(_)
-        )
+        match self {
+            Erase(asked) => !asked.only_tell,
+            NewView(_) | Capture(_) | Post(_) | Edit(_) | Drop(_) | Copy(_) | Remove(_) => true,
+            _ => false,
+        }
     }
 }
 

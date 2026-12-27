@@ -1938,6 +1938,12 @@ fn an_erasure_uses_the_view_that_was_fixed_for_an_agent() {
     let mut agent = Agent::new(&place, &["--by", keeper, "--view", "kept"]);
     let erased = agent.call("dna_erase", &json!({ "datums": [secret] }));
     assert_eq!(erased["structuredContent"]["erased"], json!([secret]), "R24: {erased}");
+    // A removal that only tells removes nothing.
+    let note = place.note("a note", keeper).unwrap()["ids"][0].clone();
+    let would = agent.call("dna_remove", &json!({ "datum": note, "only_tell": true }));
+    assert_eq!(would["structuredContent"]["removes"], json!([note]), "{would}");
+    let removed = agent.call("dna_removed", &json!({}));
+    assert_eq!(removed["structuredContent"]["removals"], json!([]), "{removed}");
     // A message goes with its words (forget#R431), and what is left is told (forget#R432).
     let thread = place.note("a thread", keeper).unwrap()["ids"][0].clone();
     let post = json!({ "thread": thread, "text": "a secret" });

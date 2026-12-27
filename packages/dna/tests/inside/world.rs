@@ -299,7 +299,7 @@ impl Told<'_> {
         Ok(recorded.map(|(_, id)| id).collect())
     }
 
-    /// Those that hold at the date that is asked about.
+    /// Those that hold at the date that is asked about, whatever scope they name.
     fn holding(&self, to: Id, role: Id) -> Result<Vec<Datum>, Refusal> {
         let mut holding = vec![];
         for id in self.attached(to, role)? {

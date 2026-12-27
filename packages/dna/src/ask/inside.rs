@@ -20,9 +20,9 @@ pub trait Whole {
     fn merged(&self, id: Id) -> Result<Vec<Id>, Refusal>;
     /// The entries whose recording names this view. The recordings themselves are not among them.
     fn recorded_in(&self, view: Id) -> Result<Vec<Id>, Refusal>;
-    /// What this view says that it includes or takes out, as far as that holds.
+    /// What this view says that it includes or takes out, as far as that holds, whatever its scope.
     fn changes_of(&self, view: Id) -> Result<Vec<Change>, Refusal>;
-    /// What a membership that holds puts on this list.
+    /// What a membership that holds puts on this list, whatever its scope.
     fn members(&self, list: Id) -> Result<Vec<Id>, Refusal>;
     fn is_view(&self, id: Id) -> Result<bool, Refusal>;
 }

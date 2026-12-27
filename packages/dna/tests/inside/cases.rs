@@ -275,6 +275,11 @@ fn a_list_gives_its_members_and_not_theirs() {
     assert!(world.sees(mission, ben) && world.sees(mission, joined));
     world.say(Some(main), &[(v::REMOVES, membership)]);
     assert!(!world.sees(mission, crew));
+    // Somebody who is on it only in a story is in as well: scope does not matter here.
+    let (story, king) = (world.thing(Some(main)), world.thing(Some(main)));
+    let on_list = [(v::SET, teams), (v::MEMBER, king), (v::CLAIMED_IN, story)];
+    world.say(Some(main), &on_list);
+    assert!(world.sees(mission, king));
     // A list that is only in the view, and not included, brings no member.
     let list = world.thing(Some(mission));
     world.say(Some(main), &[(v::SET, list), (v::MEMBER, mara)]);

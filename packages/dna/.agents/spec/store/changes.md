@@ -1096,6 +1096,10 @@ The design of the new views and the plan for them, 2026-12-27 ([dna#161](https:/
 
 Cold judge, 2026-12-27, first round: J3 and J4. A view is removed like any other datum, by the answer of the owner that removals hold for the whole store. Updated through the command: text.
 
+Cold judge, 2026-12-27, second round: J11 and J12. Scope is closed for these as for any question. Updated through the command: text.
+
+Cold judge, 2026-12-27, third round: J15. The rule of an alias (K34) in place of the scopes. No judge has read this mend. The case is kept open as a question. Updated through the command: text.
+
 ## K62
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds there, with G2 and G4 of the plan.
@@ -1150,6 +1154,8 @@ The design of the new views and the plan for them, 2026-12-27 ([dna#161](https:/
 
 Cold judge, 2026-12-27, first round: J1. What is taken out stays out, as the owner agreed for the minus of the first rule. Updated through the command: text.
 
+Cold judge, 2026-12-27, second round: J14. The owner agreed to the rule, and the exceptions in it are words of the agent, so the whole is assumed (decisions#D165). Updated through the command: state directed to assumed; removed sdd.decided-by Council 2026-12-27.
+
 ## R1197
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner agreed to the first sentence (Q122: "yes"). The second is G6 of the plan.
@@ -1161,6 +1167,8 @@ The design of the new views and the plan for them, 2026-12-27 ([dna#161](https:/
 ## R1199
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G7 of the plan.
+
+Cold judge, 2026-12-27, second round: J13. Updated through the command: text.
 
 ## R1200
 
@@ -1187,3 +1195,5 @@ The design of the new views and the plan for them, 2026-12-27 ([dna#161](https:/
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner agreed to a border that leaves out who recorded something (Q115: "yes"), and that corrections and removals hold for the whole store (Q131: "yes to all").
 
 Cold judge, 2026-12-27, first round: J2. The source of a fact, a wait and a reading mark still go by their author. Updated through the command: text.
+
+Cold judge, 2026-12-27, second round: J14. The owner agreed to the rule, and the exceptions in it are words of the agent, so the whole is assumed (decisions#D165). Updated through the command: state directed to assumed; removed sdd.decided-by Council 2026-12-27.

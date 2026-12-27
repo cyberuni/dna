@@ -1087,12 +1087,13 @@ What would change it: somebody who is surprised by one of them in a real view.
 
 **D167. A withdrawal or a removal brings nothing into a view.** Agent, on 2026-12-27, assumed. It takes effect with D165. Writing the definition out showed it.
 A removal is a saying about what it names, and a saying brings in what it is about. So Ada, who removes in a mission all that a program recorded there, would bring in with the removal the very things that should go. The owner agreed to that way of cleaning up ("good idea", Q120), and it would do nothing. So an entry brings in nothing that it reaches only by withdrawing or removing (K64). A replacement and a confirmation still bring in what they name: whoever rewrites a note of another view finds it where they did so. What is lost: a fact that is withdrawn in a view where nothing else is about its thing is not seen there, but by a question for history.
-Four more cases that the design does not name:
+Five more cases that the design does not name:
 
 - A recording brings in nothing itself. Else a withdrawn fact would stay through its recording.
 - A saying that is included, or is on an included list, brings in what it is about. Else including it would show nothing.
 - Only including the thing itself undoes taking it out. A list, a view or a fact that is included later does not.
 - A word of DNA cannot be taken out. Without `name`, nothing in the view would have one.
+- Scope does not matter for what a view says, nor for a membership of an included list (K61). It is the rule of an alias. With closed scopes, a question about a story would find nothing that the view includes. So somebody who is on the list only in a story is in the view for every question.
 
 Alternative for the first: let a removal bring in only what no removed entry was about, which needs a second look at every entry.
 What would change it: people who look in a view for a withdrawal that they made there, and do not find it.

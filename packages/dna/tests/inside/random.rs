@@ -213,6 +213,10 @@ impl Maker {
         if self.dice.chance(20) && links.iter().all(|(role, _)| *role != v::REMOVES) {
             links.push((v::WITHDRAWS, self.entry_to_correct()));
         }
+        let is_scoped = |(role, _): &(Id, To)| [v::SET, v::VIEW].contains(role);
+        if links.iter().any(is_scoped) && self.dice.chance(8) {
+            links.push((v::CLAIMED_IN, self.some_thing()));
+        }
         let is_dated = |(role, _): &(Id, To)| [v::SET, v::VIEW, v::REMOVES].contains(role);
         if links.iter().any(is_dated) && self.dice.chance(4) {
             let from = self.dice.roll(2);

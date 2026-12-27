@@ -234,7 +234,7 @@ flowchart TD
 
 - **R1130** (assumed) A request to remove a datum captures, as said by the author, one removal (ask#R1032) that names it and starts at its own recording. Beside its recording, with the reason when one is given, nothing else is recorded, and nothing is deleted (E910).
   <!-- ail sdd.from: UC51, dna-spec; sdd.decided-by: decisions#D151 -->
-- **R1131** (assumed) When the datum is merged with others in the view in use, the one removal names each of them that is not removed, so that the whole is removed, and one identity brings it back (E910).
+- **R1131** (assumed) When the datum is merged with others in the view in use, the one removal names it, and each of the others that is not removed, so that the whole is removed, and one identity brings it back (E910).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
 - **R1132** (assumed) A request to remove a removal brings back what that removal took away, as far as nothing else removes it. When the removal had itself brought something back, that is removed again. Of several merged datums of which one was erased as a whole since, the others come back, and the erased one stays removed. The answer says which datums are there again and which are removed, and by what those still are (E910).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
@@ -244,7 +244,7 @@ flowchart TD
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
 - **R1135** (assumed) A request to remove a datum that is in use as a field is refused. It is in use while some view reads it by a rule, or some fact in that field, whoever recorded it and in whatever scope, is now neither corrected nor removed by anybody, and is about something that is not now removed (E911).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
-- **R1136** (assumed) A request to remove what is removed already in the view in use is refused, and names each removal with who recorded it and when. A datum that is merged with one that is not removed is not removed already (K60 of the parent). A request to remove a removal that is itself removed is refused in the same way. One for a datum that was corrected is refused, naming what is in its place. One for a datum that is in a scope with a timeline of its own is refused, because it cannot end now (E912).
+- **R1136** (assumed) A request to remove what is removed already in the view in use is refused, and names each removal with who recorded it and when. A datum whose merged whole is not removed is not refused as removed already (K60 of the parent). A request to remove a removal that is itself removed is refused in the same way. One for a datum that was corrected is refused, naming what is in its place. One for a datum that is in a scope with a timeline of its own is refused, because it cannot end now (E912).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
 - **R1137** (assumed) A view is removed (ask#R1147) only by somebody whom that view itself includes. A request by anyone else is refused. So is a request to remove the view in use, so the last view of a store stays (E913).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->

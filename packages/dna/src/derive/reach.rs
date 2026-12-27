@@ -228,10 +228,13 @@ fn reached<N: Network + ?Sized>(reader: &Reader<'_, N>, from: &[Id]) -> Result<B
                 }
                 // A member that goes is missing from its set.
                 touched.extend(givers_once(reader, &*reader.held(one)?, &mut looked_at)?);
-                // A membership goes with its set too, and is missing from its member (ask#R1141). By R1152 it tells only of
-                // its member, so nothing that tells of the membership is looked for here.
+                // A membership goes with its set too, and is missing from its member (ask#R1141). A fact about the
+                // membership tells of its member and not of the set, so facts are not looked for here (R1152).
                 for place in reader.attached(one, v::SET)? {
                     touched.extend(givers_once(reader, &*reader.held(place)?, &mut looked_at)?);
+                    if looked_at.whole.insert(place) {
+                        touched.extend(readings(reader, place, |_| true)?);
+                    }
                 }
                 for role in TELLS_OF {
                     open.extend(reader.attached(one, role)?);

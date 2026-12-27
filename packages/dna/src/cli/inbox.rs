@@ -85,7 +85,7 @@ impl Inbox {
                 "threads": threads(cli, message, &asked, &mut is_thread)?,
                 "by": datum["recording"]["by"],
                 "text": text,
-                "at": datum["recording"]["at"],
+                "recorded_at": datum["recording"]["at"],
                 "marks": marks,
             }));
         }

@@ -85,7 +85,7 @@ fn words_and_facts_find_a_thing_once_and_say_what_fitted() {
     assert!(out.contains(&format!("Ben ({ben})")), "R1076: {out}");
     let out = ada.done(&["datum", "search", "ben", "--full"]);
     assert!(
-        out.starts_with("found[1]{datum,name,field,value,by,at,fact}:") && out.contains(",alias,ben,"),
+        out.starts_with("found[1]{datum,name,field,value,by,recorded_at,fact}:") && out.contains(",alias,ben,"),
         "R1076: {out}"
     );
 }
@@ -767,7 +767,7 @@ fn a_source_that_has_ended_is_refused_with_the_one_that_holds_now() {
     let packs = |ada: &Ada| ada.json(&["fact", "show", &ben, "packs"])["facts"][0]["stale"].clone();
     assert_eq!(packs(&ada), Value::Null, "derive#R1089");
     ada.done(&["fact", "remove", &plan]);
-    assert_eq!(packs(&ada), "Cleo: trip was Rome, now nothing", "derive#R1089");
+    assert_eq!(packs(&ada), "Cleo: trip was to be Rome, now nothing", "derive#R1089");
 }
 
 #[test]

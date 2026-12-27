@@ -478,7 +478,7 @@ fn an_answer_says_when_a_text_is_an_alias_and_a_name() {
     assert!(!out.contains("name_is_alias_of"), "{out}");
 }
 
-/// R1000: one alias leads to its datum, and each alias of that datum says who gave it and since when.
+/// R1000: one alias leads to its datum, and each alias of that datum says who gave it and when.
 #[test]
 fn an_alias_is_shown_with_every_alias_of_its_datum() {
     let ada = Ada::new();
@@ -501,7 +501,7 @@ fn an_alias_is_shown_with_every_alias_of_its_datum() {
         let out = out.done();
         assert!(
             out.starts_with(&format!(
-                "datum: {ann}\nname: Ann\ncount: 2\naliases[2]{{alias,by,since}}:"
+                "datum: {ann}\nname: Ann\ncount: 2\naliases[2]{{alias,by,recorded_at}}:"
             )),
             "{out}"
         );
@@ -509,7 +509,7 @@ fn an_alias_is_shown_with_every_alias_of_its_datum() {
     }
     let json = ada.json(&["alias", "show", "annie"]);
     assert_eq!(json["datum"], *ann);
-    assert!(json["aliases"][0]["since"].is_string() && json["aliases"][0]["by"].is_string());
+    assert!(json["aliases"][0]["recorded_at"].is_string() && json["aliases"][0]["by"].is_string());
     assert!(ada.done(&["datum", "show", "Ann"]).contains("alias show"));
 
     ada.refused(&["alias", "show", "nothing"], "not-named");

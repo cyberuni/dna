@@ -42,7 +42,7 @@ pub enum AliasDo {
         #[command(flatten)]
         who: Who,
     },
-    /// Show what an alias leads to, and each alias of that datum, with who gave it and since when
+    /// Show what an alias leads to, and each alias of that datum, with who gave it and when
     Show {
         /// An alias, or the identity or name of a datum
         alias: String,
@@ -498,7 +498,7 @@ fn show(cli: &Cli<'_>, typed: &str, view: Option<&str>) -> Result<(), Stop> {
                 true => recording["by"].clone(),
                 false => shown::who(&people, &recording["by"]),
             };
-            json!({ "alias": alias, "by": by, "since": recording["at"] })
+            json!({ "alias": alias, "by": by, "recorded_at": recording["at"] })
         })
         .collect();
     if cli.out.is_json() {

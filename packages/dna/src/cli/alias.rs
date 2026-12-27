@@ -243,29 +243,19 @@ fn taken(
     taken_already(cli, names, alias, Some(datum), by, texts(&refused["found"]), changed)
 }
 
-/// Where a text that was taken from a datum still leads: what it is an alias of, else what it is the name of, read as
-/// any text that names a datum is.
-fn still_leads(cli: &Cli<'_>, names: &Names<'_>, text: &str) -> Result<Option<(Value, Value)>, Stop> {
-    let mut found = vec![];
-    for any_case in [false, true] {
-        found = match any_case {
-            true => names.alias_in_any_case(text)?,
-            false => names.alias(text)?,
-        };
-        if found.is_empty() {
-            found = names.having_with_views(text, any_case)?;
+/// Where a text that was taken from a datum still leads, found as a command finds what a text leads to, so that the two
+/// cannot differ: one datum, or each of those for which the text is refused.
+fn still_leads(cli: &Cli<'_>, view: &str, text: &str) -> Result<Option<(Value, Value)>, Stop> {
+    // What was looked up before the alias was taken is not to be answered from.
+    let names = cli.names(Some(view));
+    let found = match names.datum(text) {
+        Ok(id) => vec![Value::from(id)],
+        Err(Stop::Offered(refused, _)) if refused["cause"] == "several-named" => {
+            refused["found"].as_array().cloned().unwrap_or_default()
         }
-        if !found.is_empty() {
-            break;
-        }
-    }
-    if found.is_empty() {
-        return Ok(None);
-    }
-    let shown = cli.named(
-        names,
-        &found.iter().map(|id| Value::from(id.as_str())).collect::<Vec<_>>(),
-    )?;
+        Err(_) => return Ok(None),
+    };
+    let shown = cli.named(&names, &found)?;
     Ok(Some((found.into(), shown.into())))
 }
 
@@ -432,7 +422,7 @@ fn change(cli: &Cli<'_>, alias: &str, new: &str, of: Option<&str>, who: &Who) ->
     // After a change of case only, the old text leads where the new one does.
     let other = match caseless(new) == caseless(alias) {
         true => None,
-        false => still_leads(cli, &names, alias).unwrap_or_default(),
+        false => still_leads(cli, &view, alias).unwrap_or_default(),
     };
     if let Some((found, shown)) = other {
         more.push(("still_leads_to", shown));
@@ -464,7 +454,7 @@ fn remove(cli: &Cli<'_>, alias: &str, of: Option<&str>, who: &Who) -> Result<(),
     steps.offer(&["datum", "show", &datum], Some(&view));
     let mut answer = answer;
     let mut lead = vec![("datum", datum.as_str().into()), ("removed", alias.into())];
-    if let Some((found, shown)) = still_leads(cli, &names, alias).unwrap_or_default() {
+    if let Some((found, shown)) = still_leads(cli, &view, alias).unwrap_or_default() {
         lead.push(("still_leads_to", shown));
         answer["still_leads_to"] = found;
     }

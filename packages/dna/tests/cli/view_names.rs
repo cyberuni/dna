@@ -395,3 +395,87 @@ fn a_removed_view_is_named_only_by_its_exact_name() {
     let added = ada.json(&["datum", "add", "Work"]);
     assert!(added["name_is_also_of"].is_null(), "{added}");
 }
+
+/// What `alias remove` or `alias change` says of where the old text still leads.
+fn still_leads(ada: &Ada, typed: &[&str]) -> Vec<String> {
+    let told = ada.json(typed);
+    let found = told["still_leads_to"].as_array().into_iter().flatten();
+    let mut found: Vec<String> = found.map(|id| id.as_str().unwrap().to_owned()).collect();
+    found.sort();
+    found
+}
+
+/// Where `datum show` then finds that the text leads.
+fn shown_to_lead(ada: &Ada, text: &str) -> Vec<String> {
+    let told = ada.run(&["--format", "json", "datum", "show", text]);
+    let answer: serde_json::Value = match told.status {
+        0 => serde_json::from_str(&told.out).unwrap(),
+        _ => serde_json::from_str(&told.err).unwrap(),
+    };
+    let found = match answer["cause"].as_str() {
+        None => vec![answer["datum"].clone()],
+        Some("several-named") => answer["found"].as_array().unwrap().clone(),
+        Some(_) => vec![],
+    };
+    let mut found: Vec<String> = found.iter().map(|id| id.as_str().unwrap().to_owned()).collect();
+    found.sort();
+    found
+}
+
+#[test]
+fn a_text_taken_from_a_datum_does_not_lead_past_a_removed_view() {
+    for typed in [&["alias", "remove", "m"][..], &["alias", "change", "m", "q"]] {
+        let ada = Ada::new();
+        second(&ada, "m");
+        second(&ada, "M");
+        ada.done(&["view", "remove", "m", "--by", "Ada"]);
+        ada.add(&["Ben", "--alias", "m"]);
+        assert_eq!(still_leads(&ada, typed), Vec::<String>::new(), "{typed:?}");
+        assert_eq!(cause(&ada, &["datum", "show", "m"]), "removed-view");
+    }
+}
+
+#[test]
+fn a_text_that_then_leads_to_a_view_and_a_thing_is_told_to_lead_to_both() {
+    for typed in [&["alias", "remove", "team"][..], &["alias", "change", "team", "q"]] {
+        let ada = Ada::new();
+        let team = second(&ada, "team");
+        let thing = ada.add(&["Team"]);
+        ada.add(&["Ben", "--alias", "team"]);
+        let mut both = vec![team, thing];
+        both.sort();
+        assert_eq!(still_leads(&ada, typed), both, "{typed:?}");
+    }
+}
+
+#[test]
+fn where_a_taken_text_is_said_to_lead_is_where_datum_show_then_goes() {
+    // The views of each case, those of them that are removed, and the names of the things.
+    type Case<'a> = (&'a [&'a str], &'a [&'a str], &'a [&'a str]);
+    let cases: [Case; 9] = [
+        (&[], &[], &[]),
+        (&[], &[], &["team"]),
+        (&[], &[], &["Team"]),
+        (&["team"], &[], &[]),
+        (&["team"], &[], &["team"]),
+        (&["team"], &[], &["Team"]),
+        (&["Team"], &[], &["team"]),
+        (&["team", "Team"], &["team"], &[]),
+        (&["team", "Team"], &["team"], &["Team"]),
+    ];
+    for (views, removed, things) in cases {
+        let ada = Ada::new();
+        for name in views {
+            second(&ada, name);
+        }
+        for name in removed {
+            ada.done(&["view", "remove", name, "--by", "Ada"]);
+        }
+        for name in things {
+            ada.add(&[name]);
+        }
+        ada.add(&["Ben", "--alias", "team"]);
+        let said = still_leads(&ada, &["alias", "remove", "team"]);
+        assert_eq!(said, shown_to_lead(&ada, "team"), "{views:?} {removed:?} {things:?}");
+    }
+}

@@ -8,7 +8,7 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
     ("store show", &["dna store show"]),
     ("store check", &["dna store check"]),
     ("store copy", &["dna store copy <file> --by <your-identity>"]),
-    ("init", &["dna init --by <you>"]),
+    ("init", &["dna init --by Ada"]),
     ("view", &["dna view list", "dna view add notebook --by <you>"]),
     ("view list", &["dna view list"]),
     (

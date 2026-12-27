@@ -191,7 +191,9 @@ impl Add {
             Some(from) => self.starting(&names, from)?,
             None => self.fresh(&names).map_err(|stop| self.each_named(stop))?,
         };
-        let mut answer = names.ask(&request).map_err(|stop| self.each_named(stop))?;
+        let mut answer = names
+            .ask(&request)
+            .map_err(|stop| self.taken(self.each_named(stop), &names, &views))?;
         name_the_new(cli, &answer)?;
         let id = answer["view"].as_str().unwrap_or_default().to_owned();
         let by = answer["by"].as_str().unwrap_or_default().to_owned();
@@ -234,6 +236,7 @@ impl Add {
         let view = called(&json!({ "name": self.name, "id": id }))
             .unwrap_or_default()
             .to_owned();
+        self.choosing(&mut told, &id, &view, &views);
         told.steps
             .command(&[command(&["view", "show"]), vec![written(&view)]].concat(), None);
         if includes.contains(&by) {
@@ -318,6 +321,58 @@ impl Add {
             }
         }
         Ok(json!({ "do": "new-view", "name": self.name, "by": by, "include": include, "any_case": true }))
+    }
+
+    /// How to go on in the new view, and in the one that needed no name until now.
+    fn choosing(&self, told: &mut Shown<'_>, id: &str, view: &str, views: &[Value]) {
+        let set = std::env::var("DNA_VIEW").ok().filter(|set| !set.is_empty());
+        let old = views
+            .first()
+            .and_then(called)
+            .filter(|_| views.len() == 1 && set.is_none());
+        if let Some(old) = old {
+            let note = "the store has two views now, so say which one to use";
+            told.put(
+                "note",
+                format!("{note}: set DNA_VIEW to {view} or {old}, or give --view"),
+            );
+        }
+        // The first view of a store needs no name.
+        if !views.is_empty() && set.is_none_or(|set| set != self.name && set != id) {
+            told.steps.export("DNA_VIEW", view);
+        }
+        if let Some(old) = old {
+            told.steps.export("DNA_VIEW", old);
+        }
+    }
+
+    /// A name that a removed view keeps, with the command that brings that view back.
+    fn taken(&self, stop: Stop, names: &Names<'_>, views: &[Value]) -> Stop {
+        let removed = match &stop {
+            Stop::Refused(refused) if cause(&stop) == "name-in-use" => refused["found"][0].as_str(),
+            _ => None,
+        };
+        let Some(id) = removed else { return stop };
+        let entry = names.ask(&json!({ "do": "view", "view": id })).unwrap_or_default();
+        let used = names.view_if_any().or_else(|| views.first().and_then(called));
+        let rows = entry["includes"].as_array().into_iter().flatten();
+        let included: Vec<&str> = rows.filter_map(|row| row["datum"].as_str()).collect();
+        // Only somebody whom the removed view includes brings it back.
+        let by = match names.person(&self.by) {
+            Ok(by) if included.contains(&by.as_str()) => Word::from(self.by.clone()),
+            _ => IDENTITY.into(),
+        };
+        let removals = strings(&entry["removed_by"]);
+        let back = removals.iter().take(MOST_OFFERED);
+        let commands = back
+            .map(|removal| [command(&["datum", "remove", removal, "--by"]), vec![by.clone()]].concat())
+            .collect();
+        let message = format!(
+            "the view {:?} was removed, and its name stays taken. Bring that view back, or take another name",
+            self.name
+        );
+        let refused = json!({ "cause": "name-in-use", "message": message, "found": [id] });
+        Stop::offered(refused, Told::Commands(commands, used.map(Into::into)))
     }
 
     /// A name of several, with this command for each of them.

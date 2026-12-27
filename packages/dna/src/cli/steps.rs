@@ -241,6 +241,11 @@ impl<'a> Steps<'a> {
         self.again(words, view);
     }
 
+    /// A command that was typed, in a view that nobody named.
+    pub fn again_in(&mut self, words: Vec<String>, view: &str) {
+        self.again(words, Some(view));
+    }
+
     /// The command that was typed, with everything of it shown.
     pub fn again_full(&mut self, view: Option<&str>) {
         // It takes no value, so only the flag itself goes.

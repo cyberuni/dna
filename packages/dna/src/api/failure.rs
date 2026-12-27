@@ -220,13 +220,7 @@ impl From<CaptureRefusal> for Failure {
             CaptureRefusal::NothingIncluded => {
                 Failure::new("nothing-included", "a view needs to include at least one datum")
             }
-            CaptureRefusal::NameInUse(view) => Failure {
-                about: vec![view],
-                ..Failure::new(
-                    "name-in-use",
-                    "another view has this name, or had it before it was removed",
-                )
-            },
+            CaptureRefusal::NameInUse(_) => Failure::new("name-in-use", "another view has this name"),
             CaptureRefusal::AlreadyThere { question, found } => Failure {
                 about: found,
                 ..Failure::question(ALREADY_THERE, question, "found something")

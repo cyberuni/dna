@@ -413,3 +413,62 @@ fn excluding_one_leaves_those_who_were_included_beside_them() {
     assert_eq!(included.len(), 2, "{shown}");
     assert_eq!(shown["excluded"][0]["datum"], *bo, "{shown}");
 }
+
+/// R1183, R1179: the second view says how to go on in either, and a command that names none says which there are.
+#[test]
+fn a_second_view_says_how_to_choose_one() {
+    let place = Place::new();
+    let first = place.run(&["view", "add", "a b", "--by", "Ada"]);
+    assert!(!first.out.contains("DNA_VIEW"), "{}", first.out);
+    let second = place.run(&["view", "add", "work", "--by", "Ada"]);
+    assert!(second.out.contains("the store has two views now"), "{}", second.out);
+    let offers = second.help();
+    for one in ["export DNA_VIEW=work", "export DNA_VIEW='a b'"] {
+        assert!(offers.contains(&one.to_owned()), "{offers:?}");
+    }
+    // With DNA_VIEW set, nothing changes by itself.
+    let third = place.run_in("work", &["view", "add", "third", "--by", "Ada"]);
+    assert!(!third.out.contains("note:"), "{}", third.out);
+    assert!(
+        third.help().contains(&"export DNA_VIEW=third".to_owned()),
+        "{}",
+        third.out
+    );
+    let own = place.run_in("own", &["view", "add", "own", "--by", "Ada", "--include", "Ada"]);
+    assert!(!own.out.contains("export"), "{}", own.out);
+
+    let told = place.run(&["datum", "add", "Tea", "price=2", "--by", "Ada"]);
+    refused(&told, "no-view");
+    assert!(told.out.contains("views: a b, work, third, own."), "{}", told.out);
+    let offers = told.help();
+    assert_eq!(offers[0], "export DNA_VIEW='a b'");
+    place.follow(&offers[1], "Ada").done();
+    let shown = place.run(&["fact", "show", "Tea", "--view", "work"]).done();
+    assert!(shown.contains("price"), "{shown}");
+}
+
+/// R1179: the name of a removed view stays taken, and the refusal offers to bring that view back.
+#[test]
+fn a_name_of_a_removed_view_offers_that_view_again() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Ada"]).done();
+    place.run(&["view", "add", "work", "--by", "Ada"]).done();
+    place.run(&["view", "remove", "work", "--by", "Ada"]).done();
+    place
+        .run(&["view", "change", "main", "--include", "Bo", "--by", "Ada"])
+        .done();
+    let request = json!({ "do": "new-view", "name": "work", "by": "Ada", "include": ["Ada"] });
+    let program = place.run(&["do", &request.to_string()]);
+    refused(&program, "name-in-use");
+    assert!(program.out.contains("when it was removed"), "{}", program.out);
+    // Somebody whom the removed view does not include cannot bring it back.
+    let bo = place.run(&["view", "add", "work", "--by", "Bo"]);
+    assert!(bo.help()[0].contains("--by <your-identity>"), "{}", bo.out);
+    let told = place.run(&["view", "add", "work", "--by", "Ada"]);
+    refused(&told, "name-in-use");
+    assert!(told.out.contains("was removed"), "{}", told.out);
+    place.follow(&told.help()[0], "Ada").done();
+    assert!(place.run(&["view", "list"]).done().contains("work"));
+    let taken = place.run(&["view", "add", "work", "--by", "Ada", "--view", "main"]);
+    assert!(taken.out.contains("another view has this name"), "{}", taken.out);
+}

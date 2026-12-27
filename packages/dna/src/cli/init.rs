@@ -33,7 +33,7 @@ impl Init {
     /// Who makes the view. DNA does not take a name from the computer.
     pub fn understood(&self) -> Result<&str, Stop> {
         self.by.as_deref().ok_or_else(|| {
-            let message = "say who you are with --by, or set DNA_BY. Any name will do, and others will see it";
+            let message = "say who you are with --by, such as `dna init --by Ada`, or set DNA_BY. Any name will do, and others will see it";
             let refused = json!({ "cause": "not-understood", "message": message });
             Stop::misread(refused, Told::Commands(vec![command()], None))
         })

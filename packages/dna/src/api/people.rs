@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     ask::{inclusions, moment, words::caseless, Reader, Settings},
-    capture::{views, views_there, Capture, ChangeView, NewView, Who, Written},
+    capture::{is_removed_view, views, views_there, Capture, CaptureRefusal, ChangeView, NewView, Who, Written},
     datum::Id,
     store::Store,
 };
@@ -119,6 +119,21 @@ pub fn to_new_view(store: &dyn Store, asked: &AskedView, now: i64) -> Result<New
     let may_drop = asked.may_drop.iter().map(|field| names.id(field));
     new.may_drop = may_drop.collect::<Result<_, _>>()?;
     Ok(new)
+}
+
+/// Why a view was not set up. A name that a removed view keeps is told apart, because that view can come back.
+pub fn name_taken(store: &dyn Store, refusal: CaptureRefusal) -> Failure {
+    let CaptureRefusal::NameInUse(view) = refusal else {
+        return refusal.into();
+    };
+    match (is_removed_view(store, view), Names::of(store)) {
+        (Ok(true), Ok(names)) => {
+            let id = names.text(view);
+            let message = format!("the view {id} had this name when it was removed, and the name stays taken");
+            Failure::found("name-in-use", message, vec![id])
+        }
+        _ => refusal.into(),
+    }
 }
 
 /// The persons that setting up a view made: what it captured that has content, but for the view itself.

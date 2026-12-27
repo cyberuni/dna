@@ -70,6 +70,8 @@ pub enum Told {
     /// Those that have a name and that the view does not include, and the view.
     Include(Vec<String>, String),
     Views,
+    /// The words of the command that needs a view, and the view that was set up first.
+    InView(Vec<String>, String),
     /// The set, and the view.
     Show(String, Option<String>),
     /// Commands as their words, and the view.
@@ -448,6 +450,11 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
             );
         }
         Told::Views => steps.offer(&["view", "list"], None),
+        Told::InView(words, view) => {
+            steps.export("DNA_VIEW", &view);
+            steps.again_in(words, &view);
+            steps.offer(&["view", "list"], None);
+        }
         Told::Show(set, view) => steps.offer(&["set", "show", &set], view.as_deref()),
         Told::Commands(commands, view) => {
             for words in commands {
@@ -714,6 +721,31 @@ fn without_a_view(client: &Client, named: Option<&str>, stop: Stop) -> Stop {
     }
     let refused = json!({ "cause": refused["cause"], "message": NO_VIEW_YET });
     Stop::offered(refused, Told::Commands(commands, None))
+}
+
+/// Where several views are there and none is named, says which there are, and how to use one (reach#R1183).
+fn which_view(client: &Client, words: &[String], stop: Stop) -> Stop {
+    match &stop {
+        Stop::Refused(refused) if refused["cause"] == "no-view" => {}
+        _ => return stop,
+    }
+    let views = client
+        .ask(&json!({ "do": "views" }), Duration::ZERO)
+        .unwrap_or_default();
+    let names: Vec<&str> = views["views"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(called)
+        .collect();
+    let Some(first) = names.first() else { return stop };
+    let mut listed = names[..names.len().min(MOST_OFFERED)].join(", ");
+    if names.len() > MOST_OFFERED {
+        listed.push_str(&format!(", and {} more", names.len() - MOST_OFFERED));
+    }
+    let message = format!("the store has several views: {listed}. Say which one to use with --view, or set DNA_VIEW");
+    let refused = json!({ "cause": "no-view", "message": message });
+    Stop::offered(refused, Told::InView(words.to_vec(), (*first).to_owned()))
 }
 
 /// Whether a store has no view yet. It makes no file, and says no when it cannot tell.
@@ -1485,8 +1517,13 @@ fn act(typed: &Typed, out: &Out<'_>, view: Option<Option<String>>) -> Result<(),
     let filled = only.as_deref().map(used_in).transpose();
     let filled = filled.map_err(|error| Stop::NotUnderstood(error.to_string()))?;
     let typed = filled.as_ref().unwrap_or(typed);
-    done(typed, out, &client, &store, page, input)
-        .map_err(|stop| without_a_view(&client, view.flatten().as_deref(), stop))
+    done(typed, out, &client, &store, page, input).map_err(|stop| {
+        let stop = match &view {
+            Some(None) => which_view(&client, out.typed.words, stop),
+            _ => stop,
+        };
+        without_a_view(&client, view.flatten().as_deref(), stop)
+    })
 }
 
 /// Does a command that needs the store.

@@ -92,6 +92,12 @@ impl Place {
 
     /// Runs a command as it was offered, in a shell, with a value for each placeholder.
     fn follow(&self, offered: &str, me: &str) -> Told {
+        if offered.starts_with("export ") {
+            // It sets a variable of the shell, and asks nothing of DNA.
+            let mut command = Command::new("sh");
+            command.args(["-c", offered]);
+            return Self::told(command);
+        }
         let typed = offered.strip_prefix("dna ").unwrap();
         let file = self.folder.path().join(format!("copy-{}.dna", typed.len()));
         let typed = typed

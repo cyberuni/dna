@@ -169,7 +169,10 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
         }
         Request::Remove(asked) => remove(store, asked, now),
         Request::NewView(asked) => {
-            let capture = people::to_new_view(store, asked, now)?.capture(store)?;
+            let capture = people::to_new_view(store, asked, now)?;
+            let capture = capture
+                .capture(store)
+                .map_err(|refusal| people::name_taken(store, refusal))?;
             let written = store.capture(&capture, now)?;
             let names = Names::of(store)?;
             let (view, by) = (names.text(written.ids()[0]), names.text(written.recording.by));

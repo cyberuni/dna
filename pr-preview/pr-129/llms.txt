@@ -6,7 +6,7 @@ These pages describe DNA 0.1.0. An installed `dna` can be another version: `dna 
 
 ## Start here
 
-- [What is DNA](https://cyberuni.github.io/dna/pr-preview/pr-129/what-is-dna/): DNA is a database with one building block, the datum. This page explains the one idea, how it looks in practice, and what exists today.
+- [What is DNA](https://cyberuni.github.io/dna/pr-preview/pr-129/what-is-dna/): DNA is a database with one building block, the datum. This page shows what that looks like, what it is good for, and what exists today.
 - [Get started](https://cyberuni.github.io/dna/pr-preview/pr-129/start/): Install the dna program, capture what you know about a person, correct it, ask about the past, and talk in a thread.
 - [DNA in ten slides](https://cyberuni.github.io/dna/pr-preview/pr-129/tour/): A short presentation of Datum Network Architecture, from a story to a store that agents and people share, with one figure on each slide.
 - [Rules](https://cyberuni.github.io/dna/pr-preview/pr-129/principles/): The six rules of Datum Network Architecture, each with what it means in use and an example.
@@ -28,7 +28,7 @@ These pages describe DNA 0.1.0. An installed `dna` can be another version: `dna 
 
 ## Using DNA
 
-- [Command line](https://cyberuni.github.io/dna/pr-preview/pr-129/using/command-line/): The commands of the dna program, by what you want to do, with the rules that hold for all of them.
+- [Command line](https://cyberuni.github.io/dna/pr-preview/pr-129/using/command-line/): What the commands of the dna program are for, how a command is built, and the rules that hold for all of them.
 - [Dashboard](https://cyberuni.github.io/dna/pr-preview/pr-129/using/dashboard/): Browse the store in your browser, see what waits for you, read and join threads, follow what is recorded, and ask about any point in time.
 - [Agents](https://cyberuni.github.io/dna/pr-preview/pr-129/using/agents/): Give an agent a DNA store over MCP, so it can record what it learns, ask what holds, and take part in threads.
 - [Programs](https://cyberuni.github.io/dna/pr-preview/pr-129/using/programs/): Use DNA from TypeScript or JavaScript. The client starts DNA when needed, follows changes, and has a type for every request.

@@ -280,6 +280,74 @@ fn a_view_that_includes_nobody_is_listed_and_can_be_removed() {
     assert!(done(&["view", "list"]).out.contains("odd"));
 }
 
+/// capture#R1137: DNA 0.1.0 let a view lose everybody. What anybody records of it has no effect, so it is not taken for one
+/// that never included anybody.
+#[test]
+fn a_view_that_lost_everybody_is_removed_by_nobody() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Ada"]).done();
+    let ada = place.json(&["view", "list"])["views"][0]["includes"][0].clone();
+    place
+        .run(&["view", "add", "side", "--by", "Ada", "--view", "main"])
+        .done();
+    let bo = json!({ "do": "capture", "by": ada, "view": "main", "datums": [{ "content": "Bo" }] });
+    let bo = asked(&place, &bo)["ids"][0].clone();
+    // Bo is in no view, so that has no effect until the file says that Ada did it.
+    let side = asked(&place, &json!({ "do": "views" }))["views"][1]["id"].clone();
+    // It is the third datum of the capture that set the view up.
+    let (mark, number) = side.as_str().unwrap().split_once('/').unwrap();
+    let include = format!("{mark}/{}", number.parse::<u32>().unwrap() + 2);
+    let lost =
+        json!({ "do": "capture", "by": bo, "view": "main", "datums": [{ "connects": { "withdraws": include } }] });
+    asked(&place, &lost);
+    place.run(&["service", "stop"]).done();
+    let file = rusqlite::Connection::open(place.store()).unwrap();
+    let by_ada = "update recording set by = (select by from recording order by id limit 1) where at = \
+        (select at from recording order by id desc limit 1)";
+    assert_eq!(file.execute(by_ada, []).unwrap(), 1);
+    drop(file);
+
+    let shown = asked(&place, &json!({ "do": "view", "view": "side" }));
+    assert_eq!(shown["includes"], json!([]), "{shown}");
+    assert_eq!(shown["excluded"][0]["datum"], ada);
+    let told = place.run(&["view", "show", "side"]);
+    assert!(!told.out.contains("view remove"), "{}", told.out);
+    let before = place.json(&["store", "show"]);
+    for by in [&ada, &bo] {
+        let request = json!({ "do": "remove", "datum": side, "by": by, "view": "main" });
+        refused(
+            &place.run(&["do", &request.to_string(), "--format", "toon"]),
+            "not-allowed",
+        );
+    }
+    assert_eq!(
+        place
+            .run(&["view", "remove", "side", "--by", ada.as_str().unwrap()])
+            .status,
+        1
+    );
+    assert_eq!(place.json(&["store", "show"]), before, "nothing was recorded");
+    place
+        .run(&["view", "add", "third", "--by", "Ada", "--view", "main"])
+        .done();
+}
+
+/// reach#R583: what is offered is not refused.
+#[test]
+fn a_first_view_that_includes_nobody_offers_no_removal() {
+    let place = Place::new();
+    let odd = json!({ "do": "capture", "by": "#ada", "datums": [
+        { "key": "ada", "content": "Ada" }, { "key": "odd", "content": "odd" },
+        { "connects": { "typed": "#odd", "type": "view" } },
+    ] });
+    let ada = text(&asked(&place, &odd)["keys"]["ada"]);
+    place.run(&["view", "add", "main", "--by", &ada]).done();
+    refused(&place.run(&["view", "remove", "odd", "--by", &ada]), "view-stays");
+    let shown = place.run(&["view", "show", "odd"]);
+    assert!(!shown.out.contains("view remove"), "{}", shown.out);
+    assert!(shown.out.contains("view list"), "{}", shown.out);
+}
+
 #[test]
 fn init_makes_the_first_view_and_says_how_to_go_on() {
     let place = Place::new();

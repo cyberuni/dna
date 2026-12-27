@@ -261,6 +261,11 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(reader)
     }
 
+    /// Whether this asks a view about itself.
+    pub fn is_of_view_itself(&self) -> bool {
+        self.itself.is_some()
+    }
+
     /// The reader that says whether a datum is removed when that is not this one: for a view, the view itself.
     pub(super) fn judge_of(&self, id: Id) -> Result<Option<Self>, Refusal> {
         if self.itself.as_ref().is_some_and(|(view, _)| *view == id) || !self.has_role(id, v::TYPED)? {

@@ -136,6 +136,12 @@ fn includes_somebody(view: &Value) -> bool {
     !strings(&view["includes"]).is_empty()
 }
 
+/// Whether a view, with all that is told of it, never included anybody. Anybody can remove such a one.
+fn is_of_nobody(entry: &Value) -> bool {
+    let is_empty = |part: &str| entry[part].as_array().is_none_or(Vec::is_empty);
+    is_empty("includes") && is_empty("excluded")
+}
+
 /// Those of whom a view includes that a text stands for there, by a name or an alias: first exactly, and then without
 /// regard to letter case (store#R31).
 pub fn included_as(names: &Names<'_>, view: &str, included: &[&str], text: &str) -> Result<Vec<String>, Stop> {
@@ -184,7 +190,7 @@ pub fn bring_back(names: &Names<'_>, id: &str, by: Option<&str>) -> Vec<Vec<Word
     let included: Vec<&str> = rows.filter_map(|row| row["datum"].as_str()).collect();
     let its_own = || -> Option<Word> {
         let by = by?;
-        if included.is_empty() {
+        if is_of_nobody(&entry) {
             // It includes nobody, so anybody can.
             return (is_identity(by) || others["including"].is_string()).then(|| by.to_owned().into());
         }
@@ -687,12 +693,10 @@ impl Show {
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = cli.names(None);
         let answer = names.ask(&json!({ "do": "view", "view": self.view }))?;
-        let includes_nobody = answer["includes"].as_array().is_none_or(Vec::is_empty);
+        let is_of_nobody = is_of_nobody(&answer);
         let removals = strings(&answer["removed_by"]);
         let removal = match removals.first() {
-            Some(removal) if includes_nobody => {
-                names.ask(&json!({ "do": "get", "ids": [removal], "only": "every" }))?
-            }
+            Some(removal) if is_of_nobody => names.ask(&json!({ "do": "get", "ids": [removal], "only": "every" }))?,
             Some(removal) => names.ask(&json!({ "do": "get", "ids": [removal], "view": answer["view"] }))?,
             None => Value::Null,
         };
@@ -773,7 +777,9 @@ impl Show {
                 ];
                 told.steps.command(&words, Some(other));
             }
-        } else if includes_nobody {
+        } else if is_of_nobody && names.stays(answer["view"].as_str().unwrap_or_default()).is_some() {
+            told.steps.offer(&["view", "list"], None);
+        } else if is_of_nobody {
             // Nobody can say anything of it, so all that helps is to remove it.
             let words = [
                 vec!["view".into(), "remove".into(), written(&self.view)],
@@ -798,7 +804,7 @@ impl Show {
             "--by".into(),
             IDENTITY.into(),
         ];
-        if removals.is_empty() && !includes_nobody {
+        if removals.is_empty() && !is_of_nobody {
             told.steps.command(&words, None);
         }
         cli.out.shown(told);
@@ -819,7 +825,7 @@ impl Remove {
         let views = views_of(&its_own)?;
         let others = views.iter().filter(|view| view["id"] != id.as_str());
         let others: Vec<&Value> = others.filter(|view| includes_somebody(view)).collect();
-        let by = match included.is_empty() {
+        let by = match is_of_nobody(&entry) {
             // Anybody can remove it, and nobody has a name there, so who acts is read in another view.
             true => {
                 let of_others = others.first().and_then(|view| called(view));

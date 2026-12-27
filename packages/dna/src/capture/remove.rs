@@ -202,7 +202,7 @@ fn is_field_in_use<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Resul
     Ok(false)
 }
 
-/// Whether somebody can remove some views, or a removal of them: one whom each view includes that includes anybody. The one that always stays
+/// Whether somebody can remove some views, or a removal of them: one whom each view includes that ever included anybody. The one that always stays
 /// does not go then, and neither does the one in use. `removes` is what the removal names, with the views that were
 /// merged.
 fn can_views_change<N: Network + ?Sized>(
@@ -222,9 +222,8 @@ fn can_views_change<N: Network + ?Sized>(
             return Err(RemoveRefusal::ViewInUse(*view));
         }
         let its_own = itself_or_everybody(network, *view, settings.now)?;
-        let includes = &its_own.schema().includes;
-        // One that includes nobody can be removed by anybody (R1250).
-        if !includes.is_empty() && !includes.contains(&by) {
+        // One that never included anybody can be removed by anybody (R1250).
+        if its_own.is_of_view_itself() && !its_own.schema().includes.contains(&by) {
             return Err(RemoveRefusal::ViewOfOthers(*view));
         }
         if removes.contains(view) && is_removed_view(network, *view)? {

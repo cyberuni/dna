@@ -216,7 +216,8 @@ fn a_correction_of_two_makes_them_one_until_it_is_withdrawn() {
     }
 }
 
-/// K67, K68: an included view or note is there, also when a correction says something else in its place.
+/// K67, K68: an included view or note is there, also when a correction says something else in its place. What that says is
+/// there with the note, and not with the view, which gives only itself and its links.
 #[test]
 fn what_became_a_membership_is_still_there() {
     let (mut world, main, [mission, crew]) = views();
@@ -224,13 +225,13 @@ fn what_became_a_membership_is_still_there() {
     world.include(crew, tom);
     world.include(mission, crew);
     world.say(Some(main), &[(v::REPLACES, crew), (v::SET, list), (v::MEMBER, ben)]);
-    sees_all(&world, mission, &[crew, tom, list, ben], &[]);
+    sees_all(&world, mission, &[crew, tom], &[list, ben]);
     // So is a note on an included list.
     let [note, notes, ann] = [(); 3].map(|()| world.thing(Some(main)));
     world.say(Some(main), &[(v::SET, notes), (v::MEMBER, note)]);
     world.include(mission, notes);
     world.say(Some(main), &[(v::REPLACES, note), (v::SET, list), (v::MEMBER, ann)]);
-    sees_all(&world, mission, &[note, notes, ann], &[]);
+    sees_all(&world, mission, &[note, notes, list, ann], &[ben]);
 }
 
 /// A note, a person, or whatever has nothing in it is meant as it is now too, and so it is on an included list.

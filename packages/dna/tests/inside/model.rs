@@ -1,4 +1,4 @@
-//! A small and slow version of the new views, written from the words of the spec (store#K61 to K72), and from nothing else.
+//! A small and slow version of the new views, written from the words of the spec (store#K61 to K73), and from nothing else.
 //! Later steps are compared with it. So it uses nothing of DNA, not even its words, and it decides by itself what holds.
 //!
 //! It keeps every datum in one list and goes round until nothing changes any more. A world of some fifty entries is enough.
@@ -89,9 +89,8 @@ type Placed = (Option<At>, i64);
 enum How {
     Named,
     Listed,
+    /// What a view includes, and the view whose links are told.
     Included,
-    /// The view whose links are told. It leads only to what was recorded in it and to what it includes.
-    Asked,
 }
 
 /// The datums on a way back from a correction, from the newest on, each with the views that it says on this way.
@@ -762,16 +761,11 @@ impl Answers<'_> {
                 for (_, (to, how)) in own {
                     if *how == How::Included && self.is_there[*to] && self.is_view_now[*to] {
                         let same = before.iter().filter(|(one, _)| self.are_one_now(**one, *to));
-                        // There it is one that is included.
-                        let told = |((from, how), to): &Hangs| match how {
-                            How::Asked => ((*from, How::Included), *to),
-                            _ => ((*from, *how), *to),
-                        };
-                        same.for_each(|(_, more)| links.extend(more.iter().map(told)));
+                        same.for_each(|(_, more)| links.extend(more.iter().copied()));
                     }
                 }
                 links.retain(|((from, _), (to, _))| !self.is_out(*view, *from) && !self.is_out(*view, *to));
-                let mut led_to = BTreeSet::from([(self.now[*view], How::Asked)]);
+                let mut led_to = BTreeSet::from([(self.now[*view], How::Included)]);
                 loop {
                     let more = links
                         .iter()
@@ -808,8 +802,13 @@ impl Answers<'_> {
             .collect()
     }
 
-    /// K67, K68. What a view has by including this: itself, while it is there, and what it would bring in as an entry.
+    /// K68. What a view has by including this: itself, while it is there, and what it would bring in as an entry. Of a view it is
+    /// only that view.
     fn given_by(&self, at: At) -> BTreeSet<At> {
+        if self.is_view_now[at] {
+            let is_told = self.world.is_thing(at) && (self.is_there[at] || self.moment.for_history);
+            return is_told.then_some(at).into_iter().collect();
+        }
         let mut given = self.brings_in(at, true);
         if self.is_there[at] && self.world.is_thing(at) {
             given.insert(at);
@@ -820,8 +819,11 @@ impl Answers<'_> {
     /// K67, K68. The links of a view, without those in the views that it includes.
     fn links_of(&self, view: At, all: &[At]) -> BTreeSet<Hangs> {
         let mut links = BTreeSet::new();
-        let me = (self.now[view], How::Asked);
+        let me = (self.now[view], How::Included);
         for at in all {
+            if self.are_one_now(*at, view) {
+                links.extend(self.links_to_who_is_on(*at, me, all));
+            }
             if self.world.all[*at]
                 .view
                 .is_some_and(|named| self.are_one_now(named, view))
@@ -839,16 +841,27 @@ impl Answers<'_> {
             if !self.is_there[*at] {
                 continue;
             }
-            for membership in all.iter().filter(|one| self.puts_on(**one)) {
-                if self.world.named(*membership, Role::Set).contains(at) {
-                    for member in self.world.named(*membership, Role::Member) {
-                        let on_it = (self.now[member], How::Listed);
-                        links.insert((there, on_it));
-                        for same in all.iter().filter(|same| self.are_one_now(**same, member)) {
-                            let given = self.given_by(*same).into_iter();
-                            links.extend(given.map(|thing| (on_it, (self.one[thing], How::Named))));
-                        }
-                    }
+            // A view has those itself.
+            if !self.is_view_now[*at] {
+                links.extend(self.links_to_who_is_on(*at, there, all));
+            }
+        }
+        links
+    }
+
+    /// K67, K68. From a list to each datum on it, and from that to what it gives.
+    fn links_to_who_is_on(&self, list: At, from: (At, How), all: &[At]) -> BTreeSet<Hangs> {
+        let mut links = BTreeSet::new();
+        for membership in all.iter().filter(|one| self.puts_on(**one)) {
+            if !self.world.named(*membership, Role::Set).contains(&list) {
+                continue;
+            }
+            for member in self.world.named(*membership, Role::Member) {
+                let on_it = (self.now[member], How::Listed);
+                links.insert((from, on_it));
+                for same in all.iter().filter(|same| self.are_one_now(**same, member)) {
+                    let given = self.given_by(*same).into_iter();
+                    links.extend(given.map(|thing| (on_it, (self.one[thing], How::Named))));
                 }
             }
         }

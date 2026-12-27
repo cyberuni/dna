@@ -1,4 +1,4 @@
-//! What is in a view and what is seen in it, as the new views have it (K61 to K72, D165). It is the definition in code,
+//! What is in a view and what is seen in it, as the new views have it (K61 to K73, D165). It is the definition in code,
 //! written to be read and not to be fast.
 //!
 //! DNA does not use it yet: no answer, request or command changes by it. What a view includes today is in `schema`.
@@ -264,9 +264,8 @@ type Leads = (Id, As);
 /// The same datum can lead to something in one of these ways, and not in another.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 enum As {
-    /// The view whose links these are. What it gives only when it is included is no link of it (K70).
+    /// The view whose links these are, or what a view includes.
     Itself,
-    Included,
     /// A list or a view that is on a list leads no further.
     OnList,
 }
@@ -304,13 +303,33 @@ impl Linked {
                 }
             }
         }
-        // What is still there is in the view itself, and so is what it brings in. What is gone gives nothing.
+        // What is still there is in the view itself, and so is what it brings in. What is gone gives nothing, but to a
+        // question for history. A view gives nothing beside itself and its links.
         let gives = |parts: &BTreeSet<Id>| -> Result<bool, Refusal> {
+            if any(parts, |part| whole.is_view(part))? {
+                let is_there = at.for_history || any(parts, |part| whole.stands(part))?;
+                return Ok(is_there && !parts.is_disjoint(thing));
+            }
             Ok(!parts.is_disjoint(thing) && any(parts, |part| whole.stands(part))?
                 || !brings_in(whole, parts, at.for_history, true)?.is_disjoint(thing))
         };
+        let on_it = |from: Leads, list: &BTreeSet<Id>| -> Result<Vec<Hold>, Refusal> {
+            let mut links = vec![];
+            for part in list {
+                for member in whole.members(*part)? {
+                    let member = as_it_is_now(whole, member)?;
+                    if gives(&member)? {
+                        let member = (key(&member), As::OnList);
+                        links.extend([(from, Some(member)), (member, None)]);
+                    }
+                }
+            }
+            Ok(links)
+        };
+        // Also when the view is removed, as what was recorded in it.
+        linked.links.extend(on_it(me, views)?);
         for (parts, _) in said.into_iter().filter(|(_, includes)| *includes) {
-            let there = (key(&parts), As::Included);
+            let there = (key(&parts), As::Itself);
             linked.links.insert((me, Some(there)));
             if gives(&parts)? {
                 linked.links.insert((there, None));
@@ -319,17 +338,11 @@ impl Linked {
             if !any(&parts, |part| whole.stands(part))? {
                 continue;
             }
-            for part in &parts {
-                for member in whole.members(*part)? {
-                    let member = as_it_is_now(whole, member)?;
-                    if gives(&member)? {
-                        let member = (key(&member), As::OnList);
-                        linked.links.extend([(there, Some(member)), (member, None)]);
-                    }
-                }
-            }
+            // Who is on a view as a list is among its own links.
             if any(&parts, |part| whole.is_view(part))? {
                 linked.inner.push(parts);
+            } else {
+                linked.links.extend(on_it(there, &parts)?);
             }
         }
         Ok(linked)
@@ -339,12 +352,7 @@ impl Linked {
     /// ones that still hang on it.
     fn joined(&self, me: Id, all: &HashMap<Id, BTreeSet<Hold>>) -> BTreeSet<Hold> {
         let inner = self.inner.iter().filter_map(|view| all.get(&key(view))).flatten();
-        // Those views are included here.
-        let inner = inner.map(|&((id, how), to)| {
-            let how = if how == As::Itself { As::Included } else { how };
-            ((id, how), to)
-        });
-        let mut links: BTreeSet<Hold> = self.links.iter().copied().chain(inner).collect();
+        let mut links: BTreeSet<Hold> = self.links.iter().chain(inner).copied().collect();
         let is_out = |leads: &Leads| self.out.contains(&leads.0);
         links.retain(|(from, to)| !is_out(from) && !to.as_ref().is_some_and(is_out));
         let mut leads_to: HashMap<Leads, Vec<Option<Leads>>> = HashMap::new();

@@ -547,23 +547,16 @@ fn has_all(story: &Story, [a, b, _]: [Key; 3], _: usize) -> Outcome {
     Holds
 }
 
-/// A view that only includes two others, which are there, has what is in one of them, and nothing else. Who is on one of them
-/// as a list is in that one itself only when it is led back to, so here each includes itself.
+/// A view that only includes two others, which are there, has what is in one of them, and nothing else.
 fn union(story: &Story, [a, b, _]: [Key; 3], _: usize) -> Outcome {
     only_if!(VIEWS.contains(&a) && VIEWS.contains(&b));
     let both = [
-        op(NEW + 3, None, &[(View, a), (Includes, a)]),
-        op(NEW + 4, None, &[(View, b), (Includes, b)]),
         new_view(NEW),
         op(NEW + 1, None, &[(View, NEW), (Includes, a)]),
         op(NEW + 2, None, &[(View, NEW), (Includes, b)]),
     ];
     let told = some!(play(&with(story, &both)));
     only_if!(told.is_there(a) && told.is_there(b));
-    // Who is on a list that is a view too, and that takes them out, is not in it, and is in what includes that list (R1198).
-    let answers = told.world.model.at(told.world.now());
-    let is_both = |view: Key| answers.is_a_list(told.at[&view]) && !told.taken_out(view).is_empty();
-    only_if!(!is_both(a) && !is_both(b));
     let shown = told.shown();
     for key in told.at.keys().filter(|key| **key < NEW) {
         let is = shown[&(NEW, *key)].0;
@@ -620,12 +613,13 @@ fn circle(story: &Story, [a, b, c]: [Key; 3], _: usize) -> Outcome {
     Holds
 }
 
-/// A view that nothing was recorded in, and that says nothing, has only itself.
+/// A view that nothing was recorded in, that nobody is on as a list, and that says nothing, has only itself.
 fn nothing(story: &Story, [a, ..]: [Key; 3], _: usize) -> Outcome {
     only_if!(VIEWS.contains(&a));
     let is_mine = |one: &Op| {
         one.place == Some(a)
             || names(one, View).contains(&a)
+            || names(one, Set).contains(&a)
             || names(one, Duplicate).contains(&a)
             || names(one, Of).contains(&a)
     };

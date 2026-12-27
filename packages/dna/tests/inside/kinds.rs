@@ -1,4 +1,4 @@
-//! The kinds of things that K61 to K72 speak of, and which of them a random world holds. The functions and the model can only
+//! The kinds of things that K61 to K73 speak of, and which of them a random world holds. The functions and the model can only
 //! agree on what the worlds have, so a kind that is never there, or two that never meet, have to be noticed.
 
 use crate::{

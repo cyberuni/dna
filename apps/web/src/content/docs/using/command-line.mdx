@@ -1,7 +1,36 @@
 ---
 title: Command line
-description: What the commands of the dna program are for, how a command is built, and the rules that hold for all of them.
+description: Which command to use, and what all commands share. How to name a thing, write a fact, say who speaks, and read an answer.
 ---
+
+Most commands are a group and then what to do, such as `dna datum add`. Find your group in the table. What follows holds for all of them.
+
+## Commands
+
+| Group | It is for | Commands |
+| --- | --- | --- |
+| [`dna datum`](/dna/commands/datum/) | Things and notes | `add`, `show`, `search`, `remove`, `erase` |
+| [`dna fact`](/dna/commands/fact/) | What you know about a thing | `add`, `change`, `correct`, `remove`, `show` |
+| [`dna alias`](/dna/commands/alias/) | Short texts that find a thing again | `add`, `change`, `remove`, `show`, `list` |
+| [`dna view`](/dna/commands/view/) | Whose datums count | `add`, `change`, `remove`, `show`, `list` |
+| [`dna set`](/dna/commands/others/#lists) | Lists and outlines | `show`, `add`, `move` |
+| [`dna thread`, `dna inbox`](/dna/commands/others/#ask-somebody) | Messages, and those that wait for you | `list`, `read`, `post` |
+| [`dna change`](/dna/commands/others/#what-changed) | What was recorded, and when | `recent`, `list` |
+| [`dna store`](/dna/commands/others/#check-a-store) | The file with your datums | `show`, `check`, `copy` |
+| [`dna service`](/dna/commands/others/#the-service) | The program that has the store open | `status`, `start`, `stop`, `restart` |
+
+| Command | It is for |
+| --- | --- |
+| [`dna init`](/dna/commands/others/#begin) | Yourself and the first view of a new store |
+| [`dna open`](/dna/using/dashboard/) | The dashboard in your browser |
+| [`dna mcp`](/dna/using/agents/), `dna skill` | Giving an agent the store, and its instructions |
+| [`dna do`](/dna/commands/others/#requests-as-json) | Any request as JSON, for programs |
+| [`dna update`](/dna/commands/others/#update-dna) | Getting the newest DNA |
+| `dna docs` | These pages in the terminal, as they fit the version that is installed |
+
+`dna` alone shows what the store holds, with the newest changes. For every option of one command, run it with `--help`.
+
+This adds two people, and shows one of them:
 
 ```sh
 dna datum add Ben job=pilot
@@ -10,56 +39,22 @@ dna datum show ann-lee
 ```
 
 ```text
-datum: patyp23j/15
+datum: cqz3y5bs/15
 name: Ann
 aliases: ann-lee
-by: Ada (patyp23j/3)
-recorded_at: "2026-12-27T03:49:37.190970Z"
+by: Ada (cqz3y5bs/3)
+recorded_at: "2026-12-27T05:44:46.587565Z"
 facts[3]{field,value,links_to,by,fact}:
-  name,Ann,null,Ada (patyp23j/3),patyp23j/16
-  job (patyp23j/10),nurse,null,Ada (patyp23j/3),patyp23j/19
-  friend (patyp23j/20),null,Ben (patyp23j/8),Ada (patyp23j/3),patyp23j/23
+  name,Ann,null,Ada (cqz3y5bs/3),cqz3y5bs/16
+  job (cqz3y5bs/10),nurse,null,Ada (cqz3y5bs/3),cqz3y5bs/19
+  friend (cqz3y5bs/20),null,Ben (cqz3y5bs/8),Ada (cqz3y5bs/3),cqz3y5bs/23
 linked_by: "0 facts link to \"ann-lee\""
 help[2]:
   dna alias show ann-lee --view notebook
   dna datum show ann-lee --history --view notebook
 ```
 
-This page explains how the commands work. For every option of one command, with examples, run `dna <command> --help`. The words of an answer are described under [Output](#output).
-
-The commands here assume two variables, so that no command repeats them:
-
-```sh
-export DNA_VIEW=notebook   # whose datums count
-export DNA_BY=Ada          # who is speaking
-```
-
-## Commands
-
-Most commands are a group and then what to do, such as `dna datum add`.
-
-| Group | It is for | Read more |
-| --- | --- | --- |
-| `dna datum` | Things and notes: `add`, `show`, `search`, `remove`, `erase`. Alone, it lists the newest | [Datum](/dna/concepts/datum/) |
-| `dna fact` | What a thing holds in a field: `add`, `change`, `correct`, `remove`, `show` | [Facts and edits](/dna/concepts/facts-and-edits/) |
-| `dna alias` | Other names for a datum: `add`, `change`, `remove`, `show`, `list` | [Identity](/dna/concepts/identity/) |
-| `dna view` | Whose datums count: `add`, `change`, `remove`, `list`, `show` | [Views](/dna/concepts/views/) |
-| `dna set` | Lists and outlines: `show`, `add`, `move` | [Keep a todo list](/dna/playbooks/todo-list/) |
-| `dna thread`, `dna inbox` | Messages, and those that wait for you | [Hand work to an agent](/dna/playbooks/hand-work-to-an-agent/) |
-| `dna change` | What was recorded: `recent` gives the newest first, and `list --follow` goes on as things happen | |
-| `dna store` | The file: `show`, `check`, `copy` | [Copies](/dna/using/copies/) |
-| `dna service` | The [service](#the-service) that has the store open: `status`, `start`, `stop`, `restart` | |
-
-| Command | It is for | Read more |
-| --- | --- | --- |
-| `dna init` | Yourself and the first view of a new store | [Get started](/dna/start/#3-say-who-you-are) |
-| `dna open` | The dashboard in your browser | [Dashboard](/dna/using/dashboard/) |
-| `dna mcp` | Giving an agent the store | [Agents](/dna/using/agents/) |
-| `dna do` | Any [request as JSON](#requests-as-json) | [Programs](/dna/using/programs/) |
-| `dna update` | Getting the [newest DNA](#update-dna) | |
-| `dna docs`, `dna skill` | These pages, and the instructions for agents, as they fit the version that is installed. The website describes the newest | |
-
-`dna` alone shows what the store holds, with the newest changes.
+The words of an answer are described under [Output](#output).
 
 The same word means the same in each group:
 
@@ -91,18 +86,19 @@ dna fact add Ann city=Rome note="likes strong tea"
 
 The first `=` parts the field from the value, so a value can hold more of them. A field that is new is made. When a command has several facts, all are recorded or none is.
 
-To change one fact among several in a field, name the fact by its identity, and give the new value without a field:
-
-```sh
-dna fact change <fact> "allergic to all nuts"
-dna fact correct <fact> '=a=b'
-```
-
-Write `=` before such a value when it holds a `=` itself, and keep the quotes.
+When a field holds several values, [name the one that you mean](/dna/commands/fact/#one-of-several-values).
 
 ## Name things
 
-Where a command takes a datum, give its identity, its alias, or its name. The first of these that fits counts. An exact match wins over one that differs by letter case. A text that leads to nothing, or to several datums, is refused, and nothing is written. [What a command takes](/dna/concepts/identity/#what-a-command-takes) has the details.
+Where a command takes a datum, give one of these. The first that fits counts:
+
+| | Such as | Good to know |
+| --- | --- | --- |
+| Its identity | `cqz3y5bs/15` | Never changes. Every answer shows it |
+| Its alias | `ann-lee` | You [give it](/dna/commands/alias/), and it leads to that one thing |
+| Its name | `Ann` | Refused when two things are called so |
+
+An exact match wins over one that differs by letter case. A text that leads to nothing, or to several datums, is refused, and nothing is written. [What a command takes](/dna/concepts/identity/#what-a-command-takes) has the details.
 
 - **A person,** as in `--by`, `--awaits` and `--only`, is one that the view includes. Otherwise the refusal offers `dna view change`.
 - **A field** is found by its name, such as `job`. The name of a thing is never taken for a field.
@@ -111,71 +107,59 @@ Where a command takes a datum, give its identity, its alias, or its name. The fi
 
 ## Say who speaks, and who counts
 
-| Option | It says | Without it |
-| --- | --- | --- |
-| `--by Ada` | Who records this | `DNA_BY` |
-| `--view notebook` | The [view](/dna/concepts/views/), which says whose datums count | `DNA_VIEW`, or the only view of the store |
+DNA records who says each thing, and a [view](/dna/concepts/views/) says whose datums count. Set both once, and no command has to repeat them:
 
-When you ask, you can also choose:
+```sh
+export DNA_VIEW=notebook   # whose datums count
+export DNA_BY=Ada          # who is speaking
+```
 
-| Option | It gives |
+These options go with nearly every command. A command that records something needs `--by`:
+
+{/* options of dna datum add: --by --view --store --format --full */}
+
+| Option | What it does |
 | --- | --- |
-| `--history` | Also what no longer holds, and [what became of it](/dna/concepts/facts-and-edits/#what-became-of-a-fact) |
-| `--at 2026-03-01` | What held in the world then, or at a point of a story |
-| `--recorded-by 2026-12-01` | What was recorded by then. It also takes a `point` from an earlier answer |
-| `--only Ben` | Only what Ben recorded. Give it again for another |
-| `--all` | What anyone recorded. It needs no view |
-| `--scope <story>` | What holds in that story |
+| `--by <by>` | Who says it |
+| `--view <view>` | The view in use, by name or identity. The only view of a store needs no name |
+| `--store <store>` | The file of the store. Without it, your own store is used |
+| `--format <format>` | How the answer is written. TOON without it, and text for `open`, `update`, and `service` |
+| `--full` | Show every part of each item, cut no text, and do not stop at 30 items |
 
-The last five are the [settings of a question](/dna/concepts/asking/#four-settings).
+{/* end of options */}
 
-## Search
+## Choose what counts
 
-```sh
-dna datum search tea
-dna datum search nurse city=Rome friend=@Ben
-dna datum search --stale
-dna datum search --derived-from Ann
-```
-
-A search finds each thing and note that fits all that you give: those that are called so first, and then the newest. A word also finds longer words that begin with it. [By words](/dna/concepts/asking/#by-words) says how words match.
-
-`--stale` finds each text of which a [source](/dna/concepts/kept-answers/) has changed since. Those of which DNA cannot tell follow in the table `unsure`. `--derived-from` finds what was worked out from a datum.
-
-## Remove and bring back
+A command that answers a question shows what holds now, for the people whom the view includes. To see the past, or what others said, add an option:
 
 ```sh
-dna datum remove Ben
+dna fact change Ann job=doctor --since 2026-09-01
+dna fact show Ann job --at 2026-03-01
 ```
 
-Ben is then in no search and no list, and nothing is deleted. The answer gives the identity of the removal, and the command that brings Ben back: `dna datum remove <removal>`. When another datum took an alias of Ben meanwhile, the answer lists it under `also_leads_to`.
-
-A word of DNA, a field that some fact uses, and the view in use cannot be removed. See [Removing](/dna/concepts/facts-and-edits/#removing).
-
-## Erase for good
-
-```sh
-dna datum erase Ann
-dna datum erase Ann --yes
+```text
+facts[1]{value,by,fact}:
+  nurse,Ada (cqz3y5bs/3),cqz3y5bs/19
+help[1]:
+  dna fact show Ann job --history --view notebook
 ```
 
-The first only says what would go: the name, the aliases, and the facts, also old ones. With `--yes` they are erased, and only the identity is left. That cannot be undone. `--field notes` erases only the facts in that field, and the identity of one fact only that fact.
+{/* options of dna fact show: --history --at --recorded-by --only --all --scope */}
 
-- **Look at what stays.** The answer names under `left` each datum that is attached and can still be read, up to 100, such as an answer that quotes a message. The column `what` says what it is to Ann, such as `a fact about it`, `an alias of it`, or `a reason for it`. DNA cannot tell whether other texts say the same.
-- **What others recorded stays,** unless you may erase it. A fact about two things stays for the other one, which `also_about` names. It goes when that one is erased too. To erase it before, name the fact itself.
-- **What is recorded between the two commands goes too.** The answer says what was erased.
+| Option | What it does |
+| --- | --- |
+| `--history` | Also what no longer holds, newest first, and what became of each |
+| `--at <at>` | As it was in the world at a date, or at a point on a timeline |
+| `--recorded-by <recorded-by>` | As recorded by a time, or by a point |
+| `--only <only>` | Count only what these recorded, in place of what the view includes |
+| `--all` | Count what anyone recorded, whatever the view includes. It needs no view |
+| `--scope <scopes>` | Ask in this scope, such as a story. `none` stands for facts in no scope |
 
-## Ask somebody
+{/* end of options */}
 
-A message can wait for one or more people or agents:
+The last five are the [settings of a question](/dna/concepts/asking/#four-settings). `--recorded-by` also takes a `point` from an earlier answer. Give `--only` or `--scope` again for another one.
 
-```sh
-dna thread post <thread> "May I delete the old build?" --awaits Ben
-```
-
-It stays in the inbox of each of them, which `dna inbox --by Ben` lists and the [dashboard](/dna/using/dashboard/#see-what-waits-for-you) shows, until that person answers it, or says it is dealt with. An answer by anybody else leaves it there. DNA wakes nobody: an agent sees it when it asks.
-
-To say only that a message refers to somebody, add a fact: `dna fact add <message> mentions=@Ben`. It waits for nothing, and tells nobody.
+Two more belong to [`dna datum search`](/dna/commands/datum/#search): `--stale` finds texts of which a source has changed since, and `--derived-from` what was worked out from a datum.
 
 ## Output
 
@@ -194,39 +178,9 @@ In TOON and text:
 - **A text is cut after 500 characters,** and the answer says how long it is.
 - **`--full`** shows every part of each item, cuts no text, and does not stop at 30 items. A search then shows up to 100.
 
-`dna change list --follow` prints one line for each change, and `--after now` first prints the `point` it starts from. Keep the `point` of the last line you read, and you can go on from there later.
+### Names in an answer
 
-## Requests as JSON
-
-`dna do` sends any request, as an argument or piped in. A capture records several datums, all or none:
-
-```json
-{
-  "do": "capture",
-  "by": "7f3k9m2q/3",
-  "datums": [
-    { "key": "ann" },
-    { "content": "Ann", "connects": { "subject": "#ann", "field": "name" } }
-  ]
-}
-```
-
-`by` is the identity of who says it. A `key` names a datum inside this capture, and `#ann` refers to it. In `connects`, each role has one identity or a list of them. Content is a text, a number, `true`, `false`, or nothing.
-
-### Capture something only if it is not there yet
-
-Two agents that look first and capture then can both find nothing, and both capture. Give the question with the capture, and DNA does both as one step:
-
-```json
-{
-  "do": "capture",
-  "by": "7f3k9m2q/3",
-  "unless": [{ "do": "state", "thing": "7f3k9m2q/1040", "field": "7f3k9m2q/1041", "asked": { "view": "work" } }],
-  "datums": [{ "content": "unit 3", "connects": { "subject": "7f3k9m2q/1040", "field": "7f3k9m2q/1041" } }]
-}
-```
-
-When the question finds something, nothing is captured. The cause is `already-there`, and `found` names what is there. A question can ask for an alias (`"do": "alias"`), for what connects some datums (`"do": "connecting"`), or for what holds for a thing (`"do": "state"`). With several questions, all of them must find nothing. Each names its view under `asked`, also when `DNA_VIEW` is set.
+In an answer, the name of a part has `_` between its words, so that a program can write `answer.recorded_at`. Options, causes and requests have `-`, such as `--recorded-by` and `several-facts`.
 
 ## Environment
 
@@ -238,30 +192,20 @@ When the question finds something, nothing is captured. The cause is `already-th
 
 An option wins over its variable.
 
-## The service
-
-One small service has the store open, and the commands ask it. The first command starts it, and it stops by itself after an hour without a request, or after five minutes when the file of the store was deleted. You do not need to manage it. While it runs, a file beside the store, ending in `.door`, tells the commands how to reach it.
-
-`dna service status` tells whether it runs, and its version. `dna service restart` starts one from the DNA that is on the machine now, such as after you built a newer one. A stop and a restart wait for a [copy](/dna/using/copies/) that is being made, unless you add `--now`: that copy then ends unfinished. When the file of the store is gone, a restart is refused, because it would begin an empty store.
-
-## Check a store
-
-`dna store check` reads the whole store and says whether it is `whole`. If it is not, `problems` names what is wrong, up to 100 things. It repairs nothing, and others can go on using the store meanwhile. After damage, go back to a [copy](/dna/using/copies/).
-
-## Update DNA
-
-`dna update` gets the newest version, checks it, and makes it the one on your machine. Then it restarts each of your services that runs an older version. Your datums stay as they are. DNA looks for a newer version only when you run this.
-
-- **When it cannot get the new version, or that does not run on your machine,** nothing changes, and you are told why.
-- **When you stop it halfway,** DNA works, and the next update finishes the work. It waits for a [copy](/dna/using/copies/) that is being made.
-- **When a service does not start on the new version,** you are told which store it is, and why. When none does, DNA goes back to the version before, unless a store was already changed so that only the new one can read it.
-- **There is no way back for a store.** An older DNA may not read a store that a newer one has used.
-
-It updates a DNA that was installed from a release. One that you built with cargo is left as it is, and the command says how to update it.
-
 ## When it refuses
 
 A refusal has a `cause` that never changes and a message for people. Nothing was written, except when the cause is `result-not-known`: then the service stopped before it answered, so look before you send it again.
+
+```sh
+dna fact change Ann hobby=chess
+```
+
+```text
+error: "no fact holds now in \"hobby\" for \"Ann\""
+cause: no-fact
+help[1]:
+  dna fact add Ann hobby=chess --by Ada --view notebook
+```
 
 In TOON and text, the refusal is the answer, on standard output, with the message as `error`. With `--format json` it goes to standard error as one line of JSON, the last one there, and standard output stays empty.
 

@@ -120,7 +120,7 @@ fn a_topic_prints_its_page_as_markdown_in_full() {
     }
     assert!(text.contains("## Commands\n"), "R915");
     assert!(text.contains("](https://") || !text.contains("](/dna"), "R917");
-    assert!(text.contains("Copies (`dna docs using/copies`)"), "R917: {text}");
+    assert!(text.contains("view (`dna docs concepts/views`)"), "R917: {text}");
     assert!(text.contains("described under Output."), "R917: {text}");
     let dashboard = json(&["docs", "using/dashboard"])["text"].as_str().unwrap().to_owned();
     assert_eq!(dashboard.matches("> Drawing: The inbox of Mia.").count(), 1, "R916");
@@ -147,7 +147,11 @@ fn a_topic_that_no_page_has_is_refused_with_what_is_near() {
         "R920: {}",
         told.out
     );
-    assert_eq!(help(&told.out), ["dna docs", "dna docs concepts/datum"], "R920");
+    assert_eq!(
+        help(&told.out),
+        ["dna docs", "dna docs commands/datum", "dna docs concepts/datum"],
+        "R920"
+    );
     let none = run(&["docs", "no such thing", "--store", "/nowhere/a.dna"]);
     assert_eq!((none.status, help(&none.out)), (1, vec!["dna docs"]), "R920, R583");
 }

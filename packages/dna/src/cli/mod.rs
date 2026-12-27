@@ -13,6 +13,8 @@ mod names;
 mod new_datum;
 mod old_answer;
 mod old_datum;
+#[cfg(test)]
+mod options;
 mod remove;
 mod run;
 mod search;

@@ -9,7 +9,7 @@ import { Aside } from '@astrojs/starlight/components'
 import MarkdownContent from '@astrojs/starlight/components/MarkdownContent.astro'
 
 const { id } = Astro.locals.starlightRoute
-const hasStepsToType = id === 'start' || id === 'using/command-line' || id.startsWith('playbooks/')
+const hasStepsToType = id === 'start' || id === 'using/command-line' || /^(commands|playbooks)\//.test(id)
 ---
 
 <MarkdownContent>

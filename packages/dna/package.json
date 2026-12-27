@@ -31,6 +31,7 @@
 		"build": "cargo build --release",
 		"test": "node tests/run.mjs",
 		"test:node": "node --test release/release.test.mjs release/client.test.mjs client/client.test.mjs examples/examples.test.mjs tests/browse/dashboard.test.mjs",
+		"options": "DNA_WRITE_OPTIONS=1 cargo test --lib the_options_in_the_pages_are_those_of_the_help",
 		"lint": "cargo fmt --check && cargo clippy --all-targets -- -D warnings",
 		"lint:fix": "cargo fmt"
 	},

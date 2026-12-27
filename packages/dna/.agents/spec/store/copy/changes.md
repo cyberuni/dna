@@ -306,6 +306,8 @@ Independent review of dna#129, 2026-12-26 (decisions#D158): the file can be the 
 
 A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It counted captures only, refused a file whose log had been put into it, and named a place for a log that is not needed. Updated: text.
 
+The third review of dna#129, 2026-12-26 (decisions#D158). One more case in which nothing is said. Updated: text.
+
 ## R1109
 
 dna#127, 2026-12-26 (decisions#D157). Added.

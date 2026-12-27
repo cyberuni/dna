@@ -196,7 +196,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail sdd.decided-by: decisions#D107 -->
   - **UC36.6** (assumed) The service is making a copy: DNA waits for it, or ends it when the person asks to go on without waiting (E547, E548).
     <!-- ail sdd.decided-by: decisions#D110 -->
-  - **UC36.7** (assumed) The file of the store was deleted while its service runs: a restart is refused, and the service goes on (E550).
+  - **UC36.7** (assumed) The file of the store was deleted, or moved away, while its service runs: a restart is refused, and the service goes on (E550).
     <!-- ail -->
   - **UC36.8** (assumed) A start or a restart at a location that a store was moved away from, where E558 holds: refused (E561).
     <!-- ail sdd.decided-by: decisions#D157 -->
@@ -278,7 +278,7 @@ flowchart TD
   S -->|E543: starts or restarts it, and the current program cannot serve the store| s7[Refused, saying why, and one that runs goes on]
   S -->|E544: the service that is to end does not end in time| s8[Told so]
   S -->|E545: the new service does not start| s9[Told so, with the cause where it is known]
-  S -->|E550: restarts it, one runs, and the file of its store was deleted or moved away, whatever else holds| s13[Refused, told that the file is gone, and the service goes on]
+  S -->|E550: restarts it, one runs, and the file of its store was deleted or moved away, whatever else holds| s13[Refused, told that the file is gone or that the store was moved, and the service goes on]
   S -->|E561: starts or restarts it, none runs, and E558 holds| s14[Refused, told that the store was moved, and none is made]
 ```
 
@@ -709,7 +709,7 @@ flowchart TD
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D110 -->
 - **R1125** (assumed) When a person asks for the state of a service or stops it, only a service that was started for the location they name counts as the one of that store. A service that has the same file open under another name is neither told of nor stopped. A start or a restart ends that one, as a request does (R1103, R1104) (E537, E538, E540, E542).
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D157 -->
-- **R571** (assumed) When the service of a store runs and the file of that store was deleted, or moved away, and no other is at its place, a restart is refused, telling that the file is gone, and the service goes on until it is unused (R503, R1101), or until R1105 ends it. This also holds when the service is making a copy, and when the person asks to go on without waiting (E550).
+- **R571** (assumed) When the service of a store runs and the file of that store was deleted, or moved away, and no other is at its place, a restart is refused, telling that the file is gone or that the store was moved, and the service goes on until it is unused (R503, R1101), or until R1105 ends it. This also holds when the service is making a copy, and when the person asks to go on without waiting (E550).
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D156 -->
 
 ## Open questions

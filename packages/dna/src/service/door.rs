@@ -222,6 +222,13 @@ impl Door {
         (door.still_there(store).is_some() || serves()).then_some(door)
     }
 
+    /// Whether the process still has the store open, and that has a name. For a store that is not at its place any more.
+    pub fn has_its_store_elsewhere(&self) -> bool {
+        let open = processes::files_of(self.process).unwrap_or_default();
+        let store = self.files.as_ref().map(|files| &files.store);
+        store.is_some_and(|store| open.iter().any(|file| store.is_at(file)))
+    }
+
     /// A line to the service. One that takes nothing any more may leave its callers waiting, so it ends by `until`.
     pub fn line(&self, until: Instant) -> Result<TcpStream, std::io::Error> {
         let left = until.saturating_duration_since(Instant::now());

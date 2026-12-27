@@ -21,6 +21,9 @@ const PATIENCE: Duration = Duration::from_secs(10);
 /// How often it is looked whether they did. A service that ends lets go of the file a moment after its lock.
 const SOON_GONE: Duration = Duration::from_millis(5);
 
+/// How long one is waited for before all of them are looked for again.
+const ASK_AGAIN: Duration = Duration::from_millis(200);
+
 /// Asks a service to leave because the file of its store is under another name now.
 const ELSEWHERE: &str = "/leave?after_copies=true&is_elsewhere=true";
 
@@ -50,6 +53,18 @@ fn asks_to_leave(door: &Door, path: &str, until: Instant) {
     }
 }
 
+/// Waits a moment for a process to let go of a file. Only that one is looked at, because to read the list of all locks holds
+/// up every program of the machine that takes one.
+fn waits_for(process: Option<u32>, file: &File) {
+    let until = Instant::now() + ASK_AGAIN;
+    while Instant::now() < until {
+        std::thread::sleep(SOON_GONE);
+        if process.is_some_and(|process| !has_open(process, file)) {
+            return;
+        }
+    }
+}
+
 /// Has the service of an earlier place of this file put everything into it and end. Refused when a process goes on.
 pub fn make_way(store: &Path) -> Result<(), Failure> {
     // Nothing of this process has the store open yet, so the file may be closed again.
@@ -69,7 +84,7 @@ pub fn make_way(store: &Path) -> Result<(), Failure> {
             asks_to_leave(&door, ELSEWHERE, until);
             before = Some(place);
         }
-        std::thread::sleep(SOON_GONE);
+        waits_for(process, &file);
     }
     // One from before D157 does not note that its log is needed, so what it could not put into the file is looked for.
     match before.filter(|before| before != store && logs(store).is_empty()) {
@@ -86,7 +101,9 @@ pub fn shares_its_log(store: &Path) -> Result<(), Failure> {
         if Instant::now() >= until {
             return Err(in_use(store, process, Holder::WithAnotherLog));
         }
-        std::thread::sleep(SOON_GONE);
+        if let Ok(shared) = File::open(beside(store, "-shm")) {
+            waits_for(process, &shared);
+        }
     }
     Ok(())
 }
@@ -171,7 +188,7 @@ pub fn own_log(store: &Path) -> Result<Option<File>, Failure> {
         if let Some(Holder::Service(_, door)) = holder {
             asks_to_leave(&door, "/leave?after_copies=true", until);
         }
-        std::thread::sleep(SOON_GONE);
+        waits_for(process, &log);
     }
     Ok(None)
 }
@@ -268,6 +285,11 @@ fn has_open(process: u32, file: &File) -> bool {
     let open = std::fs::read_dir(format!("/proc/{process}/fd"));
     let mut open = open.into_iter().flatten().flatten();
     open.any(|one| std::fs::metadata(one.path()).is_ok_and(|one| which(one) == wanted))
+}
+
+#[cfg(not(unix))]
+fn has_open(_: u32, _: &File) -> bool {
+    false
 }
 
 /// Windows does not let a file be moved that a process has open.

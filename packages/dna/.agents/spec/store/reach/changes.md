@@ -626,6 +626,8 @@ dna#127, 2026-12-26 (decisions#D157), when the texts of dna#125 and dna#129 came
 
 A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). A store that was moved away while a copy is made was left out. Updated: text.
 
+The third review of dna#129, 2026-12-26 (decisions#D158). A restart told that the file is gone when the store was moved. Updated: text.
+
 ## UC17.12
 
 Cold judge for R571, 2026-12-23. The service refuses such a request already. Whether it may be replaced was open, and a new one would make an empty store in its place.

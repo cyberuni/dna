@@ -121,12 +121,30 @@ fn a_store_that_is_moved_while_a_copy_is_made_finishes_the_copy() {
             !place.at("b/copy.dna").exists(),
             "the copy was done before the move, so this showed nothing"
         );
+        // The service still runs at the old place. It goes on, and the store is not gone.
+        let refused = place.dna("a/x.dna", &["service", "restart"]).unwrap_err();
+        assert_eq!(refused["cause"], "store-moved", "{refused}");
         copy.join().unwrap().unwrap();
         ends(service);
     });
     said.extend(place.say("b/x.dna", "after", 3).unwrap());
     place.holds("b/x.dna", &said);
     assert_eq!(place.dna("b/copy.dna", &["store", "check"]).unwrap()["whole"], true);
+}
+
+/// The old service runs for a moment still, and only that one knows whether its file was moved or deleted.
+///
+/// reach#R1106
+#[test]
+fn a_restart_at_the_old_place_says_that_the_store_was_moved() {
+    for _ in 0..5 {
+        let (place, said) = Place::new();
+        place.moves("a/x.dna", "b/x.dna", FILE);
+        let refused = place.dna("a/x.dna", &["service", "restart"]).unwrap_err();
+        assert_eq!(refused["cause"], "store-moved", "{refused}");
+        assert!(!place.at("a/x.dna").exists());
+        place.holds("b/x.dna", &said);
+    }
 }
 
 /// A program that still names the old place begins no empty store there.
@@ -577,6 +595,7 @@ fn a_store_never_takes_the_log_of_another_one() {
                 assert!(message(&refused).contains(says), "{case}: {refused}");
             }
         }
+        controls(&place, "a/x.dna");
         assert!(bytes() == before, "{case}");
         fs::rename(place.at("a/x.dna-wal"), place.at("b/kept-wal")).unwrap();
         place.holds("a/x.dna", &said);

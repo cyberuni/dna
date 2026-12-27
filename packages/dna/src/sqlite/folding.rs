@@ -266,10 +266,21 @@ fn has_note(log: &Path, fold: &Fold) -> bool {
     }
     let Some(begins) = log.get(..32) else { return false };
     let number = |bytes: &[u8]| bytes.try_into().map_or(0, u32::from_be_bytes);
-    let size = 24 + number(&begins[8..12]) as usize;
-    // Each log has a number that is one higher than the one before. Parts of still earlier ones can be left after that.
-    let before = log[32..].chunks_exact(size);
-    let before = before.filter(|part| number(&part[8..12]).wrapping_add(1) == number(&begins[16..20]));
+    let parts = log[32..].chunks_exact(24 + number(&begins[8..12]) as usize);
+    // The log before this one was written from the start too, and parts of still earlier ones can be left after it.
+    let Some((at, newest)) = parts
+        .clone()
+        .enumerate()
+        .find(|(_, part)| part[8..16] != begins[16..24])
+    else {
+        return false;
+    };
+    // A change that was cut short can have hidden all of that log. Then only a number that is one lower tells that it is
+    // the one before. Often it is, but SQLite can draw a new one too.
+    if at > 0 && number(&newest[8..12]).wrapping_add(1) != number(&begins[16..20]) {
+        return false;
+    }
+    let before = parts.filter(|part| part[8..16] == newest[8..16]);
     let long = NAMED.len() + fold.name.len();
     let is_note = |part: &&[u8]| {
         let name = part.strip_prefix(NAMED.as_bytes());
@@ -464,11 +475,11 @@ impl Watched {
         *self.written.lock().unwrap_or_else(PoisonError::into_inner) = (self.now(), self.folded());
     }
 
-    /// Whether something is not as it was. For a moment that is so too while this process puts the log into the file. Only
-    /// `is_lost` knows.
+    /// Whether something is not as it was, for a question before it is answered. For a moment that is so too while this
+    /// process puts the log into the file. Only `is_lost` knows.
     pub fn is_changed(&self) -> bool {
         let written = self.written.lock().unwrap_or_else(PoisonError::into_inner).0;
-        self.now() != written || !self.is_shared()
+        self.now() != written || !self.is_shared() || self.is_log_written_over()
     }
 
     /// For the thread that writes, before it writes and before it confirms. `cp` can write another store into the files, and

@@ -23,7 +23,7 @@ To go back to it, put it where the lost store was. Move the files that the old s
 
 From then on both go their own way. What they shared keeps its identity in both, and each gives new identities of its own to what it records later. DNA does not bring them back together.
 
-To put a copy where a store is that is still in use, stop that store first with `dna service stop`. If you did not, DNA notices the new file, and confirms nothing that would be lost. It may ask you to move the `-wal` file away.
+Before you copy any file over a store that is still in use, run `dna service stop` for that store. While the file is written over, nothing can keep what is captured. If you did not, DNA notices the new file, and confirms nothing that would be lost. It may ask you to move the `-wal` file away.
 
 ## Move a store
 

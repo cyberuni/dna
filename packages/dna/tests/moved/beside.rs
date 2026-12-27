@@ -243,10 +243,16 @@ fn a_log_that_was_left_behind_is_not_forgotten_for_an_older_one() {
         place.kill("a/x.dna");
         // The one at the old place is moved here, or to a third place. The files here are the same in both cases.
         place.moves("a/x.dna", if is_moved { "b/x.dna" } else { "kept" }, FILE);
+        let files = ["b/x.dna", "b/x.dna-wal", "a/x.dna-wal"];
+        let bytes = || files.map(|file| fs::read(place.at(file)).unwrap());
+        let before = bytes();
         let refused = place.dna("b/x.dna", &["change", "list"]).unwrap_err();
         assert_eq!(refused["cause"], "leftovers", "{refused}");
-        let told = message(&refused);
-        assert!(told.contains(&place.text("a/x.dna-wal")), "{refused}");
+        for log in &files[1..] {
+            assert!(message(&refused).contains(&place.text(log)), "{refused}");
+        }
+        controls(&place, "b/x.dna");
+        assert!(bytes() == before, "{is_moved}");
         if is_moved {
             place.moves("b/x.dna", "older", &["-wal"]);
             place.moves("a/x.dna", "b/x.dna", &["-wal"]);
@@ -256,6 +262,26 @@ fn a_log_that_was_left_behind_is_not_forgotten_for_an_older_one() {
             place.holds("b/x.dna", &copied);
         }
     }
+}
+
+/// A service was killed after SQLite began the log anew, and before the first change was in it. What the log held before is
+/// still after its head, under a number that has nothing to do with the new one.
+///
+/// copy#R1109
+#[test]
+fn a_log_that_only_began_is_not_taken_for_another_one() {
+    let (place, said) = Place::new();
+    place.stop();
+    place.say("a/x.dna", "cut", 1).unwrap();
+    place.kill("a/x.dna");
+    let [file, log] = ["a/x.dna", "a/x.dna-wal"].map(|file| fs::read(place.at(file)).unwrap());
+    let size = u32::from_be_bytes(log[8..12].try_into().unwrap()) as usize;
+    let mut notes = file.chunks_exact(size);
+    let note = notes.find(|part| part.windows(5).any(|word| word == b"fold:")).unwrap();
+    let mut older = [0; 24];
+    older[8..16].copy_from_slice(&[7; 8]);
+    fs::write(place.at("a/x.dna-wal"), [&log[..32], &older, note].concat()).unwrap();
+    place.holds("a/x.dna", &said);
 }
 
 /// SQLite takes the size of a store from what the programs share. With an older size it writes over the store.
@@ -373,7 +399,7 @@ fn a_program_that_knows_another_log_is_named_until_it_ends() {
 
 /// A service was killed after it wrote the first part of the log into the file, and before the last.
 ///
-/// copy#R1108
+/// copy#R1108, copy#R1110
 #[test]
 fn a_file_that_was_cut_short_says_where_to_look_for_its_log() {
     let (place, mut said) = Place::new();
@@ -584,7 +610,7 @@ fn questions_do_not_wait_for_another_program() {
 /// A service is asked to leave because its file is at another place, and the file is back before it looks. It was moved all
 /// the same, and nobody gets a new store when it is moved once more.
 ///
-/// reach#R1107
+/// reach#R1106
 #[cfg(target_os = "linux")]
 #[test]
 fn a_store_that_is_back_already_was_moved() {

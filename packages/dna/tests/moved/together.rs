@@ -147,6 +147,32 @@ fn a_log_that_was_written_over_goes_into_no_store() {
     }
 }
 
+/// Whoever asks in that time gets nothing of the other store either.
+///
+/// copy#R724
+#[test]
+fn questions_show_nothing_of_a_log_that_was_written_over() {
+    let (place, _) = Place::new();
+    place.dna("b/x.dna", &["view", "new", "home", "--by", "Ada"]).unwrap();
+    place.say("b/x.dna", "other", 12).unwrap();
+    place.dna("a/x.dna", &["change", "list"]).unwrap();
+    place.copies("b/x.dna", "a/x.dna", &["-wal"]);
+    let since = Instant::now();
+    while since.elapsed() < Duration::from_secs(8) {
+        match place.dna("a/x.dna", &["change", "list"]) {
+            Ok(held) => assert!(!held.to_string().contains("other"), "{:?}: {held}", since.elapsed()),
+            Err(refused) => {
+                let causes = ["leftovers", "in-use", "result-not-known"];
+                assert!(
+                    causes.iter().any(|cause| refused["cause"] == *cause),
+                    "{:?}: {refused}",
+                    since.elapsed()
+                );
+            }
+        }
+    }
+}
+
 /// A copy that is refused leaves nothing to clear up, so nobody waits for that.
 ///
 /// copy#R1116

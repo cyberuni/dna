@@ -3,6 +3,7 @@
 use super::{
     client::{as_refused, send, Heard, Refused},
     door::is_owned,
+    engine::opens,
     location::typed,
     processes, refused, Client, Door, Program, LOOK_AGAIN, SOON,
 };
@@ -96,20 +97,36 @@ impl Client {
     pub fn restart(&self, now: bool, waits: impl Fn()) -> Result<Value, Refused> {
         let until = Instant::now() + SOON;
         let door = Door::here(&self.store).filter(|_| is_owned(&self.store).unwrap_or(true));
+        let keeps = || self.keeps_its_file().map_err(|gone| self.moved().unwrap_or(gone));
         if self.is_served()? {
-            self.keeps_its_file()?;
+            keeps()?;
         }
         // Whether the next one can serve the store is known before this one ends (R563).
         self.successor(door.as_ref(), until)?;
-        let ended = self.end(now, |_| true, || self.keeps_its_file(), waits, until)?;
+        let ended = self.end(now, |_| true, keeps, waits, until)?;
         if ended.is_some() {
-            self.keeps_its_file()?;
+            keeps()?;
         }
         let door = self.begin()?;
         Ok(json!({
             "store": self.store.to_string_lossy(), "running": true, "stopped": ended.is_some(),
             "version": door.program.version, "copies_ended": ended.unwrap_or_default()["copies_ended"],
         }))
+    }
+
+    /// The refusal for a store whose file is not there because it was moved. While its service runs, that one has the file
+    /// open where it is now. Later there is a note.
+    fn moved(&self) -> Option<Refused> {
+        if Door::find(&self.store).is_some_and(|door| door.has_its_store_elsewhere()) {
+            let store = self.store.display();
+            let message = format!(
+                "the store that was at {store} was moved away while it was in use, and its service did not end yet. Give its \
+                 new place with --store or DNA_STORE"
+            );
+            return Some(refused("store-moved", message));
+        }
+        let left = opens(&self.store).err()?;
+        (left.cause == "store-moved").then(|| as_refused(&left))
     }
 
     /// Tells which DNA serves the store, and waits for that while a service starts or ends. `None` when none runs.

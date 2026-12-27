@@ -232,6 +232,7 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                     "role": names.said(one.role)?,
                     "field": one.field.map(|field| names.said(field)).transpose()?.flatten(),
                     "by": store.recording(one.id)?.map(|recording| names.text(recording.by)),
+                    "also_about": names.texts(&one.also_about),
                 }));
             }
             Ok(json!({
@@ -240,6 +241,8 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                 "already_dropped": names.texts(&erased.already_dropped),
                 "record": erased.record.map(|id| names.text(id)),
                 "pending": erased.pending,
+                "linked": names.texts(&erased.linked),
+                "about": names.texts(&erased.about),
                 "left": left,
                 "more_left": erased.more_left,
                 "copies": copies,
@@ -434,11 +437,17 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
         Request::Views {} => {
             let mut found = vec![];
             for id in views_there(store)? {
-                let now = store.last()?.map_or(id, |last| last.id);
-                let mut includes: Vec<Id> = Schema::read(store, id, now)?.includes.into_iter().collect();
+                let last = store.last()?.map_or(id, |last| last.id);
+                let mut includes: Vec<Id> = Schema::read(store, id, last)?.includes.into_iter().collect();
                 includes.sort_unstable();
-                found
-                    .push(json!({ "id": names.text(id), "name": names.said(id)?, "includes": names.texts(&includes) }));
+                let mut view =
+                    json!({ "id": names.text(id), "name": names.said(id)?, "includes": names.texts(&includes) });
+                // Views can differ about who is removed, so each says it for itself.
+                let removed = names.removed(&Reader::new(store, &Settings::of(id, now))?, &includes)?;
+                if !removed.is_empty() {
+                    view["removed"] = removed.into();
+                }
+                found.push(view);
             }
             json!({ "views": found })
         }

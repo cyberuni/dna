@@ -141,6 +141,22 @@ impl<'s> Names<'s> {
         }))
     }
 
+    /// Those that are removed, each with what removed it.
+    pub fn removed<N: Network + ?Sized>(
+        &self,
+        reader: &Reader<'_, N>,
+        ids: &[Id],
+    ) -> Result<Map<String, Value>, Failure> {
+        let mut removed = Map::new();
+        for id in ids {
+            let by = reader.thing_removed_by(*id)?;
+            if !by.is_empty() {
+                removed.insert(self.text(*id), self.texts(&by).into());
+            }
+        }
+        Ok(removed)
+    }
+
     /// Adds the short texts of the datums an answer mentions, so a reader need not ask for each one. In an answer that
     /// tells what holds, `holds_only`, a fact that is mentioned only as one that another took the place of, or stands
     /// beside, has none, since nothing beside the text would say that it may not hold.

@@ -302,6 +302,9 @@ enum DatumDo {
     ///
     /// That is its name, its aliases, and its facts, also old ones. Only the identity is left. Without `--yes` it erases
     /// nothing, and says what it would erase. For one fact, name the fact.
+    ///
+    /// What is recorded about it between the two commands goes too, and the answer says what was erased. A fact about two
+    /// things stays for the other one.
     Erase(remove::Erase),
     /// What 0.1.0 found by an alias
     #[command(hide = true)]

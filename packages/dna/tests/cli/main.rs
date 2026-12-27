@@ -6,6 +6,7 @@ use std::{fs, path::PathBuf, process::Command};
 mod alias;
 mod answers;
 mod case;
+mod erased;
 mod facts;
 mod inbox;
 mod lines;

@@ -86,6 +86,12 @@ pub struct Show {
     asked: Asked,
 }
 
+/// Whether a thing or a note was erased with everything about it.
+fn is_erased_whole(datum: &Value) -> bool {
+    let is_fact = !datum["connects"]["subject"].is_null() && !datum["connects"]["field"].is_null();
+    datum["gone"] == "erased" && !is_fact && !strings(&datum["removed_by"]).is_empty()
+}
+
 /// The datums that connect the one that is shown, in one or more roles.
 #[derive(Default)]
 struct Linking {
@@ -141,11 +147,19 @@ impl Reading<'_, '_> {
             }
             linking.count += count.max(found);
         }
+        let all = linking.datums.len();
         if self.is_erased {
-            let all = linking.datums.len();
             linking.datums.retain(|one| one["gone"].is_null());
-            linking.count -= all - linking.datums.len();
+        } else {
+            let along = self.erased_along(&linking.datums)?;
+            if !along.is_empty() && most < LISTED {
+                let mut all = self.linking(role, kinds, LISTED)?;
+                all.newest(most);
+                return Ok(all);
+            }
+            linking.datums.retain(|one| !along.iter().any(|id| one["id"] == **id));
         }
+        linking.count -= all - linking.datums.len();
         linking.newest(most);
         Ok(linking)
     }
@@ -186,7 +200,35 @@ impl Reading<'_, '_> {
         Ok(all)
     }
 
-    fn got(&self, ids: &[&str]) -> Result<Vec<Value>, Stop> {
+    /// Of some datums, those that are erased and are about nothing but what was erased as a whole (reach#R1176).
+    fn erased_along(&self, datums: &[Value]) -> Result<Vec<String>, Stop> {
+        let erased = || datums.iter().filter(|one| one["gone"] == "erased");
+        let mut about: Vec<&str> = erased().flat_map(|one| strings(&one["connects"]["subject"])).collect();
+        about.sort_unstable();
+        about.dedup();
+        if about.is_empty() {
+            return Ok(vec![]);
+        }
+        let got = self.got(&about)?;
+        let whole: Vec<&Value> = got
+            .iter()
+            .filter(|one| is_erased_whole(one))
+            .map(|one| &one["id"])
+            .collect();
+        let is_whole = |of: &&str| whole.iter().any(|id| **id == **of);
+        let is_along = |one: &&Value| {
+            let about = strings(&one["connects"]["subject"]);
+            !about.is_empty() && about.iter().all(is_whole)
+        };
+        let along = erased().filter(is_along);
+        Ok(along.filter_map(|one| Some(one["id"].as_str()?.into())).collect())
+    }
+
+    fn got<S: AsRef<str>>(&self, ids: &[S]) -> Result<Vec<Value>, Stop> {
+        if ids.is_empty() {
+            return Ok(vec![]);
+        }
+        let ids: Vec<&str> = ids.iter().map(AsRef::as_ref).collect();
         let got = self
             .names
             .ask(&json!({ "do": "get", "ids": ids, "view": self.asked["view"] }))?;
@@ -387,7 +429,7 @@ impl Show {
         connected_as.sort_unstable();
         connected_as.dedup();
         let is_fact = !datum["connects"]["subject"].is_null() && !datum["connects"]["field"].is_null();
-        let is_erased = datum["gone"] == "erased" && !is_fact && !strings(&datum["removed_by"]).is_empty();
+        let is_erased = is_erased_whole(datum);
         let reading = Reading {
             cli,
             names: &names,
@@ -402,9 +444,11 @@ impl Show {
             (&id, &self.thing),
             (self.history, !self.at_a_moment()),
         )?;
-        if is_erased {
-            table.without_erased();
-        }
+        let erased = table.erased();
+        table.leave_out(&match is_erased {
+            true => erased,
+            false => reading.erased_along(&reading.got(&erased)?)?,
+        });
         // What became of a fact is told as the facts tell it.
         let became = match is_fact {
             true => None,

@@ -336,7 +336,8 @@ fn views(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
             if how.full {
                 return one.clone();
             }
-            let includes: Vec<_> = each(one, "includes").map(|id| text(&who(answer, id))).collect();
+            let known = json!({ "names": answer["names"], "removed": one["removed"] });
+            let includes: Vec<_> = each(one, "includes").map(|id| text(&who(&known, id))).collect();
             json!({ "id": one["id"], "name": one["name"], "includes": includes.join("; ") })
         })
         .collect();

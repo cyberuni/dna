@@ -1030,6 +1030,18 @@ test('what is not read is counted and can be marked, and looking marks nothing (
 	assert.deepEqual(page.errors, [])
 })
 
+test('the inbox marks a removed person beside their message (R1172)', async () => {
+	const { dna, told, page } = await opened(() => '/inbox')
+	const { ann, bot, thread } = told
+	dna.ask({ do: 'post', thread, text: 'Which port?', by: bot, awaits: [ann] })
+	dna.ask({ do: 'remove', datum: bot, by: ann, view: 'chat' })
+	await isAnn(page, told)
+	await page.until(has('Which port?'))
+	const card = await page.run('document.querySelector("[data-key=waits] li").innerText')
+	assert.ok(card.includes('(removed)'), card)
+	assert.deepEqual(page.errors, [])
+})
+
 test('a person who is new, or whom the view does not count, has an inbox too (R675)', async () => {
 	const { dna, told, page } = await opened(() => '/inbox')
 	await page.until('document.getElementById("other")')

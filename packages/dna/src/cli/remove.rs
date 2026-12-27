@@ -218,25 +218,39 @@ impl Erase {
         });
         let mut answer = names.ask(&request)?;
         let left = answer["left"].as_array().cloned().unwrap_or_default();
+        let linked = answer["linked"].as_array().cloned().unwrap_or_default();
         let parts = [
             ("names", "names"),
             ("aliases", "aliases"),
             ("current facts", "facts"),
             ("old facts", "old_facts"),
         ];
-        let parts: Vec<Value> = parts
+        let mut parts: Vec<Value> = parts
             .iter()
             .map(|(what, part)| json!({ "what": what, "count": answer["parts"][part] }))
             .collect();
+        // Only a store that an older DNA wrote has these.
+        if !linked.is_empty() {
+            parts.push(json!({ "what": "links of erased facts", "count": linked.len() }));
+        }
         let heading = if self.yes { "erased" } else { "would_erase" };
         let note = match answer["copied_from_another"] == true {
             true => "this store was copied from another one, which can still hold it. DNA cannot tell whether other texts say the same",
             false => "DNA cannot tell whether other texts say the same",
         };
-        let known = cli.people_of(&names, left.iter().flat_map(|one| [&one["id"], &one["by"]]))?;
+        let about = answer["about"].as_array().into_iter().flatten();
+        let known = left.iter().flat_map(|one| [&one["id"], &one["by"], &one["also_about"]]);
+        let known = cli.people_of(&names, known.chain(about.clone()))?;
         let row = |one: &Value, is_shown: bool| {
             let who = |id: &Value| if is_shown { shown::who(&known, id) } else { id.clone() };
-            json!({ "datum": who(&one["id"]), "role": one["role"], "field": one["field"], "by": who(&one["by"]) })
+            let also = match is_none(&one["also_about"]) && is_shown {
+                true => Value::Null,
+                false => who(&one["also_about"]),
+            };
+            json!({
+                "datum": who(&one["id"]), "role": one["role"], "field": one["field"], "by": who(&one["by"]),
+                "also_about": also,
+            })
         };
         if cli.out.is_json() {
             let rows: Vec<Value> = left.iter().map(|one| row(one, false)).collect();
@@ -255,7 +269,7 @@ impl Erase {
             return Ok(());
         }
         let mut told = Shown::new(cli.out.steps());
-        let nothing = is_none(&answer["erased"]);
+        let nothing = is_none(&answer["erased"]) && linked.is_empty();
         // Each datum of the request is told once: as erased now, or as gone before.
         let gone = ["already_erased", "already_dropped"];
         let was = |part: &str, id: &String| strings(&answer[part]).any(|one| one == id);
@@ -263,6 +277,13 @@ impl Erase {
         match nothing {
             true if is_none(&answer["already_erased"]) => told.put(heading, "nothing"),
             true => told.put(heading, "nothing, it is erased already"),
+            false if is_none(&answer["erased"]) => {
+                let of = cli.named(&names, &linked)?;
+                let of = of
+                    .iter()
+                    .map(|one| format!("the link of {}", one.as_str().unwrap_or_default()).into());
+                told.put(heading, of.collect::<Vec<Value>>());
+            }
             false => {
                 if is_new.contains(&true) && fields.is_empty() {
                     let mut new = is_new.iter();
@@ -278,13 +299,17 @@ impl Erase {
                 told.put(part, rows);
             }
         }
+        let about: Vec<Value> = about.map(|one| shown::who(&known, one)).collect();
+        if !about.is_empty() {
+            told.put("about", about);
+        }
         told.put("parts", parts);
         let most = if cli.out.full {
             left.len()
         } else {
             left.len().min(SHOWN)
         };
-        if most < left.len() || answer["more_left"] == true {
+        if most < left.len() || answer["more_left"] == true && most > 0 {
             let count = left.len();
             told.put(
                 "left_count",
@@ -299,8 +324,11 @@ impl Erase {
             .filter_map(|one| row(one, true).as_object().cloned());
         told.list(
             "left",
-            shown::filled(rows.collect(), &["field"]),
-            "0 datums that link to it stay",
+            shown::filled(rows.collect(), &["field", "also_about"]),
+            match answer["more_left"] == true {
+                true => "none that DNA saw, but so much links to it that DNA did not look at all of it",
+                false => "0 datums that link to it stay",
+            },
         );
         let copies = answer["copies"].as_array().cloned().unwrap_or_default();
         told.list("copies", copies, "0 copies are known");

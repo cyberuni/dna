@@ -353,7 +353,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let mut found = vec![];
         let mut seen = HashSet::new();
         for connection in connections {
-            if !seen.insert(connection) || !self.stands(connection)? || !self.holds_in_time(connection, None)? {
+            if !seen.insert(connection) || !self.leads_somewhere(connection)? {
                 continue;
             }
             let held = self.held(connection)?;
@@ -387,6 +387,11 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(found)
     }
 
+    /// Whether an alias holds. One that was erased leads nowhere, also when its text stays (forget#R1160).
+    pub(super) fn leads_somewhere(&self, alias: Id) -> Result<bool, Refusal> {
+        Ok(self.stands(alias)? && self.holds_in_time(alias, None)? && !self.held(alias)?.is_erased())
+    }
+
     fn aliases_with(&self, alias: &str, any_case: bool) -> Result<Vec<Id>, Refusal> {
         match any_case {
             true => self.network.aliases_in_any_case(alias),
@@ -404,7 +409,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let mut found = vec![];
         for alias in self.aliases_with(alias, any_case)? {
             for alias in self.attached(alias, v::ALIAS)? {
-                if self.stands(alias)? && self.holds_in_time(alias, None)? {
+                if self.leads_somewhere(alias)? {
                     for of in self.held(alias)?.all(v::OF) {
                         found.extend(self.there_for(of)?);
                     }

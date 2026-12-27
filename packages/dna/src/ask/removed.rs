@@ -4,7 +4,7 @@ use super::{Made, Network, Reader, Refusal};
 use crate::datum::{vocabulary as v, Datum, Id};
 use std::collections::HashSet;
 
-/// How many removals are read at once.
+/// How many removals are read at first. A store may have to sort all of them for each part, so each part is larger.
 const AT_ONCE: usize = 256;
 
 /// A removal that is in effect, with what it takes away.
@@ -199,9 +199,10 @@ impl<N: Network + ?Sized> Reader<'_, N> {
 
     /// The removals in effect, the one recorded last first, beginning before one (R1150).
     pub fn removed(&self, before: Option<Id>, most: usize) -> Result<Vec<Removal>, Refusal> {
-        let (mut found, mut before) = (vec![], before);
+        let (mut found, mut before, mut at_once) = (vec![], before, AT_ONCE);
         loop {
-            let part = self.network.removals(before, AT_ONCE)?;
+            let part = self.network.removals(before, at_once)?;
+            at_once = at_once.saturating_mul(8);
             let Some(last) = part.last() else { return Ok(found) };
             before = Some(*last);
             for removal in part {

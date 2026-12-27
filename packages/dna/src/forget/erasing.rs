@@ -2,7 +2,7 @@ use super::record;
 use crate::{
     ask::{person, Made, Network, Refusal, Schema, Toward},
     capture::{runner, Written},
-    datum::{vocabulary as v, Datum, Id, Link, Recording},
+    datum::{vocabulary as v, Content, Datum, Id, Link, Recording},
 };
 use std::collections::HashSet;
 
@@ -37,9 +37,8 @@ pub enum What {
     Whole,
 }
 
-/// What a datum says by what it connects in these roles goes with its content (R1160): the value of a fact, and the text of
-/// an alias.
-pub const TOLD_BY_LINKS: [Id; 2] = [v::VALUE, v::ALIAS];
+/// What a fact says can be what it connects, so that goes with its content (R1160).
+pub const TOLD_BY_LINK: Id = v::VALUE;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum EraseRefusal {
@@ -72,8 +71,10 @@ pub struct Erased {
     /// Whether there may be more than `left` names.
     pub more_left: bool,
     pub parts: Parts,
-    /// Those of `already_erased` that still connect a part of what they said.
-    linked: Vec<Id>,
+    /// The things that the named facts are about (R1177).
+    pub about: Vec<Id>,
+    /// Those of `already_erased` that an older DNA erased, and that still connect what they said. That goes now.
+    pub linked: Vec<Id>,
 }
 
 /// What the datums that are erased were.
@@ -100,11 +101,24 @@ impl Erased {
 }
 
 /// A datum that stays, connects one that was erased, and still holds content.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Left {
     pub id: Id,
     pub role: Id,
     pub field: Option<Id>,
+    /// What a fact is about that stays, for which it stays too (R1161).
+    pub also_about: Vec<Id>,
+}
+
+impl Left {
+    fn new(id: Id, role: Id, field: Option<Id>) -> Self {
+        Left {
+            id,
+            role,
+            field,
+            also_about: vec![],
+        }
+    }
 }
 
 const MOST_LEFT: usize = 100;
@@ -142,49 +156,63 @@ pub fn plan_erasure<N: Network + ?Sized>(
         (None, _) => false,
     };
     let allowed = allowed || runner(network)? == Some(request.by);
-    // A fact that this person may not erase stays, and is named as left. Refusing would let anyone keep a person from
-    // erasing their own words (R431).
-    let mut facts = vec![];
-    for datum in &datums {
+    let named = datums.clone();
+    if request.what == What::Whole {
+        if let Some(view) = request.view.filter(|view| named.contains(view)) {
+            return Err(EraseRefusal::ViewInUse(view));
+        }
+    }
+    let mut found = match request.what {
+        What::Whole => about(network, &named)?,
+        _ => Found::default(),
+    };
+    for datum in &named {
         for field in &request.fields {
             for id in network.together(&[(Some(v::SUBJECT), *datum), (Some(v::FIELD), *field)])? {
-                if let Some(fact) = network.find(id)? {
-                    if may_erase(network, request.by, allowed, &fact)? {
-                        facts.push(id);
-                    }
+                match network.find(id)? {
+                    Some(fact) if fact.all(v::SUBJECT).all(|thing| named.contains(&thing)) => found.goes.push(fact),
+                    Some(fact) => found.stays.push(fact),
+                    None => {}
                 }
             }
         }
     }
-    let named = datums.clone();
-    match request.what {
-        What::Content => {}
-        What::OnlyFields => datums.clear(),
-        What::Whole => {
-            for id in &named {
-                if request.view == Some(*id) {
-                    return Err(EraseRefusal::ViewInUse(*id));
-                }
-                let about = about(network, *id)?;
-                for datum in about {
-                    if may_erase(network, request.by, allowed, &datum)? {
-                        facts.push(datum.id);
-                    }
-                }
-            }
+    if request.what == What::OnlyFields {
+        datums.clear();
+    }
+    // What this person may not erase stays, and is named as left. Refusing would let anyone keep a person from erasing
+    // their own words (R431).
+    for datum in std::mem::take(&mut found.goes) {
+        match may_erase(network, request.by, allowed, &datum)? {
+            true => datums.push(datum.id),
+            false => found.stays.push(datum),
         }
     }
-    datums.extend(facts);
+    datums.sort_unstable();
+    datums.dedup();
+    for text in texts_of(network, &datums)? {
+        match may_erase(network, request.by, allowed, &text)? && is_needed_by_none(network, &text, &datums)? {
+            true => datums.push(text.id),
+            false => found.texts.push(text),
+        }
+    }
     datums.sort_unstable();
     datums.dedup();
     let mut planned = Erased::default();
+    for id in &request.datums {
+        let fact = network.find(*id)?.filter(Datum::is_fact);
+        planned.about.extend(fact.iter().flat_map(|fact| fact.all(v::SUBJECT)));
+    }
+    planned.about.sort_unstable();
+    planned.about.dedup();
+    let is_going: HashSet<Id> = datums.iter().copied().collect();
     for id in datums {
         let datum = network.find(id)?.ok_or(EraseRefusal::NotHeld(id))?;
         if !may_erase(network, request.by, allowed, &datum)? {
             return Err(EraseRefusal::NotAllowed(id));
         }
         if datum.is_erased() {
-            if datum.links.iter().any(|link| TOLD_BY_LINKS.contains(&link.role)) {
+            if datum.one(TOLD_BY_LINK).is_some() {
                 planned.linked.push(id);
             }
             planned.already_erased.push(id);
@@ -192,6 +220,12 @@ pub fn plan_erasure<N: Network + ?Sized>(
             planned.already_dropped.push(id);
         } else {
             planned.parts.add(network, &datum)?;
+            // The text of an alias is counted with what connects it, or by itself when that stays.
+            for (_, alias) in network.attached(id, Some(v::ALIAS))?.iter().take(1) {
+                let is_counted =
+                    is_going.contains(alias) && !network.find(*alias)?.is_some_and(|alias| alias.is_gone());
+                planned.parts.aliases += usize::from(!is_counted);
+            }
             planned.erased.push(id);
         }
     }
@@ -205,9 +239,7 @@ pub fn plan_erasure<N: Network + ?Sized>(
         }
     }
     find_left(network, &mut planned)?;
-    if request.what == What::Whole {
-        add_reasons_and_merged(network, &named, &mut planned)?;
-    }
+    add_what_stays(network, request, &named, &found, &mut planned)?;
     if planned.erased.is_empty() && gone.is_empty() {
         return Ok((planned, None));
     }
@@ -252,41 +284,113 @@ impl Parts {
     }
 }
 
-/// Everything about a datum that goes with it: the facts about it, those about these, and its aliases with their texts.
-fn about<N: Network + ?Sized>(network: &N, id: Id) -> Result<Vec<Datum>, Refusal> {
-    let mut found = vec![];
-    let (mut open, mut seen) = (vec![id], HashSet::from([id]));
+/// What only tells of the datums that are erased as a whole, and what tells of something else too.
+#[derive(Default)]
+struct Found {
+    goes: Vec<Datum>,
+    stays: Vec<Datum>,
+    /// The texts of aliases that stay.
+    texts: Vec<Datum>,
+}
+
+/// Everything about some datums: the facts about them, their aliases, and the facts about each of these and about their
+/// places in sets, through any number of steps. What tells of anything else too stays for that (R1161).
+fn about<N: Network + ?Sized>(network: &N, named: &[Id]) -> Result<Found, Refusal> {
+    let mut found = Found::default();
+    let mut open = named.to_vec();
+    let mut seen: HashSet<Id> = named.iter().copied().collect();
+    // What was found to tell only of the named ones, and what was found to tell of others too.
+    let (mut goes, mut stays): (HashSet<Id>, HashSet<Id>) = (seen.clone(), HashSet::new());
     while let Some(at) = open.pop() {
-        for (_, fact) in network.attached(at, Some(v::SUBJECT))? {
-            if let Some(datum) = network.find(fact)?.filter(Datum::is_fact) {
-                if seen.insert(fact) {
-                    open.push(fact);
-                    found.push(datum);
+        for role in [v::SUBJECT, v::OF, v::MEMBER] {
+            for (_, id) in network.attached(at, Some(role))? {
+                let Some(datum) = network.find(id)?.filter(|datum| tells_of(datum).is_some()) else {
+                    continue;
+                };
+                if !seen.insert(id) {
+                    continue;
+                }
+                let is_of_these = tells_only_of(network, &datum, &goes, &stays)?;
+                match is_of_these {
+                    true => goes.insert(id),
+                    false => stays.insert(id),
+                };
+                // What tells of one that stays is looked for too, because it stays with it and is named.
+                open.push(id);
+                match is_of_these {
+                    // A place in a set has no words. One that has is named.
+                    _ if datum.one(v::MEMBER).is_some() => {}
+                    true => found.goes.push(datum),
+                    false => found.stays.push(datum),
                 }
             }
         }
     }
-    let mut texts = vec![];
-    for (_, connection) in network.attached(id, Some(v::OF))? {
-        let Some(datum) = network.find(connection)?.filter(|datum| datum.one(v::ALIAS).is_some()) else {
+    Ok(found)
+}
+
+/// What a fact, an alias or a place in a set tells of.
+fn tells_of(datum: &Datum) -> Option<Id> {
+    match Made::of(&datum.links, false) {
+        Made::Fact => Some(v::SUBJECT),
+        Made::Membership => Some(v::MEMBER),
+        Made::Held if datum.one(v::ALIAS).is_some() => Some(v::OF),
+        _ => None,
+    }
+}
+
+/// Whether all that a datum tells of in the end is among those that go. Remarks can be a long chain, or a circle.
+fn tells_only_of<N: Network + ?Sized>(
+    network: &N,
+    datum: &Datum,
+    goes: &HashSet<Id>,
+    stays: &HashSet<Id>,
+) -> Result<bool, Refusal> {
+    let mut seen = HashSet::from([datum.id]);
+    let mut open: Vec<Id> = tells_of(datum).map_or_else(Vec::new, |role| datum.all(role).collect());
+    while let Some(id) = open.pop() {
+        if goes.contains(&id) || !seen.insert(id) {
             continue;
-        };
-        // One that leads to another datum too is still needed for that one.
-        if datum.all(v::OF).all(|of| of == id) && seen.insert(connection) {
-            texts.extend(datum.all(v::ALIAS));
-            found.push(datum);
+        }
+        if stays.contains(&id) {
+            return Ok(false);
+        }
+        let Some(one) = network.find(id)? else { return Ok(false) };
+        match tells_of(&one) {
+            Some(role) => open.extend(one.all(role)),
+            None => return Ok(false),
         }
     }
-    for text in texts {
-        let mut is_only_here = network.roles(text)?.iter().all(|role| *role == v::ALIAS);
-        for (_, connection) in network.attached(text, Some(v::ALIAS))? {
-            is_only_here &= seen.contains(&connection);
-        }
-        if is_only_here && seen.insert(text) {
-            found.extend(network.find(text)?.filter(|text| text.links.is_empty()));
+    Ok(true)
+}
+
+/// The texts of the aliases among some datums, which are sorted.
+fn texts_of<N: Network + ?Sized>(network: &N, datums: &[Id]) -> Result<Vec<Datum>, Refusal> {
+    let mut found = vec![];
+    let mut seen = HashSet::new();
+    for id in datums {
+        let alias = network.find(*id)?.filter(|datum| datum.one(v::OF).is_some());
+        for text in alias.iter().flat_map(|alias| alias.all(v::ALIAS)) {
+            if datums.binary_search(&text).is_err() && seen.insert(text) {
+                found.extend(network.find(text)?.filter(|text| !text.is_gone()));
+            }
         }
     }
     Ok(found)
+}
+
+/// Whether a text was only said for aliases that are all erased or go now. A correction or a removal does not need it.
+fn is_needed_by_none<N: Network + ?Sized>(network: &N, text: &Datum, going: &[Id]) -> Result<bool, Refusal> {
+    let needs = |role: &Id| ![v::ALIAS, v::REPLACES, v::WITHDRAWS, v::REMOVES].contains(role);
+    if !text.links.is_empty() || network.roles(text.id)?.iter().any(needs) {
+        return Ok(false);
+    }
+    for (_, alias) in network.attached(text.id, Some(v::ALIAS))? {
+        if going.binary_search(&alias).is_err() && !network.find(alias)?.is_some_and(|alias| alias.is_erased()) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// Whether it is a thing or a note that no erasure removed yet.
@@ -305,43 +409,65 @@ fn is_for_removal<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool, Refu
     Ok(true)
 }
 
-/// Why something was recorded, and what a datum is merged with, are not erased with it, so they are named (R1165).
-fn add_reasons_and_merged<N: Network + ?Sized>(network: &N, named: &[Id], planned: &mut Erased) -> Result<(), Refusal> {
+/// Names what else stays: what tells of something else too, the text of an alias that is needed, why something was
+/// recorded that goes, each alias that stays, and what a datum is merged with (R1161, R1165).
+fn add_what_stays<N: Network + ?Sized>(
+    network: &N,
+    request: &Request,
+    named: &[Id],
+    stays: &Found,
+    planned: &mut Erased,
+) -> Result<(), Refusal> {
+    let gone: HashSet<Id> = planned.named().chain(named.iter().copied()).collect();
     let mut found: Vec<Left> = vec![];
-    for id in planned.erased.iter().chain(&planned.already_erased) {
-        let why = network.recording(*id)?.and_then(|recording| recording.why);
-        if let Some(datum) = why.map(|why| network.find(why)).transpose()?.flatten().filter(readable) {
-            found.push(Left {
-                id: datum.id,
-                role: v::WHY,
-                field: datum.one(v::FIELD),
-            });
-        }
+    for datum in stays.stays.iter().filter(|datum| readable(datum)) {
+        let role = tells_of(datum).unwrap_or(v::SUBJECT);
+        found.push(Left::new(datum.id, role, datum.one(v::FIELD)));
     }
-    for id in named {
-        for (_, alias) in network.attached(*id, Some(v::OF))? {
-            if network.find(alias)?.is_some_and(|alias| alias.one(v::ALIAS).is_some()) {
-                found.push(Left {
-                    id: alias,
-                    role: v::OF,
-                    field: None,
-                });
+    for text in stays.texts.iter().filter(|text| readable(text)) {
+        found.push(Left::new(text.id, v::ALIAS, None));
+    }
+    let is_whole = request.what == What::Whole;
+    if is_whole {
+        let mut because: Vec<Id> = planned.erased.iter().chain(&planned.already_erased).copied().collect();
+        for id in named {
+            // What ends it or places it says nothing itself, but there can be words that say why.
+            for role in [v::REMOVES, v::WITHDRAWS, v::MEMBER, v::DUPLICATE, v::OF] {
+                because.extend(network.attached(*id, Some(role))?.iter().map(|(_, one)| *one));
+            }
+            for (_, alias) in network.attached(*id, Some(v::OF))? {
+                let is_there = |alias: Datum| alias.one(v::ALIAS).is_some() && !alias.is_gone();
+                if network.find(alias)?.is_some_and(is_there) {
+                    found.push(Left::new(alias, v::OF, None));
+                }
             }
         }
-        for (role, other) in [(v::DUPLICATE, v::OF), (v::OF, v::DUPLICATE)] {
-            for (_, merge) in network.attached(*id, Some(role))? {
-                let merge = network.find(merge)?.filter(|merge| merge.one(v::DUPLICATE).is_some());
-                found.extend(merge.iter().flat_map(|merge| merge.all(other)).map(|id| Left {
-                    id,
-                    role: other,
-                    field: None,
-                }));
+        for id in because {
+            let why = network.recording(id)?.and_then(|recording| recording.why);
+            if let Some(datum) = why.map(|why| network.find(why)).transpose()?.flatten() {
+                if readable(&datum) || has_words_in_facts(network, &datum)? {
+                    found.push(Left::new(datum.id, v::WHY, datum.one(v::FIELD)));
+                }
             }
         }
     }
-    let named: HashSet<Id> = planned.named().collect();
+    if is_whole || !request.fields.is_empty() {
+        for (id, role) in merged(network, named)? {
+            if is_whole {
+                found.push(Left::new(id, role, None));
+                continue;
+            }
+            for field in &request.fields {
+                if says_in(network, id, *field)? {
+                    found.push(Left::new(id, role, Some(*field)));
+                    break;
+                }
+            }
+        }
+    }
+    let mut known: HashSet<Id> = planned.left.iter().map(|one| one.id).collect();
     for one in found {
-        if named.contains(&one.id) || planned.left.iter().any(|left| left.id == one.id) {
+        if gone.contains(&one.id) || !known.insert(one.id) {
             continue;
         }
         if planned.left.len() == MOST_LEFT {
@@ -351,7 +477,60 @@ fn add_reasons_and_merged<N: Network + ?Sized>(network: &N, named: &[Id], planne
         planned.left.push(one);
     }
     planned.left.sort_unstable_by_key(|one| one.id);
+    for left in planned.left.iter_mut().filter(|left| left.role == v::SUBJECT) {
+        if let Some(fact) = network.find(left.id)? {
+            left.also_about = fact.all(v::SUBJECT).filter(|thing| !gone.contains(thing)).collect();
+        }
+    }
     Ok(())
+}
+
+/// What some datums are merged with, directly or through others, with the role of each in the merge that led to it.
+fn merged<N: Network + ?Sized>(network: &N, named: &[Id]) -> Result<Vec<(Id, Id)>, Refusal> {
+    let mut found = vec![];
+    let (mut open, mut seen) = (named.to_vec(), named.iter().copied().collect::<HashSet<Id>>());
+    while let Some(at) = open.pop() {
+        for (role, other) in [(v::DUPLICATE, v::OF), (v::OF, v::DUPLICATE)] {
+            for (_, merge) in network.attached(at, Some(role))? {
+                let merge = network.find(merge)?.filter(|merge| merge.one(v::DUPLICATE).is_some());
+                for id in merge.iter().flat_map(|merge| merge.all(other)) {
+                    if seen.insert(id) {
+                        open.push(id);
+                        if !network.find(id)?.is_some_and(|datum| datum.is_gone()) {
+                            found.push((id, other));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// Whether some fact in a field of a thing can be read.
+fn says_in<N: Network + ?Sized>(network: &N, thing: Id, field: Id) -> Result<bool, Refusal> {
+    for fact in network.together(&[(Some(v::SUBJECT), thing), (Some(v::FIELD), field)])? {
+        if network.find(fact)?.is_some_and(|fact| readable(&fact)) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Whether a thing or a note without content is told of by some fact, as a message is by its text. The first ones tell.
+fn has_words_in_facts<N: Network + ?Sized>(network: &N, datum: &Datum) -> Result<bool, Refusal> {
+    if datum.is_gone() || tells_of(datum).is_some() {
+        return Ok(false);
+    }
+    for fact in network.together_part(&[(Some(v::SUBJECT), datum.id)], None, Toward::End, AT_ONCE, None)? {
+        if network
+            .find(fact)?
+            .is_some_and(|fact| fact.is_fact() && readable(&fact))
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn may_erase<N: Network + ?Sized>(network: &N, by: Id, allowed: bool, datum: &Datum) -> Result<bool, Refusal> {
@@ -387,19 +566,18 @@ fn find_left<N: Network + ?Sized>(network: &N, planned: &mut Erased) -> Result<(
                 if named.binary_search(id).is_ok() || left.iter().any(|one| one.id == *id) {
                     continue;
                 }
-                let Some(datum) = network.find(*id)?.filter(readable) else {
-                    continue;
-                };
-                let by_dna = [v::RECORDED, v::ERASED, v::DROPPED, v::COPIED, v::SET];
+                let Some(datum) = network.find(*id)? else { continue };
+                let by_dna = [v::RECORDED, v::ERASED, v::DROPPED, v::COPIED];
                 if by_dna.iter().any(|role| datum.one(*role).is_some()) {
                     continue;
                 }
+                // The content of a place in a set is a number.
+                let is_a_place = datum.one(v::SET).is_some() && !matches!(datum.content(), Some(Content::Text(_)));
+                if is_a_place || !readable(&datum) && !has_words_in_facts(network, &datum)? {
+                    continue;
+                }
                 let role = datum.links.iter().find(|link| link.to == *to).map(|link| link.role);
-                left.extend(role.map(|role| Left {
-                    id: *id,
-                    role,
-                    field: datum.one(v::FIELD),
-                }));
+                left.extend(role.map(|role| Left::new(*id, role, datum.one(v::FIELD))));
             }
             if part.len() < AT_ONCE {
                 break;

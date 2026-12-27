@@ -1,0 +1,344 @@
+//! What `datum erase` takes, and what it names as left (forget#R1160 to R1177, reach#R1174 to R1176).
+
+use super::{
+    names::Ada,
+    removed::{is_in_the_files, line, text},
+    Place,
+};
+use serde_json::{json, Value};
+
+fn capture(ada: &Ada, by: &str, datums: &Value) -> Value {
+    ada.json(&[
+        "do",
+        &json!({ "do": "capture", "by": by, "datums": datums }).to_string(),
+    ])
+}
+
+/// Somebody whom the view includes and who may erase only what they recorded.
+fn bot(ada: &Ada) -> String {
+    ada.done(&["view", "change", "chat", "--include", "Bot"]);
+    let views = ada.json(&["view", "list"]);
+    let includes = views["views"][0]["includes"].as_array().unwrap().clone();
+    includes.iter().map(text).find(|one| *one != ada.me).unwrap()
+}
+
+/// F100, R1160: by its own identity, an alias goes with its text.
+#[test]
+fn an_alias_is_erased_with_its_text_whichever_part_is_named() {
+    for part in [0, 1] {
+        let ada = Ada::new();
+        let bb = ada.add(&["Bb"]);
+        let made = ada.json(&["alias", "add", "Bb", "oopssecret3"]);
+        let id = text(&made["ids"][part]);
+        let told = ada.run(&["datum", "erase", &id]);
+        assert!(told.out.contains("aliases,1"), "R1175: {part}: {}", told.out);
+        ada.follow_all(&told);
+        assert!(!is_in_the_files(&ada, "oopssecret3"), "R1160: {part}");
+        assert!(
+            ada.done(&["datum", "search", "oopssecret3", "--history"])
+                .contains("0 things or notes fit"),
+            "R1160: {part}"
+        );
+        ada.refused(&["datum", "show", "oopssecret3"], "not-named");
+        let newest = ada.json(&["datum"]);
+        let ids: Vec<String> = newest["datums"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|one| text(&one["id"]))
+            .collect();
+        assert_eq!(ids, [bb.clone(), ada.me.clone()], "R1160: {part}: {newest}");
+        let shown = ada.run(&["datum", "show", &bb]);
+        assert!(!shown.out.contains("connected_by"), "R1047: {part}: {}", shown.out);
+        ada.follow_all(&shown);
+    }
+}
+
+/// F100, R1160: a text that may not go is named, still leads nowhere, and is no thing.
+#[test]
+fn the_text_of_an_alias_that_may_not_go_is_left_and_is_no_thing() {
+    let ada = Ada::new();
+    let bot = bot(&ada);
+    let words = capture(
+        &ada,
+        &ada.me,
+        &json!([
+            { "key": "t", "content": "adawords" }, { "connects": { "alias": "#t", "of": ada.me } },
+        ]),
+    );
+    let words = text(&words["ids"][0]);
+    let its = capture(
+        &ada,
+        &bot,
+        &json!([
+            { "key": "it" }, { "content": "Its", "connects": { "subject": "#it", "field": "name" } },
+            { "connects": { "alias": words, "of": "#it" } },
+        ]),
+    );
+    let (its, alias) = (text(&its["ids"][0]), text(&its["ids"][2]));
+    for named in [&alias, &its] {
+        let told = ada.run(&["datum", "erase", named, "--yes", "--by", "Bot"]);
+        assert!(
+            told.out.contains(&format!("adawords ({words}),alias,Ada")) || told.out.contains(&format!("{words},alias")),
+            "R432: {}",
+            told.out
+        );
+    }
+    let _ = ada.done(&["alias", "remove", "adawords", "--of", &ada.me]);
+    assert!(!ada.done(&["datum"]).contains(&words), "R1160");
+    ada.refused(&["datum", "show", "adawords"], "not-named");
+    assert!(
+        ada.done(&["datum", "search", "adawords"])
+            .contains("0 things or notes fit"),
+        "R1160"
+    );
+}
+
+/// F102, R1161
+#[test]
+fn a_fact_about_two_things_stays_for_the_other_one() {
+    let ada = Ada::new();
+    let (a, b) = (ada.add(&["Aa", "job=nurse"]), ada.add(&["Bb"]));
+    let fact = capture(
+        &ada,
+        &ada.me,
+        &json!([
+            { "content": "married in 1990", "connects": { "subject": [a, b], "field": "text" } },
+        ]),
+    );
+    let fact = text(&fact["ids"][0]);
+    capture(
+        &ada,
+        &ada.me,
+        &json!([{ "content": "a remark", "connects": { "subject": fact, "field": "text" } }]),
+    );
+    // The remark about it stays with it.
+    let whole = (&["datum", "erase", &a][..], 2);
+    for (typed, count) in [whole, (&["datum", "erase", &a, "--field", "text"], 1)] {
+        let told = ada.run(typed);
+        assert!(
+            told.out
+                .contains(&format!("left[{count}]{{datum,role,field,by,also_about}}:")),
+            "R1175: {}",
+            told.out
+        );
+        assert!(
+            told.out.contains(&format!(",subject,text,Ada ({}),Bb ({b})", ada.me)),
+            "R1175: {}",
+            told.out
+        );
+    }
+    let done = ada.json(&["datum", "erase", &a, "--yes"]);
+    assert_eq!(done["left"][0]["also_about"], json!([b]), "R1175: {done}");
+    let shown = ada.done(&["datum", "show", &b]);
+    assert!(shown.contains("married in 1990"), "R1161: {shown}");
+    assert!(is_in_the_files(&ada, "a remark"), "R1161");
+    // By its identity it goes, and each thing that it is about is named first.
+    let told = ada.run(&["datum", "erase", &fact]);
+    let about = line(&told.out, "about[2]");
+    assert!(
+        about.contains(&a) && about.contains(&format!("Bb ({b})")),
+        "R1174: {}",
+        told.out
+    );
+    ada.follow_all(&told);
+    assert!(
+        !is_in_the_files(&ada, "married in 1990") && !is_in_the_files(&ada, "a remark"),
+        "R1161"
+    );
+    // Of two that are erased at once, what is about both goes.
+    let both = [ada.add(&["Cc"]), ada.add(&["Dd"])];
+    capture(
+        &ada,
+        &ada.me,
+        &json!([
+            { "content": "of both", "connects": { "subject": both, "field": "text" } },
+            { "key": "t", "content": "cd" }, { "connects": { "alias": "#t", "of": both } },
+        ]),
+    );
+    ada.done(&["datum", "erase", &both[0], &both[1], "--yes"]);
+    assert!(!is_in_the_files(&ada, "of both"), "R1161");
+    ada.refused(&["datum", "show", "cd"], "not-named");
+}
+
+/// F103, R1165
+#[test]
+fn a_reason_is_named_also_when_its_words_are_in_facts() {
+    let ada = Ada::new();
+    let why = ada.add(&["She asked for it"]);
+    let made = ada.json(&["do", &json!({
+        "do": "capture", "by": ada.me, "why": why, "datums": [{ "key": "it" }, { "content": "Eve", "connects": { "subject": "#it", "field": "name" } }],
+    }).to_string()]);
+    let told = ada.done(&["datum", "erase", &text(&made["ids"][0])]);
+    assert!(told.contains(&format!("She asked for it ({why}),why")), "R1165: {told}");
+}
+
+/// F103, R432: a message that answers has its words in a fact, and so has whatever else connects it by a role.
+#[test]
+fn what_is_attached_is_named_also_when_its_words_are_in_facts() {
+    let ada = Ada::new();
+    let eve = ada.add(&["Eve"]);
+    let made = capture(
+        &ada,
+        &ada.me,
+        &json!([
+            { "key": "m", "connects": { "answers": eve } }, { "content": "Eve said so", "connects": { "subject": "#m", "field": "text" } },
+        ]),
+    );
+    let told = ada.done(&["datum", "erase", &eve]);
+    assert!(
+        told.contains(&format!("{},answers", text(&made["ids"][0]))),
+        "R432: {told}"
+    );
+}
+
+/// F104, R1175
+#[test]
+fn it_says_that_not_everything_was_looked_at() {
+    let ada = Ada::new();
+    let list = ada.add(&["Many"]);
+    for _ in 0..3 {
+        let datums: Vec<Value> = (0..3500)
+            .map(|at| json!({ "content": at, "connects": { "member": ada.me, "set": list } }))
+            .collect();
+        capture_long(&ada, &json!({ "do": "capture", "by": ada.me, "datums": datums }));
+    }
+    let told = ada.done(&["datum", "erase", &list]);
+    assert!(
+        !told.contains("at least 0") && !told.contains("0 datums that link"),
+        "R1175: {told}"
+    );
+    assert!(told.contains("did not look at"), "R1175: {told}");
+}
+
+fn capture_long(ada: &Ada, request: &Value) {
+    let file = ada.place.store().with_extension("json");
+    std::fs::write(&file, request.to_string()).unwrap();
+    let mut command = ada.command(&["do", "-"]);
+    command.stdin(std::fs::File::open(file).unwrap());
+    Place::told(command).done();
+}
+
+/// F105, R1165
+#[test]
+fn a_field_that_a_merged_thing_still_has_is_named() {
+    let ada = Ada::new();
+    let (a, b, c) = (
+        ada.add(&["Aa", "job=spy"]),
+        ada.add(&["Bb", "job=nurse"]),
+        ada.add(&["Cc", "job=vet"]),
+    );
+    let d = ada.add(&["Dd"]);
+    capture(
+        &ada,
+        &ada.me,
+        &json!([
+            { "connects": { "duplicate": a, "of": b } }, { "connects": { "duplicate": c, "of": b } }, { "connects": { "duplicate": d, "of": c } },
+        ]),
+    );
+    let told = ada.done(&["datum", "erase", &a, "--field", "job"]);
+    assert!(told.contains(&format!("({b}),of,job")), "R1165: {told}");
+    assert!(
+        told.contains(&format!("({c}),duplicate,job")),
+        "R1165: also through another one: {told}"
+    );
+    assert!(!told.contains(&d), "R1165: it has no job: {told}");
+}
+
+/// F107, R1172
+#[test]
+fn a_removed_person_is_marked_in_the_list_of_views() {
+    let ada = Ada::new();
+    ada.done(&["view", "change", "chat", "--include", "Zed"]);
+    ada.done(&["datum", "remove", "Zed"]);
+    let out = ada.done(&["view", "list"]);
+    assert!(out.contains("Zed (removed) ("), "R1172: {out}");
+}
+
+/// F108, R1176
+#[test]
+fn what_was_erased_along_with_another_datum_has_no_row() {
+    let ada = Ada::new();
+    let (a, b) = (ada.add(&["Aa", "job=nurse"]), ada.add(&["Bb"]));
+    let merge = json!([
+        { "connects": { "duplicate": a, "of": b } },
+        { "content": "x", "connects": { "subject": a, "field": "text", "because": b } },
+    ]);
+    capture(&ada, &ada.me, &merge);
+    ada.done(&["datum", "erase", &a, "--yes"]);
+    for more in [&[][..], &["--history"]] {
+        let shown = ada.run(&[&["datum", "show", &b][..], more].concat());
+        assert!(!shown.out.contains("connected_by"), "R1176: {}", shown.out);
+        assert!(!shown.out.contains(",erased"), "R1176: {}", shown.out);
+        ada.follow_all(&shown);
+    }
+    // One that was erased by itself is told, because Bb is still there.
+    let done = ada.json(&["fact", "add", &b, "text=secret"]);
+    let fact = text(&done["ids"][0]);
+    ada.done(&["datum", "erase", &fact, "--yes"]);
+    let shown = ada.done(&["datum", "show", &b]);
+    assert!(shown.contains(&format!("{fact},erased")), "R1056: {shown}");
+    // So is one about two things, also when the other one is erased later.
+    let c = ada.add(&["Cc"]);
+    let both = json!([{ "content": "of both", "connects": { "subject": [b, c], "field": "text" } }]);
+    let both = text(&capture(&ada, &ada.me, &both)["ids"][0]);
+    ada.done(&["datum", "erase", &both, "--yes"]);
+    ada.done(&["datum", "erase", &c, "--yes"]);
+    let shown = ada.done(&["datum", "show", &b]);
+    assert!(shown.contains(&both), "R1176: {shown}");
+}
+
+/// F106, R1160: an older DNA left the link of an erased fact. It is told before it goes.
+#[test]
+fn the_link_that_an_older_dna_left_is_told_and_goes() {
+    let ada = Ada::new();
+    let (eve, bob) = (ada.add(&["Eve"]), ada.add(&["Bob"]));
+    let fact = capture(
+        &ada,
+        &ada.me,
+        &json!([
+            { "connects": { "subject": eve, "field": "text", "value": bob } },
+        ]),
+    );
+    let fact = text(&fact["ids"][0]);
+    ada.run(&["service", "stop"]);
+    // As it was erased by DNA 0.2.0, which kept what a fact connects.
+    let file = rusqlite::Connection::open(ada.place.store()).unwrap();
+    let kept: Vec<(i64, Vec<u8>)> = file
+        .prepare("select id, links from datum")
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let attached: Vec<(i64, i64, i64, i64)> = file
+        .prepare("select target, role, field, datum from attached")
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    drop(file);
+    ada.done(&["datum", "erase", &fact, "--yes"]);
+    ada.run(&["service", "stop"]);
+    let file = rusqlite::Connection::open(ada.place.store()).unwrap();
+    for (id, links) in kept {
+        file.execute("update datum set links = ? where id = ?", (links, id))
+            .unwrap();
+    }
+    for one in attached {
+        file.execute("insert or ignore into attached values (?, ?, ?, ?)", one)
+            .unwrap();
+    }
+    drop(file);
+    let told = ada.run(&["datum", "erase", &fact]);
+    assert!(
+        told.out.starts_with("would_erase[1]: the link of "),
+        "R1175: {}",
+        told.out
+    );
+    assert!(told.out.contains("links of erased facts,1"), "R1175: {}", told.out);
+    ada.follow_all(&told);
+    let told = ada.done(&["datum", "erase", &fact]);
+    assert!(told.contains("nothing, it is erased already"), "R1175: {told}");
+}

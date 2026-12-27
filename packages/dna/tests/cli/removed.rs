@@ -4,7 +4,7 @@ use super::{names::Ada, Place, Told};
 use serde_json::{json, Value};
 use std::fs;
 
-fn text(value: &Value) -> String {
+pub fn text(value: &Value) -> String {
     value.as_str().unwrap_or_else(|| panic!("{value}")).to_owned()
 }
 
@@ -68,7 +68,7 @@ impl World {
 }
 
 /// What a line of the answer says.
-fn line(out: &str, name: &str) -> String {
+pub fn line(out: &str, name: &str) -> String {
     let start = format!("{name}: ");
     let line = out.lines().find_map(|line| line.strip_prefix(&start));
     line.unwrap_or_else(|| panic!("no {name}: {out}"))
@@ -352,7 +352,7 @@ fn what_was_derived_from_it_is_stale_and_says_why() {
 }
 
 /// Whether a text is anywhere in the files of the store.
-fn is_in_the_files(ada: &Ada, said: &str) -> bool {
+pub fn is_in_the_files(ada: &Ada, said: &str) -> bool {
     let folder = ada.place.store().parent().unwrap().to_owned();
     let files = fs::read_dir(folder)
         .unwrap()

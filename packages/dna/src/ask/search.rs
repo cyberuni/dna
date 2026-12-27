@@ -698,6 +698,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 continue;
             }
             was_alias = true;
+            if self.held(connection)?.is_erased() {
+                continue;
+            }
             let holds = !self.is_corrected(connection)? && self.holds_then(connection, None)?;
             told.extend(self.held(connection)?.all(v::OF).map(|thing| Told {
                 thing,

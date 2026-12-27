@@ -184,7 +184,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
                 continue;
             }
             was_alias = true;
-            if self.stands(connection)? && self.holds_in_time(connection, None)? {
+            if self.leads_somewhere(connection)? {
                 targets.extend(self.held(connection)?.all(v::OF));
             }
         }

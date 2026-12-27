@@ -7,7 +7,7 @@ use crate::{
     check::Checked,
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
     follow::{Change, BEGINNING},
-    forget::{plan_drop, plan_erasure, DropRefusal, Dropped, EraseRefusal, Erased, Erasure, Request, TOLD_BY_LINKS},
+    forget::{plan_drop, plan_erasure, DropRefusal, Dropped, EraseRefusal, Erased, Erasure, Request, TOLD_BY_LINK},
     store::Store,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -117,7 +117,7 @@ impl Store for Memory {
         self.empty(&erased.to_empty(), Body::Erased);
         for id in erased.to_empty() {
             if let Some(datum) = self.datums.get_mut(&id) {
-                datum.links.retain(|link| !TOLD_BY_LINKS.contains(&link.role));
+                datum.links.retain(|link| link.role != TOLD_BY_LINK);
             }
         }
         written.iter().for_each(|written| self.write(written));

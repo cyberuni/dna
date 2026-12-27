@@ -8,6 +8,7 @@
 //!
 //! Each `part` is one that answers have now and the other build does not give, such as `takes_over`. It is left out.
 //! With `removed` among them, no thing and no note is removed, since the other build does not know what that means.
+//! A correction of a removal then has no text and names something, because it would be a note otherwise.
 //! Half of the stores are made mostly of edits that meet: plans, corrections and texts that rest on them, some by
 //! somebody whom the view does not count. To see that a rule is covered at all, break it here and run this again.
 
@@ -302,7 +303,7 @@ impl Cast {
     }
 
     fn removable(&self) -> &[String] {
-        match self.spares_things && !self.telling.is_empty() {
+        match self.spares_things {
             true => &self.telling,
             false => &self.all,
         }
@@ -422,7 +423,9 @@ impl Cast {
                 let mut datum = match what {
                     0 | 1 if has_facts => self.after(dice, "replaces"),
                     2 | 3 if has_facts => self.after(dice, "follows"),
-                    4 => json!({ "connects": { "removes": dice.late(self.removable()) } }),
+                    4 if !self.removable().is_empty() => {
+                        json!({ "connects": { "removes": dice.late(self.removable()) } })
+                    }
                     5 if has_removals => {
                         let mut removal =
                             json!({ "content": "why", "connects": { "replaces": [dice.late(&self.removals)] } });
@@ -430,7 +433,12 @@ impl Cast {
                             removal["connects"]["replaces"] =
                                 json!([dice.late(&self.removals), dice.pick(&self.removals)]);
                         }
-                        if dice.one_in(2) {
+                        // One that has a text, or that names nothing, is a note too, and can be gone as one.
+                        if self.spares_things {
+                            removal["content"] = Value::Null;
+                        }
+                        let names = dice.one_in(2) || self.spares_things;
+                        if names && !self.removable().is_empty() {
                             removal["connects"]["removes"] = dice.late(self.removable()).into();
                         }
                         removal

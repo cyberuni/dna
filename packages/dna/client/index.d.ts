@@ -468,7 +468,7 @@ export interface Answers {
 		/** What a check cannot find. */
 		cannot_find: string
 	} & Named
-	views: { views: { id: Id; name: string | null; includes: Id[] }[] } & Named
+	views: { views: { id: Id; name: string | null; includes: Id[]; removed?: Record<Id, Id[]> }[] } & Named
 	'new-view': { view: Id; by: Id; point: Id }
 	capture: { ids: Id[]; keys: Record<string, Id>; point: Id; at: string }
 	post: { message: Id; by: Id; point: Id; at: string }
@@ -613,10 +613,21 @@ export interface Answers {
 		erased: Id[]
 		already_erased: Id[]
 		already_dropped: Id[]
+		/** Those of `already_erased` that an older DNA left a link in. It goes now. */
+		linked: Id[]
+		/** The things that the facts of the request are about. */
+		about: Id[]
 		record: Id | null
 		pending: boolean
 		/** What is attached and still holds content, at most 100. */
-		left: { id: Id; role: string | null; field: string | null; by: Id | null }[]
+		left: {
+			id: Id
+			role: string | null
+			field: string | null
+			by: Id | null
+			/** What else a fact is about. It stays for that. */
+			also_about: Id[]
+		}[]
 		/** There may be more than `left` names. */
 		more_left: boolean
 		/** Copies of the store that may still hold the content. */

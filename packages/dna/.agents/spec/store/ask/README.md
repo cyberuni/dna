@@ -638,7 +638,7 @@ flowchart TD
   <!-- ail sdd.from: UC52; sdd.decided-by: decisions#D151 -->
 - **R1144** (assumed) A fact about something else whose value is a removed datum stays, and holds as before (E920).
   <!-- ail sdd.from: UC52; sdd.decided-by: decisions#D151 -->
-- **R1145** (assumed) The answer to a question that names a view, and gives `names`, also gives `removed`: for each datum in the answer that is removed, the identities of what removed it. `removed` is left out when there is none (E920).
+- **R1145** (assumed) The answer to a question that names a view, and gives `names`, also gives `removed`: for each datum in the answer that is removed, the identities of what removed it. In the answer that lists the views, each view has `removed` for itself, of those that it includes. `removed` is left out when there is none (E920).
   <!-- ail sdd.from: UC52; sdd.decided-by: decisions#D151 -->
 - **R1146** (assumed) A new fact, membership, or alias of a removed datum is kept, and does not bring the datum back. It is there with the rest once the datum is brought back (E920).
   <!-- ail sdd.from: UC52; sdd.decided-by: decisions#D151 -->

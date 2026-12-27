@@ -6,7 +6,7 @@
 use super::{number, packed, stored::stored, Sqlite};
 use crate::{
     ask::{
-        inside::{brought_by, taking_the_place_of, views_of, Brings, Keys},
+        inside::{brought_by, brought_over, taking_the_place_of, views_of, Brings, Keys},
         Network, Refusal,
     },
     capture::Written,
@@ -61,22 +61,39 @@ impl Sqlite {
         Ok(views)
     }
 
+    /// Whether one of these entries brings a thing into a view, and whether they all do so only for history.
+    fn brought_before(&self, view: Id, thing: Id, entries: &[Id]) -> Result<Option<bool>, Refusal> {
+        let sql = "select history from brought where view = ? and datum = ? and source = ?";
+        let mut find = self.file.prepare_cached(sql)?;
+        let mut found = None;
+        for entry in entries {
+            let only: Option<bool> = find
+                .query_row([stored(view), stored(thing), stored(*entry)], |row| row.get(0))
+                .optional()?;
+            found = [found, only].into_iter().flatten().reduce(|one, other| one && other);
+        }
+        Ok(found)
+    }
+
     /// Notes what the entries of a capture bring in. All its datums have to be written, because one can name a later one.
     pub(super) fn bring(&self, written: &Written) -> Result<(), Refusal> {
         let own = written.recording.view;
-        // Those that are in other views than the capture, and all that are in some view.
-        let (mut views, mut entries) = (HashMap::new(), vec![]);
+        // The replacements that are in other views than the capture, and all entries that are in some view.
+        let (mut others, mut entries) = (HashMap::new(), vec![]);
         for datum in written.datums.iter().filter(|datum| datum.id != written.recording.id) {
             let replaced: Vec<Id> = taking_the_place_of(&datum.links).collect();
             if !replaced.is_empty() {
                 let all = views_of(own, &replaced, |one| self.views_with(one))?;
                 let mut keep = self.file.prepare_cached("insert into taken_over values (?, ?)")?;
-                for view in all.iter().filter(|view| Some(**view) != own) {
+                let all: Vec<Id> = all.into_iter().filter(|view| Some(*view) != own).collect();
+                for view in &all {
                     keep.execute([stored(datum.id), stored(*view)])?;
                 }
-                if !all.is_empty() {
+                if own.is_some() || !all.is_empty() {
                     entries.push(datum.id);
-                    views.insert(datum.id, all);
+                }
+                if !all.is_empty() {
+                    others.insert(datum.id, (Keys::of(datum), replaced, all));
                 }
             } else if own.is_some() {
                 entries.push(datum.id);
@@ -102,13 +119,23 @@ impl Sqlite {
         let mut way_back = self
             .file
             .prepare_cached("insert or ignore into brought_other values (?, ?)")?;
+        let mut note = |view: Id, entry: Id, brings: &[Brings]| -> Result<(), Refusal> {
+            for one in brings {
+                keep.execute(row(view, entry, *one))?;
+                way_back.execute([stored(one.thing), stored(view)])?;
+            }
+            Ok(())
+        };
         for (entry, brings) in brought {
-            let own = own.as_slice();
-            for view in views.get(&entry).map_or(own, Vec::as_slice) {
-                for one in &brings {
-                    keep.execute(row(*view, entry, *one))?;
-                    way_back.execute([stored(one.thing), stored(*view)])?;
-                }
+            if let Some(view) = own {
+                note(view, entry, &brings)?;
+            }
+            let Some((keys, replaced, views)) = others.get(&entry) else {
+                continue;
+            };
+            for view in views {
+                let over = brought_over(keys, &brings, |thing| self.brought_before(*view, thing, replaced))?;
+                note(*view, entry, &over)?;
             }
         }
         Ok(())

@@ -10,7 +10,7 @@ use super::{
 };
 use crate::{
     ask::{
-        inside::{brought_by, taking_the_place_of, views_of, Keys},
+        inside::{brought_by, brought_over, taking_the_place_of, views_of, Brings, Keys},
         moment, Network, Place, Refusal,
     },
     check::{Checked, MOST_PROBLEMS},
@@ -420,50 +420,66 @@ impl Sqlite {
     /// from the datums and the recordings alone.
     fn check_brought(&self, checked: &mut Checked, expected: &Expected) -> Result<(), Refusal> {
         let (mut brought, mut taken_over) = (Rows::default(), Rows::default());
-        // Only the few replacements that are in more views than their own.
-        let mut also_in: HashMap<Id, Vec<Id>> = HashMap::new();
+        // What the few replacements that are in more views than their own bring into the others.
+        let mut others: HashMap<Id, Vec<(Id, Vec<Brings>)>> = HashMap::new();
+        let mut keys_of = |id: Id| match expected.sayings.has(id) {
+            true => self.keys(id),
+            false => Ok(Some(Keys::None)),
+        };
+        let own_view = |id: Id| -> Result<Option<Id>, Refusal> {
+            let recording = self.recording(id)?.filter(|recording| recording.id != id);
+            Ok(recording.and_then(|recording| recording.view))
+        };
         let mut find = self.file.prepare("select id, first, view from recording order by id")?;
         let mut rows = find.query([])?;
         while let Some(row) = rows.next()? {
             let (id, first, own) = (number(row, 0)?, number(row, 1)?, number_if_any(row, 2)?);
-            let mut in_views: Vec<(Vec<Id>, Vec<Id>)> = vec![];
-            let mut entries = vec![];
-            for entry in first.until(id) {
-                if !expected.replacing.has(entry) {
-                    entries.extend(own.map(|_| entry));
-                    continue;
-                }
-                let Some(datum) = self.find(entry)? else { continue };
-                let replaced: Vec<Id> = taking_the_place_of(&datum.links).collect();
-                let views = views_of(own, &replaced, |one| {
-                    let recording = self.recording(one)?.filter(|recording| recording.id != one);
-                    let mut views: Vec<Id> = recording.and_then(|recording| recording.view).into_iter().collect();
-                    views.extend(also_in.get(&one).into_iter().flatten());
-                    Ok(views)
-                })?;
-                let others: Vec<Id> = views.iter().copied().filter(|view| Some(*view) != own).collect();
-                for view in &others {
-                    taken_over.add(&[stored(entry), stored(*view)]);
-                }
-                if !others.is_empty() {
-                    also_in.insert(entry, others);
-                }
-                in_views.push((views, vec![entry]));
-            }
-            in_views.push((own.into_iter().collect(), entries));
-            for (views, entries) in in_views.iter().filter(|(views, _)| !views.is_empty()) {
-                let all = brought_by(entries, &mut |id| match expected.sayings.has(id) {
-                    true => self.keys(id),
-                    false => Ok(Some(Keys::None)),
-                })?;
-                for (entry, brings) in all {
-                    for (view, one) in views
-                        .iter()
-                        .flat_map(|view| brings.iter().map(move |one| (*view, *one)))
-                    {
+            if let Some(view) = own {
+                let entries: Vec<Id> = first.until(id).collect();
+                for (entry, brings) in brought_by(&entries, &mut keys_of)? {
+                    for one in brings {
                         brought.add(&row_of(view, entry, one));
                     }
                 }
+            }
+            for entry in first.until(id).filter(|entry| expected.replacing.has(*entry)) {
+                let Some(datum) = self.find(entry)? else { continue };
+                let replaced: Vec<Id> = taking_the_place_of(&datum.links).collect();
+                let mut views = views_of(own, &replaced, |one| {
+                    let taken = others.get(&one).into_iter().flatten().map(|(view, _)| *view);
+                    Ok(own_view(one)?.into_iter().chain(taken).collect())
+                })?;
+                views.retain(|view| Some(*view) != own);
+                if views.is_empty() {
+                    continue;
+                }
+                let brings = brought_by(&[entry], &mut keys_of)?.pop().map_or(vec![], |(_, all)| all);
+                let mut over = vec![];
+                for view in views {
+                    // What each replaced entry brings into this view.
+                    let mut before: HashMap<Id, bool> = HashMap::new();
+                    for one in &replaced {
+                        let own = match own_view(*one)? == Some(view) {
+                            true => brought_by(&[*one], &mut keys_of)?.pop().map_or(vec![], |(_, all)| all),
+                            false => vec![],
+                        };
+                        let taken = others
+                            .get(one)
+                            .into_iter()
+                            .flatten()
+                            .filter(|(other, _)| *other == view);
+                        for one in own.iter().chain(taken.flat_map(|(_, all)| all)) {
+                            *before.entry(one.thing).or_insert(true) &= one.only_for_history;
+                        }
+                    }
+                    let all = brought_over(&Keys::of(&datum), &brings, |thing| Ok(before.get(&thing).copied()))?;
+                    taken_over.add(&[stored(entry), stored(view)]);
+                    for one in &all {
+                        brought.add(&row_of(view, entry, *one));
+                    }
+                    over.push((view, all));
+                }
+                others.insert(entry, over);
             }
         }
 

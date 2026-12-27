@@ -3,7 +3,10 @@
 //!
 //! It keeps every datum in one list and goes round until nothing changes any more. A world of some fifty entries is enough.
 
-use std::collections::BTreeSet;
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, BTreeSet},
+};
 
 /// The place of a datum in the list. What was recorded later comes later.
 pub type At = usize;
@@ -29,6 +32,9 @@ pub enum Role {
     Recorded,
     StartsAt,
     EndsAt,
+    Follows,
+    ClaimedIn,
+    Timeline,
     /// Any role that the definition does not speak of.
     Other,
 }
@@ -56,13 +62,17 @@ pub struct Datum {
     pub view: Option<At>,
 }
 
-/// The moment that is asked about, and whether the question asks for history.
+/// The moment that is asked about, the scopes, and whether the question asks for history.
 #[derive(Clone, Copy, Debug)]
 pub struct Moment {
     /// The last capture that is part of it.
     pub capture: usize,
     pub date: i64,
     pub for_history: bool,
+    /// The scopes of the question. `None` is no scope.
+    pub scopes: [Option<At>; 2],
+    /// A point of the one story that is asked about.
+    pub chapter: Option<At>,
 }
 
 #[derive(Default)]
@@ -70,12 +80,18 @@ pub struct World {
     pub all: Vec<Datum>,
 }
 
+/// A place on the timeline of a scope.
+type Placed = (Option<At>, i64);
+
 /// What is in each view and what is seen in it, at one moment.
 pub struct Answers<'w> {
     world: &'w World,
     moment: Moment,
     corrected: Vec<bool>,
+    /// By the timeline of dates.
     removed: Vec<bool>,
+    /// What is removed at a place on the timeline of a scope, once it was worked out.
+    removed_at: RefCell<BTreeMap<Placed, Vec<bool>>>,
     /// What each view said last of each datum.
     changes: Vec<Vec<Option<Role>>>,
     /// Those that are one, as the first of them.
@@ -102,16 +118,11 @@ impl World {
         matches!(self.all[at].kind, Kind::Word | Kind::WordView)
     }
 
-    /// K62. The keys, and whether each of them is needed.
+    /// K62. The keys, and whether they are of the first kind.
     fn keys(&self, at: At) -> (Vec<At>, bool) {
         let mut keys = vec![];
         for (role, to) in &self.all[at].links {
-            let is_key = match role {
-                Role::Subject | Role::Field | Role::Set | Role::Member | Role::Typed | Role::View => true,
-                Role::Of => self.has(at, Role::Alias) || self.has(at, Role::Duplicate),
-                _ => false,
-            };
-            if is_key {
+            if *role == Role::Member || self.is_other_key(at, *role) {
                 keys.push(*to);
             }
         }
@@ -128,6 +139,29 @@ impl World {
             keys.extend(self.named(at, role));
         }
         (keys, false)
+    }
+
+    /// Whether a saying has enough of its keys among these: each one, but for the members of a membership and for what a
+    /// correction, a removal, a confirmation or a recording names, of which one is enough.
+    fn has_enough(&self, at: At, those: &[bool]) -> bool {
+        let (keys, is_first) = self.keys(at);
+        if !is_first {
+            return keys.iter().any(|key| those[*key]);
+        }
+        let links = &self.all[at].links;
+        let mut members = links.iter().filter(|(role, _)| *role == Role::Member).peekable();
+        let has_member = members.peek().is_none() || members.any(|(_, to)| those[*to]);
+        let mut others = links.iter().filter(|(role, _)| self.is_other_key(at, *role));
+        has_member && others.all(|(_, to)| those[*to])
+    }
+
+    /// A role of the first kind, but for `member`.
+    fn is_other_key(&self, at: At, role: Role) -> bool {
+        match role {
+            Role::Subject | Role::Field | Role::Set | Role::Typed | Role::View => true,
+            Role::Of => self.has(at, Role::Alias) || self.has(at, Role::Duplicate),
+            _ => false,
+        }
     }
 
     pub fn is_thing(&self, at: At) -> bool {
@@ -163,23 +197,36 @@ impl World {
         }
     }
 
-    /// What it removes. A replacement that names nothing to remove has it from the last recorded of all that it replaced,
-    /// directly or through others, that does.
-    pub fn removes(&self, at: At) -> Vec<At> {
-        let mut all = self.replaced(at);
-        all.insert(at);
-        let own = self.named(at, Role::Removes);
-        match all.into_iter().rfind(|one| self.has(*one, Role::Removes)) {
-            Some(last) if own.is_empty() => self.named(last, Role::Removes),
-            _ => own,
+    /// What it removes. A replacement that names nothing to remove removes the same as each of those that it replaced.
+    pub fn removes(&self, at: At) -> BTreeSet<At> {
+        match self.has(at, Role::Removes) {
+            true => self.named(at, Role::Removes).into_iter().collect(),
+            false => {
+                let replaced = self.named(at, Role::Replaces).into_iter();
+                replaced.flat_map(|one| self.removes(one)).collect()
+            }
         }
     }
 
-    fn date(&self, at: At, role: Role) -> Option<i64> {
-        self.taken(at, role).first().map(|date| match self.all[*date].kind {
-            Kind::Date(date) => date,
-            _ => panic!("{date} is no date"),
-        })
+    /// Where a removal stands among others: where the last recorded was that says what it removes.
+    fn place_of_removal(&self, at: At) -> (At, At) {
+        let mut all = self.replaced(at);
+        match self.has(at, Role::Removes) {
+            true => (at, at),
+            false => {
+                all.retain(|one| self.has(*one, Role::Removes));
+                (all.last().copied().unwrap_or(at), at)
+            }
+        }
+    }
+
+    /// It, what it replaced, what that one did, and so on. Of several that one replaced, the one that it names first.
+    fn chain(&self, at: At) -> Vec<At> {
+        let mut chain = vec![at];
+        while let Some(before) = self.named(chain[chain.len() - 1], Role::Replaces).first() {
+            chain.push(*before);
+        }
+        chain
     }
 
     pub fn at(&self, moment: Moment) -> Answers<'_> {
@@ -189,6 +236,7 @@ impl World {
             moment,
             corrected: vec![false; count],
             removed: vec![false; count],
+            removed_at: RefCell::default(),
             changes: vec![],
             one: (0..count).collect(),
             about: vec![BTreeSet::new(); count],
@@ -199,9 +247,9 @@ impl World {
         answers.about = answers.what_each_leads_to(|_, _| true);
         answers.upheld = answers.what_each_leads_to(|at, key| {
             // A role of the first kind makes the others no keys.
-            let (_, needs_each) = answers.world.keys(at);
+            let (_, is_first) = answers.world.keys(at);
             let upholds = [Role::Replaces, Role::Confirms, Role::Recorded];
-            needs_each || upholds.iter().any(|role| answers.world.named(at, *role).contains(&key))
+            is_first || upholds.iter().any(|role| answers.world.named(at, *role).contains(&key))
         });
         answers.changes = answers.all_changes();
         answers.fill_the_views();
@@ -218,11 +266,164 @@ impl Answers<'_> {
         (0..self.world.all.len()).filter(|at| self.is_recorded(*at))
     }
 
-    /// It started, and is not at its own end.
-    fn is_on(&self, at: At) -> bool {
-        let date = self.moment.date;
-        self.world.date(at, Role::StartsAt).is_none_or(|starts| starts <= date)
-            && self.world.date(at, Role::EndsAt).is_none_or(|ends| date < ends)
+    /// The date of the question. A point of a story is no date, so it is after them all (K61).
+    fn date(&self) -> i64 {
+        self.moment.chapter.map_or(self.moment.date, |_| i64::MAX)
+    }
+
+    /// The points of the timeline that a story has of its own, in order.
+    fn line(&self, scope: Option<At>) -> Option<Vec<At>> {
+        let known = |at: &At| self.is_recorded(*at) && !self.corrected[*at];
+        let says = |at: &At| self.world.named(*at, Role::Subject).contains(&scope.unwrap());
+        scope?;
+        let all = 0..self.world.all.len();
+        let mut said = all.clone().filter(known).filter(says);
+        let list = said.rfind(|at| self.world.has(*at, Role::Timeline))?;
+        let list = self.world.named(list, Role::Timeline)[0];
+        let mut points = vec![];
+        for membership in all
+            .filter(known)
+            .filter(|at| self.world.named(*at, Role::Set).contains(&list))
+        {
+            for member in self.world.named(membership, Role::Member) {
+                if !points.contains(&member) {
+                    points.push(member);
+                }
+            }
+        }
+        Some(points)
+    }
+
+    fn place(&self, point: At, scope: Option<At>) -> Option<i64> {
+        match (self.line(scope), self.world.all[point].kind) {
+            (Some(line), _) => line.iter().position(|one| *one == point).map(|place| place as i64),
+            (None, Kind::Date(date)) => Some(date),
+            _ => None,
+        }
+    }
+
+    /// The moment as a place on the timeline of a scope.
+    fn now_in(&self, scope: Option<At>) -> i64 {
+        match (self.line(scope), self.moment.chapter) {
+            (None, _) => self.date(),
+            (Some(line), None) => line.len() as i64 - 1,
+            (Some(_), Some(chapter)) => self.place(chapter, scope).expect("a point of this story"),
+        }
+    }
+
+    /// Where it starts, and whether it is then started and not at its own end. `None` when it has a start or an end that is
+    /// not on this timeline.
+    fn span(&self, at: At, scope: Option<At>, now: i64) -> Option<(i64, bool)> {
+        let place = |role: Role| -> Option<Option<i64>> {
+            match self.world.taken(at, role).first() {
+                None => Some(None),
+                Some(point) => self.place(*point, scope).map(Some),
+            }
+        };
+        let (starts, ends) = (place(Role::StartsAt)?.unwrap_or(i64::MIN), place(Role::EndsAt)?);
+        Some((starts, starts <= now && ends.is_none_or(|ends| now < ends)))
+    }
+
+    /// The removals in effect at a place on the timeline of a scope, each with what goes by it.
+    fn removals_in(&self, scope: Option<At>, now: i64) -> BTreeMap<At, BTreeSet<At>> {
+        let world = self.world;
+        let is_on = |at: &At| !self.corrected[*at] && self.span(*at, scope, now).is_some_and(|(_, is_on)| is_on);
+        let mut all = BTreeMap::new();
+        for by in self.recorded().filter(is_on) {
+            let names = world.removes(by);
+            let goes = |one: &At| names.contains(one) || !world.replaced(*one).is_disjoint(&names);
+            if !names.is_empty() {
+                all.insert(by, self.recorded().filter(goes).collect());
+            }
+        }
+        all
+    }
+
+    /// What each removal leads to: what it removes, what that removes, and so on.
+    fn lead(removals: &BTreeMap<At, BTreeSet<At>>) -> BTreeMap<At, BTreeSet<At>> {
+        let mut leads = removals.clone();
+        loop {
+            let before = leads.clone();
+            for goes in leads.values_mut() {
+                let more: Vec<At> = goes
+                    .iter()
+                    .filter_map(|one| before.get(one))
+                    .flatten()
+                    .copied()
+                    .collect();
+                goes.extend(more);
+            }
+            if leads == before {
+                return leads;
+            }
+        }
+    }
+
+    /// How many removals lead back to themselves.
+    pub fn removals_in_circles(&self) -> usize {
+        let leads = Self::lead(&self.removals_in(None, self.date()));
+        leads.iter().filter(|(by, goes)| goes.contains(by)).count()
+    }
+
+    /// How many memberships and parts of views something ended by following them.
+    pub fn ended_by_followers(&self) -> usize {
+        let is_one = |at: &At| self.world.has(*at, Role::Set) || self.world.has(*at, Role::View);
+        let now = self.date();
+        self.recorded()
+            .filter(is_one)
+            .filter(|at| self.is_followed(*at, None, now))
+            .count()
+    }
+
+    /// ask#R1032. What is removed at a place on the timeline of a scope.
+    fn removed_in(&self, scope: Option<At>, now: i64) -> Vec<bool> {
+        if let Some(known) = self.removed_at.borrow().get(&(scope, now)) {
+            return known.clone();
+        }
+        let world = self.world;
+        let mut all = self.removals_in(scope, now);
+        let leads = Self::lead(&all);
+        // In a circle, only one whose place is later removes another.
+        for (by, goes) in &mut all {
+            let is_circle = |one: &At| leads.get(one).is_some_and(|back| back.contains(by));
+            goes.retain(|one| !is_circle(one) || world.place_of_removal(*by) > world.place_of_removal(*one));
+        }
+        let mut removed = vec![false; world.all.len()];
+        loop {
+            let mut next = vec![false; world.all.len()];
+            for (_, goes) in all.iter().filter(|(by, _)| !removed[**by]) {
+                goes.iter().for_each(|one| next[*one] = true);
+            }
+            if next == removed {
+                break;
+            }
+            removed = next;
+        }
+        self.removed_at.borrow_mut().insert((scope, now), removed.clone());
+        removed
+    }
+
+    /// ask#R972. Whether something of the same scope that follows it has started.
+    fn is_followed(&self, at: At, scope: Option<At>, now: i64) -> bool {
+        let chain = self.world.chain(at);
+        let mut others = self.recorded().filter(|by| *by != at && !self.corrected[*by]);
+        others.any(|by| {
+            self.world
+                .taken(by, Role::Follows)
+                .iter()
+                .any(|one| chain.contains(one))
+                && self.is_of(by, scope)
+                && self
+                    .span(by, scope, now)
+                    // One that was removed by its start never held.
+                    .is_some_and(|(starts, _)| starts <= now && !self.removed_in(scope, starts)[by])
+        })
+    }
+
+    /// K33.
+    fn is_of(&self, at: At, scope: Option<At>) -> bool {
+        let scopes = self.world.taken(at, Role::ClaimedIn);
+        scope.map_or(scopes.is_empty(), |scope| scopes.contains(&scope))
     }
 
     fn decide_what_holds(&mut self) {
@@ -235,23 +436,7 @@ impl Answers<'_> {
                 }
             }
         }
-        // K60. A removal can be removed too. A replacement of one removes at the place of the first, so go round.
-        loop {
-            let mut removed = vec![false; world.all.len()];
-            for by in self.recorded().filter(|by| !self.corrected[*by] && self.is_on(*by)) {
-                let removes = world.removes(by);
-                if !removes.is_empty() && !self.removed[by] {
-                    for one in self.recorded() {
-                        let replaced = world.replaced(one);
-                        removed[one] |= removes.iter().any(|gone| *gone == one || replaced.contains(gone));
-                    }
-                }
-            }
-            if removed == self.removed {
-                break;
-            }
-            self.removed = removed;
-        }
+        self.removed = self.removed_in(None, self.date());
         // Merged datums are one, whoever says so.
         for _ in 0..world.all.len() {
             for merge in self.recorded().filter(|one| !self.corrected[*one]).collect::<Vec<_>>() {
@@ -274,8 +459,27 @@ impl Answers<'_> {
         self.is_recorded(at) && !self.corrected[at] && !self.removed[at]
     }
 
+    /// On the timeline of a scope, whether it is of that scope or not.
+    fn holds_on(&self, at: At, scope: Option<At>) -> bool {
+        let now = self.now_in(scope);
+        self.is_recorded(at)
+            && !self.corrected[at]
+            && self.span(at, scope, now).is_some_and(|(_, is_on)| is_on)
+            && !self.removed_in(scope, now)[at]
+            && !self.is_followed(at, scope, now)
+    }
+
+    /// K61. What a view says, whatever scope it names.
     fn holds(&self, at: At) -> bool {
-        self.stands(at) && self.is_on(at)
+        self.holds_on(at, None)
+    }
+
+    /// K61. A membership of no scope, or of one that is asked about.
+    fn puts_on(&self, membership: At) -> bool {
+        let asked = [None, self.moment.scopes[0], self.moment.scopes[1]];
+        asked
+            .iter()
+            .any(|scope| self.is_of(membership, *scope) && self.holds_on(membership, *scope))
     }
 
     fn are_one(&self, one: At, other: At) -> bool {
@@ -309,11 +513,9 @@ impl Answers<'_> {
         loop {
             let before = rests.clone();
             for at in self.recorded() {
-                let (keys, needs_each) = self.world.keys(at);
-                rests[at] = match (keys.is_empty(), needs_each) {
-                    (true, _) => fits(at),
-                    (_, true) => keys.iter().all(|key| rests[*key]),
-                    (_, false) => keys.iter().any(|key| rests[*key]),
+                rests[at] = match self.world.is_thing(at) {
+                    true => fits(at),
+                    false => self.world.has_enough(at, &rests),
                 };
             }
             if rests == before {
@@ -322,16 +524,23 @@ impl Answers<'_> {
         }
     }
 
-    /// K64. Something while it stands, or something that took its place does.
-    fn brings_in(&self, entry: At) -> BTreeSet<At> {
-        let took_place = |by: At| self.world.replaced(by).contains(&entry) && self.stands(by);
+    /// K64. What it is about while it stands, and what those that took its place are about while they do. `said` is the last
+    /// one on the way that has keys of the first kind.
+    fn brings_in(&self, entry: At, said: At) -> BTreeSet<At> {
+        let mut things = BTreeSet::new();
         if self.moment.for_history {
-            self.about[entry].clone()
-        } else if self.stands(entry) || self.recorded().any(took_place) {
-            self.upheld[entry].clone()
-        } else {
-            BTreeSet::new()
+            things.extend(&self.about[said]);
+        } else if self.stands(entry) {
+            things.extend(&self.upheld[said]);
         }
+        for by in self
+            .recorded()
+            .filter(|by| self.world.named(*by, Role::Replaces).contains(&entry))
+        {
+            let is_own = self.world.keys(by).1;
+            things.extend(self.brings_in(by, if is_own { by } else { said }));
+        }
+        things
     }
 
     /// For each view, what it said last of each datum: that it includes it, or that it takes it out.
@@ -359,7 +568,8 @@ impl Answers<'_> {
     }
 
     fn is_view(&self, at: At) -> bool {
-        self.recorded().filter(|entry| self.holds(*entry)).any(|entry| {
+        let holds = |entry: &At| self.is_of(*entry, None) && self.holds(*entry);
+        self.recorded().filter(holds).any(|entry| {
             let types = self.world.named(entry, Role::Type);
             self.world.named(entry, Role::Typed).contains(&at)
                 && types.iter().any(|to| self.world.all[*to].kind == Kind::WordView)
@@ -378,7 +588,7 @@ impl Answers<'_> {
                     let datum = &world.all[*entry];
                     let is_here = datum.view.is_some_and(|named| self.are_one(named, *view));
                     if is_here && datum.kind != Kind::Recording {
-                        more.extend(self.brings_in(*entry));
+                        more.extend(self.brings_in(*entry, *entry));
                     }
                     if self.says(*view, *entry) != Some(Role::Includes) {
                         continue;
@@ -387,7 +597,7 @@ impl Answers<'_> {
                     if !all.iter().any(|one| self.are_one(*one, *entry) && self.stands(*one)) {
                         continue;
                     }
-                    for membership in all.iter().filter(|one| self.holds(**one)) {
+                    for membership in all.iter().filter(|one| self.puts_on(**one)) {
                         if world.named(*membership, Role::Set).contains(entry) {
                             for member in world.named(*membership, Role::Member) {
                                 more.extend(&self.about[member]);
@@ -400,6 +610,8 @@ impl Answers<'_> {
                 }
                 more.retain(|one| self.says(*view, *one) != Some(Role::Excludes));
                 more.extend(all.iter().filter(|one| world.is_word(**one)));
+                // A view is in itself, and does not take itself out.
+                more.insert(*view);
                 let is_one = |at: &At| more.iter().any(|one| self.are_one(*one, *at));
                 more = all
                     .iter()
@@ -429,8 +641,17 @@ impl Answers<'_> {
         };
         self.within[view].contains(&at)
             && !self.world.is_word(at)
+            && !self.are_one(view, at)
             && self.says(view, at).is_none()
             && !self.recorded().any(is_about)
+    }
+
+    /// K66. The members of a membership that are shown.
+    pub fn members_shown(&self, membership: At, seen: &[bool]) -> Vec<At> {
+        let members = self.world.named(membership, Role::Member).into_iter();
+        members
+            .filter(|one| self.is_recorded(membership) && seen[*one])
+            .collect()
     }
 
     /// K66. For each datum, whether it is seen in the view.

@@ -1100,6 +1100,12 @@ Cold judge, 2026-12-27, second round: J11 and J12. Scope is closed for these as 
 
 Cold judge, 2026-12-27, third round: J15. The rule of an alias (K34) in place of the scopes. No judge has read this mend. The case is kept open as a question. Updated through the command: text.
 
+Independent review, 2026-12-27, F271 and F275. Updated through the command: text.
+
+Cold judge after the review, 2026-12-27, first round: J2, J4, J6 and J9. Updated through the command: text.
+
+Cold judge after the review, 2026-12-27, second round: J10. Updated through the command: text.
+
 ## K62
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds there, with G2 and G4 of the plan.
@@ -1110,11 +1116,17 @@ Cold judge, 2026-12-27, first round: J6. Updated through the command: text.
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G9 of the plan.
 
+Independent review, 2026-12-27, F273. Updated through the command: text.
+
 ## K64
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G1 of the plan. That a removal brings nothing in was found while the definition was written out.
 
 Cold judge, 2026-12-27, first round: J5. Updated through the command: text.
+
+Independent review, 2026-12-27, F270 and F275. Updated through the command: text.
+
+Cold judge after the review, 2026-12-27, first round: J1. Updated through the command: text.
 
 ## K65
 
@@ -1122,11 +1134,17 @@ The design of the new views and the plan for them, 2026-12-27 ([dna#161](https:/
 
 Cold judge, 2026-12-27, first round: Found by the agent while the model was written: a field can be merged with a word. Updated through the command: text.
 
+Independent review, 2026-12-27, F271 and F272. Updated through the command: text.
+
+Cold judge after the review, 2026-12-27, first round: J5. Updated through the command: text.
+
 ## K66
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G3 of the plan.
 
 Cold judge, 2026-12-27, first round: J10. Updated through the command: text.
+
+Independent review, 2026-12-27, F273. Updated through the command: text.
 
 ## R1192
 
@@ -1140,6 +1158,8 @@ The design of the new views and the plan for them, 2026-12-27 ([dna#161](https:/
 
 Cold judge, 2026-12-27, first round: J8. Updated through the command: text.
 
+Cold judge after the review, 2026-12-27, first round: J3. Updated through the command: text.
+
 ## R1194
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G2 of the plan.
@@ -1147,6 +1167,8 @@ The design of the new views and the plan for them, 2026-12-27 ([dna#161](https:/
 ## R1195
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G3 of the plan.
+
+Independent review, 2026-12-27, F273. Updated through the command: text.
 
 ## R1196
 
@@ -1160,9 +1182,13 @@ Cold judge, 2026-12-27, second round: J14. The owner agreed to the rule, and the
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner agreed to the first sentence (Q122: "yes"). The second is G6 of the plan.
 
+Cold judge after the review, 2026-12-27, first round: J1. Updated through the command: text.
+
 ## R1198
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The design has the first and the last case. The rest is of the agent.
+
+Cold judge after the review, 2026-12-27, first round: J8. Updated through the command: text.
 
 ## R1199
 
@@ -1170,11 +1196,15 @@ The design of the new views and the plan for them, 2026-12-27 ([dna#161](https:/
 
 Cold judge, 2026-12-27, second round: J13. Updated through the command: text.
 
+Independent review, 2026-12-27, F272. Updated through the command: text.
+
 ## R1200
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G8 of the plan.
 
 Cold judge, 2026-12-27, first round: J9. Updated through the command: text.
+
+Independent review, 2026-12-27, F275. Updated through the command: text.
 
 ## R1201
 
@@ -1186,9 +1216,13 @@ The design of the new views and the plan for them, 2026-12-27 ([dna#161](https:/
 
 Cold judge, 2026-12-27, first round: J7 and J4. Updated through the command: text.
 
+Independent review, 2026-12-27, F270. Updated through the command: text.
+
 ## R1203
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G10 of the plan. K26 says how it is until the switch.
+
+Cold judge after the review, 2026-12-27, first round: J7. Updated through the command: text.
 
 ## R1204
 
@@ -1197,6 +1231,20 @@ The design of the new views and the plan for them, 2026-12-27 ([dna#161](https:/
 Cold judge, 2026-12-27, first round: J2. The source of a fact, a wait and a reading mark still go by their author. Updated through the command: text.
 
 Cold judge, 2026-12-27, second round: J14. The owner agreed to the rule, and the exceptions in it are words of the agent, so the whole is assumed (decisions#D165). Updated through the command: state directed to assumed; removed sdd.decided-by Council 2026-12-27.
+
+## R1205
+
+Independent review, 2026-12-27, F270.
+
+## R1206
+
+Independent review, 2026-12-27, F271.
+
+Cold judge after the review, 2026-12-27, first round: J1. Updated through the command: text.
+
+## R1207
+
+Independent review, 2026-12-27, F272. The owner on 2026-12-27: "View is a datum, and "current" or "current_date" is just a field." That the view is in itself is the conclusion of the agent.
 
 ## R1255
 

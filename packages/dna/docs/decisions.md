@@ -1065,14 +1065,14 @@ The rules, as the design has them:
 
 The owner answered the questions that led there, and did not see the exact words. On a view through a view: "yes. That's what I envision with set theory." On using a field in a view, which includes it: "I would choose o16." On a value, which is shown and need not be inside: "yes". On corrections and removals, which hold for the whole store: "yes to all". On the build: "yes to both, build the new views for 0.2.0". The words "and what that is about" and "still holds" are of the agent, and came later.
 On who may do something the owner said: "don't couple `--by` with authorization." So nothing in the definition asks who recorded an entry. The older rules that do ask go with the switch.
-The agent wrote the definition out (K61 to K66 and R1192 to R1204 of the [store spec](../.agents/spec/store/README.md)). A datum is a thing or a saying, by the roles in which it names others. One role of a pair is enough: a datum with only a `subject`, such as the one that gives a story its timeline, is about that. The lists of newest things and notes ask for both (`Made`), and may have to follow at the switch.
+The agent wrote the definition out (K61 to K66 and R1192 to R1207 of the [store spec](../.agents/spec/store/README.md)). A datum is a thing or a saying, by the roles in which it names others. One role of a pair is enough: a datum with only a `subject`, such as the one that gives a story its timeline, is about that. The lists of newest things and notes ask for both (`Made`), and may have to follow at the switch.
 The definition is in the code as pure functions, which no command uses, and in the tests as a small model that shares nothing with them. The functions are public in the library, so no lint had to be switched off. DNA has no words yet for the view of a recording and for taking something out, because a new word needs a new form of the store.
 Alternatives: a list of authors, as today, where a person who leaves takes along what they recorded; and to give each view its own truth, where a removal could take away itself.
 What would change it: a view in which people miss something that they recorded there, or one that fills with things that nobody wanted.
 
 **D166. What the design of the new views left open.** Agent, on 2026-12-27, all assumed. The owner has answered none of them. They are G1 to G10 of the plan on [dna#161](https://github.com/cyberuni/dna/issues/161), and take effect with D165.
 
-- G1. Ada corrects in `main` what Ben recorded in a mission. The entry of Ben goes on bringing Tom into the mission, as long as the correction holds (K64, R1193). Else a correction elsewhere would hide what was corrected.
+- G1. Ada corrects in `main` what Ben recorded in a mission. The mission goes on having Tom, as long as the correction holds (K64, R1193). Else a correction elsewhere would hide what was corrected. When the correction is about somebody else, such as "Ben is on the crew" in place of "Tom is on the crew", it brings in Ben, and Tom no longer (R1205). Else the mission would keep Tom by an entry that nobody holds to be right.
 - G2. A task is moved from one list to another. The new membership is about the new list and the task, and not about the old membership (K62, R1194). Else it would show only where the old list is inside too.
 - G3. A removal names ten things, and one is outside. One that is inside is enough to see it (K66, R1195).
 - G4. A summary names what it read with `of`, as an alias names its datum. Only an alias and a merge are about it (K62, R1192).
@@ -1087,13 +1087,16 @@ What would change it: somebody who is surprised by one of them in a real view.
 
 **D167. A withdrawal or a removal brings nothing into a view.** Agent, on 2026-12-27, assumed. It takes effect with D165. Writing the definition out showed it.
 A removal is a saying about what it names, and a saying brings in what it is about. So Ada, who removes in a mission all that a program recorded there, would bring in with the removal the very things that should go. The owner agreed to that way of cleaning up ("good idea", Q120), and it would do nothing. So an entry brings in nothing that it reaches only by withdrawing or removing (K64). A replacement and a confirmation still bring in what they name: whoever rewrites a note of another view finds it where they did so. What is lost: a fact that is withdrawn in a view where nothing else is about its thing is not seen there, but by a question for history.
-Five more cases that the design does not name:
+Eight more cases that the design does not name:
 
 - A recording brings in nothing itself. Else a withdrawn fact would stay through its recording.
 - A saying that is included, or is on an included list, brings in what it is about. Else including it would show nothing.
 - Only including the thing itself undoes taking it out. A list, a view or a fact that is included later does not.
 - A word of DNA cannot be taken out. Without `name`, nothing in the view would have one.
-- Scope does not matter for what a view says, nor for a membership of an included list (K61). It is the rule of an alias. With closed scopes, a question about a story would find nothing that the view includes. So somebody who is on the list only in a story is in the view for every question.
+- Scope does not matter for what a view says (K61). It is the rule of an alias. With closed scopes, a question about a story would find nothing that the view includes. A point of a story is no date, so for such a question dates are read at their end, as they are for a removal (store#K60).
+- Who is on an included list is another matter, because stories have lists too. Tom joins the crew at the fifth chapter. So a question about that story finds Tom from there on, and a question about no story does not (R1206). Who is on the list in no story is found in both.
+- A view is in itself, and cannot take itself out (R1207). The owner said: "View is a datum, and "current" or "current_date" is just a field." So a fact about a mission has to be seen in the mission, wherever it was recorded.
+- A membership can name several members. One that is seen is enough, and the others are not told (K66). Else taking out Ben would take the place of Mara on the list along.
 
 Alternative for the first: let a removal bring in only what no removed entry was about, which needs a second look at every entry.
 What would change it: people who look in a view for a withdrawal that they made there, and do not find it.

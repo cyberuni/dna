@@ -35,7 +35,10 @@ fn led_to(world: &World) -> BTreeMap<Id, BTreeMap<Id, bool>> {
             let does = |key: &Id| rests.contains(key) || key.is_vocabulary();
             let (rest, named): (bool, Vec<(Id, bool)>) = match of {
                 Keys::None => (true, vec![]),
-                Keys::Each(all) => (all.iter().all(does), all.iter().map(|key| (*key, false)).collect()),
+                Keys::Each { all, members } => (
+                    all.iter().all(does) && (members.is_empty() || members.iter().any(does)),
+                    all.iter().chain(members).map(|key| (*key, false)).collect(),
+                ),
                 Keys::Any { upheld, taken_back } => (
                     upheld.iter().chain(taken_back).any(does),
                     upheld
@@ -88,33 +91,49 @@ fn rows(file: &Connection, sql: &str) -> Rows {
 /// replacement.
 fn compare(world: &World, place: &Path, context: &str) -> (usize, usize) {
     let leads = led_to(world);
-    let (mut brought, mut others, mut taken) = (Rows::new(), Rows::new(), Rows::new());
-    let mut views_of: BTreeMap<Id, BTreeSet<Id>> = BTreeMap::new();
-    let mut entries: Vec<Id> = world.ids.iter().copied().filter(|id| !id.is_vocabulary()).collect();
-    entries.sort_unstable();
-    for entry in entries {
-        let recording = world.store.recording(entry).unwrap().unwrap();
-        if recording.id == entry {
+    let (mut brought, mut others, mut taken) = (BTreeMap::new(), Rows::new(), Rows::new());
+    let entries: Vec<Id> = world.ids.iter().copied().filter(|id| !id.is_vocabulary()).collect();
+    // What took the place of each, and whether that says itself what it is about.
+    let mut replaced_by: BTreeMap<Id, Vec<(Id, bool)>> = BTreeMap::new();
+    for by in &entries {
+        let datum = world.store.find(*by).unwrap().unwrap();
+        for old in datum.all(dna::datum::vocabulary::REPLACES) {
+            let is_own = matches!(Keys::of(&datum), Keys::Each { .. });
+            replaced_by.entry(old).or_default().push((*by, is_own));
+        }
+    }
+    for entry in &entries {
+        let recording = world.store.recording(*entry).unwrap().unwrap();
+        let Some(view) = recording.view.filter(|_| recording.id != *entry) else {
             continue;
-        }
-        let datum = world.store.find(entry).unwrap().unwrap();
-        let mut views: BTreeSet<Id> = recording.view.into_iter().collect();
-        for replaced in datum.all(dna::datum::vocabulary::REPLACES) {
-            views.extend(views_of.get(&replaced).into_iter().flatten());
-        }
-        for view in &views {
-            if Some(*view) != recording.view {
-                taken.insert(vec![in_file(entry), in_file(*view)]);
+        };
+        // From the entry on to each datum that took its place, with the one that says what it is about.
+        let (mut open, mut seen) = (vec![(*entry, *entry)], BTreeSet::new());
+        while let Some((one, said)) = open.pop() {
+            if !seen.insert((one, said)) {
+                continue;
             }
-            for (thing, only) in leads.get(&entry).into_iter().flatten() {
+            if world.store.recording(one).unwrap().unwrap().view != Some(view) {
+                taken.insert(vec![in_file(one), in_file(view)]);
+            }
+            for (thing, only) in leads.get(&said).into_iter().flatten() {
                 if !thing.is_vocabulary() {
-                    brought.insert(vec![in_file(*view), in_file(*thing), in_file(entry), i64::from(*only)]);
-                    others.insert(vec![in_file(*thing), in_file(*view)]);
+                    let row = brought
+                        .entry([in_file(view), in_file(*thing), in_file(one)])
+                        .or_insert(true);
+                    *row &= *only;
+                    others.insert(vec![in_file(*thing), in_file(view)]);
                 }
             }
+            for (by, is_own) in replaced_by.get(&one).into_iter().flatten() {
+                open.push((*by, if *is_own { *by } else { said }));
+            }
         }
-        views_of.insert(entry, views);
     }
+    let brought: Rows = brought
+        .into_iter()
+        .map(|(row, only)| [&row[..], &[i64::from(only)]].concat())
+        .collect();
     let file = Connection::open(place).unwrap();
     assert_eq!(
         rows(&file, "select view, datum, source, history from brought"),

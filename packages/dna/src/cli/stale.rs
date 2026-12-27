@@ -26,8 +26,16 @@ pub struct Report {
 pub struct Told {
     state: Value,
     because: Value,
-    /// Each reason, short and whole.
-    lines: Vec<(String, String)>,
+    lines: Vec<Reason>,
+}
+
+/// A reason in words, short and whole.
+#[derive(Clone)]
+struct Reason {
+    short: String,
+    whole: String,
+    /// The short words leave out values, so that the whole ones say more.
+    leaves_out: bool,
 }
 
 /// The two states that are told, as a person reads them.
@@ -68,17 +76,19 @@ impl Told {
                 .filter(|all| !all.is_null())
                 .unwrap_or_else(|| "".into());
         }
-        let first: Vec<&str> = self.lines.iter().take(TOLD).map(|(short, _)| short.as_str()).collect();
+        let told = || self.lines.iter().take(TOLD);
+        let first: Vec<&str> = told().map(|one| one.short.as_str()).collect();
         let more = self.lines.len().saturating_sub(TOLD);
         match (first.is_empty(), more) {
             (true, _) => "".into(),
+            (false, 0) if told().any(|one| one.leaves_out) => format!("{}; --full shows all", first.join("; ")).into(),
             (false, 0) => first.join("; ").into(),
             (false, more) => format!("{}; and {more} more, --full shows all", first.join("; ")).into(),
         }
     }
 
     fn whole(&self) -> Value {
-        let all: Vec<&str> = self.lines.iter().map(|(_, whole)| whole.as_str()).collect();
+        let all: Vec<&str> = self.lines.iter().map(|one| one.whole.as_str()).collect();
         if all.is_empty() {
             return Value::Null;
         }
@@ -168,6 +178,7 @@ struct Line {
     is_named: bool,
     short: String,
     whole: String,
+    leaves_out: bool,
 }
 
 impl<'n, 'a> Known<'n, 'a> {
@@ -255,6 +266,62 @@ impl<'n, 'a> Known<'n, 'a> {
         all
     }
 
+    /// The facts of a field that held when the sources of a text were read.
+    fn held_then(&self, text: &str, field: &Field) -> Result<HashSet<String>, Stop> {
+        let Some((recorded_by, at)) = self.read_at(text)? else {
+            return Ok(HashSet::new());
+        };
+        let mut asked = self.asked.clone();
+        asked["scopes"] = json!([(!field.2.is_empty()).then_some(&field.2)]);
+        asked["recorded_by"] = json!(recorded_by);
+        let mut request = json!({ "do": "state", "thing": field.0, "field": field.1, "asked": asked });
+        request["asked"]["at"] = json!(at);
+        // A scope with its own timeline has no place for a date. Without one, its last point counts.
+        let answer = self.names.ask(&request).or_else(|_| {
+            request["asked"]["at"] = Value::Null;
+            self.names.ask(&request)
+        });
+        // It only tells old values from new ones, so what cannot be asked is left out.
+        let answer = answer.unwrap_or_default();
+        let ids = each(&answer["state"][0]["facts"]).filter_map(|one| one["id"].as_str());
+        Ok(ids.map(str::to_owned).collect())
+    }
+
+    /// When the sources of a text were read: the last recording that was read, and the time. A text that took the place of
+    /// another without sources of its own has those of the other, as of then (R815).
+    fn read_at(&self, text: &str) -> Result<Option<(String, String)>, Stop> {
+        let got = |id: &str| -> Result<Value, Stop> {
+            let mut got = self
+                .names
+                .ask(&json!({ "do": "get", "ids": [id], "view": self.asked["view"] }))?;
+            Ok(got["datums"][0].take())
+        };
+        let (mut at, mut seen) = (text.to_owned(), HashSet::new());
+        while seen.insert(at.clone()) {
+            let one = got(&at)?;
+            let connects = |role: &str| one["connects"][role][0].as_str().map(str::to_owned);
+            if connects("derived from").is_none() {
+                match connects("replaces") {
+                    Some(replaced) => at = replaced,
+                    None => return Ok(None),
+                }
+                continue;
+            }
+            let time = |one: &Value| one["recording"]["at"].as_str().map(str::to_owned);
+            let Some(named) = connects("seen at") else {
+                return Ok(time(&one).map(|time| (at, time)));
+            };
+            // What is named is a recording, or a time in words.
+            let point = got(&named)?;
+            let is_recording = point["recording"]["id"] == *named;
+            return Ok(match point["content"].as_str().filter(|_| !is_recording) {
+                Some(words) => Some((words.to_owned(), words.to_owned())),
+                None => time(&point).map(|time| (named, time)),
+            });
+        }
+        Ok(None)
+    }
+
     /// The values that hold now in a field and that are not among `new`: they held before as well.
     fn beside(&mut self, field: &Field, new: &[&str]) -> Result<Vec<String>, Stop> {
         if !self.holding.contains_key(field) {
@@ -287,13 +354,13 @@ impl<'n, 'a> Known<'n, 'a> {
     }
 
     /// The reasons in words, each once.
-    fn lines(&mut self, report: &Report) -> Result<Vec<(String, String)>, Stop> {
+    fn lines(&mut self, report: &Report) -> Result<Vec<Reason>, Stop> {
         let mut all: Vec<Line> = vec![];
         let is_unknown = report.state == "unknown";
         // What the text itself is about needs no name, as the text stands beside it.
         let own = self.connects(&report.id, "subject").unwrap_or(&report.id).to_owned();
         for reason in each(&report.because) {
-            all.extend(self.reason(reason, is_unknown, &own)?);
+            all.extend(self.reason(reason, is_unknown, &own, &report.id)?);
         }
         // Of a thing that was erased as a whole, nothing else needs to be told.
         let erased = each(&report.because).filter(|reason| reason["cause"] == "erased");
@@ -301,7 +368,7 @@ impl<'n, 'a> Known<'n, 'a> {
         all.retain(|line| line.is_named || !erased.contains(line.thing.as_str()));
         let things: HashSet<&str> = all.iter().map(|line| line.thing.as_str()).collect();
         let is_own = things.iter().all(|thing| *thing == own);
-        let mut lines: Vec<(String, String)> = vec![];
+        let mut lines: Vec<Reason> = vec![];
         for line in &all {
             let with = |words: &str, long: bool| match is_own || line.is_named {
                 true => words.to_owned(),
@@ -310,15 +377,19 @@ impl<'n, 'a> Known<'n, 'a> {
                     format!("{}: {words}", if long { name } else { short(&name) })
                 }
             };
-            let line = (with(&line.short, false), with(&line.whole, true));
-            if !lines.iter().any(|(_, whole)| *whole == line.1) {
+            let line = Reason {
+                short: with(&line.short, false),
+                whole: with(&line.whole, true),
+                leaves_out: line.leaves_out,
+            };
+            if !lines.iter().any(|one| one.whole == line.whole) {
                 lines.push(line);
             }
         }
         Ok(lines)
     }
 
-    fn reason(&mut self, reason: &Value, is_unknown: bool, own: &str) -> Result<Vec<Line>, Stop> {
+    fn reason(&mut self, reason: &Value, is_unknown: bool, own: &str, text: &str) -> Result<Vec<Line>, Stop> {
         let source = reason["source"].as_str().unwrap_or_default();
         // A fact, or a reading, is about another datum than itself.
         let about = self.connects(source, "subject").or_else(|| self.connects(source, "of"));
@@ -327,6 +398,7 @@ impl<'n, 'a> Known<'n, 'a> {
         let said = |thing: &str, words: String| Line {
             thing: thing.to_owned(),
             is_named: false,
+            leaves_out: false,
             short: words.clone(),
             whole: words,
         };
@@ -381,7 +453,10 @@ impl<'n, 'a> Known<'n, 'a> {
                     ..said(&about, why(&reason["why"], &name))
                 }]
             }
-            cause => self.differs(source, &about, cause == "corrected", (&was, &now), &reason["totals"])?,
+            cause => {
+                let sides = (&was[..], &now[..]);
+                self.differs(source, &about, (cause == "corrected", text), sides, &reason["totals"])?
+            }
         })
     }
 
@@ -407,6 +482,7 @@ impl<'n, 'a> Known<'n, 'a> {
         Line {
             thing: thing.to_owned(),
             is_named: false,
+            leaves_out: false,
             short: format!("{field} {}", words(&short(value))),
             whole: format!("{field} {}", words(value)),
         }
@@ -417,7 +493,7 @@ impl<'n, 'a> Known<'n, 'a> {
         &mut self,
         source: &str,
         about: &str,
-        is_corrected: bool,
+        (is_corrected, text): (bool, &str),
         (was, now): (&[&str], &[&str]),
         totals: &Value,
     ) -> Result<Vec<Line>, Stop> {
@@ -452,36 +528,59 @@ impl<'n, 'a> Known<'n, 'a> {
             if summed.contains(&(field.0.clone(), field.1.clone())) {
                 continue;
             }
-            // What held then and holds now is in neither list. A correction lists all that holds.
-            let beside = match is_corrected {
-                true => vec![],
-                false => self.beside(&field, &now)?,
+            // What held then and holds now is in neither list, but where the source is a fact that gave way, `now` can have it.
+            // A plan that was given up lists only what took its place.
+            let beside = self.beside(&field, &now)?;
+            let (beside, now) = match was.contains(&source) {
+                true => {
+                    let holding = self.holding[&field].clone();
+                    let mut all: Vec<&str> = holding.iter().filter_map(|one| one["id"].as_str()).collect();
+                    all.extend(now.iter().filter(|one| !all.contains(*one)).collect::<Vec<_>>());
+                    for one in &holding {
+                        let id = one["id"].as_str().unwrap_or_default();
+                        self.datums.entry(id.to_owned()).or_insert_with(|| one.clone());
+                    }
+                    let held = self.held_then(text, &field)?;
+                    let (before, now): (Vec<&str>, Vec<&str>) = all.into_iter().partition(|one| held.contains(*one));
+                    (self.values(&before), self.values(&now))
+                }
+                false => (beside, self.values(&now)),
             };
-            let with = |facts: &[&str]| {
+            let (gone, is_said_again) = (was.len(), !now.is_empty());
+            let with = |values: Vec<String>| {
                 let mut all = beside.clone();
-                all.extend(self.values(facts).into_iter().filter(|value| !beside.contains(value)));
+                all.extend(values.into_iter().filter(|value| !beside.contains(value)));
                 all
             };
-            let (was, now) = (with(&was), with(&now));
-            if was == now {
-                let words = format!("is {} still, and was said again", joined(&was, true));
-                let whole = format!("is {} still, and was said again", joined(&was, false));
+            let (was, now) = (with(self.values(&was)), with(now));
+            let is_same = was.len() == now.len() && was.iter().all(|value| now.contains(value));
+            if is_same {
+                let why = match (is_said_again, gone) {
+                    (true, _) => "was said again".to_owned(),
+                    (false, 1) => "a fact that said so is gone".to_owned(),
+                    (false, gone) => format!("{gone} facts that said so are gone"),
+                };
+                let words = format!("is {} still, and {why}", joined(&was, true));
+                let whole = format!("is {} still, and {why}", joined(&was, false));
                 let name = self.name(&field.1);
                 lines.push(Line {
                     thing: field.0,
                     is_named: false,
+                    leaves_out: was.len() > TOLD,
                     short: format!("{name} {words}"),
                     whole: format!("{name} {whole}"),
                 });
                 continue;
             }
             let name = self.name(&field.1);
-            let words = |cut: bool| format!("{name} was {}, now {}", joined(&was, cut), joined(&now, cut));
+            let (short, leaves_out) = turned(&was, &now, true);
+            let (whole, _) = turned(&was, &now, false);
             lines.push(Line {
                 thing: field.0,
                 is_named: false,
-                short: words(true),
-                whole: words(false),
+                leaves_out,
+                short: format!("{name}{short}"),
+                whole: format!("{name}{whole}"),
             });
         }
         // What is there at both moments, such as a member at another place, is told once.
@@ -531,6 +630,7 @@ impl<'n, 'a> Known<'n, 'a> {
             return Line {
                 thing: set.to_owned(),
                 is_named: true,
+                leaves_out: false,
                 short: words(&self.told(set), &self.told(member)),
                 whole: words(&self.label(set), &self.label(member)),
             };
@@ -548,6 +648,7 @@ impl<'n, 'a> Known<'n, 'a> {
         Line {
             thing: about.to_owned(),
             is_named: one == about || self.connects(one, "of") == Some(about),
+            leaves_out: false,
             short: words(&self.told(one)),
             whole: words(&self.label(one)),
         }
@@ -564,12 +665,42 @@ enum Turn {
     Other,
 }
 
+/// What a field held and holds, and whether some values are left out. Of one that holds many values, what is new and what
+/// is gone is counted.
+fn turned(was: &[String], now: &[String], cut: bool) -> (String, bool) {
+    let is_new_list = was.is_empty() && now.len() > 1;
+    if !is_new_list && was.len().max(now.len()) <= TOLD {
+        return (format!(" was {}, now {}", joined(was, cut), joined(now, cut)), false);
+    }
+    let mut leaves_out = false;
+    let mut differ = |all: &[String], other: &[String], what: &str| {
+        let other: HashSet<&String> = other.iter().collect();
+        let all: Vec<String> = all.iter().filter(|one| !other.contains(one)).cloned().collect();
+        let first = &all[..if cut { all.len().min(TOLD) } else { all.len() }];
+        leaves_out |= first.len() < all.len();
+        let such_as = if first.len() < all.len() { "such as " } else { "" };
+        (!all.is_empty()).then(|| format!("{} {what}, {such_as}{}", all.len(), joined(first, cut)))
+    };
+    let both = [differ(now, was, "new"), differ(was, now, "gone")];
+    let both: Vec<String> = both.into_iter().flatten().collect();
+    (format!(": {}", both.join(", ")), leaves_out)
+}
+
+/// Values beside each other. Told short, of many only the first ones, and how many there are.
 fn joined(values: &[String], cut: bool) -> String {
     if values.is_empty() {
         return "nothing".into();
     }
-    let each = values.iter().map(|one| if cut { short(one) } else { one.clone() });
-    each.collect::<Vec<_>>().join(" / ")
+    let most = if cut { TOLD } else { values.len() };
+    let each = values
+        .iter()
+        .take(most)
+        .map(|one| if cut { short(one) } else { one.clone() });
+    let first = each.collect::<Vec<_>>().join(" / ");
+    match values.len().saturating_sub(most) {
+        0 => first,
+        more => format!("{first} and {more} more"),
+    }
 }
 
 /// A text short enough to stand among others.

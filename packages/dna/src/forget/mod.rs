@@ -4,7 +4,7 @@ mod dropping;
 mod erasing;
 
 pub use dropping::{plan_drop, DropRefusal, Dropped};
-pub use erasing::{plan_erasure, EraseRefusal, Erased, Erasure, Left, Parts, Request, What, TOLD_BY_LINK};
+pub use erasing::{plan_erasure, EraseRefusal, Erased, Erasure, How, Left, Parts, Request, What, TOLD_BY_LINK};
 
 use crate::datum::{Body, Content, Datum, Id, Link, Recording};
 

@@ -26,6 +26,8 @@ pub trait Whole {
     /// What this view says that it includes or takes out, as far as that holds, whatever its scope. Something of no scope
     /// that follows it ends it, as it ends an alias (R972).
     fn changes_of(&self, view: Id) -> Result<Vec<Change>, Refusal>;
+    /// The same of one datum, for each view that it names, whether it holds or not.
+    fn changes_by(&self, entry: Id) -> Result<Vec<Change>, Refusal>;
     /// What a membership that holds puts on this list. It is of no scope, and is read by dates, or it is of a scope that the
     /// question asks about, and is read on the timeline of that one. What follows it in the same scope ends it (R972).
     fn members(&self, list: Id) -> Result<Vec<Id>, Refusal>;
@@ -36,6 +38,7 @@ pub trait Whole {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Change {
     pub entry: Id,
+    pub view: Id,
     pub what: Id,
     pub includes: bool,
 }
@@ -380,7 +383,7 @@ pub fn is_in(whole: &impl Whole, at: Looked, thing: Id) -> Result<bool, Refusal>
     if one.iter().any(|one| one.is_vocabulary()) {
         return Ok(true);
     }
-    let is_about = |id: Id| -> Result<bool, Refusal> { Ok(!about(whole, id)?.is_disjoint(&one)) };
+    let gives = |id: Id| -> Result<bool, Refusal> { Ok(!gives(whole, id, at.for_history)?.is_disjoint(&one)) };
     let (mut open, mut seen) = (vec![at.view], HashSet::new());
     while let Some(view) = open.pop() {
         if !seen.insert(view) {
@@ -397,7 +400,7 @@ pub fn is_in(whole: &impl Whole, at: Looked, thing: Id) -> Result<bool, Refusal>
         for view in &views {
             changes.extend(whole.changes_of(*view)?);
         }
-        match newest(&changes, &one) {
+        match newest(whole, &changes, &one)? {
             // Here it ends. Another way may still lead to it.
             Some(false) => continue,
             Some(true) => return Ok(true),
@@ -413,12 +416,12 @@ pub fn is_in(whole: &impl Whole, at: Looked, thing: Id) -> Result<bool, Refusal>
         let named: BTreeSet<Id> = changes.iter().map(|change| change.what).collect();
         for what in named {
             let merged: BTreeSet<Id> = whole.merged(what)?.into_iter().collect();
-            if newest(&changes, &merged) != Some(true) {
+            if newest(whole, &changes, &merged)? != Some(true) {
                 continue;
             }
             let mut is_there = false;
             for part in &merged {
-                if is_about(*part)? {
+                if gives(*part)? {
                     return Ok(true);
                 }
                 is_there |= whole.stands(*part)?;
@@ -426,7 +429,7 @@ pub fn is_in(whole: &impl Whole, at: Looked, thing: Id) -> Result<bool, Refusal>
             // A list or a view that is gone has nothing to give.
             for part in merged.iter().filter(|_| is_there) {
                 for member in whole.members(*part)? {
-                    if is_about(member)? {
+                    if gives(member)? {
                         return Ok(true);
                     }
                 }
@@ -456,6 +459,15 @@ pub fn members_seen(whole: &impl Whole, at: Looked, membership: Id) -> Result<Ve
     Ok(seen)
 }
 
+/// What a view has from something that it includes, or that is on a list that it includes (K65): that itself, or for a saying
+/// what it would bring in as an entry of the view.
+fn gives(whole: &impl Whole, id: Id, for_history: bool) -> Result<BTreeSet<Id>, Refusal> {
+    match whole.find(id)?.is_some_and(|datum| Keys::of(&datum).is_saying()) {
+        true => brings_in(whole, id, for_history),
+        false => Ok(BTreeSet::from([id])),
+    }
+}
+
 /// The things that an entry brings into the view that it was recorded in (K64): those that it is about while it stands, or
 /// those that a datum which took its place is about while that one does. A question for history leaves out nothing.
 fn brings_in(whole: &impl Whole, entry: Id, for_history: bool) -> Result<BTreeSet<Id>, Refusal> {
@@ -477,13 +489,42 @@ fn brings_in(whole: &impl Whole, entry: Id, for_history: bool) -> Result<BTreeSe
     Ok(things)
 }
 
-/// What a view said last of a thing or of one that is merged with it: that it includes it, or that it takes it out. One
-/// entry that says both takes it out.
-fn newest(changes: &[Change], one: &BTreeSet<Id>) -> Option<bool> {
-    let of_it = changes.iter().filter(|change| one.contains(&change.what));
-    of_it
-        .max_by_key(|change| (change.entry, !change.includes))
-        .map(|change| change.includes)
+/// What a view said last of a thing or of one that is merged with it: that it includes it, or that it takes it out. Of two
+/// with one place the one recorded last counts, and one entry that says both takes it out.
+fn newest(whole: &impl Whole, changes: &[Change], one: &BTreeSet<Id>) -> Result<Option<bool>, Refusal> {
+    let mut last = None;
+    for change in changes.iter().filter(|change| one.contains(&change.what)) {
+        let place = (place(whole, change, one)?, change.entry, !change.includes);
+        last = last.max(Some((place, change.includes)));
+    }
+    Ok(last.map(|(_, includes)| includes))
+}
+
+/// Where something that a view said of a thing has its place (K65): where it was recorded, or, for a correction of what the
+/// view said of that thing before, the place of that. Of several that it corrects, the last place counts.
+fn place(whole: &impl Whole, change: &Change, one: &BTreeSet<Id>) -> Result<Id, Refusal> {
+    let views = whole.merged(change.view)?;
+    let (mut open, mut seen, mut last) = (vec![change.entry], HashSet::new(), None);
+    while let Some(entry) = open.pop() {
+        if !seen.insert(entry) {
+            continue;
+        }
+        let mut is_first = true;
+        for before in whole.find(entry)?.iter().flat_map(|datum| datum.all(v::REPLACES)) {
+            let said = whole.changes_by(before)?;
+            if said
+                .iter()
+                .any(|said| views.contains(&said.view) && one.contains(&said.what))
+            {
+                is_first = false;
+                open.push(before);
+            }
+        }
+        if is_first {
+            last = last.max(Some(entry));
+        }
+    }
+    Ok(last.unwrap_or(change.entry))
 }
 
 /// Whether a view can take this out (R1199). A word stays, and so does the view itself, and what is merged with one of
@@ -504,7 +545,7 @@ pub fn can_take_out(whole: &impl Whole, view: Id, id: Id) -> Result<bool, Refusa
     for view in whole.merged(view)? {
         changes.extend(whole.changes_of(view)?);
     }
-    Ok(newest(&changes, &one) == Some(true))
+    Ok(newest(whole, &changes, &one)? == Some(true))
 }
 
 /// The view that a capture is recorded in (R1200): the one that it names, also a removed one, or else the only one that is

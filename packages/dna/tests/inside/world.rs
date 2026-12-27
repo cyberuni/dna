@@ -338,6 +338,21 @@ impl Told<'_> {
         Ok(recorded.map(|(_, id)| id).collect())
     }
 
+    fn changes_in(&self, datum: &Datum) -> Vec<Change> {
+        let mut changes = vec![];
+        for view in datum.all(v::VIEW) {
+            for (role, includes) in [(v::INCLUDES, true), (self.world.excludes, false)] {
+                changes.extend(datum.all(role).map(|what| Change {
+                    entry: datum.id,
+                    view,
+                    what,
+                    includes,
+                }));
+            }
+        }
+        changes
+    }
+
     /// Those that hold by the timeline of dates, whatever scope they name.
     fn holding(&self, to: Id, role: Id) -> Result<Vec<Datum>, Refusal> {
         let mut holding = vec![];
@@ -384,17 +399,13 @@ impl Whole for Told<'_> {
     }
 
     fn changes_of(&self, view: Id) -> Result<Vec<Change>, Refusal> {
-        let mut changes = vec![];
-        for datum in self.holding(view, v::VIEW)? {
-            for (role, includes) in [(v::INCLUDES, true), (self.world.excludes, false)] {
-                changes.extend(datum.all(role).map(|what| Change {
-                    entry: datum.id,
-                    what,
-                    includes,
-                }));
-            }
-        }
-        Ok(changes)
+        let holding = self.holding(view, v::VIEW)?;
+        let changes = holding.iter().flat_map(|datum| self.changes_in(datum));
+        Ok(changes.filter(|change| change.view == view).collect())
+    }
+
+    fn changes_by(&self, entry: Id) -> Result<Vec<Change>, Refusal> {
+        Ok(self.find(entry)?.map_or(vec![], |datum| self.changes_in(&datum)))
     }
 
     fn members(&self, list: Id) -> Result<Vec<Id>, Refusal> {

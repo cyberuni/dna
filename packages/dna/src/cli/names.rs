@@ -29,6 +29,29 @@ pub struct Names<'a> {
     is_wider: Cell<bool>,
     /// The view in use, once it was asked for: a command reads many names in it.
     entry: RefCell<Option<Value>>,
+    /// Each view that is there, with its name, once they were asked for.
+    views: RefCell<Option<Vec<(String, String)>>>,
+}
+
+/// How a text led to a datum.
+#[derive(Clone, Copy, PartialEq)]
+enum Lead {
+    /// As a word of DNA or an alias, exactly as typed.
+    Exact,
+    /// As the name of a datum, exactly as typed.
+    Name,
+    /// As a word or an alias, when letter case is not regarded.
+    Folded,
+    /// As the name of a datum, when letter case is not regarded.
+    FoldedName,
+}
+
+/// The view that has exactly this name.
+enum Called {
+    View(String),
+    /// The view of this name was removed. The refusal says so.
+    Removed(Stop),
+    None,
 }
 
 /// An identity is a mark, a slash, and the number that a store gave. Anything else is not taken for one.
@@ -57,6 +80,7 @@ impl<'a> Names<'a> {
             whose: RefCell::default(),
             is_wider: Cell::default(),
             entry: RefCell::default(),
+            views: RefCell::default(),
         }
     }
 
@@ -110,7 +134,7 @@ impl<'a> Names<'a> {
     }
 
     /// What a text leads to in the view in use, and else what it leads to for those whose datums the command reads.
-    fn wider(&self, read: impl Fn() -> Result<Option<String>, Stop>) -> Result<Option<String>, Stop> {
+    fn wider<T>(&self, read: impl Fn() -> Result<Option<T>, Stop>) -> Result<Option<T>, Stop> {
         let found = read()?;
         if found.is_some() || self.is_wider.get() || self.whose.borrow().is_none() {
             return Ok(found);
@@ -392,22 +416,151 @@ impl<'a> Names<'a> {
         Err(Stop::refused("not-an-alias", why))
     }
 
-    /// The datum that a text stands for, also by its name.
+    /// The datum that a text stands for, also by its name, which can be the name of a view.
     pub fn datum(&self, text: &str) -> Result<String, Stop> {
-        self.wider(|| self.led(text))?.ok_or_else(|| self.none(text))
+        if is_identity(text) {
+            return Ok(text.into());
+        }
+        match self.wider(|| self.led(text)) {
+            Ok(Some((id, Lead::Exact))) => Ok(id),
+            Ok(led) => self.beside_views(text, led),
+            Err(stop) => Err(self.with_the_view(text, stop)),
+        }
     }
 
-    fn led(&self, text: &str) -> Result<Option<String>, Stop> {
+    fn led(&self, text: &str) -> Result<Option<(String, Lead)>, Stop> {
         if let Some(id) = self.found(text)? {
-            return Ok(Some(id));
+            return Ok(Some((id, Lead::Exact)));
         }
         if let Some(id) = self.by_name(text, false)? {
-            return Ok(Some(id));
+            return Ok(Some((id, Lead::Name)));
         }
         if let Some(id) = self.found_in_any_case(text)? {
-            return Ok(Some(id));
+            return Ok(Some((id, Lead::Folded)));
         }
-        self.by_name(text, true)
+        Ok(self.by_name(text, true)?.map(|id| (id, Lead::FoldedName)))
+    }
+
+    /// Puts what a text led to beside the view of that name. A text that could mean both is refused (reach#R1241), so
+    /// that what named a datum never comes to mean a view.
+    fn beside_views(&self, text: &str, led: Option<(String, Lead)>) -> Result<String, Stop> {
+        let mut removed = None;
+        match self.view_called(text)? {
+            Called::View(view) => {
+                let all = led.map(|(id, _)| id).into_iter().chain([view]).collect();
+                return self.only_one(text, all)?.ok_or_else(|| self.none(text));
+            }
+            Called::Removed(stop) => removed = Some(stop),
+            Called::None => {}
+        }
+        // A view whose name differs only by case is read where nothing is found exactly.
+        if let Some((id, lead)) = &led {
+            if *lead != Lead::FoldedName {
+                return Ok(id.clone());
+            }
+        }
+        let mut all: Vec<String> = led.map(|(id, _)| id).into_iter().collect();
+        // What was meant for a removed view goes to no other view (ask#R1147).
+        let views = match removed {
+            Some(_) => vec![],
+            None => self.views_in_any_case(text)?,
+        };
+        for view in views {
+            if !all.contains(&view) {
+                all.push(view);
+            }
+        }
+        match self.only_one(text, all)? {
+            Some(id) => Ok(id),
+            None => Err(removed.unwrap_or_else(|| self.none(text))),
+        }
+    }
+
+    /// The view of this name is listed with the several datums that a text leads to (reach#R1241).
+    fn with_the_view(&self, text: &str, stop: Stop) -> Stop {
+        let Stop::Offered(_, next) = &stop else {
+            return stop;
+        };
+        let Told::Several(found, ..) = next.as_ref() else {
+            return stop;
+        };
+        match self.view_called(text) {
+            Ok(Called::View(view)) if !found.contains(&view) => {
+                let all: Vec<String> = found.iter().cloned().chain([view]).collect();
+                self.several(text, &all, 0)
+            }
+            Ok(_) => stop,
+            Err(other) => other,
+        }
+    }
+
+    /// Asks for the view that has exactly this name, as `view show` reads it.
+    fn view_called(&self, text: &str) -> Result<Called, Stop> {
+        let stop = match self.ask(&json!({ "do": "view", "view": text })) {
+            // It is also asked for by identity, which is no name of it.
+            Ok(view) if view["name"] != text => return Ok(Called::None),
+            Ok(view) => return Ok(Called::View(view["view"].as_str().unwrap_or_default().into())),
+            Err(stop) => stop,
+        };
+        match &stop {
+            Stop::Refused(refused) if refused["cause"] == "not-a-view" => Ok(Called::None),
+            Stop::Refused(refused) if refused["cause"] == "removed-view" => Ok(Called::Removed(stop)),
+            _ => Err(stop),
+        }
+    }
+
+    /// The views that are there and whose name differs from this text at most by case.
+    fn views_in_any_case(&self, text: &str) -> Result<Vec<String>, Stop> {
+        if self.views.borrow().is_none() {
+            let answer = self.ask(&json!({ "do": "views" }))?;
+            let all = answer["views"].as_array().into_iter().flatten();
+            let pair = |view: &Value| Some((view["name"].as_str()?.into(), view["id"].as_str()?.into()));
+            *self.views.borrow_mut() = Some(all.filter_map(pair).collect());
+        }
+        let small = caseless(text);
+        let views = self.views.borrow();
+        let like = views.iter().flatten().filter(|(name, _)| caseless(name) == small);
+        Ok(like.map(|(_, id)| id.clone()).collect())
+    }
+
+    /// Those that have this name, and the view that has it (reach#R1245).
+    pub fn having_with_views(&self, name: &str, any_case: bool) -> Result<Vec<String>, Stop> {
+        let mut all = self.having(name, any_case)?;
+        let views = match any_case {
+            true => self.views_in_any_case(name)?,
+            false => match self.view_called(name)? {
+                Called::View(view) => vec![view],
+                _ => vec![],
+            },
+        };
+        for view in views {
+            if !all.contains(&view) {
+                all.push(view);
+            }
+        }
+        Ok(all)
+    }
+
+    /// The name of a datum that is a view, as the command `view show` takes it: its identity once it was removed.
+    pub fn view_shown_as(&self, id: &str) -> Result<Option<String>, Stop> {
+        // A word of DNA is no view.
+        if !is_identity(id) {
+            return Ok(None);
+        }
+        // What is asked for as a view also matches by name, so the view that comes back has to be this datum.
+        let view = match self.ask(&json!({ "do": "view", "view": id })) {
+            Ok(view) if view["view"] == id => view,
+            Ok(_) => return Ok(None),
+            Err(Stop::Refused(refused)) if matches!(refused["cause"].as_str(), Some("not-a-view" | "removed-view")) => {
+                return Ok(None)
+            }
+            Err(stop) => return Err(stop),
+        };
+        let is_removed = !view["removed_by"][0].is_null();
+        Ok(Some(match view["name"].as_str() {
+            Some(name) if !is_removed => name.into(),
+            _ => id.into(),
+        }))
     }
 
     /// The one datum that has this name, when there is one.

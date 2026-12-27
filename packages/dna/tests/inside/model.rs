@@ -543,17 +543,34 @@ impl Answers<'_> {
         things
     }
 
+    /// K65. Where a datum has its place that says of a view that it includes or takes out something: where it was recorded,
+    /// or the last place of those that it replaced and that say so of the same two.
+    fn place_of_change(&self, entry: At, view: At, of: At) -> At {
+        let is_said = |one: &At| {
+            let names = |role: Role, what: At| self.world.named(*one, role).iter().any(|to| self.are_one(*to, what));
+            names(Role::View, view) && (names(Role::Includes, of) || names(Role::Excludes, of))
+        };
+        let before = self.world.named(entry, Role::Replaces).into_iter().filter(is_said);
+        let places = before.map(|one| self.place_of_change(one, view, of));
+        places.max().unwrap_or(entry)
+    }
+
     /// For each view, what it said last of each datum: that it includes it, or that it takes it out.
     fn all_changes(&self) -> Vec<Vec<Option<Role>>> {
         let count = self.world.all.len();
         let mut last = vec![vec![None; count]; count];
+        let mut places = vec![vec![(0, 0); count]; count];
         for entry in self.recorded().filter(|entry| self.holds(*entry)) {
             for role in [Role::Includes, Role::Excludes] {
                 for named in self.world.named(entry, Role::View) {
                     for what in self.world.named(entry, role) {
+                        let place = (self.place_of_change(entry, named, what), entry);
                         for view in (0..count).filter(|one| self.are_one(*one, named)) {
                             for of in (0..count).filter(|one| self.are_one(*one, what)) {
-                                last[view][of] = Some(role);
+                                if place >= places[view][of] {
+                                    places[view][of] = place;
+                                    last[view][of] = Some(role);
+                                }
                             }
                         }
                     }
@@ -576,6 +593,14 @@ impl Answers<'_> {
         })
     }
 
+    /// K65. What is in a view that includes this one: itself, or for a saying what it would bring in as an entry there.
+    fn gives(&self, at: At) -> BTreeSet<At> {
+        match self.world.is_thing(at) {
+            true => BTreeSet::from([at]),
+            false => self.brings_in(at, at),
+        }
+    }
+
     /// K65. All views at once, because they can include each other.
     fn fill_the_views(&mut self) {
         let world = self.world;
@@ -593,14 +618,14 @@ impl Answers<'_> {
                     if self.says(*view, *entry) != Some(Role::Includes) {
                         continue;
                     }
-                    more.extend(&self.about[*entry]);
+                    more.extend(self.gives(*entry));
                     if !all.iter().any(|one| self.are_one(*one, *entry) && self.stands(*one)) {
                         continue;
                     }
                     for membership in all.iter().filter(|one| self.puts_on(**one)) {
                         if world.named(*membership, Role::Set).contains(entry) {
                             for member in world.named(*membership, Role::Member) {
-                                more.extend(&self.about[member]);
+                                more.extend(self.gives(member));
                             }
                         }
                     }

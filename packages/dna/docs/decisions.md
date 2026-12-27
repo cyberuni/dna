@@ -1065,7 +1065,7 @@ The rules, as the design has them:
 
 The owner answered the questions that led there, and did not see the exact words. On a view through a view: "yes. That's what I envision with set theory." On using a field in a view, which includes it: "I would choose o16." On a value, which is shown and need not be inside: "yes". On corrections and removals, which hold for the whole store: "yes to all". On the build: "yes to both, build the new views for 0.2.0". The words "and what that is about" and "still holds" are of the agent, and came later.
 On who may do something the owner said: "don't couple `--by` with authorization." So nothing in the definition asks who recorded an entry. The older rules that do ask go with the switch.
-The agent wrote the definition out (K61 to K66 and R1192 to R1207 of the [store spec](../.agents/spec/store/README.md)). A datum is a thing or a saying, by the roles in which it names others. One role of a pair is enough: a datum with only a `subject`, such as the one that gives a story its timeline, is about that. The lists of newest things and notes ask for both (`Made`), and may have to follow at the switch.
+The agent wrote the definition out (K61 to K66 and R1192 to R1209 of the [store spec](../.agents/spec/store/README.md)). A datum is a thing or a saying, by the roles in which it names others. One role of a pair is enough: a datum with only a `subject`, such as the one that gives a story its timeline, is about that. The lists of newest things and notes ask for both (`Made`), and may have to follow at the switch.
 The definition is in the code as pure functions, which no command uses, and in the tests as a small model that shares nothing with them. The functions are public in the library, so no lint had to be switched off. DNA has no words yet for the view of a recording and for taking something out, because a new word needs a new form of the store.
 Alternatives: a list of authors, as today, where a person who leaves takes along what they recorded; and to give each view its own truth, where a removal could take away itself.
 What would change it: a view in which people miss something that they recorded there, or one that fills with things that nobody wanted.
@@ -1087,11 +1087,12 @@ What would change it: somebody who is surprised by one of them in a real view.
 
 **D167. A withdrawal or a removal brings nothing into a view.** Agent, on 2026-12-27, assumed. It takes effect with D165. Writing the definition out showed it.
 A removal is a saying about what it names, and a saying brings in what it is about. So Ada, who removes in a mission all that a program recorded there, would bring in with the removal the very things that should go. The owner agreed to that way of cleaning up ("good idea", Q120), and it would do nothing. So an entry brings in nothing that it reaches only by withdrawing or removing (K64). A replacement and a confirmation still bring in what they name: whoever rewrites a note of another view finds it where they did so. What is lost: a fact that is withdrawn in a view where nothing else is about its thing is not seen there, but by a question for history.
-Eight more cases that the design does not name:
+Nine more cases that the design does not name:
 
 - A recording brings in nothing itself. Else a withdrawn fact would stay through its recording.
-- A saying that is included, or is on an included list, brings in what it is about. Else including it would show nothing.
+- A saying that is included, or is on an included list, brings in what it would bring in as an entry of the view (R1209). Else including it would show nothing. When it is corrected, the view has what the correction is about, and when it is removed, nothing. Else the view would keep somebody with nothing in it that tells why.
 - Only including the thing itself undoes taking it out. A list, a view or a fact that is included later does not.
+- A correction of what the view said keeps the place of what it corrects (R1208). Somebody who only mends the start of an old inclusion does not decide again about the thing, so a later taking out goes on. A thing that is new in the correction is a new word of the view.
 - A word of DNA cannot be taken out. Without `name`, nothing in the view would have one.
 - Scope does not matter for what a view says (K61). It is the rule of an alias. With closed scopes, a question about a story would find nothing that the view includes. A point of a story is no date, so for such a question dates are read at their end, as they are for a removal (store#K60).
 - Who is on an included list is another matter, because stories have lists too. Tom joins the crew at the fifth chapter. So a question about that story finds Tom from there on, and a question about no story does not (R1206). Who is on the list in no story is found in both.
@@ -1148,3 +1149,21 @@ The list of the aliases of a datum called the same time `since`. Of a fact, `sin
 What programs get over the service keeps `at`, and so does `do` as JSON. So a program does not have to change how it reads times when it takes a newer DNA. The client of 0.1.0 itself is refused, whatever the word is. Chosen by the coordinating agent.
 Alternatives: `created_at`; both words beside each other for programs, which says one thing twice in each answer.
 What would change it: a new form of the requests, which could use the same word for programs.
+
+**D170. The name of a view names a datum.** Agent, on 2026-12-27, after the owner's answer to Q139 of the coordinating agent: "View is a datum, and \"current\" or \"current_date\" is just a field. Just like in Asana, the project has fields for tasks, but itself can also has fields to record information about itself." The owner did not say how a command reads the name of a view. That is assumed here.
+`dna view show main` worked, and `dna fact add main current_date=0893-06-01` said that `main` was no name of a datum. So a person had to find the identity of the view first. Now every command that takes a datum takes the name of a view too. The name is read without letter case when nothing is exact, as the name of any datum is. A view need not include itself to be named.
+The requests that programs send keep their form: they take identities, and `view` takes a name. The client and the tools for agents resolve no names, so they did not change.
+Alternatives: a `name` fact in each view, which needs a change to each store that exists; the name read by the question `named`, which would also change what programs get and who `--by` can mean.
+What would change it: views that are named by their field `name`, like other things.
+
+**D171. A text that could mean a thing or a view is refused.** Agent, on 2026-12-27. Assumed.
+Two datums of one name are refused with the list of both. The same holds when one of them is a view. A script that named a thing keeps working while no view has a like name. When one has, it is refused, and never comes to mean the view. An alias or a word that is exactly the text is read first, as before. A removed view is not in the way, as the name of no removed datum is.
+`datum add` with the name of a view says so, as it does for the name of any datum.
+A name is looked up at the moment it is used. Once it no longer leads to the thing, such as after the thing was removed, it leads to the view, as it would lead to another thing of that name today. A rule for views alone would be a special rule. The judge of the specs called this wrong behavior. The coordinating agent counted it as following the rule for names, and the owner has not seen it (reach Q149).
+Alternatives: the thing is read without a word, so a person who types the name of the view changes the wrong datum; the view is read, so a script that named a thing changes meaning.
+What would change it: a way to say in a command that a view is meant, or a rule that no thing may be named like a view.
+
+**D172. A hint never makes a command fail.** Agent, on 2026-12-27. Assumed.
+A review found that `fact add` recorded a fact and then said that it was refused, so a retry recorded it twice. A word that could link is looked up after the fact is recorded, and that lookup was refused for the name of a removed view. What only adds a hint is now left out when it cannot be worked out, whatever the cause.
+Alternatives: each lookup is done before the write, which refuses a write for the sake of a hint; only the refusal for a removed view is caught, which leaves the next one.
+What would change it: a hint that a person cannot do without, which then belongs in the answer that the write gives.

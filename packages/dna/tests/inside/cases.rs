@@ -761,15 +761,100 @@ fn an_entry_that_ended_still_brings_in() {
     assert!(world.sees(mission, tom) && world.sees(mission, was) && world.sees(mission, ben));
 }
 
-/// K65: a correction of what a view said is regarded by when it was recorded itself.
+/// R1208: the view includes Tom, takes them out, and somebody corrects the older of the two, or the other way round.
 #[test]
-fn a_correction_of_an_inclusion_is_the_last_that_the_view_said() {
+fn a_correction_of_what_a_view_said_keeps_its_place() {
+    for is_out in [true, false] {
+        let (mut world, main, mission) = two_views();
+        let [tom, ben, date] = [(); 3].map(|()| world.thing(Some(main)));
+        let excludes = world.excludes;
+        let (old, new) = if is_out {
+            (v::INCLUDES, excludes)
+        } else {
+            (excludes, v::INCLUDES)
+        };
+        let first = world.say(Some(mission), &[(v::VIEW, mission), (old, tom)]);
+        let second = world.say(Some(mission), &[(v::VIEW, mission), (new, tom)]);
+        assert_eq!(world.sees(mission, tom), !is_out);
+        let corrects = |one: usize, role: Id, who: usize| {
+            [(v::VIEW, mission), (role, who), (v::BECAUSE, date), (v::REPLACES, one)]
+        };
+        // Also a correction of the correction, and one in another view.
+        let again = world.say(Some(mission), &corrects(first, old, tom));
+        assert_eq!(world.sees(mission, tom), !is_out);
+        let again = world.say(Some(main), &corrects(again, old, tom));
+        assert_eq!(world.sees(mission, tom), !is_out);
+        // A thing that is new in the correction is said by the correction.
+        world.say(Some(mission), &[(v::VIEW, mission), (new, ben)]);
+        let both = [&corrects(again, old, tom)[..], &[(old, ben)]].concat();
+        let both = world.say(Some(mission), &both);
+        assert_eq!([tom, ben].map(|who| world.sees(mission, who)), [!is_out, is_out]);
+        // Once the newer one is gone, the older one decides, at the place that it always had.
+        let gone = world.say(Some(mission), &[(v::REMOVES, second)]);
+        assert_eq!(world.sees(mission, tom), is_out);
+        world.say(Some(mission), &[(v::REMOVES, gone)]);
+        // A correction that is removed says nothing, and what it corrected stays corrected.
+        world.say(Some(mission), &[(v::REMOVES, both)]);
+        assert_eq!([tom, ben].map(|who| world.sees(mission, who)), [!is_out; 2]);
+        // One that corrects both has the place of the later one.
+        let later = world.say(Some(mission), &[(v::VIEW, mission), (old, tom)]);
+        assert_eq!(world.sees(mission, tom), is_out);
+        let of_both = [&corrects(second, new, tom)[..], &[(v::REPLACES, later)]].concat();
+        world.say(Some(mission), &of_both);
+        assert_eq!(world.sees(mission, tom), !is_out);
+    }
+}
+
+/// R1208: what was said of another view is no earlier word of this one.
+#[test]
+fn a_correction_that_names_another_view_is_new_there() {
     let (mut world, main, mission) = two_views();
     let tom = world.thing(Some(main));
-    let inclusion = world.include(mission, tom);
+    let other = world.include(main, tom);
     world.exclude(mission, tom);
-    assert!(!world.sees(mission, tom));
-    let again = [(v::VIEW, mission), (v::INCLUDES, tom), (v::REPLACES, inclusion)];
-    world.say(Some(mission), &again);
+    let moved = [(v::VIEW, mission), (v::INCLUDES, tom), (v::REPLACES, other)];
+    world.say(Some(main), &moved);
     assert!(world.sees(mission, tom));
+}
+
+/// R1209: an included saying brings in what it would bring in as an entry of the view.
+#[test]
+fn an_included_saying_goes_with_its_correction() {
+    let (mut world, main, mission) = two_views();
+    let [crew, tom, ben, ann, list] = [(); 5].map(|()| world.thing(Some(main)));
+    let on_crew = |who: usize| [(v::SET, crew), (v::MEMBER, who)];
+    let wrong = world.say(Some(main), &on_crew(tom));
+    // The same for a saying that is on an included list.
+    let listed = world.say(Some(main), &on_crew(ann));
+    world.include(mission, wrong);
+    world.include(mission, list);
+    world.say(Some(main), &[(v::SET, list), (v::MEMBER, listed)]);
+    assert!(world.sees(mission, tom) && world.sees(mission, wrong) && world.sees(mission, ann));
+    let right = world.say(Some(main), &[&on_crew(ben)[..], &[(v::REPLACES, wrong)]].concat());
+    assert!(!world.sees(mission, tom) && world.sees(mission, ben) && world.sees(mission, right));
+    for gone in [right, listed] {
+        world.say(Some(main), &[(v::REMOVES, gone)]);
+    }
+    assert!([tom, ben, ann, crew].iter().all(|at| !world.sees(mission, *at)));
+    assert!([tom, ben, ann, crew]
+        .iter()
+        .all(|at| world.sees_at(history(&world), mission, *at)));
+}
+
+/// K64: an entry is replaced on two ways that lead to one datum, and each way says something else.
+#[test]
+fn each_way_from_an_entry_to_what_stands_in_its_place_counts() {
+    for is_first in [true, false] {
+        let (mut world, main, mission) = two_views();
+        let [crew, tom, ben] = [(); 3].map(|()| world.thing(Some(main)));
+        let first = world.say(Some(mission), &[(v::SET, crew), (v::MEMBER, tom)]);
+        let second = world.say(Some(main), &[(v::SET, crew), (v::MEMBER, ben), (v::REPLACES, first)]);
+        assert!(!world.sees(mission, tom) && world.sees(mission, ben));
+        let mut both = [(v::REPLACES, first), (v::REPLACES, second)];
+        if is_first {
+            both.reverse();
+        }
+        world.say(Some(main), &both);
+        assert!(world.sees(mission, tom) && world.sees(mission, ben));
+    }
 }

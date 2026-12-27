@@ -2182,6 +2182,8 @@ Ten cases that a reader answered from the specs alone, 2026-12-27: said more pla
 
 Cold judge, 2026-12-27, next round: J4, a store in which no view includes anybody. The command was refused there already. Updated: text.
 
+Cold judge, 2026-12-27: J6 and J7, the second failed round in a row, so the rule was thought through anew ([Q152](https://github.com/cyberuni/dna/pull/174#issuecomment-8121941576)). In place of a list of what is offered in which case, `view show` offers only what would succeed, and a view is removed and brought back from another one. The program now asks before it offers. Decided by the coordinating agent. Updated: text.
+
 ## R1181
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
@@ -2205,6 +2207,8 @@ Ten cases that a reader answered from the specs alone, 2026-12-27: said more pla
 Cold judge, 2026-12-27, by the rule of [Q152](https://github.com/cyberuni/dna/pull/174#issuecomment-8121941576): passed, with wording left (J2). Updated: text.
 
 Cold judge, 2026-12-27, next round: J5, a store in which no view includes anybody. The command was refused there already. Updated: text.
+
+Cold judge, 2026-12-27: J6 and J7, the second failed round in a row, so the rule was thought through anew ([Q152](https://github.com/cyberuni/dna/pull/174#issuecomment-8121941576)). In place of a list of what is offered in which case, `view show` offers only what would succeed, and a view is removed and brought back from another one. The program now asks before it offers. Decided by the coordinating agent. Updated: text.
 
 ## R1182
 

@@ -372,6 +372,14 @@ fn a_view_that_includes_nobody_takes_no_request_away() {
             "{there}"
         );
     }
+    // It is told before, and then nothing is recorded.
+    let before = both.last();
+    let only_tell = json!({ "do": "remove", "datum": mission, "by": ada, "view": "main", "only_tell": true });
+    assert_eq!(
+        both.ask(only_tell),
+        json!({ "only_told": true, "removes": [mission], "names": { mission.clone(): "mission" } })
+    );
+    assert_eq!(both.last(), before);
     // A view that includes somebody is still removed only by one of them.
     let of_others = json!({ "do": "remove", "datum": mission, "by": made["tom"], "view": "main" });
     assert_eq!(both.refused(of_others), "not-allowed", "R1137");

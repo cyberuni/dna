@@ -142,6 +142,25 @@ fn is_of_nobody(entry: &Value) -> bool {
     is_empty("includes") && is_empty("excluded")
 }
 
+/// The view in which another one is removed or brought back: of the others that include somebody, the first one that
+/// includes who acts, or else the first one. Those that were removed are not among `views`.
+fn other_view<'v>(views: &'v [Value], id: &str, by: Option<&str>) -> Option<&'v str> {
+    let others = || views.iter().filter(|view| view["id"] != id && includes_somebody(view));
+    let knows = |view: &&Value| by.is_some_and(|by| strings(&view["includes"]).iter().any(|one| one == by));
+    others().find(knows).or_else(|| others().next()).and_then(called)
+}
+
+/// A view that includes who makes it, which is what helps where no other one includes anybody. It names itself as the view in
+/// use, because DNA_VIEW can name one in which nothing can be recorded.
+fn a_new_view(by: Word) -> Vec<Word> {
+    let words = command(&["view", "add"]);
+    [
+        words,
+        vec![NAME.into(), "--by".into(), by, "--view".into(), NAME.into()],
+    ]
+    .concat()
+}
+
 /// Those of whom a view includes that a text stands for there, by a name or an alias: first exactly, and then without
 /// regard to letter case (store#R31).
 pub fn included_as(names: &Names<'_>, view: &str, included: &[&str], text: &str) -> Result<Vec<String>, Stop> {
@@ -630,6 +649,10 @@ fn acting(names: &Names<'_>, included: &[String], view: &str, text: &str) -> Res
         false => {
             let message = format!("the view {view} does not include {text:?}, so {text:?} cannot change it");
             let refused = json!({ "cause": "not-included", "message": message, "found": [by] });
+            if included.is_empty() {
+                // Nobody can include anybody there.
+                return Err(Stop::offered(refused, Told::Views));
+            }
             Err(Stop::offered(refused, Told::Include(vec![by], view.into())))
         }
     }
@@ -762,52 +785,58 @@ impl Show {
         if was_excluded && !self.history {
             told.steps.command(&[shown, command(&["--history"])].concat(), None);
         }
-        if is_erased {
-            told.steps.offer(&["view", "list"], None);
-        } else if let Some(removal) = removals.first() {
-            let views = views_of(&names)?;
-            if let Some(other) = views.iter().find(|view| includes_somebody(view)).and_then(called) {
-                let words = vec![
-                    "datum".into(),
-                    "remove".into(),
-                    removal.clone().into(),
-                    "--by".into(),
-                    IDENTITY.into(),
-                ];
-                told.steps.command(&words, Some(other));
-            }
-        } else if is_of_nobody && names.stays(answer["view"].as_str().unwrap_or_default()).is_some() {
-            told.steps.offer(&["view", "list"], None);
-        } else if is_of_nobody {
-            // Nobody can say anything of it, so all that helps is that its author removes it.
-            let words = [
-                vec!["view".into(), "remove".into(), written(&self.view)],
-                command(&["--by"]),
-            ]
-            .concat();
-            let views = views_of(&names)?;
-            if let Some(other) = views.iter().find(|view| includes_somebody(view)).and_then(called) {
-                let author = answer["recording"]["by"].as_str().unwrap_or_default();
-                told.steps
-                    .command(&[words, vec![author.to_owned().into()]].concat(), Some(other));
-            }
-        } else {
-            let view = called(&answer).filter(|_| answer["name"].is_string());
-            told.steps.offer(&["datum"], view.or_else(|| answer["view"].as_str()));
-        }
-        let words = vec![
-            "view".into(),
-            "change".into(),
-            written(&self.view),
-            "--include".into(),
-            NAME.into(),
-            "--by".into(),
-            IDENTITY.into(),
-        ];
-        if removals.is_empty() && !is_of_nobody {
-            told.steps.command(&words, None);
-        }
+        self.offers(cli, &answer, &mut told)?;
         cli.out.shown(told);
+        Ok(())
+    }
+
+    /// Only commands that would succeed, each with the view that it runs in (reach#R1180).
+    fn offers(&self, cli: &Cli<'_>, answer: &Value, told: &mut Shown<'_>) -> Result<(), Stop> {
+        let id = answer["view"].as_str().unwrap_or_default();
+        let included = answer["includes"][0]["datum"].as_str();
+        let removals = strings(&answer["removed_by"]);
+        if let (Some(_), true) = (included, removals.is_empty()) {
+            let view = called(answer).filter(|_| answer["name"].is_string());
+            told.steps.offer(&["datum"], view.or(Some(id)));
+            let change = [
+                vec!["view".into(), "change".into(), written(&self.view)],
+                vec!["--include".into(), NAME.into(), "--by".into(), IDENTITY.into()],
+            ];
+            told.steps.command(&change.concat(), None);
+            return Ok(());
+        }
+        let views = views_of(&cli.names(None))?;
+        // Whom the view includes decides on it, or who recorded it, when it never included anybody.
+        let author = answer["recording"]["by"].as_str().filter(|_| is_of_nobody(answer));
+        let Some(other) = other_view(&views, id, author) else {
+            told.steps.command(&a_new_view(IDENTITY.into()), None);
+            return Ok(());
+        };
+        let (words, datum): (Vec<Word>, &str) = match removals.first() {
+            Some(removal) => (command(&["datum", "remove", removal, "--by"]), removal),
+            None => {
+                let words = vec!["view".into(), "remove".into(), written(&self.view), "--by".into()];
+                (words, id)
+            }
+        };
+        let can = |by: &str| {
+            let request = json!({ "do": "remove", "datum": datum, "by": by, "view": other, "only_tell": true });
+            match cli.names(None).ask(&request) {
+                Err(stop) if cause(&stop) == "trouble" => Err(stop),
+                told => Ok(told.is_ok()),
+            }
+        };
+        let by = match included.or(author) {
+            Some(by) if can(by)? => Some(by),
+            _ => None,
+        };
+        match by {
+            Some(by) => {
+                let by = author.map_or(IDENTITY.into(), |_| by.to_owned().into());
+                told.steps.command(&[words, vec![by]].concat(), Some(other));
+            }
+            None => told.steps.offer(&["view", "list"], None),
+        }
         Ok(())
     }
 }
@@ -823,31 +852,27 @@ impl Remove {
             .map(Into::into)
             .collect();
         let views = views_of(&its_own)?;
-        let others = views.iter().filter(|view| view["id"] != id.as_str());
-        let others: Vec<&Value> = others.filter(|view| includes_somebody(view)).collect();
+        let first = other_view(&views, &id, None);
+        if first.is_none() && entry["removed_by"][0].is_null() {
+            return Err(its_own.stays(&id).unwrap_or_else(|| self.nowhere()));
+        }
         let by = match is_of_nobody(&entry) {
             // Nobody has a name there, so who acts is read in another view. DNA says whether they recorded it.
-            true => {
-                let of_others = others.first().and_then(|view| called(view));
-                cli.names(of_others).person(&self.by)
-            }
+            true => cli.names(first).person(&self.by),
             false => acting(&cli.names(Some(&id)), &included, &self.name, &self.by),
         };
         let by = by.map_err(|stop| its_own.stays(&id).unwrap_or(stop))?;
         // A view that includes who does this can also bring the other one back by the same name.
-        let knows = |view: &&&Value| strings(&view["includes"]).contains(&by);
-        let other = others
-            .iter()
-            .find(knows)
-            .or(others.first())
-            .and_then(|view| called(view));
+        let other = other_view(&views, &id, Some(&by));
         let used = self.view.as_deref().or(other).unwrap_or(&id);
         if self.view.is_some() {
             // Nothing is done in a view that was removed.
             cli.names(Some(used)).view_entry()?;
         }
         let request = json!({ "do": "remove", "datum": id, "by": by, "view": used });
-        let answer = its_own.ask(&request).map_err(|stop| self.refused(stop, other))?;
+        let answer = its_own
+            .ask(&request)
+            .map_err(|stop| self.refused(&its_own, stop, (request["datum"].as_str(), &by, other)))?;
         if cli.out.is_json() {
             cli.out.json(&answer);
             return Ok(());
@@ -871,12 +896,33 @@ impl Remove {
         Ok(())
     }
 
-    /// The view in use is not removed, so another one is named. The one that always stays has no such command.
-    fn refused(&self, stop: Stop, other: Option<&str>) -> Stop {
+    /// There is no view in which this could be done.
+    fn nowhere(&self) -> Stop {
+        let message = format!(
+            "a view is removed from another one, and no other view includes anybody. To remove {:?}, set up a view that \
+             includes somebody first",
+            self.name
+        );
+        let refused = json!({ "cause": "no-view", "message": message });
+        // By a name, a new person would be made, who did not record anything.
+        let by = match is_identity(&self.by) {
+            true => written(&self.by),
+            false => IDENTITY.into(),
+        };
+        Stop::offered(refused, Told::Commands(vec![a_new_view(by)], None))
+    }
+
+    /// The view in use is not removed, so another one is named, when it can be done from there. The one that always stays has
+    /// no such command.
+    fn refused(&self, names: &Names<'_>, stop: Stop, (id, by, other): (Option<&str>, &str, Option<&str>)) -> Stop {
         let name = &self.name;
         let Some(other) = other.filter(|_| cause(&stop) == "view-in-use") else {
             return stop;
         };
+        let from_there = json!({ "do": "remove", "datum": id, "by": by, "view": other, "only_tell": true });
+        if let Err(why) = names.ask(&from_there) {
+            return why;
+        }
         let message = format!("{name:?} is the view in use. Name another one with --view");
         let words = [
             vec!["view".into(), "remove".into(), written(name)],

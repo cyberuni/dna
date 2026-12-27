@@ -263,7 +263,8 @@ impl Request {
         use Request::{Capture, ChangeView, Copy, Drop, Edit, Erase, NewView, Post, Remove};
         match self {
             Erase(asked) => !asked.only_tell,
-            NewView(_) | ChangeView(_) | Capture(_) | Post(_) | Edit(_) | Drop(_) | Copy(_) | Remove(_) => true,
+            Remove(asked) => !asked.only_tell,
+            NewView(_) | ChangeView(_) | Capture(_) | Post(_) | Edit(_) | Drop(_) | Copy(_) => true,
             _ => false,
         }
     }
@@ -604,6 +605,9 @@ impl TryFrom<WrittenWay> for AskedWay {
 #[serde(deny_unknown_fields)]
 pub struct AskedRemove {
     pub datum: String,
+    /// Removes nothing, and answers what the removal would name, or why it would be refused.
+    #[serde(default)]
+    pub only_tell: bool,
     pub by: Option<String>,
     pub why: Option<String>,
     pub view: Option<String>,

@@ -170,7 +170,7 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             }
             Ok(told)
         }
-        Request::Remove(asked) => remove(store, asked, now),
+        Request::Remove(asked) if !asked.only_tell => remove(store, asked, now),
         Request::NewView(asked) => {
             let capture = people::to_new_view(store, asked, now)?;
             let capture = capture
@@ -209,8 +209,17 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
 /// How many facts are looked at that link to what is removed.
 const MOST_LINKS: usize = 100_000;
 
-/// Takes a datum away or brings it back, and tells what is there afterwards (R1138).
-fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answer {
+fn removed_by_capture(names: &Names<'_>, capture: &Capture) -> Vec<String> {
+    let links = capture.datums.iter().flat_map(|datum| &datum.links);
+    let removes = links.filter(|link| link.role == Ref::Held(v::REMOVES));
+    removes
+        .filter_map(|link| link.to.held())
+        .map(|id| names.text(id))
+        .collect()
+}
+
+/// What a removal is going to capture, or why it is refused. The store has to be in one state meanwhile.
+fn to_remove(store: &dyn Store, asked: &request::AskedRemove, now: i64) -> Result<(Removing, Settings), Failure> {
     let (id, by, why, settings) = {
         let names = Names::of(store)?;
         let by = person(names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?)?;
@@ -226,10 +235,7 @@ fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answ
             },
         )
     };
-    let mut removing = None;
-    store.at_one_state(&mut || removing = Some(Removing::of(&*store, &settings, id, by, why)))?;
-    let removing = removing.ok_or_else(|| Refusal::Trouble("the datum was not looked at".into()))?;
-    let removing = match removing {
+    let removing = match Removing::of(store, &settings, id, by, why) {
         Err(RemoveRefusal::Already(id, by)) => {
             let names = Names::of(store)?;
             let mut each = vec![];
@@ -249,6 +255,15 @@ fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answ
         }
         removing => removing?,
     };
+    Ok((removing, settings))
+}
+
+/// Takes a datum away or brings it back, and tells what is there afterwards (R1138).
+fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answer {
+    let mut planned = None;
+    store.at_one_state(&mut || planned = Some(to_remove(&*store, asked, now)))?;
+    let planned = planned.ok_or_else(|| Refusal::Trouble("the datum was not looked at".into()))?;
+    let (removing, settings) = planned?;
     let written = store.capture(&removing.capture, now)?;
     let names = Names::of(store)?;
     let reader = Reader::new(&*store, &settings)?;
@@ -293,8 +308,7 @@ fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answ
     let counts = is_of_views || reader.stands(removal)?;
     let told = json!({
         "removal": names.text(removal),
-        "removes": removing.capture.datums[0].links.iter().filter(|link| link.role == Ref::Held(v::REMOVES))
-            .filter_map(|link| link.to.held()).map(|id| names.text(id)).collect::<Vec<_>>(),
+        "removes": removed_by_capture(&names, &removing.capture),
         "taken_away": names.texts(&gone),
         "brought_back": names.texts(if removing.is_undo && counts { &back } else { &[] }),
         "still_removed_by": still,
@@ -1292,6 +1306,10 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             json!({
                 "answers": shown, "more": next.is_some(), "next": next, "history_dropped": derived.history_dropped,
             })
+        }
+        Request::Remove(asked) if asked.only_tell => {
+            let (removing, _) = to_remove(store, asked, now)?;
+            json!({ "only_told": true, "removes": removed_by_capture(&names, &removing.capture) })
         }
         Request::Erase(asked) if asked.only_tell => {
             let (mut told, _) = forget::plan_erasure(store, Id::BEFORE_MINTED, now, &to_erasure(&names, asked)?)?;

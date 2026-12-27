@@ -1,10 +1,12 @@
 name: deploy-docs
 
-# Publishes the site to the root of the gh-pages branch, keeping the PR previews under pr-preview/.
+# Publishes the site to the gh-pages branch, at two addresses (D161), and keeps the PR previews under pr-preview/:
+#   /dna/       the released version, from the branch `released-site`, which the workflow `release` makes begin at each release
+#   /dna/next/  the next version, from `main`
 # Pages must serve the gh-pages branch: see "Switching Pages source" in repobuddy/.github's README.
 on:
   push:
-    branches: [main]
+    branches: [main, released-site]
     paths:
       - 'apps/web/**'
       - 'packages/dna/Cargo.toml'
@@ -15,7 +17,10 @@ on:
 permissions: {}
 
 jobs:
-  deploy:
+  root:
+    # Until 0.2.0 the site at /dna/ follows `main`. The pull request that prepares 0.2.0 changes this to
+    # refs/heads/released-site, and removes this comment. Nothing else is needed, and `release` checks it.
+    if: github.ref == 'refs/heads/main'
     uses: repobuddy/.github/.github/workflows/pnpm-pages-deploy.yml@v2
     permissions:
       contents: write # push to gh-pages
@@ -23,3 +28,16 @@ jobs:
       publish-dir: apps/web/dist
       build-command: pnpm --filter @cyberuni/web build
       node-version: '24'
+      # Without this, publishing /dna/ would delete /dna/next/.
+      keep-folders: next
+
+  next:
+    if: github.ref == 'refs/heads/main'
+    uses: repobuddy/.github/.github/workflows/pnpm-pages-deploy.yml@v2
+    permissions:
+      contents: write # push to gh-pages
+    with:
+      publish-dir: apps/web/dist
+      build-command: pnpm --filter @cyberuni/web build
+      node-version: '24'
+      folder: next

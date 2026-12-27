@@ -5,7 +5,15 @@ Guidance for the documentation site.
 ## What this is
 
 `@cyberuni/web` is the Astro and Starlight site that explains DNA. `.github/workflows/deploy-docs.yml`
-publishes it to <https://cyberuni.github.io/dna/> when it changes on `main` (D100).
+publishes it (D100), to two addresses (D161):
+
+| Address | Shows | Published from |
+| --- | --- | --- |
+| <https://cyberuni.github.io/dna/> | the released version | the branch `released-site`, or `main` until release 0.2.0 |
+| <https://cyberuni.github.io/dna/next/> | the next version, with a banner that says so | `main` |
+
+`src/lib/next.ts` makes the banner, so no page mentions it. The build fails for a page named `next`. How a release starts the branch
+`released-site`, and how a text on it is mended, is in [`design.md`](../../packages/dna/docs/design.md).
 
 `base` is `/dna`, so the dev server also serves pages under that prefix
 (`http://localhost:4321/dna/`), not at the root.

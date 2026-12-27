@@ -138,6 +138,8 @@ struct Loader {
     waiting: Vec<Capture>,
     waiting_from: u64,
     me: Id,
+    /// The view in use, in which everything is recorded.
+    view: Option<Id>,
     agents: Vec<Id>,
 }
 
@@ -152,6 +154,7 @@ impl Loader {
             by: Some(self.me.into()),
             from: self.agents.get(from).map(|agent| Ref::Held(*agent)),
             why: None,
+            view: self.view,
             unless: vec![],
         });
         if self.next - self.waiting_from >= BATCH as u64 {
@@ -218,6 +221,7 @@ fn load(folder: &Path, count: usize) {
         waiting: vec![],
         waiting_from: next,
         me,
+        view: None,
         agents: vec![],
     };
     loader.agents = loader.named("agent", AGENTS);
@@ -234,6 +238,7 @@ fn load(folder: &Path, count: usize) {
     };
     let working = working.capture(&loader.store).unwrap();
     let view = loader.put(working.datums);
+    loader.view = Some(view);
 
     let things = loader.named("thing", PROBES);
     let threads = loader.named("thread", PROBES);
@@ -736,13 +741,14 @@ fn connecting(reader: &Reader<'_, Sqlite>, named: [(Option<Id>, Id); 2]) -> usiz
 fn capture(folder: &Path, group: usize, seconds: usize) {
     const RATE: usize = 300;
     let names = kept(folder);
-    let (me, field) = (names["fixed"][1], names["fixed"][2]);
+    let (view, me, field) = (names["fixed"][0], names["fixed"][1], names["fixed"][2]);
     let things = &names["things"];
     let mut store = Sqlite::open(&file(folder)).unwrap();
     let mut captures = |from: usize| {
         let one = |at: usize| Capture {
             datums: vec![NewDatum::fact(things[at % things.len()], field).with("a small fact")],
             by: Some(me.into()),
+            view: Some(view),
             ..Default::default()
         };
         let group: Vec<Capture> = (from..from + group).map(one).collect();
@@ -883,6 +889,7 @@ fn check(folder: &Path) {
         let capture = Capture {
             datums: vec![NewDatum::saying("during a check")],
             by: Some(me.into()),
+            view: Some(names["fixed"][0]),
             ..Default::default()
         };
         store.capture(&capture, START + 1_000_000_000_000_000).unwrap();
@@ -922,6 +929,7 @@ fn started(folder: &Path) -> (Loader, Id) {
         dice: Dice(7),
         waiting: vec![],
         me: view.recording.by,
+        view: Some(view.ids()[0]),
         agents: vec![],
     };
     (loader, view.ids()[0])

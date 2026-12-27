@@ -115,6 +115,7 @@ pub fn recording(names: &Names<'_>, recording: &Recording) -> Value {
         "by": names.text(recording.by),
         "from": recording.from.map(|id| names.text(id)),
         "why": recording.why.map(|id| names.text(id)),
+        "view": recording.view.map(|id| names.text(id)),
     })
 }
 

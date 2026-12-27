@@ -1,7 +1,7 @@
 use super::record;
 use crate::{
     ask::{person, Made, Network, Refusal, Schema, Toward},
-    capture::{lasting_among, runner, Written},
+    capture::{lasting_among, runner, view_to_record_in, Written},
     datum::{vocabulary as v, Content, Datum, Id, Link, Recording},
 };
 use std::collections::HashSet;
@@ -277,12 +277,15 @@ pub fn plan_erasure<N: Network + ?Sized>(
         return Ok((planned, None));
     }
     let at = last.map_or(now, |last| now.max(last.at + 1));
+    // Asked before anything is erased, so a view that goes here is still one.
+    let view = view_to_record_in(network, request.view)?;
     let recording = Recording {
         id: next.later(1),
         at,
         by: request.by,
         from: None,
         why: request.why,
+        view,
     };
     // One that was erased before and has nothing else is named again, so that the record says what it is.
     let named = match planned.erased.is_empty() {
@@ -626,7 +629,7 @@ fn find_left<N: Network + ?Sized>(network: &N, planned: &mut Erased) -> Result<(
     named.sort_unstable();
     let mut left: Vec<Left> = vec![];
     let mut looked_at = 0;
-    let by_dna = [v::RECORDED, v::ERASED, v::DROPPED, v::COPIED];
+    let by_dna = [v::RECORDED, v::RECORDED_IN, v::ERASED, v::DROPPED, v::COPIED];
     'named: for to in &named {
         for role in network.roles(*to)? {
             if by_dna.contains(&role) {

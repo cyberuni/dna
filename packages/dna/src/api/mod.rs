@@ -315,6 +315,7 @@ pub fn to_copy(store: &dyn Store, asked: &AskedCopy) -> Result<copy::Request, Fa
     Ok(copy::Request {
         by: person(held(asked.by.as_ref().ok_or_else(Failure::no_author)?)?)?,
         why: asked.why.as_ref().map(held).transpose()?,
+        view: names.view(asked.view.as_deref())?,
         place: asked.place.clone().into(),
     })
 }
@@ -1393,6 +1394,7 @@ fn to_post(store: &dyn Store, asked: &request::NewPost, now: i64) -> Result<Capt
         by: Some(by),
         from: held(&asked.from)?,
         why: held(&asked.why)?,
+        view: names.view(asked.view.as_deref())?,
         unless: to_unless(&names, &asked.unless, now)?,
     })
 }
@@ -1445,6 +1447,7 @@ pub fn to_capture(store: &dyn Store, asked: &request::NewCapture, now: i64) -> R
         by: named(&asked.by)?,
         from: named(&asked.from)?,
         why: named(&asked.why)?,
+        view: names.view(asked.view.as_deref())?,
         unless: to_unless(&names, &asked.unless, now)?,
     })
 }

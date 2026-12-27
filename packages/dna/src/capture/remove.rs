@@ -92,6 +92,7 @@ impl Removing {
             datums: vec![removal.link(v::STARTS_AT, Ref::Recording)],
             by: Some(by.into()),
             why: why.map(Ref::Held),
+            view: settings.view,
             ..Capture::default()
         };
         Ok(Removing {

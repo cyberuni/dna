@@ -52,6 +52,7 @@ fn begin(store: &mut Sqlite, place: &Path, me: Id) -> Result<Begun, CopyRefusal>
         place: place.into(),
         by: me,
         why: None,
+        view: None,
     };
     store.begin_copy(&request, NOW)
 }
@@ -667,6 +668,98 @@ fn a_check_names_what_is_wrong_and_changes_nothing() {
         }
     }
     assert!(missed.is_empty(), "{missed:#?}");
+}
+
+/// Each row of what is brought into a view is worked out again from the datums (copy#R725, decisions#D181).
+#[test]
+fn a_check_finds_a_row_of_a_view_that_was_taken_out_or_added() {
+    let folder = tempfile::tempdir().unwrap();
+    let whole = folder.path().join("whole.dna");
+    let (mut store, me) = new(&whole);
+    let main = store.last().unwrap().unwrap().view.unwrap();
+    let mission = NewView {
+        name: "mission".into(),
+        by: Some(Who::Held(me)),
+        include: vec![Who::Held(me)],
+        ..Default::default()
+    };
+    let mission = store.capture(&mission.capture(&store).unwrap(), NOW).unwrap().datums[0].id;
+    let (tom, ben, crew) = (
+        say(&mut store, "Tom", me),
+        say(&mut store, "Ben", me),
+        say(&mut store, "crew", me),
+    );
+    let mut on = |who: Id, view: Id, replaces: Option<Id>| {
+        let mut member = NewDatum::saying(1i64).link(v::MEMBER, who).link(v::SET, crew);
+        if let Some(old) = replaces {
+            member = member.link(v::REPLACES, old);
+        }
+        let capture = Capture {
+            datums: vec![member],
+            by: Some(me.into()),
+            view: Some(view),
+            ..Default::default()
+        };
+        store.capture(&capture, NOW).unwrap().ids()[0]
+    };
+    // Replaced from the other view, so the replacement is in both.
+    let first = on(tom, mission, None);
+    let second = on(ben, main, Some(first));
+    assert_eq!(store.check().unwrap().problems, vec![]);
+    drop(store);
+
+    let [main, mission, tom, ben, second] = [main, mission, tom, ben, second].map(in_file);
+    let brought = "what is brought into each view";
+    let others = "the views of each datum";
+    let taken = "the views that a replacement takes over";
+    for (at, (damage, said)) in [
+        (
+            format!("delete from brought where view = {mission} and datum = {ben}"),
+            brought,
+        ),
+        (
+            format!("insert into brought values ({main}, {tom}, {second}, 1)"),
+            brought,
+        ),
+        (
+            format!("update brought set history = 1 - history where source = {second}"),
+            brought,
+        ),
+        (
+            format!("update brought set view = {tom} where source = {second} and view = {main}"),
+            brought,
+        ),
+        (
+            format!("delete from brought_other where datum = {ben} and view = {mission}"),
+            others,
+        ),
+        (format!("insert into brought_other values ({tom}, {ben})"), others),
+        (format!("delete from taken_over where datum = {second}"), taken),
+        (format!("insert into taken_over values ({tom}, {mission})"), taken),
+        (
+            format!("update recording set view = {main} where view = {mission}"),
+            brought,
+        ),
+        (
+            "update recording set view = null where id = (select max(id) from recording)".into(),
+            brought,
+        ),
+        ("update recording set view = 900000".into(), "is not in the store"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let place = folder.path().join(format!("{at}.dna"));
+        fs::copy(&whole, &place).unwrap();
+        let file = rusqlite::Connection::open(&place).unwrap();
+        assert!(file.execute(&damage, []).unwrap() > 0, "{damage}");
+        drop(file);
+        let checked = Sqlite::open(&place).unwrap().check().unwrap();
+        assert!(
+            checked.problems.iter().any(|problem| problem.what.contains(said)),
+            "{damage}: {checked:#?}"
+        );
+    }
 }
 
 #[test]

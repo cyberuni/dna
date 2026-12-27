@@ -23,6 +23,8 @@ pub struct NewView {
     pub edits: Vec<(Id, Meaning)>,
     pub may_drop: Vec<Id>,
     pub may_erase: Vec<Who>,
+    /// The view in use while it is set up, in which that is recorded.
+    pub view: Option<Id>,
 }
 
 impl NewView {
@@ -84,9 +86,8 @@ impl NewView {
         Ok(Capture {
             datums,
             by: Some(by),
-            from: None,
-            why: None,
-            unless: vec![],
+            view: self.view,
+            ..Capture::default()
         })
     }
 }
@@ -187,6 +188,7 @@ impl ChangeView {
             capture: Capture {
                 datums,
                 by: Some(Ref::Held(self.by)),
+                view: Some(self.view),
                 ..Capture::default()
             },
             held,
@@ -250,6 +252,42 @@ pub fn views_there<N: Network + ?Sized>(network: &N) -> Result<Vec<Id>, Refusal>
         }
     }
     Ok(found)
+}
+
+pub fn is_view<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool, Refusal> {
+    for (_, typing) in network.attached(id, Some(v::TYPED))? {
+        if network
+            .find(typing)?
+            .is_some_and(|datum| datum.one(v::TYPE) == Some(v::VIEW))
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// The view in which DNA records something for a request that names this one (R1250, R1252). With several there and none
+/// named it is recorded in none. The new views will refuse that (`ask::inside::view_of_capture`).
+pub fn view_to_record_in<N: Network + ?Sized>(network: &N, named: Option<Id>) -> Result<Option<Id>, Refusal> {
+    if let Some(named) = named {
+        return match is_view(network, named)? {
+            true => Ok(Some(named)),
+            false => Err(Refusal::NotAView(named)),
+        };
+    }
+    let mut only = None;
+    for (_, typing) in network.attached(v::VIEW, Some(v::TYPE))? {
+        let Some(view) = network.find(typing)?.and_then(|datum| datum.one(v::TYPED)) else {
+            continue;
+        };
+        if only != Some(view) && !is_removed_view(network, view)? {
+            if only.is_some() {
+                return Ok(None);
+            }
+            only = Some(view);
+        }
+    }
+    Ok(only)
 }
 
 /// The person who runs the store: the author of the first view (R20).

@@ -67,7 +67,7 @@ impl Sqlite {
         // Those that are in other views than the capture, and all that are in some view.
         let (mut views, mut entries) = (HashMap::new(), vec![]);
         for datum in written.datums.iter().filter(|datum| datum.id != written.recording.id) {
-            let replaced: Vec<Id> = taking_the_place_of(datum).collect();
+            let replaced: Vec<Id> = taking_the_place_of(&datum.links).collect();
             if !replaced.is_empty() {
                 let all = views_of(own, &replaced, |one| self.views_with(one))?;
                 let mut keep = self.file.prepare_cached("insert into taken_over values (?, ?)")?;
@@ -98,9 +98,7 @@ impl Sqlite {
             known.insert(id, keys.clone());
             Ok(keys)
         })?;
-        let mut keep = self
-            .file
-            .prepare_cached("insert into brought values (?, ?, ?, ?)")?;
+        let mut keep = self.file.prepare_cached("insert into brought values (?, ?, ?, ?)")?;
         let mut way_back = self
             .file
             .prepare_cached("insert or ignore into brought_other values (?, ?)")?;

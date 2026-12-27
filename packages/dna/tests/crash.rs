@@ -221,3 +221,87 @@ fn a_capture_outlives_a_kill_whole_or_not_at_all() {
     println!("{rounds} children killed, {confirmed_in_all} captures confirmed, {unconfirmed} times one was held and not confirmed");
     assert!(tried(rounds, confirmed_in_all), "too little was tried to say anything");
 }
+
+const RAISED: &str = "DNA_CRASH_TEST_RAISED";
+const STORES: usize = 40;
+
+/// Not a test by itself. The test below runs it as a child, and kills it while it raises stores.
+#[test]
+fn child_that_raises_stores_until_it_is_killed() {
+    let Some(folder) = env::var_os(RAISED) else { return };
+    for at in 0..STORES {
+        drop(Sqlite::open(&Path::new(&folder).join(format!("{at}.dna"))).unwrap());
+    }
+    // It waits to be killed.
+    sleep(Duration::from_secs(60));
+}
+
+fn older() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/form-6.dna")
+}
+
+/// What the file holds of the form that came with the views: the column and the three tables.
+fn of_the_later_form(place: &Path) -> i64 {
+    let file = rusqlite::Connection::open(place).unwrap();
+    let sql = "select (select count(*) from pragma_table_info('recording') where name = 'view')
+        + (select count(*) from sqlite_schema where type = 'table' and name in ('brought', 'brought_other', 'taken_over'))";
+    file.query_row(sql, [], |row| row.get(0)).unwrap()
+}
+
+/// Reads the number of the form with SQLite itself, which first undoes what was left half done.
+fn form(place: &Path) -> i64 {
+    let file = rusqlite::Connection::open(place).unwrap();
+    file.pragma_query_value(None, "user_version", |row| row.get(0)).unwrap()
+}
+
+#[test]
+fn a_store_is_raised_whole_or_not_at_all_when_a_kill_comes_between() {
+    let mut met = [0, 0];
+    let began = Instant::now();
+    for round in 0.. {
+        let folder = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+        let places: Vec<_> = (0..STORES).map(|at| folder.path().join(format!("{at}.dna"))).collect();
+        for place in &places {
+            std::fs::copy(older(), place).unwrap();
+        }
+        let mut child = Command::new(env::current_exe().unwrap())
+            .args(["--exact", "child_that_raises_stores_until_it_is_killed", "--nocapture"])
+            .env(RAISED, folder.path())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        sleep(Duration::from_micros(RandomState::new().hash_one(round) % 300_000));
+        child.kill().unwrap();
+        assert_eq!(child.wait().unwrap().code(), None, "the child ended by itself");
+        for place in &places {
+            let is_raised = form(place) == dna::sqlite::FORM;
+            assert!(is_raised || form(place) == 6, "R1255");
+            assert_eq!(of_the_later_form(place), if is_raised { 4 } else { 0 }, "R1255");
+            met[usize::from(is_raised)] += 1;
+            let store = Sqlite::open(place).unwrap();
+            assert_eq!(store.check().unwrap().problems, vec![]);
+        }
+        if (round >= 5 && met.iter().all(|count| *count > 0)) || began.elapsed() > AT_MOST {
+            break;
+        }
+    }
+    println!("{} stores were still of the older form, {} were raised", met[0], met[1]);
+    assert!(met.iter().all(|count| *count > 0), "too little was tried: {met:?}");
+}
+
+/// Raising fails at its last table, so everything before it is undone.
+#[test]
+fn a_store_that_cannot_be_raised_keeps_its_older_form() {
+    let folder = tempfile::tempdir().unwrap();
+    let place = folder.path().join("a.dna");
+    std::fs::copy(older(), &place).unwrap();
+    let on_file = |sql: &str| rusqlite::Connection::open(&place).unwrap().execute_batch(sql).unwrap();
+    on_file("create table taken_over (in_the_way integer)");
+    assert!(Sqlite::open(&place).is_err());
+    assert_eq!((form(&place), of_the_later_form(&place)), (6, 1), "R1255");
+    on_file("drop table taken_over");
+    let store = Sqlite::open(&place).unwrap();
+    assert_eq!(store.check().unwrap().problems, vec![]);
+    drop(store);
+    assert_eq!((form(&place), of_the_later_form(&place)), (dna::sqlite::FORM, 4));
+}

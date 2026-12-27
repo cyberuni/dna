@@ -2,7 +2,7 @@
 
 use crate::{
     ask::{person, Network, Refusal},
-    capture::{as_datum, Written},
+    capture::{as_datum, view_to_record_in, Written},
     datum::{vocabulary as v, Body, Content, Datum, Id, Link, Recording},
 };
 use std::path::PathBuf;
@@ -13,6 +13,8 @@ pub struct Request {
     pub place: PathBuf,
     pub by: Id,
     pub why: Option<Id>,
+    /// The view in which the copy is recorded.
+    pub view: Option<Id>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -39,6 +41,7 @@ fn written<N: Network + ?Sized>(
     now: i64,
     by: Id,
     why: Option<Id>,
+    view: Option<Id>,
 ) -> Result<Written, Refusal> {
     let recording = Recording {
         id: datums[datums.len() - 1].id.later(1),
@@ -46,6 +49,7 @@ fn written<N: Network + ?Sized>(
         by,
         from: None,
         why,
+        view,
     };
     let itself = as_datum(&recording, datums.iter().map(|datum| datum.id));
     datums.push(itself);
@@ -59,8 +63,7 @@ pub fn plan_copy<N: Network + ?Sized>(
     next: Id,
     now: i64,
     place: &str,
-    by: Id,
-    why: Option<Id>,
+    (by, why, view): (Id, Option<Id>, Option<Id>),
 ) -> Result<Written, Refusal> {
     person(by)?;
     for named in [Some(by), why].into_iter().flatten() {
@@ -80,20 +83,21 @@ pub fn plan_copy<N: Network + ?Sized>(
         body: Body::Held(None),
         links: vec![link(v::TYPED, next), link(v::TYPE, v::COPIED)],
     };
-    written(network, vec![record, typed], now, by, why)
+    let view = view_to_record_in(network, view)?;
+    written(network, vec![record, typed], now, by, why, view)
 }
 
 /// Withdraws the record of a copy that was not finished. It also names the record in the role `copied`, which nobody
 /// else can write, so it is told apart from a withdrawal by a person.
 pub fn plan_withdrawal<N: Network + ?Sized>(network: &N, next: Id, now: i64, record: Id) -> Result<Written, Refusal> {
-    let by = network.recording(record)?.ok_or(Refusal::NotHeld(record))?.by;
+    let begun = network.recording(record)?.ok_or(Refusal::NotHeld(record))?;
     let link = |role| Link { role, to: record };
     let withdrawal = Datum {
         id: next,
         body: Body::Held(None),
         links: vec![link(v::WITHDRAWS), link(v::COPIED)],
     };
-    written(network, vec![withdrawal], now, by, None)
+    written(network, vec![withdrawal], now, begun.by, None, begun.view)
 }
 
 /// Every copy that was begun and not withdrawn by DNA, the first one first.

@@ -1,5 +1,6 @@
 //! A store in one SQLite file. It finds and keeps datums, and decides nothing about what they mean.
 
+mod bringing;
 mod checking;
 mod copying;
 mod erasing;
@@ -46,7 +47,7 @@ use std::{
 };
 
 /// The form of the file. A store written in a later form is refused and left alone (R10).
-pub const FORM: i64 = 6;
+pub const FORM: i64 = 7;
 /// The oldest form that is read. Every form before 5 was written only before the first release. Form 4 is given the newest
 /// one, and forms 1 to 3 are refused (R26, D117).
 const EARLIEST_FORM: i64 = 4;
@@ -63,6 +64,9 @@ create table erasing (datum integer primary key);
 create table mark (mark text not null, first integer not null);
 create table copying (token text primary key, place text not null, device integer, record integer, finished integer not null default 0) without rowid;
 ";
+
+/// The form that brought the view of a recording, and what each entry brings into it.
+const VIEWS_FORM: i64 = 7;
 
 /// Holds only the few datums that connect something in the role `derived from`. SQLite keeps it up by itself, also for an
 /// older DNA that does not know it, so it needs no later form.
@@ -345,6 +349,10 @@ impl Sqlite {
             let first = params![new_mark(&file)?, stored(Id::FIRST_MINTED)];
             file.execute("insert into mark (mark, first) values (?, ?)", first)?;
         }
+        if form < VIEWS_FORM && newest >= VIEWS_FORM {
+            file.execute_batch(bringing::COLUMN)?;
+            file.execute_batch(bringing::TABLES)?;
+        }
         if form < newest {
             // A store of an earlier form lacks the words that came later. A word is never changed.
             for (id, name) in v::ALL {
@@ -424,7 +432,14 @@ impl Sqlite {
     }
 
     fn write(&self, written: &Written) -> Result<(), Refusal> {
-        let Recording { id, at, by, from, why } = &written.recording;
+        let Recording {
+            id,
+            at,
+            by,
+            from,
+            why,
+            view,
+        } = &written.recording;
         let first = written.datums.first().map_or(*id, |datum| datum.id);
         let number = |id: &Option<Id>| id.map(stored);
         let mut keep = self.file.prepare_cached("insert into datum values (?, ?, ?, ?)")?;
@@ -481,15 +496,17 @@ impl Sqlite {
             }
         }
         self.file
-            .prepare_cached("insert into recording values (?, ?, ?, ?, ?, ?)")?
+            .prepare_cached("insert into recording values (?, ?, ?, ?, ?, ?, ?)")?
             .execute(params![
                 stored(*id),
                 stored(first),
                 at,
                 stored(*by),
                 number(from),
-                number(why)
+                number(why),
+                number(view)
             ])?;
+        self.bring(written)?;
         for alias in written.datums.iter().flat_map(|datum| datum.all(v::ALIAS)) {
             if let Some(Content::Text(text)) = self.find(alias)?.and_then(|datum| datum.content().cloned()) {
                 let mut keep = self.file.prepare_cached("insert or ignore into handle values (?, ?)")?;
@@ -588,13 +605,14 @@ impl Sqlite {
     fn recordings(&self, sql: &str, values: impl rusqlite::Params) -> Result<Vec<(Recording, Id)>, Refusal> {
         let mut find = self.file.prepare_cached(sql)?;
         let found = find.query_map(values, |row| {
-            let (from, why) = (number_if_any(row, 4)?, number_if_any(row, 5)?);
+            let (from, why, view) = (number_if_any(row, 4)?, number_if_any(row, 5)?, number_if_any(row, 6)?);
             let recording = Recording {
                 id: number(row, 0)?,
                 at: row.get(2)?,
                 by: number(row, 3)?,
                 from,
                 why,
+                view,
             };
             Ok((recording, number(row, 1)?))
         })?;

@@ -211,14 +211,18 @@ fn call(client: &Client, agent: &Agent, params: &Value) -> Result<Value, Fault> 
     if let Some(by) = agent.by.as_ref().filter(|_| tools::has_author(action)) {
         request["by"] = by.as_str().into();
     }
+    let mut filled_in = false;
     if let Some(view) = &agent.view {
+        // Somebody can name the new view when they start the agent, before it is there.
+        let is_new = action == "new-view" && request["name"] == view.as_str();
         let place = match tools::place_of_view(action) {
             tools::Place::Settings => &mut request["asked"]["view"],
             tools::Place::Request => &mut request["view"],
             tools::Place::None => &mut Value::Null,
         };
-        if place.is_null() {
+        if place.is_null() && !is_new {
             *place = view.as_str().into();
+            filled_in = true;
         }
     }
     if let (Some(view), Some(questions)) = (&agent.view, request.get_mut("unless").and_then(Value::as_array_mut)) {
@@ -229,7 +233,17 @@ fn call(client: &Client, agent: &Agent, params: &Value) -> Result<Value, Fault> 
             }
         }
     }
-    Ok(match client.ask(&request, wait) {
+    let mut told = client.ask(&request, wait);
+    // The first view of a store is made, and things are captured before it, by an agent that was told its name already.
+    if filled_in && tools::needs_no_view(action) && told.as_ref().is_err_and(|refusal| refusal["cause"] == "not-a-view")
+    {
+        let views = client.ask(&json!({ "do": "views", "most": 1 }), Duration::ZERO);
+        if views.is_ok_and(|views| views["count"] == 0) {
+            request["view"] = Value::Null;
+            told = client.ask(&request, wait);
+        }
+    }
+    Ok(match told {
         Ok(told) => result(&for_a_reader(told), false),
         Err(refusal) => result(&refusal, true),
     })

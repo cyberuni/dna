@@ -314,6 +314,7 @@ pub fn to_new_view(store: &dyn Store, asked: &AskedView, now: i64) -> Result<New
         by: asked.by.as_ref().map(who).transpose()?,
         include: each(&asked.include)?,
         may_erase: each(&asked.may_erase)?,
+        view: names.view(asked.view.as_deref())?,
         ..Default::default()
     };
     for (field, rule) in &asked.reads {

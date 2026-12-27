@@ -87,6 +87,7 @@ pub fn plan_drop<N: Network + ?Sized>(
         by,
         from: None,
         why: None,
+        view: Some(view),
     };
     let (datums, recording) = record(next, v::DROPPED, &plan.dropped, recording);
     plan.record = Some(next);

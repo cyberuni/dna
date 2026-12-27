@@ -1,0 +1,291 @@
+//! In which view something was recorded (capture#R1250 to R1254), asked of both stores as a program asks.
+
+use dna::{
+    api,
+    ask::{Network, Refusal},
+    datum::vocabulary as v,
+    memory::Memory,
+    sqlite::Sqlite,
+    store::Store,
+};
+use serde_json::{json, Value};
+
+const NOW: i64 = 1_800_000_000_000_000;
+
+struct Both {
+    _folder: tempfile::TempDir,
+    stores: Vec<Box<dyn Store>>,
+}
+
+impl Both {
+    fn new() -> Both {
+        let folder = tempfile::tempdir().unwrap();
+        let file = Sqlite::open(&folder.path().join("a.dna")).unwrap();
+        Both {
+            _folder: folder,
+            stores: vec![Box::new(Memory::default()), Box::new(file)],
+        }
+    }
+
+    /// Asks both, which have to say the same but for the mark of the store.
+    fn try_ask(&mut self, request: &Value) -> Result<Value, (String, String)> {
+        let mut told = vec![];
+        for store in &mut self.stores {
+            let mark = store.marks().unwrap()[0].1.clone();
+            let own = request.to_string().replace("~/", &format!("{mark}/"));
+            let request: api::Request = serde_json::from_str(&own).unwrap();
+            let answer = api::run(&mut **store, &request, NOW);
+            let plain = |text: String| text.replace(&format!("{mark}/"), "~/");
+            told.push(match answer {
+                Ok(answer) => Ok(serde_json::from_str::<Value>(&plain(answer.to_string())).unwrap()),
+                Err(failure) => Err((failure.cause.to_owned(), plain(failure.message))),
+            });
+            assert_eq!(store.check().unwrap().problems, vec![], "copy#R725: after {request:?}");
+        }
+        assert_eq!(told[0], told[1], "{request}");
+        told.remove(0)
+    }
+
+    fn ask(&mut self, request: Value) -> Value {
+        self.try_ask(&request)
+            .unwrap_or_else(|refused| panic!("{request}: {refused:?}"))
+    }
+
+    fn refused(&mut self, request: Value) -> String {
+        let before = self.last();
+        let (cause, _) = self.try_ask(&request).unwrap_err();
+        assert_eq!(self.last(), before, "nothing was recorded: {request}");
+        cause
+    }
+
+    fn last(&mut self) -> Value {
+        self.ask(json!({ "do": "recent", "most": 1 }))["changes"][0]["recording"].clone()
+    }
+
+    fn view(&mut self, name: &str, within: Option<&str>) -> String {
+        let made = self.ask(json!({ "do": "new-view", "name": name, "by": "Ada", "include": ["Ada"], "view": within }));
+        made["view"].as_str().unwrap().into()
+    }
+
+    /// Two views, `main` and `mission`, and Ada, whom both include.
+    fn two() -> (Both, String, String, String) {
+        let mut both = Both::new();
+        let main = both.view("main", None);
+        let ada = both.last()["by"].as_str().unwrap().to_owned();
+        let mission = both.view("mission", Some("main"));
+        (both, main, mission, ada)
+    }
+
+    fn say(&mut self, by: &str, view: Option<&str>) -> Value {
+        let datums = json!([{ "content": "a thing" }]);
+        self.ask(json!({ "do": "capture", "by": by, "datums": datums, "view": view }))["ids"][0].clone()
+    }
+}
+
+#[test]
+fn the_first_view_is_recorded_in_itself_and_the_next_in_the_one_in_use() {
+    let (mut both, main, mission, _) = Both::two();
+    let got = both.ask(json!({ "do": "get", "ids": [main, mission] }));
+    let of = |at: usize| got["datums"][at]["recording"]["view"].clone();
+    assert_eq!((of(0), of(1)), (json!(main), json!(main)), "R1251, R1250");
+}
+
+#[test]
+fn a_capture_goes_to_the_view_that_it_names_or_to_the_only_one() {
+    let mut both = Both::new();
+    let datums = json!([{ "key": "bo", "content": "Bo" }]);
+    let bo = both.ask(json!({ "do": "capture", "by": "#bo", "datums": datums }))["ids"][0].clone();
+    assert_eq!(both.last()["view"], Value::Null, "R1251: there is no view yet");
+    let main = both.view("main", None);
+    assert_eq!(both.last()["view"], json!(main), "R1251");
+    let bo = bo.as_str().unwrap();
+    both.say(bo, None);
+    assert_eq!(both.last()["view"], json!(main), "R1250: the only one");
+    let mission = both.view("mission", Some(&main));
+    both.say(bo, None);
+    assert_eq!(both.last()["view"], Value::Null, "R1250: there are several");
+    both.say(bo, Some("mission"));
+    assert_eq!(both.last()["view"], json!(mission), "R1250: by name");
+    both.say(bo, Some(&main));
+    assert_eq!(both.last()["view"], json!(main), "R1250: by identity");
+}
+
+#[test]
+fn what_is_no_view_is_refused_and_a_removed_one_takes_what_names_its_identity() {
+    let (mut both, main, mission, ada) = Both::two();
+    let thing = both.say(&ada, Some("main"));
+    let datums = json!([{ "content": "x" }]);
+    for wrong in [&json!("nobody"), &thing, &json!("subject")] {
+        let asked = json!({ "do": "capture", "by": ada, "datums": datums, "view": wrong });
+        assert_eq!(both.refused(asked), "not-a-view", "R1252: {wrong}");
+    }
+    both.ask(json!({ "do": "remove", "datum": mission, "by": ada, "view": "main" }));
+    let asked = json!({ "do": "capture", "by": ada, "datums": datums, "view": "mission" });
+    assert_eq!(both.refused(asked), "removed-view", "ask#R1147");
+    both.say(&ada, Some(&mission));
+    assert_eq!(both.last()["view"], json!(mission), "R1252");
+    both.say(&ada, None);
+    assert_eq!(
+        both.last()["view"],
+        json!(main),
+        "R1250: the only one that is not removed"
+    );
+}
+
+#[test]
+fn a_capture_that_sets_up_views_itself_is_recorded_in_the_first() {
+    let mut both = Both::new();
+    let datums = json!([
+        { "key": "me", "content": "me" },
+        { "key": "one", "content": "one" },
+        { "connects": { "typed": "#one", "type": "view" } },
+        { "connects": { "view": "#one", "includes": "#me" } },
+        { "key": "two", "content": "two" },
+        { "connects": { "typed": "#two", "type": "view" } },
+        { "connects": { "view": "#two", "includes": "#me" } },
+    ]);
+    let made = both.ask(json!({ "do": "capture", "by": "#me", "datums": datums }));
+    assert_eq!(both.last()["view"], made["keys"]["one"], "R1251");
+}
+
+#[test]
+fn every_request_that_records_says_where() {
+    let (mut both, main, mission, ada) = Both::two();
+    let datums = json!([
+        { "key": "tom", "content": "Tom" },
+        { "key": "job", "content": "job" },
+        { "key": "is", "content": "cook", "connects": { "subject": "#tom", "field": "#job" } },
+        { "key": "thread" },
+    ]);
+    let keys = both.ask(json!({ "do": "capture", "by": ada, "datums": datums, "view": "main" }))["keys"].clone();
+    let requests = [
+        json!({ "do": "post", "thread": keys["thread"], "text": "hello" }),
+        json!({ "do": "edit", "fact": keys["is"], "content": "nurse", "meaning": "recorded wrongly" }),
+        json!({ "do": "remove", "datum": keys["thread"] }),
+        json!({ "do": "erase", "datums": [keys["tom"]] }),
+        json!({ "do": "change-view", "include": ["Cy"] }),
+        json!({ "do": "new-view", "name": "third", "include": [ada] }),
+    ];
+    for mut request in requests {
+        request["by"] = ada.as_str().into();
+        request["view"] = "mission".into();
+        both.ask(request.clone());
+        assert_eq!(both.last()["view"], json!(mission), "R1253: {request}");
+    }
+
+    let reads = json!([{ "connects": { "view": main, "may drop": keys["job"] } }]);
+    both.ask(json!({ "do": "capture", "by": ada, "datums": reads, "view": "main" }));
+    let dropped = both.ask(json!({ "do": "drop", "by": ada, "view": "main" }));
+    assert_eq!(dropped["dropped"], json!([keys["is"]]));
+    assert_eq!(both.last()["view"], json!(main), "R1253: a drop");
+}
+
+#[test]
+fn the_view_of_a_recording_changes_no_answer() {
+    // The same is recorded in one view, in another and in none.
+    let mut told = vec![];
+    for view in [Some("main"), Some("mission"), None] {
+        let (mut both, main, _, ada) = Both::two();
+        let datums = json!([
+            { "key": "tom", "content": "Tom" },
+            { "key": "job", "content": "job" },
+            { "content": "cook", "connects": { "subject": "#tom", "field": "#job" } },
+        ]);
+        let keys = both.ask(json!({ "do": "capture", "by": ada, "datums": datums, "view": view }))["keys"].clone();
+        let mut answers = vec![];
+        for request in [
+            json!({ "do": "views" }),
+            json!({ "do": "view", "view": "main" }),
+            json!({ "do": "state", "thing": keys["tom"], "asked": { "view": "main" } }),
+            json!({ "do": "search", "words": "cook", "asked": { "view": "mission" } }),
+            json!({ "do": "newest", "asked": { "view": "mission" } }),
+        ] {
+            let mut answer = both.ask(request);
+            forget_views(&mut answer);
+            answers.push(answer);
+        }
+        // Only the role itself tells it.
+        let asked = json!({ "do": "connecting", "connects": [{ "to": main, "role": "recorded in" }], "asked": { "view": "main" } });
+        let found = both.ask(asked)["answers"][0]["datums"].as_array().unwrap().len();
+        assert_eq!(found, 2 + usize::from(view == Some("main")), "R1254");
+        told.push(answers);
+    }
+    for (nth, answer) in told[0].iter().enumerate() {
+        assert_eq!(&told[1][nth], answer, "R1254");
+        assert_eq!(&told[2][nth], answer, "R1254");
+    }
+}
+
+/// Takes out the view of each recording, and the name that is given for it.
+fn forget_views(answer: &mut Value) {
+    match answer {
+        Value::Array(all) => all.iter_mut().for_each(forget_views),
+        Value::Object(all) => {
+            if all.contains_key("why") && all.contains_key("from") {
+                all.shift_remove("view");
+            }
+            if let Some(Value::Object(names)) = all.get_mut("names") {
+                names.retain(|_, name| *name != "main" && *name != "mission");
+            }
+            all.values_mut().for_each(forget_views);
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn a_recording_read_as_a_datum_connects_its_view() {
+    let (mut both, main, _, ada) = Both::two();
+    both.say(&ada, Some("main"));
+    let recording = both.last()["id"].clone();
+    let got = both.ask(json!({ "do": "get", "ids": [recording] }));
+    assert_eq!(
+        got["datums"][0]["connects"]["recorded in"],
+        json!([main]),
+        "R1250, R1254: {got}"
+    );
+    for store in &both.stores {
+        let recording = store.last().unwrap().unwrap();
+        let roles = store.roles(recording.view.unwrap()).unwrap();
+        assert!(roles.contains(&v::RECORDED_IN), "{roles:?}");
+    }
+}
+
+/// The withdrawal of a copy goes to where the copy was recorded, also when that view is removed since.
+#[test]
+fn a_copy_and_its_withdrawal_are_recorded_in_one_view() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut store = Sqlite::open(&folder.path().join("a.dna")).unwrap();
+    let ask =
+        |store: &mut Sqlite, request: Value| api::run(store, &serde_json::from_value(request).unwrap(), NOW).unwrap();
+    let made = ask(
+        &mut store,
+        json!({ "do": "new-view", "name": "main", "by": "Ada", "include": ["Ada"] }),
+    );
+    let made = ask(
+        &mut store,
+        json!({ "do": "new-view", "name": "mission", "by": made["by"], "include": [made["by"]] }),
+    );
+    let mission = dna::capture::views(&store).unwrap()[1];
+    let by = store.last().unwrap().unwrap().by;
+    let mut request = dna::copy::Request {
+        place: folder.path().join("b.dna"),
+        by,
+        why: None,
+        view: Some(by),
+    };
+    let refused = store.begin_copy(&request, NOW).map(|_| ()).unwrap_err();
+    assert_eq!(refused, dna::copy::CopyRefusal::Asking(Refusal::NotAView(by)), "R1252");
+    request.view = Some(mission);
+    let begun = store.begin_copy(&request, NOW).unwrap();
+    assert_eq!(begun.recording.view, Some(mission), "R1253");
+    let token = begun.token.clone();
+    drop(begun);
+    ask(
+        &mut store,
+        json!({ "do": "remove", "datum": made["view"], "by": made["by"], "view": "main" }),
+    );
+    store.settle_copy(&token, NOW).unwrap();
+    assert_eq!(store.last().unwrap().unwrap().view, Some(mission), "R1253, copy#R711");
+    assert_eq!(store.check().unwrap().problems, vec![]);
+}

@@ -1041,7 +1041,7 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
                 let by = names.person(by)?;
                 let why = names.optional(why.as_ref())?;
                 cli.answer(
-                    json!({ "do": "copy", "place": full, "by": by, "why": why }),
+                    json!({ "do": "copy", "place": full, "by": by, "why": why, "view": names.view_if_any() }),
                     &names,
                     false,
                 )?;
@@ -1095,6 +1095,7 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
                 let request = json!({
                     "do": "post", "thread": thread, "text": text, "by": by, "direction": direction,
                     "answers": answers, "awaits": awaits, "claimed_in": claimed_in, "unless": input.conditions,
+                    "view": names.view_if_any(),
                 });
                 let answer = names.ask(&request)?;
                 let mut steps = cli.out.steps();

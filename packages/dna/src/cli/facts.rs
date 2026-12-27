@@ -507,7 +507,7 @@ impl Add {
             tries += 1;
             let built = facts.build(&names)?;
             let notes = built.notes(cli, &names)?;
-            let capture = json!({ "do": "capture", "by": by, "datums": built.datums, "unless": built.unless });
+            let capture = json!({ "do": "capture", "by": by, "datums": built.datums, "unless": built.unless, "view": names.view_if_any() });
             let mut answer = match names.ask(&capture) {
                 Ok(answer) => answer,
                 Err(Stop::Refused(refused)) if refused["cause"] == "already-there" && tries < 3 => continue,
@@ -1667,7 +1667,8 @@ impl Remove {
             .iter()
             .map(|role| json!({ "do": "connecting", "connects": [{ "role": role, "to": id }], "asked": asked }))
             .collect();
-        let capture = json!({ "do": "capture", "by": by, "datums": removal, "unless": unless });
+        let capture =
+            json!({ "do": "capture", "by": by, "datums": removal, "unless": unless, "view": names.view_if_any() });
         let was = row_of(&datum);
         let mut answer = match names.ask(&capture) {
             Err(Stop::Refused(refused)) if refused["cause"] == "already-there" => {

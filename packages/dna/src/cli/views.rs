@@ -350,7 +350,7 @@ impl Add {
                 reads[field] = rule.clone();
             }
         }
-        Ok(json!({ "do": "new-view", "name": self.name, "by": by, "include": include, "reads": reads }))
+        Ok(json!({ "do": "new-view", "name": self.name, "by": by, "include": include, "reads": reads, "view": from }))
     }
 
     /// Whoever makes a view and is not in the one that it starts from would record what neither includes.
@@ -402,7 +402,10 @@ impl Add {
                 None => first.push(who.clone()),
             }
         }
-        Ok(json!({ "do": "new-view", "name": self.name, "by": by, "include": include, "any_case": true }))
+        Ok(json!({
+            "do": "new-view", "name": self.name, "by": by, "include": include, "any_case": true,
+            "view": names.view_if_any(),
+        }))
     }
 
     /// How to go on in the new view, and in the one that needed no name until now.
@@ -472,7 +475,8 @@ pub fn name_the_new(cli: &Cli<'_>, answer: &Value) -> Result<(), Stop> {
         true => by,
         false => included.first().cloned().unwrap_or(by),
     };
-    names.ask(&json!({ "do": "capture", "by": author, "datums": facts }))?;
+    let view = names.view_if_any();
+    names.ask(&json!({ "do": "capture", "by": author, "datums": facts, "view": view }))?;
     Ok(())
 }
 

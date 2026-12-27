@@ -369,6 +369,8 @@ pub struct AskedView {
     pub may_drop: Vec<String>,
     #[serde(default)]
     pub may_erase: Vec<String>,
+    /// The view in which it is recorded. Without one it is the only one that is there, if any.
+    pub view: Option<String>,
     /// A name that nobody has exactly is looked for again without regard to letter case.
     #[serde(default)]
     pub any_case: bool,
@@ -426,6 +428,8 @@ pub struct NewCapture {
     pub by: Option<String>,
     pub from: Option<String>,
     pub why: Option<String>,
+    /// The view in which it is recorded. Without one it is the only one that is there, if any.
+    pub view: Option<String>,
     #[serde(default)]
     pub unless: Vec<AskedUnless>,
 }
@@ -485,6 +489,8 @@ pub struct NewPost {
     pub by: Option<String>,
     pub from: Option<String>,
     pub why: Option<String>,
+    /// The view in which it is recorded. Without one it is the only one that is there, if any.
+    pub view: Option<String>,
     #[serde(default)]
     pub unless: Vec<AskedUnless>,
 }
@@ -640,4 +646,6 @@ pub struct AskedCopy {
     pub place: String,
     pub by: Option<String>,
     pub why: Option<String>,
+    /// The view in which it is recorded. Without one it is the only one that is there, if any.
+    pub view: Option<String>,
 }

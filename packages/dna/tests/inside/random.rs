@@ -33,18 +33,18 @@ impl Dice {
     }
 }
 
-struct Maker {
+pub struct Maker {
     dice: Dice,
-    world: World,
+    pub world: World,
     views: Vec<At>,
     dates: Vec<At>,
     /// What says of each view that it includes Ada. DNA asks of these today whether a view is removed, so they stay.
     kept: Vec<At>,
-    said: Vec<String>,
+    pub said: Vec<String>,
 }
 
 impl Maker {
-    fn new(seed: u64, store: Box<dyn Store>) -> Self {
+    pub fn new(seed: u64, store: Box<dyn Store>) -> Self {
         let mut world = World::new(store);
         let first = world.view(None);
         let dates = [100, 200, 300].map(|day| Entry {
@@ -228,7 +228,7 @@ impl Maker {
         links
     }
 
-    fn step(&mut self) {
+    pub fn step(&mut self) {
         let count = 1 + self.dice.roll(3);
         let entries: Vec<Entry> = (0..count)
             .map(|_| Entry {

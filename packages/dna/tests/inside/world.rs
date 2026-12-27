@@ -166,6 +166,8 @@ impl World {
         let capture = Capture {
             datums: datums.collect(),
             by: Some(Ref::Held(self.ids[by])),
+            // The first view is not there yet, and is recorded in itself.
+            view: view.and_then(|view| self.ids.get(view)).copied(),
             ..Capture::default()
         };
         let now = START + self.captures as i64;

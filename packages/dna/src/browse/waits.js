@@ -98,11 +98,11 @@ export async function unread(thread, person, asked) {
 }
 
 /** A capture or a post by somebody who may be new to the store. Gives who it was recorded as. */
-async function capture(who, datums) {
-	if (who.by.includes('/')) return ask({ do: 'capture', by: who.by, datums })
+async function capture(who, datums, view) {
+	if (who.by.includes('/')) return ask({ do: 'capture', by: who.by, datums, view })
 	// DNA cannot tell that this new datum is meant as a person, so the name is looked at first.
 	await checkName(who.name)
-	return ask({ do: 'capture', by: '#who', datums: [{ key: 'who', content: who.name }, ...datums] })
+	return ask({ do: 'capture', by: '#who', datums: [{ key: 'who', content: who.name }, ...datums], view })
 }
 const isNow = (who, told) => (who.by.includes('/') ? who : { ...who, by: told.keys.who })
 
@@ -110,7 +110,7 @@ export async function markRead(thread, last, who, asked) {
 	const mark = who.by.includes('/') && (await markOf(thread, who.by, asked))
 	if (!mark) {
 		const datums = [{ connects: { subject: thread, field: 'read to', value: last } }]
-		return isNow(who, await capture(who, datums))
+		return isNow(who, await capture(who, datums, asked.view))
 	}
 	await ask({ do: 'edit', fact: mark.id, value: last, meaning: 'happened', by: who.by, view: asked.view })
 	return who
@@ -128,14 +128,15 @@ export async function dealWith(message, who, asked) {
 		content: true,
 		connects: { subject: wait.id, field: 'dealt with' },
 	}))
-	if (datums.length) await capture(who, datums)
+	if (datums.length) await capture(who, datums, asked.view)
 }
 
-export async function answer(message, thread, text, who) {
-	if (thread) return ask({ do: 'post', thread, text, by: who.by, answers: message })
+export async function answer(message, thread, text, who, { view }) {
+	if (thread) return ask({ do: 'post', thread, text, by: who.by, answers: message, view })
 	// It waits in no thread, so its answer is in none.
-	return capture(who, [
+	const datums = [
 		{ key: 'it', connects: { answers: message } },
 		{ content: text, connects: { subject: '#it', field: 'text' } },
-	])
+	]
+	return capture(who, datums, view)
 }

@@ -2,13 +2,17 @@
 //! kept beside the datums to find them agrees with the datums.
 
 use super::{
+    bringing::row as row_of,
     number, number_if_any, packed, place_key,
     stored::{restored, stored},
     words::terms,
     Sqlite, DROPPED, FRACTION, NO_FIELD, SEVERAL_FIELDS, TEXT, WHOLE,
 };
 use crate::{
-    ask::{moment, Place, Refusal},
+    ask::{
+        inside::{brought_by, taking_the_place_of, views_of, Keys},
+        moment, Network, Place, Refusal,
+    },
     check::{Checked, MOST_PROBLEMS},
     datum::{vocabulary as v, Id, Kind, Link},
     store::Store,
@@ -19,12 +23,15 @@ use std::{
     hash::{Hash, Hasher},
 };
 
-const TABLES_IN_WORDS: [(&str, &str); 13] = [
+const TABLES_IN_WORDS: [(&str, &str); 16] = [
     ("datum", "the table of the datums"),
     ("recording", "the table of the recordings"),
     ("attached", "the table of what connects each datum"),
     ("place", "the table of the order in sets"),
     ("newest", "the table of the newest members"),
+    ("brought", "the table of what is brought into each view"),
+    ("brought_other", "the table of the views of each datum"),
+    ("taken_over", "the table of the views that a replacement takes over"),
     ("handle", "the table of the aliases"),
     ("erasing", "the table of what is being erased"),
     ("copying", "the table of the copies that are being made"),
@@ -134,6 +141,10 @@ struct Expected {
     /// The newest membership of each set, and whether some member says something.
     newest: HashMap<Id, (Id, bool)>,
     saying: Marked,
+    /// What names something in a key role, so it is no thing.
+    sayings: Marked,
+    /// What takes the place of an entry.
+    replacing: Marked,
     /// The datums up to this number are not in the index of the words yet.
     upto: i64,
     words: Rows,
@@ -251,6 +262,8 @@ impl Sqlite {
         let (mut held, mut texts, mut aliases) = (marked(), marked(), marked());
         let mut expected = Expected {
             saying: marked(),
+            sayings: marked(),
+            replacing: marked(),
             upto: self.unprepared()?,
             ..Expected::default()
         };
@@ -276,9 +289,10 @@ impl Sqlite {
         // Each capture is a run of datums, and its recording comes right after them.
         let mut find = self
             .file
-            .prepare("select id, first, by, source, why from recording order by id")?;
+            .prepare("select id, first, by, source, why, view from recording order by id")?;
         let mut rows = find.query([])?;
         let mut next = Id::FIRST_MINTED;
+        let mut are_apart = true;
         while let Some(row) = rows.next()? {
             let (id, first) = (number(row, 0)?, number(row, 1)?);
             if id.is_vocabulary() {
@@ -289,8 +303,10 @@ impl Sqlite {
                 checked.note("nothing recorded the datums from {} on", &[next]);
             }
             if first < next {
+                are_apart = false;
                 checked.note("the recording {} names datums that belong to another recording", &[id]);
             }
+            are_apart &= first <= next;
             for lost in first.max(next).until(id).filter(|id| !held.has(*id)) {
                 checked.note("{} was recorded by {} and is not in the store", &[lost, id]);
                 if checked.more {
@@ -308,10 +324,11 @@ impl Sqlite {
         while let Some(row) = rows.next()? {
             let id = number(row, 0)?;
             held.mark(id);
+            expected.sayings.mark(id);
             // What it says is its time, which can be an alias too.
             texts.mark(id);
             let mut links = vec![];
-            for (at, role) in [(2, v::BY), (3, v::FROM), (4, v::WHY)] {
+            for (at, role) in [(2, v::BY), (3, v::FROM), (4, v::WHY), (5, v::RECORDED_IN)] {
                 links.extend(number_if_any(row, at)?.map(|to| Link { role, to }));
             }
             expected.attach(id, &links);
@@ -376,6 +393,12 @@ impl Sqlite {
                 }
             }
             expected.attach(id, &links);
+            if Keys::of_links(&links).is_saying() {
+                expected.sayings.mark(id);
+            }
+            if taking_the_place_of(&links).next().is_some() {
+                expected.replacing.mark(id);
+            }
             if links.iter().any(|link| link.role == v::SET) {
                 let position = match (row.get::<_, i64>(1)?, row.get_ref(2)?) {
                     (WHOLE, ValueRef::Integer(number)) => Some(number as f64),
@@ -385,7 +408,108 @@ impl Sqlite {
                 expected.place(id, position, &links);
             }
         }
-        self.check_found_by(checked, &expected, &attached, aliases.shared(&texts))
+        self.check_found_by(checked, &expected, &attached, aliases.shared(&texts))?;
+        // Runs that overlap could make this read the store many times over, and they are named already.
+        match are_apart {
+            true => self.check_brought(checked, &expected),
+            false => Ok(()),
+        }
+    }
+
+    /// The tables that say what each entry can bring into a view. They are worked out again as they were at the capture,
+    /// from the datums and the recordings alone.
+    fn check_brought(&self, checked: &mut Checked, expected: &Expected) -> Result<(), Refusal> {
+        let (mut brought, mut taken_over) = (Rows::default(), Rows::default());
+        // Only the few replacements that are in more views than their own.
+        let mut also_in: HashMap<Id, Vec<Id>> = HashMap::new();
+        let mut find = self.file.prepare("select id, first, view from recording order by id")?;
+        let mut rows = find.query([])?;
+        while let Some(row) = rows.next()? {
+            let (id, first, own) = (number(row, 0)?, number(row, 1)?, number_if_any(row, 2)?);
+            let mut in_views: Vec<(Vec<Id>, Vec<Id>)> = vec![];
+            let mut entries = vec![];
+            for entry in first.until(id) {
+                if !expected.replacing.has(entry) {
+                    entries.extend(own.map(|_| entry));
+                    continue;
+                }
+                let Some(datum) = self.find(entry)? else { continue };
+                let replaced: Vec<Id> = taking_the_place_of(&datum.links).collect();
+                let views = views_of(own, &replaced, |one| {
+                    let recording = self.recording(one)?.filter(|recording| recording.id != one);
+                    let mut views: Vec<Id> = recording.and_then(|recording| recording.view).into_iter().collect();
+                    views.extend(also_in.get(&one).into_iter().flatten());
+                    Ok(views)
+                })?;
+                let others: Vec<Id> = views.iter().copied().filter(|view| Some(*view) != own).collect();
+                for view in &others {
+                    taken_over.add(&[stored(entry), stored(*view)]);
+                }
+                if !others.is_empty() {
+                    also_in.insert(entry, others);
+                }
+                in_views.push((views, vec![entry]));
+            }
+            in_views.push((own.into_iter().collect(), entries));
+            for (views, entries) in in_views.iter().filter(|(views, _)| !views.is_empty()) {
+                let all = brought_by(entries, &mut |id| match expected.sayings.has(id) {
+                    true => self.keys(id),
+                    false => Ok(Some(Keys::None)),
+                })?;
+                for (entry, brings) in all {
+                    for (view, one) in views
+                        .iter()
+                        .flat_map(|view| brings.iter().map(move |one| (*view, *one)))
+                    {
+                        brought.add(&row_of(view, entry, one));
+                    }
+                }
+            }
+        }
+
+        let (mut kept, mut ways_back) = (Rows::default(), Rows::default());
+        // The key has this order, so what one view has of one datum comes together.
+        let mut find = self
+            .file
+            .prepare("select view, datum, source, history from brought order by view, datum, source")?;
+        let mut rows = find.query([])?;
+        let mut last = None;
+        while let Some(row) = rows.next()? {
+            let [view, datum, source, history] = [row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?];
+            kept.add(&[view, datum, source, history]);
+            if last != Some([datum, view]) {
+                last = Some([datum, view]);
+                ways_back.add(&[datum, view]);
+            }
+        }
+        let read = |sql: &str| -> Result<Rows, Refusal> {
+            let mut all = Rows::default();
+            let mut find = self.file.prepare(sql)?;
+            let mut rows = find.query([])?;
+            while let Some(row) = rows.next()? {
+                all.add(&[row.get(0)?, row.get(1)?]);
+            }
+            Ok(all)
+        };
+        if kept != brought {
+            checked.note(
+                "the table of what is brought into each view does not agree with the datums",
+                &[],
+            );
+        }
+        if read("select datum, view from brought_other")? != ways_back {
+            checked.note(
+                "the table of the views of each datum does not agree with what is brought into them",
+                &[],
+            );
+        }
+        if read("select datum, view from taken_over")? != taken_over {
+            checked.note(
+                "the table of the views that a replacement takes over does not agree with the datums",
+                &[],
+            );
+        }
+        Ok(())
     }
 
     /// The tables that only serve to find datums. Asking goes wrong when one of them does not agree with the datums.

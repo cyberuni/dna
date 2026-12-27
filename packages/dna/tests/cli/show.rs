@@ -610,3 +610,35 @@ fn what_a_fact_with_no_start_follows_never_held() {
         );
     }
 }
+
+#[test]
+fn a_fact_with_no_start_that_another_with_none_follows_changed() {
+    let ada = Ada::new();
+    let ann = ada.add(&["Ann"]);
+    ada.done(&["fact", "add", &ann, "home=none"]);
+    let home = ada.json(&["alias", "show", "field:home"])["datum"].clone();
+    let said = |value: &str, follows: Option<&str>| {
+        let mut connects = json!({ "subject": ann, "field": home });
+        if let Some(follows) = follows {
+            connects["follows"] = follows.into();
+        }
+        let capture = json!({ "by": ada.me, "datums": [{ "key": "said", "content": value, "connects": connects }] });
+        let answer = ada.json(&["do", &captured(&capture.to_string())]);
+        answer["keys"]["said"].as_str().unwrap().to_owned()
+    };
+    let inn = said("inn", None);
+    let ship = said("ship", Some(&inn));
+    said("tent", Some(&ship));
+
+    let answer = ada.json(&["fact", "show", &ann, "home", "--history"]);
+    let told = |value: &str| {
+        let all = answer["facts"].as_array().unwrap().iter();
+        let row = all.clone().find(|row| row["value"] == value).unwrap();
+        (row["became"].clone(), row["until"].clone())
+    };
+    for value in ["inn", "ship"] {
+        assert_eq!(told(value), (json!("changed"), Value::Null), "R1026: {answer}");
+    }
+    let one = ada.json(&["fact", "show", &inn]);
+    assert_eq!(rows(&one), [row("inn", "changed")], "R1028: {one}");
+}

@@ -1063,9 +1063,10 @@ impl<'n, 'a> History<'n, 'a> {
         let Some((until, point)) = starts.into_iter().min_by_key(|(place, _)| *place) else {
             return Ok((Became::Changed(into), None));
         };
-        let (since, _) = self.start(scope, id)?;
-        // Where the order is not known, it is not said that it never held.
-        if since.zip(until).is_some_and(|(since, until)| until <= since) {
+        let (since, from) = self.start(scope, id)?;
+        // Where the order is not known, it is not said that it never held. Nor is it of a fact with no start that one
+        // with none follows: it held until that one was recorded.
+        if from.is_some() && since.zip(until).is_some_and(|(since, until)| until <= since) {
             return Ok((Became::NeverHeld(into), None));
         }
         let until = match point {

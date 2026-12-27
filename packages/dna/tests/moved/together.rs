@@ -235,24 +235,28 @@ fn what_is_left_of_a_copy_holds_nobody_up() {
     let part = place.at(&format!("b/k.dna.copying-{token}"));
     let written = || fs::write(&part, "a part").unwrap();
     let is_left = || part.exists();
-    let is_withdrawn = |store| {
+    let naming = |store| {
         let held = place.dna(store, &["change", "list"]).unwrap();
-        // What withdraws the record is a datum that names it.
-        held.to_string().contains(&format!("/{record}\"]"))
+        // What withdraws the record is something more that names it.
+        held.to_string().matches(&format!("/{record}\"]")).count()
     };
     written();
     let reader = reads(&place, "a/x.dna");
+    let first = naming("a/x.dna");
     for _ in 0..3 {
         let asked = Instant::now();
         place.dna("a/x.dna", &["change", "list"]).unwrap();
         assert!(asked.elapsed() < Duration::from_secs(3), "{:?}", asked.elapsed());
     }
-    assert!(is_left() && !is_withdrawn("a/x.dna"));
+    assert!(is_left());
+    let before = naming("a/x.dna");
+    assert_eq!(before, first);
     // A store that a person copied by hand meanwhile has the note of it too.
     place.copies("a/x.dna", "b/x.dna", WITH_LOG);
     drop(reader);
     said.extend(place.say("a/x.dna", "after", 1).unwrap());
-    assert!(!is_left() && is_withdrawn("a/x.dna"));
+    assert!(!is_left());
+    assert!(naming("a/x.dna") > before);
     place.holds("a/x.dna", &said);
     written();
     place.dna("b/x.dna", &["change", "list"]).unwrap();

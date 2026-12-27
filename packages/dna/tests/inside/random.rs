@@ -1,0 +1,328 @@
+//! Random small worlds, in which the functions and the model have to agree on every datum, in every view, at any moment.
+
+use crate::{
+    model::{At, Kind, Moment, Role},
+    world::{Entry, To, World},
+};
+use dna::{
+    datum::{vocabulary as v, Id},
+    memory::Memory,
+    sqlite::Sqlite,
+    store::Store,
+};
+
+const DAY: i64 = 86_400_000_000;
+
+/// A small generator, so that a failure can be repeated by its seed.
+struct Dice(u64);
+
+impl Dice {
+    fn roll(&mut self, sides: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 11) as usize % sides
+    }
+
+    fn one<T: Copy>(&mut self, of: &[T]) -> T {
+        of[self.roll(of.len())]
+    }
+
+    fn chance(&mut self, one_in: usize) -> bool {
+        self.roll(one_in) == 0
+    }
+}
+
+struct Maker {
+    dice: Dice,
+    world: World,
+    views: Vec<At>,
+    dates: Vec<At>,
+    /// What says of each view that it includes Ada. DNA asks of these today whether a view is removed, so they stay.
+    kept: Vec<At>,
+    said: Vec<String>,
+}
+
+impl Maker {
+    fn new(seed: u64, store: Box<dyn Store>) -> Self {
+        let mut world = World::new(store);
+        let first = world.view(None);
+        let dates = [100, 200, 300].map(|day| Entry {
+            date: Some(day * DAY),
+            links: vec![],
+        });
+        let dates = world.capture(None, &dates)[..3].to_vec();
+        let mut views = vec![first];
+        for _ in 0..3 {
+            views.push(world.view(Some(first)));
+        }
+        let kept = views.iter().map(|view| view + 2).collect();
+        Maker {
+            dice: Dice(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1),
+            world,
+            views,
+            dates,
+            kept,
+            said: vec![],
+        }
+    }
+
+    fn has(&self, at: At, role: Role) -> Vec<At> {
+        let links = self.world.model.all[at].links.iter();
+        links.filter(|(one, _)| *one == role).map(|(_, to)| *to).collect()
+    }
+
+    /// The entries that can be corrected, removed or included.
+    fn entries(&self) -> Vec<At> {
+        let is_one = |at: &At| self.world.model.all[*at].kind == Kind::Entry && !self.kept.contains(at);
+        (0..self.world.ids.len()).filter(is_one).collect()
+    }
+
+    fn things(&self) -> Vec<At> {
+        let mut things = self.entries();
+        things.retain(|at| self.world.model.is_thing(*at));
+        things
+    }
+
+    /// Mostly a thing, often a thing that was named lately, and at times anything else, also of the same capture.
+    fn anything(&mut self, count: usize) -> To {
+        match self.dice.roll(10) {
+            0 => To::New(self.dice.roll(count)),
+            1 => To::There(self.dice.roll(self.world.ids.len())),
+            2 => {
+                let entries = self.entries();
+                To::There(self.dice.one(&entries))
+            }
+            _ => self.some_thing(),
+        }
+    }
+
+    /// Few things, so that much is said of the same ones.
+    fn some_thing(&mut self) -> To {
+        let things = self.things();
+        let near = things.len().min(12);
+        To::There(things[things.len() - 1 - self.dice.roll(near)])
+    }
+
+    fn entry_to_correct(&mut self) -> To {
+        let entries = self.entries();
+        let near = entries.len().min(20);
+        To::There(entries[entries.len() - 1 - self.dice.roll(near)])
+    }
+
+    /// Whether it takes back something that a view rests on, however far.
+    fn is_of_a_view(&self, at: At) -> bool {
+        let of = [Role::Removes, Role::Withdraws, Role::Replaces];
+        self.views.contains(&at)
+            || of
+                .iter()
+                .any(|role| self.has(at, *role).iter().any(|one| self.is_of_a_view(*one)))
+    }
+
+    fn replacement(&mut self, count: usize) -> Vec<(Id, To)> {
+        let To::There(old) = self.entry_to_correct() else {
+            return vec![];
+        };
+        let mut links = vec![(v::REPLACES, To::There(old))];
+        let again = |maker: &Self, role: Role, id: Id| -> Vec<(Id, To)> {
+            let named = maker.has(old, role).into_iter();
+            named.map(|to| (id, To::There(to))).collect()
+        };
+        let is_removal = !self.world.model.removes(old).is_empty();
+        if is_removal {
+            // It says the same or nothing, so that no two removals go round in a circle.
+            if self.dice.chance(2) {
+                links.extend(again(self, Role::Removes, v::REMOVES));
+            }
+            return links;
+        }
+        let is_fact = !self.has(old, Role::Subject).is_empty() && !self.has(old, Role::Field).is_empty();
+        if is_fact {
+            // DNA refuses a replacement that is about something else.
+            links.extend(again(self, Role::Subject, v::SUBJECT));
+            links.extend(again(self, Role::Field, v::FIELD));
+            return links;
+        }
+        match self.dice.roll(4) {
+            0 => {}
+            // Moved to another list.
+            1 => links.extend([(v::SET, self.anything(count)), (v::MEMBER, self.anything(count))]),
+            2 => links.extend([(v::VIEW, self.some_view()), (v::INCLUDES, self.some_thing())]),
+            _ => {
+                let other = self.entry_to_correct();
+                let To::There(at) = other else { return links };
+                if self.world.model.removes(at).is_empty() && self.has(at, Role::Subject).is_empty() {
+                    links.push((v::REPLACES, other));
+                }
+            }
+        }
+        links
+    }
+
+    fn some_view(&mut self) -> To {
+        let views = self.views.clone();
+        To::There(self.dice.one(&views))
+    }
+
+    fn links(&mut self, count: usize) -> Vec<(Id, To)> {
+        let words = [v::NAME, v::TEXT].map(|word| To::There(self.world.word(word)));
+        let field = if self.dice.chance(3) {
+            self.dice.one(&words)
+        } else {
+            self.some_thing()
+        };
+        let mut links = match self.dice.roll(19) {
+            0 | 1 => vec![],
+            2..=4 => vec![
+                (v::SUBJECT, self.anything(count)),
+                (v::FIELD, field),
+                (v::VALUE, self.some_thing()),
+            ],
+            5..=7 => vec![(v::SET, self.anything(count)), (v::MEMBER, self.anything(count))],
+            8 => vec![(v::ALIAS, self.some_thing()), (v::OF, self.anything(count))],
+            9 => vec![(v::DUPLICATE, self.some_thing()), (v::OF, field)],
+            10 => match self.dice.roll(3) {
+                0 => vec![(v::TYPED, self.anything(count)), (v::TYPE, self.some_thing())],
+                1 => vec![(v::OF, self.some_thing()), (v::PART, field)],
+                _ => vec![(v::ANSWERS, self.anything(count)), (v::BECAUSE, self.anything(count))],
+            },
+            11..=13 => {
+                let what = match self.dice.roll(3) {
+                    0 => self.some_view(),
+                    _ => self.anything(count),
+                };
+                let role = if self.dice.chance(3) {
+                    self.world.excludes
+                } else {
+                    v::INCLUDES
+                };
+                vec![(v::VIEW, self.some_view()), (role, what)]
+            }
+            14 | 15 => self.replacement(count),
+            16 => (0..=self.dice.roll(2))
+                .map(|_| (v::WITHDRAWS, self.entry_to_correct()))
+                .collect(),
+            17 => (0..=self.dice.roll(3))
+                .map(|_| (v::REMOVES, self.entry_to_correct()))
+                .collect(),
+            _ => (0..=self.dice.roll(2))
+                .map(|_| (v::CONFIRMS, self.anything(count)))
+                .collect(),
+        };
+        // Any entry can withdraw something as well.
+        if self.dice.chance(20) && links.iter().all(|(role, _)| *role != v::REMOVES) {
+            links.push((v::WITHDRAWS, self.entry_to_correct()));
+        }
+        let is_dated = |(role, _): &(Id, To)| [v::SET, v::VIEW, v::REMOVES].contains(role);
+        if links.iter().any(is_dated) && self.dice.chance(4) {
+            let from = self.dice.roll(2);
+            links.push((v::STARTS_AT, To::There(self.dates[from])));
+            if self.dice.chance(2) {
+                links.push((v::ENDS_AT, To::There(self.dates[from + 1])));
+            }
+        }
+        links
+    }
+
+    fn step(&mut self) {
+        let count = 1 + self.dice.roll(3);
+        let entries: Vec<Entry> = (0..count)
+            .map(|_| Entry {
+                date: None,
+                links: self.links(count),
+            })
+            .collect();
+        let takes_back = [v::REMOVES, v::WITHDRAWS, v::REPLACES];
+        let mut touched = entries.iter().flat_map(|entry| &entry.links);
+        let is_of_a_view = touched
+            .any(|(role, to)| takes_back.contains(role) && matches!(to, To::There(at) if self.is_of_a_view(*at)));
+        // DNA still lets only those remove a view whom it includes, and that is Ada.
+        let things = self.things();
+        let by = match is_of_a_view {
+            true => self.world.ada,
+            false => self.dice.one(&things),
+        };
+        let views = self.views.clone();
+        let view = (!self.dice.chance(12)).then(|| self.dice.one(&views));
+        let made = self.world.try_capture(view, by, &entries);
+        self.said.push(format!("{view:?} {made:?} {entries:?}"));
+    }
+}
+
+/// What the worlds had in them, so that a test that agrees about nothing is noticed.
+#[derive(Default, Debug)]
+struct Met {
+    seen: usize,
+    hidden: usize,
+    /// Things that a view has only because it includes another.
+    through: usize,
+    out: usize,
+    circles: usize,
+    only_in_history: usize,
+}
+
+fn check_world(seed: u64, store: Box<dyn Store>, met: &mut Met) {
+    let mut maker = Maker::new(seed, store);
+    for _ in 0..22 {
+        maker.step();
+    }
+    let context = format!("seed {seed}\n{}", maker.said.join("\n"));
+    let last = maker.world.captures - 1;
+    // All views are there from the sixth capture on.
+    let early = 6 + maker.dice.roll(last - 6);
+    for (capture, for_history) in [(early, false), (last, false), (last, true)] {
+        let moment = Moment {
+            capture,
+            date: maker.dice.one(&[50, 150, 250, 40_000]) * DAY,
+            for_history,
+        };
+        maker.world.check(moment, &maker.views, &context);
+    }
+    let moment = maker.world.now();
+    let answers = maker.world.model.at(moment);
+    let past = maker.world.model.at(Moment {
+        for_history: true,
+        ..moment
+    });
+    for view in &maker.views {
+        let (seen, before) = (answers.seen(*view), past.seen(*view));
+        for at in 0..seen.len() {
+            let is_saying = !maker.world.model.is_thing(at);
+            met.seen += usize::from(is_saying && seen[at]);
+            met.hidden += usize::from(is_saying && !seen[at]);
+            met.only_in_history += usize::from(!seen[at] && before[at]);
+            met.circles += usize::from(answers.about[at].is_empty());
+            met.out += usize::from(answers.is_out(*view, at));
+            met.through += usize::from(answers.is_through(*view, at));
+        }
+    }
+}
+
+#[test]
+fn the_functions_and_the_model_agree_on_random_worlds() {
+    let most = std::env::var("VIEW_WORLDS").ok().and_then(|most| most.parse().ok());
+    let most: u64 = most.unwrap_or(120);
+    let mut met = Met::default();
+    for seed in 1..=most {
+        check_world(seed, Box::new(Memory::default()), &mut met);
+    }
+    println!("{most} worlds: {met:?}");
+    let each = [
+        met.seen,
+        met.hidden,
+        met.through,
+        met.out,
+        met.circles,
+        met.only_in_history,
+    ];
+    assert!(each.iter().all(|count| *count as u64 > most / 4), "{met:?}");
+}
+
+#[test]
+fn they_agree_on_a_store_in_a_file_too() {
+    for seed in 1..=5 {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Sqlite::open(&folder.path().join("a.dna")).unwrap();
+        check_world(seed, Box::new(store), &mut Met::default());
+    }
+}

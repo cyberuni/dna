@@ -1056,6 +1056,47 @@ The page on the command line keeps its address and says what all commands share.
 Alternatives: a page for each command, where `change` and `correct` would not stand side by side; tables made while the site is built, which would need the program there; and tables written by hand, which go out of date.
 What would change it: a group whose page gets too long to find something in it.
 
+**D165. The new views: a view holds things, and what is said about them is seen.** Owner and agent, on 2026-12-27, on [dna#161](https://github.com/cyberuni/dna/issues/161). It takes effect with the switch, step 5 of the plan there, before 0.2.0 is released. Until then DNA does what the older decisions say (D19, D144, D151, D162, D163), so their words stay, and `spec.md` too. The switch cuts them.
+The rules, as the design has them:
+
+1. A view holds what was recorded in it and what that is about, plus what is included, minus what is taken out.
+2. What is said about the things in it is seen, as long as the field is in it too.
+3. Whether something still holds is decided for the whole store, at the moment that is asked about.
+
+The owner answered the questions that led there, and did not see the exact words. On a view through a view: "yes. That's what I envision with set theory." On using a field in a view, which includes it: "I would choose o16." On a value, which is shown and need not be inside: "yes". On corrections and removals, which hold for the whole store: "yes to all". On the build: "yes to both, build the new views for 0.2.0". The words "and what that is about" and "still holds" are of the agent, and came later.
+On who may do something the owner said: "don't couple `--by` with authorization." So nothing in the definition asks who recorded an entry. The older rules that do ask go with the switch.
+The agent wrote the definition out (K61 to K66 and R1192 to R1204 of the [store spec](../.agents/spec/store/README.md)). A datum is a thing or a saying, by the roles in which it names others. One role of a pair is enough: a datum with only a `subject`, such as the one that gives a story its timeline, is about that. The lists of newest things and notes ask for both (`Made`), and may have to follow at the switch.
+The definition is in the code as pure functions, which no command uses, and in the tests as a small model that shares nothing with them. The functions are public in the library, so no lint had to be switched off. DNA has no words yet for the view of a recording and for taking something out, because a new word needs a new form of the store.
+Alternatives: a list of authors, as today, where a person who leaves takes along what they recorded; and to give each view its own truth, where a removal could take away itself.
+What would change it: a view in which people miss something that they recorded there, or one that fills with things that nobody wanted.
+
+**D166. What the design of the new views left open.** Agent, on 2026-12-27, all assumed. The owner has answered none of them. They are G1 to G10 of the plan on [dna#161](https://github.com/cyberuni/dna/issues/161), and take effect with D165.
+
+- G1. Ada corrects in `main` what Ben recorded in a mission. The entry of Ben goes on bringing Tom into the mission, as long as the correction holds (K64, R1193). Else a correction elsewhere would hide what was corrected.
+- G2. A task is moved from one list to another. The new membership is about the new list and the task, and not about the old membership (K62, R1194). Else it would show only where the old list is inside too.
+- G3. A removal names ten things, and one is outside. One that is inside is enough to see it (K66, R1195).
+- G4. A summary names what it read with `of`, as an alias names its datum. Only an alias and a merge are about it (K62, R1192).
+- G5. A question for history also takes what was corrected or removed (R1202). Else the history that tells why Tom is gone would be gone with Tom. The plan names removed entries only. A withdrawn one is the same case.
+- G6. A list on an included list is inside, and its members are not (K65, R1197). `spec.md` has it so for sets: a member of a member is not a member. A view on a list gives nothing of its own either.
+- G7. A single saying cannot be taken out (R1199). It would need a second way to hide something, beside removing it.
+- G8. A capture that names no view goes to the only one, and is refused when there are several (R1200), as an edit is today.
+- G9. Sayings that lead only to each other are not seen, and bring nothing in (K63, R1201).
+- G10. Only a merge makes two datums one, and it does so in the whole store. So a program that is not sure records a plain fact, such as "may be the same as" (R1203). K26 says today that a view can leave out such a program, and goes with the switch. This is the price of deciding for the whole store what holds.
+
+What would change it: somebody who is surprised by one of them in a real view.
+
+**D167. A withdrawal or a removal brings nothing into a view.** Agent, on 2026-12-27, assumed. It takes effect with D165. Writing the definition out showed it.
+A removal is a saying about what it names, and a saying brings in what it is about. So Ada, who removes in a mission all that a program recorded there, would bring in with the removal the very things that should go. The owner agreed to that way of cleaning up ("good idea", Q120), and it would do nothing. So an entry brings in nothing that it reaches only by withdrawing or removing (K64). A replacement and a confirmation still bring in what they name: whoever rewrites a note of another view finds it where they did so. What is lost: a fact that is withdrawn in a view where nothing else is about its thing is not seen there, but by a question for history.
+Four more cases that the design does not name:
+
+- A recording brings in nothing itself. Else a withdrawn fact would stay through its recording.
+- A saying that is included, or is on an included list, brings in what it is about. Else including it would show nothing.
+- Only including the thing itself undoes taking it out. A list, a view or a fact that is included later does not.
+- A word of DNA cannot be taken out. Without `name`, nothing in the view would have one.
+
+Alternative for the first: let a removal bring in only what no removed entry was about, which needs a second look at every entry.
+What would change it: people who look in a view for a withdrawal that they made there, and do not find it.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

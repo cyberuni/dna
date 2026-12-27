@@ -2,6 +2,7 @@
 
 mod connect;
 mod holding;
+pub mod inside;
 mod left;
 mod line;
 pub mod moment;

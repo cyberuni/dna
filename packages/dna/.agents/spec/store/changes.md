@@ -1089,3 +1089,101 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
 
 Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+## K61
+
+The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The agent's words, so that nobody takes the definition for what DNA does today.
+
+Cold judge, 2026-12-27, first round: J3 and J4. A view is removed like any other datum, by the answer of the owner that removals hold for the whole store. Updated through the command: text.
+
+## K62
+
+The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds there, with G2 and G4 of the plan.
+
+Cold judge, 2026-12-27, first round: J6. Updated through the command: text.
+
+## K63
+
+The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G9 of the plan.
+
+## K64
+
+The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G1 of the plan. That a removal brings nothing in was found while the definition was written out.
+
+Cold judge, 2026-12-27, first round: J5. Updated through the command: text.
+
+## K65
+
+The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G6 of the plan.
+
+Cold judge, 2026-12-27, first round: Found by the agent while the model was written: a field can be merged with a word. Updated through the command: text.
+
+## K66
+
+The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G3 of the plan.
+
+Cold judge, 2026-12-27, first round: J10. Updated through the command: text.
+
+## R1192
+
+The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds, with G4 of the plan.
+
+Renumbered through the command from R34 to R1192.
+
+## R1193
+
+The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G1 of the plan.
+
+Cold judge, 2026-12-27, first round: J8. Updated through the command: text.
+
+## R1194
+
+The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G2 of the plan.
+
+## R1195
+
+The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G3 of the plan.
+
+## R1196
+
+The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). Proposed there by the agent (Q121). The owner: "yes. That's what I envision with set theory."
+
+Cold judge, 2026-12-27, first round: J1. What is taken out stays out, as the owner agreed for the minus of the first rule. Updated through the command: text.
+
+## R1197
+
+The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner agreed to the first sentence (Q122: "yes"). The second is G6 of the plan.
+
+## R1198
+
+The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The design has the first and the last case. The rest is of the agent.
+
+## R1199
+
+The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G7 of the plan.
+
+## R1200
+
+The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G8 of the plan.
+
+Cold judge, 2026-12-27, first round: J9. Updated through the command: text.
+
+## R1201
+
+The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G9 of the plan.
+
+## R1202
+
+The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G5 of the plan, which names removed entries only.
+
+Cold judge, 2026-12-27, first round: J7 and J4. Updated through the command: text.
+
+## R1203
+
+The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G10 of the plan. K26 says how it is until the switch.
+
+## R1204
+
+The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner agreed to a border that leaves out who recorded something (Q115: "yes"), and that corrections and removals hold for the whole store (Q131: "yes to all").
+
+Cold judge, 2026-12-27, first round: J2. The source of a fact, a wait and a reading mark still go by their author. Updated through the command: text.

@@ -62,7 +62,7 @@ impl<N: Network + ?Sized> Judge<'_, N> {
         for named_by in found {
             let mut reports = vec![];
             for version in versions(self.now(), named_by)? {
-                if self.is_given(version)? {
+                if self.is_given(version, wanted.from.as_deref().unwrap_or_default())? {
                     if self.now().held(version)?.is_dropped() {
                         derived.history_dropped = true;
                         continue;
@@ -122,14 +122,15 @@ impl<N: Network + ?Sized> Judge<'_, N> {
         Ok((found.into_iter().rev().collect(), is_all))
     }
 
-    /// Counted, neither corrected nor removed, and of a scope that the question asks about.
-    fn is_given(&self, id: Id) -> Result<bool, Refusal> {
+    /// Counted, neither corrected nor removed, and of a scope that the question asks about. What only tells of something
+    /// removed is not given, unless the question names that (R1153).
+    fn is_given(&self, id: Id, named: &[Id]) -> Result<bool, Refusal> {
         let now = self.now();
         let mut is_about = false;
         for scope in now.scopes() {
             is_about = is_about || (now.is_about(id, *scope)? && now.what_removed(id, *scope)?.is_empty());
         }
-        Ok(is_about && now.stands(id)?)
+        Ok(is_about && now.stands(id)? && !now.is_gone_along(id, named)?)
     }
 }
 
@@ -212,6 +213,17 @@ fn reached<N: Network + ?Sized>(reader: &Reader<'_, N>, from: &[Id]) -> Result<B
             touched.insert(thing);
             touched.extend(readings(reader, thing, |_| true)?);
             touched.extend(reader.attached(thing, v::SUBJECT)?);
+        }
+        // What tells of something removed goes with it, and so does a remark on that.
+        if reader.has_role(id, v::REMOVES)? {
+            let (mut open, mut seen) = (joined(reader, id)?, HashSet::new());
+            while let Some(one) = open.pop() {
+                if seen.insert(one) {
+                    touched.insert(one);
+                    touched.extend(readings(reader, one, |_| true)?);
+                    open.extend(reader.attached(one, v::SUBJECT)?);
+                }
+            }
         }
         // Everything in a scope gets another place when the scope gets a timeline, or gives one up.
         if datum.one(v::TIMELINE).is_some() {

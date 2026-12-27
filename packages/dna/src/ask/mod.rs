@@ -7,6 +7,7 @@ mod line;
 pub mod moment;
 pub mod newest;
 mod reader;
+mod removed;
 mod replaced;
 mod schema;
 pub mod search;
@@ -19,6 +20,7 @@ pub use holding::{Lead, Listing, Proposed, Said, SaidPart};
 pub use left::{Condition, Only};
 pub use newest::{Made, Which};
 pub use reader::{Moment, Reader};
+pub use removed::Removal;
 pub use replaced::TAKEN_OVER;
 pub use schema::Schema;
 pub use search::{Found, FoundIn, Is, Kept, Search, MOST_SCOPES};
@@ -189,6 +191,8 @@ pub trait Network {
     /// Datums that connect something in the role `derived from`, in recorded order in the direction of `way`, beginning
     /// after a datum.
     fn derivations(&self, after: Option<Id>, way: Toward, most: usize) -> Result<Vec<Id>, Refusal>;
+    /// Datums that connect something in the role `removes`, the newest first, before one.
+    fn removals(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal>;
     /// Sets with their newest membership, the newest first, beginning after one that was given before.
     fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal>;
     /// The recording of a datum. A recording is its own. The starting vocabulary has none.

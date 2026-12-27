@@ -16,6 +16,8 @@ pub enum Request {
     Capture(NewCapture),
     Post(NewPost),
     Edit(AskedEdit),
+    /// Takes a datum away from now on, or brings it back when it is a removal.
+    Remove(AskedRemove),
     /// Datums as they were captured.
     Get {
         ids: Vec<String>,
@@ -214,6 +216,14 @@ pub enum Request {
         #[serde(default)]
         asked: Asked,
     },
+    /// What is removed, the one removed last first.
+    Removed {
+        /// Go on before this removal, the `next` of the part before.
+        before: Option<String>,
+        most: Option<NonZeroUsize>,
+        #[serde(default)]
+        asked: Asked,
+    },
     /// The newest changes first, or those before a point.
     Recent {
         before: Option<String>,
@@ -236,10 +246,10 @@ pub enum Request {
 
 impl Request {
     pub fn changes_the_store(&self) -> bool {
-        use Request::{Capture, Copy, Drop, Edit, Erase, NewView, Post};
+        use Request::{Capture, Copy, Drop, Edit, Erase, NewView, Post, Remove};
         matches!(
             self,
-            NewView(_) | Capture(_) | Post(_) | Edit(_) | Erase(_) | Drop(_) | Copy(_)
+            NewView(_) | Capture(_) | Post(_) | Edit(_) | Erase(_) | Drop(_) | Copy(_) | Remove(_)
         )
     }
 }
@@ -518,14 +528,37 @@ impl TryFrom<WrittenWay> for AskedWay {
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct AskedRemove {
+    pub datum: String,
+    pub by: Option<String>,
+    pub why: Option<String>,
+    pub view: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AskedErase {
     pub datums: Vec<String>,
     /// Facts about the datums in these fields go too, such as `text` for the words of a message.
     #[serde(default)]
     pub fields: Vec<String>,
+    /// How much goes. Without it, the content of the datums, and the facts in `fields`.
+    pub what: Option<AskedWhat>,
+    /// Erases nothing, and answers what would be erased.
+    #[serde(default)]
+    pub only_tell: bool,
     pub by: Option<String>,
     pub why: Option<String>,
     pub view: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AskedWhat {
+    /// Everything about each datum: its content, its facts, also old ones, and its aliases.
+    Whole,
+    /// Only the facts in `fields`.
+    OnlyFields,
 }
 
 #[derive(Clone, Debug, Deserialize)]

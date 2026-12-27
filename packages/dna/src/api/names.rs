@@ -3,7 +3,7 @@
 use super::{renamed, Failure};
 use crate::{
     ask::{Network, Reader, Reading},
-    capture::views,
+    capture::{is_removed_view, views},
     datum::{vocabulary as v, Content, Id, Kind},
     store::Store,
 };
@@ -117,7 +117,16 @@ impl<'s> Names<'s> {
     pub fn view(&self, text: Option<&str>) -> Result<Option<Id>, Failure> {
         let Some(text) = text else { return Ok(None) };
         for id in views(self.store)? {
-            if self.said(id)?.as_deref() == Some(text) || self.text(id) == text {
+            if self.text(id) == text {
+                return Ok(Some(id));
+            }
+            if self.said(id)?.as_deref() == Some(text) {
+                if is_removed_view(self.store, id)? {
+                    return Err(Failure::new(
+                        "removed-view",
+                        format!("the view {text:?} was removed. Its identity is {}", self.text(id)),
+                    ));
+                }
                 return Ok(Some(id));
             }
         }
@@ -130,6 +139,22 @@ impl<'s> Names<'s> {
             Some(Content::Text(text)) => Some(text.clone()),
             _ => None,
         }))
+    }
+
+    /// Those that are removed, each with what removed it.
+    pub fn removed<N: Network + ?Sized>(
+        &self,
+        reader: &Reader<'_, N>,
+        ids: &[Id],
+    ) -> Result<Map<String, Value>, Failure> {
+        let mut removed = Map::new();
+        for id in ids {
+            let by = reader.thing_removed_by(*id)?;
+            if !by.is_empty() {
+                removed.insert(self.text(*id), self.texts(&by).into());
+            }
+        }
+        Ok(removed)
     }
 
     /// Adds the short texts of the datums an answer mentions, so a reader need not ask for each one. In an answer that
@@ -150,8 +175,14 @@ impl<'s> Names<'s> {
         }
         mentioned.sort_unstable();
         mentioned.dedup();
-        let mut names = Map::new();
+        let (mut names, mut removed) = (Map::new(), Map::new());
         for id in mentioned {
+            if let Some(reader) = reader {
+                let by = reader.thing_removed_by(id)?;
+                if !by.is_empty() {
+                    removed.insert(self.text(id), self.texts(&by).into());
+                }
+            }
             let own = || {
                 let known = match reader {
                     Some(reader) => reader.datum(id)?,
@@ -165,6 +196,9 @@ impl<'s> Names<'s> {
             }
         }
         answer["names"] = names.into();
+        if !removed.is_empty() {
+            answer["removed"] = removed.into();
+        }
         Ok(answer)
     }
 

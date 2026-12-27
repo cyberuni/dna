@@ -389,6 +389,7 @@ fn act(step: &Step, cast: &Cast, store: &Memory, facts: &[Id], all: &[Id]) -> Ac
                 fields: vec![],
                 by: cast.people[*by],
                 why: None,
+                what: Default::default(),
                 view: None,
             })
         }),
@@ -843,7 +844,8 @@ fn threads<N: dna::ask::Network + ?Sized>(reader: &Reader<'_, N>, sets: &[Id], s
         };
         assert!(!more);
         let mut newest: Vec<(Id, Id)> = vec![];
-        for set in sets {
+        // A question that names a removed set is answered, but no list of threads has it (R1140, R1142).
+        for set in sets.iter().filter(|set| !reader.is_away(**set).unwrap()) {
             let memberships = reader.connecting(&[(Some(v::SET), *set)], false).unwrap()[at]
                 .matches
                 .clone();
@@ -1374,6 +1376,7 @@ fn an_erased_secret_is_in_no_file() {
         fields: vec![],
         by,
         why: None,
+        what: Default::default(),
         view: None,
     };
     let stranger = store.erase(&request(cast.people[2], &[ids[0]]), NOW);
@@ -1792,6 +1795,7 @@ fn neither_store_records_a_word_as_a_person() {
             fields: vec![],
             by: word,
             why: None,
+            what: Default::default(),
             view: None,
         };
         assert_eq!(store.erase(&erase, NOW).unwrap_err(), Refusal::NotAPerson(word).into());

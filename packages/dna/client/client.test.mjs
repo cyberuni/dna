@@ -96,6 +96,13 @@ async function everything({ ask }) {
 	await keep({ do: 'newest', most: 1, fields: ['name'], asked: { view: 'x' } })
 	await keep({ do: 'steps', from: keys.thread, ways: [{ pair: ['set', 'member'] }], asked })
 	await keep({ do: 'copy', place: join(folder, `copy-${count++}.dna`), by })
+	const { removal } = await keep({ do: 'remove', datum: keys.ann, by, view: 'x' })
+	const removed = await keep({ do: 'removed', most: 1, asked })
+	assert.deepEqual([removed.removals[0].removal, removed.removed[keys.ann]], [removal, [removal]], 'R1145, R1150')
+	const back = await ask({ do: 'remove', datum: removal, by, view: 'x' })
+	assert.deepEqual(back.brought_back, [keys.ann], 'R1132')
+	const only_told = await ask({ do: 'erase', datums: [keys.ann], what: 'whole', only_tell: true, by, view: 'x' })
+	assert.equal(only_told.parts.names, 1, 'R1164, R1175')
 	await keep({ do: 'erase', datums: [keys.gone], by })
 	await keep({ do: 'drop', by, view: 'x' }).catch((error) => {
 		assert.equal(error.cause, 'nothing-may-drop')
@@ -238,7 +245,7 @@ test('a change whose answer is lost is not known, and is not sent again (R508, R
 	// No process can have this number, and it can work with every program, so nothing takes its place.
 	writeFileSync(
 		`${store}.door`,
-		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 9 }),
+		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 10 }),
 	)
 	const { ask } = dna({ store, program })
 	try {
@@ -273,7 +280,7 @@ test('an application is told in time when the service stops taking requests (R54
 	const store = join(folder, 'silent.dna')
 	writeFileSync(
 		`${store}.door`,
-		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 9 }),
+		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 10 }),
 	)
 	const since = Date.now()
 	try {
@@ -441,7 +448,7 @@ test('what a service does not have is named, and what may bring it (R557, R567)'
 	await new Promise((listening) => service.listen(0, '127.0.0.1', listening))
 	const store = join(folder, 'lacking.dna')
 	const refusal = async (version) => {
-		const door = { port: service.address().port, key: 'k', process: 999_999_999, version, speaks: 9 }
+		const door = { port: service.address().port, key: 'k', process: 999_999_999, version, speaks: 10 }
 		writeFileSync(`${store}.door`, JSON.stringify(door))
 		const error = await dna({ store, program })
 			.ask({ do: 'threads' })

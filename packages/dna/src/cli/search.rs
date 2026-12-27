@@ -376,6 +376,8 @@ impl Search {
                     if at == 0 {
                         let more = thing["more_fits"].as_u64().filter(|more| *more > 0);
                         row.insert("more_fits".into(), more.map_or_else(|| "".into(), Value::from));
+                        // The column `became` tells it.
+                        mark.retain(|mark| mark != "removed");
                         row.insert("marks".into(), mark.join("; ").into());
                         let table = if is_unsure { &mut unsure } else { &mut rows };
                         table.push(row);
@@ -506,6 +508,10 @@ impl Search {
     fn name(&self, cli: &Cli<'_>, found: &Answer, asked: &Value, thing: &Value) -> Value {
         let id = thing["id"].as_str().unwrap_or_default();
         let name = found.answer["names"][id].clone();
+        let is_removed = !found.answer["removed"][id].is_null() && !cli.out.is_json();
+        if is_removed && name.is_string() {
+            return shown::name_of(&found.answer, &thing["id"]);
+        }
         let own = &thing["content"];
         match (name.as_str(), own.as_str()) {
             // The names of an answer are short.
@@ -544,6 +550,8 @@ impl Search {
         row.insert("value".into(), if is_name { Value::Null } else { cli.out.cut(value) });
         row.insert("links_to".into(), shown::who(&found.answer, &links_to));
         let word = match fit["holds"] == false {
+            // What is said of something that is removed holds no more than that.
+            _ if !each(&thing["removed_by"]).all(Value::is_null) => "removed".into(),
             false => "holds".into(),
             // What became of a fact is told as `fact show` tells it.
             true if fit["alias"].is_null() && fit["id"] != thing["id"] => {

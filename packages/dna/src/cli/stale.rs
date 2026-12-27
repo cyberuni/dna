@@ -295,6 +295,10 @@ impl<'n, 'a> Known<'n, 'a> {
         for reason in each(&report.because) {
             all.extend(self.reason(reason, is_unknown, &own)?);
         }
+        // Of a thing that was erased as a whole, nothing else needs to be told.
+        let erased = each(&report.because).filter(|reason| reason["cause"] == "erased");
+        let erased: HashSet<&str> = erased.flat_map(|reason| strings(&reason["was"])).collect();
+        all.retain(|line| line.is_named || !erased.contains(line.thing.as_str()));
         let things: HashSet<&str> = all.iter().map(|line| line.thing.as_str()).collect();
         let is_own = things.iter().all(|thing| *thing == own);
         let mut lines: Vec<(String, String)> = vec![];
@@ -531,9 +535,11 @@ impl<'n, 'a> Known<'n, 'a> {
                 whole: words(&self.label(set), &self.label(member)),
             };
         }
+        let is_removed = self.datums.get(one).is_some_and(|one| !one["removed_by"][0].is_null());
         let words = |name: &str| match turn {
             Turn::New if one == source => format!("{name} holds only now"),
             Turn::New => format!("{name} is new there"),
+            Turn::Gone if is_removed => format!("{name} was removed"),
             Turn::Gone if one == source => format!("{name} holds no longer"),
             Turn::Gone => format!("{name} is no longer there"),
             Turn::Corrected => format!("{name} was corrected"),

@@ -15,7 +15,7 @@ How far should views agree on fields and roles beyond the starting vocabulary? S
 
 ## Erasing connections
 
-Erasure removes what a datum says, and keeps what it connects. Sometimes the connection is the secret.
+Erasure removes what a datum says, also what a fact links to. It keeps what any other datum connects. Sometimes that connection is the secret.
 
 ## Proof of author
 

@@ -210,6 +210,7 @@ impl World {
                     fields: vec![],
                     by: self.store.recording(named).unwrap().unwrap().by,
                     why: None,
+                    what: Default::default(),
                     view: None,
                 };
                 self.now += 1_000_000;

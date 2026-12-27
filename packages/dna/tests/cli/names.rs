@@ -567,14 +567,14 @@ fn every_command_takes_a_name_where_it_takes_a_person_or_a_datum() {
     let twice = twice.as_str().unwrap();
     let rows: Vec<_> = listed.lines().filter(|row| row.contains(twice)).collect();
     assert!(rows.len() == 1 && rows[0].contains(",because of,y"), "R260: {listed}");
-    let erased = ada.json(&["datum", "erase", "n/note", "--field", "name"]);
+    let erased = ada.json(&["datum", "erase", "n/note", "--field", "name", "--yes"]);
     assert!(
         erased["erased"]
             .as_array()
             .unwrap()
             .iter()
-            .any(|one| one == note.as_str()),
-        "R880: {erased}"
+            .all(|one| one != note.as_str()),
+        "R880, R1174: only the fact goes: {erased}"
     );
     ada.refused(&["datum", "erase", "n/why", "--by", "Zed"], "no-such-included");
     ada.done(&["datum", "show", "t/one", "--scope", "n/why", "--scope", "none"]);

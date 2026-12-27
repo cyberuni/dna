@@ -89,7 +89,9 @@ a limit replaces the fact (D20).
 - **Something was recorded wrongly.** A new fact **replaces** the earlier one, and says so in its role `replaces`. A fact
   can also be **withdrawn** by a datum that names it, with nothing in its place. Both are **corrections**.
 - **Something ended.** A fact, or any other datum, is **removed** by a datum that names it in the role `removes` and starts
-  when it no longer holds. It was right until then, so this is no correction. The removal copies nothing.
+  when it no longer holds. It was right until then, so this is no correction. The removal copies nothing. A thing, a note, a set or a view that
+  is removed is from then on in no answer about what holds, and neither is what only tells of it. A question that names
+  it, or asks about the time before, still has it.
 
 A view says, for each field, which of the two an ordinary edit means.
 
@@ -244,8 +246,10 @@ dropped, or its world time was "the present".
 
 - **Dropping.** A view may drop facts that were replaced, if every view of the store counts them as corrected, nothing is attached to them but their recording and their
   correction, and nothing was derived from them. Earlier questions that would have used them then say that history was dropped.
-- **Erasing.** Erasing removes a datum's content for good, such as a pasted secret. The identity, its connections and
-  a record of the erasure stay. Nothing attached is removed. Everything derived from it goes stale. Erasure is
+- **Erasing.** Erasing removes a datum's content for good, such as a pasted secret. The identity and a
+  record of the erasure stay. So does what it connects, but for the value that a fact links to and the text of an alias,
+  which are what those say. Nothing attached is erased with it, unless the request asks for the whole: then what the
+  person may erase of its facts and aliases goes too, and it is removed for good. Everything derived from it goes stale. Erasure is
   finished only when no copy that DNA controls still holds the content, fingerprints and kept answers included. A copy of the store that a person asked for is a store of its own, and the erasure names it. The datum's
   author and the person who runs the store may erase. A view may allow others.
 
@@ -338,6 +342,7 @@ wrongly).
 
 - **Finding duplicates.** How are two datums about one thing noticed before they are merged?
 - **Shared names.** How far should views agree on fields and roles beyond the starting vocabulary?
-- **Erasing connections.** Erasure keeps what a datum connects. Sometimes the connection is the secret.
+- **Erasing connections.** Erasure takes the value that a fact links to, and keeps what any other datum connects. Sometimes
+  that connection is the secret.
 - **Proof of author.** What shows that a recording's author is who it says?
 - **Conflicting orders of world time.** What if two sources order the same events differently?

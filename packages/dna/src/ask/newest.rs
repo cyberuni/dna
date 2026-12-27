@@ -144,7 +144,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(self.counted(id)?
             && !self.held(id)?.is_gone()
             && !self.is_corrected(id)?
-            && self.what_removed(id, None)?.is_empty())
+            && self.thing_removed_by(id)?.is_empty())
     }
 
     /// Whether it is the one that is listed of those that it was merged with: the first that was merged into no other, or,

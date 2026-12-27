@@ -61,7 +61,11 @@ impl Inbox {
             let mut facts = state["state"][0]["facts"].as_array().cloned().unwrap_or_default();
             facts.retain(|fact| fact["content"].is_string());
             for fact in &mut facts {
-                fact["who"] = state["names"][fact["recording"]["by"].as_str().unwrap_or_default()].clone();
+                let by = &fact["recording"]["by"];
+                fact["who"] = match cli.out.is_json() {
+                    true => state["names"][by.as_str().unwrap_or_default()].clone(),
+                    false => shown::name_of(&state, by),
+                };
             }
             let full = cli.out.full || cli.out.is_json();
             let text = match facts.is_empty() {
@@ -88,7 +92,11 @@ impl Inbox {
         let authors = rows.iter().map(|row| &row["by"]);
         let people = cli.people_of(&names, authors.chain([&person.clone().into()]))?;
         if cli.out.is_json() {
-            cli.out.json(&json!({ "messages": rows, "names": people["names"] }));
+            let mut answer = json!({ "messages": rows, "names": people["names"] });
+            if !people["removed"].is_null() {
+                answer["removed"] = people["removed"].clone();
+            }
+            cli.out.json(&answer);
             return Ok(());
         }
         let items: Vec<Map<String, Value>> = rows

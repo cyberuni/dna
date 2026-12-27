@@ -86,6 +86,12 @@ pub struct Show {
     asked: Asked,
 }
 
+/// Whether a thing or a note was erased with everything about it.
+fn is_erased_whole(datum: &Value) -> bool {
+    let is_fact = !datum["connects"]["subject"].is_null() && !datum["connects"]["field"].is_null();
+    datum["gone"] == "erased" && !is_fact && !strings(&datum["removed_by"]).is_empty()
+}
+
 /// The datums that connect the one that is shown, in one or more roles.
 #[derive(Default)]
 struct Linking {
@@ -101,6 +107,8 @@ struct Reading<'c, 'n> {
     names: &'c Names<'n>,
     asked: Value,
     id: String,
+    /// It was erased as a whole, so nothing that was erased with it is told.
+    is_erased: bool,
 }
 
 impl Reading<'_, '_> {
@@ -113,6 +121,10 @@ impl Reading<'_, '_> {
         });
         if let Some((which, kind)) = kinds {
             request[which] = kind.into();
+        }
+        // To leave some out, it has to know them.
+        if self.is_erased {
+            request["part"]["most"] = LISTED.into();
         }
         let answer = self.names.ask(&request)?;
         let mut linking = Linking {
@@ -135,6 +147,19 @@ impl Reading<'_, '_> {
             }
             linking.count += count.max(found);
         }
+        let all = linking.datums.len();
+        if self.is_erased {
+            linking.datums.retain(|one| one["gone"].is_null());
+        } else {
+            let along = self.erased_along(&linking.datums)?;
+            if !along.is_empty() && most < LISTED {
+                let mut all = self.linking(role, kinds, LISTED)?;
+                all.newest(most);
+                return Ok(all);
+            }
+            linking.datums.retain(|one| !along.iter().any(|id| one["id"] == **id));
+        }
+        linking.count -= all - linking.datums.len();
         linking.newest(most);
         Ok(linking)
     }
@@ -175,7 +200,35 @@ impl Reading<'_, '_> {
         Ok(all)
     }
 
-    fn got(&self, ids: &[&str]) -> Result<Vec<Value>, Stop> {
+    /// Of some datums, those that are erased and are about nothing but what was erased as a whole (reach#R1176).
+    fn erased_along(&self, datums: &[Value]) -> Result<Vec<String>, Stop> {
+        let erased = || datums.iter().filter(|one| one["gone"] == "erased");
+        let mut about: Vec<&str> = erased().flat_map(|one| strings(&one["connects"]["subject"])).collect();
+        about.sort_unstable();
+        about.dedup();
+        if about.is_empty() {
+            return Ok(vec![]);
+        }
+        let got = self.got(&about)?;
+        let whole: Vec<&Value> = got
+            .iter()
+            .filter(|one| is_erased_whole(one))
+            .map(|one| &one["id"])
+            .collect();
+        let is_whole = |of: &&str| whole.iter().any(|id| **id == **of);
+        let is_along = |one: &&Value| {
+            let about = strings(&one["connects"]["subject"]);
+            !about.is_empty() && about.iter().all(is_whole)
+        };
+        let along = erased().filter(is_along);
+        Ok(along.filter_map(|one| Some(one["id"].as_str()?.into())).collect())
+    }
+
+    fn got<S: AsRef<str>>(&self, ids: &[S]) -> Result<Vec<Value>, Stop> {
+        if ids.is_empty() {
+            return Ok(vec![]);
+        }
+        let ids: Vec<&str> = ids.iter().map(AsRef::as_ref).collect();
         let got = self
             .names
             .ask(&json!({ "do": "get", "ids": ids, "view": self.asked["view"] }))?;
@@ -376,19 +429,26 @@ impl Show {
         connected_as.sort_unstable();
         connected_as.dedup();
         let is_fact = !datum["connects"]["subject"].is_null() && !datum["connects"]["field"].is_null();
+        let is_erased = is_erased_whole(datum);
         let reading = Reading {
             cli,
             names: &names,
             asked,
             id: id.clone(),
+            is_erased,
         };
-        let table = facts::table(
+        let mut table = facts::table(
             cli,
             &names,
             &reading.asked,
             (&id, &self.thing),
             (self.history, !self.at_a_moment()),
         )?;
+        let erased = table.erased();
+        table.leave_out(&match is_erased {
+            true => erased,
+            false => reading.erased_along(&reading.got(&erased)?)?,
+        });
         // What became of a fact is told as the facts tell it.
         let became = match is_fact {
             true => None,
@@ -512,6 +572,10 @@ impl Show {
                         put(column, row[column].clone());
                     }
                 }
+                // Without an identity here it was withdrawn, which nobody can take back so.
+                if row["became"] == "removed" {
+                    put("removal", datum["removed_by"][0].clone());
+                }
                 marks.extend(strings(&row["marks"]).into_iter().map(str::to_owned));
                 marks.sort();
                 marks.dedup();
@@ -521,7 +585,16 @@ impl Show {
             if let Some(became) = became {
                 put("became", became.word.into());
                 match became.word {
-                    "removed" => put("removed_by", became.by[0]["recording"]["by"].clone()),
+                    "removed" => {
+                        // Of what was erased as a whole, the erasure is told.
+                        let is_erasure = |one: &&Value| !one["connects"]["erased"].is_null();
+                        let removal = became.by.iter().find(is_erasure).unwrap_or(&became.by[0]);
+                        put("removed_by", removal["recording"]["by"].clone());
+                        put("removed_at", removal["recording"]["at"].clone());
+                        if !reading.is_erased && !removal["connects"]["removes"].is_null() {
+                            put("removal", removal["id"].clone());
+                        }
+                    }
                     _ => put("into", became.by.iter().map(|one| one["id"].clone()).collect()),
                 }
             }
@@ -560,7 +633,12 @@ impl Show {
                 _ => put("merged_from", datum["merged_with"].clone()),
             }
         }
-        for part in ["by", "at", "from", "why"] {
+        let recorded: &[&str] = if reading.is_erased {
+            &[]
+        } else {
+            &["by", "at", "from", "why"]
+        };
+        for part in recorded.iter().copied() {
             put(part, datum["recording"][part].clone());
         }
         if !marks.is_empty() {
@@ -613,7 +691,9 @@ impl Show {
             told.put("facts_count", counted.told());
             is_cut = true;
         }
-        told.list("facts", all.facts.shown, &none);
+        if !reading.is_erased || count > 0 {
+            told.list("facts", all.facts.shown, &none);
+        }
         if let Some(empty) = all.facts.empty {
             told.put("holding", empty);
         }
@@ -625,7 +705,8 @@ impl Show {
             told.put("also_holds_in", cli.named(names, &also_in)?);
         }
         for table in all.tables {
-            if table.rows.is_empty() && table.linking.counted_all && table.name != "linked_by" {
+            let says_none = table.name == "linked_by" && !reading.is_erased;
+            if table.rows.is_empty() && table.linking.counted_all && !says_none {
                 continue;
             }
             // One membership can put a datum in several sets, so its rows are not counted.
@@ -683,6 +764,9 @@ impl Show {
         for into in strings(&all.head.get("into").cloned().unwrap_or_default()) {
             next.push(self.typed(into, false));
         }
+        if let Some(removal) = all.head.get("removal").and_then(Value::as_str) {
+            next.push(command(&["datum", "remove", removal, "--by", IDENTITY]));
+        }
         if all.is_fact {
             let words = [command(&["fact", "show"]), written(&[&typed]), command(&["--history"])].concat();
             next.push(self.asked_alike(words));
@@ -695,6 +779,8 @@ impl Show {
             next.push([command(&["alias", "show"]), written(&[&typed])].concat());
         }
         match count {
+            // Nothing more is said of what is removed.
+            0 if all.head.get("became") == Some(&"removed".into()) => {}
             0 if !self.at_a_moment() => {
                 let mut words = [command(&["fact", "add"]), written(&[&typed])].concat();
                 words.push(format!("{FIELD}={VALUE}").into());
@@ -707,6 +793,9 @@ impl Show {
         }
         for words in next {
             told.steps.command(&words, Some(view));
+        }
+        if told.steps.is_empty() {
+            told.steps.offer(&["datum"], Some(view));
         }
         cli.out.shown(told);
         Ok(())
@@ -882,7 +971,7 @@ impl All {
         }
         let mut answer = Value::from(answer);
         let ids = identities(&answer);
-        answer["names"] = reading.cli.people_of(reading.names, ids.iter())?["names"].clone();
+        reading.cli.name_all(reading.names, &mut answer, &ids)?;
         reading.cli.out.json(&answer);
         Ok(())
     }

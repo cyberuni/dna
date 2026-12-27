@@ -423,7 +423,13 @@ fn an_alias_that_stays_is_told_by_its_word() {
     assert!(told.contains(&row), "R1175: {told}");
     let told = ada.json(&["datum", "erase", &its, "--by", "Bot"]);
     assert_eq!(told["left"][0]["alias"], "adaword", "R1175: {told}");
-    assert_eq!(told["left"][0]["what"], "an alias of it", "R1175: {told}");
+    assert_eq!(told["left"][0]["what"], "alias", "R1175: {told}");
+    // Without its text it says nothing.
+    let word = text(&made["ids"][0]);
+    let request = json!({ "do": "erase", "datums": [word], "by": ada.me, "view": "chat" });
+    ada.done(&["do", &request.to_string()]);
+    let told = ada.done(&["datum", "erase", &its, "--by", "Bot"]);
+    assert!(told.contains("left: 0 datums"), "R1165: {told}");
 }
 
 /// R1175: each row says in plain words how the datum has to do with what goes.
@@ -502,4 +508,20 @@ fn many_facts_that_go_do_not_hide_what_stays() {
         note["ids"][0].as_str(),
         "R432"
     );
+}
+
+/// R432: a thing that was erased as a whole is no reason why a fact stays, so it is not named as one.
+#[test]
+fn what_a_fact_is_also_about_leaves_out_what_was_erased() {
+    let ada = Ada::new();
+    let bot = bot(&ada);
+    let gone = ada.add(&["Gone"]);
+    let its = capture(&ada, &bot, &json!([{ "content": "Its" }]));
+    let its = text(&its["ids"][0]);
+    let about = json!([{ "content": "of both", "connects": { "subject": [gone, its], "field": "text" } }]);
+    capture(&ada, &ada.me, &about);
+    let also = |by: &str| ada.json(&["datum", "erase", &its, "--by", by])["left"][0]["also_about"].clone();
+    assert_eq!(also("Bot"), json!([gone]), "R432");
+    ada.done(&["datum", "erase", &gone, "--yes"]);
+    assert_eq!(also("Bot"), json!([]), "R432");
 }

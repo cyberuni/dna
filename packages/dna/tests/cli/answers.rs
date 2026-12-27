@@ -433,7 +433,7 @@ fn a_reason_with_many_values_counts_them() {
         told.contains("Ann: note: 40 new, such as n0 / n1 / n2"),
         "R1081: {told}"
     );
-    assert!(!told.contains("n3") && told.contains("--full"), "R1081: {told}");
+    assert!(!told.contains("/ n3") && told.contains("--full"), "R1081: {told}");
     assert!(
         shown(&["--full"]).contains("n3 / n4 / n5"),
         "R1081: {}",
@@ -441,10 +441,63 @@ fn a_reason_with_many_values_counts_them() {
     );
     let found = ada.done(&["datum", "search", "--stale"]);
     assert!(
-        found.contains("40 new, such as n0 / n1 / n2") && !found.contains("n3"),
+        found.contains("40 new, such as n0 / n1 / n2") && !found.contains("/ n3"),
         "R1081: {found}"
     );
     let json = ada.json(&["datum", "show", &text]);
     assert!(json["stale"].as_str().unwrap().contains("n39"), "R1081: {json}");
     assert_eq!(json["because"][0]["now"].as_array().unwrap().len(), 40, "R1081");
+    // One of many changes, and then of many some go.
+    let second = ada.add(&["Ann has many notes.", "--derived-from", "ann"]);
+    let shown = |full: &[&str]| ada.done(&[&["datum", "show", &second][..], full].concat());
+    let notes = ada.json(&["fact", "show", "ann", "note"])["facts"].clone();
+    let fact = |value: &str| {
+        let one = notes.as_array().unwrap().iter().find(|one| one["value"] == value);
+        one.unwrap()["fact"].as_str().unwrap().to_owned()
+    };
+    ada.done(&["fact", "correct", &fact("n39"), "other"]);
+    assert!(
+        shown(&[]).contains("note: 1 new, other, 1 gone, n39"),
+        "R1081: {}",
+        shown(&[])
+    );
+    for at in 0..4 {
+        ada.done(&["fact", "remove", &fact(&format!("n{at}"))]);
+    }
+    assert!(shown(&[]).contains("5 gone, such as "), "R1081: {}", shown(&[]));
+    let whole = shown(&["--full"]);
+    assert!(
+        whole.contains("5 gone, n") && !whole.contains("such as"),
+        "R1081: {whole}"
+    );
+}
+
+/// R1081: values that are said again are the same ones, and of many only the first are named.
+#[test]
+fn a_value_that_was_said_again_is_told_as_that() {
+    let ada = Ada::new();
+    ada.add(&["Ann", "--alias", "ann", "note=n0"]);
+    let one = ada.add(&["Ann has a note.", "--derived-from", "ann"]);
+    ada.done(&["fact", "add", "ann", "note=n0"]);
+    assert_eq!(
+        stale(&ada, &one, "name"),
+        "Ann: note is n0 still, and was said again",
+        "R1081"
+    );
+    for at in 1..5 {
+        ada.done(&["fact", "add", "ann", &format!("note=n{at}")]);
+    }
+    let many = ada.add(&["Ann has many notes.", "--derived-from", "ann"]);
+    ada.done(&["fact", "add", "ann", "note=n4"]);
+    let shown = |full: &[&str]| ada.done(&[&["datum", "show", &many][..], full].concat());
+    let short = shown(&[]);
+    assert!(
+        short.contains("note is n0 / n1 / n2 and 2 more still, and was said again; --full"),
+        "R1081: {short}"
+    );
+    let whole = shown(&["--full"]);
+    assert!(
+        whole.contains("note is n0 / n1 / n2 / n3 / n4 still, and was said again"),
+        "R1081: {whole}"
+    );
 }

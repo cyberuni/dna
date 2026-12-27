@@ -262,10 +262,11 @@ impl Erase {
                 false => who(&one["also_about"]),
             };
             let mut row = json!({
-                "datum": who(&one["id"]), "what": what_it_is(one), "role": one["role"], "field": one["field"],
+                "datum": who(&one["id"]), "what": one["what"], "role": one["role"], "field": one["field"],
                 "by": who(&one["by"]), "also_about": also, "alias": one["alias"],
             });
             if let Some(row) = row.as_object_mut().filter(|_| is_shown) {
+                row["what"] = what_it_is(one).into();
                 // What connects an alias is known by its word, and the words of `what` say the role.
                 if let Some(alias) = one["alias"].as_str() {
                     let id = one["id"].as_str().unwrap_or_default();

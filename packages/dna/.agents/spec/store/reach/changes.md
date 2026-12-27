@@ -2136,6 +2136,8 @@ The judge of the joined text with dna#129, 2026-12-27 (J37, J38): `init` was off
 
 The judge's round of 2026-12-27 after J37 was mended (J40 to J44): the words said more than DNA does. They say now what is so, and Q144, Q145 and Q146 keep the rest open. No behavior changed. The words are the agent's. Updated through the command: text.
 
+The judge's round of 2026-12-27 on the mended words (J45 to J49), each tried by hand. The words left out a service that does not answer and the usual place, and said too much of `service stop`. They say now what DNA does. No behavior changed. The words are the agent's. Updated through the command: text.
+
 ## R1179
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.

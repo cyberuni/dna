@@ -4,10 +4,11 @@
 //! No command and no request uses the definition yet. DNA has no words yet for the view of a recording and for taking
 //! something out, so the tests keep the first beside the store, and use an ordinary datum as the role for the second.
 //!
-//! `VIEW_WORLDS=5000` tries more random worlds than a test run does.
+//! `VIEW_WORLDS=3000` tries more random worlds than a test run does, and `VIEW_THREADS=8` more of them at once.
 
 mod boundary;
 mod cases;
+mod kinds;
 mod laws;
 mod model;
 mod now;

@@ -338,7 +338,15 @@ fn say_of(rng: &mut Dice, story: &Story, key: Key) -> Op {
             (Value, rng.one(&PEOPLE)),
         ],
         4 if !said.is_empty() => vec![(Subject, rng.one(&said)), (Field, rng.one(&FIELDS))],
-        5..=7 => vec![(Set, rng.one(&LISTS)), (Member, member(rng))],
+        5..=7 => {
+            // A view can be a list too.
+            let list = if rng.chance(3) {
+                rng.one(&VIEWS)
+            } else {
+                rng.one(&LISTS)
+            };
+            vec![(Set, list), (Member, member(rng))]
+        }
         8..=11 => vec![(View, rng.one(&VIEWS)), (Includes, any(rng))],
         12..=14 => vec![(View, rng.one(&VIEWS)), (TakesOut, any(rng))],
         15 if !said.is_empty() => {
@@ -539,10 +547,13 @@ fn has_all(story: &Story, [a, b, _]: [Key; 3], _: usize) -> Outcome {
     Holds
 }
 
-/// A view that only includes two others, which are there, has what is in one of them, and nothing else.
+/// A view that only includes two others, which are there, has what is in one of them, and nothing else. Who is on one of them
+/// as a list is in that one itself only when it is led back to, so here each includes itself.
 fn union(story: &Story, [a, b, _]: [Key; 3], _: usize) -> Outcome {
     only_if!(VIEWS.contains(&a) && VIEWS.contains(&b));
     let both = [
+        op(NEW + 3, None, &[(View, a), (Includes, a)]),
+        op(NEW + 4, None, &[(View, b), (Includes, b)]),
         new_view(NEW),
         op(NEW + 1, None, &[(View, NEW), (Includes, a)]),
         op(NEW + 2, None, &[(View, NEW), (Includes, b)]),

@@ -362,14 +362,6 @@ impl World {
         }
     }
 
-    /// The fast functions against the model alone.
-    pub fn check_only_fast(&self, moment: Moment, views: &[At], context: &str) {
-        let answers = self.model.at(moment);
-        for view in views {
-            self.check_fast(moment, *view, &answers, &answers.seen(*view), context);
-        }
-    }
-
     /// Asks the functions that find it fast the same, from the thing and from the view.
     fn check_fast(&self, moment: Moment, view: At, answers: &Answers, seen: &[bool], context: &str) {
         let whether = format!("{view}, {moment:?}\n{context}");

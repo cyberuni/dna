@@ -151,9 +151,8 @@ fn what_the_view_itself_gives_when_it_is_included_goes_with_the_link() {
         world.include(night, crew);
         world.check(world.now(), &views, "in a circle");
         world.exclude(shift, crew);
-        // By K70 the shift drops the link from the crew to Tom too. `inside::is_in` still has Tom in the crew here, because it
-        // does not ask whether that link comes back to the crew.
-        world.check_only_fast(world.now(), &views, "the shift takes the crew out");
+        // By K70 the shift drops the link from the crew to Tom too.
+        world.check(world.now(), &views, "the shift takes the crew out");
         assert!(!world.inside(crew, world.now()).is_in(world.ids[tom]).unwrap());
     });
 }

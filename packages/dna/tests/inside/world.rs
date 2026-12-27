@@ -405,6 +405,7 @@ impl World {
         let mut given = BTreeSet::new();
         for id in &all {
             assert!(!given.contains(&self.places[id]), "{id:?} comes twice in {whether}");
+            assert!(self.model.is_thing(self.places[id]), "{id:?} is no thing in {whether}");
             given.extend(merged(self.places[id]));
         }
         given.retain(|at| self.model.is_thing(*at) && answers.is_recorded(*at));
@@ -425,6 +426,7 @@ impl World {
                 assert!(part.found.len() <= most);
                 before = part.on_from.or(part.found.last().copied());
                 parts.extend(&part.found);
+                assert!(parts.len() <= all.len(), "it goes on without an end in {whether}");
                 if part.on_from.is_none() && part.found.len() < most {
                     break;
                 }

@@ -157,3 +157,45 @@ fn what_the_view_itself_gives_when_it_is_included_goes_with_the_link() {
         assert!(!world.inside(crew, world.now()).is_in(world.ids[tom]).unwrap());
     });
 }
+
+/// A view includes a list, and nothing else leads to the fact that is on it. The fact brings in who it is about (K68).
+#[test]
+fn a_fact_on_an_included_list_brings_in_who_it_is_about() {
+    in_both_stores(|mut world| {
+        let main = world.view(None);
+        let mission = world.view(Some(main));
+        let [tom, job, notes] = [0; 3].map(|_| world.thing(Some(main)));
+        let fact = world.fact(Some(main), tom, job);
+        world.say(Some(main), &[(v::SET, notes), (v::MEMBER, fact)]);
+        world.include(mission, notes);
+        world.check(world.now(), &[main, mission], "a fact on a list");
+        assert!(world.sees(mission, tom) && world.sees(mission, fact));
+        world.exclude(mission, fact);
+        world.check(world.now(), &[main, mission], "the fact is taken out");
+        assert!(!world.sees(mission, tom) && !world.sees(mission, fact));
+    });
+}
+
+/// Two ways lead to the night shift. The short one takes Kim out, and the long one does not. What the long one leads to is
+/// known only after the night shift was worked out, which was met first.
+#[test]
+fn a_long_way_still_leads_to_what_a_short_one_takes_out() {
+    in_both_stores(|mut world| {
+        let main = world.view(None);
+        let views = [0; 5].map(|_| world.view(Some(main)));
+        let [mission, crew, guests, late, night] = views;
+        let kim = world.thing(None);
+        let team = world.thing(None);
+        world.say(None, &[(v::SET, team), (v::MEMBER, kim)]);
+        world.include(mission, crew);
+        world.include(mission, guests);
+        world.include(crew, night);
+        world.include(guests, late);
+        world.include(late, night);
+        world.include(night, team);
+        world.exclude(crew, kim);
+        world.exclude(crew, team);
+        world.check(world.now(), &views, "two ways to the night shift");
+        assert!(world.sees(mission, kim) && !world.sees(crew, kim));
+    });
+}

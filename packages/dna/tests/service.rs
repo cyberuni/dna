@@ -102,7 +102,12 @@ impl Place {
     fn tell(&self, part: &str, told: &Value) {
         let mut door = self.door();
         door[part] = told.clone();
-        fs::write(self.folder.path().join("a.dna.door"), door.to_string()).unwrap();
+        // In one go, and as long as before. A service that finds its door empty takes it for lost, and ends.
+        let place = self.folder.path().join("a.dna.door");
+        let before = fs::metadata(&place).unwrap().len() as usize;
+        let mut file = fs::OpenOptions::new().write(true).open(&place).unwrap();
+        file.write_all(format!("{:before$}", door.to_string()).as_bytes())
+            .unwrap();
     }
 
     /// Stops the service this test started, as abruptly as a crash.

@@ -129,28 +129,24 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(is_of_removed)
     }
 
-    /// The things with which a datum goes when one is removed: what it tells of, and the sets of a membership (R1141).
+    /// All with which a datum goes when one is removed: what it tells of in the end, and each membership on the way there,
+    /// with its sets (R1141, derive#R1191). Remarks on remarks can be a long chain, so nothing here calls itself.
     pub fn goes_with(&self, id: Id) -> Result<Vec<Id>, Refusal> {
-        let mut found = self.told_of(id)?;
-        let datum = self.held(id)?;
-        if Made::of_datum(&datum) == Made::Membership {
-            found.extend(datum.all(v::SET));
+        let (mut open, mut seen, mut found) = (vec![id], HashSet::from([id]), vec![]);
+        while let Some(one) = open.pop() {
+            let datum = self.held(one)?;
+            let Some(more) = tells_of(&datum) else {
+                found.push(one);
+                continue;
+            };
+            if Made::of_datum(&datum) == Made::Membership {
+                found.push(one);
+                found.extend(datum.all(v::SET));
+            }
+            open.extend(more.into_iter().filter(|one| seen.insert(*one)));
         }
         found.sort_unstable();
         found.dedup();
-        Ok(found)
-    }
-
-    /// The things that a datum tells of in the end, or the datum itself when it says something by itself.
-    pub fn told_of(&self, id: Id) -> Result<Vec<Id>, Refusal> {
-        let (mut open, mut seen, mut found) = (vec![id], HashSet::from([id]), vec![]);
-        while let Some(one) = open.pop() {
-            match tells_of(&*self.held(one)?) {
-                None => found.push(one),
-                Some(more) => open.extend(more.into_iter().filter(|one| seen.insert(*one))),
-            }
-        }
-        found.sort_unstable();
         Ok(found)
     }
 

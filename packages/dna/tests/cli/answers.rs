@@ -738,7 +738,25 @@ fn a_plan_that_was_changed_is_not_told_as_if_it_had_held() {
     let text = ada.add(&["Another plan", "--derived-from", plan]);
     ada.done(&["fact", "change", plan, "Astoria", "--since", "2997-01-01"]);
     let told = stale(&ada, &text, "name");
+    assert_eq!(
+        told, "Trip: hotel was to be Astoria, and is planned for another day",
+        "R1081"
+    );
+    // Recorded again for the same day, it is the same plan.
+    let plan = plan_of(&ada, "Trip", "hotel", "Astoria");
+    let text = ada.add(&["A third plan", "--derived-from", &plan]);
+    let mut connects = ada.got(&plan)["connects"].clone();
+    connects["replaces"] = json!([plan]);
+    let again = json!({ "by": ada.me, "datums": [{ "content": "Astoria", "connects": connects }] });
+    ada.done(&["do", &captured(&again.to_string())]);
+    let told = stale(&ada, &text, "name");
     assert_eq!(told, "Trip: hotel was to be Astoria, and was said again", "R1081");
+    // It came true before its day.
+    let plan = plan_of(&ada, "Trip", "hotel", "Astoria");
+    let text = ada.add(&["A fourth plan", "--derived-from", &plan]);
+    ada.done(&["fact", "change", &plan, "Astoria", "--since", "2020-01-01"]);
+    let told = stale(&ada, &text, "name");
+    assert_eq!(told, "Trip: hotel was to be Astoria, and holds already", "R1081");
 }
 
 /// What somebody does to the field `note` of one thing.
@@ -941,7 +959,7 @@ fn what_is_there_in_place_of_a_plan_is_told() {
     ada.done(&["fact", "remove", &plan]);
     assert_eq!(
         stale(&ada, &text, "name"),
-        "Trip: hotel was to be Hilton, now Hilton",
+        "Trip: hotel is Hilton, and the plan is gone",
         "R1081"
     );
     for at in 1..6 {
@@ -994,6 +1012,14 @@ fn a_fact_of_a_sum_that_is_gone_is_told_by_the_total() {
     let text = ada.add(&["A text", "--derived-from", &word]);
     ada.done(&["fact", "remove", &word]);
     assert_eq!(stale(&ada, &text, "name"), "Eel: size was nothing, now 12", "R1081");
+    let words = [add_word(&ada, &eel, &size), add_word(&ada, &eel, &size)];
+    let text = ada.add(&["A text", "--derived-from", &words[0]]);
+    ada.done(&["fact", "remove", &words[0]]);
+    let told = stale(&ada, &text, "name");
+    assert_eq!(
+        told, "Eel: size still has no total, and a fact about it is gone",
+        "R1081"
+    );
 }
 
 /// R1081: a fact that was over when it was read was no plan.
@@ -1057,4 +1083,128 @@ fn a_removed_list_is_named_as_the_reason() {
     let text = ada.add(&["Cleo comes along", "--derived-from", member]);
     ada.done(&["datum", "remove", member]);
     assert_eq!(stale(&ada, &text, "name"), "Cleo is no longer in Trip to Oslo", "R1081");
+}
+
+/// R1081: values are the same when they link to the same, and not when they are only called the same.
+#[test]
+fn two_of_one_name_are_told_apart() {
+    let ada = Ada::new();
+    let cleo = ada.add(&["Cleo"]);
+    let friend = |name: &str| {
+        let id = ada.add(&[name]);
+        ada.done(&["fact", "add", &cleo, &format!("friend=@{id}")]);
+        id
+    };
+    let ben = friend("Ben");
+    let text = ada.add(&["Friends", "--derived-from", &cleo]);
+    let other = friend("Ben");
+    let told = stale(&ada, &text, "name");
+    let was = format!("Cleo: friend was Ben ({ben}), now Ben ({ben}) / Ben ({other})");
+    assert_eq!(told, was.as_str(), "R1081");
+    for name in ["Dan", "Eve"] {
+        friend(name);
+    }
+    let text = ada.add(&["More friends", "--derived-from", &cleo]);
+    let third = friend("Ben");
+    let told = stale(&ada, &text, "name");
+    assert_eq!(told, format!("Cleo: friend: 1 new, Ben ({third})").as_str(), "R1081");
+    // Those that were merged are one, so nobody new is there.
+    let text = ada.add(&["Still friends", "--derived-from", &cleo]);
+    let twin = ada.add(&["Ben"]);
+    let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": [twin], "of": [ben] } }] });
+    ada.done(&["do", &captured(&merge.to_string())]);
+    ada.done(&["fact", "add", &cleo, &format!("friend=@{twin}")]);
+    let told = stale(&ada, &text, "name");
+    let told = told.as_str().unwrap();
+    assert!(told.ends_with("still, and was said again"), "R1081: {told}");
+}
+
+/// R1081: the number 5 and the text `5` are two values.
+#[test]
+fn a_number_and_the_same_as_a_text_are_told_apart() {
+    let ada = Ada::new();
+    let eel = ada.add(&["Eel"]);
+    let code = ada.content("code");
+    let put = |content: Value, more: Value| {
+        let mut connects = json!({ "subject": [eel], "field": [code] });
+        connects
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        let fact = json!({ "by": ada.me, "datums": [{ "content": content, "connects": connects }] });
+        let made = ada.json(&["do", &captured(&fact.to_string())]);
+        made["ids"][0].as_str().unwrap().to_owned()
+    };
+    let number = put(json!(5), json!({}));
+    let text = ada.add(&["A text", "--derived-from", &number]);
+    put(json!("5"), json!({ "replaces": [number] }));
+    assert_eq!(stale(&ada, &text, "name"), "Eel: code was 5, now \"5\"", "R1081");
+}
+
+/// R1081: what is said of a place in a list has the names of both, and one that was erased is told in words.
+#[test]
+fn a_place_in_a_list_is_named_by_its_member_and_its_list() {
+    let ada = Ada::new();
+    let role = ada.content("role");
+    let trip = |name: &str| {
+        let (ben, trip) = (ada.add(&["Ben"]), ada.add(&[name]));
+        let datums = json!([
+            { "key": "place", "connects": { "member": ben, "set": trip } },
+            { "content": "driver", "connects": { "subject": "#place", "field": [role] } },
+            { "connects": { "of": "#place" } },
+        ]);
+        let made = ada.json(&["do", &captured(&json!({ "by": ada.me, "datums": datums }).to_string())]);
+        let ids: Vec<String> = made["ids"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|id| id.as_str().unwrap().to_owned())
+            .collect();
+        let texts = [0, 1, 2].map(|at| ada.add(&["A text", "--derived-from", &ids[at]]));
+        (ben, trip, ids, texts)
+    };
+    let all = |texts: &[String; 3]| texts.clone().map(|text| stale(&ada, &text, "name"));
+    let (_, rome, _, texts) = trip("Trip to Rome");
+    ada.done(&["datum", "remove", &rome]);
+    assert_eq!(all(&texts), ["Trip to Rome was removed"; 3], "R1081");
+    let (_, _, ids, texts) = trip("Trip to Oslo");
+    ada.done(&["datum", "remove", &ids[0]]);
+    assert_eq!(all(&texts), ["Ben is no longer in Trip to Oslo"; 3], "R1081");
+    let (_, _, ids, texts) = trip("Trip to Bern");
+    ada.done(&["fact", "correct", &ids[1], "cook"]);
+    assert_eq!(
+        all(&texts),
+        ["Ben in Trip to Bern: role was driver, now cook"; 3],
+        "R1081"
+    );
+    let (ben, bonn, _, texts) = trip("Trip to Bonn");
+    ada.done(&["datum", "erase", &bonn, "--yes"]);
+    assert_eq!(all(&texts), ["a list was erased"; 3], "R1081");
+    ada.done(&["datum", "erase", &ben, "--yes"]);
+    assert_eq!(all(&texts), ["a member was erased; a list was erased"; 3], "R1081");
+    let (ben, _, _, texts) = trip("Trip to Kiel");
+    ada.done(&["datum", "erase", &ben, "--yes"]);
+    assert_eq!(all(&texts), ["a member of Trip to Kiel was erased"; 3], "R1081");
+    // What DNA cannot tell names the place too.
+    let (_, _, ids, _) = trip("Trip to Linz");
+    ada.done(&["fact", "change", &ids[1], "cook"]);
+    let text = json!({ "content": "a text", "connects": { "derived from": [ids[1]] } });
+    let made = ada.json(&["do", &captured(&json!({ "by": ada.me, "datums": [text] }).to_string())]);
+    let shown = ada.json(&["datum", "show", made["ids"][0].as_str().unwrap()]);
+    assert_eq!(
+        shown["unsure"], "role driver of Ben in Trip to Linz had ended before this was said",
+        "R1081"
+    );
+    // The list was erased before the text was worked out, so that is no reason.
+    let (_, bern, ids, _) = trip("Trip to Bern");
+    ada.done(&["datum", "remove", &bern]);
+    let text = ada.add(&["A text", "--derived-from", &ids[1]]);
+    ada.done(&["datum", "erase", &bern, "--yes"]);
+    assert_eq!(stale(&ada, &text, "name"), Value::Null, "R1081");
+    ada.done(&["fact", "correct", &ids[1], "cook"]);
+    let told = stale(&ada, &text, "name");
+    assert_eq!(
+        told, "Ben in a list that was erased: role was driver, now cook",
+        "R1081"
+    );
 }

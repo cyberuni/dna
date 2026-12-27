@@ -1278,9 +1278,13 @@ Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/c
 
 Updated through the command: text; why.
 
+Updated through the command: text; why.
+
 ## R1271
 
 Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). These are the shapes in which the search for what brings a thing in could be long.
+
+Updated through the command: text; why.
 
 Updated through the command: text; why.
 

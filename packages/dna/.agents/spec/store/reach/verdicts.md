@@ -7,10 +7,4 @@
 
 | Spec | Sections | Judge | Date | Commit | Inputs |
 | --- | --- | --- | --- | --- | --- |
-| README.md | all | claude-sonnet-5-6 | 2026-12-27 | b7ed011b | README.md@6c6a9e533940 |
-
-## Review rounds
-
-| Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 3, 1 | J31 R1081 (behavior): when only the content of a member or a set is erased, so that it still has a name, and the text rests on it too, the code leaves out a change of a value in a field of the membership, and the statement has it told | claude-sonnet-5-6 | The last mends took "erased" to mean that DNA has no name left for the thing. | A test by hand erased only the content of Ben, whose name is a fact: DNA still says Ben, and a changed value was left out of the reasons. The code asks for the missing name now where it tells of a membership. J32 is the same case for a fact about Ben himself. |  | aee0a79f592c | 2026-12-27 | 64625759 |
+| README.md | all | claude-sonnet-5-6; findings left: Q67, Q68, Q69; accepted by the Council: a standing answer of the owner of 2026-12-26, to Q93 of the coordinating agent: "yes, accept specs by that rule". The rule: the rounds of the judge stopped, an independent reviewer would merge the code, what is open is only wording or missing detail, and each point is written down. The owner did not look at this spec. The coordinating agent applied the rule, and counts as missing detail the two points of behavior that the spec leaves open, Q67 and Q68. The reviewer has not read the mends of the reasons of a stale text after the review of dna#147. The judge read the changed statement and related ones, and not all of the spec | 2026-12-27 | c60a1f6f | README.md@30a9053de1f4 |

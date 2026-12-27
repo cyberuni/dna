@@ -1804,6 +1804,8 @@ The review of [dna#143](https://github.com/cyberuni/dna/pull/143), 2026-12-27, d
 
 The judge's round of 2026-12-27 after J31: the statement did not say how an erased member or list that is itself a source is named (J33), and DNA left out a changed value in a field of a thing of which only the content was erased (J32). J32 is mended in the code, and the words say it now. Q67 is new. The words are the agent's. Updated through the command: text.
 
+The judge's fourth round, 2026-12-27: the statement did not say where an erased thing without a name is called in words and where by its identity (J34), and it left open more than Q67 asked (J36). It says now also what DNA does when an erased source tells of an erased thing, and Q68 asks whether that is right (J35). No behavior changed. The words are the agent's. Updated through the command: text.
+
 ## R1082
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.

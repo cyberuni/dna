@@ -6,13 +6,42 @@ description: An event is a datum that several others take part in, each in a nam
 import DatumGraph from '../../../components/DatumGraph.astro'
 import { birthEvent } from '../../../lib/examples'
 
-An **event** is a datum that several others take part in, each in a named role.
+An **event** is a datum that several others take part in, each in a named role. Say what happened, and what is different because of it:
+
+```sh
+dna datum add Harbor
+dna datum add Jon
+dna datum add "The battle" place=@Harbor
+dna fact add Jon wound="lost an arm" --since 2026-10-05 --because "The battle"
+dna datum show "The battle"
+```
+
+```text
+datum: psd9z0kn/14
+name: The battle
+by: Ada (psd9z0kn/3)
+at: "2026-12-27T03:46:46.712769Z"
+facts[2]{field,value,links_to,by,fact}:
+  name,The battle,null,Ada (psd9z0kn/3),psd9z0kn/15
+  place (psd9z0kn/16),null,Harbor (psd9z0kn/8),Ada (psd9z0kn/3),psd9z0kn/19
+linked_by: "0 facts link to \"The battle\""
+connected_by[1]{role,datum,about,field,says,by}:
+  because,psd9z0kn/25,Jon (psd9z0kn/11),wound (psd9z0kn/22),lost an arm,Ada (psd9z0kn/3)
+help[1]:
+  dna datum show 'The battle' --history --view notebook
+```
+
+The table `connected_by` shows what the battle caused: Jon's wound.
+
+## Several take part
 
 A birth is one event. The child, the mother, the father and the place each take part in it. It is placed at a point in [world time](/dna/concepts/time/) with `starts at`.
 
 <DatumGraph graph={birthEvent} />
 
 The birth belongs to none of them alone, so it is a datum of its own.
+
+On the command line, you say who took part with facts about the event, such as the `place` of the battle. A program can also connect them in the event itself, each in its role, as here.
 
 ## Learning more later
 
@@ -22,7 +51,7 @@ A datum never changes, so an event does not gain a role later. If you learn who 
 
 An event says what happened. What is different from then on is a fact, which starts at that point and names the event as `because`.
 
-"Ann lost an arm in the battle" is two datums: the battle, and the fact that she has one arm from then on. If the battle is corrected later, DNA reports the fact as [in doubt](/dna/concepts/facts-and-edits/#corrections).
+"Jon lost an arm in the battle" is two datums: the battle, and the fact about Jon from then on. If the battle is corrected later, DNA reports the fact as [in doubt](/dna/concepts/facts-and-edits/#corrections).
 
 ## In the specification
 

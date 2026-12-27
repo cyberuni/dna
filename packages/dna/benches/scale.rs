@@ -8,6 +8,8 @@
 //! cargo bench --bench scale -- check <folder>
 //! cargo bench --bench scale -- linked <folder> [datums]
 //! cargo bench --bench scale -- search <folder> [datums] [dna]   # with a program: also as commands, through its service
+//! cargo bench --bench scale -- remove <folder> <spread|newest> [things]     # in the store of `search`
+//! cargo bench --bench scale -- compare <folder> <dna> <other dna>           # the same commands, by turns
 //! ```
 
 use dna::{
@@ -61,8 +63,10 @@ fn main() {
         ["check", folder] => check(Path::new(folder)),
         ["linked", folder, ..] => linked(Path::new(folder), number(2, 1_000_000)),
         ["search", folder, ..] => search(Path::new(folder), number(2, 1_000_000), args.get(3).copied()),
+        ["remove", folder, how @ ("spread" | "newest"), ..] => remove(Path::new(folder), how, number(3, 100_000)),
+        ["compare", folder, one, other] => compare(Path::new(folder), [one, other]),
         _ => eprintln!(
-            "load <folder> [datums] | ask <folder> | capture <folder> <group> [seconds] | burst <folder> [seconds] | check <folder> | linked <folder> [datums] | search <folder> [datums] [dna]"
+            "load <folder> [datums] | ask <folder> | capture <folder> <group> [seconds] | burst <folder> [seconds] | check <folder> | linked <folder> [datums] | search <folder> [datums] [dna] | remove <folder> <spread|newest> [things] | compare <folder> <dna> <other dna>"
         ),
     }
 }
@@ -1109,6 +1113,82 @@ fn search(folder: &Path, count: usize, program: Option<&str>) {
     }
     let mut stop = Command::new(program);
     drop(stop.args(["service", "stop"]).env("DNA_STORE", file(folder)).output());
+}
+
+/// Removes many things of the store that `search` made: the newest, or as many evenly spread.
+fn remove(folder: &Path, how: &str, count: usize) {
+    let mut store = Sqlite::open(&file(folder)).unwrap();
+    let last = store.last().unwrap().unwrap();
+    let (last, by) = (last.id, last.by);
+    let is_thing = |id: &Id| {
+        let datum = store.find(*id).unwrap();
+        datum.is_some_and(|datum| datum.links.is_empty() && datum.content().is_none())
+    };
+    let ids = (1..=minted(last)).map(|number| Id::minted(number).unwrap());
+    let mut things: Vec<Id> = ids.filter(is_thing).collect();
+    let all = things.len();
+    if how == "newest" {
+        things = things.split_off(all - count);
+    } else {
+        things = things.into_iter().step_by(all / count).take(count).collect();
+    }
+    for part in things.chunks(10_000) {
+        let one = |thing: &Id| Capture {
+            datums: vec![NewDatum::new()
+                .link(v::REMOVES, *thing)
+                .link(v::STARTS_AT, Ref::Recording)],
+            by: Some(by.into()),
+            ..Default::default()
+        };
+        let removals: Vec<Capture> = part.iter().map(one).collect();
+        assert!(store.capture_all(&removals, START).iter().all(Result::is_ok));
+    }
+    println!("removed {} of {all} things, {how}", things.len());
+}
+
+/// Asks the services of two builds the same over one store, a command each, as a person types it.
+fn compare(folder: &Path, programs: [&str; 2]) {
+    let store = Sqlite::open(&file(folder)).unwrap();
+    let mark = store.marks().unwrap()[0].1.clone();
+    let hub = format!("{mark}/{}", kept(folder)["search"][3]);
+    drop(store);
+    let questions: [&[&str]; 9] = [
+        &["datum"],
+        &["datum", "show", &hub],
+        &["datum", "show", "Person 70001"],
+        &["datum", "search", "ward"],
+        &["datum", "search", "zebra"],
+        &["datum", "search", "thing"],
+        &["datum", "search", "job=nurse"],
+        &["datum", "search", "--stale"],
+        &["datum", "search", "ward", "--history"],
+    ];
+    let mut took: Vec<[Vec<Duration>; 2]> = questions.iter().map(|_| [vec![], vec![]]).collect();
+    for _ in 0..3 {
+        for (which, program) in programs.iter().enumerate() {
+            // One service at a time holds the store.
+            let run = |typed: &[&str]| {
+                let mut command = Command::new(program);
+                let command = command.args(typed).env("DNA_STORE", file(folder));
+                command.env_remove("DNA_VIEW").output().unwrap()
+            };
+            for (typed, took) in questions.iter().zip(&mut took) {
+                for at in 0..25 {
+                    let begun = Instant::now();
+                    run(typed);
+                    if at > 4 {
+                        took[which].push(begun.elapsed());
+                    }
+                }
+            }
+            run(&["service", "stop"]);
+        }
+    }
+    for (typed, took) in questions.iter().zip(took) {
+        for (which, took) in ["one", "other"].iter().zip(took) {
+            told(&format!("{} [{which}]", typed.join(" ")), took, "");
+        }
+    }
 }
 
 fn told(label: &str, mut took: Vec<Duration>, found: &str) {

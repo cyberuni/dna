@@ -203,7 +203,13 @@ fn what_is_left_of_a_copy_holds_nobody_up() {
 /// copy#R1116
 #[test]
 fn questions_do_not_wait_for_a_slow_one() {
-    use dna::{ask::Network, capture::*, forget::Request, sqlite::Sqlite, store::Store};
+    use dna::{
+        ask::Network,
+        capture::*,
+        forget::{Request, What},
+        sqlite::Sqlite,
+        store::Store,
+    };
     let place = Place::empty();
     place.stop();
     let mut store = Sqlite::open_alone(&place.at("a/x.dna"), &|| true, false).unwrap();
@@ -242,6 +248,7 @@ fn questions_do_not_wait_for_a_slow_one() {
             why: None,
             fields: vec![],
             view: None,
+            what: What::Content,
         };
         assert!(
             store.erase(&request, 2).unwrap().pending,

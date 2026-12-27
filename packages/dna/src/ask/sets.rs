@@ -65,10 +65,13 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                         holding.push(*id);
                     }
                 }
-                Ok(Members {
-                    scope: *scope,
-                    members: self.in_order(holding)?,
-                })
+                let mut members = vec![];
+                for member in self.in_order(holding)? {
+                    if member.datum == set || !self.is_away(member.datum)? {
+                        members.push(member);
+                    }
+                }
+                Ok(Members { scope: *scope, members })
             })
             .collect()
     }
@@ -113,7 +116,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let mut members = vec![];
         loop {
             for one in waiting.drain(..) {
-                if self.is_left_out(one.1.datum, scope)? {
+                if one.1.datum != set && self.is_away(one.1.datum)? || self.is_left_out(one.1.datum, scope)? {
                     continue;
                 }
                 if members.len() == most {
@@ -156,7 +159,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 .is_some_and(|(first, after)| first >= after);
             if is_next || ended {
                 let Some((membership, set)) = waiting.pop() else { break };
-                if self.is_thread(set, scope)? {
+                if !self.is_away(set)? && self.is_thread(set, scope)? {
                     found.push(Thread { set, membership });
                 }
                 continue;
@@ -203,8 +206,13 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             let Some(last) = part.last() else { return Ok(None) };
             after = Some(*last);
             for id in part {
-                if self.held(id)?.one(v::MEMBER).is_some() && self.holds(id, scope)? {
-                    return Ok(Some(id));
+                if !self.holds(id, scope)? {
+                    continue;
+                }
+                for member in self.held(id)?.all(v::MEMBER) {
+                    if !self.is_away(member)? {
+                        return Ok(Some(id));
+                    }
                 }
             }
         }
@@ -302,7 +310,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 |one: &Standing| matches!(one.fact.content(), Some(Content::Text(said)) if says(said, name, any_case));
             if facts.iter().any(holds) {
                 // Those that were merged are one, and it is the one that they were merged into.
-                found.push(self.merged_into(thing)?);
+                found.extend(self.there_for(self.merged_into(thing)?)?);
             }
         }
         found.sort_unstable();
@@ -345,7 +353,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let mut found = vec![];
         let mut seen = HashSet::new();
         for connection in connections {
-            if !seen.insert(connection) || !self.stands(connection)? || !self.holds_in_time(connection, None)? {
+            if !seen.insert(connection) || !self.leads_somewhere(connection)? {
                 continue;
             }
             let held = self.held(connection)?;
@@ -360,6 +368,10 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                     continue;
                 }
                 for one in held.all(v::OF) {
+                    // Who asks for the aliases of a datum by its identity gets them, also when it is removed.
+                    if things.is_none() && self.is_away(one)? {
+                        continue;
+                    }
                     if things.as_ref().is_none_or(|things| things.contains(&one)) {
                         found.push(Aliased {
                             alias: said.clone(),
@@ -373,6 +385,11 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         }
         found.sort_by(|a, b| (&a.alias, a.of, a.connection).cmp(&(&b.alias, b.of, b.connection)));
         Ok(found)
+    }
+
+    /// Whether an alias holds. One that was erased leads nowhere, also when its text stays (forget#R1160).
+    pub(super) fn leads_somewhere(&self, alias: Id) -> Result<bool, Refusal> {
+        Ok(self.stands(alias)? && self.holds_in_time(alias, None)? && !self.held(alias)?.is_erased())
     }
 
     fn aliases_with(&self, alias: &str, any_case: bool) -> Result<Vec<Id>, Refusal> {
@@ -392,8 +409,10 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let mut found = vec![];
         for alias in self.aliases_with(alias, any_case)? {
             for alias in self.attached(alias, v::ALIAS)? {
-                if self.stands(alias)? && self.holds_in_time(alias, None)? {
-                    found.extend(self.held(alias)?.all(v::OF));
+                if self.leads_somewhere(alias)? {
+                    for of in self.held(alias)?.all(v::OF) {
+                        found.extend(self.there_for(of)?);
+                    }
                 }
             }
         }

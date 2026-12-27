@@ -20,9 +20,9 @@ With one that does not include you, include yourself, or nobody sees what you sa
 dna view change <view> --include <you> --by <user>
 ```
 
-Then set `DNA_VIEW` to the view and `DNA_BY` to your name, or add `--view <view>` and `--by <you>` to the commands. Only commands that record something take `--by`. A new shell may forget a variable. The commands below leave both out.
+Then set `DNA_VIEW` to the view and `DNA_BY` to your name, or add `--view <view>`, and `--by <you>` where a command records something. The commands below leave both out.
 
-`dna view list` names who each view includes, and each is a datum already. Where a command takes a person, such as `--by` or `--awaits`, name one that the view includes by name or identity, or by its alias. Where it takes any other datum, its name, alias, or identity will do.
+`dna view list` names who each view includes. For a person, such as in `--by`, name one that the view includes by name or identity.
 
 ### Look before you add
 
@@ -30,12 +30,12 @@ Then set `DNA_VIEW` to the view and `DNA_BY` to your name, or add `--view <view>
 dna datum search web server
 dna datum show server:web
 dna thread list
-dna change recent --most 50
+dna change recent
 ```
 
-`datum search` comes first. It finds each thing and note that fits all that you give. A word also finds longer words that begin with it. `field=value` finds by a fact: `dna datum search ship owner=@ann`. `--history` also finds what held before.
+`datum search` finds each thing and note that fits all that you give. A word also finds longer words that begin with it. `field=value` finds by a fact: `dna datum search ship owner=@ann`. `--history` also finds what held before.
 
-`dna datum show <thing>` shows all about it. `dna datum` lists the newest things and notes. A command takes an identity, such as `7f3k9m2q/1042`, an alias, or a name. A name is what the field `name` holds. An exact match comes first. Without one, letter case is not regarded. When a name leads to several, give one an alias with `dna alias add <identity> <alias>`.
+`dna datum show <thing>` shows all about it. `dna datum` lists the newest things and notes. A command takes an identity, such as `7f3k9m2q/1042`, an alias, or a name. A name is what the field `name` holds. An exact match comes first, and else letter case is not regarded. When a name leads to several, give one an alias with `dna alias add <identity> <alias>`.
 
 ### Record a thing and facts about it
 
@@ -60,6 +60,15 @@ dna fact remove server:web 'Ubuntu version'
 ```
 
 `change` means that the world changed. `correct` means that the old value was never true. `remove` means that it no longer holds and nothing takes its place. An earlier value does not come back after `remove`; say it again with `correct` or `change`. A value planned with a later `--since` is cancelled with `dna fact remove <fact>`. Each acts on the one value that holds. When several hold, the command lists them; name one by its identity, with the new value and no field: `dna fact change <fact> <value>`.
+
+### Remove a thing
+
+```sh
+dna datum remove server:web
+dna datum remove <removal>
+```
+
+It is then in no search and no list, but not deleted. The answer gives the removal: remove that to bring it back. `dna datum erase` deletes for good: only when a person asks. Without `--yes` it says what would go.
 
 ### Ask about the past
 
@@ -107,7 +116,7 @@ dna fact change server:web summary='Runs Ubuntu 26.04'
 
 A text derived from a whole thing goes stale with each new fact about it.
 
-`stale` says why: `Ubuntu version was 24.04, now 26.04`. For `unsure`, look yourself. Say it again with `fact change`: its sources are then what holds now.
+`stale` says why. For `unsure`, look yourself. Say it again with `fact change`: its sources are then what holds now.
 
 ### Look further
 
@@ -118,4 +127,4 @@ dna docs <topic>
 dna <command> --help
 ```
 
-These fit the version that is installed. The website describes the newest. `help` lines in an answer offer what may come next, and `--full` shows everything. When a command is refused, read the message.
+These fit the version that is installed. The website describes the newest. `help` lines in an answer offer what may come next, and `--full` shows everything. A refusal says why.

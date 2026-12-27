@@ -138,6 +138,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 return Ok(false);
             }
         }
+        if !corrected_too && self.is_gone_along(id, &named.iter().map(|(_, to)| *to).collect::<Vec<_>>())? {
+            return Ok(false);
+        }
         if datum.is_dropped() {
             return Ok(true);
         }
@@ -346,7 +349,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                             && match passes.get(&id) {
                                 Some(pass) => *pass,
                                 None => {
-                                    let mut pass = self.can_be_reached(id, scope)?;
+                                    let mut pass =
+                                        self.can_be_reached(id, scope)? && !self.is_gone_along(id, &[from])?;
                                     if pass && self.held(id)?.is_dropped() {
                                         history_dropped = true;
                                         pass = false;

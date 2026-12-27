@@ -12,6 +12,7 @@ mod names;
 mod new_datum;
 mod old_answer;
 mod old_datum;
+mod remove;
 mod run;
 mod search;
 mod sets;
@@ -292,23 +293,19 @@ enum DatumDo {
     /// All that is given has to fit, and each result says what fitted. Those that are called so come first, and then the
     /// newest. Everything after `--` is words, also `a=b`.
     Search(search::Search),
-    /// Erase the content of datums for good
+    /// Take a datum away, or bring it back
     ///
-    /// The words of a message are a fact about it: `--field text` erases them too. The answer says what is attached
-    /// and still holds content.
-    Erase {
-        #[arg(required = true)]
-        ids: Vec<String>,
-        /// Erase the facts about the datums in this field too, in every version
-        #[arg(long = "field")]
-        fields: Vec<String>,
-        /// Who erases
-        #[arg(long, env = "DNA_BY")]
-        by: String,
-        /// The view in use, by name or identity
-        #[arg(long, env = "DNA_VIEW")]
-        view: Option<String>,
-    },
+    /// From now on it is in no search and no list, and no alias leads to it. Nothing is deleted, and its identity still
+    /// shows it. To bring it back, remove the removal that the answer names.
+    Remove(remove::Remove),
+    /// Erase all about a datum for good
+    ///
+    /// That is its name, its aliases, and its facts, also old ones. Only the identity is left. Without `--yes` it erases
+    /// nothing, and says what it would erase. For one fact, name the fact.
+    ///
+    /// What is recorded about it between the two commands goes too, and the answer says what was erased. A fact about two
+    /// things stays for the other one.
+    Erase(remove::Erase),
     /// What 0.1.0 found by an alias
     #[command(hide = true)]
     Find(old_datum::Find),

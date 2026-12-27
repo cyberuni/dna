@@ -204,6 +204,32 @@ pub struct Table {
     pub stale: HashMap<String, stale::Told>,
 }
 
+impl Table {
+    /// The facts in it that were erased.
+    pub fn erased(&self) -> Vec<String> {
+        let is_erased = |row: &&Value| match &row["marks"] {
+            Value::Array(all) => all.iter().any(|mark| mark == "erased"),
+            Value::String(all) => all.split("; ").any(|mark| mark == "erased"),
+            _ => false,
+        };
+        let erased = self.detail.iter().filter(is_erased);
+        erased.filter_map(|row| Some(row["fact"].as_str()?.into())).collect()
+    }
+
+    /// Leaves out what was erased along with its thing, which says nothing any more (reach#R1176).
+    pub fn leave_out(&mut self, facts: &[String]) {
+        let is_out = |row: &Value| facts.iter().any(|fact| row["fact"] == **fact);
+        let before = self.detail.len();
+        self.detail.retain(|row| !is_out(row));
+        self.shown.retain(|row| !is_out(row));
+        if before > self.detail.len() && self.shown.iter().all(|row| row["marks"] == "") {
+            let rows = self.shown.iter_mut().filter_map(Value::as_object_mut);
+            rows.for_each(|row| drop(row.shift_remove("marks")));
+        }
+        self.count = self.count.saturating_sub(before - self.detail.len());
+    }
+}
+
 /// The facts about a thing, at one moment, or with all that no longer holds.
 pub fn table(
     cli: &Cli<'_>,
@@ -1207,7 +1233,7 @@ fn tell(cli: &Cli<'_>, names: &Names<'_>, view: &str, account: Account<'_>) -> R
         }
         answer["also_holds_in"] = also_in.into();
         let ids = identities(&answer);
-        answer["names"] = cli.people_of(names, ids.iter())?["names"].clone();
+        cli.name_all(names, &mut answer, &ids)?;
         cli.out.json(&answer);
         return Ok(());
     }

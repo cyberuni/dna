@@ -128,6 +128,7 @@ impl World {
             fields: vec![],
             by: self.me,
             why: None,
+            what: Default::default(),
             view: None,
         };
         self.now += 1_000_000;

@@ -819,7 +819,7 @@ fn start(names: &Names<'_>, starts: &str) -> Result<(Option<String>, String), St
 }
 
 /// A datum as it was captured, when it is a fact.
-fn fact(names: &Names<'_>, id: &str) -> Result<Option<Value>, Stop> {
+pub fn fact(names: &Names<'_>, id: &str) -> Result<Option<Value>, Stop> {
     let got = names.ask(&json!({ "do": "get", "ids": [id] }))?;
     let datum = got["datums"][0].clone();
     let is_fact = !datum["connects"]["subject"].is_null() && !datum["connects"]["field"].is_null();
@@ -1566,6 +1566,16 @@ fn also_about(names: &Names<'_>, fact: &str, thing: &str) -> Result<Vec<String>,
 }
 
 impl Remove {
+    /// The removal of one fact, as `datum remove` asks for it.
+    pub fn one(fact: &str, by: &str, view: Option<String>) -> Self {
+        Remove {
+            words: vec![fact.into()],
+            by: by.into(),
+            view,
+            fact: None,
+        }
+    }
+
     fn understood(&self) -> Result<(), Stop> {
         if let Some(fact) = &self.fact {
             let message = "`--fact` is gone: the fact comes first, as in `fact remove <fact>`";
@@ -1587,7 +1597,7 @@ impl Remove {
         with_by(all, &self.by)
     }
 
-    fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
+    pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = cli.names(self.view.as_deref());
         let by = names.person(&self.by)?;
         let view = names.view()?.to_owned();
@@ -1668,6 +1678,11 @@ impl Remove {
             answer => answer?,
         };
         let mut steps = cli.out.steps();
+        let undo = answer["ids"][0].clone();
+        if let Some(undo) = undo.as_str() {
+            steps.command(&with_by(command(&["datum", "remove", undo]), &self.by), Some(&view));
+        }
+        answer["removal"] = undo.clone();
         // The fact that was removed can be the name that the thing was typed by.
         steps.command(
             &history_of(&names.said(&thing), &names.typed(&field), &scope),
@@ -1682,6 +1697,7 @@ impl Remove {
             lead.push(("field", cli.labels(&names, std::slice::from_ref(&used))?.into()));
             answer["field"] = used.into();
         }
+        lead.push(("removal", undo));
         // What stands beside the removed one stays.
         let (left, is_total, _) = held_in(&names, &thing_id, &field_id, &scope)?;
         if !left.is_empty() && !is_total {

@@ -201,10 +201,24 @@ impl<'a> Names<'a> {
             message += &format!(". The word {text:?} is now {new:?}");
         }
         let next = match &self.view {
-            Some(view) if has_word(text) => Told::Search(text.into(), view.clone()),
+            Some(view) if has_word(text) => Told::Search(
+                text.into(),
+                view.clone(),
+                self.names_something_removed(text).unwrap_or(false),
+            ),
             _ => Told::Recent,
         };
         Stop::offered(json!({ "cause": "not-named", "message": message }), next)
+    }
+
+    /// Whether something that is removed is called so, or has this alias (reach#R1173).
+    fn names_something_removed(&self, text: &str) -> Result<bool, Stop> {
+        let request = json!({
+            "do": "search", "words": text, "history_too": true, "most": super::run::SHOWN, "asked": { "view": self.view()? },
+        });
+        let answer = self.ask(&request)?;
+        let mut found = answer["answers"][0]["datums"].as_array().into_iter().flatten();
+        Ok(found.any(|one| !one["removed_by"][0].is_null()))
     }
 
     /// The datum that a text stands for, when it stands for one.

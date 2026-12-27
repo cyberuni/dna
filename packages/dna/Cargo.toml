@@ -37,6 +37,11 @@ tokio = { version = "1.55.0", features = ["test-util"] }
 [lints.rust]
 unsafe_code = "forbid"
 
+# The tests ask thousands of random questions, and SQLite is compiled with the same setting. This makes the slow groups
+# two to three times as fast. `cargo test` follows it too.
+[profile.dev]
+opt-level = 1
+
 # Run them by hand, as each file says. `cargo test` neither builds nor runs them.
 [[bench]]
 name = "scale"

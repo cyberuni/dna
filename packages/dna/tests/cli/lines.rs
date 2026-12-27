@@ -199,7 +199,7 @@ fn an_erased_value_is_nowhere_also_when_somebody_removed_it() {
     ada.done(&["fact", "remove", &fact, "--by", "Bo"]);
     let removal = ada.json(&["fact", "show", &fact]);
     assert_eq!(removal["facts"][0]["became"], "removed", "{removal}");
-    let answer = ada.json(&["datum", "erase", &fact]);
+    let answer = ada.json(&["datum", "erase", &fact, "--yes"]);
     assert_eq!(answer["left"], json!([]), "R432: {answer}");
     let then = ada.json(&["fact", "show", &ann, "note", "--recorded-by", &fact]);
     assert!(!then.to_string().contains("xyzzy"), "R1032: {then}");
@@ -532,12 +532,11 @@ fn a_removal_tells_what_is_planned() {
     assert!(told.contains("planned[1]{fact,value,since,by}:"), "R1016: {told}");
     assert!(told.contains("doctor,2999-01-01,"), "R1016: {told}");
     let cancel = format!("fact remove {}", doctor.as_str().unwrap());
-    // The step that was offered cancelled it. JSON tells the same, and nothing where nothing is planned.
+    // The steps that were offered brought the first back and cancelled the plan. JSON tells the same, and nothing where nothing is planned.
     assert!(told.contains(&cancel), "R1016: {told}");
-    assert!(
-        holds_with(&ada, &ann, "job", &["--at", "2999-06-01"]).is_empty(),
-        "R1016"
-    );
+    let then = holds_with(&ada, &ann, "job", &["--at", "2999-06-01"]);
+    assert_eq!(then, ["nurse"], "R1016, R1170");
+    ada.done(&typed);
     ada.done(&["fact", "add", &ann, "job=vet"]);
     ada.done(&["fact", "change", &ann, "job=judge", "--since", "2999-01-01"]);
     let judge = ada.json(&["fact", "show", &ann, "job"])["facts"][1]["fact"].clone();

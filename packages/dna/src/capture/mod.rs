@@ -1,12 +1,14 @@
 //! Whatever an actor captures stays in DNA as it was captured.
 
 mod edit;
+mod remove;
 mod unless;
 mod view;
 
 pub use edit::{Edit, Edited, Meaning, Start};
+pub use remove::{RemoveRefusal, Removing};
 pub use unless::{Question, Unless};
-pub use view::{runner, views, NewView, Who};
+pub use view::{is_removed_view, runner, views, views_there, NewView, Who};
 
 use crate::{
     ask::{moment, person, Network, Refusal},

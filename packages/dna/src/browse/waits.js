@@ -54,6 +54,7 @@ export async function whole(id, asked) {
 		isDisputed: !!(state.state[0]?.disagree && state.state[0]?.rule_set),
 		threads: sets.filter((_, at) => are[at]),
 		names: { ...got.names, ...state.names, ...places.names },
+		removed: { ...got.removed, ...state.removed, ...places.removed },
 	}
 }
 

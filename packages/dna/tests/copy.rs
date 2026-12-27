@@ -201,6 +201,7 @@ fn what_was_erased_is_not_in_a_copy() {
                 fields: vec![],
                 by: me,
                 why: None,
+                what: Default::default(),
                 view: None,
             };
             assert!(store.erase(&request, NOW).unwrap().pending);
@@ -444,6 +445,7 @@ fn an_erasure_names_the_copies_that_may_hold_the_content() {
         fields: vec![],
         by: me,
         why: None,
+        what: Default::default(),
         view: None,
     };
     assert_eq!(
@@ -532,6 +534,7 @@ fn a_check_names_what_is_wrong_and_changes_nothing() {
         fields: vec![],
         by: me,
         why: None,
+        what: Default::default(),
         view: None,
     };
     store.erase(&erase, NOW).unwrap();
@@ -844,7 +847,7 @@ fn a_person_copies_a_store_and_goes_on_from_either() {
         for typed in [
             &["datum", "show", other.as_str()][..],
             &["change", "list", "--after", later],
-            &["datum", "erase", other, "--by", &me],
+            &["datum", "erase", other, "--yes", "--by", &me],
         ] {
             let refused = place.dna(store, typed).unwrap_err();
             assert_eq!(refused["cause"], "another-store", "R718: {typed:?}");
@@ -863,14 +866,18 @@ fn a_person_copies_a_store_and_goes_on_from_either() {
         );
     }
 
-    let erased = place.dna("a.dna", &["datum", "erase", secret, "--by", &me]).unwrap();
+    let erased = place
+        .dna("a.dna", &["datum", "erase", secret, "--yes", "--by", &me])
+        .unwrap();
     assert_eq!(erased["copies"][0]["place"], copied["copy"], "R430");
     assert_eq!(erased["copies"][0]["at"], copied["at"], "R430");
     let there = place
         .dna("b.dna", &["datum", "show", secret, "--view", "copying"])
         .unwrap();
     assert_eq!(there["content"], "secret", "R720");
-    let erased = place.dna("b.dna", &["datum", "erase", secret, "--by", &me]).unwrap();
+    let erased = place
+        .dna("b.dna", &["datum", "erase", secret, "--yes", "--by", &me])
+        .unwrap();
     assert_eq!(
         (&erased["erased"][0], &erased["copied_from_another"]),
         (&json!(secret), &json!(true)),
@@ -1131,7 +1138,10 @@ fn nothing_of_an_earlier_store_gets_into_the_copy_when_its_service_ends() {
                 let secret = place.dna("a.dna", &["datum", "add", "secret", "--by", me]).unwrap()["ids"][0].clone();
                 let reader = reads(&place.at("a.dna"));
                 place
-                    .dna("a.dna", &["datum", "erase", secret.as_str().unwrap(), "--by", me])
+                    .dna(
+                        "a.dna",
+                        &["datum", "erase", secret.as_str().unwrap(), "--yes", "--by", me],
+                    )
                     .unwrap();
                 place.kill("a.dna");
                 let mut service = place.start("a.dna", &["serve", "--idle-minutes", "0"]);

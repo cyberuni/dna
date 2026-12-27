@@ -7,11 +7,60 @@ import DatumCard from '../../../components/DatumCard.astro'
 import Deck from '../../../components/Deck.astro'
 import Slide from '../../../components/Slide.astro'
 
-A datum gets its identity when it is written, and keeps it for good. In a DNA store it looks like `7f3k9m2q/1042`: a mark of the store, and a number. The first datum of a store has the number 1.
+Every datum has an identity, which never changes. A name or an alias is easier to type:
+
+```sh
+dna datum add Mara job=nurse --alias doctor-mara
+dna alias show doctor-mara
+```
+
+```text
+datum: yq7a02gh/8
+name: Mara
+count: 1
+aliases[1]{alias,by,since}:
+  doctor-mara,Ada (yq7a02gh/3),"2026-12-27T03:46:51.129273Z"
+help[1]:
+  dna datum show yq7a02gh/8 --view notebook
+```
+
+`yq7a02gh/8` is the identity: a mark of the store, and a number. A datum gets it when it is written, and keeps it for good. The first datum of a store has the number 1.
 
 The words that DNA brings, such as `subject` and `name`, are datums too. The word itself is the identity, and it is the same in every store.
 
-It never comes from the content. Two people who say the same thing have made two datums.
+An identity never comes from the content. Two people who say the same thing have made two datums.
+
+## What a command takes
+
+Wherever a command takes a datum, you can give its identity, its alias, or its name. The name is what the field `name` holds.
+
+- **The first that fits counts:** an identity, then a word that DNA brings, then an alias, then a name.
+- **Letter case matters only when it has to.** DNA looks for the exact text first. When nothing is called so, `mara` finds Mara. Accents always count, so `cafe` does not name "café".
+- **It never guesses.** When a text leads to nothing, or to several datums, the command is refused, writes nothing, and lists what it found.
+
+So two people can have one name. Give one of them an alias, and use that:
+
+```sh
+dna datum add Mara job=pilot
+dna datum show Mara
+```
+
+```text
+error: "\"Mara\" leads to 2 datums: yq7a02gh/8, yq7a02gh/17. Use an identity, or give one of them an alias with `dna alias add`"
+cause: several-named
+found[2]: yq7a02gh/8,yq7a02gh/17
+help[3]:
+  dna datum show yq7a02gh/8 --view notebook
+  dna datum show yq7a02gh/17 --view notebook
+  dna alias add yq7a02gh/8 <alias> --by <your-identity> --view notebook
+```
+
+```sh
+dna alias add yq7a02gh/17 pilot-mara
+dna datum show pilot-mara
+```
+
+An alias leads to one datum. DNA refuses to give it to a second one, and also refuses one that differs from another only by letter case.
 
 ## Datums that live elsewhere
 
@@ -30,11 +79,9 @@ A readable identifier such as `acme/app#12` is an **alias**. People use aliases 
 
 An alias changes. An issue gets a new alias when it is transferred to another repository. A Linear identifier changes when its issue moves to another team. A reference that kept only the alias now points at the wrong place, or at nothing.
 
-The repository of cynapse is an example. The specification links it as `cyberuni/cynapse`, and it now lives at `spikyuni/cynapse`. The old alias still resolves, to the same repository.
-
 So DNA keeps both. The store and the native ID identify the datum. DNA attaches the identifier as an **alias**, and an old one stays.
 
-Aliases are useful inside DNA too. Give one to whatever you will need again, such as `field:job`, and `dna datum show <alias>` shows it.
+Aliases are useful inside DNA too. Give one to whatever you will need again. To give a datum another alias in place of one, use `dna alias change`, and `dna alias remove` makes an alias lead nowhere.
 
 ## A move adds an alias
 
@@ -57,7 +104,6 @@ A tool refers to the issue `acme/app#12` for the first time. It records the stor
 				{ text: 'I_kwDOA1b2c3', note: 'the native ID' },
 			],
 		},
-		{ term: 'Aliases', values: [{ text: 'none' }] },
 		{ term: 'Aliases', values: [{ text: 'acme/app#12' }] },
 	]}
 />
@@ -67,7 +113,7 @@ A tool refers to the issue `acme/app#12` for the first time. It records the stor
 
 Someone transfers the issue to the repository `acme/export`. GitHub gives it a new native ID and a new alias. The old native ID stops resolving.
 
-Nothing in DNA has changed yet. The store records the move itself, so no relation is written for it.
+Nothing in DNA has changed yet. The store records the move itself, so no connection is written for it.
 
 <DatumCard
 	title="What GitHub holds after the transfer"
@@ -88,7 +134,7 @@ Nothing in DNA has changed yet. The store records the move itself, so no relatio
 
 Later, a tool resolves the old alias `acme/app#12`. The store answers with a native ID that the datum does not have yet. That is how the move is noticed.
 
-The new native ID becomes an alias of the same datum. The identity does not change, so every relation to the datum still holds.
+The new native ID becomes an alias of the same datum. The identity does not change, so everything that is connected to the datum still is.
 
 <DatumCard
 	title="The datum after the move is noticed"
@@ -100,10 +146,10 @@ The new native ID becomes an alias of the same datum. The identity does not chan
 				{ text: 'I_kwDOA1b2c3', note: 'still the identity' },
 			],
 		},
-		{ term: 'Aliases', values: [{ text: 'I_kwDOZ9y8x7', note: 'the native ID after the transfer', state: 'new' }] },
 		{
 			term: 'Aliases',
 			values: [
+				{ text: 'I_kwDOZ9y8x7', note: 'the native ID after the transfer', state: 'new' },
 				{ text: 'acme/export#40', note: 'the current alias', state: 'new' },
 				{ text: 'acme/app#12', note: 'kept as an alias' },
 			],
@@ -120,7 +166,7 @@ The names and IDs in these steps are made up. The sequence is the one the specif
 
 Statement `R7` of a specification has an identity, which is its file and `R7`. The file is a datum too.
 
-A part addressed by position, such as "the third paragraph", has no identity. Inserting a paragraph above it changes what the address points at. 
+A part addressed by position, such as "the third paragraph", has no identity. Inserting a paragraph above it changes what the address points at.
 
 ## What DNA does not use as identity
 

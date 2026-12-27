@@ -24,7 +24,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Entry node:** `Z` for the request, `Y` once it is accepted, and `V` for what is asked later.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
 - **Inputs:** the datums to erase; the fields, if any, whose facts about them go too, such as the text of a message; who asks; when known, why; and, when a view is what allows it, that view.
-- **Success:** the content is gone from every file DNA controls, and the actor knows which copies (K35) may still hold it and which datums attached to them are left with something to read (R432). The datums, what they connect, what is attached to them, and a record of the erasure stay.
+- **Success:** the content is gone from every file DNA controls, and the actor knows which copies (K35) may still hold it and which datums attached to them are left with something to read (R432). The datums, what they connect, what is attached to them, and a record of the erasure stay, except for what goes with the whole of a datum (R1160, R1161).
 - **Extensions:**
   - **UC13.1** (induced) The actor may not erase the datum: refused (E401).
     <!-- ail sdd.from: dna-spec -->
@@ -63,7 +63,7 @@ flowchart TD
   Z -->|E400: the actor may erase the datum| z1[Accepted, and nobody is given the content again]
   Z -->|E401: the actor may not| z2[Refused]
   Z -->|E402: the store never held the datum, or a field the request names| z3[Refused, naming it]
-  Z -->|E403: a datum it names is already erased or dropped| z4[Told so, and that datum does not change]
+  Z -->|E403: a datum it names is already erased or dropped| z4[Told so, and that datum changes only as R1160 and R1162 say]
   Z -->|E895: it names no datum or no author, or an author or a reason the store does not hold or has dropped| z5[Refused, saying what is missing]
   Y([An accepted erasure])
   Y -->|E404: no file that DNA controls holds it| y1[Reported as finished]
@@ -89,9 +89,9 @@ flowchart TD
   <!-- ail sdd.from: UC13, dna-spec; sdd.decided-by: decisions#D25 -->
 - **R402** (induced) A question that reaches an erased datum returns it as erased, which can be told apart from no content and from a datum the store does not hold (E410).
   <!-- ail sdd.from: UC13, dna-spec; sdd.decided-by: decisions#D25 -->
-- **R403** (induced) Erasing the content of a datum changes neither its identity nor what it connects (E400).
+- **R403** (induced) Erasing the content of a datum changes neither its identity nor what it connects, except for the value of a fact (R1160) (E400).
   <!-- ail sdd.from: UC13, dna-spec; sdd.decided-by: decisions#D25 -->
-- **R404** (directed) Erasing a datum removes and changes nothing that is attached to it (E400).
+- **R404** (directed) Erasing a datum removes and changes nothing that is attached to it, except as R431, R1160, R1161, and R1162 say (E400).
   <!-- ail sdd.from: UC13, dna-spec; sdd.decided-by: Council 2026-12-22, decisions#D25 -->
 - **R405** (induced) Erasing the content of a replacement does not bring back the fact it replaced: the state returns the replacement, as erased (E410).
   <!-- ail sdd.from: UC13, dna-spec; sdd.decided-by: decisions#D25 -->
@@ -119,10 +119,26 @@ flowchart TD
   <!-- ail sdd.from: UC13, dna-spec; sdd.decided-by: decisions#D25 -->
 - **R430** (assumed) The answer to a request to erase that is not refused names each copy (K35) that may still hold the content of a datum it names, with when the copy was begun and its place: each one recorded after that datum and before its erasure or its drop, except one that DNA itself withdrew, and except the store that is asked. When that store is itself a copy and held the datum from the start, the answer also says that the store it was made from, and other copies of that store, may still hold the content (E400, E403).
   <!-- ail sdd.from: UC13, store#A12.1; sdd.decided-by: decisions#D71 -->
-- **R431** (assumed) A request to erase that names fields also names each fact in one of those fields whose subject is a datum that the request lists itself, also when that fact was corrected, withdrawn, or replaced, and as long as the actor may erase that fact (R409). A fact in those fields that the actor may not erase stays, does not have the request refused, and is named as R432 says. A fact about such a fact, or about a duplicate of the datum, is not named this way. A field that the store never held has the request refused, naming it (E400, E402).
+- **R431** (assumed) A request to erase that names fields also names each fact in one of those fields that is about nothing but datums that the request lists itself, also when that fact was corrected, withdrawn, or replaced, and as long as the actor may erase that fact (R409). A fact in those fields that the actor may not erase, or that is about something else too, stays, does not have the request refused, and is named as R432 says. A fact about such a fact, or about a duplicate of the datum, is not named this way. A field that the store never held has the request refused, naming it (E400, E402).
   <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D85 -->
-- **R432** (assumed) The answer to a request to erase that is not refused names what is left: each datum that connects a datum the request names, that is neither erased nor dropped once the request is done, and that has content or connects a datum in the role value. Each is named with the role it connects the datum in and, for a fact, its field. The answer leaves out recordings, records of an erasure, a drop, or a copy (K35), and memberships, whose content is a place. When more than 10,000 datums connect the datums named, it looks at 10,000 of them, and says that there may be more. Of those it looks at, it names all that are left when they are at most 100, and otherwise 100 of them and that there may be more (E400, E403).
+- **R432** (assumed) The answer to a request to erase that is not refused names what is left: each datum that connects a datum the request names, that is neither erased nor dropped once the request is done, and that has something to read: content, a datum in the role value, or, when it is no fact, membership, or alias, a fact about it with either. A message has its text in such a fact, and so has a removal that somebody gave a remark. Each is named with the role it connects the datum in and, for a fact, its field. The answer leaves out recordings, records of an erasure, a drop, or a copy (K35), and memberships whose content is a place or nothing. When more than 10,000 datums connect the datums named, it looks at 10,000 of them, and says that there may be more. Of those it looks at, it names all that are left when they are at most 100, and otherwise 100 of them and that there may be more (E400, E403).
   <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D85 -->
+- **R1160** (assumed) What a fact or an alias says by what it connects goes with it. An erasure of a fact takes away its connection to the datum in the role value. An erasure of the datum that connects an alias erases the text of the alias too, whether the request names that datum itself or R1161 does. The text stays only when the actor may not erase it, when it connects something itself, or when something still needs it: an alias that is not erased; any other datum that connects it in another role than alias, erased or not, except to correct, withdraw, or remove it; or a recording that names it as its reason. A text that stays is named as left (R432) with the role alias, and stays the text of an alias, so it is no thing and no note. An alias that is erased leads nowhere, also when its text stays. Where an earlier DNA erased the datum, what it said goes when a request names it again (E400).
+  <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D151 -->
+- **R1161** (assumed) A request to erase can ask for the whole of one or more datums. It then erases, as far as the actor may erase each: the datums; every fact about them in any version; every datum that connects an alias to them, in any version; and every fact about one of these facts or aliases, or about a place of the datums in a set, through any number of steps. Of these facts and aliases it erases only those that tell, in the end, of no datum that the request does not name. The value of a fact does not count for this. A fact about two things, or an alias that leads to two, goes when the request names both, or names the fact or the alias itself. Otherwise it stays, and is named as left (R432), for a fact with the other datums that it is about. A fact about one that stays so stays with it, and is named too. What the actor may not erase stays, does not have the request refused, and is named as R432 says, but when it is a datum that the request names the request is refused (E400, E401).
+  <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D151 -->
+- **R1162** (assumed) When a thing or a note was erased as a whole, it is removed from then on (K60) in every view and at every world time, and a request to remove it, or to remove the record of the erasure, is refused. This is so too when its content was erased before, and that first request for the whole is recorded as well, as an exception to R413. Its identity still leads to it, as erased, with who erased it and when. A fact that is erased as a whole stays in the state of its field, as erased (R405) (E400, E410).
+  <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D151 -->
+- **R1163** (assumed) A request to erase can ask for only the facts in the fields that it names, and then the datum itself stays as it is (E400).
+  <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D151 -->
+- **R1164** (assumed) A request to erase can ask what would be erased. The answer is the one that the erasure would get, and nothing changes (E400).
+  <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D151 -->
+- **R1165** (assumed) For the whole of a datum, what is left (R432) also names each datum that says why something was recorded that was erased, or why the datum was removed, merged, or put in a set, each datum that is merged with it, directly or through others, and each alias of it that stays. When a request names fields and does not ask for the whole, the answer also names each datum merged with it that still has a fact with something to read in one of the fields, with that field (E400).
+  <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D151 -->
+- **R1166** (assumed) A request to erase the whole of the view in use is refused (E401).
+  <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D151 -->
+- **R1177** (assumed) The answer to a request to erase names each datum that a fact which the request lists is about, and each fact that an earlier DNA erased whose connection to its value goes only now (R1160) (E400).
+  <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D151 -->
 
 ### UC14
 

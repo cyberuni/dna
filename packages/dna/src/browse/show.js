@@ -24,7 +24,10 @@ export const note = (kind, ...inside) => el('p', { class: `note ${kind}` }, ...i
 
 let names = Object.create(null)
 /** Names that an answer brought. They belong to the settings of that answer. */
-export const know = (answer) => Object.assign(names, answer.names)
+export const know = (answer) => {
+	for (const [id, name] of Object.entries(answer.names ?? {}))
+		names[id] = answer.removed?.[id] ? `${name} (removed)` : name
+}
 export const forget = () => (names = Object.create(null))
 export const nameOf = (id) => names[id] ?? id
 

@@ -6,6 +6,30 @@ description: A datum is an identity, some content, and the datums it connects, e
 import DatumGraph from '../../../components/DatumGraph.astro'
 import { factsAboutMara } from '../../../lib/examples'
 
+Everything in DNA is a datum. This command makes a few of them:
+
+```sh
+dna datum add Mara job=nurse
+dna datum show Mara
+```
+
+```text
+datum: kf00kkbe/8
+name: Mara
+by: Ada (kf00kkbe/3)
+at: "2026-12-27T03:46:42.138739Z"
+facts[2]{field,value,by,fact}:
+  name,Mara,Ada (kf00kkbe/3),kf00kkbe/9
+  job (kf00kkbe/10),nurse,Ada (kf00kkbe/3),kf00kkbe/13
+linked_by: "0 facts link to \"Mara\""
+help[1]:
+  dna datum show Mara --history --view notebook
+```
+
+Mara is one datum, `kf00kkbe/8`. Her name is another, `kf00kkbe/9`. So are the field "job", `kf00kkbe/10`, and the fact that she is a nurse, `kf00kkbe/13`. Ada, who said it, is one too.
+
+## What a datum consists of
+
 A **datum** is an identity, some content, and the datums it connects, each in a named role. It is fixed when it is written. Content and connections may each be empty.
 
 | Datum | Content | Connects (role: datum) |
@@ -15,9 +39,9 @@ A **datum** is an identity, some content, and the datums it connects, each in a 
 | `b1` | none | child: `mara`, mother: `rue`, place: `harbor` |
 | `m1` | 2 | member: `mara`, set: `crew` |
 
-These are ways of using a datum, and not kinds of datum:
+The identities here are words, to make the table easy to read. There is one kind of datum, and these are ways of using it:
 
-- `mara` is a **thing**: a datum that others describe. It is nearly empty, and that is normal.
+- `mara` is a **thing**: a datum that others describe. It is nearly empty, as things usually are.
 - `f1` is a **fact**: it gives one field of a thing.
 - `b1` is an **event**: several others take part in it.
 - `m1` is a **membership**: it puts Mara second in the crew.

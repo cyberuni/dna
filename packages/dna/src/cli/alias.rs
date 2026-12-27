@@ -487,7 +487,10 @@ fn show(cli: &Cli<'_>, typed: &str, view: Option<&str>) -> Result<(), Stop> {
     let id = Value::from(datum.as_str());
     let givers = aliases.iter().map(|(_, recording)| &recording["by"]);
     let people = cli.people_of(&names, givers.chain([&id]))?;
-    let name = people["names"][&datum].clone();
+    let name = match cli.out.is_json() {
+        true => people["names"][&datum].clone(),
+        false => shown::name_of(&people, &id),
+    };
     let items: Vec<Value> = aliases
         .iter()
         .map(|(alias, recording)| {
@@ -545,7 +548,10 @@ fn list(cli: &Cli<'_>, part: &Part, view: Option<&str>) -> Result<(), Stop> {
     let items: Vec<Value> = pairs
         .iter()
         .map(|(alias, of)| {
-            let name = &known["names"][of.as_str().unwrap_or_default()];
+            let name = match cli.out.is_json() {
+                true => known["names"][of.as_str().unwrap_or_default()].clone(),
+                false => shown::name_of(&known, of),
+            };
             json!({ "alias": alias, "datum": of, "name": name })
         })
         .collect();

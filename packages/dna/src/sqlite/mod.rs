@@ -2,6 +2,7 @@
 
 mod checking;
 mod copying;
+mod erasing;
 mod folding;
 mod linking;
 mod names;
@@ -565,6 +566,9 @@ impl Sqlite {
             }
             if let Some(was) = self.find(*one)? {
                 self.unplace(&was)?;
+                if left == ERASED {
+                    self.unlink(&was)?;
+                }
             }
             self.file.execute(
                 "update datum set kind = ?, content = null where id = ?",
@@ -1024,6 +1028,10 @@ impl Network for Sqlite {
         Ok(found.collect::<Result<_, _>>()?)
     }
 
+    fn removals(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.find_removals(before, most)
+    }
+
     fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal> {
         let mut find = self.file.prepare_cached(
             // The first condition is for the index. The sets of one membership go by identity, and `stored` turns words round.
@@ -1251,7 +1259,7 @@ impl Store for Sqlite {
     fn erase(&mut self, request: &Request, now: i64) -> Result<Erased, EraseRefusal> {
         let mut erased = self.change(|| {
             let (erased, written) = plan_erasure(self, self.next()?, now, request)?;
-            self.empty(&erased.erased, ERASED)?;
+            self.empty(&erased.to_empty(), ERASED)?;
             written.iter().try_for_each(|written| self.write(written))?;
             Ok::<_, EraseRefusal>(erased)
         })?;

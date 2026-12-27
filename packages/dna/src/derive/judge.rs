@@ -192,6 +192,13 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
             now: self.reader(self.moment, &[], world_time)?,
             read,
         };
+        for thing in things_of(&self.now, &datum, is_reading)? {
+            // Of a source that was erased, that is told.
+            let is_told = thing == source && datum.is_erased();
+            if !is_told && twice.now.is_away(thing)? && !twice.then.is_away(thing)? {
+                note(Cause::Changed, vec![thing], vec![]);
+            }
+        }
         let named = self.now.scopes_of(source)?;
         let of_answer = or_none(self.now.scopes_of(answer)?);
         if is_reading {
@@ -241,6 +248,22 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
             return Ok(false);
         }
         Ok(!read.is_named || !self.reader(read.moment, &[], None)?.is_corrected(source)?)
+    }
+}
+
+/// The things that a source is or tells of, which can be removed (R1152).
+fn things_of<N: Network + ?Sized>(now: &Reader<'_, N>, source: &Datum, is_reading: bool) -> Result<Vec<Id>, Refusal> {
+    match is_reading {
+        true => {
+            let mut things = vec![];
+            for of in source.all(v::OF) {
+                things.extend(now.told_of(of)?);
+            }
+            things.sort_unstable();
+            things.dedup();
+            Ok(things)
+        }
+        false => now.told_of(source.id),
     }
 }
 
@@ -377,7 +400,9 @@ impl<N: Network + ?Sized> Twice<'_, N> {
                         Ok::<_, Refusal>(reader.stands(id)? && reader.holds_in_time(id, *scope)?)
                     };
                     let (then, now) = (stands(&self.then)?, stands(&self.now)?);
-                    if then != now {
+                    // That it was removed is told already.
+                    let is_told = own.reasons.iter().any(|one| one.source == id && one.was == [id]);
+                    if then != now && !(then && is_told) {
                         let only = |is: bool| if is { vec![id] } else { vec![] };
                         own.reasons.push(changed(id, only(then), only(now)));
                     }

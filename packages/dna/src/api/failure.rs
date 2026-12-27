@@ -3,7 +3,7 @@
 use super::names::Names;
 use crate::{
     ask::Refusal,
-    capture::{CaptureRefusal, Ref},
+    capture::{CaptureRefusal, Ref, RemoveRefusal},
     copy::CopyRefusal,
     datum::{vocabulary as v, Id},
     derive::FreshRefusal,
@@ -26,6 +26,9 @@ pub struct Failure {
     /// The datums that stand for each `{}` in the message, or that were found, until they are named.
     #[serde(skip)]
     about: Vec<Id>,
+    /// Whether those after the first are given as found too.
+    #[serde(skip)]
+    is_in_the_way: bool,
 }
 
 impl Failure {
@@ -34,6 +37,7 @@ impl Failure {
             cause,
             message: message.into(),
             about: vec![],
+            is_in_the_way: false,
             question: None,
             found: None,
         }
@@ -53,6 +57,10 @@ impl Failure {
             self.found = Some(names.texts(&about));
             return self;
         }
+        if self.is_in_the_way {
+            // The first is what the request names.
+            self.found = Some(names.texts(about.get(1..).unwrap_or_default()));
+        }
         for id in about {
             self.message = self.message.replacen("{}", &names.text(id), 1);
         }
@@ -67,6 +75,14 @@ impl Failure {
                 cause,
                 format!("question {at} of `unless` {why}, so nothing was captured"),
             )
+        }
+    }
+
+    /// With what stands in the way.
+    pub(super) fn found(cause: &'static str, message: String, found: Vec<String>) -> Self {
+        Failure {
+            found: Some(found),
+            ..Failure::new(cause, message)
         }
     }
 
@@ -235,6 +251,61 @@ impl From<CaptureRefusal> for Failure {
     }
 }
 
+impl From<RemoveRefusal> for Failure {
+    fn from(refusal: RemoveRefusal) -> Self {
+        let list = |ids: &[Id]| vec!["{}"; ids.len()].join(" and ");
+        match refusal {
+            RemoveRefusal::OfDna(id) => {
+                Failure::about("of-dna", "{} is part of DNA itself, so it cannot be removed", &[id])
+            }
+            RemoveRefusal::NothingToEnd(id) => Failure::about(
+                "nothing-to-remove",
+                "{} is a merge, a withdrawal, or a part of a view. That is withdrawn, and not removed",
+                &[id],
+            ),
+            RemoveRefusal::FieldInUse(id) => Failure::about(
+                "field-in-use",
+                "{} is a field, and facts or views use it. Remove those facts first",
+                &[id],
+            ),
+            RemoveRefusal::Already(id, by) => {
+                let message = format!("{{}} is removed already, by {}", list(&by));
+                Failure::about("already-removed", &message, &[vec![id], by].concat())
+            }
+            RemoveRefusal::Corrected(id, by) => {
+                let now = match by.is_empty() {
+                    true => "It was withdrawn".to_owned(),
+                    false => format!("In its place is {}", list(&by)),
+                };
+                let message = format!("{{}} was corrected, so there is nothing to remove. {now}");
+                Failure {
+                    is_in_the_way: true,
+                    ..Failure::about("corrected", &message, &[vec![id], by].concat())
+                }
+            }
+            RemoveRefusal::Erased(id) => {
+                Failure::about("erased", "{} was erased for good, so it cannot be brought back", &[id])
+            }
+            RemoveRefusal::ViewInUse(id) => Failure::about(
+                "view-in-use",
+                "{} is the view in use. Name another view to remove it from",
+                &[id],
+            ),
+            RemoveRefusal::ViewOfOthers(id) => Failure::about(
+                "not-allowed",
+                "only somebody whom the view {} includes can remove it",
+                &[id],
+            ),
+            RemoveRefusal::NoEnd(id) => Failure::about(
+                "no-end",
+                "{} is in a scope that counts time by points of its own, so it cannot end now",
+                &[id],
+            ),
+            RemoveRefusal::Capturing(refusal) => refusal.into(),
+        }
+    }
+}
+
 impl From<FreshRefusal> for Failure {
     fn from(refusal: FreshRefusal) -> Self {
         match refusal {
@@ -253,6 +324,11 @@ impl From<EraseRefusal> for Failure {
         match refusal {
             EraseRefusal::NotAllowed(id) => Failure::about("not-allowed", "this person may not erase {}", &[id]),
             EraseRefusal::NotHeld(id) => Failure::not_held(id),
+            EraseRefusal::ViewInUse(id) => Failure::about(
+                "view-in-use",
+                "{} is the view in use, so it is not erased. Name another view to erase it from",
+                &[id],
+            ),
             EraseRefusal::NoDatum => Failure::new("no-datum", "no datum to erase is named"),
             EraseRefusal::Asking(refusal) => refusal.into(),
         }

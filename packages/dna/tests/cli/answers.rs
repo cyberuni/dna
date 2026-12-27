@@ -1208,3 +1208,65 @@ fn a_place_in_a_list_is_named_by_its_member_and_its_list() {
         "R1081"
     );
 }
+
+/// R1081: the value of a field of a place in a list is told, unless its member or its list has no name any more.
+#[test]
+fn a_place_in_a_list_tells_its_values_while_its_ends_have_names() {
+    let ada = Ada::new();
+    let role = ada.content("role");
+    let told = |erase: &dyn Fn(&str, &str)| {
+        let datums = json!([
+            { "key": "ben", "content": "Ben B" },
+            { "content": "Ben", "connects": { "subject": "#ben", "field": ["name"] } },
+            { "key": "trip", "content": "a trip" },
+            { "content": "Trip to Rome", "connects": { "subject": "#trip", "field": ["name"] } },
+            { "key": "place", "connects": { "member": "#ben", "set": "#trip" } },
+            { "key": "role", "content": "driver", "connects": { "subject": "#place", "field": [role] } },
+        ]);
+        let made = ada.json(&["do", &captured(&json!({ "by": ada.me, "datums": datums }).to_string())]);
+        let id = |key: &str| made["keys"][key].as_str().unwrap().to_owned();
+        let (ben, trip, role) = (id("ben"), id("trip"), id("role"));
+        let from = |ends: &[&str]| {
+            let mut words = vec!["A text", "--derived-from", &role];
+            words.extend(ends.iter().flat_map(|end| ["--derived-from", end]));
+            ada.add(&words)
+        };
+        let texts = [from(&[]), from(&[&ben]), from(&[&trip]), from(&[&ben, &trip])];
+        erase(&ben, &trip);
+        ada.done(&["fact", "correct", &role, "cook"]);
+        let texts = texts.map(|text| stale(&ada, &text, "name").as_str().unwrap().to_owned());
+        ([ben, trip], texts)
+    };
+    // Only what it holds goes, and its name stays.
+    let content = |id: &str| {
+        ada.json(&[
+            "do",
+            &json!({ "do": "erase", "datums": [id], "by": ada.me }).to_string(),
+        ]);
+    };
+    let whole = |id: &str| {
+        ada.done(&["datum", "erase", id, "--yes"]);
+    };
+    let value = "Ben in Trip to Rome: role was driver, now cook";
+    let (is_ben, is_trip) = ("Ben was erased", "Trip to Rome was erased");
+    let with = |one: &str| format!("{one}; {value}");
+    let (_, texts) = told(&|ben, _| content(ben));
+    assert_eq!(texts, [value, &with(is_ben), value, &with(is_ben)], "R1081");
+    let (_, texts) = told(&|_, trip| content(trip));
+    assert_eq!(texts, [value, value, &with(is_trip), &with(is_trip)], "R1081");
+    // Without a name, the place is told in words, each once, and no value of it.
+    let ([ben, _], texts) = told(&|ben, _| whole(ben));
+    let member = "a member of Trip to Rome was erased";
+    let left = "a member that was erased is no longer in Trip to Rome";
+    let one = format!("{ben} was erased");
+    let rest = format!("{left}; {member}");
+    assert_eq!(
+        texts,
+        [member, &format!("{one}; {member}"), &rest, &format!("{one}; {rest}")],
+        "R1081"
+    );
+    let ([_, trip], texts) = told(&|_, trip| whole(trip));
+    let list = "a list was erased";
+    let both = format!("{trip} was erased; {list}");
+    assert_eq!(texts, [list, list, &both, &both], "R1081");
+}

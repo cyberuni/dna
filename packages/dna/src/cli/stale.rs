@@ -718,7 +718,7 @@ impl<'n, 'a> Known<'n, 'a> {
             .flat_map(|reason| strings(&reason["was"]))
             .collect();
         let is_erased = |thing: &str| {
-            let is_told = |end: &str| was.contains(end) && self.is_erased(end);
+            let is_told = |end: &str| was.contains(end) && self.is_erased(end) && !self.has_name(end);
             let ends = self.place(thing);
             erased.contains(thing) || ends.is_some_and(|(member, set)| is_told(member) || is_told(set))
         };

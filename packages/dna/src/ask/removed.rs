@@ -129,6 +129,18 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(is_of_removed)
     }
 
+    /// The things with which a datum goes when one is removed: what it tells of, and the sets of a membership (R1141).
+    pub fn goes_with(&self, id: Id) -> Result<Vec<Id>, Refusal> {
+        let mut found = self.told_of(id)?;
+        let datum = self.held(id)?;
+        if Made::of_datum(&datum) == Made::Membership {
+            found.extend(datum.all(v::SET));
+        }
+        found.sort_unstable();
+        found.dedup();
+        Ok(found)
+    }
+
     /// The things that a datum tells of in the end, or the datum itself when it says something by itself.
     pub fn told_of(&self, id: Id) -> Result<Vec<Id>, Refusal> {
         let (mut open, mut seen, mut found) = (vec![id], HashSet::from([id]), vec![]);

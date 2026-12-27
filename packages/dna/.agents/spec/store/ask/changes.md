@@ -1132,6 +1132,8 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
 
+[dna#155](https://github.com/cyberuni/dna/issues/155), 2026-12-26, decided by the coordinating agent. Of two that were merged, one was removed and the other was there. By the order in which they were recorded, a search with the history could give the removed one, while the same search without it gave the other. The history adds what is old, and never takes the place of what is there. Updated: text.
+
 ## R1065
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.

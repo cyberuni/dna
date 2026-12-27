@@ -767,7 +767,7 @@ fn a_source_that_has_ended_is_refused_with_the_one_that_holds_now() {
     let packs = |ada: &Ada| ada.json(&["fact", "show", &ben, "packs"])["facts"][0]["stale"].clone();
     assert_eq!(packs(&ada), Value::Null, "derive#R1089");
     ada.done(&["fact", "remove", &plan]);
-    assert_eq!(packs(&ada), "Cleo: trip was Rome, now nothing", "derive#R1089");
+    assert_eq!(packs(&ada), "Cleo: trip was to be Rome, now nothing", "derive#R1089");
 }
 
 #[test]

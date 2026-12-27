@@ -348,6 +348,12 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 [dna#145](https://github.com/cyberuni/dna/issues/145), 2026-12-27, found by a random test. The words are the agent's choice, and say what the code did for all but the fault. Updated: text.
 
+[dna#148](https://github.com/cyberuni/dna/issues/148), 2026-12-26: a removed set makes stale what was worked out from a membership (R1190). That a reading of a membership does the same, and what the report gives, is the agent's choice. Updated: text.
+
+## R1190
+
+The coordinating agent asked the owner as Q102: "Should a text based on someone being on a list become stale when the whole list is removed? Today it only does when you take that person off the list. I'd say yes, in both cases." The owner answered on 2026-12-26: "q102 yes, stale in both cases" (decisions#D151). The words of the statement are the agent's. Added.
+
 ## R1153
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.

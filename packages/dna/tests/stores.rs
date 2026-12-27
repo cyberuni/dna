@@ -1242,6 +1242,58 @@ fn shape_of(shape: &str, cast: &Cast, next: Id, many: usize) -> (Vec<NewDatum>, 
     }
 }
 
+/// derive#R1190: a membership goes with its member and with its set, so a text that was worked out from it, or from a reading
+/// of it, is stale without either. The report names what was removed.
+#[test]
+fn a_membership_goes_with_its_member_and_with_its_set() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut stores: [Box<dyn Store>; 2] = [
+        Box::new(Memory::default()),
+        Box::new(Sqlite::open(&folder.path().join("dna.db")).unwrap()),
+    ];
+    for store in &mut stores {
+        let cast = new_view(store.as_mut());
+        let [ben, trip] = [cast.things[0], cast.things[1]];
+        let mut now = NOW;
+        let mut put = |store: &mut dyn Store, datum: NewDatum| {
+            now += 1_000_000;
+            let capture = Capture {
+                datums: vec![datum],
+                by: Some(cast.people[0].into()),
+                ..Default::default()
+            };
+            store.capture(&capture, now - 100_000_000).unwrap().ids()[0]
+        };
+        let member = put(store.as_mut(), NewDatum::new().link(v::MEMBER, ben).link(v::SET, trip));
+        let reading = put(store.as_mut(), NewDatum::new().link(v::OF, member));
+        let on = |source: Id| NewDatum::saying("a text").link(v::DERIVED_FROM, source);
+        let texts = [member, reading].map(|source| put(store.as_mut(), on(source)));
+        let check = |store: &dyn Store, change: Id, removed: &[Id]| {
+            let found = kept(store, &cast, Some(&[change]), Whose::Included, None);
+            assert_eq!(
+                found,
+                kept(store, &cast, None, Whose::Included, None),
+                "R830: {removed:?}"
+            );
+            assert_eq!(found.iter().map(|one| one.answer).collect::<Vec<_>>(), texts, "R830");
+            for report in found {
+                let was: Vec<Id> = report.because.iter().flat_map(|one| one.was.clone()).collect();
+                assert_eq!(was, removed, "R1152: {report:?}");
+                assert_eq!(report.state == State::Fresh, removed.is_empty(), "R1152: {report:?}");
+            }
+        };
+        let remove = |what: Id| NewDatum::new().link(v::REMOVES, what);
+        let no_trip = put(store.as_mut(), remove(trip));
+        check(store.as_ref(), no_trip, &[trip]);
+        let no_ben = put(store.as_mut(), remove(ben));
+        check(store.as_ref(), no_ben, &[ben, trip]);
+        let trip_again = put(store.as_mut(), remove(no_trip));
+        check(store.as_ref(), trip_again, &[ben]);
+        let ben_again = put(store.as_mut(), remove(no_ben));
+        check(store.as_ref(), ben_again, &[]);
+    }
+}
+
 /// derive#R830: what a removal reaches is asked after each one, so the readings of a thing are looked at once, and not once
 /// for each datum that tells of it or names it.
 #[test]
@@ -1265,6 +1317,7 @@ fn what_a_removal_reaches_does_not_take_the_square_of_what_tells_of_it() {
                 NewDatum::fact(ann, cast.fields[0]).link(v::VALUE, bo),
                 reading(bo).link(v::PART, v::VALUE),
             ],
+            "a long list" => vec![NewDatum::new().link(v::MEMBER, cast.things[2]).link(v::SET, ann)],
             _ => vec![
                 NewDatum::new().link(v::MEMBER, bo).link(v::SET, ann),
                 reading(bo).link(v::PART, v::MEMBER),
@@ -1278,8 +1331,9 @@ fn what_a_removal_reaches_does_not_take_the_square_of_what_tells_of_it() {
             };
             store.capture(&capture, NOW).unwrap().ids()
         };
-        capture((0..MANY).flat_map(each).collect());
-        let answer = capture(vec![NewDatum::saying("a text").link(v::DERIVED_FROM, ann)])[0];
+        let all = capture((0..MANY).flat_map(each).collect());
+        let source = if shape == "a long list" { all[MANY / 2] } else { ann };
+        let answer = capture(vec![NewDatum::saying("a text").link(v::DERIVED_FROM, source)])[0];
         let removal = capture(vec![NewDatum::new().link(v::REMOVES, ann)])[0];
         let started = Instant::now();
         let found = kept(&store, &cast, Some(&[removal]), Whose::Included, None);
@@ -1289,10 +1343,16 @@ fn what_a_removal_reaches_does_not_take_the_square_of_what_tells_of_it() {
             [answer],
             "{shape}"
         );
-        println!("TOOK {shape} {took:?}");
         assert!(took < LONGEST, "{shape}, {took:?}");
     };
-    for shape in ["readings", "aliases", "facts of two", "links to one", "members"] {
+    for shape in [
+        "readings",
+        "aliases",
+        "facts of two",
+        "links to one",
+        "members",
+        "a long list",
+    ] {
         check(shape);
     }
 }

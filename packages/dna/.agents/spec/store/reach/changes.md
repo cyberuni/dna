@@ -1760,6 +1760,10 @@ The fault report [dna#132](https://github.com/cyberuni/dna/issues/132), 2026-12-
 
 The review of [dna#143](https://github.com/cyberuni/dna/pull/143), 2026-12-27, decided by the coordinating agent. The wording is the agent's choice. Updated: text.
 
+[dna#148](https://github.com/cyberuni/dna/issues/148), 2026-12-27, decided by the coordinating agent. The words for a plan are the agent's choice. Updated: text.
+
+[dna#148](https://github.com/cyberuni/dna/issues/148), 2026-12-26: a text that rests on a membership told its identity before the reason. The words are the agent's choice. Updated: text.
+
 ## R1082
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.

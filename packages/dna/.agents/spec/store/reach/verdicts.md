@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 3 | J28 R1081: whose missing name leaves out the name before "was removed", the removed thing or the thing the reason is about; J29 R1081: whether "erased" there means any erasure or one that leaves no name; J30 R1081: whether a member and a set that are both erased give one reason or two | claude-sonnet-5-6 |  |  |  | 7549f5307f06 | 2026-12-27 | 18d7c53b |
+| README.md | 3, 1 | J31 R1081 (behavior): when only the content of a member or a set is erased, so that it still has a name, and the text rests on it too, the code leaves out a change of a value in a field of the membership, and the statement has it told | claude-sonnet-5-6 |  |  |  | aee0a79f592c | 2026-12-27 | 64625759 |

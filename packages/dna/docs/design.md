@@ -203,17 +203,22 @@ To release a version:
 
 1. In a pull request, raise the version in `packages/dna/Cargo.toml`. For 0.2.0 only, also make the switch of the site: in `.github/workflows/deploy-docs.yml`,
    under `root`, change `refs/heads/main` to `refs/heads/released-site`. The workflow `release` refuses to start without it.
-   Also delete `apps/web/src/components/ReleaseNote.astro`, the note about 0.1.0, and its line in `apps/web/astro.config.mjs`.
+   Also delete `apps/web/src/components/ReleaseNote.astro`, the note about 0.1.0, and in `apps/web/astro.config.mjs` its line and the comment above that line.
 2. Once it is on `main`, start the workflow `release` there, and give the yes when it asks.
 3. The workflow offers the version. Then it makes the branch `released-site` begin at the commit of that version, and publishes the site from it.
 
-If only the last job, `site`, fails, the version is offered all the same. Run that job again, or do by hand what it does, with the number of the version:
+**While a release waits, merge nothing that changes `.github/workflows/`.** GitHub may refuse to let the workflow make a tag or move a branch when the commit of the release
+differs from `main` there. Running the same job again then fails the same way. If `publish` was refused, start `release` again on the new `main`. If `site` was refused, use the
+command below, with a login that may change workflow files.
+
+If only the last job, `site`, fails, the version is offered all the same. Run that job again, or do what it does by hand, with the number of the version:
 
 ```sh
 git fetch --tags && git push --force origin 'v0.2.0^{commit}:refs/heads/released-site' && gh workflow run deploy-docs.yml --ref released-site
 ```
 
-**To mend a text of the released site** (D161), mend it on `main` first, if it is wrong there too. Then make the same change in a pull request into `released-site`. Merging it
+**To mend a text of the released site** (D161), or its `install.sh`, mend it on `main` first, if it is wrong there too. Then begin a branch at `origin/released-site`, take
+only that change over with `git cherry-pick`, and open a pull request into `released-site`. A branch that begins at `main` would publish pages about what is not released. Merging the pull request
 publishes the site. The next release makes the branch begin anew, so a change that is only there ends then. The programs that people have installed keep their own pages.
 
 ## Ways in

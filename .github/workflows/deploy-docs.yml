@@ -19,7 +19,8 @@ permissions: {}
 jobs:
   root:
     # Until 0.2.0 the site at /dna/ follows `main`. The pull request that prepares 0.2.0 changes this to
-    # refs/heads/released-site, and removes this comment. Nothing else is needed, and `release` checks it.
+    # refs/heads/released-site, and removes this comment. `release` checks that. What else changes then is in
+    # packages/dna/docs/design.md, under "To release a version".
     if: github.ref == 'refs/heads/main'
     uses: repobuddy/.github/.github/workflows/pnpm-pages-deploy.yml@v2
     permissions:

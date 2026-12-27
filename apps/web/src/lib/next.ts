@@ -5,6 +5,9 @@ import { defineRouteMiddleware } from '@astrojs/starlight/route-data'
 
 export const released = '/dna/'
 
+/** For plain text. The shared workflow would move an address with `https://` to /dna/next/, and text has no `data-main-site`. */
+export const releasedAddress = `cyberuni.github.io${released}`
+
 /** Whether the site is built for `/dna/next/`. A preview has a base of its own, and is neither. */
 export const isNext = (base: string) => base.replace(/\/$/, '') === `${released}next`
 

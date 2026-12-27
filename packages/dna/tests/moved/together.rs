@@ -185,11 +185,17 @@ fn a_copy_that_was_refused_holds_nobody_up() {
     let to = place.text("b/k.dna");
     let refused = place.dna("a/x.dna", &["store", "copy", &to, "--by", &by]).unwrap_err();
     assert_eq!(refused["cause"], "in-use", "{refused}");
-    // Of several causes, the author comes before the program that reads, and what is at the place after it.
+    // Of several causes, the author and a bad place come before the program that reads, and what is at the place after it.
     fs::write(place.at("b/k.dna"), "something").unwrap();
-    for (author, cause) in [(&*format!("{by}99"), "not-held"), (&*by, "in-use")] {
+    let nowhere = place.text("none/k.dna");
+    let causes = [
+        (&*format!("{by}99"), &to, "not-held"),
+        (&*by, &nowhere, "bad-location"),
+        (&*by, &to, "in-use"),
+    ];
+    for (author, to, cause) in causes {
         let refused = place
-            .dna("a/x.dna", &["store", "copy", &to, "--by", author])
+            .dna("a/x.dna", &["store", "copy", to, "--by", author])
             .unwrap_err();
         assert_eq!(refused["cause"], cause, "{refused}");
     }
@@ -209,7 +215,7 @@ fn a_copy_that_was_refused_holds_nobody_up() {
 
 /// Something of a copy is left from a service that was killed, and another program reads. It is cleared up once it can be.
 ///
-/// copy#R1116
+/// copy#R711, copy#R721, copy#R1116
 #[test]
 fn what_is_left_of_a_copy_holds_nobody_up() {
     let (place, mut said) = Place::new();
@@ -220,15 +226,26 @@ fn what_is_left_of_a_copy_holds_nobody_up() {
     left.execute(copy, rusqlite::params![place.text("b/k.dna"), on])
         .unwrap();
     drop(left);
+    // This is what the copy wrote so far.
+    let written = || fs::write(place.at("b/k.dna.copying-one"), "a part").unwrap();
+    let is_left = || place.at("b/k.dna.copying-one").exists();
+    written();
     let reader = reads(&place, "a/x.dna");
     for _ in 0..3 {
         let asked = Instant::now();
         place.dna("a/x.dna", &["change", "list"]).unwrap();
         assert!(asked.elapsed() < Duration::from_secs(3), "{:?}", asked.elapsed());
     }
+    assert!(is_left());
+    // A store that a person copied by hand meanwhile has the note of it too.
+    place.copies("a/x.dna", "b/x.dna", WITH_LOG);
     drop(reader);
     said.extend(place.say("a/x.dna", "after", 1).unwrap());
+    assert!(!is_left());
     place.holds("a/x.dna", &said);
+    written();
+    place.dna("b/x.dna", &["change", "list"]).unwrap();
+    assert!(!is_left());
 }
 
 /// A copy reads for as long as it is written, and so does a slow question. Meanwhile an erasure wants the log empty, or the
@@ -322,7 +339,7 @@ fn captures_do_not_wait_each_time_for_a_program_that_reads() {
 
 /// Whoever gets the file of a store does not learn from it where it was.
 ///
-/// copy#R1124
+/// decisions#D158
 #[test]
 fn a_store_that_nobody_uses_does_not_tell_where_it_was() {
     let (place, _) = Place::new();

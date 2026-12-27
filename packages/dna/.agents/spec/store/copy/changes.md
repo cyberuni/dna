@@ -150,6 +150,8 @@ Second judge round, 2026-12-22: the author of the withdrawal. Updated through th
 
 The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
 
+The judge, 2026-12-26, second round: shorter, because most of the findings were about words that the first round had added. Updated: text.
+
 ## R712
 
 Written for the capability of copying a store, D70 to D72.
@@ -318,6 +320,8 @@ The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, 
 
 The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
 
+The judge, 2026-12-26, second round: shorter, because most of the findings were about words that the first round had added. Updated: text.
+
 ## R1109
 
 dna#127, 2026-12-26 (decisions#D157). Added.
@@ -345,6 +349,8 @@ A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). 
 The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). It follows from R1126 now. Updated: text.
 
 The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
+
+The judge, 2026-12-26, second round: shorter, because most of the findings were about words that the first round had added. Updated: text.
 
 ## R1113
 
@@ -380,12 +386,6 @@ The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, 
 
 The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
 
-## R1124
-
-Second review of dna#129, 2026-12-26 (decisions#D158). A file told the folder of its store after a stop. Added.
-
-The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
-
 ## UC29.6
 
 A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). No extension covered this refusal. Added.
@@ -400,10 +400,8 @@ The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, 
 
 The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
 
+The judge, 2026-12-26, second round: shorter, because most of the findings were about words that the first round had added. Updated: text.
+
 ## R1127
 
 The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). What DNA cannot notice was spread over three statements. Added.
-
-## UC30.8
-
-The judge, 2026-12-26: R1124 had no use case and no edge of its own. Added.

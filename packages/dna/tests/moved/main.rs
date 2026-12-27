@@ -687,6 +687,63 @@ fn a_file_that_was_emptied_while_its_service_runs_becomes_no_store() {
     assert_eq!(fs::metadata(place.at("a/x.dna")).unwrap().len(), 0);
 }
 
+/// The same place, but the person deleted the store before. What is there now is another one, and it is empty.
+///
+/// copy#R724
+#[test]
+fn an_empty_file_instead_of_a_deleted_store_is_a_new_one() {
+    let (place, _) = Place::new();
+    fs::remove_file(place.at("a/x.dna")).unwrap();
+    fs::write(place.at("a/x.dna"), "").unwrap();
+    let held = place.dna("a/x.dna", &["change", "list"]).unwrap();
+    assert_eq!(held["changes"], serde_json::json!([]));
+}
+
+/// What the files do not tell: a part of the log was put into the file, or the files are of two moments.
+///
+/// copy#R1127
+#[test]
+fn some_files_do_not_tell_that_something_is_missing() {
+    let ways: [fn(&Place); 3] = [
+        |place| {
+            // Another program put a part of the log into the file.
+            let reader = rusqlite::Connection::open(place.at("a/x.dna")).unwrap();
+            reader.execute_batch("begin; select count(*) from datum").unwrap();
+            place.say("a/x.dna", "newest", 1).unwrap();
+            place.kill("a/x.dna");
+            let other = rusqlite::Connection::open(place.at("a/x.dna")).unwrap();
+            other
+                .query_row("pragma wal_checkpoint(passive)", [], |_| Ok(()))
+                .unwrap();
+            place.copies("a/x.dna", "b/x.dna", FILE);
+        },
+        |place| {
+            // The log was copied before the file.
+            fs::copy(place.at("a/x.dna-wal"), place.at("b/x.dna-wal")).unwrap();
+            place.say("a/x.dna", "newest", 1).unwrap();
+            fs::copy(place.at("a/x.dna"), place.at("b/x.dna")).unwrap();
+        },
+        |place| {
+            // A capture came during the move to another drive.
+            place.copies("a/x.dna", "b/x.dna", WITH_LOG);
+            place.say("a/x.dna", "newest", 1).unwrap();
+            for ending in WITH_LOG {
+                fs::remove_file(place.at(&format!("a/x.dna{ending}"))).unwrap();
+            }
+        },
+    ];
+    for (case, way) in ways.iter().enumerate() {
+        let (place, _) = Place::new();
+        way(&place);
+        let held = place.dna("b/x.dna", &["change", "list"]);
+        let held = held.unwrap_or_else(|refused| panic!("{case}: {refused}")).to_string();
+        assert!(
+            !held.contains("newest"),
+            "{case}: nothing is missing, so this showed nothing"
+        );
+    }
+}
+
 /// What DNA 0.1.0 captured last has no note, so the file alone opens as it is.
 ///
 /// copy#R1127

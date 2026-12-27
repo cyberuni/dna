@@ -220,6 +220,8 @@ A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). 
 
 The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
 
+The judge, 2026-12-26, second round: shorter, because most of the findings were about words that the first round had added. Updated: text.
+
 ## R508
 
 R5 of the parent asks this for a capture. The same holds for every request that can change a store.
@@ -1838,6 +1840,8 @@ The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, 
 
 The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
 
+The judge, 2026-12-26, second round: shorter, because most of the findings were about words that the first round had added. Updated: text.
+
 ## R1106
 
 dna#127, 2026-12-26 (decisions#D157). Added.
@@ -1891,6 +1895,8 @@ Independent review of dna#129, 2026-12-26 (decisions#D158). Another program kept
 A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It named only a program that opened the store during a move, and not one from before it. Updated: text.
 
 The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
+
+The judge, 2026-12-26, second round: shorter, because most of the findings were about words that the first round had added. Updated: text.
 
 ## R1170
 

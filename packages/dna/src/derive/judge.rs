@@ -256,19 +256,19 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
     }
 }
 
-/// The things that a source is or tells of, which can be removed (R1152).
+/// The things that a source is or goes with, which can be removed (R1152).
 fn things_of<N: Network + ?Sized>(now: &Reader<'_, N>, source: &Datum, is_reading: bool) -> Result<Vec<Id>, Refusal> {
     match is_reading {
         true => {
             let mut things = vec![];
             for of in source.all(v::OF) {
-                things.extend(now.told_of(of)?);
+                things.extend(now.goes_with(of)?);
             }
             things.sort_unstable();
             things.dedup();
             Ok(things)
         }
-        false => now.told_of(source.id),
+        false => now.goes_with(source.id),
     }
 }
 

@@ -1030,3 +1030,31 @@ fn a_fact_of_a_merged_thing_is_beside_the_source() {
     let words = told.split_once(": ").unwrap().1;
     assert_eq!(words, "note was b / a, now b / c", "R1081");
 }
+
+/// R1081: a text that rests on a place in a list names the list when that is removed.
+#[test]
+fn a_removed_list_is_named_as_the_reason() {
+    let ada = Ada::new();
+    let ben = ada.add(&["Ben"]);
+    let trip = ada.add(&["Trip to Rome"]);
+    let member = json!({ "by": ada.me, "datums": [{ "connects": { "member": ben, "set": trip } }] });
+    let made = ada.json(&["do", &captured(&member.to_string())]);
+    let member = made["ids"][0].as_str().unwrap();
+    let text = ada.add(&["Ben comes along", "--derived-from", member]);
+    assert_eq!(stale(&ada, &text, "name"), Value::Null);
+    ada.done(&["datum", "remove", &trip]);
+    let told = stale(&ada, &text, "name");
+    assert_eq!(told, "Trip to Rome was removed", "R1081");
+    ada.done(&["datum", "remove", &ben]);
+    let told = stale(&ada, &text, "name");
+    assert_eq!(told, "Ben was removed; Trip to Rome was removed", "R1081");
+    // Taking Ben off the list was a reason before, and is one still (derive#R1190).
+    let list = ada.add(&["Trip to Oslo"]);
+    let cleo = ada.add(&["Cleo"]);
+    let member = json!({ "by": ada.me, "datums": [{ "connects": { "member": cleo, "set": list } }] });
+    let made = ada.json(&["do", &captured(&member.to_string())]);
+    let member = made["ids"][0].as_str().unwrap();
+    let text = ada.add(&["Cleo comes along", "--derived-from", member]);
+    ada.done(&["datum", "remove", member]);
+    assert_eq!(stale(&ada, &text, "name"), "Cleo is no longer in Trip to Oslo", "R1081");
+}

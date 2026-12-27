@@ -799,9 +799,13 @@ impl<'n, 'a> Known<'n, 'a> {
             Turn::Corrected => format!("{name} was corrected"),
             Turn::Moved | Turn::Other => format!("{name} changed"),
         };
+        let was_removed = is_removed && matches!(turn, Turn::Gone);
         Line {
             thing: about.to_owned(),
-            is_named: one == about || self.connects(one, "of") == Some(about),
+            // A place in a list has no name, and goes with its member and its list.
+            is_named: one == about
+                || self.connects(one, "of") == Some(about)
+                || (was_removed && self.connects(about, "member").is_some()),
             leaves_out: false,
             short: words(&self.told(one)),
             whole: words(&self.label(one)),

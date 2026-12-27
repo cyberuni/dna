@@ -348,6 +348,28 @@ fn a_first_view_that_includes_nobody_offers_no_removal() {
     assert!(shown.out.contains("view list"), "{}", shown.out);
 }
 
+/// R1180, R1181: nobody has a name in any view of such a store, so the command removes none, and none is offered.
+#[test]
+fn where_no_view_includes_anybody_the_command_removes_none() {
+    let place = Place::new();
+    let typed = |of: &str| json!({ "connects": { "typed": of, "type": "view" } });
+    let made = json!({ "do": "capture", "by": "#ann", "datums": [
+        { "key": "ann", "content": "Ann" }, { "content": "Ann", "connects": { "subject": "#ann", "field": "name" } },
+        { "key": "one", "content": "one" }, typed("#one"), { "key": "two", "content": "two" }, typed("#two"),
+    ] });
+    let ann = text(&asked(&place, &made)["keys"]["ann"]);
+    let before = place.json(&["store", "show"]);
+    for by in ["Ann", &ann] {
+        for view in [&["--view", "one"][..], &["--view", "two"], &[]] {
+            let told = place.run(&[&["view", "remove", "two", "--by", by], view].concat());
+            assert_eq!(told.status, 1, "{by} {view:?}: {}", told.out);
+        }
+    }
+    assert_eq!(place.json(&["store", "show"]), before, "nothing was recorded");
+    let shown = place.run(&["view", "show", "two"]);
+    assert_eq!((shown.status, shown.out.contains("help")), (0, false), "{}", shown.out);
+}
+
 #[test]
 fn init_makes_the_first_view_and_says_how_to_go_on() {
     let place = Place::new();

@@ -10,7 +10,29 @@ import { afterSplit, beforeSplit, merged } from '../../../lib/examples'
 
 People write coarse datums first and refine them later. A "Travel" note grows into itineraries, bookings and research. A story plot splits into scenes.
 
-DNA does both by attaching datums. Nothing is moved and nothing is deleted.
+DNA does both by attaching datums. Nothing is moved and nothing is deleted:
+
+```sh
+dna datum add Travel text="Four days in Rome in May. Fly at 10. Hotel near the station."
+dna datum add Bookings text="Fly at 10. Hotel near the station." "part of"=@Travel
+dna datum show Travel
+```
+
+```text
+datum: v4n4nrjz/8
+name: Travel
+by: Ada (v4n4nrjz/3)
+at: "2026-12-27T03:46:49.712296Z"
+facts[2]{field,value,by,fact}:
+  name,Travel,Ada (v4n4nrjz/3),v4n4nrjz/9
+  text,Four days in Rome in May. Fly at 10. Hotel near the station.,Ada (v4n4nrjz/3),v4n4nrjz/10
+linked_by[1]{from,field,by,fact}:
+  Bookings (v4n4nrjz/12),part of (v4n4nrjz/15),Ada (v4n4nrjz/3),v4n4nrjz/18
+help[1]:
+  dna datum show Travel --history --view notebook
+```
+
+The note is as it was, and now the bookings are a part of it.
 
 ## Splitting
 
@@ -53,10 +75,10 @@ Two datums turn out to be one thing. A merge connects the `duplicate` to the dat
 	caption="The duplicate is kept. Asking for either one gathers the facts of both."
 />
 
-- **The state of each draws on the facts of both.** Where they differ, DNA reports a disagreement.
+- **The state of each draws on the facts of both.** Where two people said different things, you see both. Where one person did, the later one counts.
 - **A new fact keeps the identity its writer named.** So when a merge was wrong, withdraw it, and every fact is still on the right datum.
 
-DNA does not find duplicates by itself. That is one of the [open questions](/dna/open-questions/).
+There is no command for a merge yet. A program captures it, or `dna do` does. DNA does not find duplicates by itself. That is one of the [open questions](/dna/open-questions/).
 
 ## In the specification
 

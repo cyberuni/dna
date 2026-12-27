@@ -3,20 +3,64 @@ title: Derived texts
 description: A text can name what it was derived from, so DNA can tell when it is stale.
 ---
 
-A summary, an index entry and an agent's conclusion are all **derived from** something else, which means worked out from it. When you record such a text, name its **sources** with `--derived-from`. When a source changes, DNA says that the text is stale, and why:
+A summary says "Two nights at the Hilton". Then the hotel changes, and nobody thinks of the summary. DNA can tell you, when the summary names what it was worked out from.
+
+First, look up the identity of the fact that the summary uses:
 
 ```sh
-dna fact show trip hotel               # the column `fact` has the identity of the fact
-dna fact add trip summary="Two nights at the Hilton" --derived-from <fact>
-dna fact change trip hotel=Ritz
-dna datum show trip                    # says: hotel was Hilton, now Ritz
-dna datum search --stale               # what in the store is stale?
-dna datum search --derived-from trip   # what was derived from this, or a fact about it?
+dna datum add Trip hotel=Hilton city=Rome
+dna fact show Trip hotel
 ```
+
+```text
+facts[1]{value,by,fact}:
+  Hilton,Ada (zcjqv7nq/3),zcjqv7nq/13
+help[1]:
+  dna fact show Trip hotel --history --view notebook
+```
+
+Name that fact when you record the summary. Later the hotel changes:
+
+```sh
+dna fact add Trip summary="Two nights at the Hilton" --derived-from zcjqv7nq/13
+dna fact change Trip hotel=Ritz
+```
+
+What in the store is stale now?
+
+```sh
+dna datum search --stale
+```
+
+```text
+found[1]{datum,name,field,value,stale}:
+  zcjqv7nq/8,Trip,summary (zcjqv7nq/19),Two nights at the Hilton,"hotel was Hilton, now Ritz"
+help[1]:
+  dna datum show zcjqv7nq/8 --view notebook
+```
+
+A summary, an index entry and an agent's conclusion are all **derived from** something else, which means worked out from it. What they were worked out from are their **sources**. `dna datum show Trip` says that the summary is stale too, and `dna datum search --derived-from Trip` finds what was derived from the trip, or from a fact about it.
 
 Name the facts that you used. A text that was derived from a whole thing becomes stale with each new fact about that thing, so name a thing only when the text sums up all of it.
 
 `datum add`, `fact add`, `fact change` and `fact correct` take `--derived-from`, once for each source. In the data, the text connects each source in the role `derived from`. The specification and the requests of programs call such a text a **kept answer**. The two are the same.
+
+## Write it again
+
+Say a stale text again with `fact change`:
+
+```sh
+dna fact change Trip summary="Two nights at the Ritz"
+dna datum search --stale
+```
+
+```text
+found: nothing is stale
+```
+
+It is then derived from what holds now. A source that had ended gives way to the fact that took its place, and the command lists both under `sources_moved`. A source that was removed or erased, with nothing in its place, is left out and listed under `sources_left_out`. Name others with `--derived-from`, and they take the place of the old ones. A fact that no longer holds is refused there, with the command that names the one that does.
+
+`fact correct` is for a text that was worded wrongly. It keeps the sources as they were read, so a stale text stays stale.
 
 ## Fresh, stale or unsure
 
@@ -25,6 +69,8 @@ Name the facts that you used. A text that was derived from a whole thing becomes
 | **Stale** | A source was corrected or erased, came to be in doubt, or gives something else now than when it was read. So is a text that was derived from a stale one |
 | **Unsure** | DNA cannot tell, such as when a source is by someone whose datums do not count, or is a version of something in another store |
 | **Fresh** | Otherwise |
+
+`datum search --stale` lists the texts of which DNA is unsure after the stale ones, in a table `unsure` that says why. One example is a text that was derived from a thing of which nothing is recorded. Programs get the state `unknown` for these.
 
 Nothing is marked when a source changes. DNA compares each source as it was when it was read with how it is now, each time you ask. So a text can also go stale because time passed, and you can ask what was stale last week.
 
@@ -52,20 +98,6 @@ A reading is a small datum that stands for one part of a thing. This one stands 
 ```
 
 The `part` is a field, or a role. With `"part": "because"` and a battle, the reading stands for everything the battle caused, and a new effect makes the text stale. For a story, add `claimed in`, and `starts at` for a point on its timeline: who Ann is at chapter 10 stays fresh when chapter 12 is written.
-
-## Write it again
-
-Say a stale text again with `fact change`:
-
-```sh
-dna fact change trip summary="Two nights at the Ritz"
-```
-
-It is then derived from what holds now. A source that had ended gives way to the fact that took its place, and the command lists both under `sources_moved`. A source that was removed or erased, with nothing in its place, is left out and listed under `sources_left_out`. Name others with `--derived-from`, and they take the place of the old ones. A fact that no longer holds is refused there, with the command that names the one that does.
-
-`fact correct` is for a text that was worded wrongly. It keeps the sources as they were read, so a stale text stays stale.
-
-Of some texts DNA is unsure, such as one that was derived from a thing of which nothing is recorded. `datum search --stale` lists them after the stale ones, in a table `unsure` that says why. Programs get the state `unknown` for these.
 
 ## Through others
 

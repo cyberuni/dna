@@ -6,7 +6,27 @@ description: A fact is a datum about one field of a thing. An edit attaches a ne
 import DatumGraph from '../../../components/DatumGraph.astro'
 import { factsAboutMara } from '../../../lib/examples'
 
-A **fact** is a datum that gives one field of a thing. It connects the thing as `subject` and the field as `field`. Its value is its content, or another datum connected as `value`.
+A **fact** says one thing about a datum, in one field: Mara's job is nurse.
+
+```sh
+dna datum add Mara job=nurse
+dna fact correct Mara job=doctor
+dna fact change Mara job=surgeon --since 2026-09-01
+dna fact show Mara job --history
+```
+
+```text
+facts[3]{value,since,until,became,into,by,fact}:
+  surgeon,2026-09-01,"",holds,"",Ada (qqn6v6nv/3),qqn6v6nv/17
+  doctor,"",2026-09-01,changed,qqn6v6nv/17,Ada (qqn6v6nv/3),qqn6v6nv/15
+  nurse,"","",corrected,qqn6v6nv/15,Ada (qqn6v6nv/3),qqn6v6nv/13
+help[1]:
+  dna fact show Mara job --view notebook
+```
+
+Nothing was overwritten. Each edit attached a new fact, and the last command shows them all.
+
+In the data, a fact is a datum that connects the thing as `subject` and the field as `field`. Its value is its content, or another datum connected as `value`.
 
 ## Capturing
 
@@ -18,19 +38,76 @@ Typing is not capturing. An editor may save a draft many times, and capture once
 
 ## Two kinds of edit
 
-Mara's job goes from "nurse" to "doctor". That can mean two things.
+A job goes from "nurse" to "doctor". That can mean two things.
 
-| Meaning | What it says | What DNA does |
-| --- | --- | --- |
-| **Something happened** | She changed jobs. | The new fact **follows** the old one, from a date. The old one stays true for its own time. |
-| **It was recorded wrongly** | She was a doctor all along. | The new fact **replaces** the old one, which was never true. |
+| Meaning | What it says | Command | What DNA does |
+| --- | --- | --- | --- |
+| **Something happened** | She changed jobs. | `dna fact change` | The new fact **follows** the old one, from a date. The old one stays true for its own time. |
+| **It was recorded wrongly** | She was a doctor all along. | `dna fact correct` | The new fact **replaces** the old one, which was never true. |
 
 <DatumGraph
 	graph={factsAboutMara}
 	caption="This edit was a correction, so the new fact replaces the first."
 />
 
-A [view](/dna/concepts/views/) can say which of the two an ordinary edit of a field means. Otherwise you say it with each edit.
+A program can also send an edit that does not say which. Then the [view](/dna/concepts/views/) decides, when its schema says what an ordinary edit of that field means.
+
+## One more value
+
+A field can hold several values at once. `dna fact add` says one more, and leaves the others:
+
+```sh
+dna fact add Mara language=Italian language=Danish
+dna fact show Mara language
+```
+
+```text
+facts[2]{value,by,fact}:
+  Italian,Ada (qqn6v6nv/3),qqn6v6nv/23
+  Danish,Ada (qqn6v6nv/3),qqn6v6nv/24
+help[1]:
+  dna fact show Mara language --history --view notebook
+```
+
+To change one of several, name the fact by its identity, with the new value alone: `dna fact change <fact> Swedish`.
+
+## No longer true
+
+When something no longer holds, and nothing takes its place, remove the fact:
+
+```sh
+dna fact remove Mara job
+dna fact show Mara job --history
+```
+
+```text
+facts[3]{value,since,until,became,into,by,removed_by,fact}:
+  surgeon,2026-09-01,"2026-12-27T03:46:43.430433Z",removed,"",Ada (qqn6v6nv/3),Ada (qqn6v6nv/3),qqn6v6nv/17
+  doctor,"",2026-09-01,changed,qqn6v6nv/17,Ada (qqn6v6nv/3),"",qqn6v6nv/15
+  nurse,"","",corrected,qqn6v6nv/15,Ada (qqn6v6nv/3),"",qqn6v6nv/13
+holding: "0 facts hold in \"job\" for \"Mara\""
+help[1]:
+  dna fact show Mara job --view notebook
+```
+
+The older values do not come back. To take a mistaken edit back, say the earlier value again: with `fact correct` when the change never happened, or with `fact change` when the world has changed back.
+
+## What became of a fact
+
+`--history` says in the column `became` what became of each fact:
+
+| `became` | What it says |
+| --- | --- |
+| `holds` | It holds now |
+| `not-yet` | It is planned, and starts at the time under `since`. `dna fact remove <fact>` cancels it |
+| `changed` | It held until the fact that `into` names took its place |
+| `never-held` | The fact that `into` names took its place from no later than it started |
+| `corrected` | It was recorded wrongly, so it never held. `into` names what was recorded in its place |
+| `removed` | It was removed. `removed_by` says by whom |
+| `ended` | It reached the end that it was recorded with |
+| `gone` | It no longer holds, and DNA cannot say why |
+
+A time that is not known is left empty. One fact that is shown by itself can also be `not-counted` by the view, or `unplaced` on its timeline.
 
 ## Corrections
 

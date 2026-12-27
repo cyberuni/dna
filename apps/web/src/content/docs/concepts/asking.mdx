@@ -8,7 +8,36 @@ import DatumGraph from '../../../components/DatumGraph.astro'
 import RootedTree from '../../../components/RootedTree.astro'
 import { library } from '../../../lib/examples'
 
-DNA keeps what was captured. What it means is a **question**, and the same question over the same record always gets the same answer.
+DNA keeps what was recorded. What holds is the answer to a **question**. Here Ada and Ben recorded two dates for one bridge, and both count:
+
+```sh
+dna datum add Bridge built=1931
+dna fact add Bridge built=1933 --by Ben
+dna fact show Bridge built
+```
+
+```text
+facts[2]{value,by,fact}:
+  1931,Ada (zgyj12jp/3),zgyj12jp/16
+  1933,Ben (zgyj12jp/5),zgyj12jp/18
+help[1]:
+  dna fact show Bridge built --history --view notebook
+```
+
+Another question over the same record gets another answer. What does Ada say?
+
+```sh
+dna fact show Bridge built --only Ada
+```
+
+```text
+facts[1]{value,by,fact}:
+  1931,Ada (zgyj12jp/3),zgyj12jp/16
+help[1]:
+  dna fact show Bridge built --history --only Ada --view notebook
+```
+
+The same question over the same record always gets the same answer.
 
 ## Four settings
 
@@ -35,13 +64,30 @@ The **state** of a thing is what holds for it, field by field. DNA gathers the f
 | `every` | All that started, ended or not, such as notes. This is the rule for `mentions` and `awaits`, unless the view names another. |
 | `sum` | A total, such as of payments |
 
-**A disagreement is an answer, not an error.** Two sources give two dates for one bridge. DNA gives both, says that they disagree, and says who recorded each.
+**A disagreement is an answer.** Two people give two dates for one bridge. DNA gives both, and says who recorded each.
 
 ## By words
 
-A question can also pick datums by the words they say: every datum whose own text holds each word, the one recorded last first. The four settings hold as for any question. So a plain question does not find a story's words, a corrected text is not found by its old words, and a question recorded by an earlier point finds what held then.
+When you do not know what something is called, search for it:
 
-A search goes one step further, and gives the thing that the words are about, once. It also finds by facts, and by what something was derived from. On the command line this is [`dna datum search`](/dna/using/command-line/#search).
+```sh
+dna datum search bridge
+dna datum search built=1931
+dna datum search bridge built=1931
+```
+
+A search gives each thing or note that fits all that you give, once: those that are called so first, and then the newest. It finds by words, by facts, by an alias, and by what something was [derived from](/dna/concepts/kept-answers/). The four settings hold as for any question. So a story's words are not found by a plain search, and a text that was corrected is not found by its old words. `--history` finds those too.
+
+How words match:
+
+- A word finds every word that begins with it. `start` finds "starters". `dough` does not find "sourdough".
+- All the words must fit the same thing, in any order. They can be in different facts of it.
+- Capital letters and accents make no difference. `cafe` finds "CAFÉ".
+- Anything that is no letter or number ends a word, so `cyberuni/dna#12` is three words. Emoji are no words.
+- Japanese, Chinese, Thai, Lao, Khmer and Burmese are written without spaces, so there a word is found anywhere: `会議` finds "東京で会議室を予約した". Korean writes spaces, so there a word is found at its beginning.
+- A number finds that number in any field: `42` finds `age=42`, and not 420. `<field>=<value>` finds it in one field.
+
+What was erased or dropped is never found. When a dropped fact could have been a match, the answer says `history_dropped`. When very many datums hold a word, DNA does not look at all of them, and the count of what was found then says "at least".
 
 ## Following connections
 

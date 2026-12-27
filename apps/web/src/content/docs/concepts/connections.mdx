@@ -6,6 +6,31 @@ description: A connection between datums is made by a datum, so it can be descri
 import DatumGraph from '../../../components/DatumGraph.astro'
 import { acrossStores, relationDatum } from '../../../lib/examples'
 
+Ann lives in Rome. An `@` before a value makes the link:
+
+```sh
+dna datum add Rome
+dna datum add Ann home=@Rome
+dna datum show Rome
+```
+
+```text
+datum: 043yr726/8
+name: Rome
+by: Ada (043yr726/3)
+at: "2026-12-27T03:46:44.729601Z"
+facts[1]{field,value,by,fact}:
+  name,Rome,Ada (043yr726/3),043yr726/9
+linked_by[1]{from,field,by,fact}:
+  Ann (043yr726/11),home (043yr726/13),Ada (043yr726/3),043yr726/16
+help[1]:
+  dna datum show Rome --history --view notebook
+```
+
+The table `linked_by` lists each fact that links to Rome. The link is stored once, and DNA finds it from both ends. So the same connection answers "where does Ann live?" and "who lives in Rome?". Without the `@`, the fact holds only the word "Rome".
+
+## A connection is a datum
+
 A datum connects others, each in a named role. So a connection between two things is a datum of its own, which belongs to neither of them.
 
 Two ways to connect Ann and Rome:
@@ -25,12 +50,6 @@ Because it is a datum, anything can be attached to it: when it started, who said
 	graph={relationDatum}
 	caption="The changeset connects a person to files, and carries the reason for the change."
 />
-
-## It is read from every side
-
-Nothing is stored twice. DNA finds what connects a datum from any end, so the same connection answers "where does Ann live?" and "who lives in Rome?".
-
-On the command line, `dna datum show Rome` shows all about Rome. The table `linked_by` lists each fact that links to it: for Ann's home, the row names Ann and the field. `dna fact add Ann home=@Rome` makes such a link. The dashboard shows it on the page of each datum.
 
 ## It is never guessed
 

@@ -41,7 +41,7 @@ fn all_of_a_long_view_and_a_long_list_is_given_once_and_in_order() {
             things.push((nth, thing));
         }
         let expected = |until: usize| -> Vec<Id> {
-            let is_there = |nth: usize| (nth % 2 == 1 || nth % 3 == 0) && nth % 50 != 1;
+            let is_there = |nth: usize| (nth % 2 == 1 || nth.is_multiple_of(3)) && nth % 50 != 1;
             let there = things
                 .iter()
                 .rev()

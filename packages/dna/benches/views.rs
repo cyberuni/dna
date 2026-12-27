@@ -328,7 +328,7 @@ fn load(folder: &Path) {
 
     println!(
         "{} datums, loaded in {:.1} s",
-        loader.next.to_string(),
+        loader.next,
         began.elapsed().as_secs_f64()
     );
     let names = [

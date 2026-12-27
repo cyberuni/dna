@@ -344,8 +344,10 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
             naming.extend(self.whole.naming_view(*view)?);
         }
         let mut place_of: HashMap<Id, usize> = HashMap::new();
+        // What is said last of one, with its place, its entry, and whether that takes it out.
+        type Last = Option<(Id, Id, bool)>;
         // To take out the view itself or a word says nothing.
-        let mut said: Vec<(BTreeSet<Id>, bool, Option<(Id, Id, bool)>)> = vec![];
+        let mut said: Vec<(BTreeSet<Id>, bool, Last)> = vec![];
         for entry in reached_from(&naming, |id| self.whole.replaced_by(id))? {
             if !self.whole.holds(entry)? {
                 continue;

@@ -1108,6 +1108,8 @@ Cold judge after the review, 2026-12-27, second round: J10. Updated through the 
 
 Step 3 of the plan, 2026-12-27: it names R1270 and R1271 too. Updated: text.
 
+Updated through the command: text; why.
+
 ## K62
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds there, with G2 and G4 of the plan.
@@ -1274,9 +1276,13 @@ Cold judge after the second review, 2026-12-27: J4. Updated through the command:
 
 Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The goal is that of the other questions, and the bench `views` measures it.
 
+Updated through the command: text; why.
+
 ## R1271
 
 Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). These are the shapes in which the search for what brings a thing in could be long.
+
+Updated through the command: text; why.
 
 ## R1255
 

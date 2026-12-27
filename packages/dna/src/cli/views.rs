@@ -47,7 +47,7 @@ pub struct Change {
 
 #[derive(Args)]
 pub struct Remove {
-    /// The view to take away, by name or identity. `main` is a built-in view and cannot be removed
+    /// The view to take away, by name or identity. The first view of a store, such as `main`, is a built-in view and cannot be removed
     name: String,
     /// Who takes it away, whom the view must include
     #[arg(long, env = "DNA_BY")]

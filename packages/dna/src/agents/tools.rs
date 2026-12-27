@@ -551,7 +551,7 @@ pub fn all() -> Vec<Value> {
             "Take a thing, a note, a fact, a list or a view away from now on. Nothing is deleted: it is in no search and no \
              list any more, no alias or name leads to it, and its identity still shows it. What links to it stays. The \
              answer has the identity of the removal under `removal`. Give that as `datum` to bring back what it took away. \
-             `main` is a built-in view and cannot be removed.",
+             The first view of a store, such as `main`, is a built-in view and cannot be removed.",
             &["datum"],
             json!({
                 "datum": text("The identity of what to remove, or of the removal to take back"),

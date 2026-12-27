@@ -42,6 +42,15 @@ Research findings live in `.research/`. A page may summarise a conclusion and mu
 A playbook in `src/content/docs/playbooks/` shows how to do one thing that people need, from an empty start to a result they can use.
 Begin with the need. Run every command on a new store first, and show only answers that it gave. Say what DNA cannot do yet.
 
+## The pages on the commands
+
+`using/command-line` says what all commands share, and each group gets a page of its own in `src/content/docs/commands/`. Until then it is on
+`commands/others`. Never write a table of options by hand. A page holds it between two comments, such as `{/* options of dna fact add */}` and
+`{/* end of options */}`. `pnpm --filter @cyberuni/dna options` fills them from the help of the program, and a test of the program
+(`packages/dna/src/cli/options.rs`) fails when they are out of date. For a new page, add its group to `GROUPS` there.
+
+When a heading of `using/command-line` moves to another page, name it in `src/lib/moved.ts`, so that links to it go on working.
+
 ## The reading order
 
 `src/lib/reading-order.ts` lists every page. The sidebar and `llms.txt`, the index for agents, are made from it, and a test fails for a

@@ -229,7 +229,7 @@ impl Sqlite {
             }
         }
         drop(borne_on);
-        for at in self.beside_others(&facts)? {
+        for at in self.could_be_ended(&facts)? {
             found[at].is_plain = false;
         }
         self.tell_authors(&mut found)?;
@@ -259,6 +259,66 @@ impl Sqlite {
             .filter(|(_, thing)| connecting.contains(thing))
             .map(|(at, _)| *at)
             .collect())
+    }
+
+    /// Of facts, each with its place, its thing and its field, the places of those that another fact of the thing and
+    /// field could end. A thing that links to one that very many link to mostly has other links too, said together.
+    fn could_be_ended(&self, facts: &[(usize, i64, i64)]) -> Result<Vec<usize>, Refusal> {
+        let beside: HashSet<usize> = self.beside_others(facts)?.into_iter().collect();
+        let mut known: HashMap<(i64, i64), bool> = HashMap::new();
+        let mut found = vec![];
+        for (at, thing, field) in facts.iter().filter(|(at, ..)| beside.contains(at)) {
+            let together = match known.get(&(*thing, *field)) {
+                Some(together) => *together,
+                None => {
+                    let together = self.said_together(*thing, *field)?;
+                    known.insert((*thing, *field), together);
+                    together
+                }
+            };
+            if !together {
+                found.push(*at);
+            }
+        }
+        Ok(found)
+    }
+
+    /// Whether all facts of a thing and field were recorded in one capture, and none says a start or replaces one, which
+    /// can have a start. Then they start together, and one capture gives no order to those, so none ends another. A no
+    /// here says nothing: then each is looked at.
+    fn said_together(&self, thing: i64, field: i64) -> Result<bool, Refusal> {
+        let subject = stored(v::SUBJECT);
+        let mut find = self.file.prepare_cached(&format!(
+            "select min(datum), max(datum), count(*) from attached where target = ? and role = {subject} and field = ?"
+        ))?;
+        let (first, last, count): (i64, i64, i64) =
+            find.query_row([thing, field], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+        // All between the two are read, so facts that lie far apart are left to be looked at.
+        if last - first > count.saturating_mul(4) {
+            return Ok(false);
+        }
+        let mut find = self
+            .file
+            .prepare_cached("select id from recording where id >= ? order by id limit 1")?;
+        let mut capture = |datum: i64| find.query_row([datum], |row| row.get::<_, i64>(0));
+        if capture(first)? != capture(last)? {
+            return Ok(false);
+        }
+        let mut find = self
+            .file
+            .prepare_cached("select id, links from datum where id between ? and ?")?;
+        let mut rows = find.query([first, last])?;
+        while let Some(row) = rows.next()? {
+            let links = row.get_ref(1)?.as_blob().ok().and_then(packed::unpack);
+            let Some(links) = links else { return Ok(false) };
+            if links
+                .iter()
+                .any(|link| [v::STARTS_AT, v::REPLACES].contains(&link.role))
+            {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// Of facts, each with its place, its thing and its field, the places of those beside which something else says the
@@ -398,5 +458,72 @@ impl BorneOn<'_> {
              union all select 1 from attached where target = ?1 and role = {subject} and field = {SEVERAL_FIELDS}"
         ))?;
         Ok(find.exists([datum])?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        capture::{Capture, NewDatum, NewView, Ref, Who},
+        store::Store,
+    };
+
+    /// Whether each fact that links to `to` is plain, in the order they were captured.
+    fn plain(store: &Sqlite, to: Id) -> Vec<bool> {
+        let (mut found, _) = store.find_linking(to, v::VALUE, 100, None).unwrap();
+        found.sort_by_key(|one| one.datum);
+        found.into_iter().map(|one| one.is_plain).collect()
+    }
+
+    fn capture(store: &mut Sqlite, datums: Vec<NewDatum>) -> Vec<Id> {
+        let by = store.last().unwrap().unwrap().by;
+        let capture = Capture {
+            datums,
+            by: Some(by.into()),
+            ..Default::default()
+        };
+        store.capture(&capture, 1).unwrap().ids()
+    }
+
+    /// Two facts of one field of one thing, the second of them as `last` makes it.
+    fn two(to: Id, last: impl Fn(NewDatum) -> NewDatum) -> Vec<NewDatum> {
+        let fact = || NewDatum::fact(Ref::New(0), v::TEXT).link(v::VALUE, to);
+        vec![NewDatum::saying("a thing"), fact(), last(fact())]
+    }
+
+    /// Nothing can end a fact that was said together with all the others of its field, so a hundred thousand of those
+    /// that link to one datum are counted without reading each field as a whole.
+    #[test]
+    fn facts_of_a_field_that_were_said_together_are_plain() {
+        let mut store = Sqlite::open(std::path::Path::new("")).unwrap();
+        let me = || Who::Named("me".into());
+        let view = NewView {
+            name: "work".into(),
+            by: Some(me()),
+            include: vec![me()],
+            ..Default::default()
+        };
+        store.capture(&view.capture(&store).unwrap(), 1).unwrap();
+        let [to, point] = capture(&mut store, vec![NewDatum::saying("a"), NewDatum::saying("2020")])[..] else {
+            panic!()
+        };
+        capture(&mut store, two(to, |last| last));
+        assert_eq!(plain(&store, to), [true, true]);
+
+        // One that starts at a point ends the one beside it.
+        let [to] = capture(&mut store, vec![NewDatum::saying("b")])[..] else {
+            panic!()
+        };
+        capture(&mut store, two(to, |last| last.link(v::STARTS_AT, point)));
+        assert_eq!(plain(&store, to), [false, false]);
+
+        // So can one that was said later.
+        let [to] = capture(&mut store, vec![NewDatum::saying("c")])[..] else {
+            panic!()
+        };
+        let thing = capture(&mut store, two(to, |last| last))[0];
+        capture(&mut store, vec![NewDatum::fact(thing, v::TEXT).with("later")]);
+        assert_eq!(plain(&store, to), [false, false]);
     }
 }

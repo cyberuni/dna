@@ -148,6 +148,8 @@ Second judge round, 2026-12-22. Updated through the command: text.
 
 Second judge round, 2026-12-22: the author of the withdrawal. Updated through the command: text.
 
+The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
+
 ## R712
 
 Written for the capability of copying a store, D70 to D72.
@@ -206,6 +208,8 @@ Written for the capability of copying a store, D70 to D72.
 
 Written for the capability of copying a store, D70 to D72.
 
+The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
+
 ## R722
 
 Written for the capability of copying a store, D70 to D72.
@@ -213,6 +217,8 @@ Written for the capability of copying a store, D70 to D72.
 dna#127, 2026-12-26 (decisions#D157). It spoke of a copy only, and the log of a killed service was read into another store that was put there. Updated: text.
 
 A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It could be read as if either answer were free. Updated: text.
+
+The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
 
 ## UC30.4
 
@@ -310,6 +316,8 @@ The third review of dna#129, 2026-12-26 (decisions#D158). One more case in which
 
 The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). It follows from R1126 now. Updated: text.
 
+The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
+
 ## R1109
 
 dna#127, 2026-12-26 (decisions#D157). Added.
@@ -319,6 +327,8 @@ Independent review of dna#129, 2026-12-26 (decisions#D158): every refusal names 
 A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). The place is the one where the log belongs. Updated: text.
 
 The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). It follows from R1126 now. Updated: text.
+
+The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
 
 ## UC30.6
 
@@ -333,6 +343,8 @@ dna#127, 2026-12-26 (decisions#D157). Finding of the cold judge. Added. It held 
 A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It did not say what holds while a service runs, for a store that was moved away, and after the log is moved away. Updated: text.
 
 The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). It follows from R1126 now. Updated: text.
+
+The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
 
 ## R1113
 
@@ -356,6 +368,8 @@ Independent review of dna#129, 2026-12-26 (decisions#D158). A whole copy was ref
 
 A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). A whole file is refused in one moment, and no statement said so. Updated: text.
 
+The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
+
 ## R1121
 
 The random test of dna#129, 2026-12-26 (decisions#D158). An older copy of the log hid the newest captures. Added.
@@ -364,9 +378,13 @@ A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). 
 
 The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). It follows from R1126 now. Updated: text.
 
+The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
+
 ## R1124
 
 Second review of dna#129, 2026-12-26 (decisions#D158). A file told the folder of its store after a stop. Added.
+
+The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
 
 ## UC29.6
 
@@ -380,6 +398,12 @@ A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). 
 
 The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). The rule from which the cases follow. The owner said what counts, and not these words. Added.
 
+The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
+
 ## R1127
 
 The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). What DNA cannot notice was spread over three statements. Added.
+
+## UC30.8
+
+The judge, 2026-12-26: R1124 had no use case and no edge of its own. Added.

@@ -183,7 +183,7 @@ fn the_old_place_of_a_store_makes_no_new_one() {
 
 /// The new file is another one, so the service of before cannot help. The files hold everything when both came.
 ///
-/// copy#R1109, copy#R1127
+/// copy#R1109
 #[test]
 fn a_store_that_was_moved_to_another_drive_goes_on() {
     let (place, mut said) = Place::new();
@@ -671,9 +671,25 @@ fn a_store_that_a_library_wrote_to_needs_no_log() {
     place.holds("b/x.dna", &said);
 }
 
+/// The file is emptied while the service runs, as `>` does in a shell. What the log holds is all that is left.
+///
+/// copy#R1112
+#[test]
+fn a_file_that_was_emptied_while_its_service_runs_becomes_no_store() {
+    let (place, _) = Place::new();
+    fs::write(place.at("a/x.dna"), "").unwrap();
+    for _ in 0..3 {
+        let refused = place.dna("a/x.dna", &["change", "list"]).unwrap_err();
+        assert_eq!(refused["cause"], "leftovers", "{refused}");
+        assert!(message(&refused).contains(&place.text("a/x.dna-wal")), "{refused}");
+    }
+    assert!(fs::metadata(place.at("a/x.dna-wal")).unwrap().len() > 0);
+    assert_eq!(fs::metadata(place.at("a/x.dna")).unwrap().len(), 0);
+}
+
 /// What DNA 0.1.0 captured last has no note, so the file alone opens as it is.
 ///
-/// copy#R1108
+/// copy#R1127
 #[test]
 fn a_store_without_a_note_opens_with_what_its_file_holds() {
     let (place, said) = Place::new();
@@ -818,7 +834,7 @@ fn a_service_that_cannot_be_reached_is_waited_for_and_then_named() {
 
 /// A drive that is another one than that of the temporary folder, where there is one.
 ///
-/// copy#R1109, copy#R1127
+/// copy#R1109
 #[test]
 fn a_store_really_moves_between_two_drives() {
     let other = Path::new("/dev/shm");

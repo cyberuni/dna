@@ -185,6 +185,14 @@ fn a_copy_that_was_refused_holds_nobody_up() {
     let to = place.text("b/k.dna");
     let refused = place.dna("a/x.dna", &["store", "copy", &to, "--by", &by]).unwrap_err();
     assert_eq!(refused["cause"], "in-use", "{refused}");
+    // Of several causes, the author comes before the program that reads, and what is at the place after it.
+    fs::write(place.at("b/k.dna"), "something").unwrap();
+    for (author, cause) in [(&*format!("{by}99"), "no-author"), (&*by, "in-use")] {
+        let refused = place
+            .dna("a/x.dna", &["store", "copy", &to, "--by", author])
+            .unwrap_err();
+        assert_eq!(refused["cause"], cause, "{refused}");
+    }
     for _ in 0..3 {
         let asked = Instant::now();
         place.dna("a/x.dna", &["change", "list"]).unwrap();

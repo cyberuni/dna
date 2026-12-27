@@ -479,7 +479,8 @@ fn add_what_stays<N: Network + ?Sized>(
                 };
                 // Without its text it says nothing.
                 if let Some(text) = datum.one(v::ALIAS) {
-                    if network.find(text)?.is_some_and(|text| !text.is_gone()) {
+                    let stays = network.find(text)?.is_some_and(|text| !text.is_gone());
+                    if stays && !planned.erased.contains(&text) {
                         found.push(Left::new(alias, How::Alias, v::OF, None));
                     }
                 }

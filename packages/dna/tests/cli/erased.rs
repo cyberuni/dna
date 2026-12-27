@@ -525,3 +525,17 @@ fn what_a_fact_is_also_about_leaves_out_what_was_erased() {
     ada.done(&["datum", "erase", &gone, "--yes"]);
     assert_eq!(also("Bot"), json!([]), "R432");
 }
+
+/// R1164, R1165: an alias whose word goes in the same erasure is not named, before it as after it.
+#[test]
+fn an_alias_whose_word_goes_too_is_not_left() {
+    let ada = Ada::new();
+    let (a, b) = (ada.add(&["Aa"]), ada.add(&["Bb"]));
+    let datums = json!([{ "key": "t", "content": "ofboth" }, { "connects": { "alias": "#t", "of": [a, b] } }]);
+    let made = capture(&ada, &ada.me, &datums);
+    let word = text(&made["ids"][0]);
+    let before = ada.json(&["datum", "erase", &a, &word]);
+    let after = ada.json(&["datum", "erase", &a, &word, "--yes"]);
+    assert_eq!(before["left"], json!([]), "R1165");
+    assert_eq!(after["left"], json!([]), "R1165");
+}

@@ -1,6 +1,6 @@
 //! What an answer shows as TOON and as text: the few parts of each item, or all of them with `--full`.
 
-use super::steps::{called, Steps, IDENTITY, NAME, TEXT};
+use super::steps::{called, written, Steps, IDENTITY, NAME, TEXT};
 use crate::service::{for_a_reader, has_word};
 use serde_json::{json, Map, Value};
 
@@ -345,7 +345,7 @@ fn views(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     match each(answer, "views").next() {
         Some(first) => {
             let name = called(first).unwrap_or_default();
-            shown.steps.offer(&["view", "show", name], None);
+            shown.steps.offer(&["view", "show", &written(name)], None);
         }
         None => shown.steps.command(&super::init::command(), None),
     }
@@ -541,6 +541,7 @@ fn members(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         return;
     }
     let set = (how.typed)(&set);
+    let set = written(&set);
     match how.thread {
         true => shown
             .steps
@@ -724,7 +725,9 @@ fn words(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         shown.put("history_dropped", true);
     }
     if let Some(first) = first {
-        shown.steps.offer(&["datum", "show", &(how.typed)(&first)], view);
+        shown
+            .steps
+            .offer(&["datum", "show", &written(&(how.typed)(&first))], view);
     }
     if more {
         shown.put("more", true);
@@ -855,7 +858,7 @@ fn state(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         &format!("0 facts about {thing}"),
     );
     shown.steps.offer(
-        &["datum", "show", &(how.typed)(&thing)],
+        &["datum", "show", &written(&(how.typed)(&thing))],
         how.request["asked"]["view"].as_str(),
     );
 }
@@ -889,7 +892,7 @@ fn get(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         if view.is_some() {
             shown
                 .steps
-                .offer(&["datum", "show", &(how.typed)(&text(&one["id"]))], view);
+                .offer(&["datum", "show", &written(&(how.typed)(&text(&one["id"])))], view);
         }
         return;
     }

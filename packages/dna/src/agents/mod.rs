@@ -5,7 +5,10 @@
 
 mod tools;
 
-use crate::service::{renamed, version, Client};
+use crate::{
+    api,
+    service::{renamed, version, Client},
+};
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
@@ -230,7 +233,7 @@ fn call(client: &Client, agent: &Agent, params: &Value) -> Result<Value, Fault> 
         }
     }
     Ok(match client.ask(&request, wait) {
-        Ok(told) => result(&told, false),
+        Ok(told) => result(&api::for_a_reader(told), false),
         Err(refusal) => result(&refusal, true),
     })
 }

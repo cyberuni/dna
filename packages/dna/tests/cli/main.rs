@@ -295,7 +295,10 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
     );
 
     let threads = place.run(&["thread", "list", "--view", "chat"]).done();
-    assert!(threads.starts_with("threads[1]{id,name,by,at}:\n"), "R578: {threads}");
+    assert!(
+        threads.starts_with("threads[1]{id,name,by,recorded_at}:\n"),
+        "R578: {threads}"
+    );
     let views = place.run(&["view", "list"]).done();
     assert!(views.starts_with("views[1]{id,name,includes}:\n"), "R578: {views}");
     let changes = place.run(&["change", "recent", "--most", "1"]).done();
@@ -309,7 +312,7 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
     }
 
     let posted = place.run(&["thread", "post", &thread, "again", "--by", &me]).done();
-    for part in ["message: ", "by: ", "point: ", "at: "] {
+    for part in ["message: ", "by: ", "point: ", "recorded_at: "] {
         assert!(posted.contains(part), "R579: {posted}");
     }
     let added = place.run(&["datum", "add", "x", "--by", &me]).done();

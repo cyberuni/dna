@@ -506,6 +506,9 @@ fn an_agent_uses_the_store_as_itself() {
     let thing = &captured["structuredContent"]["keys"]["thing"];
     let state = agent.call("dna_state", &json!({ "thing": thing }))["structuredContent"].clone();
     let fact = &state["state"][0]["facts"][0];
+    // R1178: an agent reads the word that a person does.
+    assert!(fact["recording"]["recorded_at"].is_string() && fact["recording"]["at"].is_null());
+    assert!(captured["structuredContent"]["recorded_at"].is_string());
     assert_eq!(
         (&fact["content"], &fact["recording"]["by"]),
         (&json!("plan"), &json!(me))

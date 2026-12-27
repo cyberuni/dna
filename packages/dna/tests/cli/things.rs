@@ -408,7 +408,7 @@ fn datum_alone_shows_the_newest_things_and_notes() {
     let told = ada.run(&["datum"]);
     let rows = table(&told.out, "datums");
     assert!(
-        told.out.starts_with("datums[3]{datum,name,says,by,at}:"),
+        told.out.starts_with("datums[3]{datum,name,says,by,recorded_at}:"),
         "R1049: {}",
         told.out
     );

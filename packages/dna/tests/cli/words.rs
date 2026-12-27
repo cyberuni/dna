@@ -1,6 +1,7 @@
 //! Where a text that names nothing offers a search for it: `.agents/spec/store/reach` R944, R583.
 
 use super::names::Ada;
+use serde_json::{json, Value};
 
 fn offered(out: &str) -> Vec<String> {
     let lines = out.lines().skip_while(|line| !line.starts_with("help["));
@@ -128,4 +129,83 @@ fn an_offered_line_takes_no_word_for_a_placeholder_and_stays_one_line() {
     let next = offered(&out).into_iter().find(|line| line.contains("--full")).unwrap();
     assert!(next.contains("$(printf %b 'sour\\nsour')"), "R583: {next}");
     assert!(ada.follow(&next).done().starts_with("found[31]"), "R583");
+}
+
+/// The parts of an answer with this name, but for what a user named so.
+fn has_part(answer: &Value, name: &str) -> bool {
+    match answer {
+        Value::Array(all) => all.iter().any(|one| has_part(one, name)),
+        Value::Object(parts) => parts.iter().any(|(part, value)| {
+            part == name || !["connects", "keys", "names"].contains(&part.as_str()) && has_part(value, name)
+        }),
+        _ => false,
+    }
+}
+
+/// R1178: when something was recorded has one word wherever a person or an agent reads it.
+#[test]
+fn the_time_of_a_recording_is_called_recorded_at() {
+    let ada = Ada::new();
+    let ann = ada.add(&["Ann", "--alias", "ann", "job=nurse", "text=hello"]);
+    let set = ada.add(&["Things"]);
+    ada.done(&["set", "add", "Things", &ann]);
+    let thread = ada.json(&["datum", "add", "Talk", "type=thread"])["datum"].clone();
+    let thread = thread.as_str().unwrap();
+    ada.done(&["thread", "post", thread, "May I?", "--awaits", "Ada"]);
+    let request = json!({ "do": "recent", "most": 5 }).to_string();
+    let copy = ada.place.folder.path().join("copy.dna");
+    ada.done(&["store", "copy", copy.to_str().unwrap()]);
+    let typed: [&[&str]; 24] = [
+        &[],
+        &["store"],
+        &["store", "show"],
+        &["datum"],
+        &["datum", "show", "ann"],
+        &["datum", "search", "ann"],
+        &["fact"],
+        &["fact", "show", "ann"],
+        &["fact", "show", "ann", "--history"],
+        &["alias"],
+        &["alias", "show", "ann"],
+        &["alias", "list"],
+        &["set"],
+        &["set", "show", "Things"],
+        &["set", "show", "Things", "--depth", "2"],
+        &["thread"],
+        &["thread", "list"],
+        &["thread", "read", thread],
+        &["change", "recent"],
+        &["change", "list"],
+        &["inbox"],
+        &["fact", "add", "ann", "note=x"],
+        &["datum", "erase", "ann"],
+        &["view", "list"],
+    ];
+    let mut told_in = 0;
+    for typed in typed {
+        for full in [&[][..], &["--full"]] {
+            let typed = [typed, full].concat();
+            let out = ada.done(&typed);
+            let is_old = |line: &str| {
+                let line = line.trim_start().trim_start_matches("- ");
+                let columns = line.split_once('{').and_then(|(_, rest)| rest.split_once("}:"));
+                line.starts_with("at: ") || columns.is_some_and(|(names, _)| names.split(',').any(|name| name == "at"))
+            };
+            assert!(!out.lines().any(is_old), "R1178: {typed:?}: {out}");
+            told_in += usize::from(out.contains("recorded_at"));
+            assert!(!has_part(&ada.json(&typed), "at"), "R1178: {typed:?}");
+        }
+    }
+    assert!(told_in > 20, "R1178: {told_in}");
+    // What a program sends for itself is answered as the service answers it.
+    let sent = ada.json(&["do", &request]);
+    assert!(
+        has_part(&sent, "at") && !has_part(&sent, "recorded_at"),
+        "R1178: {sent}"
+    );
+    assert!(ada.done(&["do", &request, "--full"]).contains("recorded_at: "), "R1178");
+    // A field of a user keeps its name.
+    ada.done(&["fact", "add", "ann", "at=noon"]);
+    let shown = ada.done(&["set", "show", &set, "--field", "at"]);
+    assert!(shown.contains(",at}:") && shown.contains("noon"), "R1178: {shown}");
 }

@@ -3,11 +3,13 @@
 mod failure;
 mod names;
 mod part;
+mod reading;
 pub mod renamed;
 mod request;
 mod shape;
 
 pub use failure::Failure;
+pub use reading::for_a_reader;
 pub use request::Request;
 
 use crate::{

@@ -8,6 +8,7 @@ use super::{
     shown::{self, Shown},
     Asked, Only, Part,
 };
+use crate::api::for_a_reader;
 use clap::{Args, Subcommand};
 use serde_json::{json, Map, Value};
 use std::{collections::HashSet, num::NonZeroUsize};
@@ -457,7 +458,8 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
         .map(|at| {
             let row = &rows[*at];
             if cli.out.full {
-                let item = place(row, row.member.as_object().cloned().unwrap_or_default());
+                let member = for_a_reader(row.member.clone());
+                let item = place(row, member.as_object().cloned().unwrap_or_default());
                 return item.as_object().cloned().unwrap_or_default();
             }
             let mut item = Map::new();

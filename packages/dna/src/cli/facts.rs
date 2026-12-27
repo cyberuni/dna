@@ -598,7 +598,7 @@ impl Add {
             cut(cli, &mut lead, ["holds", "holds_count"], &rows);
             answer["holds"] = rows.into();
         }
-        let counts = names.included()?.iter().any(|one| one == by);
+        let counts = names.included().unwrap_or_default().iter().any(|one| one == by);
         links::tell(cli, names, &kept, (&self.by, counts), &mut lead, answer, &mut steps)?;
         if !notes.is_empty() {
             let note = notes.join(". ");
@@ -1433,7 +1433,7 @@ impl Change {
                 fact: made.as_str().unwrap_or_default().to_owned(),
             })
             .collect();
-        let counts = names.included()?.iter().any(|one| one == by);
+        let counts = names.included().unwrap_or_default().iter().any(|one| one == by);
         let mut linked = vec![];
         links::tell(
             cli,

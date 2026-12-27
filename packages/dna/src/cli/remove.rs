@@ -50,20 +50,14 @@ fn is_none(all: &Value) -> bool {
     strings(all).next().is_none()
 }
 
-/// The datum that a text leads to. A view is known by its name too.
-fn datum_or_view(names: &Names<'_>, typed: &str) -> Result<String, Stop> {
-    let found = names.datum(typed);
-    if !matches!(&found, Err(Stop::Offered(refused, _)) if refused["cause"] == "not-named") {
-        return found;
-    }
-    let views = names.ask(&json!({ "do": "views" }))?;
-    let mut views = views["views"].as_array().into_iter().flatten();
-    match views
-        .find(|view| view["name"] == typed)
-        .and_then(|view| view["id"].as_str())
-    {
-        Some(id) => Ok(id.to_owned()),
-        None => found,
+/// The datum that a text leads to. A removed view is taken by its name too, so that it can be brought back.
+fn datum_or_removed_view(names: &Names<'_>, typed: &str) -> Result<String, Stop> {
+    match names.datum(typed) {
+        Err(Stop::Refused(refused)) if refused["cause"] == "removed-view" => match refused["found"][0].as_str() {
+            Some(id) => Ok(id.to_owned()),
+            None => Err(Stop::Refused(refused)),
+        },
+        found => found,
     }
 }
 
@@ -72,7 +66,7 @@ impl Remove {
         let names = cli.names(self.view.as_deref());
         let by = names.person(&self.by)?;
         let view = names.view()?.to_owned();
-        let id = datum_or_view(&names, &self.datum)?;
+        let id = datum_or_removed_view(&names, &self.datum)?;
         if facts::fact(&names, &id)?.is_some() {
             return facts::Remove::one(&self.datum, &self.by, self.view.clone()).run(cli);
         }

@@ -20,6 +20,7 @@ mod search;
 mod sets;
 mod show;
 mod things;
+mod view_names;
 mod views;
 mod words;
 

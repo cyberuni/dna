@@ -298,7 +298,8 @@ pub fn tell_could(
 ) -> Result<(), Stop> {
     let mut rows: Vec<Value> = vec![];
     for kept in all.iter().filter(|kept| is_plain(kept)) {
-        let found = names.could_be(kept.typed)?;
+        // Only a hint, after the fact was recorded: what cannot be asked is left out (reach#R1246).
+        let found = names.could_be(kept.typed).unwrap_or_default();
         for (at, one) in found.iter().enumerate() {
             rows.push(json!({ "field": kept.field, "value": kept.typed, "datum": one, "fact": kept.fact }));
             if !counts || at >= MOST_OFFERED {
@@ -311,7 +312,9 @@ pub fn tell_could(
             steps.command(&with_by(words, by), names.view_if_any());
         }
     }
-    put(cli, names, "could_link", "datum", rows, lead, answer)
+    // Only a hint, so a table that cannot be told is left out (reach#R1246).
+    let _ = put(cli, names, "could_link", "datum", rows, lead, answer);
+    Ok(())
 }
 
 /// Tells a table that names a datum in one column, when it has a row.
@@ -380,7 +383,7 @@ impl Names<'_> {
             return Ok(vec![]);
         }
         // Both take in the exact text, so most words are done after these.
-        if self.alias_in_any_case(text)?.is_empty() && self.having(text, true)?.is_empty() {
+        if self.alias_in_any_case(text)?.is_empty() && self.having_with_views(text, true)?.is_empty() {
             return Ok(vec![]);
         }
         match self.datum(text) {

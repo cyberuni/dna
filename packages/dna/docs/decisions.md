@@ -1023,6 +1023,12 @@ The released site follows `main` until 0.2.0, because the pages of 0.1.0 are old
 Alternatives: one site from `main` with notes on what is new, which is easy to forget; a copy of the site for each version, too much for 0.x; and to build the released site from the tag, where a wrong word stays until the next release.
 What would change it: people who stay on an older version and need its pages on the web.
 
+**D164. Each group of commands gets a page, and its options come from the help.** Owner, on 2026-12-26, who asked whether one page for the whole command line should be split, and agreed to a page for each group
+([dna#142](https://github.com/cyberuni/dna/issues/142)). Agent: a test of the program makes the tables of options from the help, and fails when a page holds others. So the site is still built without Rust, and `dna docs` shows the tables too.
+The page on the command line keeps its address and says what all commands share. A link to a part of it that moved is led to its new page by a small script, because only the browser knows that part of an address.
+Alternatives: a page for each command, where `change` and `correct` would not stand side by side; tables made while the site is built, which would need the program there; and tables written by hand, which go out of date.
+What would change it: a group whose page gets too long to find something in it.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

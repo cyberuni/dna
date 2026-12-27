@@ -2,7 +2,7 @@
 
 use super::{given::joined, is_reading, FreshRefusal, Judge, Report, State};
 use crate::{
-    ask::{Kept, Network, Reader, Refusal, Toward},
+    ask::{Kept, Network, Reader, Refusal, Toward, TELLS_OF},
     datum::{vocabulary as v, Datum, Id},
 };
 use std::{
@@ -217,11 +217,24 @@ fn reached<N: Network + ?Sized>(reader: &Reader<'_, N>, from: &[Id]) -> Result<B
         // What tells of something removed goes with it, and so does a remark on that.
         if reader.has_role(id, v::REMOVES)? {
             let (mut open, mut seen) = (joined(reader, id)?, HashSet::new());
+            let mut looked_at = LookedAt::default();
             while let Some(one) = open.pop() {
-                if seen.insert(one) {
-                    touched.insert(one);
+                if !seen.insert(one) {
+                    continue;
+                }
+                touched.insert(one);
+                if looked_at.whole.insert(one) {
                     touched.extend(readings(reader, one, |_| true)?);
-                    open.extend(reader.attached(one, v::SUBJECT)?);
+                }
+                // A member that goes is missing from its set.
+                touched.extend(givers_once(reader, &*reader.held(one)?, &mut looked_at)?);
+                // A membership goes with its set too, and is missing from its member (ask#R1141). By R1152 it tells only of
+                // its member, so nothing that tells of the membership is looked for here.
+                for place in reader.attached(one, v::SET)? {
+                    touched.extend(givers_once(reader, &*reader.held(place)?, &mut looked_at)?);
+                }
+                for role in TELLS_OF {
+                    open.extend(reader.attached(one, role)?);
                 }
             }
         }
@@ -368,6 +381,49 @@ fn givers<N: Network + ?Sized>(
     }
     found.extend(datum.all(v::SET));
     for link in &datum.links {
+        let fits = |part: Option<Id>| part == Some(link.role) || (part.is_none() && link.role == v::SET);
+        found.extend(readings(reader, link.to, fits)?);
+    }
+    Ok(found)
+}
+
+/// The things of which the readings were given already. Many datums can tell of one thing that has many readings.
+#[derive(Default)]
+struct LookedAt {
+    /// Every reading was.
+    whole: HashSet<Id>,
+    /// Those that name this field, or no part.
+    fields: HashSet<(Id, Option<Id>)>,
+    /// Those that name this role, and of a set those that name no part.
+    roles: HashSet<(Id, Id)>,
+}
+
+/// The same as `givers`, without what an earlier datum gave.
+fn givers_once<N: Network + ?Sized>(
+    reader: &Reader<'_, N>,
+    datum: &Datum,
+    looked_at: &mut LookedAt,
+) -> Result<Vec<Id>, Refusal> {
+    let mut found = vec![datum.id];
+    for subject in datum.all(v::SUBJECT) {
+        let fields: Vec<Option<Id>> = datum.all(v::FIELD).map(Some).collect();
+        for field in if fields.is_empty() { vec![None] } else { fields } {
+            if !looked_at.fields.insert((subject, field)) {
+                continue;
+            }
+            for thing in joined(reader, subject)? {
+                found.push(thing);
+                if !looked_at.whole.contains(&thing) {
+                    found.extend(readings(reader, thing, |part| part.is_none() || part == field)?);
+                }
+            }
+        }
+    }
+    found.extend(datum.all(v::SET));
+    for link in &datum.links {
+        if looked_at.whole.contains(&link.to) || !looked_at.roles.insert((link.to, link.role)) {
+            continue;
+        }
         let fits = |part: Option<Id>| part == Some(link.role) || (part.is_none() && link.role == v::SET);
         found.extend(readings(reader, link.to, fits)?);
     }

@@ -192,7 +192,12 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
             now: self.reader(self.moment, &[], world_time)?,
             read,
         };
-        for thing in things_of(&self.now, &datum, is_reading)? {
+        // A reading as of a day that was not known at the moment read is told below.
+        let things = match twice.then.at(None) {
+            Err(Refusal::NotHeld(_)) => vec![],
+            _ => things_of(&self.now, &datum, is_reading)?,
+        };
+        for thing in things {
             // Of a source that was erased, that is told.
             let is_told = thing == source && datum.is_erased();
             if !is_told && twice.now.is_away(thing)? && !twice.then.is_away(thing)? {

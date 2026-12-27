@@ -1,0 +1,205 @@
+---
+title: dna fact
+description: Say something about a thing, change it when the world changes, correct a mistake, and see how it was before.
+---
+
+A fact says one thing about something, in one field: Mara's job is nurse. Use `dna fact` to add, change, correct and remove facts, and to see how they changed.
+
+| What happened | Command |
+| --- | --- |
+| You learned something new, or one more value | [`dna fact add`](#add) |
+| The world changed: she has a new job | [`dna fact change`](#change-or-correct) |
+| You wrote it down wrongly: she never had that job | [`dna fact correct`](#change-or-correct) |
+| It is no longer so, and nothing takes its place | [`dna fact remove`](#remove) |
+| You want to see what holds, or what held before | [`dna fact show`](#show) |
+| It must not be kept at all, such as a password | [`dna datum erase`](/dna/commands/datum/#erase-for-good) |
+
+The examples assume that `DNA_VIEW` and `DNA_BY` [are set](/dna/using/command-line/#say-who-speaks-and-who-counts), and that Mara is there:
+
+```sh
+dna datum add Mara job=nurse
+```
+
+## Change or correct
+
+Both put a new value in the place of the old one. They differ in what they say about the past.
+
+| | `change` | `correct` |
+| --- | --- | --- |
+| It says | It was so, and now it is different | It was never so |
+| The old value | Holds for the time before | Never held |
+| With `--since` | The day that it changed | The day since when the right value holds |
+
+On 1 September, Mara became a doctor:
+
+```sh
+dna fact change Mara job=doctor --since 2026-09-01
+```
+
+```text
+fact: cxm8xnkj/15
+was[1]{fact,value,by}:
+  cxm8xnkj/13,nurse,Ada (cxm8xnkj/3)
+point: cxm8xnkj/17
+help[1]:
+  dna fact show Mara job --history --view notebook
+```
+
+That was a mistake. She became a surgeon:
+
+```sh
+dna fact correct Mara job=surgeon
+```
+
+```text
+fact: cxm8xnkj/18
+was[1]{fact,value,by}:
+  cxm8xnkj/15,doctor,Ada (cxm8xnkj/3)
+point: cxm8xnkj/19
+help[1]:
+  dna fact show Mara job --history --view notebook
+```
+
+`correct` kept the day of the change. The [history](#show) tells the two apart.
+
+### Options of change
+
+{/* options of dna fact change */}
+
+| Option | What it does |
+| --- | --- |
+| `--since <date>` | When it happened, or since when the right value holds: a date, or a point on a timeline |
+| `--derived-from <datum>` | A source: a datum that the new text was derived from, best the one fact that you used. Without it, a changed text is derived from what holds now in the place of its sources |
+
+It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+
+{/* end of options */}
+
+### Options of correct
+
+{/* options of dna fact correct */}
+
+| Option | What it does |
+| --- | --- |
+| `--since <date>` | When it happened, or since when the right value holds: a date, or a point on a timeline |
+| `--derived-from <datum>` | A source: a datum that the new text was derived from, best the one fact that you used. Without it, a changed text is derived from what holds now in the place of its sources |
+
+It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+
+{/* end of options */}
+
+## Show
+
+```sh
+dna fact show Mara job --history
+```
+
+```text
+facts[3]{value,since,until,became,into,by,fact}:
+  surgeon,2026-09-01,"",holds,"",Ada (cxm8xnkj/3),cxm8xnkj/18
+  doctor,2026-09-01,"",corrected,cxm8xnkj/18,Ada (cxm8xnkj/3),cxm8xnkj/15
+  nurse,"",2026-09-01,changed,cxm8xnkj/18,Ada (cxm8xnkj/3),cxm8xnkj/13
+help[1]:
+  dna fact show Mara job --view notebook
+```
+
+Nurse was `changed`, so it was true until September. Doctor was `corrected`, so it was never true. [What became of a fact](/dna/concepts/facts-and-edits/#what-became-of-a-fact) lists the other words.
+
+Without `--history` you see only what holds now. Without a field you see all facts about Mara. To look at one fact, give its identity.
+
+{/* options of dna fact show */}
+
+| Option | What it does |
+| --- | --- |
+| `--history` | Also what no longer holds, newest first, and what became of each |
+
+It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do. It also takes the [settings of a question](/dna/using/command-line/#choose-what-counts).
+
+{/* end of options */}
+
+## Add
+
+A field can hold several values. `add` never takes one away:
+
+```sh
+dna fact add Mara language=Italian language=Danish
+```
+
+```text
+facts[2]: cxm8xnkj/23,cxm8xnkj/24
+field: cxm8xnkj/20
+holds[2]{field,value,by,fact}:
+  language,Italian,Ada (cxm8xnkj/3),cxm8xnkj/23
+  language,Danish,Ada (cxm8xnkj/3),cxm8xnkj/24
+point: cxm8xnkj/25
+recorded_at: "2026-12-27T05:44:55.105867Z"
+help[1]:
+  dna fact show Mara language --history --view notebook
+```
+
+A field that is new, such as `language`, is made. [Write a fact](/dna/using/command-line/#write-a-fact) says how to write numbers, links, and texts with spaces.
+
+{/* options of dna fact add */}
+
+| Option | What it does |
+| --- | --- |
+| `--since <date>` | Since when: a date, or a point on a timeline |
+| `--because <datum>` | A datum that is why |
+| `--derived-from <datum>` | A source: a datum that the text was derived from, which means worked out from. DNA says when the text is stale. Name the one fact that you used: after a whole thing, each new fact about it makes the text stale |
+
+It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+
+{/* end of options */}
+
+## One of several values
+
+When a field holds several values, `change` does not guess which one you mean:
+
+```sh
+dna fact change Mara language=Swedish
+```
+
+```text
+error: "2 facts hold in \"language\" for \"Mara\". Name one by its identity"
+cause: several-facts
+facts[2]{fact,value,by}:
+  cxm8xnkj/23,Italian,Ada (cxm8xnkj/3)
+  cxm8xnkj/24,Danish,Ada (cxm8xnkj/3)
+help[2]:
+  dna fact change cxm8xnkj/23 Swedish --by Ada --view notebook
+  dna fact change cxm8xnkj/24 Swedish --by Ada --view notebook
+```
+
+Nothing was written. Take the line that you mean: it names the fact by its identity, and gives the new value without a field. `correct` works the same way, and `remove` takes the identity alone.
+
+When such a value holds a `=` itself, write one more before it, and keep the quotes:
+
+```sh
+dna fact correct <fact> '=a=b'
+```
+
+## Remove
+
+```sh
+dna fact remove Mara job
+```
+
+```text
+removed[1]{fact,value,by}:
+  cxm8xnkj/18,surgeon,Ada (cxm8xnkj/3)
+removal: cxm8xnkj/26
+ids[1]: cxm8xnkj/26
+point: cxm8xnkj/27
+recorded_at: "2026-12-27T05:44:55.161371Z"
+help[2]:
+  dna datum remove cxm8xnkj/26 --by Ada --view notebook
+  dna fact show Mara job --history --view notebook
+```
+
+Mara has no job from now on. The history keeps the old ones, and none of them comes back. When the removal was a mistake, the first `help` line takes it back.
+
+{/* options of dna fact remove */}
+
+It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+
+{/* end of options */}

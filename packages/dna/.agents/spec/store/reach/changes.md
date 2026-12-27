@@ -200,6 +200,8 @@ Cold judge for R571, 2026-12-23. R572 is the exception. Updated through the comm
 
 Cold judge, 2026-12-26, on dna#127 (decisions#D157): a file that was moved is not gone, so it says deleted. Updated: text.
 
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It left out a store that was deleted while another is at its place, and one that was moved away. Updated: text.
+
 ## R507
 
 Otherwise two versions in use on one machine would keep replacing each other.
@@ -209,6 +211,8 @@ Edge added on 2026-12-23: a program that is too old is refused (R556), and the s
 Second cold judge round, 2026-12-23. Control works whatever the versions are. Updated through the command: text.
 
 Cold judge, 2026-12-26, on dna#127 (decisions#D157): a file can have several names, each with its own service in turn. Updated: text.
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It did not say of which service it speaks when a file has two names, nor what becomes of a copy then. Updated: text.
 
 ## R508
 
@@ -494,6 +498,8 @@ Revised on 2026-12-23 for D110: a person also waits for a copy, unless they ask 
 
 Cold judge, 2026-12-26, on dna#127 (decisions#D157): a service also ends for a store that was moved. Updated: text.
 
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It did not say what becomes of a copy that is made through another name. Updated: text.
+
 ## R554
 
 The other half of R506: most versions change nothing that the two say to each other.
@@ -618,6 +624,8 @@ Cold judge, 2026-12-26, on dna#127 (decisions#D157): a file that was moved is no
 
 dna#127, 2026-12-26 (decisions#D157), when the texts of dna#125 and dna#129 came together. A file that was moved is not deleted, and copy#R724 says what holds when another store is at the place, for a restart too. That was the open question Q52, which is removed. Updated: text.
 
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). A store that was moved away while a copy is made was left out. Updated: text.
+
 ## UC17.12
 
 Cold judge for R571, 2026-12-23. The service refuses such a request already. Whether it may be replaced was open, and a new one would make an empty store in its place.
@@ -637,6 +645,8 @@ The rest of the last finding of the cold judge, as the brief of the work asked, 
 Cold judge, 2026-12-26, on dna#127 (decisions#D157): a file that was moved is not gone, so it says deleted. Updated: text.
 
 dna#127, 2026-12-26 (decisions#D157), when the texts of dna#125 and dna#129 came together. A file that was moved is not deleted, and copy#R724 says what holds when another store is at the place, for a restart too. That was the open question Q52, which is removed. Updated: text.
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It named only one of two statements on when a service is unused. Updated: text.
 
 ## R573
 
@@ -1796,17 +1806,23 @@ dna#127, 2026-12-26 (decisions#D157). Added.
 
 dna#127, 2026-12-26 (decisions#D157). Added.
 
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It did not say what the service does when another program keeps the log from being put into the file. Updated: text.
+
 ## R1106
 
 dna#127, 2026-12-26 (decisions#D157). Added.
 
 dna#127, 2026-12-26 (decisions#D157). It names R1101 too. Updated: text.
 
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It did not say what a start and a restart get while the old service still runs. Updated: text.
+
 ## R1107
 
 dna#127, 2026-12-26 (decisions#D157). Added.
 
 Independent review of dna#129, 2026-12-26 (decisions#D158): a program that only reads keeps nobody away. Updated: text.
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). A cause could be read as a condition. Updated: text.
 
 ## UC36.8
 
@@ -1822,21 +1838,31 @@ Third cold judge round on dna#127, 2026-12-26 (decisions#D157). Added.
 
 Independent review of dna#129, 2026-12-26 (decisions#D158). A copied folder led to the store that it was copied from. Added.
 
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). A folder that changed while it was copied was left out. Updated: text.
+
 ## R1119
 
 Independent review of dna#129, 2026-12-26 (decisions#D158). A move that was undone kept everybody away for an hour. Added.
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It left out a copy, and a request after the service ended. Updated: text.
 
 ## R1120
 
 Independent review of dna#129, 2026-12-26 (decisions#D158). Another program kept DNA from a store that main opens. Added.
 
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It named only a program that opened the store during a move, and not one from before it. Updated: text.
+
 ## R1122
 
 The random test of dna#129, 2026-12-26 (decisions#D158). The first service emptied a log that another one used. Added.
 
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It cited the wrong case. Updated: text.
+
 ## R1123
 
 Second review of dna#129, 2026-12-26 (decisions#D158). A capture was lost when the file that SQLite shares was replaced under a service. Added.
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It did not name the file, nor say what a request gets. Updated: text.
 
 ## R1170
 
@@ -1875,3 +1901,11 @@ The fault report [dna#137](https://github.com/cyberuni/dna/issues/137), 2026-12-
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
 
 The review of [dna#135](https://github.com/cyberuni/dna/pull/135), 2026-12-26, decided by the coordinating agent (decisions#D151). Updated: text.
+
+## UC17.16
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). No extension covered these. Added.
+
+## UC17.17
+
+A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). No extension covered this refusal. Added.

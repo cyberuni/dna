@@ -522,10 +522,21 @@ impl<'a> Names<'a> {
     pub fn view_entry(&self) -> Result<Value, Stop> {
         let entry = self.entry()?;
         if entry["is_removed"] == true {
-            let message = format!("the view {:?} was removed", self.view()?);
+            let view = self.view()?;
+            let message = match self.is_erased(&entry["removed_by"])? {
+                true => format!("the view {view:?} was erased for good, so it cannot be brought back"),
+                false => format!("the view {view:?} was removed"),
+            };
             return Err(json!({ "cause": "removed-view", "message": message, "found": [entry["id"]] }).into());
         }
         Ok(entry)
+    }
+
+    /// Whether one of the datums that removed something is the record of an erasure, which nothing takes back.
+    pub fn is_erased(&self, removed_by: &Value) -> Result<bool, Stop> {
+        let removals = self.ask(&json!({ "do": "get", "ids": removed_by }))?;
+        let mut removals = removals["datums"].as_array().into_iter().flatten();
+        Ok(removals.any(|one| !one["connects"]["erased"].is_null()))
     }
 
     /// The same, also when it was removed.
@@ -538,7 +549,8 @@ impl<'a> Names<'a> {
         let rows = view["includes"].as_array().into_iter().flatten();
         let includes: Vec<&Value> = rows.map(|row| &row["datum"]).collect();
         let is_removed = !view["removed_by"][0].is_null();
-        let entry = json!({ "id": view["view"], "name": view["name"], "includes": includes, "is_removed": is_removed });
+        let removed_by = &view["removed_by"];
+        let entry = json!({ "id": view["view"], "name": view["name"], "includes": includes, "is_removed": is_removed, "removed_by": removed_by });
         *self.entry.borrow_mut() = Some(entry.clone());
         Ok(entry)
     }

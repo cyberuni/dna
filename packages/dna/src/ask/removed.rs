@@ -3,7 +3,6 @@
 use super::{Made, Network, Reader, Refusal};
 use crate::datum::{vocabulary as v, Datum, Id};
 use std::collections::HashSet;
-use std::rc::Rc;
 
 /// How many removals are read at first. A store may have to sort all of them for each part, so each part is larger.
 const AT_ONCE: usize = 256;
@@ -31,6 +30,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     /// The removals in effect of a datum that is for itself, such as a thing or a note. A fact, a membership and an alias
     /// have none here, since what they tell of says when they hold (R1032).
     pub fn thing_removed_by(&self, id: Id) -> Result<Vec<Id>, Refusal> {
+        if self.without.contains(&id) {
+            return Ok(vec![id]);
+        }
         // Asked of everything that an answer has, and mostly nothing ever removed it.
         if id.is_vocabulary() || !self.has_role(id, v::REMOVES)? && self.held(id)?.one(v::REPLACES).is_none() {
             return Ok(vec![]);
@@ -39,17 +41,6 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             Made::Other => self.removals_by_date(id),
             _ => Ok(vec![]),
         }
-    }
-
-    /// Whether a datum would be away if another one, such as a removal of its removal, was removed too.
-    pub fn is_away_without(self, other: Id, id: Id) -> Result<bool, Refusal> {
-        let at = self.at_date()?;
-        self.away.borrow_mut().clear();
-        let mut removed = self.removed.borrow_mut();
-        removed.clear();
-        removed.insert((other, None, at), Rc::new(vec![other]));
-        drop(removed);
-        self.is_away(id)
     }
 
     /// Whether it is removed, and all that it was merged with too.

@@ -260,7 +260,7 @@ fn a_list_a_view_a_note_and_a_fact_are_removed_too() {
         ada.done(&["view", "list"]).contains("side"),
         "R1147: it was brought back by what the answer offered"
     );
-    ada.refused(&["datum", "remove", "chat"], "view-in-use");
+    ada.refused(&["datum", "remove", "chat"], "view-stays");
 
     let (_, _) = world.remove("Summary");
     assert!(ada.done(&["datum", "search", "heals"]).contains("0 things"), "R1140");
@@ -285,7 +285,7 @@ fn what_cannot_be_removed_is_refused_with_the_reason() {
     for (typed, cause) in [
         ("name", "of-dna"),
         (city.as_str(), "field-in-use"),
-        ("chat", "view-in-use"),
+        ("chat", "view-stays"),
     ] {
         ada.refused(&["datum", "remove", typed], cause);
         let told = ada.run(&["datum", "remove", typed]);

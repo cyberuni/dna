@@ -466,7 +466,7 @@ struct Asked {
     /// Count only what these recorded, in place of what the view includes
     #[arg(long)]
     only: Vec<String>,
-    /// Count what anyone recorded, whatever the view includes. It needs no view
+    /// Include what anyone recorded, whatever the view includes. It needs no view
     #[arg(long, conflicts_with = "only")]
     all: bool,
 }

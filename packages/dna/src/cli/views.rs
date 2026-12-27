@@ -47,7 +47,7 @@ pub struct Change {
 
 #[derive(Args)]
 pub struct Remove {
-    /// The view to take away, by name or identity
+    /// The view to take away, by name or identity. The first view of a store always stays
     name: String,
     /// Who takes it away, whom the view must include
     #[arg(long, env = "DNA_BY")]
@@ -166,6 +166,10 @@ pub fn bring_back(names: &Names<'_>, id: &str, by: Option<&str>) -> Vec<Vec<Word
         return vec![];
     };
     let entry = ask(json!({ "do": "view", "view": id }));
+    // What was erased does not come back.
+    if names.is_erased(&entry["removed_by"]).unwrap_or(true) {
+        return vec![];
+    }
     let rows = entry["includes"].as_array().into_iter().flatten();
     let included: Vec<&str> = rows.filter_map(|row| row["datum"].as_str()).collect();
     let its_own = || -> Option<Word> {
@@ -214,7 +218,7 @@ fn is_view(view: &Value, text: &str) -> bool {
 }
 
 /// How a person is named in the next command: as they were typed, where that leads to them in this view.
-fn as_typed(cli: &Cli<'_>, view: &str, typed: &str, person: &str) -> String {
+pub fn as_typed(cli: &Cli<'_>, view: &str, typed: &str, person: &str) -> String {
     match cli.names(Some(view)).person(typed) {
         Ok(found) if found == person => typed.into(),
         _ => person.into(),
@@ -224,7 +228,7 @@ fn as_typed(cli: &Cli<'_>, view: &str, typed: &str, person: &str) -> String {
 /// An identity, an alias, or a name stands for who it names in the view in use, also for one that this view does not
 /// include. Any other text stays, for DNA to look for in the other views. Who is acting is looked for first among
 /// those that the view includes.
-fn held_or_new(names: &Names<'_>, text: &str, acting: bool) -> Result<String, Stop> {
+pub fn held_or_new(names: &Names<'_>, text: &str, acting: bool) -> Result<String, Stop> {
     let reads = names.view_if_any().is_some() && !is_identity(text) && names.word(text)?.is_none();
     if reads && !text.trim().is_empty() {
         for any_case in [false, true] {
@@ -349,7 +353,7 @@ impl Add {
         Ok(json!({ "do": "new-view", "name": self.name, "by": by, "include": include, "reads": reads }))
     }
 
-    /// Whoever makes a view and is not in the one that it starts from would record what does not count in either.
+    /// Whoever makes a view and is not in the one that it starts from would record what neither includes.
     fn not_in(&self, from: &str) -> Stop {
         let message = format!(
             "the new view would start from the view {from}, which does not include {:?}. \
@@ -567,7 +571,7 @@ impl Change {
         if !gone.is_empty() {
             told.put(
                 "note",
-                "what the excluded ones recorded stays in the store, and no longer counts in this view",
+                "the view no longer includes what they recorded. It stays in the store",
             );
         }
         told.steps
@@ -608,6 +612,14 @@ fn acting(names: &Names<'_>, included: &[String], view: &str, text: &str) -> Res
             Err(Stop::offered(refused, Told::Include(vec![by], view.into())))
         }
     }
+}
+
+/// The refusal of a view that always stays, which nobody can remove, also when they are included. It is asked as what an
+/// erasure would do, which changes nothing.
+fn stays(names: &Names<'_>, view: &str, included: &[String]) -> Option<Stop> {
+    let by = included.first()?;
+    let request = json!({ "do": "erase", "datums": [view], "what": "whole", "only_tell": true, "by": by });
+    names.ask(&request).err().filter(|stop| cause(stop) == "view-stays")
 }
 
 /// The one of a view that a text names, to exclude it.
@@ -692,6 +704,11 @@ impl Show {
             told.put("removed_at", recording["at"].clone());
             told.put("removal", first.as_str());
         }
+        let is_erased = !removals.is_empty() && names.is_erased(&answer["removed_by"])?;
+        if is_erased {
+            told.put("marks", "erased");
+            told.put("note", "it was erased for good, so it cannot be brought back");
+        }
         let rows = |part: &str| -> Vec<Value> {
             let all = answer[part].as_array().into_iter().flatten();
             all.map(|row| {
@@ -730,7 +747,9 @@ impl Show {
         if was_excluded && !self.history {
             told.steps.command(&[shown, command(&["--history"])].concat(), None);
         }
-        if let Some(removal) = removals.first() {
+        if is_erased {
+            told.steps.offer(&["view", "list"], None);
+        } else if let Some(removal) = removals.first() {
             let views = views_of(&names)?;
             if let Some(other) = views.first().and_then(called) {
                 let words = vec![
@@ -773,7 +792,8 @@ impl Remove {
             .filter_map(|row| row["datum"].as_str())
             .map(Into::into)
             .collect();
-        let by = acting(&cli.names(Some(&id)), &included, &self.name, &self.by)?;
+        let by = acting(&cli.names(Some(&id)), &included, &self.name, &self.by)
+            .map_err(|stop| stays(&its_own, &id, &included).unwrap_or(stop))?;
         let views = views_of(&its_own)?;
         let others: Vec<&Value> = views.iter().filter(|view| view["id"] != id.as_str()).collect();
         // A view that includes who does this can also bring the other one back by the same name.
@@ -783,13 +803,13 @@ impl Remove {
             .find(knows)
             .or(others.first())
             .and_then(|view| called(view));
-        let used = match (self.view.as_deref(), other) {
-            (Some(used), other) if used == self.name || used == id => return Err(self.in_use(&by, other)),
-            (Some(used), _) | (None, Some(used)) => used,
-            (None, None) => return Err(self.in_use(&by, None)),
-        };
+        let used = self.view.as_deref().or(other).unwrap_or(&id);
+        if self.view.is_some() {
+            // Nothing is done in a view that was removed.
+            cli.names(Some(used)).view_entry()?;
+        }
         let request = json!({ "do": "remove", "datum": id, "by": by, "view": used });
-        let answer = its_own.ask(&request)?;
+        let answer = its_own.ask(&request).map_err(|stop| self.refused(stop, other))?;
         if cli.out.is_json() {
             cli.out.json(&answer);
             return Ok(());
@@ -813,30 +833,18 @@ impl Remove {
         Ok(())
     }
 
-    /// The view in use is not removed.
-    fn in_use(&self, by: &str, other: Option<&str>) -> Stop {
+    /// The view in use is not removed, so another one is named. The one that always stays has no such command.
+    fn refused(&self, stop: Stop, other: Option<&str>) -> Stop {
         let name = &self.name;
-        let (message, words) = match other {
-            Some(other) => (
-                format!("{name:?} is the view in use. Name another one with --view"),
-                [
-                    vec!["view".into(), "remove".into(), written(name)],
-                    command(&["--by", &self.by, "--view", other]),
-                ]
-                .concat(),
-            ),
-            None => (
-                format!("{name:?} is the only view of the store, so it is the one in use. Make another one first"),
-                vec![
-                    "view".into(),
-                    "add".into(),
-                    NAME.into(),
-                    "--by".into(),
-                    by.to_owned().into(),
-                ],
-            ),
+        let Some(other) = other.filter(|_| cause(&stop) == "view-in-use") else {
+            return stop;
         };
+        let message = format!("{name:?} is the view in use. Name another one with --view");
+        let words = [
+            vec!["view".into(), "remove".into(), written(name)],
+            command(&["--by", &self.by, "--view", other]),
+        ];
         let refused = json!({ "cause": "view-in-use", "message": message });
-        Stop::offered(refused, Told::Commands(vec![words], None))
+        Stop::offered(refused, Told::Commands(vec![words.concat()], None))
     }
 }

@@ -5,6 +5,7 @@ use crate::{
     ask::{person, to_exclude, Network, Reader, Refusal, Schema},
     datum::{vocabulary as v, Content, Id},
 };
+use std::rc::Rc;
 
 /// A person or program that the store holds, or a new one with this name.
 #[derive(Clone, Debug, PartialEq)]
@@ -210,6 +211,42 @@ pub fn is_removed_view<N: Network + ?Sized>(network: &N, view: Id) -> Result<boo
     }
     let now = network.last()?.map_or(0, |last| last.at);
     Reader::of_view_itself(network, view, now)?.is_away(view)
+}
+
+/// Whether a view that is there would be removed if some datums were, such as a removal of its removal.
+pub fn would_be_removed<N: Network + ?Sized>(network: &N, view: Id, removes: &[Id]) -> Result<bool, Refusal> {
+    if !network.roles(view)?.contains(&v::REMOVES) {
+        return Ok(removes.contains(&view));
+    }
+    let now = network.last()?.map_or(0, |last| last.at);
+    let its_own = Reader::of_view_itself(network, view, now)?;
+    let after = its_own.taking_as_removed(Rc::new(removes.to_vec()));
+    Ok(!is_removed_view(network, view)? && after.is_away(view)?)
+}
+
+/// The view that always stays: the first one of the store, or the oldest that is there when an older DNA let the first
+/// one go (capture#R1141).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lasting {
+    pub view: Id,
+    pub is_first: bool,
+}
+
+/// That view, when it would be gone if these were removed, whoever says so.
+pub fn lasting_among<N: Network + ?Sized>(network: &N, removes: &[Id]) -> Result<Option<Lasting>, Refusal> {
+    if removes.is_empty() {
+        return Ok(None);
+    }
+    for (at, view) in views(network)?.into_iter().enumerate() {
+        if !is_removed_view(network, view)? {
+            let goes = removes.contains(&view) || would_be_removed(network, view, removes)?;
+            return Ok(goes.then_some(Lasting {
+                view,
+                is_first: at == 0,
+            }));
+        }
+    }
+    Ok(None)
 }
 
 /// The views that were not removed.

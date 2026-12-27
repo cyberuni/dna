@@ -66,7 +66,7 @@ pub fn named(store: &dyn Store, failure: Failure) -> Failure {
     match Names::of(store) {
         Ok(names) => {
             let needs_a_view = matches!(failure.cause, "no-view" | "not-a-view");
-            let failure = failure.named(&names);
+            let failure = failure.called(store, &names).named(&names);
             match needs_a_view && views_there(store).is_ok_and(|all| all.is_empty()) {
                 true => Failure::new(failure.cause, NO_VIEW_YET),
                 false => failure,

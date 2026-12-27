@@ -31,7 +31,7 @@ Its **schema** answers the questions that a reader should not have to ask each t
 
 | It says | Example | On the command line or in a capture |
 | --- | --- | --- |
-| Whose datums count | Ada and her two agents | `dna view add notebook --by Ada --include Ada --include helper` |
+| Whose datums it includes | Ada and her two agents | `dna view add notebook --by Ada --include Ada --include helper` |
 | How a field is read | Job has one value at a time. Notes are all kept. | `reads`, `by rule` |
 | What an ordinary edit means | An edit of an age is a birthday. An edit of a text is a fix. | `edits as` |
 | What may be dropped | Replaced drafts | `may drop` |
@@ -70,7 +70,7 @@ With `--include` it starts with only those that you name. A name stands for the 
 dna view add plans --by Ada --include Ada --include helper
 ```
 
-The answer lists each new person under `new`. When two people have one name in different views, the command is refused and names both. Give the identity of the one you mean. The request above reads a name in the same way, and there letter case counts unless you add `"any_case": true`.
+The answer lists each new person under `new`. When two people have one name in different views, the command is refused and names both. Give the identity of the one you mean. The request above reads a name in the same way, and there letter case matters unless you add `"any_case": true`.
 
 ## A schema guides, it does not fence
 

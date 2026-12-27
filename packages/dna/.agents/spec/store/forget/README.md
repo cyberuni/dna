@@ -61,7 +61,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 flowchart TD
   Z([A request to erase])
   Z -->|E400: the actor may erase the datum| z1[Accepted, and nobody is given the content again]
-  Z -->|E401: the actor may not| z2[Refused]
+  Z -->|E401: the actor may not, or it is the view in use or the one that always stays| z2[Refused]
   Z -->|E402: the store never held the datum, or a field the request names| z3[Refused, naming it]
   Z -->|E403: a datum it names is already erased or dropped| z4[Told so, and that datum changes only as R1160 and R1162 say]
   Z -->|E895: it names no datum or no author, or an author or a reason the store does not hold or has dropped| z5[Refused, saying what is missing]
@@ -135,7 +135,7 @@ flowchart TD
   <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D151 -->
 - **R1165** (assumed) For the whole of a datum, what is left (R432) also names each datum that says why something was recorded that was erased, or why the datum was removed, merged, or put in a set, each datum that is merged with it, directly or through others, and each alias of it that stays and whose text can still be read. When a request names fields and does not ask for the whole, the answer also names each datum merged with it that still has a fact with something to read in one of the fields, with that field (E400).
   <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D151 -->
-- **R1166** (assumed) A request to erase the whole of the view in use is refused (E401).
+- **R1166** (assumed) A request to erase the whole of the view in use is refused. The view that always stays (capture#R1141) is not erased, neither as a whole nor only its content, whatever view is in use and whether one is named or not. Such a request is refused whole, also when it only asks what would be erased (R1164). The facts in its fields can still be erased (R1163) (E401).
   <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D151 -->
 - **R1177** (assumed) The answer to a request to erase names each datum that a fact which the request lists is about, and each fact that an earlier DNA erased whose connection to its value goes only now (R1160) (E400).
   <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D151 -->

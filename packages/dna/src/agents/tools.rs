@@ -226,13 +226,13 @@ pub fn all() -> Vec<Value> {
         tool(
             "dna_change_view",
             "Change whom a view includes",
-            "Include and exclude, all or nothing. What an excluded one recorded stays, and counts no longer from now on.",
+            "Include and exclude, all or nothing. The view no longer includes what an excluded one recorded. It stays in the store.",
             &["view"],
             json!({
                 "view": text("The view to change, by name or identity"),
                 "by": text("Who changes it, whom the view must include"),
                 "include": texts("Whose records are to come in: identities, names or aliases. A name that nobody has makes a new person"),
-                "exclude": texts("Whose records are to count no longer: identities, names or aliases of those that the view includes"),
+                "exclude": texts("Whose records the view is to include no longer: identities, names or aliases of those that the view includes"),
                 "any_case": any_case()
             }),
             adds(),
@@ -550,7 +550,8 @@ pub fn all() -> Vec<Value> {
             "Remove, or bring back",
             "Take a thing, a note, a fact, a list or a view away from now on. Nothing is deleted: it is in no search and no \
              list any more, no alias or name leads to it, and its identity still shows it. What links to it stays. The \
-             answer has the identity of the removal under `removal`. Give that as `datum` to bring back what it took away.",
+             answer has the identity of the removal under `removal`. Give that as `datum` to bring back what it took away. \
+             The first view of a store always stays.",
             &["datum"],
             json!({
                 "datum": text("The identity of what to remove, or of the removal to take back"),

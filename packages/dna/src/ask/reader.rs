@@ -41,6 +41,8 @@ pub struct Reader<'n, N: Network + ?Sized> {
     counts: Option<HashSet<Id>>,
     /// The view that is asked about itself, and whom it included when, which then says who counts.
     itself: Option<(Id, Rc<Times>)>,
+    /// These are taken as removed, to find out what would be there without them.
+    pub(super) without: Rc<Vec<Id>>,
     world_time: Option<WorldTime>,
     present: i64,
     /// These are the same at every moment of one question, so readers of other moments share them.
@@ -143,6 +145,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             only: Only::default(),
             counts,
             itself: None,
+            without: Rc::default(),
             world_time: settings.world_time,
             present,
             datums: Rc::default(),
@@ -211,6 +214,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             only: Only::default(),
             counts,
             itself: self.itself.clone(),
+            without: self.without.clone(),
             world_time: world_time.map(WorldTime::Point),
             present: moment.present,
             datums: self.datums.clone(),
@@ -262,10 +266,19 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
                     cut: self.cut,
                     present: self.present,
                 };
-                return Ok(Some(judge.at_moment(moment, &self.also, None)?));
+                let judge = judge.at_moment(moment, &self.also, None)?;
+                return Ok(Some(judge.taking_as_removed(self.without.clone())));
             }
         }
         Ok(None)
+    }
+
+    /// The same question, as it would be answered if these were removed too.
+    pub fn taking_as_removed(mut self, without: Rc<Vec<Id>>) -> Self {
+        self.without = without;
+        self.removed.borrow_mut().clear();
+        self.away.borrow_mut().clear();
+        self
     }
 
     /// The same question, when what everybody recorded counts.
@@ -458,6 +471,9 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     /// The removals that count and are in effect at a place on the timeline of a scope, for a datum or for what it
     /// replaced. A removal is a datum too, so it can be corrected, end, and be removed itself (R1032).
     pub(crate) fn removed_by(&self, id: Id, scope: Option<Id>, at: i64) -> Result<Vec<Id>, Refusal> {
+        if self.without.contains(&id) {
+            return Ok(vec![id]);
+        }
         if let Some(known) = self.removed.borrow().get(&(id, scope, at)) {
             return Ok(known.to_vec());
         }
@@ -467,6 +483,9 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
                 self.removed.borrow_mut().insert((id, scope, at), Rc::new(by.clone()));
                 return Ok(by);
             }
+        }
+        for one in self.without.iter() {
+            self.removed.borrow_mut().insert((*one, scope, at), Rc::new(vec![*one]));
         }
         let removals = self.removals_of(id, scope, at)?;
         if removals.is_empty() {

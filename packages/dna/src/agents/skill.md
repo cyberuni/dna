@@ -8,7 +8,7 @@ Use DNA for what should outlast this session: people, projects, machines, plans,
 dna view list
 ```
 
-A view says whose datums count. With none, make the first, and include yourself:
+A view says whom it includes. With none, make the first, and include yourself:
 
 ```sh
 dna init --by <user>

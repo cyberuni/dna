@@ -204,10 +204,6 @@ fn a_view_is_shown() {
 fn a_view_is_removed_and_brought_back() {
     let place = Place::new();
     place.run(&["init", "--by", "Ada"]).done();
-    let told = place.run(&["view", "remove", "main", "--by", "Ada"]);
-    refused(&told, "view-in-use");
-    place.follow(&told.help()[0], "Ada").done();
-
     place
         .run(&["view", "add", "side", "--by", "Ada", "--view", "main"])
         .done();
@@ -620,18 +616,17 @@ fn excluding_who_brought_a_view_back_does_not_take_it_away() {
         let views = listed["views"].as_array().unwrap().clone();
         views.iter().map(|one| text(&one["name"])).collect::<Vec<_>>()
     };
-    for (goes, other) in [("work", "main"), ("main", "work")] {
-        let gone = place.json(&["view", "remove", goes, "--by", "Bob", "--view", other]);
-        assert_eq!(there(), [other], "{gone}");
-        let removal = text(&gone["removal"]);
-        place
-            .run(&["datum", "remove", &removal, "--by", &ada, "--view", other])
-            .done();
-        place
-            .run(&["view", "change", goes, "--exclude", "Ada", "--by", "Bob"])
-            .done();
-        assert_eq!(there(), ["main", "work"]);
-    }
+    let (goes, other) = ("work", "main");
+    let gone = place.json(&["view", "remove", goes, "--by", "Bob", "--view", other]);
+    assert_eq!(there(), [other], "{gone}");
+    let removal = text(&gone["removal"]);
+    place
+        .run(&["datum", "remove", &removal, "--by", &ada, "--view", other])
+        .done();
+    place
+        .run(&["view", "change", goes, "--exclude", "Ada", "--by", "Bob"])
+        .done();
+    assert_eq!(there(), ["main", "work"]);
     place.run(&["init", "--by", "Bob"]).done();
 }
 
@@ -1031,4 +1026,171 @@ fn nothing_is_recorded_in_a_removed_view() {
         }
         place.run(&typed).done();
     }
+}
+
+/// capture#R1141, forget#R1166, reach#R1181: the first view always stays, and no command that cannot work is offered.
+#[test]
+fn the_first_view_always_stays() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Ada"]).done();
+    let ada = asked(&place, &json!({ "do": "views", "including": "Ada" }));
+    let (main, ada) = (text(&ada["views"][0]["id"]), text(&ada["including"]));
+    let erase = json!({ "do": "erase", "datums": [main], "by": ada, "what": "whole" }).to_string();
+    let capture = json!({ "do": "capture", "by": ada, "datums": [{ "connects": { "removes": main } }] }).to_string();
+    let check = |told: Told| {
+        refused(&told, "view-stays");
+        let said = format!("main ({main}) is the first view of this store, and always stays");
+        assert!(told.out.contains(&said), "{}", told.out);
+        for one in told.help() {
+            place.follow(&one, "Ada").done();
+        }
+    };
+    let stays = || {
+        for typed in [
+            &["view", "remove", "main", "--by", "Ada"][..],
+            &["view", "remove", &main, "--by", "Ada"],
+            &["view", "remove", "main", "--by", "Ada", "--view", "main"],
+            &["datum", "remove", "main", "--by", "Ada", "--view", "main"],
+            &["datum", "erase", &main, "--by", "Ada", "--view", "main"],
+            &["datum", "erase", &main, "--by", "Ada", "--view", "main", "--yes"],
+            &["do", &erase],
+            &["do", &capture],
+        ] {
+            check(place.run(typed));
+        }
+    };
+    stays();
+    let work = text(&place.json(&["view", "add", "work", "--by", "Ada"])["view"]);
+    stays();
+    let remove = ["view", "remove", "main", "--by", "Ada"];
+    check(place.run_in("work", &remove));
+    check(place.run(&[&remove[..], &["--view", "work"]].concat()));
+    place.run(&["view", "remove", "work", "--by", "Ada"]).done();
+    stays();
+    // It is so for somebody whom the view does not include too, who could not remove it once included.
+    check(place.run(&["view", "remove", "main", "--by", "Bob"]));
+    // Nothing is done in a view that was removed, also when it is named by its identity.
+    place
+        .run(&["view", "add", "side", "--by", "Ada", "--view", "main"])
+        .done();
+    for goes in ["side", "main"] {
+        let remove = ["view", "remove", goes, "--by", "Ada"];
+        refused(&place.run(&[&remove[..], &["--view", &work]].concat()), "removed-view");
+        refused(&place.run_in(&work, &remove), "removed-view");
+    }
+}
+
+/// capture#R1141: of two views that are removed at once, each asked in the other by its identity, the first one stays.
+#[test]
+fn of_two_views_removed_at_once_the_first_one_stays() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Ada"]).done();
+    let there = || text(&asked(&place, &json!({ "do": "views" }))["views"][0]["id"]);
+    let main = there();
+    for turn in 0..10 {
+        let other = text(&place.json(&["view", "add", &format!("v{turn}"), "--by", "Ada", "--view", &main])["view"]);
+        let go = |goes: &str, used: &str| place.run(&["view", "remove", goes, "--by", "Ada", "--view", used]);
+        let told = std::thread::scope(|scope| {
+            let first = scope.spawn(|| go(&main, &other));
+            let second = scope.spawn(|| go(&other, &main));
+            [first.join().unwrap(), second.join().unwrap()]
+        });
+        assert_eq!(told[0].status, 1, "{}", told[0].out);
+        assert_eq!((told[1].status, there()), (0, main.clone()), "{}", told[1].out);
+    }
+}
+
+/// reach#R1185: what was erased for good is said to be, and nothing is offered to bring it back.
+#[test]
+fn an_erased_view_is_not_offered_back() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Ada"]).done();
+    let made = place.json(&["view", "add", "work", "--by", "Ada"]);
+    let (work, ada) = (text(&made["view"]), text(&made["by"]));
+    place
+        .run(&["datum", "erase", &work, "--by", &ada, "--view", "main", "--yes"])
+        .done();
+    for told in [
+        place.run(&["view", "show", &work]),
+        place.run(&["datum", "add", "Tea", "--by", &ada, "--view", &work]),
+        place.run(&["view", "change", &work, "--include", "Bo", "--by", &ada]),
+        place.run(&["view", "remove", &work, "--by", &ada, "--view", "main"]),
+    ] {
+        assert!(told.out.contains("erased for good"), "{}", told.out);
+        assert!(!told.out.contains("datum remove"), "{}", told.out);
+        for one in told.help() {
+            place.follow(&one, &ada).done();
+        }
+    }
+}
+
+/// reach#R1177: what `init` offers works as it stands, whomever else the text can mean.
+#[test]
+fn what_init_offers_is_done_as_the_same_person() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Ada"]).done();
+    let ada = text(&asked(&place, &json!({ "do": "views", "including": "Ada" }))["including"]);
+    place.run(&["datum", "add", "Note", "--by", "Ada"]).done();
+    place.run(&["alias", "add", "Note", "Ada", "--by", &ada]).done();
+    let told = place.run(&["init", "--by", "Ada"]);
+    let offers = told.help();
+    assert_eq!(offers[0], format!("export DNA_BY={ada}"), "{}", told.out);
+    for one in &offers {
+        place.follow(one, "").done();
+    }
+
+    let place = Place::new();
+    place.run(&["init", "--by", "Ada"]).done();
+    place
+        .run(&["view", "change", "main", "--include", "Bob", "--by", "Ada"])
+        .done();
+    place.run(&["alias", "add", "Bob", "Ada", "--by", "Ada"]).done();
+    let told = place.run(&["init", "--by", "Ada"]);
+    refused(&told, "several-named");
+    assert!(
+        told.out.contains("can mean 2 persons: Ada (") && told.out.contains("and Bob ("),
+        "{}",
+        told.out
+    );
+    assert_eq!(told.help().len(), 2, "{}", told.out);
+    for one in told.help() {
+        let id = one.rsplit(' ').next().unwrap().to_owned();
+        let told = place.follow(&one, "");
+        assert!(told.out.contains(&format!("({id})")), "{}", told.out);
+        // The last one includes somebody else, and is the same for both.
+        for next in &told.help()[..2] {
+            place.follow(next, "").done();
+        }
+    }
+}
+
+/// reach#R1177: when no view includes the person, and their name stands for something there already, that is told, and
+/// each command says by an identity what it includes.
+#[test]
+fn init_tells_what_a_name_stands_for_that_no_view_includes() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Bob"]).done();
+    place.run(&["datum", "add", "Note", "--by", "Bob"]).done();
+    place.run(&["alias", "add", "Note", "Ada", "--by", "Bob"]).done();
+    let note = place.json(&["alias", "show", "Ada"])["datum"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let told = place.run(&["init", "--by", "Ada"]);
+    refused(&told, "not-included");
+    assert!(told.out.contains(&format!("stands for Note ({note})")), "{}", told.out);
+    assert_eq!(
+        help(&told),
+        [format!("dna view change main --include {note} --by <your-identity>")]
+    );
+    place.follow(&told.help()[0], "Bob").done();
+
+    for _ in 0..2 {
+        place.run(&["datum", "add", "Cy", "--by", "Bob"]).done();
+    }
+    let told = place.run(&["init", "--by", "Cy"]);
+    refused(&told, "not-included");
+    assert_eq!(told.help().len(), 2, "{}", told.out);
+    place.follow(&told.help()[1], "Bob").done();
+    place.run(&["init", "--by", "Cy"]).done();
 }

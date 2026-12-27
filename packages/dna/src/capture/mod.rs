@@ -8,7 +8,10 @@ mod view;
 pub use edit::{Edit, Edited, Meaning, Start};
 pub use remove::{RemoveRefusal, Removing};
 pub use unless::{Question, Unless};
-pub use view::{is_removed_view, runner, views, views_there, ChangeRefusal, ChangeView, NewView, Who};
+pub use view::{
+    is_removed_view, lasting_among, runner, views, views_there, would_be_removed, ChangeRefusal, ChangeView, Lasting,
+    NewView, Who,
+};
 
 use crate::{
     ask::{moment, person, Network, Refusal},
@@ -127,6 +130,8 @@ pub enum CaptureRefusal {
     },
     NothingIncluded,
     NameInUse(Id),
+    /// This view always stays (capture#R1141).
+    Stays(Lasting),
     /// This question, which must find nothing, found these, or a total.
     AlreadyThere {
         question: usize,
@@ -219,6 +224,9 @@ pub fn prepare<N: Network + ?Sized>(
             links,
         });
     }
+    if let Some(view) = lasting_view_gone(network, &datums)? {
+        return Err(CaptureRefusal::Stays(view));
+    }
     let named = |role: Id, to: Ref| resolve(None, role.into(), to, to);
     let recording = Recording {
         id: recording,
@@ -230,6 +238,25 @@ pub fn prepare<N: Network + ?Sized>(
     unless::check(network, &capture.unless, now)?;
     datums.push(as_datum(&recording, datums.iter().map(|datum| datum.id)));
     Ok(Written { datums, recording })
+}
+
+/// The view that always stays, when these new datums would take it away: by what they remove, or by a removal that they
+/// correct or withdraw. A correction can say that a removal ended or begins later, so none is taken to go on.
+fn lasting_view_gone<N: Network + ?Sized>(network: &N, datums: &[Datum]) -> Result<Option<Lasting>, Refusal> {
+    let mut changed = vec![];
+    for datum in datums {
+        for id in datum.all(v::REPLACES).chain(datum.all(v::WITHDRAWS)) {
+            if network.find(id)?.is_some_and(|one| one.is_removal()) {
+                changed.push(id);
+            }
+        }
+    }
+    let removed = datums.iter().flat_map(|datum| datum.all(v::REMOVES));
+    let all: Vec<Id> = removed.chain(changed.iter().copied()).collect();
+    match lasting_among(network, &changed)? {
+        Some(view) => Ok(Some(view)),
+        None => lasting_among(network, &all),
+    }
 }
 
 /// Whoever replaces a fact names the things and fields that it names, or it would hide the fact and be found by

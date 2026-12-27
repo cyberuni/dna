@@ -1,5 +1,5 @@
 //! Whether a view is there, and whom a text names in the views, against a plain version made from the words of the spec
-//! (ask#R1147, capture#R1136, R1137, store#R25, R30, R31).
+//! (ask#R1147, capture#R1136, R1137, R1141, store#R25, R30, R31).
 //!
 //! `VIEW_WORLDS=5000` tries more random histories than a test run does.
 
@@ -47,9 +47,17 @@ struct View {
     name: String,
     includes: BTreeSet<String>,
     removals: Vec<Removal>,
+    /// Those of the removals that are records of an erasure, which nothing takes back.
+    erasures: Vec<String>,
 }
 
 impl View {
+    /// The removals that somebody can ask to remove.
+    fn own_removals(&self) -> Vec<String> {
+        let ids = self.removals.iter().map(|one| one.id.clone());
+        ids.filter(|id| !self.erasures.contains(id)).collect()
+    }
+
     fn removed_by<'a>(&'a self, id: &'a str) -> impl Iterator<Item = &'a Removal> + 'a {
         let of_it = self.removals.iter().filter(move |one| one.of == id && one.counts);
         of_it.filter(|one| !self.is_removed(&one.id))
@@ -92,7 +100,35 @@ impl World {
         self.change(request).unwrap_or_else(|why| panic!("{request}: {why:?}"))
     }
 
-    fn new(store: Box<dyn Store>) -> Self {
+    /// A store in which the first view was removed, as an older DNA let it be. The removal is recorded before the datum is
+    /// said to be a view, because DNA now refuses it afterwards.
+    fn put_removed_view(&mut self, ada: &str) {
+        let capture = |world: &mut World, datums: Value| {
+            let told = world.done(&json!({ "do": "capture", "by": ada, "datums": datums }));
+            text(&told["ids"][0])
+        };
+        let view = capture(
+            self,
+            json!([
+                { "key": "view", "content": "old" }, { "connects": { "view": "#view", "includes": ada } },
+            ]),
+        );
+        let removal = capture(self, json!([{ "connects": { "removes": view } }]));
+        capture(self, json!([{ "connects": { "typed": view, "type": "view" } }]));
+        self.views.push(View {
+            id: view.clone(),
+            name: "old".into(),
+            includes: [ada.to_owned()].into(),
+            removals: vec![Removal {
+                id: removal,
+                of: view,
+                counts: true,
+            }],
+            erasures: vec![],
+        });
+    }
+
+    fn new(store: Box<dyn Store>, is_older: bool) -> Self {
         let mut world = World {
             store,
             now: START,
@@ -100,8 +136,14 @@ impl World {
             people: vec![],
             aliases: vec![],
         };
-        let first =
-            world.done(&json!({ "do": "new-view", "name": "main", "by": "ada", "include": ["ada", "bob", "cy"] }));
+        let mut by = "ada".to_owned();
+        if is_older {
+            let told =
+                world.done(&json!({ "do": "capture", "by": "#ada", "datums": [{ "key": "ada", "content": "ada" }] }));
+            by = text(&told["ids"][0]);
+            world.put_removed_view(&by);
+        }
+        let first = world.done(&json!({ "do": "new-view", "name": "main", "by": by, "include": [by, "bob", "cy"] }));
         let ada = text(&first["by"]);
         let all = world.told(&json!({ "do": "get", "ids": world.included(&first) }));
         for one in all["datums"].as_array().unwrap() {
@@ -132,6 +174,7 @@ impl World {
             name: name.into(),
             includes: self.included(made).into_iter().collect(),
             removals: vec![],
+            erasures: vec![],
         });
     }
 
@@ -158,6 +201,24 @@ impl World {
         }
     }
 
+    /// The view that always stays: the first one that is there.
+    fn lasting(&self) -> usize {
+        self.there()[0]
+    }
+
+    /// Whether a view would be gone after one more removal, by somebody whose word counts for it.
+    fn would_go(&mut self, view: usize, at: usize, of: &str) -> bool {
+        let was_there = self.views[view].is_there();
+        self.views[at].removals.push(Removal {
+            id: "tried".into(),
+            of: of.into(),
+            counts: true,
+        });
+        let is_there = self.views[view].is_there();
+        self.views[at].removals.pop();
+        was_there && !is_there
+    }
+
     fn there(&self) -> Vec<usize> {
         (0..self.views.len()).filter(|at| self.views[*at].is_there()).collect()
     }
@@ -169,81 +230,91 @@ impl World {
         let by = self.people[by].0.clone();
         let view = self.views[at].id.clone();
         let is_in = self.views[at].includes.contains(&by);
-        match dice.roll(10) {
+        match dice.roll(11) {
             // Through the request that removes, which refuses.
             0..=3 => {
                 let mut of = vec![view.clone()];
-                of.extend(self.views[at].removals.iter().map(|one| one.id.clone()));
+                of.extend(self.views[at].own_removals());
                 let of = dice.one(&of);
-                let there = self.there();
-                let used = dice.one(&there);
+                // A program can ask in any view by its identity, also in one that was removed.
+                let used = dice.roll(self.views.len());
                 let ask = json!({ "do": "remove", "datum": of, "by": by, "view": self.views[used].id });
                 let was_removed = self.views[at].is_removed(&of);
+                let lasting = self.lasting();
+                let stays = self.would_go(lasting, at, &of);
+                let leaves = self.would_go(used, at, &of);
                 let told = self.change(&ask);
                 let context = format!("{ask}: {told:?}");
+                assert_eq!(
+                    stays,
+                    told.as_ref().is_err_and(|why| why.cause == "view-stays"),
+                    "R1141: {context}"
+                );
                 match told {
                     Ok(told) => {
-                        assert!(is_in, "R1137: {context}");
+                        assert!(is_in && !leaves, "R1137: {context}");
                         assert!(!was_removed, "R1135: {context}");
                         self.views[at].removals.push(Removal {
                             id: text(&told["removal"]),
                             of,
                             counts: true,
                         });
-                        assert!(
-                            !self.there().is_empty() && self.views[used].is_there(),
-                            "R1137: {context}"
-                        );
-                    }
-                    Err(why) if !is_in || was_removed => {
-                        let is_said = match why.cause {
-                            "not-allowed" => !is_in,
-                            "already-removed" => was_removed,
-                            other => other == "view-in-use",
-                        };
-                        assert!(is_said, "{context}");
+                        assert!(self.views[lasting].is_there(), "R1141: {context}");
                     }
                     Err(why) => {
-                        // It is refused only when it would take away the view in use, or the last one.
-                        assert_eq!(why.cause, "view-in-use", "{context}");
-                        self.views[at].removals.push(Removal {
-                            id: "tried".into(),
-                            of,
-                            counts: true,
-                        });
-                        assert!(
-                            !self.views[used].is_there() || self.there().is_empty(),
-                            "R1137: {context}"
-                        );
-                        self.views[at].removals.pop();
+                        let is_said = match why.cause {
+                            "view-stays" => stays,
+                            "not-allowed" => !is_in,
+                            "already-removed" => was_removed,
+                            "erased" => of == view && !self.views[at].erasures.is_empty(),
+                            "view-in-use" => leaves || of == self.views[used].id,
+                            _ => false,
+                        };
+                        assert!(is_said, "R1137: {context}");
                     }
                 }
                 context
             }
             // A removal that a program captured itself counts for a view that includes its author at that point.
             4 => {
-                let Some(last) = self.views[at].removals.last().map(|one| one.id.clone()) else {
+                let Some(last) = self.views[at].own_removals().pop() else {
                     return String::new();
                 };
                 let of = dice.one(&[view, last]);
-                self.views[at].removals.push(Removal {
-                    id: "tried".into(),
-                    of: of.clone(),
-                    counts: is_in,
-                });
-                let is_none_left = self.there().is_empty();
-                self.views[at].removals.pop();
-                if is_none_left {
-                    return String::new();
-                }
+                let lasting = self.lasting();
+                let stays = self.would_go(lasting, at, &of);
                 let ask = json!({ "do": "capture", "by": by, "datums": [{ "connects": { "removes": of } }] });
                 let told = self.change(&ask);
+                let is_refused = told.as_ref().is_err_and(|why| why.cause == "view-stays");
+                assert_eq!(stays, is_refused, "R1141: {ask}: {told:?}");
                 if let Ok(told) = &told {
                     self.views[at].removals.push(Removal {
                         id: text(&told["ids"][0]),
                         of,
                         counts: is_in,
                     });
+                }
+                format!("{ask}: {told:?}")
+            }
+            // An erasure of the whole view, by who runs the store. It removes the view for good, whoever is included.
+            5 if dice.roll(4) == 0 => {
+                let ada = self.people[0].0.clone();
+                let what = dice.one(&[json!("whole"), Value::Null]);
+                let ask = json!({ "do": "erase", "by": ada, "datums": [view], "what": what });
+                let stays = self.lasting() == at;
+                let told = self.change(&ask);
+                let is_refused = told.as_ref().is_err_and(|why| why.cause == "view-stays");
+                assert_eq!(stays, is_refused, "R1166: {ask}: {told:?}");
+                if let (Ok(told), true) = (&told, what == json!("whole")) {
+                    // The record of it removes the view. One that was erased before has it already.
+                    if let Some(record) = told["record"].as_str() {
+                        self.views[at].erasures.push(record.into());
+                        self.views[at].removals.push(Removal {
+                            id: record.into(),
+                            of: view,
+                            counts: true,
+                        });
+                    }
                 }
                 format!("{ask}: {told:?}")
             }
@@ -354,8 +425,9 @@ fn worlds(of: u64) -> std::ops::Range<u64> {
 }
 
 fn check_world(seed: u64, store: Box<dyn Store>) {
+    // Every third store is older.
     let mut dice = Dice(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
-    let mut world = World::new(store);
+    let mut world = World::new(store, seed.is_multiple_of(3));
     let mut steps = vec![];
     for _ in 0..24 {
         steps.push(world.step(&mut dice));
@@ -376,4 +448,95 @@ fn it_is_so_in_a_file_too() {
         let folder = tempfile::tempdir().unwrap();
         check_world(seed, Box::new(Sqlite::open(&folder.path().join("a.dna")).unwrap()));
     }
+}
+
+/// capture#R1141, forget#R1166: the first view stays, whoever asks and in whatever way.
+fn check_the_first_view_stays(store: Box<dyn Store>, is_older: bool) {
+    let mut world = World::new(store, is_older);
+    let lasting = world.lasting();
+    let (main, ada) = (world.views[lasting].id.clone(), world.people[0].0.clone());
+    let (work, cy) = (world.views[lasting + 1].id.clone(), world.people[2].0.clone());
+    let refused = |world: &mut World, ask: Value| {
+        let before = world.told(&json!({ "do": "recent" }));
+        let why = world.change(&ask).expect_err("R1141: refused");
+        assert_eq!(why.cause, "view-stays", "{ask}: {why:?}");
+        let said = match is_older {
+            true => format!("main ({main}) is the oldest view that is left"),
+            false => format!("main ({main}) is the first view"),
+        };
+        assert!(why.message.starts_with(&said), "{}", why.message);
+        assert_eq!(world.told(&json!({ "do": "recent" })), before, "nothing is recorded");
+    };
+    let other = world.done(&json!({ "do": "capture", "by": ada, "datums": [{ "content": "other" }] }));
+    let other = text(&other["ids"][0]);
+    for by in [&ada, &cy] {
+        for view in [&main, &work] {
+            refused(
+                &mut world,
+                json!({ "do": "remove", "datum": main, "by": by, "view": view }),
+            );
+        }
+        for removes in [json!(main), json!([other, main])] {
+            let datums = json!([{ "connects": { "removes": removes } }]);
+            refused(&mut world, json!({ "do": "capture", "by": by, "datums": datums }));
+        }
+    }
+    for what in [json!("whole"), Value::Null] {
+        for view in [Value::Null, json!(main), json!(work)] {
+            let ask = json!({ "do": "erase", "datums": [work, main], "by": ada, "what": what, "view": view });
+            refused(&mut world, ask);
+        }
+    }
+    // The others can go, and then it is there alone.
+    let others: Vec<String> = world.views[lasting + 1..].iter().map(|one| one.id.clone()).collect();
+    for view in others {
+        world.done(&json!({ "do": "remove", "datum": view, "by": ada, "view": main }));
+    }
+    let there = world.told(&json!({ "do": "views" }));
+    assert_eq!(there["views"].as_array().unwrap().len(), 1, "{there}");
+    assert_eq!(there["views"][0]["id"], main.as_str());
+}
+
+#[test]
+fn the_first_view_stays() {
+    for is_older in [false, true] {
+        check_the_first_view_stays(Box::new(Memory::default()), is_older);
+        let folder = tempfile::tempdir().unwrap();
+        let file = Sqlite::open(&folder.path().join("a.dna")).unwrap();
+        check_the_first_view_stays(Box::new(file), is_older);
+    }
+}
+
+/// capture#R1141: a first view that an older DNA removed and that was brought back does not go again by what is done to
+/// the removal that brought it back.
+fn check_a_view_that_is_back(store: Box<dyn Store>) {
+    let mut world = World::new(store, true);
+    let (old, main) = (world.views[0].id.clone(), world.views[1].id.clone());
+    let (removal, ada) = (world.views[0].removals[0].id.clone(), world.people[0].0.clone());
+    let back = world.done(&json!({ "do": "remove", "datum": removal, "by": ada, "view": main }));
+    let back = text(&back["removal"]);
+    let other = world.done(&json!({ "do": "capture", "by": ada, "datums": [{ "content": "other" }] }));
+    let other = text(&other["ids"][0]);
+    let raw = |connects: Value| json!({ "do": "capture", "by": ada, "datums": [{ "connects": connects }] });
+    for ask in [
+        json!({ "do": "remove", "datum": back, "by": ada, "view": main }),
+        raw(json!({ "removes": back })),
+        raw(json!({ "withdraws": back })),
+        raw(json!({ "replaces": back, "removes": other })),
+        raw(json!({ "replaces": back, "removes": removal, "ends at": "#recording" })),
+    ] {
+        let why = world.change(&ask).expect_err("R1141: refused");
+        assert_eq!(why.cause, "view-stays", "{ask}: {why:?}");
+        let said = format!("old ({old}) is the first view");
+        assert!(why.message.starts_with(&said), "{}", why.message);
+    }
+    // The other one is no longer the oldest that is there.
+    world.done(&json!({ "do": "remove", "datum": main, "by": ada, "view": old }));
+}
+
+#[test]
+fn a_first_view_that_is_back_stays() {
+    check_a_view_that_is_back(Box::new(Memory::default()));
+    let folder = tempfile::tempdir().unwrap();
+    check_a_view_that_is_back(Box::new(Sqlite::open(&folder.path().join("a.dna")).unwrap()));
 }

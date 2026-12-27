@@ -6,7 +6,7 @@ use super::{
     run::{Cli, Stop, Told},
     shown::Shown,
     steps::{self, called, written, IDENTITY, NAME, YOU},
-    views::{cause, included_as, name_the_new},
+    views::{as_typed, cause, held_or_new, included_as, name_the_new},
 };
 use clap::Args;
 use serde_json::{json, Value};
@@ -21,18 +21,24 @@ pub struct Init {
     by: Option<String>,
 }
 
-/// Several persons with one name, with the same command for each of them.
-fn each_person(stop: Stop) -> Stop {
-    let refused = match &stop {
+/// Several persons whom a text can mean, with the same command for each of them.
+fn each_person(cli: &Cli<'_>, names: &Names<'_>, by: &str, stop: Stop) -> Stop {
+    let mut refused = match &stop {
         Stop::Refused(refused) | Stop::Offered(refused, _) if cause(&stop) == "several-named" => refused.clone(),
         _ => return stop,
     };
-    let found = refused["found"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str);
-    let commands = found.take(MOST_OFFERED).map(|id| {
+    let found = refused["found"].as_array().cloned().unwrap_or_default();
+    let shown = found.len().min(MOST_OFFERED);
+    if let Ok(all) = cli.named(names, &found[..shown]) {
+        let mut all: Vec<&str> = all.iter().filter_map(Value::as_str).collect();
+        if shown < found.len() {
+            all.push("others");
+        }
+        let (count, all) = (found.len(), all.join(" and "));
+        let message = format!("{by:?} can mean {count} persons: {all}. Say which one you are by the identity");
+        refused["message"] = message.into();
+    }
+    let commands = found.iter().take(MOST_OFFERED).filter_map(Value::as_str).map(|id| {
         let words = ["init", "--by", id];
         words.into_iter().map(|word| word.to_owned().into()).collect()
     });
@@ -69,7 +75,7 @@ impl Init {
                 }
                 // Somebody else made it at the same time, or it was removed.
                 Err(stop) if cause(&stop) == "name-in-use" => {}
-                Err(stop) => return Err(stop),
+                Err(stop) => return Err(each_person(cli, &names, by, stop)),
             }
             views = ask(json!({ "do": "views", "most": 1, "including": by }))?;
         }
@@ -94,7 +100,9 @@ impl Init {
                 let includes = first["includes"].as_array().into_iter().flatten();
                 let includes: Vec<&str> = includes.filter_map(Value::as_str).collect();
                 let found = included_as(&names, first["id"].as_str().unwrap_or_default(), &includes, by)?;
-                its_own.only_one(by, found).map_err(each_person)?
+                its_own
+                    .only_one(by, found)
+                    .map_err(|stop| each_person(cli, &its_own, by, stop))?
             }
         };
         if let Some(person) = person {
@@ -104,18 +112,46 @@ impl Init {
             return Err(Names::not_a_person(by));
         }
         let view = called(first).unwrap_or_default();
-        let message = format!("no view of this store includes {by:?}. Somebody whom it includes can include you");
-        let refused = json!({ "cause": "not-included", "message": message });
-        let words = vec![
-            "view".into(),
-            "change".into(),
-            written(view),
-            "--include".into(),
-            by.to_owned().into(),
-            "--by".into(),
-            IDENTITY.into(),
-        ];
-        Err(Stop::offered(refused, Told::Commands(vec![words], None)))
+        let mut message = format!("no view of this store includes {by:?}. Somebody whom it includes can include you");
+        // The text can stand for something there already, which may not be this person.
+        let held: Vec<Value> = match held_or_new(&its_own, by, false) {
+            Ok(text) if text == by => vec![],
+            Ok(id) => vec![id.into()],
+            Err(Stop::Refused(refused) | Stop::Offered(refused, _)) if refused["cause"] == "several-named" => {
+                refused["found"].as_array().cloned().unwrap_or_default()
+            }
+            Err(stop) => return Err(stop),
+        };
+        let shown = &held[..held.len().min(MOST_OFFERED)];
+        if !shown.is_empty() {
+            let all = cli.named(&its_own, shown)?;
+            let mut all: Vec<&str> = all.iter().filter_map(Value::as_str).collect();
+            if shown.len() < held.len() {
+                all.push("others");
+            }
+            let all = all.join(" and ");
+            message += &format!(". In the view {view}, {by:?} stands for {all}. If that is not you, use another name");
+        }
+        let mut refused = json!({ "cause": "not-included", "message": message });
+        if !held.is_empty() {
+            refused["found"] = held.clone().into();
+        }
+        let include = |who: &str| -> Vec<steps::Word> {
+            vec![
+                "view".into(),
+                "change".into(),
+                written(view),
+                "--include".into(),
+                who.to_owned().into(),
+                "--by".into(),
+                IDENTITY.into(),
+            ]
+        };
+        let commands = match shown.is_empty() {
+            true => vec![include(by)],
+            false => shown.iter().filter_map(Value::as_str).map(include).collect(),
+        };
+        Err(Stop::offered(refused, Told::Commands(commands, None)))
     }
 
     fn told(
@@ -162,6 +198,8 @@ impl Init {
         let set = std::env::var("DNA_VIEW").ok();
         let names_it = has_others || set.is_some_and(|set| set != name && set != id);
         let used = names_it.then_some(name);
+        // The other commands read an alias first, so the text can mean another one there.
+        let by = &as_typed(cli, id, by, person);
         told.steps.export("DNA_BY", by);
         told.steps.offer(&["datum", "add", "Buy milk", "--by", by], used);
         let include = vec![

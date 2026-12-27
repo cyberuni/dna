@@ -1130,6 +1130,8 @@ Cold judge, 2026-12-26, fourth round on dna#100 (decisions#D162, decisions#D163)
 
 the review of dna#147 found that an alias made a second person (F151) Updated through the command: text.
 
+the owner answered Q107 on 2026-12-26: "include" in place of "count" for what a view includes Updated through the command: text.
+
 ## R896
 
 Agent's choice, 2026-12-24 (decisions#D123). An addition by someone who does not count has no effect (store#R18), and a second person with the name of a voice could not be told from the first.
@@ -1906,6 +1908,10 @@ the judge of the mended statements found it, after the review of dna#147 Updated
 
 the second round of the judge found it, after the review of dna#147 Updated through the command: text.
 
+F163 of the second review of dna#147 Updated through the command: text.
+
+the judge of the specs, in the round after the second review of dna#147 (J18, J22) Updated through the command: text.
+
 ## R1184
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
@@ -1926,6 +1932,10 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
+F162 of the second review of dna#147 Updated through the command: text.
+
+the judge of the specs, in the round after the second review of dna#147 (J21) Updated through the command: text.
+
 ## R1181
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
@@ -1933,6 +1943,10 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 Cold judge, 2026-12-26, first round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
 Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+the owner answered Q103 on 2026-12-26: the view `main` can never be removed or erased, in place of the check for the last view (dna#147, decisions#D162). F162 of its review: a view that was erased cannot come back. Updated through the command: text.
+
+the judge of the specs, in the round after the second review of dna#147 (J17) Updated through the command: text.
 
 ## R1182
 
@@ -1961,3 +1975,7 @@ the second round of the judge found it, after the review of dna#147 Updated thro
 the third round of the judge found it, after the review of dna#147 Updated through the command: text.
 
 the third round of the judge found it, after the review of dna#147 Updated through the command: text.
+
+F162 of the second review of dna#147 Updated through the command: text.
+
+the judge of the specs, in the round after the second review of dna#147 (J22) Updated through the command: text.

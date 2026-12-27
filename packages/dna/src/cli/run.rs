@@ -383,7 +383,9 @@ fn after_refusal(refused: &Value, store: Option<&str>) -> Vec<String> {
         sent: None,
     });
     match refused["cause"].as_str().unwrap_or_default() {
-        "no-view" | "not-a-view" | "not-a-view-yet" | "name-in-use" => steps.offer(&["view", "list"], None),
+        "no-view" | "not-a-view" | "not-a-view-yet" | "name-in-use" | "view-stays" => {
+            steps.offer(&["view", "list"], None)
+        }
         "not-held" | "another-store" | "not-an-identity" | "result-not-known" => {
             steps.offer(&["change", "recent"], None)
         }

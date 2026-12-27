@@ -1076,6 +1076,10 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 the review of dna#147 found that an alias made a second person (F151) Updated through the command: text.
 
+the owner answered Q104 on 2026-12-26, that an alias goes on as it does (decisions#D162), and the words said too much Updated through the command: text.
+
+the judge of the specs, in the round after the second review of dna#147 (J20) Updated through the command: text.
+
 ## R32
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.

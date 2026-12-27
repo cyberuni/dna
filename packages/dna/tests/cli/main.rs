@@ -295,7 +295,10 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
     );
 
     let threads = place.run(&["thread", "list", "--view", "chat"]).done();
-    assert!(threads.starts_with("threads[1]{id,name,by,at}:\n"), "R578: {threads}");
+    assert!(
+        threads.starts_with("threads[1]{id,name,by,recorded_at}:\n"),
+        "R578: {threads}"
+    );
     let views = place.run(&["view", "list"]).done();
     assert!(views.starts_with("views[1]{id,name,includes}:\n"), "R578: {views}");
     let changes = place.run(&["change", "recent", "--most", "1"]).done();
@@ -309,7 +312,7 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
     }
 
     let posted = place.run(&["thread", "post", &thread, "again", "--by", &me]).done();
-    for part in ["message: ", "by: ", "point: ", "at: "] {
+    for part in ["message: ", "by: ", "point: ", "recorded_at: "] {
         assert!(posted.contains(part), "R579: {posted}");
     }
     let added = place.run(&["datum", "add", "x", "--by", &me]).done();
@@ -321,7 +324,11 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
     let as_json = place.run(&["store", "show", "--format", "json"]).done();
     let as_json: Value = serde_json::from_str(&as_json).unwrap();
     let sent = place.run(&["do", r#"{"do":"about"}"#, "--format", "json"]).done();
-    assert_eq!(as_json, serde_json::from_str::<Value>(&sent).unwrap(), "R576");
+    let mut sent: Value = serde_json::from_str(&sent).unwrap();
+    let last = sent["last"].as_object_mut().unwrap();
+    let at = last.remove("at").unwrap();
+    last.insert("recorded_at".into(), at);
+    assert_eq!(as_json, sent, "R576, R1178");
     assert!(as_json.get("help").is_none(), "R576");
 
     let status = place.run(&["service", "status"]).done();

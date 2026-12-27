@@ -1800,6 +1800,8 @@ The review of [dna#143](https://github.com/cyberuni/dna/pull/143), 2026-12-27, d
 
 [dna#157](https://github.com/cyberuni/dna/issues/157), 2026-12-26, from the review of [dna#154](https://github.com/cyberuni/dna/pull/154): another person of the same name was told as said again, and a plan for another day as the same plan. The words are the agent's choice. Updated: text.
 
+[dna#157](https://github.com/cyberuni/dna/issues/157), 2026-12-27, from the judge's round after the merge of [dna#164](https://github.com/cyberuni/dna/pull/164): the statement did not say whose missing name leaves out the name before a removal (J28), whether an erasure that leaves a name is meant (J29), and whether a member and a set that were both erased are one reason or two (J30). The words now say what DNA does already. No behavior changed. The words are the agent's. Updated through the command: text.
+
 ## R1082
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.

@@ -957,6 +957,58 @@ fn what_ends_or_removes_a_datum_reaches_what_was_derived_from_its_replacement() 
     }
 }
 
+/// R830: what tells of a thing names it as its subject, its member, or what it is of, and goes with it in each case.
+#[test]
+fn a_removed_thing_reaches_what_was_derived_from_all_that_tells_of_it() {
+    let mut w = World::new();
+    let [ann, trip, note, bo] = ["Ann", "a trip", "a note", "Bo"].map(|name| w.named(name));
+    let member = NewDatum::new().link(v::MEMBER, ann).link(v::SET, trip);
+    let member = w.put(member);
+    let typed = w.put(NewDatum::new().link(v::TYPED, ann).link(v::TYPE, v::NAME));
+    let word = w.named("ann-lee");
+    let alias = w.put(NewDatum::new().link(v::ALIAS, word).link(v::OF, ann));
+    let merge = w.put(NewDatum::new().link(v::OF, note).link(v::DUPLICATE, bo));
+    let remark = w.put(NewDatum::fact(member, v::WHY).with("she asked"));
+    let read_member = w.put(read(member));
+    // The set gives its members, so it changes too.
+    let sources = [member, typed, alias, remark, read_member, trip];
+    let answers = sources.map(|source| w.answer(&[source]));
+    let of_merge = w.answer(&[merge]);
+    let on_answer = w.answer(&[answers[0]]);
+    let removal = w.put(NewDatum::new().link(v::REMOVES, ann));
+    let mut stale = answers.to_vec();
+    stale.push(on_answer);
+    for one in &stale {
+        assert_eq!(w.state(*one), State::Stale, "R1152: {one:?}");
+    }
+    assert_eq!(w.state(of_merge), State::Fresh);
+    assert_eq!(w.found(Some(&[removal])), stale, "R830");
+    // One removal takes both that were merged, and the merge goes with them.
+    let both = NewDatum::new().link(v::REMOVES, note).link(v::REMOVES, bo);
+    let both = w.put(both);
+    assert_eq!(w.state(of_merge), State::Stale);
+    assert_eq!(w.found(Some(&[both])), [of_merge], "R830");
+}
+
+/// R1152: a removed thing is looked for at the time of a reading, which may not have been known at the moment read.
+#[test]
+fn a_reading_of_a_removed_thing_as_of_a_day_that_was_not_known_is_unclear() {
+    let mut w = World::new();
+    let ann = w.named("Ann");
+    let before = w.point();
+    let day = w.named("2020-06-01");
+    let reading = w.put(read(ann).link(v::STARTS_AT, day).link(v::SEEN_AT, before));
+    let answer = w.answer(&[reading]);
+    let is_unclear = |report: &Report| {
+        let causes: Vec<Cause> = report.because.iter().map(|one| one.cause).collect();
+        assert_eq!(causes, [Cause::CannotTell(Why::UnclearMoment)], "{report:?}");
+    };
+    is_unclear(&w.report(answer));
+    let removal = w.put(NewDatum::new().link(v::REMOVES, ann));
+    is_unclear(&w.report(answer));
+    assert_eq!(w.found(Some(&[removal])), [answer]);
+}
+
 #[test]
 fn a_timeline_reaches_what_was_derived_from_its_scope() {
     let mut w = World::new();

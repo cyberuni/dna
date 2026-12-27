@@ -2,7 +2,7 @@
 
 use super::{given::joined, is_reading, FreshRefusal, Judge, Report, State};
 use crate::{
-    ask::{Kept, Network, Reader, Refusal, Toward},
+    ask::{Kept, Network, Reader, Refusal, Toward, TELLS_OF},
     datum::{vocabulary as v, Datum, Id},
 };
 use std::{
@@ -219,9 +219,12 @@ fn reached<N: Network + ?Sized>(reader: &Reader<'_, N>, from: &[Id]) -> Result<B
             let (mut open, mut seen) = (joined(reader, id)?, HashSet::new());
             while let Some(one) = open.pop() {
                 if seen.insert(one) {
-                    touched.insert(one);
+                    // A member that goes is missing from its set.
+                    touched.extend(givers(reader, &*reader.held(one)?, &joined)?);
                     touched.extend(readings(reader, one, |_| true)?);
-                    open.extend(reader.attached(one, v::SUBJECT)?);
+                    for role in TELLS_OF {
+                        open.extend(reader.attached(one, role)?);
+                    }
                 }
             }
         }

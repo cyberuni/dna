@@ -23,7 +23,7 @@ use std::{
     hash::{Hash, Hasher},
 };
 
-const TABLES_IN_WORDS: [(&str, &str); 16] = [
+const TABLES_IN_WORDS: [(&str, &str); 17] = [
     ("datum", "the table of the datums"),
     ("recording", "the table of the recordings"),
     ("attached", "the table of what connects each datum"),
@@ -32,6 +32,7 @@ const TABLES_IN_WORDS: [(&str, &str); 16] = [
     ("brought", "the table of what is brought into each view"),
     ("brought_other", "the table of the views of each datum"),
     ("taken_over", "the table of the views that a replacement takes over"),
+    ("view_name", "the table of the names of the views"),
     ("handle", "the table of the aliases"),
     ("erasing", "the table of what is being erased"),
     ("copying", "the table of the copies that are being made"),
@@ -572,6 +573,7 @@ impl Sqlite {
         }
 
         self.check_words(checked, expected)?;
+        self.check_view_names(checked)?;
 
         let aliases = "select count(*) from handle where datum not in (select id from recording)";
         let mut count = self.file.query_row(aliases, [], |row| row.get::<_, i64>(0))? as u64;
@@ -596,6 +598,29 @@ impl Sqlite {
         if !agrees || count != aliases_held {
             checked.note("the table of the aliases does not agree with the datums", &[]);
         }
+        Ok(())
+    }
+
+    fn check_view_names(&self, checked: &mut Checked) -> Result<(), Refusal> {
+        let mut named = vec![];
+        for (_, entry) in self.attached(v::VIEW, Some(v::TYPE))? {
+            if let Some(entry) = self.find(entry)? {
+                let made = self.view_made_by(&entry)?;
+                named.extend(made.map(|(view, text)| (stored(entry.id), stored(view), text)));
+            }
+        }
+        named.sort_unstable();
+        let mut find = self
+            .file
+            .prepare("select entry, view, text from view_name order by entry")?;
+        let kept = find.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+        if kept.collect::<Result<Vec<_>, _>>().is_ok_and(|kept| kept == named) {
+            return Ok(());
+        }
+        checked.note(
+            "the table of the names of the views does not agree with the datums",
+            &[],
+        );
         Ok(())
     }
 

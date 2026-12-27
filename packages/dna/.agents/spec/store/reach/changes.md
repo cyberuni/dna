@@ -1728,6 +1728,8 @@ The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161), decisions#D180): the role `recorded in`. Updated: text.
 
+Independent review, 2026-12-27, F290: a store of 0.1.0 can have a field `recorded in`, so the role is `recorded in view`. Updated: text.
+
 ## R1047
 
 The brief of the work asked that a long list stops at 30 with the total, 2026-12-25 (decisions#D148). The limits of the count and of JSON are the agent's choice. Added.
@@ -2295,3 +2297,5 @@ Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cy
 Cold judge, 2026-12-27, first round: J8. Updated: text.
 
 Cold judge, 2026-12-27, third round: J17. Updated: text.
+
+Independent review, 2026-12-27, F290: a store of 0.1.0 can have a field `recorded in`, so the role is `recorded in view`. Updated: text.

@@ -132,6 +132,29 @@ pub trait Network {
     fn find(&self, id: Id) -> Result<Option<Datum>, Refusal>;
     /// Each datum that connects `to`, with the role it does so in, by datum and then by role.
     fn attached(&self, to: Id, role: Option<Id>) -> Result<Vec<(Id, Id)>, Refusal>;
+    /// Looks at the views one after the other, in no order, until `is_enough` says so. A view that was typed twice comes twice.
+    fn go_through_views(&self, is_enough: &mut dyn FnMut(Id) -> Result<bool, Refusal>) -> Result<(), Refusal> {
+        for (_, typing) in self.attached(v::VIEW, Some(v::TYPE))? {
+            let view = self.find(typing)?.and_then(|datum| datum.one(v::TYPED));
+            if view.map(&mut *is_enough).transpose()? == Some(true) {
+                break;
+            }
+        }
+        Ok(())
+    }
+    /// The first view whose content is this text, also one that was removed.
+    fn view_called(&self, text: &str) -> Result<Option<Id>, Refusal> {
+        for (_, typing) in self.attached(v::VIEW, Some(v::TYPE))? {
+            let Some(view) = self.find(typing)?.and_then(|datum| datum.one(v::TYPED)) else {
+                continue;
+            };
+            let datum = self.find(view)?;
+            if datum.is_some_and(|datum| matches!(datum.content(), Some(Content::Text(name)) if name == text)) {
+                return Ok(Some(view));
+            }
+        }
+        Ok(None)
+    }
     /// Every role in which some datum connects `to`. It leaves out `recorded`, which the recording itself tells.
     /// Most datums are connected by nothing else, so this one question saves asking for each role.
     fn roles(&self, to: Id) -> Result<Vec<Id>, Refusal> {

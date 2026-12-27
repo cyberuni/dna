@@ -148,6 +148,43 @@ fn a_capture_that_sets_up_views_itself_is_recorded_in_the_first() {
     assert_eq!(both.last()["view"], made["keys"]["one"], "R1251");
 }
 
+/// Both stores find a view by its name alike, whatever was captured by hand (capture#R1252, ask#R1147).
+#[test]
+fn the_name_of_a_view_leads_to_the_first_one_that_has_it() {
+    let (mut both, main, mission, ada) = Both::two();
+    let thing = both.say(&ada, Some("main"));
+    let typed = |of: &str| json!({ "connects": { "typed": of, "type": "view" } });
+    // The same name twice, a view that has no text, and a thing that becomes a view later.
+    let datums = json!([
+        { "key": "again", "content": "mission" }, typed("#again"),
+        { "key": "number", "content": 7 }, typed("#number"),
+        { "key": "none" }, typed("#none"),
+        typed(thing.as_str().unwrap()),
+    ]);
+    let made = both.ask(json!({ "do": "capture", "by": ada, "datums": datums, "view": "main" }));
+    for (name, view) in [
+        ("main", Some(main.as_str())),
+        ("mission", Some(&mission)),
+        ("a thing", thing.as_str()),
+        ("Mission", None),
+        ("7", None),
+        ("", None),
+    ] {
+        let asked = json!({ "do": "capture", "by": ada, "datums": [{ "content": "x" }], "view": name });
+        match view {
+            Some(view) => {
+                both.ask(asked);
+                assert_eq!(both.last()["view"], view, "{name}");
+            }
+            None => assert_eq!(both.refused(asked), "not-a-view", "{name}"),
+        }
+    }
+    // An erased view has no name any more. The other one of that name is found then.
+    both.ask(json!({ "do": "erase", "datums": [mission], "by": ada, "view": "main" }));
+    both.say(&ada, Some("mission"));
+    assert_eq!(both.last()["view"], made["keys"]["again"]);
+}
+
 #[test]
 fn every_request_that_records_says_where() {
     let (mut both, main, mission, ada) = Both::two();
@@ -205,7 +242,7 @@ fn the_view_of_a_recording_changes_no_answer() {
             answers.push(answer);
         }
         // Only the role itself tells it.
-        let asked = json!({ "do": "connecting", "connects": [{ "to": main, "role": "recorded in" }], "asked": { "view": "main" } });
+        let asked = json!({ "do": "connecting", "connects": [{ "to": main, "role": "recorded in view" }], "asked": { "view": "main" } });
         let found = both.ask(asked)["answers"][0]["datums"].as_array().unwrap().len();
         assert_eq!(found, 2 + usize::from(view == Some("main")), "R1254");
         told.push(answers);
@@ -255,7 +292,7 @@ fn a_recording_read_as_a_datum_connects_its_view() {
     let recording = both.last()["id"].clone();
     let got = both.ask(json!({ "do": "get", "ids": [recording] }));
     assert_eq!(
-        got["datums"][0]["connects"]["recorded in"],
+        got["datums"][0]["connects"]["recorded in view"],
         json!([main]),
         "R1250, R1254: {got}"
     );

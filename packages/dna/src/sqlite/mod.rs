@@ -383,6 +383,9 @@ impl Sqlite {
             few: 1000,
             bearing: RefCell::default(),
         };
+        if form > 0 && form < VIEWS_FORM {
+            store.name_views()?;
+        }
         if form < newest {
             store.file.pragma_update(None, "user_version", newest)?;
         }
@@ -507,6 +510,9 @@ impl Sqlite {
                 number(view)
             ])?;
         self.bring(written)?;
+        for datum in &written.datums {
+            self.name_view(datum)?;
+        }
         for alias in written.datums.iter().flat_map(|datum| datum.all(v::ALIAS)) {
             if let Some(Content::Text(text)) = self.find(alias)?.and_then(|datum| datum.content().cloned()) {
                 let mut keep = self.file.prepare_cached("insert or ignore into handle values (?, ?)")?;
@@ -580,6 +586,8 @@ impl Sqlite {
                 self.unindex_text(id, &text, gone)?;
                 self.file
                     .execute("delete from handle where text = ? and datum = ?", params![text, id])?;
+                self.file
+                    .execute("delete from view_name where text = ? and view = ?", params![text, id])?;
             }
             if let Some(was) = self.find(*one)? {
                 self.unplace(&was)?;
@@ -943,6 +951,27 @@ impl Network for Sqlite {
         }
         found.sort_unstable_by_key(|(role, id)| (*id, *role));
         Ok(found)
+    }
+
+    fn go_through_views(&self, is_enough: &mut dyn FnMut(Id) -> Result<bool, Refusal>) -> Result<(), Refusal> {
+        let mut find = self
+            .file
+            .prepare_cached("select datum from attached where target = ? and role = ?")?;
+        // Read one by one, because mostly the first two will do.
+        for entry in find.query_map([stored(v::VIEW), stored(v::TYPE)], |row| number(row, 0))? {
+            let view = self.find(entry?)?.and_then(|datum| datum.one(v::TYPED));
+            if view.map(&mut *is_enough).transpose()? == Some(true) {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    fn view_called(&self, text: &str) -> Result<Option<Id>, Refusal> {
+        let mut find = self
+            .file
+            .prepare_cached("select view from view_name where text = ? order by entry limit 1")?;
+        Ok(find.query_row([text], |row| number(row, 0)).optional()?)
     }
 
     /// Goes from one role to the next in the index, so a datum that millions connect takes no longer.

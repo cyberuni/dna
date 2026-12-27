@@ -224,3 +224,52 @@ fn a_new_name_beside_a_datum_that_has_it_is_refused() {
     }
     assert_eq!(place.run(&["view", "list"]).done(), before, "nothing was kept");
 }
+
+/// `words-0.1.0.dna` was written by the program of the release 0.1.0. Tom has a value in a field `recorded in` and one in a
+/// field `recorded in view`, and each of the two texts is an alias of another datum. Neither was a word of DNA then.
+#[test]
+fn a_store_of_0_1_0_keeps_what_it_calls_as_dna_calls_the_view_of_a_recording() {
+    let place = Place::new();
+    let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/words-0.1.0.dna");
+    std::fs::copy(fixture, place.store()).unwrap();
+    let run = |typed: &[&str]| place.run(&[typed, &["--view", "chat"]].concat());
+    let me = place.json(&["view", "list"])["views"][0]["includes"][0].clone();
+    let me = me.as_str().unwrap();
+
+    // The word has a longer name, so the text goes on leading to what it led to (R1255).
+    let shown = run(&["fact", "show", "tom", "recorded in"]).done();
+    assert!(shown.contains("1999"), "{shown}");
+    let shown = run(&["alias", "show", "recorded in"]).done();
+    assert!(shown.contains("Tape"), "{shown}");
+    run(&["fact", "change", "tom", "recorded in=2001", "--by", me]).done();
+    let shown = run(&["fact", "show", "tom", "recorded in"]).done();
+    assert!(shown.contains("2001") && !shown.contains("1999"), "{shown}");
+
+    // The text that is the word itself is refused with both, and never read as the word without saying so.
+    let mut fields = vec![];
+    for typed in [
+        &["fact", "show", "tom", "recorded in view"][..],
+        &["fact", "change", "tom", "recorded in view=Oslo", "--by", me],
+        &["fact", "add", "tom", "recorded in view=Oslo", "--by", me],
+        &["datum", "show", "recorded in view"],
+    ] {
+        let told = run(typed);
+        assert_eq!(told.status, 1, "{typed:?}: {}", told.out);
+        assert!(told.out.contains("several-named"), "{typed:?}: {}", told.out);
+        let told = run(&[typed, &["--format", "json"]].concat());
+        let refused: serde_json::Value = serde_json::from_str(&told.err).unwrap();
+        let found = refused["found"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{refused}"))
+            .clone();
+        assert_eq!(found[0], "recorded in view", "{refused}");
+        fields.push(found[1].as_str().unwrap().to_owned());
+    }
+    // By its identity it is as before, and all of Tom is still shown.
+    let shown = run(&["fact", "show", "tom", &fields[0]]).done();
+    assert!(shown.contains("Rome"), "{shown}");
+    let shown = run(&["fact", "show", "tom"]).done();
+    assert!(shown.contains("Rome") && shown.contains("2001"), "{shown}");
+    let shown = run(&["datum", "show", &fields[3]]).done();
+    assert!(shown.contains("Film"), "{shown}");
+}

@@ -3,7 +3,7 @@
 use super::{renamed, Failure};
 use crate::{
     ask::{Network, Reader, Reading},
-    capture::{is_removed_view, is_view, views},
+    capture::{is_removed_view, is_view},
     datum::{vocabulary as v, Content, Id, Kind},
     store::Store,
 };
@@ -147,23 +147,20 @@ impl<'s> Names<'s> {
     /// A view by its identity or its name.
     pub fn view(&self, text: Option<&str>) -> Result<Option<Id>, Failure> {
         let Some(text) = text else { return Ok(None) };
-        // Each command that records names its view, mostly by identity, so that is not looked for among all views.
         if let Some(id) = self.given(text) {
             if is_view(self.store, id)? {
                 return Ok(Some(id));
             }
         }
-        for id in views(self.store)? {
-            if self.said(id)?.as_deref() == Some(text) {
-                if is_removed_view(self.store, id)? {
-                    let id = self.text(id);
-                    let message = format!("the view {text:?} was removed. Its identity is {id}");
-                    return Err(Failure::found("removed-view", message, vec![id]));
-                }
-                return Ok(Some(id));
-            }
+        let Some(id) = self.store.view_called(text)? else {
+            return Err(Failure::new("not-a-view", format!("the store has no view {text:?}")));
+        };
+        if is_removed_view(self.store, id)? {
+            let id = self.text(id);
+            let message = format!("the view {text:?} was removed. Its identity is {id}");
+            return Err(Failure::found("removed-view", message, vec![id]));
         }
-        Err(Failure::new("not-a-view", format!("the store has no view {text:?}")))
+        Ok(Some(id))
     }
 
     pub fn said(&self, id: Id) -> Result<Option<String>, Failure> {

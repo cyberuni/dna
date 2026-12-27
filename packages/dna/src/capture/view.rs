@@ -3,7 +3,7 @@
 use super::{Capture, CaptureRefusal, Meaning, NewDatum, Ref};
 use crate::{
     ask::{person, to_exclude, Network, Reader, Refusal, Schema},
-    datum::{vocabulary as v, Content, Id},
+    datum::{vocabulary as v, Id},
 };
 use std::rc::Rc;
 
@@ -39,11 +39,8 @@ impl NewView {
                 person(*id)?;
             }
         }
-        for view in views(network)? {
-            let datum = network.find(view)?;
-            if datum.is_some_and(|datum| datum.content() == Some(&Content::Text(self.name.clone()))) {
-                return Err(CaptureRefusal::NameInUse(view));
-            }
+        if let Some(view) = network.view_called(&self.name)? {
+            return Err(CaptureRefusal::NameInUse(view));
         }
         let mut datums = vec![NewDatum::saying(self.name.as_str())];
         datums.push(NewDatum::new().link(v::TYPED, Ref::New(0)).link(v::TYPE, v::VIEW));
@@ -275,19 +272,15 @@ pub fn view_to_record_in<N: Network + ?Sized>(network: &N, named: Option<Id>) ->
             false => Err(Refusal::NotAView(named)),
         };
     }
-    let mut only = None;
-    for (_, typing) in network.attached(v::VIEW, Some(v::TYPE))? {
-        let Some(view) = network.find(typing)?.and_then(|datum| datum.one(v::TYPED)) else {
-            continue;
-        };
+    let (mut only, mut are_several) = (None, false);
+    network.go_through_views(&mut |view| {
         if only != Some(view) && !is_removed_view(network, view)? {
-            if only.is_some() {
-                return Ok(None);
-            }
+            are_several = only.is_some();
             only = Some(view);
         }
-    }
-    Ok(only)
+        Ok(are_several)
+    })?;
+    Ok(only.filter(|_| !are_several))
 }
 
 /// The person who runs the store: the author of the first view (R20).

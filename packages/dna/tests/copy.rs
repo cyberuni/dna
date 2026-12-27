@@ -745,6 +745,12 @@ fn a_check_finds_a_row_of_a_view_that_was_taken_out_or_added() {
             brought,
         ),
         ("update recording set view = 900000".into(), "is not in the store"),
+        ("delete from view_name".into(), "the names of the views"),
+        ("update view_name set text = 'other'".into(), "the names of the views"),
+        (
+            format!("insert into view_name values (900000, {tom}, 'Tom')"),
+            "the names of the views",
+        ),
     ]
     .into_iter()
     .enumerate()

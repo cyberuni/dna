@@ -10,24 +10,54 @@ use crate::{
         Network, Refusal,
     },
     capture::Written,
-    datum::Id,
+    datum::{vocabulary as v, Content, Datum, Id},
 };
-use rusqlite::OptionalExtension;
+use rusqlite::{params, OptionalExtension};
 use std::collections::HashMap;
 
 /// Since form 7. `source` is the entry that brings `datum` into `view`. With `history`, it does so only for a question that
 /// asks for history. `brought_other` is the way back from a thing to the views. `taken_over` has the views that an entry is
-/// in beside its own, because it replaced one that is in them.
+/// in beside its own, because it replaced one that is in them. `view_name` has the text of each view, by the entry that makes it one.
 pub(super) const TABLES: &str = "
 create table brought (view integer, datum integer, source integer, history integer not null, primary key (view, datum, source)) without rowid;
 create table brought_other (datum integer, view integer, primary key (datum, view)) without rowid;
 create table taken_over (datum integer, view integer, primary key (datum, view)) without rowid;
+create table view_name (entry integer primary key, view integer not null, text text not null);
+create index view_called on view_name (text);
 ";
 
 /// The recordings of an earlier form name no view, so nothing is worked out for them.
 pub(super) const COLUMN: &str = "alter table recording add column view integer";
 
 impl Sqlite {
+    /// The entry makes something a view when it says so, and this gives that with its text.
+    pub(super) fn view_made_by(&self, entry: &Datum) -> Result<Option<(Id, String)>, Refusal> {
+        let Some(view) = entry.one(v::TYPED).filter(|_| entry.connects(Some(v::TYPE), v::VIEW)) else {
+            return Ok(None);
+        };
+        Ok(match self.find(view)?.and_then(|datum| datum.content().cloned()) {
+            Some(Content::Text(text)) => Some((view, text)),
+            _ => None,
+        })
+    }
+
+    /// Notes the name of what the entry makes a view, so that it is found by it. Its text never changes, and can be erased.
+    pub(super) fn name_view(&self, entry: &Datum) -> Result<(), Refusal> {
+        if let Some((view, text)) = self.view_made_by(entry)? {
+            let mut keep = self.file.prepare_cached("insert into view_name values (?, ?, ?)")?;
+            keep.execute(params![stored(entry.id), stored(view), text])?;
+        }
+        Ok(())
+    }
+
+    /// The same for the views of a store of an earlier form.
+    pub(super) fn name_views(&self) -> Result<(), Refusal> {
+        for (_, entry) in self.attached(v::VIEW, Some(v::TYPE))? {
+            self.find(entry)?.map(|entry| self.name_view(&entry)).transpose()?;
+        }
+        Ok(())
+    }
+
     /// What a datum names in key roles. Its content is not read.
     pub(super) fn keys(&self, id: Id) -> Result<Option<Keys>, Refusal> {
         if id.is_vocabulary() {

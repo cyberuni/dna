@@ -151,9 +151,17 @@ pub fn bring_back(names: &Names<'_>, id: &str, by: Option<&str>) -> Vec<Vec<Word
         if let Some(known) = others["including"].as_str() {
             return included.contains(&known).then(|| by.to_owned().into());
         }
+        if included.contains(&by) {
+            return Some(by.to_owned().into());
+        }
         let asked = json!({ "view": id });
-        let found = ask(json!({ "do": "named", "name": by, "any_case": true, "among": "included", "asked": asked }));
-        match strings(&found["datums"]).as_slice() {
+        let named = ask(json!({ "do": "named", "name": by, "any_case": true, "among": "included", "asked": asked }));
+        let aliased = ask(json!({ "do": "alias", "alias": by, "any_case": true, "asked": asked }));
+        let mut found = [strings(&named["datums"]), strings(&aliased["datums"])].concat();
+        found.retain(|one| included.contains(&one.as_str()));
+        found.sort_unstable();
+        found.dedup();
+        match found.as_slice() {
             [one] => Some(one.clone().into()),
             _ => None,
         }

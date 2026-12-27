@@ -1,6 +1,7 @@
 //! `init`: the first view of a store, and the person who makes it (reach#R1177).
 
 use super::{
+    links::MOST_OFFERED,
     names::Names,
     run::{Cli, Stop, Told},
     shown::Shown,
@@ -13,23 +14,11 @@ use serde_json::{json, Value};
 /// What the first view is called.
 const FIRST: &str = "main";
 
-/// How many views that seem to include a person are asked how they read the name.
-const MOST_READ: usize = 20;
-
 #[derive(Args)]
 pub struct Init {
     /// Who you are: the name that others will see. It is recorded with everything that you add
     #[arg(long, env = "DNA_BY")]
     by: Option<String>,
-}
-
-/// The person that a view includes under this text, when it includes one.
-fn included(names: &Names<'_>, text: &str) -> Result<Option<String>, Stop> {
-    match names.person(text) {
-        Ok(id) => Ok(names.included()?.contains(&id).then_some(id)),
-        Err(stop) if ["not-included", "no-such-included"].contains(&cause(&stop)) => Ok(None),
-        Err(stop) => Err(stop),
-    }
 }
 
 impl Init {
@@ -47,7 +36,7 @@ impl Init {
         let names = cli.names(None);
         // Only the views that can include this person are read, however many there are.
         let ask = |request: Value| names.ask(&request);
-        let mut views = ask(json!({ "do": "views", "most": MOST_READ, "including": by }))?;
+        let mut views = ask(json!({ "do": "views", "most": 1, "including": by }))?;
         if views["count"] == 0 {
             let request = json!({
                 "do": "new-view", "name": FIRST, "by": by, "include": [by], "any_case": true,
@@ -60,7 +49,7 @@ impl Init {
                 Err(stop) if cause(&stop) == "name-in-use" => {}
                 Err(stop) => return Err(stop),
             }
-            views = ask(json!({ "do": "views", "most": MOST_READ, "including": by }))?;
+            views = ask(json!({ "do": "views", "most": 1, "including": by }))?;
         }
         let listed = views["views"].as_array().map(Vec::as_slice).unwrap_or_default();
         let Some(first) = listed.first() else {
@@ -75,12 +64,31 @@ impl Init {
             ];
             return Err(Stop::offered(refused, Told::Commands(vec![words], None)));
         };
-        let is_there = views["including"].is_string() || views["several"].is_array();
-        for view in listed.iter().filter(|_| is_there) {
-            let its_own = cli.names(view["id"].as_str());
-            if let Some(person) = included(&its_own, by)? {
-                return self.told(cli, store, &its_own, view, &person, views["count"] != 1);
+        let ids = |all: &Value| -> Vec<String> {
+            let all = all.as_array().into_iter().flatten().filter_map(Value::as_str);
+            all.map(Into::into).collect()
+        };
+        // The service says whom the text names, and gives the views that include them, the one set up first at the front.
+        let mut named = ids(&views["several"]);
+        if named.len() > 1 {
+            let its_own = ids(&first["includes"]);
+            named.retain(|one| its_own.contains(one));
+            if named.len() != 1 {
+                let found = ids(&views["several"]);
+                let message =
+                    format!("{by:?} is not clear: several persons have this name. Give the identity of yours");
+                let refused = json!({ "cause": "several-named", "message": message, "found": found });
+                let commands = found.iter().take(MOST_OFFERED).map(|id| {
+                    let words = ["init", "--by", id];
+                    words.into_iter().map(|word| word.to_owned().into()).collect()
+                });
+                return Err(Stop::offered(refused, Told::Commands(commands.collect(), None)));
             }
+        }
+        named.extend(views["including"].as_str().map(Into::into));
+        if let [person] = named.as_slice() {
+            let its_own = cli.names(first["id"].as_str());
+            return self.told(cli, store, &its_own, first, person, views["count"] != 1);
         }
         let view = called(first).unwrap_or_default();
         let message = format!("no view of this store includes {by:?}. Somebody whom it includes can include you");

@@ -238,7 +238,7 @@ flowchart TD
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
 - **R1132** (assumed) A request to remove a removal brings back what that removal took away, as far as nothing else removes it. When the removal had itself brought something back, that is removed again. Of several merged datums of which one was erased as a whole since, the others come back, and the erased one stays removed. The answer says which datums are there again and which are removed, and by what those still are (E910).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
-- **R1133** (assumed) Anyone can remove what somebody else recorded. The removal counts for the questions that count its author, as a correction does, and for no others. So a removal by somebody whom the view in use does not include is recorded and changes nothing there, and the answer says so (E910).
+- **R1133** (assumed) Anyone can remove what somebody else recorded. The removal counts for the questions that count its author, as a correction does, and for no others. Only for the removal of a view does the view itself decide this (ask#R1147). So a removal by somebody whom the view in use does not include is recorded and changes nothing there, and the answer says so (E910).
   <!-- ail sdd.from: UC51, ask#R1032; sdd.decided-by: decisions#D151 -->
 - **R1134** (assumed) A request to remove is refused for a word of the starting vocabulary, a recording, a record of an erasure, a drop, or a copy (K35 of the parent), a merge, a part of a view, and a withdrawal. The refusal names the cause (E911).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->

@@ -1066,6 +1066,8 @@ Cold judge, 2026-12-26, fourth round on dna#100 (decisions#D162, decisions#D163)
 
 the review of dna#147 found that an alias made a second person (F151) Updated through the command: text.
 
+the judge of the mended statements found it, after the review of dna#147 Updated through the command: text.
+
 ## R31
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.

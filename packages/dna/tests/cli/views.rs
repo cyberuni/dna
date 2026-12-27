@@ -916,3 +916,71 @@ fn the_datums_of_several_views_offer_a_view() {
         assert_eq!(told.status, 0, "{one}: {}", told.out);
     }
 }
+
+/// reach#R1177: a person who is included is told, whatever else has their name, and two of one name are not guessed at.
+#[test]
+fn init_again_finds_who_is_included() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Ada"]).done();
+    place.run(&["datum", "add", "Note", "--by", "Ada"]).done();
+    let ada = text(&asked(&place, &json!({ "do": "views", "including": "Ada" }))["including"]);
+    let alias = place.run(&["alias", "add", "Note", "Ada", "--by", &ada]);
+    assert_eq!(alias.status, 0, "{}", alias.out);
+    let again = place.run(&["init", "--by", "Ada"]);
+    assert!(again.out.contains(&format!("by: Ada ({ada})")), "{}", again.out);
+
+    let other = asked(
+        &place,
+        &json!({ "do": "capture", "by": ada, "datums": [{ "content": "Ada" }] }),
+    );
+    let other = text(&other["ids"][0]);
+    asked(
+        &place,
+        &json!({ "do": "change-view", "view": "main", "by": ada, "include": [other] }),
+    );
+    let told = place.run(&["init", "--by", "Ada"]);
+    refused(&told, "several-named");
+    let offers = told.help();
+    assert!(
+        offers.len() == 2 && offers[0].contains(&ada) && offers[1].contains(&other),
+        "{offers:?}"
+    );
+    for one in &offers {
+        place.follow(one, "Ada").done();
+    }
+}
+
+/// reach#R1185: who acts is offered as the author when the removed view alone knows them, by identity or by alias.
+#[test]
+fn a_removed_view_offers_the_author_that_it_includes() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Ada"]).done();
+    place
+        .run(&["view", "add", "work", "--by", "Bob", "--include", "Bob"])
+        .done();
+    let bob = text(&asked(&place, &json!({ "do": "views", "including": "Bob" }))["including"]);
+    place
+        .run(&["alias", "add", "Bob", "chief", "--by", "Bob", "--view", "work"])
+        .done();
+    place
+        .run(&["view", "remove", "work", "--by", "Bob", "--view", "main"])
+        .done();
+    for by in [bob.as_str(), "Bob", "chief"] {
+        let told = place.run(&["datum", "add", "Tea", "--by", by, "--view", "work"]);
+        refused(&told, "removed-view");
+        assert!(
+            told.help()[0].contains(&format!("--by {bob} --view main")),
+            "{}",
+            told.out
+        );
+    }
+    place
+        .follow(
+            &place
+                .run(&["view", "change", "work", "--include", "Cy", "--by", "chief"])
+                .help()[0],
+            "",
+        )
+        .done();
+    assert!(place.run(&["view", "list"]).done().contains("work"));
+}

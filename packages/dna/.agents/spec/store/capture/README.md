@@ -43,7 +43,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail sdd.decided-by: decisions#D86 -->
   - **UC3.8** (assumed) The capture would remove the view that always stays, or leave a view that includes nobody: refused (E925).
     <!-- ail sdd.decided-by: decisions#D162 -->
-  - **UC3.9** (assumed) The capture names as its view a datum that is no view: refused (E926).
+  - **UC3.9** (assumed) The capture names as its view a datum that is no view and replaced none: refused (E926).
     <!-- ail sdd.decided-by: decisions#D180 -->
 
 ### **UC4** (induced) — Correct what was recorded wrongly (A1.1, A6.1, A10.1)
@@ -109,7 +109,7 @@ flowchart TD
   C -->|E106: DNA or the machine stops before confirming| cut[Kept whole or not at all]
   C -->|E112: a question that must find nothing finds something| there[Refused, naming what was found]
   C -->|E925: it would remove the view that always stays, or leave a view with nobody| lasting[Refused, saying why]
-  C -->|E926: what it names as its view is no view| noview[Refused, naming what it named]
+  C -->|E926: what it names as its view is no view, and replaced none| noview[Refused, naming what it named]
   C -->|E113: such a question cannot be answered, or cannot tell| unsure[Refused, saying why]
   X([An edit of a fact])
   X -->|E107: something happened| follows[A new fact follows the named one]

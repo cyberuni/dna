@@ -562,6 +562,8 @@ Merge of the reworked definition, 2026-12-27: What replaced a view is a view for
 
 2026-12-27. A reader who saw only the specs read a withdrawn replacement, and one of a list and a view, as refused. Said anew. Updated: text.
 
+Cold judge, 2026-12-27, by the rule of [Q152](https://github.com/cyberuni/dna/pull/174#issuecomment-8121941576): passed, with wording left (J1, in UC3.9 and E926). Updated: text.
+
 ## R1253
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.

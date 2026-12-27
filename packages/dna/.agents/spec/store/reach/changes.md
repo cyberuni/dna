@@ -2200,6 +2200,8 @@ Read again before the judge, 2026-12-27, against a later withdrawal, removal and
 
 Ten cases that a reader answered from the specs alone, 2026-12-27: said more plainly. Updated: text.
 
+Cold judge, 2026-12-27, by the rule of [Q152](https://github.com/cyberuni/dna/pull/174#issuecomment-8121941576): passed, with wording left (J2). Updated: text.
+
 ## R1182
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D163). The form is the agent's choice. Added.
@@ -2315,6 +2317,8 @@ Cold judge, 2026-12-27, next round: J20. The rule is said anew. Updated: text.
 Cold judge, 2026-12-27, last round: J21. Updated: text.
 
 Read again before the judge, 2026-12-27, against a later withdrawal, removal and replacement: a view that lost everybody is not one that never included anybody, and what is said at the edges. Updated: text.
+
+Cold judge, 2026-12-27, by the rule of [Q152](https://github.com/cyberuni/dna/pull/174#issuecomment-8121941576): passed, with wording left (J3). Updated: text.
 
 ## R1258
 

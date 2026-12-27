@@ -1,4 +1,4 @@
-//! A small and slow version of the new views, written from the words of the spec (store#K61 to K66), and from nothing else.
+//! A small and slow version of the new views, written from the words of the spec (store#K61 to K72), and from nothing else.
 //! Later steps are compared with it. So it uses nothing of DNA, not even its words, and it decides by itself what holds.
 //!
 //! It keeps every datum in one list and goes round until nothing changes any more. A world of some fifty entries is enough.
@@ -83,6 +83,20 @@ pub struct World {
 /// A place on the timeline of a scope.
 type Placed = (Option<At>, i64);
 
+/// How a link names what it leads to. Of what is only named, nothing leads on. A list or a view on a list leads no further.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum How {
+    Named,
+    Listed,
+    Included,
+}
+
+/// The datums on a way back from a correction, from the newest on, each with the views that it says on this way.
+type Back = Vec<(At, Vec<At>)>;
+
+/// A link in a view, from something to something.
+type Hangs = ((At, How), (At, How));
+
 /// What is in each view and what is seen in it, at one moment.
 pub struct Answers<'w> {
     world: &'w World,
@@ -96,6 +110,12 @@ pub struct Answers<'w> {
     changes: Vec<Vec<Option<Role>>>,
     /// Those that are one, as the first of them.
     one: Vec<At>,
+    /// K69. The same, where what replaced a datum is one with it too.
+    now: Vec<At>,
+    /// Whether it is a view, or one with a view now.
+    pub is_view_now: Vec<bool>,
+    /// Whether it, or what it is one with now, is neither corrected nor removed.
+    pub is_there: Vec<bool>,
     /// What each is about in the end.
     pub about: Vec<BTreeSet<At>>,
     /// The same without what something on the way only withdraws or removes.
@@ -120,48 +140,134 @@ impl World {
 
     /// K62. The keys, and whether they are of the first kind.
     fn keys(&self, at: At) -> (Vec<At>, bool) {
-        let mut keys = vec![];
-        for (role, to) in &self.all[at].links {
-            if *role == Role::Member || self.is_other_key(at, *role) {
-                keys.push(*to);
-            }
-        }
+        let (keys, is_first) = Self::keys_among(&self.all[at].links);
+        (keys.into_iter().map(|(_, to)| to).collect(), is_first)
+    }
+
+    fn keys_among(links: &[(Role, At)]) -> (Vec<(Role, At)>, bool) {
+        let is_first = |(role, _): &&(Role, At)| *role == Role::Member || Self::is_other_key(links, *role);
+        let keys: Vec<_> = links.iter().filter(is_first).copied().collect();
         if !keys.is_empty() {
             return (keys, true);
         }
-        for role in [
-            Role::Replaces,
-            Role::Withdraws,
-            Role::Confirms,
-            Role::Removes,
-            Role::Recorded,
-        ] {
-            keys.extend(self.named(at, role));
-        }
-        (keys, false)
+        let second = [Role::Replaces, Role::Withdraws, Role::Confirms, Role::Removes];
+        let keys = links.iter().filter(|(role, _)| second.contains(role));
+        (keys.copied().collect(), false)
     }
 
     /// Whether a saying has enough of its keys among these: each one, but for the members of a membership and for what a
-    /// correction, a removal, a confirmation or a recording names, of which one is enough.
+    /// correction, a removal or a confirmation names, of which one is enough.
     fn has_enough(&self, at: At, those: &[bool]) -> bool {
-        let (keys, is_first) = self.keys(at);
+        Self::are_enough(&self.all[at].links, those)
+    }
+
+    fn are_enough(links: &[(Role, At)], those: &[bool]) -> bool {
+        let (keys, is_first) = Self::keys_among(links);
         if !is_first {
-            return keys.iter().any(|key| those[*key]);
+            return keys.iter().any(|(_, key)| those[*key]);
         }
-        let links = &self.all[at].links;
-        let mut members = links.iter().filter(|(role, _)| *role == Role::Member).peekable();
-        let has_member = members.peek().is_none() || members.any(|(_, to)| those[*to]);
-        let mut others = links.iter().filter(|(role, _)| self.is_other_key(at, *role));
-        has_member && others.all(|(_, to)| those[*to])
+        let (members, others): (Vec<_>, Vec<_>) = keys.iter().partition(|(role, _)| *role == Role::Member);
+        (members.is_empty() || members.iter().any(|(_, to)| those[*to])) && others.iter().all(|(_, to)| those[*to])
     }
 
     /// A role of the first kind, but for `member`.
-    fn is_other_key(&self, at: At, role: Role) -> bool {
+    fn is_other_key(links: &[(Role, At)], role: Role) -> bool {
         match role {
             Role::Subject | Role::Field | Role::Set | Role::Typed | Role::View => true,
-            Role::Of => self.has(at, Role::Alias) || self.has(at, Role::Duplicate),
+            Role::Of => links
+                .iter()
+                .any(|(one, _)| [Role::Alias, Role::Duplicate].contains(one)),
             _ => false,
         }
+    }
+
+    /// K64. What a datum says, for each way back to something that replaced nothing: what the one before it said, but in
+    /// each role that it names something in itself, that. In the role `replaces` it is only the thing at the beginning.
+    fn says(&self, at: At) -> Vec<Vec<(Role, At)>> {
+        let before = self.named(at, Role::Replaces);
+        if before.is_empty() {
+            let mut said = self.all[at].links.clone();
+            said.extend(self.is_thing(at).then_some((Role::Replaces, at)));
+            return vec![said];
+        }
+        self.says_after(at, before.into_iter().flat_map(|one| self.says(one)))
+    }
+
+    /// K72. What a datum says that a view includes or takes out: the view, which of the two, and the thing. A correction has
+    /// the view from what it replaced when it names none, and what is said of it when it neither includes nor takes out.
+    pub fn says_of_views(&self, at: At) -> Vec<(At, Role, At)> {
+        self.says_on_ways(at).into_iter().map(|(_, said)| said).collect()
+    }
+
+    /// The same, each with the datums on its way back, and the views that each of these says on this way.
+    fn says_on_ways(&self, at: At) -> Vec<(Back, (At, Role, At))> {
+        let is_answer = |role: Role| [Role::Includes, Role::Excludes].contains(&role);
+        let pick = |links: &[(Role, At)], fits: &dyn Fn(Role) -> bool| -> Vec<(Role, At)> {
+            links.iter().filter(|(role, _)| fits(*role)).copied().collect()
+        };
+        // Every way back, each as the datums on it from the newest to the first.
+        let mut ways = vec![vec![at]];
+        while let Some(open) = ways.iter().position(|way| self.has(way[way.len() - 1], Role::Replaces)) {
+            let way = ways.remove(open);
+            for before in self.named(way[way.len() - 1], Role::Replaces) {
+                ways.push([&way[..], &[before]].concat());
+            }
+        }
+        let mut said = vec![];
+        for way in ways {
+            let newest = |fits: &dyn Fn(Role) -> bool| {
+                let named = way.iter().map(|one| pick(&self.all[*one].links, fits));
+                named.into_iter().find(|named| !named.is_empty()).unwrap_or_default()
+            };
+            let views = |from: usize| {
+                let named = way[from..].iter().map(|one| self.named(*one, Role::View));
+                named.into_iter().find(|named| !named.is_empty()).unwrap_or_default()
+            };
+            let back: Back = way.iter().enumerate().map(|(nth, one)| (*one, views(nth))).collect();
+            for (_, view) in newest(&|role| role == Role::View) {
+                said.extend(
+                    newest(&is_answer)
+                        .into_iter()
+                        .map(|(role, what)| (back.clone(), (view, role, what))),
+                );
+            }
+        }
+        said
+    }
+
+    /// K64. The views that a datum says in the role `view`: those that it names, or else those of each that it replaced.
+    pub fn views_said(&self, at: At) -> BTreeSet<At> {
+        let own = self.named(at, Role::View);
+        if !own.is_empty() {
+            return own.into_iter().collect();
+        }
+        let before = self.named(at, Role::Replaces).into_iter();
+        before.flat_map(|one| self.views_said(one)).collect()
+    }
+
+    /// The same, only for the ways that lead through this entry.
+    fn says_for(&self, at: At, entry: At) -> Vec<Vec<(Role, At)>> {
+        match at {
+            _ if at < entry => vec![],
+            _ if at == entry => self.says(at),
+            _ => {
+                let before = self.named(at, Role::Replaces).into_iter();
+                self.says_after(at, before.flat_map(|one| self.says_for(one, entry)))
+            }
+        }
+    }
+
+    fn says_after(&self, at: At, before: impl Iterator<Item = Vec<(Role, At)>>) -> Vec<Vec<(Role, At)>> {
+        let mut own = self.all[at].links.clone();
+        own.retain(|(role, _)| *role != Role::Replaces);
+        let is_named = |role: Role| own.iter().any(|(one, _)| *one == role);
+        before
+            .map(|mut said| {
+                said.retain(|(role, _)| !is_named(*role));
+                said.extend(&own);
+                said
+            })
+            .collect()
     }
 
     pub fn is_thing(&self, at: At) -> bool {
@@ -239,6 +345,9 @@ impl World {
             removed_at: RefCell::default(),
             changes: vec![],
             one: (0..count).collect(),
+            now: vec![],
+            is_view_now: vec![],
+            is_there: vec![],
             about: vec![BTreeSet::new(); count],
             upheld: vec![BTreeSet::new(); count],
             within: vec![BTreeSet::new(); count],
@@ -248,10 +357,12 @@ impl World {
         answers.upheld = answers.what_each_leads_to(|at, key| {
             // A role of the first kind makes the others no keys.
             let (_, is_first) = answers.world.keys(at);
-            let upholds = [Role::Replaces, Role::Confirms, Role::Recorded];
+            let upholds = [Role::Replaces, Role::Confirms];
             is_first || upholds.iter().any(|role| answers.world.named(at, *role).contains(&key))
         });
         answers.changes = answers.all_changes();
+        answers.is_view_now = answers.of_any(|one| answers.is_view(one));
+        answers.is_there = answers.of_any(|one| answers.stands(one));
         answers.fill_the_views();
         answers
     }
@@ -443,19 +554,31 @@ impl Answers<'_> {
                 for duplicate in world.named(merge, Role::Duplicate) {
                     for of in world.named(merge, Role::Of) {
                         let (one, other) = (self.one[duplicate], self.one[of]);
-                        for first in &mut self.one {
-                            if *first == one.max(other) {
-                                *first = one.min(other);
-                            }
-                        }
+                        Self::join(&mut self.one, one, other);
                     }
                 }
+            }
+        }
+        // A replacement that was withdrawn corrects nothing, but what is itself replaced does by its newest one.
+        self.now = self.one.clone();
+        for newest in self.recorded().filter(|one| !self.corrected[*one]).collect::<Vec<_>>() {
+            for old in world.replaced(newest) {
+                let (one, other) = (self.now[newest], self.now[old]);
+                Self::join(&mut self.now, one, other);
+            }
+        }
+    }
+
+    fn join(firsts: &mut [At], one: At, other: At) {
+        for first in firsts {
+            if *first == one.max(other) {
+                *first = one.min(other);
             }
         }
     }
 
     /// It is recorded, and neither corrected nor removed.
-    fn stands(&self, at: At) -> bool {
+    pub fn stands(&self, at: At) -> bool {
         self.is_recorded(at) && !self.corrected[at] && !self.removed[at]
     }
 
@@ -470,7 +593,7 @@ impl Answers<'_> {
     }
 
     /// K61. What a view says, whatever scope it names.
-    fn holds(&self, at: At) -> bool {
+    pub fn holds(&self, at: At) -> bool {
         self.holds_on(at, None)
     }
 
@@ -482,7 +605,7 @@ impl Answers<'_> {
             .any(|scope| self.is_of(membership, *scope) && self.holds_on(membership, *scope))
     }
 
-    fn are_one(&self, one: At, other: At) -> bool {
+    pub fn are_one(&self, one: At, other: At) -> bool {
         self.one[one] == self.one[other]
     }
 
@@ -524,54 +647,61 @@ impl Answers<'_> {
         }
     }
 
-    /// K64. What it is about while it stands, and what those that took its place are about while they do. `said` is the last
-    /// one on the way that has keys of the first kind.
-    fn brings_in(&self, entry: At, said: At) -> BTreeSet<At> {
-        let mut things = BTreeSet::new();
-        if self.moment.for_history {
-            things.extend(&self.about[said]);
-        } else if self.stands(entry) {
-            things.extend(&self.upheld[said]);
-        }
-        for by in self
+    /// K64. What an entry and each datum that took its place says, while that one stands, or for a question for history also
+    /// after that. `also_gone` is for what is only withdrawn or removed.
+    fn brings_in(&self, entry: At, also_gone: bool) -> BTreeSet<At> {
+        let is_there = |by: &At| self.moment.for_history || self.stands(*by);
+        let all = self
             .recorded()
-            .filter(|by| self.world.named(*by, Role::Replaces).contains(&entry))
-        {
-            let is_own = self.world.keys(by).1;
-            things.extend(self.brings_in(by, if is_own { by } else { said }));
-        }
-        things
+            .filter(is_there)
+            .flat_map(|by| self.world.says_for(by, entry));
+        all.flat_map(|said| self.about_in_the_end(&said, also_gone)).collect()
     }
 
-    /// K65. Where a datum has its place that says of a view that it includes or takes out something: where it was recorded,
-    /// or the last place of those that it replaced and that say so of the same two.
-    fn place_of_change(&self, entry: At, view: At, of: At) -> At {
-        let is_said = |one: &At| {
-            let names = |role: Role, what: At| self.world.named(*one, role).iter().any(|to| self.are_one(*to, what));
-            names(Role::View, view) && (names(Role::Includes, of) || names(Role::Excludes, of))
-        };
-        let before = self.world.named(entry, Role::Replaces).into_iter().filter(is_said);
-        let places = before.map(|one| self.place_of_change(one, view, of));
-        places.max().unwrap_or(entry)
+    /// K63, of what is said in place of something else.
+    fn about_in_the_end(&self, said: &[(Role, At)], also_gone: bool) -> BTreeSet<At> {
+        let has_end: Vec<bool> = self.about.iter().map(|about| !about.is_empty()).collect();
+        if !World::are_enough(said, &has_end) {
+            return BTreeSet::new();
+        }
+        let leads_to = if also_gone { &self.about } else { &self.upheld };
+        let is_told = |role: Role| also_gone || ![Role::Withdraws, Role::Removes].contains(&role);
+        let keys = World::keys_among(said).0.into_iter().filter(|(role, _)| is_told(*role));
+        keys.flat_map(|(_, key)| leads_to[key].clone()).collect()
+    }
+
+    /// K69. Whether a view that speaks of one speaks of the other.
+    pub fn are_one_now(&self, one: At, other: At) -> bool {
+        self.now[one] == self.now[other]
+    }
+
+    /// K72. The place of what a datum says on one way back: that of the one before it, and of the one before that, as long as
+    /// each of them says this view too.
+    fn place_of_change(&self, back: &[(At, Vec<At>)], view: At) -> At {
+        let is_of_it = |(_, views): &&(At, Vec<At>)| views.iter().any(|said| self.are_one_now(*said, view));
+        back.iter().take_while(is_of_it).last().expect("the newest says it").0
     }
 
     /// For each view, what it said last of each datum: that it includes it, or that it takes it out.
     fn all_changes(&self) -> Vec<Vec<Option<Role>>> {
         let count = self.world.all.len();
         let mut last = vec![vec![None; count]; count];
-        let mut places = vec![vec![(0, 0); count]; count];
+        let mut places = vec![vec![(0, 0, false); count]; count];
         for entry in self.recorded().filter(|entry| self.holds(*entry)) {
-            for role in [Role::Includes, Role::Excludes] {
-                for named in self.world.named(entry, Role::View) {
-                    for what in self.world.named(entry, role) {
-                        let place = (self.place_of_change(entry, named, what), entry);
-                        for view in (0..count).filter(|one| self.are_one(*one, named)) {
-                            for of in (0..count).filter(|one| self.are_one(*one, what)) {
-                                if place >= places[view][of] {
-                                    places[view][of] = place;
-                                    last[view][of] = Some(role);
-                                }
-                            }
+            for (back, (named, role, what)) in self.world.says_on_ways(entry) {
+                let is_same = |at: At| self.are_one_now(at, what);
+                let is_word = (0..count).any(|at| self.world.is_word(at) && is_same(at));
+                // It says nothing when a view takes out itself or a word.
+                if role == Role::Excludes && (is_word || is_same(named)) {
+                    continue;
+                }
+                // One that says both takes out.
+                let place = (self.place_of_change(&back, named), entry, role == Role::Excludes);
+                for view in (0..count).filter(|one| self.are_one_now(*one, named)) {
+                    for of in (0..count).filter(|one| self.are_one_now(*one, what)) {
+                        if place >= places[view][of] {
+                            places[view][of] = place;
+                            last[view][of] = Some(role);
                         }
                     }
                 }
@@ -593,67 +723,138 @@ impl Answers<'_> {
         })
     }
 
-    /// K65. What is in a view that includes this one: itself, or for a saying what it would bring in as an entry there.
-    fn gives(&self, at: At) -> BTreeSet<At> {
-        match self.world.is_thing(at) {
-            true => BTreeSet::from([at]),
-            false => self.brings_in(at, at),
-        }
-    }
-
-    /// K65. All views at once, because they can include each other.
+    /// K65 to K71. All views at once, because they can include each other, and for each thing apart. Most things are taken out
+    /// by nobody, so the links are the same for many.
     fn fill_the_views(&mut self) {
         let world = self.world;
         let all: Vec<At> = self.recorded().collect();
-        loop {
-            let before = self.within.clone();
-            for view in &all {
-                let mut more = BTreeSet::new();
-                for entry in &all {
-                    let datum = &world.all[*entry];
-                    let is_here = datum.view.is_some_and(|named| self.are_one(named, *view));
-                    if is_here && datum.kind != Kind::Recording {
-                        more.extend(self.brings_in(*entry, *entry));
-                    }
-                    if self.says(*view, *entry) != Some(Role::Includes) {
-                        continue;
-                    }
-                    more.extend(self.gives(*entry));
-                    if !all.iter().any(|one| self.are_one(*one, *entry) && self.stands(*one)) {
-                        continue;
-                    }
-                    for membership in all.iter().filter(|one| self.puts_on(**one)) {
-                        if world.named(*membership, Role::Set).contains(entry) {
-                            for member in world.named(*membership, Role::Member) {
-                                more.extend(self.gives(member));
-                            }
-                        }
-                    }
-                    if self.is_view(*entry) {
-                        more.extend(&before[*entry]);
-                    }
+        let is_one = |at: &At| world.is_thing(*at) || self.is_view_now[*at];
+        let views: Vec<At> = all.iter().copied().filter(is_one).collect();
+        let own: Vec<(At, BTreeSet<Hangs>)> = views.iter().map(|view| (*view, self.links_of(*view, &all))).collect();
+        let mut known: BTreeMap<Vec<At>, BTreeMap<At, BTreeSet<Hangs>>> = BTreeMap::new();
+        for thing in all.iter().copied().filter(|at| world.is_thing(*at)) {
+            let takers: Vec<At> = views.iter().copied().filter(|view| self.is_out(*view, thing)).collect();
+            let links = known
+                .entry(takers.clone())
+                .or_insert_with(|| self.joined(&own, &takers));
+            let same = self.one[thing];
+            let is_word = all.iter().any(|one| world.is_word(*one) && self.are_one(*one, thing));
+            for view in &views {
+                let is_led_to = links[view].iter().any(|(_, to)| *to == (same, How::Named));
+                if is_word || self.are_one_now(*view, thing) || is_led_to {
+                    self.within[*view].insert(thing);
                 }
-                more.retain(|one| self.says(*view, *one) != Some(Role::Excludes));
-                more.extend(all.iter().filter(|one| world.is_word(**one)));
-                // A view is in itself, and does not take itself out.
-                more.insert(*view);
-                let is_one = |at: &At| more.iter().any(|one| self.are_one(*one, *at));
-                more = all
-                    .iter()
-                    .copied()
-                    .filter(|at| world.is_thing(*at) && is_one(at))
-                    .collect();
-                self.within[*view].extend(more);
-            }
-            if self.within == before {
-                return;
             }
         }
+    }
+
+    /// K67, K70. The links in each view, when these views have none: its own and those in each view that it includes, without
+    /// those from or to what is out, and then without what the view does not lead to any more.
+    fn joined(&self, own: &[(At, BTreeSet<Hangs>)], none: &[At]) -> BTreeMap<At, BTreeSet<Hangs>> {
+        let mut now: BTreeMap<At, BTreeSet<Hangs>> = own.iter().map(|(view, _)| (*view, BTreeSet::new())).collect();
+        loop {
+            let before = now.clone();
+            for (view, own) in own.iter().filter(|(view, _)| !none.contains(view)) {
+                let mut links = own.clone();
+                for (_, (to, how)) in own {
+                    if *how == How::Included && self.is_there[*to] && self.is_view_now[*to] {
+                        let same = before.iter().filter(|(one, _)| self.are_one_now(**one, *to));
+                        same.for_each(|(_, more)| links.extend(more));
+                    }
+                }
+                links.retain(|((from, _), (to, _))| !self.is_out(*view, *from) && !self.is_out(*view, *to));
+                let mut led_to = BTreeSet::from([(self.now[*view], How::Included)]);
+                loop {
+                    let more = links
+                        .iter()
+                        .filter(|(from, _)| led_to.contains(from))
+                        .map(|(_, to)| *to);
+                    let more: BTreeSet<_> = more.filter(|(_, how)| *how != How::Named).collect();
+                    if more.is_subset(&led_to) {
+                        break;
+                    }
+                    led_to.extend(more);
+                }
+                links.retain(|(from, _)| led_to.contains(from));
+                now.insert(*view, links);
+            }
+            if now == before {
+                return now;
+            }
+        }
+    }
+
+    /// Whether something puts somebody on it, or on one that it is one with now.
+    pub fn is_a_list(&self, at: At) -> bool {
+        self.recorded().filter(|one| self.puts_on(*one)).any(|one| {
+            let lists = self.world.named(one, Role::Set);
+            lists.iter().any(|list| self.are_one_now(*list, at))
+        })
+    }
+
+    /// K69. For each datum, whether one of those that it is one with now is so.
+    fn of_any(&self, is_so: impl Fn(At) -> bool) -> Vec<bool> {
+        let those: Vec<At> = self.recorded().filter(|one| is_so(*one)).collect();
+        let all = 0..self.world.all.len();
+        all.map(|at| those.iter().any(|one| self.are_one_now(*one, at)))
+            .collect()
+    }
+
+    /// K67, K68. What a view has by including this: itself, while it is there, and what it would bring in as an entry.
+    fn given_by(&self, at: At) -> BTreeSet<At> {
+        let mut given = self.brings_in(at, true);
+        if self.is_there[at] && self.world.is_thing(at) {
+            given.insert(at);
+        }
+        given
+    }
+
+    /// K67, K68. The links of a view, without those in the views that it includes.
+    fn links_of(&self, view: At, all: &[At]) -> BTreeSet<Hangs> {
+        let mut links = BTreeSet::new();
+        let me = (self.now[view], How::Included);
+        for at in all {
+            if self.world.all[*at]
+                .view
+                .is_some_and(|named| self.are_one_now(named, view))
+            {
+                let things = self.brings_in(*at, self.moment.for_history);
+                links.extend(things.into_iter().map(|thing| (me, (self.one[thing], How::Named))));
+            }
+            if self.says(view, *at) != Some(Role::Includes) {
+                continue;
+            }
+            let there = (self.now[*at], How::Included);
+            links.insert((me, there));
+            let given = self.given_by(*at).into_iter();
+            links.extend(given.map(|thing| (there, (self.one[thing], How::Named))));
+            if !self.is_there[*at] {
+                continue;
+            }
+            for membership in all.iter().filter(|one| self.puts_on(**one)) {
+                if self.world.named(*membership, Role::Set).contains(at) {
+                    for member in self.world.named(*membership, Role::Member) {
+                        let on_it = (self.now[member], How::Listed);
+                        links.insert((there, on_it));
+                        for same in all.iter().filter(|same| self.are_one_now(**same, member)) {
+                            let given = self.given_by(*same).into_iter();
+                            links.extend(given.map(|thing| (on_it, (self.one[thing], How::Named))));
+                        }
+                    }
+                }
+            }
+        }
+        links
     }
 
     /// Whether the view took it out last.
     pub fn is_out(&self, view: At, at: At) -> bool {
         self.says(view, at) == Some(Role::Excludes)
+    }
+
+    /// Whether the view included it last.
+    pub fn is_included(&self, view: At, at: At) -> bool {
+        self.says(view, at) == Some(Role::Includes)
     }
 
     /// Whether it is in the view, which neither has an entry about it nor includes it by itself.
@@ -669,11 +870,6 @@ impl Answers<'_> {
             && !self.are_one(view, at)
             && self.says(view, at).is_none()
             && !self.recorded().any(is_about)
-    }
-
-    /// All that are one with it, itself included.
-    pub fn merged_with(&self, at: At) -> BTreeSet<At> {
-        (0..self.one.len()).filter(|one| self.are_one(*one, at)).collect()
     }
 
     /// K66. The members of a membership that are shown.

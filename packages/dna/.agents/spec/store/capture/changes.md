@@ -522,6 +522,18 @@ Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cy
 
 Cold judge, 2026-12-27, first round: J6. Updated: text.
 
+Independent review, 2026-12-27, F290: a store of 0.1.0 can have a field `recorded in`, so the role is `recorded in view`. Updated: text.
+
+Second review of the rows, 2026-12-27, F311: a view that includes nobody and was removed. Updated: text.
+
+Cold judge, 2026-12-27, after the second review of the rows: J1. Updated: text.
+
+Cold judge, 2026-12-27, next round: J2. The rule is said anew. Updated: text.
+
+Cold judge, 2026-12-27, last round: J3. Updated: text.
+
+Merge of the reworked definition, 2026-12-27: R1200 refuses such a capture after the switch. Updated: text.
+
 ## R1251
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
@@ -534,6 +546,8 @@ Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cy
 
 Cold judge, 2026-12-27, first round: J1, J6. Updated: text.
 
+Merge of the reworked definition, 2026-12-27: What replaced a view is a view for a capture, as K69 has it. Before, R1252 refused what R1211 describes. Decided by the coordinating agent. Updated: text.
+
 ## R1253
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
@@ -541,6 +555,8 @@ Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cy
 Cold judge, 2026-12-27, first round: J4, J5. Updated: text.
 
 Cold judge, 2026-12-27, second round: J14. Updated: text.
+
+Merge of the reworked definition, 2026-12-27: A replacement of a view takes what is recorded and decides nothing yet. Decided by the agent. Updated: text.
 
 ## R1254
 
@@ -551,3 +567,5 @@ Cold judge, 2026-12-27, first round: J7. Updated: text.
 Cold judge, 2026-12-27, second round: J12. Updated: text.
 
 Cold judge, 2026-12-27, second round: J12. Updated: text.
+
+Independent review, 2026-12-27, F290: a store of 0.1.0 can have a field `recorded in`, so the role is `recorded in view`. Updated: text.

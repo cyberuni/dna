@@ -597,12 +597,13 @@ impl<'a> Names<'a> {
 
     fn field_led(&self, text: &str) -> Result<Option<String>, Stop> {
         let alias = format!("field:{text}");
-        if is_identity(text) || self.word(text)?.is_some() {
-            let id = self.found(text)?;
-            if let Some(id) = &id {
-                self.only_the_word(text, id, &alias)?;
-            }
-            return Ok(id);
+        if is_identity(text) {
+            return self.found(text);
+        }
+        if let Some(word) = self.word(text)? {
+            // The field comes first, because the text can be a plain alias of something else as well.
+            self.only_the_word(text, &word, &alias)?;
+            return self.found(text);
         }
         let mut found = self.field_by_alias(text, &alias, false)?;
         if found.is_none() {

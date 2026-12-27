@@ -4,7 +4,7 @@ mod bringing;
 
 use crate::ask::{newest::is_for_itself, search::is_equal, words::caseless, Made};
 use crate::{
-    ask::{Holder, Network, Proposed, Refusal, Toward, Words},
+    ask::{Network, Proposed, Refusal, Toward, Words},
     capture::{prepare, Capture, CaptureRefusal, Written},
     check::Checked,
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
@@ -21,7 +21,7 @@ use std::{
 pub struct Memory {
     datums: BTreeMap<Id, Datum>,
     recordings: BTreeMap<Id, Recording>,
-    /// What each holder can have, worked out from all datums when it is asked for, until the next one is written.
+    /// What can be in each view, worked out from all datums when it is asked for, until the next one is written.
     held: RefCell<Option<bringing::Held>>,
 }
 
@@ -342,27 +342,16 @@ impl Network for Memory {
         Ok(found)
     }
 
-    fn sources(
-        &self,
-        holder: Holder,
-        datum: Id,
-        for_history: bool,
-        before: Id,
-        most: usize,
-    ) -> Result<Vec<Id>, Refusal> {
-        self.held(|held| held.sources(holder, datum, for_history, before, most))
+    fn sources(&self, view: Id, thing: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.held(|held| held.sources(view, thing, for_history, before, most))
     }
 
     fn brought_into(&self, thing: Id, most: usize) -> Result<Vec<Id>, Refusal> {
         self.held(|held| held.brought_into(thing, most))
     }
 
-    fn newest_in(&self, holder: Holder, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
-        self.held(|held| held.newest_in(holder, for_history, before, most))
-    }
-
-    fn sayings_on(&self, list: Id) -> Result<Vec<Id>, Refusal> {
-        self.held(|held| held.sayings_on(list))
+    fn newest_in(&self, view: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.held(|held| held.newest_in(view, for_history, before, most))
     }
 
     fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {

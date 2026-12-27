@@ -3,7 +3,7 @@
 use super::{renamed, Failure};
 use crate::{
     ask::{Network, Reader, Reading},
-    capture::{is_removed_view, is_view, views},
+    capture::{is_removed_view, view_replaced_by},
     datum::{vocabulary as v, Content, Id, Kind},
     store::Store,
 };
@@ -144,26 +144,37 @@ impl<'s> Names<'s> {
         })
     }
 
-    /// A view by its identity or its name.
+    /// A view by its identity or its name, whose schema is to be read. What replaced a view says nothing of its own before
+    /// the new views take effect, so it is refused, and the refusal names the view.
     pub fn view(&self, text: Option<&str>) -> Result<Option<Id>, Failure> {
+        let found = self.view_to_record_in(text)?;
+        if let (Some(id), Some(text)) = (found, text) {
+            if let Some(view) = view_replaced_by(self.store, id)?.filter(|view| *view != id) {
+                let view = self.text(view);
+                let message = format!("{text} replaced the view {view}, and only takes what is captured. Name {view}");
+                return Err(Failure::found("not-a-view", message, vec![view]));
+            }
+        }
+        Ok(found)
+    }
+
+    /// The view in which a request only records something, by its identity or its name (capture#R1252).
+    pub fn view_to_record_in(&self, text: Option<&str>) -> Result<Option<Id>, Failure> {
         let Some(text) = text else { return Ok(None) };
-        // Each command that records names its view, mostly by identity, so that is not looked for among all views.
         if let Some(id) = self.given(text) {
-            if is_view(self.store, id)? {
+            if view_replaced_by(self.store, id)?.is_some() {
                 return Ok(Some(id));
             }
         }
-        for id in views(self.store)? {
-            if self.said(id)?.as_deref() == Some(text) {
-                if is_removed_view(self.store, id)? {
-                    let id = self.text(id);
-                    let message = format!("the view {text:?} was removed. Its identity is {id}");
-                    return Err(Failure::found("removed-view", message, vec![id]));
-                }
-                return Ok(Some(id));
-            }
+        let Some(id) = self.store.view_called(text)? else {
+            return Err(Failure::new("not-a-view", format!("the store has no view {text:?}")));
+        };
+        if is_removed_view(self.store, id)? {
+            let id = self.text(id);
+            let message = format!("the view {text:?} was removed. Its identity is {id}");
+            return Err(Failure::found("removed-view", message, vec![id]));
         }
-        Err(Failure::new("not-a-view", format!("the store has no view {text:?}")))
+        Ok(Some(id))
     }
 
     pub fn said(&self, id: Id) -> Result<Option<String>, Failure> {

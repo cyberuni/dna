@@ -1,19 +1,20 @@
-//! What is in a view at a moment, and what is seen there (K65, K66, D165). It is found from both sides: from a thing, by the
-//! entries that can bring it in, and from a view, by its newest things on.
+//! What is in a view at a moment, and what is seen there (K65, K66), found fast. It is found from both sides: from a thing, by
+//! the entries that can bring it in, and from a view, by its newest things on. `inside` says the same as a definition, and has
+//! the parts of it that this uses.
 //!
-//! A store says where to look, and this decides. What a view includes and takes out is gathered once for a question, with that
-//! of each view that it includes. All else is looked for when somebody asks for it.
+//! A store says where to look, and this decides. What a view includes and takes out, and each view that it reaches, is gathered
+//! once for a question. All else is looked for when somebody asks for it.
 //!
 //! DNA does not use it yet: no answer, request or command changes by it.
 
 use super::{
-    inside::{about, rests_on, Keys},
-    Holder, Network, Reader, Refusal, Toward,
+    inside::{any, as_it_is_now, brings_in, changes_by, is_seen_by, key, reached_from, Keys, Looked, Whole},
+    Network, Reader, Refusal,
 };
-use crate::datum::{vocabulary as v, Datum, Id};
+use crate::datum::{vocabulary as v, Datum, Id, Kind};
 use std::{
     cell::{OnceCell, RefCell},
-    collections::{BTreeSet, BinaryHeap, HashMap, HashSet},
+    collections::{BTreeSet, BinaryHeap, HashMap, VecDeque},
     rc::Rc,
 };
 
@@ -21,16 +22,6 @@ use std::{
 const FEW: usize = 4;
 /// How many are read at once in the end.
 const AT_ONCE: usize = 1024;
-
-/// A view, as a question looks at it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Looked {
-    pub view: Id,
-    /// The question asks for history, so what was corrected or removed brings in too (R1202).
-    pub for_history: bool,
-    /// The role in which a view takes something out. DNA has no word for that yet.
-    pub excludes: Option<Id>,
-}
 
 /// Some of the things in a view, the newest first.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -40,223 +31,38 @@ pub struct Newest {
     pub on_from: Option<Id>,
 }
 
-/// A view that a question looks at, or one that it reaches through others. Views that were merged are one.
-struct Node {
-    views: Rc<Vec<Id>>,
-    /// The places of the views that it includes.
-    includes: Vec<usize>,
-}
-
-/// For each datum, the places of some views.
-type Places = HashMap<Id, Vec<usize>>;
-
-/// What one question sees of a view. It remembers what it worked out, and is thrown away with the question.
-pub struct Inside<'n, N: Network + ?Sized> {
-    /// What holds in the whole store, by the timeline of dates.
+/// What holds in the whole store at the moment of a question.
+pub struct AsOf<'n, N: Network + ?Sized> {
+    /// Reads the timeline of dates.
     dates: Reader<'n, N>,
     /// The same for each scope that the question names, by the timeline of that one.
     scopes: Vec<(Id, Reader<'n, N>)>,
-    at: Looked,
-    /// The view itself first, and then each view that it reaches.
-    nodes: Vec<Node>,
-    node_of: HashMap<Id, usize>,
-    /// What a view took out last.
-    out: Places,
-    /// What a view includes itself, or has by a saying that it includes.
-    given: Places,
-    /// The lists that a view includes.
-    lists: Places,
-    /// What a view has by a saying on a list that it includes.
-    by_sayings: OnceCell<Places>,
-    /// What the view itself includes, sayings too.
-    included: HashSet<Id>,
-    /// Up to so many holders are each asked for a thing. With more, the thing is asked first what can hold it. So many entries
-    /// are read first too, because mostly the newest one holds. It changes no answer, and a test makes it small, so that small
-    /// stores go both ways.
-    pub few: usize,
-    /// Whether a thing is in the view, by the first of those that it was merged with.
-    known: RefCell<HashMap<Id, bool>>,
-    /// Whether a saying is seen.
-    seen: RefCell<HashMap<Id, bool>>,
+    /// The role in which a view takes something out. DNA has no word for that yet.
+    takes_out: Option<Id>,
 }
 
-/// What was merged with each other, and whether a view said last that it takes them out.
-type Said = (Rc<Vec<Id>>, bool);
-
-/// One entry in which a view includes something or takes it out.
-struct Change {
-    entry: Rc<Datum>,
-    what: Id,
-    is_out: bool,
-}
-
-fn add(places: &mut Places, id: Id, at: usize) {
-    let all = places.entry(id).or_default();
-    if !all.contains(&at) {
-        all.push(at);
-    }
-}
-
-impl<'n, N: Network + ?Sized> Inside<'n, N> {
-    /// Each reader has to take in what everybody recorded, by the same moment. `dates` reads the timeline of dates, and each of
-    /// the others that of its scope. `Reader::inside` makes them.
-    pub fn new(dates: Reader<'n, N>, scopes: Vec<(Id, Reader<'n, N>)>, at: Looked) -> Result<Self, Refusal> {
-        let mut inside = Inside {
+impl<'n, N: Network + ?Sized> AsOf<'n, N> {
+    /// Each reader has to take in what everybody recorded, by the same moment. `Reader::as_of` makes them.
+    pub fn new(dates: Reader<'n, N>, scopes: Vec<(Id, Reader<'n, N>)>, takes_out: Option<Id>) -> Self {
+        AsOf {
             dates,
             scopes,
-            at,
-            nodes: vec![],
-            node_of: HashMap::new(),
-            out: Places::new(),
-            given: Places::new(),
-            lists: Places::new(),
-            by_sayings: OnceCell::new(),
-            included: HashSet::new(),
-            few: FEW,
-            known: RefCell::default(),
-            seen: RefCell::default(),
-        };
-        inside.reach()?;
-        Ok(inside)
+            takes_out,
+        }
     }
 
-    /// Goes from the view to each one that it includes, and to those that these include, and gathers what they say.
-    fn reach(&mut self) -> Result<(), Refusal> {
-        self.node(self.at.view)?;
-        let mut at = 0;
-        while at < self.nodes.len() {
-            let views = self.nodes[at].views.clone();
-            for (what, is_out) in self.last_said(&views)? {
-                if is_out {
-                    what.iter().for_each(|one| add(&mut self.out, *one, at));
-                    continue;
-                }
-                if at == 0 {
-                    self.included.extend(what.iter());
-                }
-                self.include(at, &what)?;
-            }
-            at += 1;
-        }
-        Ok(())
-    }
-
-    /// The place of a view among those that are reached.
-    fn node(&mut self, view: Id) -> Result<usize, Refusal> {
-        if let Some(at) = self.node_of.get(&view) {
-            return Ok(*at);
-        }
-        let views = self.dates.all_merged(view)?;
-        let at = self.nodes.len();
-        self.node_of.extend(views.iter().map(|view| (*view, at)));
-        self.nodes.push(Node {
-            views,
-            includes: vec![],
-        });
-        Ok(at)
-    }
-
-    fn include(&mut self, at: usize, what: &[Id]) -> Result<(), Refusal> {
-        let mut is_there = false;
-        for one in what {
-            match self.keys(*one)?.is_some_and(|keys| keys.is_saying()) {
-                true => {
-                    for thing in self.brings_in(*one)? {
-                        add(&mut self.given, thing, at);
-                    }
-                }
-                false => add(&mut self.given, *one, at),
-            }
-            is_there = is_there || self.stands(*one)?;
-        }
-        // A list or a view that is gone has nothing to give.
-        for one in what.iter().filter(|_| is_there) {
-            if self.dates.has_role(*one, v::SET)? {
-                add(&mut self.lists, *one, at);
-            }
-            if self.dates.types(*one, None)?.contains(&v::VIEW) {
-                let to = self.node(*one)?;
-                if !self.nodes[at].includes.contains(&to) {
-                    self.nodes[at].includes.push(to);
+    fn attached(&self, to: Id, role: Id) -> Result<Vec<Id>, Refusal> {
+        let mut found = vec![];
+        if self.dates.has_role(to, role)? {
+            for id in self.dates.attached(to, role)? {
+                if self.dates.is_recorded(id)? {
+                    found.push(id);
                 }
             }
         }
-        Ok(())
+        Ok(found)
     }
 
-    /// What some views, which are one, said last of each datum: whether they take it out. Merged datums come together. Of two
-    /// with one place the one recorded last counts, and one entry that says both takes it out.
-    fn last_said(&self, views: &[Id]) -> Result<Vec<Said>, Refusal> {
-        let mut last: HashMap<Id, (Id, Id, bool)> = HashMap::new();
-        let mut order = vec![];
-        for view in views {
-            for entry in self.dates.attached(*view, v::VIEW)? {
-                let entry = self.dates.held(entry)?;
-                let changes = self.changes(&entry);
-                // What a view says ends with what follows it, and is of any scope (K61).
-                if changes.is_empty() || !self.dates.stands(entry.id)? || !self.dates.holds_in_time(entry.id, None)? {
-                    continue;
-                }
-                for change in changes {
-                    let one = self.dates.all_merged(change.what)?;
-                    let said = (self.place(&change, views, &one)?, change.entry.id, change.is_out);
-                    match last.get_mut(&one[0]) {
-                        Some(known) => *known = said.max(*known),
-                        None => {
-                            last.insert(one[0], said);
-                            order.push(one);
-                        }
-                    }
-                }
-            }
-        }
-        let said = order.into_iter().map(|one| {
-            let (_, _, is_out) = last[&one[0]];
-            (one, is_out)
-        });
-        Ok(said.collect())
-    }
-
-    fn changes(&self, entry: &Rc<Datum>) -> Vec<Change> {
-        let mut changes = vec![];
-        for link in &entry.links {
-            let is_out = self.at.excludes == Some(link.role);
-            if is_out || link.role == v::INCLUDES {
-                changes.push(Change {
-                    entry: entry.clone(),
-                    what: link.to,
-                    is_out,
-                });
-            }
-        }
-        changes
-    }
-
-    /// Where something that a view said of a thing has its place (K65): where it was recorded, or, for a correction of what
-    /// the view said of that thing before, the place of that. Of several that it corrects, the last place counts.
-    fn place(&self, change: &Change, views: &[Id], one: &[Id]) -> Result<Id, Refusal> {
-        let (mut open, mut seen, mut last) = (vec![change.entry.clone()], HashSet::new(), None);
-        while let Some(entry) = open.pop() {
-            if !seen.insert(entry.id) {
-                continue;
-            }
-            let mut is_first = true;
-            for before in entry.all(v::REPLACES) {
-                let before = self.dates.held(before)?;
-                let is_of_it = before.all(v::VIEW).any(|view| views.contains(&view));
-                if is_of_it && self.changes(&before).iter().any(|said| one.contains(&said.what)) {
-                    is_first = false;
-                    open.push(before);
-                }
-            }
-            if is_first {
-                last = last.max(Some(entry.id));
-            }
-        }
-        Ok(last.unwrap_or(change.entry.id))
-    }
-
-    /// What a datum names in key roles, or `None` when it was not recorded by the moment.
     fn keys(&self, id: Id) -> Result<Option<Keys>, Refusal> {
         if id.is_vocabulary() {
             return Ok(Some(Keys::None));
@@ -267,48 +73,413 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
         Ok(self.dates.datum(id)?.map(|datum| Keys::of(&datum)))
     }
 
-    /// It was recorded by the moment, and is then neither corrected (K24) nor removed (K60).
-    fn stands(&self, id: Id) -> Result<bool, Refusal> {
-        Ok(self.dates.stands(id)? && self.dates.what_removed(id, None)?.is_empty())
+    fn is_thing(&self, id: Id) -> Result<bool, Refusal> {
+        Ok(self.keys(id)? == Some(Keys::None))
     }
 
     /// Whether a membership puts its members on its list then (K61). One of no scope is read by dates, and one of a scope only
     /// for a question about that scope, on the timeline of that one.
     fn puts(&self, membership: Id) -> Result<bool, Refusal> {
-        if !self.dates.stands(membership)? {
+        if !self.dates.is_recorded(membership)? {
             return Ok(false);
         }
         let of = self.dates.scopes_of(membership)?;
         if of.is_empty() {
-            return self.dates.holds_in_time(membership, None);
+            return self.holds(membership);
         }
         for (scope, reader) in self.scopes.iter().filter(|(scope, _)| of.contains(scope)) {
-            if reader.holds_in_time(membership, Some(*scope))? {
+            if reader.stands(membership)? && reader.holds_in_time(membership, Some(*scope))? {
                 return Ok(true);
             }
         }
         Ok(false)
     }
+}
 
-    /// The things that an entry brings into the view that it was recorded in (K64): those that it is about while it stands, or
-    /// those that a datum which took its place is about while that one does. A question for history leaves out nothing.
-    fn brings_in(&self, entry: Id) -> Result<BTreeSet<Id>, Refusal> {
-        // A replacement with keys of the first kind says itself what it is about. Any other one says it of what was said before.
-        let mut open = vec![(entry, entry)];
-        let (mut seen, mut things) = (HashSet::from([(entry, entry)]), BTreeSet::new());
-        while let Some((one, said)) = open.pop() {
-            if self.at.for_history || self.stands(one)? {
-                things.extend(about(said, self.at.for_history, &mut |id| self.keys(id))?);
+impl<N: Network + ?Sized> Whole for AsOf<'_, N> {
+    fn find(&self, id: Id) -> Result<Option<Datum>, Refusal> {
+        if !self.dates.is_recorded(id)? {
+            return Ok(None);
+        }
+        Ok(self.dates.datum(id)?.map(|datum| Datum::clone(&datum)))
+    }
+
+    fn stands(&self, id: Id) -> Result<bool, Refusal> {
+        Ok(self.dates.is_recorded(id)? && self.dates.stands(id)? && self.dates.what_removed(id, None)?.is_empty())
+    }
+
+    fn is_corrected(&self, id: Id) -> Result<bool, Refusal> {
+        Ok(!self.dates.stands(id)?)
+    }
+
+    fn replaced_by(&self, id: Id) -> Result<Vec<Id>, Refusal> {
+        self.attached(id, v::REPLACES)
+    }
+
+    fn merged(&self, id: Id) -> Result<Vec<Id>, Refusal> {
+        Ok(self.dates.all_merged(id)?.to_vec())
+    }
+
+    /// Goes through all recordings. Only the definition asks this, and `Inside` never does.
+    fn recorded_in(&self, view: Id) -> Result<Vec<Id>, Refusal> {
+        let mut found = vec![];
+        let mut next = self.dates.recording(self.dates.moment_cut())?;
+        while let Some(recording) = next {
+            let made = self.dates.held(recording.id)?;
+            let recorded: Vec<Id> = made.all(v::RECORDED).collect();
+            let before = match recorded.iter().min().unwrap_or(&recording.id).kind() {
+                Kind::Minted(first) => Id::minted(first - 1),
+                Kind::Word(_) => None,
+            };
+            if recording.view == Some(view) {
+                found.push(recording.id);
+                found.extend(recorded);
             }
-            for by in self.dates.attached(one, v::REPLACES)? {
-                let Some(keys) = self.keys(by)? else { continue };
-                let next = (by, if keys.is_own() { by } else { said });
-                if seen.insert(next) {
-                    open.push(next);
+            next = before.map(|before| self.dates.recording(before)).transpose()?.flatten();
+        }
+        Ok(found)
+    }
+
+    fn naming_view(&self, view: Id) -> Result<Vec<Id>, Refusal> {
+        self.attached(view, v::VIEW)
+    }
+
+    fn holds(&self, id: Id) -> Result<bool, Refusal> {
+        Ok(self.dates.stands(id)? && self.dates.holds_in_time(id, None)?)
+    }
+
+    fn takes_out(&self) -> Id {
+        self.takes_out.unwrap_or(Id::BEFORE_MINTED)
+    }
+
+    fn members(&self, list: Id) -> Result<Vec<Id>, Refusal> {
+        let mut members = vec![];
+        for membership in self.attached(list, v::SET)? {
+            if self.puts(membership)? {
+                members.extend(self.dates.held(membership)?.all(v::MEMBER));
+            }
+        }
+        Ok(members)
+    }
+
+    fn is_view(&self, id: Id) -> Result<bool, Refusal> {
+        Ok(self.dates.types(id, None)?.contains(&v::VIEW))
+    }
+}
+
+/// What leads on to other things (K67, K68): the view itself, or what it or a view that it reaches includes, with all that is
+/// one with that.
+#[derive(Default)]
+struct Lead {
+    /// Those that are one (K69).
+    parts: BTreeSet<Id>,
+    /// Some of them is still there. A list or a view that is gone leads nowhere.
+    is_there: bool,
+    /// What it brings in as something that is included is gathered.
+    is_included: bool,
+    /// What it says as a view is gathered.
+    is_reached: bool,
+    /// The places of what it includes, and of those among them that are views.
+    includes: Vec<usize>,
+    inner: Vec<usize>,
+}
+
+/// For each datum, the places of some of what leads on.
+type Places = HashMap<Id, Vec<usize>>;
+
+/// To which leads the view still leads (K70), and whether to somebody on a list who was asked about.
+struct Hanging {
+    leads: Vec<bool>,
+    member: bool,
+}
+
+/// What is on the included lists.
+#[derive(Default)]
+struct OnLists {
+    /// The lists that somebody was ever put on, each with the membership.
+    ever: HashMap<Id, Vec<(usize, Id)>>,
+    /// The things that come by another one on a list: by a saying, or by what they are one with. With the list, and the one
+    /// that stands for that one in `out_of`.
+    by_others: HashMap<Id, Vec<(usize, Id)>>,
+    /// The lists that such another one is on.
+    lists_of: Places,
+}
+
+/// Which views take a thing out, and which member of a list is asked about.
+type Asked = (Vec<usize>, Option<Id>);
+
+/// What one question sees of a view. It remembers what it worked out, and is thrown away with the question.
+pub struct Inside<'n, N: Network + ?Sized> {
+    whole: AsOf<'n, N>,
+    at: Looked,
+    /// The view itself first, and then all that it leads to, before anything is taken out.
+    leads: Vec<Lead>,
+    /// By the key of the parts.
+    lead_of: HashMap<Id, usize>,
+    /// The views that are reached, each datum that is one with one.
+    views: HashMap<Id, usize>,
+    /// The views that take something out. What a view says last is said here for all that is one with it.
+    out_of: Places,
+    /// Some view takes out something that leads on.
+    is_cut: bool,
+    /// What is given by something that is included.
+    given: Places,
+    /// The lists among the leads.
+    lists: Vec<usize>,
+    on_lists: OnceCell<OnLists>,
+    /// Up to so many views are each asked for a thing. With more, the thing is asked first which views can hold it. So many
+    /// entries are read first too, because mostly the newest one holds. It changes no answer, and a test makes it small, so
+    /// that small stores go both ways.
+    pub few: usize,
+    /// What was worked out for things that are taken out in the same way.
+    hanging: RefCell<HashMap<Asked, Rc<Hanging>>>,
+    /// Whether a thing is in the view, by the first of those that it was merged with.
+    known: RefCell<HashMap<Id, bool>>,
+    /// Whether a saying is seen.
+    seen: RefCell<HashMap<Id, bool>>,
+}
+
+fn add<T: PartialEq>(places: &mut HashMap<Id, Vec<T>>, id: Id, at: T) {
+    let all = places.entry(id).or_default();
+    if !all.contains(&at) {
+        all.push(at);
+    }
+}
+
+impl<'n, N: Network + ?Sized> Inside<'n, N> {
+    pub fn new(whole: AsOf<'n, N>, at: Looked) -> Result<Self, Refusal> {
+        let mut inside = Inside {
+            whole,
+            at,
+            leads: vec![],
+            lead_of: HashMap::new(),
+            views: HashMap::new(),
+            out_of: Places::new(),
+            is_cut: false,
+            given: Places::new(),
+            lists: vec![],
+            on_lists: OnceCell::new(),
+            few: FEW,
+            hanging: RefCell::default(),
+            known: RefCell::default(),
+            seen: RefCell::default(),
+        };
+        inside.reach()?;
+        Ok(inside)
+    }
+
+    /// Goes from the view to each one that it includes, and to those that these include, and gathers what they say.
+    fn reach(&mut self) -> Result<(), Refusal> {
+        let first = self.lead(as_it_is_now(&self.whole, self.at.view)?)?;
+        let mut open = VecDeque::from([first]);
+        while let Some(at) = open.pop_front() {
+            if std::mem::replace(&mut self.leads[at].is_reached, true) {
+                continue;
+            }
+            let parts = self.leads[at].parts.clone();
+            self.views.extend(parts.iter().map(|view| (*view, at)));
+            for (what, includes) in self.last_said(&parts)? {
+                if !includes {
+                    what.iter().for_each(|one| add(&mut self.out_of, *one, at));
+                    continue;
+                }
+                let to = self.lead(what)?;
+                self.include(to)?;
+                self.leads[at].includes.push(to);
+                if self.leads[to].is_there && any(&self.leads[to].parts, |part| self.whole.is_view(part))? {
+                    self.leads[at].inner.push(to);
+                    open.push_back(to);
                 }
             }
         }
+        self.is_cut = self.lead_of.keys().any(|lead| self.out_of.contains_key(lead));
+        Ok(())
+    }
+
+    fn lead(&mut self, parts: BTreeSet<Id>) -> Result<usize, Refusal> {
+        let name = key(&parts);
+        if let Some(at) = self.lead_of.get(&name) {
+            return Ok(*at);
+        }
+        let is_there = any(&parts, |part| self.whole.stands(part))?;
+        self.leads.push(Lead {
+            parts,
+            is_there,
+            ..Lead::default()
+        });
+        self.lead_of.insert(name, self.leads.len() - 1);
+        Ok(self.leads.len() - 1)
+    }
+
+    /// Gathers what something that is included gives (K68).
+    fn include(&mut self, at: usize) -> Result<(), Refusal> {
+        if std::mem::replace(&mut self.leads[at].is_included, true) {
+            return Ok(());
+        }
+        for thing in self.gives(&self.leads[at].parts, self.leads[at].is_there)? {
+            add(&mut self.given, thing, at);
+        }
+        if self.leads[at].is_there && any(&self.leads[at].parts, |part| self.whole.dates.has_role(part, v::SET))? {
+            self.lists.push(at);
+        }
+        Ok(())
+    }
+
+    /// What some that are one give when they are included, or are on an included list: what they would bring in as entries,
+    /// and themselves while one of them is there.
+    fn gives(&self, parts: &BTreeSet<Id>, is_there: bool) -> Result<BTreeSet<Id>, Refusal> {
+        let mut things = brings_in(&self.whole, parts, self.at.for_history, true)?;
+        things.extend(parts.iter().filter(|_| is_there));
         Ok(things)
+    }
+
+    /// Each datum of which some views, which are one, say something, with all that it is one with, and whether they include it
+    /// or take it out (K72). It is what `inside::said_by` gives, for a view that includes a thousand others too.
+    fn last_said(&self, views: &BTreeSet<Id>) -> Result<Vec<(BTreeSet<Id>, bool)>, Refusal> {
+        let mut naming = BTreeSet::new();
+        for view in views {
+            naming.extend(self.whole.naming_view(*view)?);
+        }
+        let mut place_of: HashMap<Id, usize> = HashMap::new();
+        // To take out the view itself or a word says nothing.
+        let mut said: Vec<(BTreeSet<Id>, bool, Option<(Id, Id, bool)>)> = vec![];
+        for entry in reached_from(&naming, |id| self.whole.replaced_by(id))? {
+            if !self.whole.holds(entry)? {
+                continue;
+            }
+            for (place, what, includes) in changes_by(&self.whole, entry, views)? {
+                let at = match place_of.get(&what) {
+                    Some(at) => *at,
+                    None => {
+                        let parts = as_it_is_now(&self.whole, what)?;
+                        let stays = !parts.is_disjoint(views) || parts.iter().any(|part| part.is_vocabulary());
+                        place_of.extend(parts.iter().map(|part| (*part, said.len())));
+                        said.push((parts, stays, None));
+                        said.len() - 1
+                    }
+                };
+                let (_, stays, last) = &mut said[at];
+                if includes || !*stays {
+                    *last = (*last).max(Some((place, entry, !includes)));
+                }
+            }
+        }
+        let said = said.into_iter();
+        Ok(said
+            .filter_map(|(parts, _, last)| last.map(|(_, _, is_out)| (parts, !is_out)))
+            .collect())
+    }
+
+    /// The views that take out one of these, which are one.
+    fn out_by(&self, one: &[Id]) -> Vec<usize> {
+        let views: BTreeSet<usize> = one
+            .iter()
+            .filter_map(|id| self.out_of.get(id))
+            .flatten()
+            .copied()
+            .collect();
+        views.into_iter().collect()
+    }
+
+    /// What the view still leads to, for a thing that these views take out. `None` when it leads to all that was gathered.
+    /// With a member of lists, it tells also whether the view leads to that one over one of these lists.
+    fn hanging(&self, out_by: &[usize], member: Option<(Id, &[usize])>) -> Option<Rc<Hanging>> {
+        if !self.is_cut && out_by.is_empty() && member.is_none() {
+            return None;
+        }
+        let asked = (out_by.to_vec(), member.map(|(member, _)| member));
+        if let Some(known) = self.hanging.borrow().get(&asked) {
+            return Some(known.clone());
+        }
+        let hanging = Rc::new(self.work_out(out_by, member));
+        self.hanging.borrow_mut().insert(asked, hanging.clone());
+        Some(hanging)
+    }
+
+    /// The links of each view are its own and those of the views that it includes, without those from or to what it takes out,
+    /// and of these the ones that it still leads to (K67, K70). Views can include each other. The links only get more, so this
+    /// ends. A link has the number of its place among the links of all views, and the ones to a member come after these.
+    fn work_out(&self, out_by: &[usize], member: Option<(Id, &[usize])>) -> Hanging {
+        let count = self.leads.len();
+        let mut starts = vec![0];
+        for lead in &self.leads {
+            starts.push(starts[starts.len() - 1] + lead.includes.len());
+        }
+        let to_members = starts[count];
+        let words = (to_members + count).div_ceil(64);
+        let has = |links: &[u64], link: usize| links[link / 64] >> (link % 64) & 1 == 1;
+        let over = member.map_or(&[][..], |(_, over)| over);
+        let is_out = |id: Id, view: usize| self.out_of.get(&id).is_some_and(|views| views.contains(&view));
+        // What each view takes out of all that leads on.
+        let mut out: Vec<Vec<usize>> = vec![vec![]; count];
+        for (name, lead) in self.lead_of.iter().filter(|_| self.is_cut) {
+            for view in self.out_of.get(name).into_iter().flatten() {
+                out[*view].push(*lead);
+            }
+        }
+        let mut within: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); count];
+        for (at, lead) in self.leads.iter().enumerate() {
+            for inner in &lead.inner {
+                within[*inner].insert(at);
+            }
+        }
+        let mut links: Vec<Vec<u64>> = vec![vec![]; count];
+        // Mostly what is included was gathered later, so the last ones come first.
+        let mut open: BTreeSet<usize> = (0..count).filter(|at| self.leads[*at].is_reached).collect();
+        while let Some(view) = open.pop_last() {
+            // A view that takes the thing out has no links for it.
+            if out_by.contains(&view) {
+                continue;
+            }
+            let mut all = vec![0; words];
+            for inner in &self.leads[view].inner {
+                all.iter_mut().zip(&links[*inner]).for_each(|(all, one)| *all |= one);
+            }
+            for (nth, to) in self.leads[view].includes.iter().enumerate() {
+                let link = starts[view] + nth;
+                all[link / 64] |= 1 << (link % 64);
+                if over.contains(to) {
+                    let link = to_members + to;
+                    all[link / 64] |= 1 << (link % 64);
+                }
+            }
+            let mut is_there = vec![true; count];
+            out[view].iter().for_each(|lead| is_there[*lead] = false);
+            let leads_to_member = member.is_some_and(|(member, _)| !is_out(member, view));
+            let (mut kept, mut met, mut from) = (vec![0; words], vec![false; count], vec![view]);
+            met[view] = true;
+            while let Some(one) = from.pop() {
+                for (nth, to) in self.leads[one].includes.iter().enumerate() {
+                    let link = starts[one] + nth;
+                    if has(&all, link) && is_there[*to] {
+                        kept[link / 64] |= 1 << (link % 64);
+                        if !std::mem::replace(&mut met[*to], true) {
+                            from.push(*to);
+                        }
+                    }
+                }
+                let link = to_members + one;
+                if leads_to_member && has(&all, link) {
+                    kept[link / 64] |= 1 << (link % 64);
+                }
+            }
+            if kept != links[view] {
+                links[view] = kept;
+                open.extend(&within[view]);
+            }
+        }
+        let first = &links[0];
+        let mut hanging = Hanging {
+            leads: vec![false; count],
+            member: !first.is_empty() && (0..count).any(|lead| has(first, to_members + lead)),
+        };
+        hanging.leads[0] = true;
+        for (at, lead) in self.leads.iter().enumerate().filter(|_| !first.is_empty()) {
+            for (nth, to) in lead.includes.iter().enumerate() {
+                hanging.leads[*to] |= has(first, starts[at] + nth);
+            }
+        }
+        hanging
     }
 
     /// Whether a thing is in the view (K65). A saying is never in it. It is seen there or not.
@@ -316,127 +487,97 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
         if thing.is_vocabulary() {
             return Ok(true);
         }
-        Ok(self.is_thing(thing)? && self.has(thing)?)
-    }
-
-    fn is_thing(&self, id: Id) -> Result<bool, Refusal> {
-        Ok(self.keys(id)? == Some(Keys::None))
+        Ok(self.whole.is_thing(thing)? && self.has(thing)?)
     }
 
     /// The same of what is known to be a thing.
     fn has(&self, thing: Id) -> Result<bool, Refusal> {
-        let one = self.dates.all_merged(thing)?;
+        if self.leads[0].parts.contains(&thing) {
+            return Ok(true);
+        }
+        let one = self.whole.dates.all_merged(thing)?;
         if let Some(known) = self.known.borrow().get(&one[0]) {
             return Ok(*known);
         }
-        let is_in = one.iter().any(|one| one.is_vocabulary()) || self.is_given(&one, &self.open_to(&one))?;
+        let is_in = one.iter().any(|one| one.is_vocabulary()) || self.is_given(&one, &self.out_by(&one), true)?;
         self.known.borrow_mut().insert(one[0], is_in);
         Ok(is_in)
     }
 
-    /// The views from which something comes into this one, or `None` when all do. A view that took it out lets it in neither from
-    /// itself nor from what it includes, and another way may still lead there. A view is in itself, whatever it says.
-    fn open_to(&self, one: &[Id]) -> Option<Vec<bool>> {
-        let mut out: Vec<usize> = vec![];
-        for one in one {
-            out.extend(self.out.get(one).into_iter().flatten());
+    /// Whether the view leads to some of these datums themselves, and not only to what they were merged with. A recording can be
+    /// left out that is there only because it was recorded there.
+    fn is_given(&self, those: &[Id], out_by: &[usize], also_by_itself: bool) -> Result<bool, Refusal> {
+        // The view takes it out.
+        if out_by.contains(&0) {
+            return Ok(false);
         }
-        if out.is_empty() {
-            return None;
-        }
-        let itself = one.iter().find_map(|one| self.node_of.get(one)).copied();
-        let mut is_open = vec![false; self.nodes.len()];
-        let mut open = vec![0];
-        while let Some(at) = open.pop() {
-            if !is_open[at] && (itself == Some(at) || !out.contains(&at)) {
-                is_open[at] = true;
-                open.extend(&self.nodes[at].includes);
-            }
-        }
-        Some(is_open)
-    }
-
-    /// Whether some of these datums themselves are in a view that is open, and not only by what they were merged with.
-    fn is_given(&self, those: &[Id], open: &Option<Vec<bool>>) -> Result<bool, Refusal> {
-        let is_open = |at: &usize| open.as_ref().is_none_or(|open| open[*at]);
+        let hanging = self.hanging(out_by, None);
+        let is_open = |lead: usize| hanging.as_ref().is_none_or(|hanging| hanging.leads[lead]);
         for id in those {
-            let is_told = self.node_of.get(id).is_some_and(is_open)
-                || self.given.get(id).is_some_and(|places| places.iter().any(is_open));
-            if is_told || self.is_brought(*id, &is_open)? || self.is_listed(*id, &is_open)? {
+            if self
+                .given
+                .get(id)
+                .is_some_and(|leads| leads.iter().any(|lead| is_open(*lead)))
+            {
+                return Ok(true);
+            }
+            let is_view_open = |view: Id| {
+                let at = self.views.get(&view);
+                at.is_some_and(|at| is_open(*at) && !out_by.contains(at))
+            };
+            if self.is_brought(*id, &is_view_open)?
+                || (also_by_itself && self.is_recorded_there(*id, &is_view_open)?)
+                || self.is_on_a_list(*id, &is_open)?
+            {
                 return Ok(true);
             }
         }
-        if self.lists.is_empty() {
-            return Ok(false);
+        self.is_by_others(those, out_by, &is_open)
+    }
+
+    fn holds_for(&self, entry: Id) -> Result<bool, Refusal> {
+        match self.at.for_history {
+            true => self.whole.dates.is_recorded(entry),
+            false => self.whole.stands(entry),
         }
-        let by_sayings = self.by_sayings()?;
-        Ok(those.iter().filter_map(|id| by_sayings.get(id)).flatten().any(is_open))
+    }
+
+    /// Whether it is a recording that names an open view.
+    fn is_recorded_there(&self, id: Id, is_open: &impl Fn(Id) -> bool) -> Result<bool, Refusal> {
+        let recording = self.whole.dates.recording(id)?.filter(|recording| recording.id == id);
+        Ok(recording.and_then(|recording| recording.view).is_some_and(is_open) && self.holds_for(id)?)
     }
 
     /// Whether some entry of an open view brings it in (K64).
-    fn is_brought(&self, thing: Id, is_open: &impl Fn(&usize) -> bool) -> Result<bool, Refusal> {
-        let holds = |entry: Id| match self.at.for_history {
-            true => self.dates.is_recorded(entry),
-            false => self.stands(entry),
-        };
-        let brings = |view: Id| self.is_held(Holder::View(view), thing, &holds);
-        if self.node_of.len() > self.few {
-            let into = self.dates.network().brought_into(thing, self.node_of.len())?;
+    fn is_brought(&self, thing: Id, is_open: &impl Fn(Id) -> bool) -> Result<bool, Refusal> {
+        if self.views.len() > self.few {
+            let into = self.whole.dates.network().brought_into(thing, self.views.len())?;
             // A thing can be known in more views than this one reaches.
-            if into.len() < self.node_of.len() {
+            if into.len() < self.views.len() {
                 for view in into {
-                    if self.node_of.get(&view).is_some_and(is_open) && brings(view)? {
+                    if is_open(view) && self.is_brought_into(view, thing)? {
                         return Ok(true);
                     }
                 }
                 return Ok(false);
             }
         }
-        for (view, at) in &self.node_of {
-            if is_open(at) && brings(*view)? {
+        for view in self.views.keys() {
+            if is_open(*view) && self.is_brought_into(*view, thing)? {
                 return Ok(true);
             }
         }
         Ok(false)
     }
 
-    /// Whether some membership puts it on a list that an open view includes.
-    fn is_listed(&self, id: Id, is_open: &impl Fn(&usize) -> bool) -> Result<bool, Refusal> {
-        let gives = |list: &Id| self.lists.get(list).is_some_and(|places| places.iter().any(is_open));
-        if self.lists.is_empty() || !self.dates.has_role(id, v::MEMBER)? {
-            return Ok(false);
-        }
-        if self.lists.len() > self.few {
-            let named = [(Some(v::MEMBER), id)];
-            let most = self.lists.len();
-            let network = self.dates.network();
-            let on = network.together_part(&named, Some(self.dates.end()), Toward::Start, most, None)?;
-            if on.len() < most {
-                for membership in on {
-                    let is_there = self.dates.held(membership)?.all(v::SET).any(|list| gives(&list));
-                    if is_there && self.puts(membership)? {
-                        return Ok(true);
-                    }
-                }
-                return Ok(false);
-            }
-        }
-        for list in self.lists.keys().filter(|list| gives(list)) {
-            if self.is_held(Holder::List(*list), id, &|entry| self.puts(entry))? {
-                return Ok(true);
-            }
-        }
-        Ok(false)
-    }
-
-    /// Whether some entry by which it can be in a holder does hold. The newest is the likeliest, so it is asked first.
-    fn is_held(&self, holder: Holder, id: Id, holds: &impl Fn(Id) -> Result<bool, Refusal>) -> Result<bool, Refusal> {
-        let (mut before, mut most) = (self.dates.end(), self.few.max(1));
+    /// Whether some entry that can bring it into this view does. The newest is the likeliest, so it is asked first.
+    fn is_brought_into(&self, view: Id, thing: Id) -> Result<bool, Refusal> {
+        let (mut before, mut most) = (self.whole.dates.end(), self.few.max(1));
         loop {
-            let network = self.dates.network();
-            let part = network.sources(holder, id, self.at.for_history, before, most)?;
+            let network = self.whole.dates.network();
+            let part = network.sources(view, thing, self.at.for_history, before, most)?;
             for entry in &part {
-                if holds(*entry)? {
+                if self.holds_for(*entry)? {
                     return Ok(true);
                 }
             }
@@ -448,28 +589,75 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
         }
     }
 
-    /// What the sayings on the lists bring in. There are hardly ever any, so they are all looked at once.
-    fn by_sayings(&self) -> Result<&Places, Refusal> {
-        if let Some(known) = self.by_sayings.get() {
+    /// Whether a membership puts it on a list that the view leads to. What a view takes out on a list is taken out as a thing
+    /// too, so this regards nothing else.
+    fn is_on_a_list(&self, id: Id, is_open: &impl Fn(usize) -> bool) -> Result<bool, Refusal> {
+        for (list, membership) in self.on_lists()?.ever.get(&id).into_iter().flatten() {
+            if is_open(*list) && self.whole.puts(*membership)? {
+                return self.holds_for(id);
+            }
+        }
+        Ok(false)
+    }
+
+    fn is_by_others(&self, those: &[Id], out_by: &[usize], is_open: &impl Fn(usize) -> bool) -> Result<bool, Refusal> {
+        let OnLists {
+            by_others, lists_of, ..
+        } = self.on_lists()?;
+        for (list, member) in those.iter().filter_map(|id| by_others.get(id)).flatten() {
+            let is_led_to = match self.out_of.contains_key(member) {
+                false => is_open(*list),
+                true => {
+                    let over = lists_of.get(member).map_or(&[][..], Vec::as_slice);
+                    let hanging = self.hanging(out_by, Some((*member, over)));
+                    hanging.is_some_and(|hanging| hanging.member)
+                }
+            };
+            if is_led_to {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Reads the included lists. Nearly everybody on one stands for nothing else, and is looked at only when asked about.
+    fn on_lists(&self) -> Result<&OnLists, Refusal> {
+        if let Some(known) = self.on_lists.get() {
             return Ok(known);
         }
-        let mut found = Places::new();
-        for (list, places) in &self.lists {
-            for membership in self.dates.network().sayings_on(*list)? {
-                if !self.puts(membership)? {
-                    continue;
-                }
-                for member in self.dates.held(membership)?.all(v::MEMBER) {
-                    if !self.keys(member)?.is_some_and(|keys| keys.is_saying()) {
+        let (mut on, dates) = (OnLists::default(), &self.whole.dates);
+        let mut one_with: HashMap<Id, Option<Rc<BTreeSet<Id>>>> = HashMap::new();
+        for at in &self.lists {
+            for list in &self.leads[*at].parts {
+                for (member, membership) in dates.network().ever_on(*list)? {
+                    if !dates.is_recorded(membership)? {
                         continue;
                     }
-                    for thing in self.brings_in(member)? {
-                        places.iter().for_each(|at| add(&mut found, thing, *at));
+                    if let std::collections::hash_map::Entry::Vacant(place) = one_with.entry(member) {
+                        let mut is_plain = self.whole.is_thing(member)?;
+                        for role in [v::REPLACES, v::DUPLICATE, v::OF] {
+                            is_plain = is_plain && !dates.has_role(member, role)?;
+                        }
+                        place.insert(match is_plain {
+                            true => None,
+                            false => Some(Rc::new(as_it_is_now(&self.whole, member)?)),
+                        });
+                    }
+                    let Some(parts) = &one_with[&member] else {
+                        on.ever.entry(member).or_default().push((*at, membership));
+                        continue;
+                    };
+                    if self.whole.puts(membership)? {
+                        add(&mut on.lists_of, key(parts), *at);
+                        let is_there = any(parts, |part| self.whole.stands(part))?;
+                        for thing in self.gives(parts, is_there)? {
+                            add(&mut on.by_others, thing, (*at, key(parts)));
+                        }
                     }
                 }
             }
         }
-        Ok(self.by_sayings.get_or_init(|| found))
+        Ok(self.on_lists.get_or_init(|| on))
     }
 
     /// Whether somebody who looks at the view is shown this datum (K66). Whether it still holds is another question.
@@ -479,7 +667,7 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
         }
         let is_seen = match self.is_seen_near(id, 3)? {
             Some(is_seen) => is_seen,
-            None => rests_on(id, |thing| self.is_in(thing), &mut |id| self.keys(id))?,
+            None => is_seen_by(&self.whole, id, |thing| self.is_in(thing))?,
         };
         self.seen.borrow_mut().insert(id, is_seen);
         Ok(is_seen)
@@ -488,7 +676,7 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
     /// The same when a few steps from saying to saying show it, and else `None`. So of all that was recorded together, one that
     /// is seen is enough to show the recording, and a circle has no answer here.
     fn is_seen_near(&self, id: Id, steps: usize) -> Result<Option<bool>, Refusal> {
-        let Some(keys) = self.keys(id)? else {
+        let Some(keys) = self.whole.keys(id)? else {
             return Ok(Some(false));
         };
         if keys == Keys::None {
@@ -531,38 +719,26 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
     /// The members of a membership that somebody who looks at the view is shown (K66). The others are not told.
     pub fn members_seen(&self, membership: Id) -> Result<Vec<Id>, Refusal> {
         let mut seen = vec![];
-        if self.keys(membership)?.is_some() {
-            for member in self.dates.held(membership)?.all(v::MEMBER) {
-                if self.is_seen(member)? {
-                    seen.push(member);
-                }
+        for member in self
+            .whole
+            .find(membership)?
+            .iter()
+            .flat_map(|datum| datum.all(v::MEMBER))
+        {
+            if self.is_seen(member)? {
+                seen.push(member);
             }
         }
         Ok(seen)
     }
 
-    /// What a datum is about in the end, as far as it was recorded by the moment (K63).
-    pub fn about(&self, id: Id) -> Result<BTreeSet<Id>, Refusal> {
-        about(id, true, &mut |id| self.keys(id))
-    }
-
-    /// Whether the view can take this out (R1199). A word stays, and so does the view itself, and what is merged with one of
-    /// them. A single saying can only be taken out where the view includes that saying itself. Else it goes with what it is
-    /// about, or it is removed.
-    pub fn can_take_out(&self, id: Id) -> Result<bool, Refusal> {
-        let keys = self.keys(id)?.ok_or(Refusal::NotHeld(id))?;
-        let one = self.dates.all_merged(id)?;
-        if one.contains(&self.at.view) || one.iter().any(|one| one.is_vocabulary()) {
-            return Ok(false);
-        }
-        Ok(!keys.is_saying() || self.included.contains(&id))
-    }
-
-    /// The things in the view, the newest first, before one. It gives each thing that is there by something that a view, a list
-    /// or an entry says of that thing itself. Of several that were merged it gives the newest of these, so they come once, and
-    /// a word of DNA never comes. It looks at no more than so many that could be there.
+    /// The things in the view, the newest first, before one. It gives each thing that the view leads to itself. Of several that
+    /// were merged it gives the newest of these, so they come once. It leaves out the words of DNA, which are in every view,
+    /// and each recording that is there only because it was recorded there. It looks at no more than so many that could be
+    /// there.
     pub fn newest(&self, before: Option<Id>, most: usize, looking_at: usize) -> Result<Newest, Refusal> {
-        let end = before.map_or(self.dates.end(), |before| before.min(self.dates.end()));
+        let end = self.whole.dates.end();
+        let end = before.map_or(end, |before| before.min(end));
         let mut walk = Walk::new(self, end, most)?;
         let mut newest = Newest::default();
         let (mut looked_at, mut last) = (0, None);
@@ -581,21 +757,18 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
         Ok(newest)
     }
 
-    /// Whether something says of this thing itself that it is in the view, and of no newer one that it was merged with.
+    /// Whether the view leads to this thing itself, and to no newer one that it was merged with.
     fn is_the_one_given(&self, id: Id) -> Result<bool, Refusal> {
-        if !self.dates.is_recorded(id)? {
-            return Ok(false);
-        }
-        let one = self.dates.all_merged(id)?;
-        if one.len() == 1 {
-            return self.has(id);
-        }
-        let open = self.open_to(&one);
-        if !self.is_given(&[id], &open)? {
+        let one = self.whole.dates.all_merged(id)?;
+        let out_by = self.out_by(&one);
+        let is_led_to = |id: Id| -> Result<bool, Refusal> {
+            Ok(self.leads[0].parts.contains(&id) || self.is_given(&[id], &out_by, false)?)
+        };
+        if !is_led_to(id)? {
             return Ok(false);
         }
         for newer in one.iter().filter(|one| **one > id) {
-            if self.is_thing(*newer)? && self.is_given(&[*newer], &open)? {
+            if self.whole.is_thing(*newer)? && is_led_to(*newer)? {
                 return Ok(false);
             }
         }
@@ -603,8 +776,8 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
     }
 }
 
-/// Goes through all that can be in a view, the newest first, each once: what each view and each list has by its entries, and
-/// what the views say themselves.
+/// Goes through all that can be in a view, the newest first, each once: what each view has by its entries, and what the views
+/// include, also over lists.
 struct Walk<'i, 'n, N: Network + ?Sized> {
     inside: &'i Inside<'n, N>,
     streams: Vec<Stream>,
@@ -613,10 +786,10 @@ struct Walk<'i, 'n, N: Network + ?Sized> {
     last: Option<Id>,
 }
 
-/// The things of one holder, read in parts.
+/// The things of one view, read in parts.
 struct Stream {
     /// `None` for what is all read.
-    holder: Option<Holder>,
+    view: Option<Id>,
     /// The newest last.
     read: Vec<Id>,
     before: Id,
@@ -625,29 +798,21 @@ struct Stream {
 
 impl<'i, 'n, N: Network + ?Sized> Walk<'i, 'n, N> {
     fn new(inside: &'i Inside<'n, N>, end: Id, most: usize) -> Result<Self, Refusal> {
-        let mut told: BTreeSet<Id> = inside.node_of.keys().copied().collect();
-        told.extend(inside.given.keys());
-        if !inside.lists.is_empty() {
-            told.extend(inside.by_sayings()?.keys());
-        }
-        let mut read = vec![];
-        for id in told.into_iter().filter(|id| !id.is_vocabulary() && *id < end) {
-            if inside.is_thing(id)? {
-                read.push(id);
-            }
-        }
-        let holders = inside.node_of.keys().map(|view| Holder::View(*view));
-        let holders = holders.chain(inside.lists.keys().map(|list| Holder::List(*list)));
-        // Few of the first ones of many holders are among the newest of all.
-        let at_once = (most / (inside.node_of.len() + inside.lists.len())).clamp(1, 32);
+        let on_lists = inside.on_lists()?;
+        let told = inside.leads[0].parts.iter().chain(inside.given.keys());
+        let told = told.chain(on_lists.ever.keys()).chain(on_lists.by_others.keys());
+        let mut told: Vec<Id> = told.filter(|id| !id.is_vocabulary() && **id < end).copied().collect();
+        told.sort_unstable();
+        // Few of the first ones of many views are among the newest of all.
+        let at_once = (most / inside.views.len()).clamp(1, 32);
         let mut streams = vec![Stream {
-            holder: None,
-            read,
+            view: None,
+            read: told,
             before: end,
             at_once,
         }];
-        streams.extend(holders.map(|holder| Stream {
-            holder: Some(holder),
+        streams.extend(inside.views.keys().map(|view| Stream {
+            view: Some(*view),
             read: vec![],
             before: end,
             at_once,
@@ -667,13 +832,13 @@ impl<'i, 'n, N: Network + ?Sized> Walk<'i, 'n, N> {
     /// Takes the next one of a stream, if there is one.
     fn go_on(&mut self, at: usize) -> Result<(), Refusal> {
         let stream = &mut self.streams[at];
-        if let (true, Some(holder)) = (stream.read.is_empty(), stream.holder) {
-            let network = self.inside.dates.network();
-            stream.read = network.newest_in(holder, self.inside.at.for_history, stream.before, stream.at_once)?;
+        if let (true, Some(view)) = (stream.read.is_empty(), stream.view) {
+            let network = self.inside.whole.dates.network();
+            stream.read = network.newest_in(view, self.inside.at.for_history, stream.before, stream.at_once)?;
             stream.read.reverse();
             match stream.read.first() {
                 Some(last) if stream.read.len() == stream.at_once => stream.before = *last,
-                _ => stream.holder = None,
+                _ => stream.view = None,
             }
             stream.at_once = (stream.at_once * 4).min(AT_ONCE);
         }
@@ -686,7 +851,8 @@ impl<'i, 'n, N: Network + ?Sized> Walk<'i, 'n, N> {
     fn next(&mut self) -> Result<Option<Id>, Refusal> {
         while let Some((id, at)) = self.next.pop() {
             self.go_on(at)?;
-            if self.last != Some(id) {
+            // What a view speaks of can be a saying, and that is in no view.
+            if self.last != Some(id) && (at > 0 || self.inside.whole.is_thing(id)?) {
                 self.last = Some(id);
                 return Ok(Some(id));
             }

@@ -711,8 +711,6 @@ fn a_check_finds_a_row_of_a_view_that_was_taken_out_or_added() {
     let [main, mission, tom, ben, second] = [main, mission, tom, ben, second].map(in_file);
     let brought = "what is brought into each view";
     let others = "the views of each datum";
-    let taken = "the views that a replacement takes over";
-    let listed = "the members of each list";
     for (at, (damage, said)) in [
         (
             format!("delete from brought where view = {mission} and datum = {ben}"),
@@ -735,15 +733,6 @@ fn a_check_finds_a_row_of_a_view_that_was_taken_out_or_added() {
             others,
         ),
         (format!("insert into brought_other values ({tom}, {ben})"), others),
-        (format!("delete from listed where member = {ben}"), listed),
-        (
-            format!("insert into listed values ({mission}, {tom}, {second}, 0)"),
-            listed,
-        ),
-        (format!("update listed set saying = 1 where member = {tom}"), listed),
-        (format!("update listed set member = {tom} where member = {ben}"), listed),
-        (format!("delete from taken_over where datum = {second}"), taken),
-        (format!("insert into taken_over values ({tom}, {mission})"), taken),
         (
             format!("update recording set view = {main} where view = {mission}"),
             brought,
@@ -753,6 +742,12 @@ fn a_check_finds_a_row_of_a_view_that_was_taken_out_or_added() {
             brought,
         ),
         ("update recording set view = 900000".into(), "is not in the store"),
+        ("delete from view_name".into(), "the names of the views"),
+        ("update view_name set text = 'other'".into(), "the names of the views"),
+        (
+            format!("insert into view_name values (900000, {tom}, 'Tom')"),
+            "the names of the views",
+        ),
     ]
     .into_iter()
     .enumerate()

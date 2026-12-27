@@ -303,7 +303,7 @@ datum that stands for both.
 | For | Roles |
 | --- | --- |
 | Facts | subject, field, value, because, added beside |
-| Recording | recorded, by, recorded in, from, why |
+| Recording | recorded, by, recorded in view, from, why |
 | World time | starts at, ends at, follows, timeline |
 | Correction and removal | replaces, withdraws, confirms, removes |
 | Sets and scope | member, set, claimed in |

@@ -6,7 +6,7 @@ use crate::{
 };
 use dna::{
     ask::{
-        inside::{view_of_capture, Keys},
+        inside::{about, can_take_out, is_in, members_seen, view_of_capture, Keys},
         Refusal,
     },
     datum::{vocabulary as v, Id},
@@ -101,9 +101,8 @@ fn each_kind_of_datum_is_a_thing_or_a_saying_about_its_keys() {
     is("a replacement of a fact", &replacement, &[tom, field]);
 
     let both = world.capture(here, &[Entry::default(), Entry::default()]);
-    assert_eq!(
-        keys(&world, both[2]),
-        both[..2].iter().copied().collect(),
+    assert!(
+        keys(&world, both[2]).is_empty() && world.model.is_thing(both[2]),
         "a recording"
     );
 }
@@ -153,15 +152,33 @@ fn a_membership_is_seen_when_both_are_in() {
     assert!(world.sees(mission, membership));
 }
 
-/// K64: what a recording recorded brings something in, and not the recording. Else a withdrawn fact would go on through it.
+/// K64: a recording is a thing of the view that it was made in, and what it recorded does not go on through it.
 #[test]
-fn a_recording_brings_in_nothing_itself() {
+fn a_recording_is_in_the_view_that_it_was_made_in() {
     let (mut world, main, mission) = two_views();
     let (tom, job) = (world.thing(Some(main)), world.thing(Some(main)));
     let made = world.capture(Some(mission), &[entry(&[(v::SUBJECT, tom), (v::FIELD, job)])]);
-    assert!(world.sees(mission, made[1]), "its recording is seen with the fact");
+    assert!(world.sees(mission, made[1]) && !world.sees(main, made[1]));
+    assert!(world.sees(main, made[0]), "the fact is seen where its recording is not");
     world.say(Some(main), &[(v::WITHDRAWS, made[0])]);
-    assert!(!world.sees(mission, tom) && !world.sees(mission, made[1]));
+    assert!(!world.sees(mission, tom) && world.sees(mission, made[1]));
+}
+
+/// R1192: Ada notes in the mission where an import came from. The rows of the import stay where they were recorded.
+#[test]
+fn a_fact_about_an_import_brings_in_none_of_its_rows() {
+    let (mut world, main, mission) = two_views();
+    let source = world.thing(Some(main));
+    let rows = [(); 3].map(|()| Entry::default());
+    let import = world.capture(Some(main), &rows);
+    let fact = world.fact(Some(mission), import[3], source);
+    assert!(world.sees(mission, fact) && world.sees(mission, import[3]));
+    assert!(import[..3].iter().all(|row| !world.sees(mission, *row)));
+    // Neither does including the recording.
+    let (other, import) = (world.view(Some(main)), world.capture(Some(main), &rows));
+    world.include(other, import[3]);
+    assert!(world.sees(other, import[3]));
+    assert!(import[..3].iter().all(|row| !world.sees(other, *row)));
 }
 
 /// R1193 (G1): Ada corrects in `main` what Ben recorded in the mission.
@@ -229,7 +246,7 @@ fn what_a_replacement_replaces_need_not_be_in() {
 
 /// R1195 (G3): a removal names two things, and one is outside.
 #[test]
-fn a_correction_or_a_recording_of_several_is_seen_when_one_is() {
+fn a_correction_of_several_is_seen_when_one_is() {
     let (mut world, main, mission) = two_views();
     let (inside, outside) = (world.thing(Some(mission)), world.thing(Some(main)));
     for role in [v::REMOVES, v::WITHDRAWS, v::CONFIRMS] {
@@ -238,13 +255,6 @@ fn a_correction_or_a_recording_of_several_is_seen_when_one_is() {
         let one = world.say(Some(main), &[(role, outside)]);
         assert!(!world.sees_at(history(&world), mission, one), "{role:?}");
     }
-    let other = world.thing(Some(main));
-    let made = world.capture(
-        Some(main),
-        &[entry(&[(v::SUBJECT, other), (v::FIELD, other)]), Entry::default()],
-    );
-    world.include(mission, made[1]);
-    assert!(world.sees(mission, made[2]) && !world.sees(mission, made[0]));
 }
 
 fn history(world: &World) -> Moment {
@@ -277,7 +287,7 @@ fn a_view_that_is_included_gives_all_that_is_in_it() {
     assert!(world.sees(team, ben) && !world.sees(mission, ben));
     // A view that is removed gives nothing, and one that is no longer included neither.
     let removal = world.say(Some(main), &[(v::REMOVES, crew)]);
-    assert!(!world.sees(mission, mara) && world.sees(mission, crew));
+    assert!(!world.sees(mission, mara) && !world.sees(mission, crew));
     world.say(Some(main), &[(v::REMOVES, removal)]);
     assert!(world.sees(mission, mara));
     world.say(Some(main), &[(v::WITHDRAWS, inclusion)]);
@@ -312,7 +322,7 @@ fn a_list_gives_its_members_and_not_theirs() {
     world.say(Some(main), &[(v::SET, list), (v::MEMBER, mara)]);
     assert!(world.sees(mission, list) && !world.sees(mission, mara));
     world.say(Some(main), &[(v::REMOVES, teams)]);
-    assert!(!world.sees(mission, ben) && world.sees(mission, teams));
+    assert!(!world.sees(mission, ben) && !world.sees(mission, teams));
 }
 
 /// R1198: taken out wins, until the thing itself is included again.
@@ -367,10 +377,7 @@ fn a_word_of_dna_is_in_every_view() {
     world.say(Some(main), &[(v::DUPLICATE, title), (v::OF, name)]);
     world.exclude(mission, title);
     assert!(world.sees(mission, titled));
-    assert!(!world
-        .inside(mission, world.now())
-        .can_take_out(world.ids[title])
-        .unwrap());
+    assert!(!can_take_out(&world.told(world.now()), world.ids[mission], world.ids[title]).unwrap());
 }
 
 /// R1199 (G7): one saying cannot be taken out by itself.
@@ -379,7 +386,8 @@ fn a_saying_goes_with_what_it_is_about() {
     let (mut world, main, mission) = two_views();
     let (tom, job) = (world.thing(Some(main)), world.thing(Some(main)));
     let fact = world.fact(Some(main), tom, job);
-    let can = |world: &World, at: usize| world.inside(mission, world.now()).can_take_out(world.ids[at]).unwrap();
+    let can =
+        |world: &World, at: usize| can_take_out(&world.told(world.now()), world.ids[mission], world.ids[at]).unwrap();
     assert!(can(&world, tom) && !can(&world, fact) && !can(&world, world.word(v::NAME)));
     // A saying that is included brings in what it is about, and that can be undone.
     let inclusion = world.include(mission, fact);
@@ -395,7 +403,7 @@ fn a_saying_goes_with_what_it_is_about() {
         capture: world.model.all[inclusion].capture - 2,
         ..world.now()
     };
-    let refused = world.inside(mission, before).can_take_out(world.ids[fact]);
+    let refused = can_take_out(&world.told(before), world.ids[mission], world.ids[fact]);
     assert_eq!(refused, Err(Refusal::NotHeld(world.ids[fact])));
 }
 
@@ -431,7 +439,7 @@ fn sayings_in_a_circle_are_not_seen_and_bring_nothing_in() {
     for (nth, at) in made[..4].iter().enumerate() {
         assert!(!world.sees(mission, *at), "{nth}");
         assert_eq!(
-            world.inside(mission, world.now()).about(world.ids[*at]),
+            about(&world.told(world.now()), world.ids[*at]),
             Ok(BTreeSet::new()),
             "{nth}"
         );
@@ -560,7 +568,11 @@ fn a_question_about_the_past_is_told_what_was_in_the_view_then() {
         ..before
     };
     assert!(world.sees_at(on_then, mission, list) && !world.sees(mission, list));
-    assert_eq!(world.inside(mission, world.now()).is_in(world.ids[list]), Ok(false));
+    let told = world.told(world.now());
+    assert_eq!(
+        is_in(&told, world.look(mission, world.now()), world.ids[list]),
+        Ok(false)
+    );
 }
 
 /// K61, K65: Tom joins the crew at the third chapter of a story, and the view includes the crew.
@@ -626,7 +638,7 @@ fn a_view_is_in_itself() {
     // It does not take itself out.
     world.exclude(mission, mission);
     assert!(world.sees(mission, fact));
-    let can = |of: usize| world.inside(of, world.now()).can_take_out(world.ids[mission]).unwrap();
+    let can = |of: usize| can_take_out(&world.told(world.now()), world.ids[of], world.ids[mission]).unwrap();
     assert!(!can(mission) && can(main));
 }
 
@@ -637,8 +649,8 @@ fn a_membership_is_seen_with_the_members_that_are() {
     let [crew, mara, ben] = [(); 3].map(|()| world.thing(Some(main)));
     let both = world.say(Some(mission), &[(v::SET, crew), (v::MEMBER, mara), (v::MEMBER, ben)]);
     let shown = |world: &World| {
-        let inside = world.inside(mission, world.now());
-        inside.members_seen(world.ids[both]).unwrap()
+        let told = world.told(world.now());
+        members_seen(&told, world.look(mission, world.now()), world.ids[both]).unwrap()
     };
     assert_eq!(shown(&world), [world.ids[mara], world.ids[ben]]);
     world.exclude(mission, ben);
@@ -675,7 +687,8 @@ fn a_saying_can_be_taken_out_of_a_view_that_is_merged_with_the_one_that_includes
     let [tom, job] = [(); 2].map(|()| world.thing(Some(main)));
     let fact = world.fact(Some(main), tom, job);
     world.include(other, fact);
-    let can = |world: &World, at: usize| world.inside(mission, world.now()).can_take_out(world.ids[at]).unwrap();
+    let can =
+        |world: &World, at: usize| can_take_out(&world.told(world.now()), world.ids[mission], world.ids[at]).unwrap();
     assert!(!can(&world, fact) && can(&world, other));
     world.say(Some(main), &[(v::DUPLICATE, other), (v::OF, mission)]);
     assert!(can(&world, fact) && !can(&world, other), "the two are one view now");
@@ -781,11 +794,11 @@ fn a_correction_of_what_a_view_said_keeps_its_place() {
         assert_eq!(world.sees(mission, tom), !is_out);
         let again = world.say(Some(main), &corrects(again, old, tom));
         assert_eq!(world.sees(mission, tom), !is_out);
-        // A thing that is new in the correction is said by the correction.
+        // It is so for a thing that is new in the correction as well.
         world.say(Some(mission), &[(v::VIEW, mission), (new, ben)]);
         let both = [&corrects(again, old, tom)[..], &[(old, ben)]].concat();
         let both = world.say(Some(mission), &both);
-        assert_eq!([tom, ben].map(|who| world.sees(mission, who)), [!is_out, is_out]);
+        assert_eq!([tom, ben].map(|who| world.sees(mission, who)), [!is_out; 2]);
         // Once the newer one is gone, the older one decides, at the place that it always had.
         let gone = world.say(Some(mission), &[(v::REMOVES, second)]);
         assert_eq!(world.sees(mission, tom), is_out);
@@ -802,9 +815,9 @@ fn a_correction_of_what_a_view_said_keeps_its_place() {
     }
 }
 
-/// K65: only what a correction replaced directly gives it a place. The view had Tom, then Ben in their place, and Tom again.
+/// K72: a correction always keeps its place. The view had Tom, took them out, had Ben in the first place, and Tom again.
 #[test]
-fn a_thing_that_a_correction_left_out_is_new_when_it_comes_back() {
+fn a_thing_that_a_correction_left_out_comes_back_in_its_old_place() {
     let (mut world, main, mission) = two_views();
     let [tom, ben] = [(); 2].map(|()| world.thing(Some(main)));
     let includes = |who: usize, one: usize| [(v::VIEW, mission), (v::INCLUDES, who), (v::REPLACES, one)];
@@ -813,10 +826,24 @@ fn a_thing_that_a_correction_left_out_is_new_when_it_comes_back() {
     let second = world.say(Some(mission), &includes(ben, first));
     assert!(!world.sees(mission, tom) && world.sees(mission, ben));
     world.say(Some(mission), &includes(tom, second));
-    assert!(world.sees(mission, tom) && !world.sees(mission, ben));
+    assert!(!world.sees(mission, tom) && !world.sees(mission, ben));
 }
 
-/// K65: a saying that the view includes is taken out, and then the inclusion is corrected.
+/// R1208: Ben is included by mistake, Tom is taken out, and then "Ben" is corrected to "Tom".
+#[test]
+fn a_correction_to_what_was_taken_out_since_does_not_bring_it_in() {
+    let (mut world, main, mission) = two_views();
+    let [tom, ben] = [(); 2].map(|()| world.thing(Some(main)));
+    let wrong = world.include(mission, ben);
+    world.exclude(mission, tom);
+    let right = [(v::VIEW, mission), (v::INCLUDES, tom), (v::REPLACES, wrong)];
+    world.say(Some(mission), &right);
+    assert!(!world.sees(mission, tom) && !world.sees(mission, ben));
+    world.include(mission, tom);
+    assert!(world.sees(mission, tom));
+}
+
+/// K72: a saying that the view includes is taken out, and then the inclusion is corrected.
 #[test]
 fn a_correction_keeps_its_place_for_a_saying_too() {
     let (mut world, main, mission) = two_views();
@@ -830,16 +857,125 @@ fn a_correction_keeps_its_place_for_a_saying_too() {
     assert!(!world.sees(mission, tom));
 }
 
-/// R1208: what was said of another view is no earlier word of this one.
+/// R1208: an inclusion of Tom is moved from one view to the other. It is a new word there, said when it was moved.
 #[test]
-fn a_correction_that_names_another_view_is_new_there() {
-    let (mut world, main, mission) = two_views();
-    let tom = world.thing(Some(main));
-    let other = world.include(main, tom);
+fn an_inclusion_that_is_moved_to_another_view_is_new_there() {
+    for is_moved_first in [true, false] {
+        let (mut world, main, mission) = two_views();
+        let tom = world.thing(None);
+        let moved = |to: usize, one: usize| [(v::VIEW, to), (v::REPLACES, one)];
+        let first = world.include(main, tom);
+        if !is_moved_first {
+            world.exclude(mission, tom);
+        }
+        let there = world.say(None, &moved(mission, first));
+        assert!(world.sees(mission, tom));
+        if is_moved_first {
+            world.exclude(mission, tom);
+        }
+        assert_eq!(world.sees(mission, tom), !is_moved_first);
+        // A correction in the same view keeps the place from then on.
+        let again = world.say(None, &[(v::REPLACES, there)]);
+        assert_eq!(world.sees(mission, tom), !is_moved_first);
+        world.exclude(mission, tom);
+        let again = world.say(None, &[(v::REPLACES, again)]);
+        assert!(!world.sees(mission, tom));
+        // Moved away and back, it is new once more.
+        let away = world.say(None, &moved(main, again));
+        assert!(!world.sees(mission, tom));
+        world.say(None, &moved(mission, away));
+        assert!(world.sees(mission, tom));
+    }
+}
+
+/// K72: a correction of a correction names one thing in place of two that were said at different places. The last one decides.
+#[test]
+fn one_thing_in_place_of_two_has_the_last_place_of_them() {
+    let (mut world, _, mission) = two_views();
+    let [tom, ben, ann, reason] = [(); 4].map(|()| world.thing(None));
+    let first = world.include(mission, ben);
+    world.exclude(mission, ann);
+    let second = world.include(mission, tom);
+    let both = [(v::REPLACES, first), (v::REPLACES, second), (v::BECAUSE, reason)];
+    let both = world.say(None, &both);
+    let last = world.say(None, &[(v::REPLACES, both), (v::INCLUDES, ann)]);
+    assert_eq!(
+        [tom, ben, ann].map(|who| world.sees(mission, who)),
+        [false, false, true]
+    );
+    world.exclude(mission, ann);
+    world.say(None, &[(v::REPLACES, last)]);
+    assert!(!world.sees(mission, ann));
+}
+
+/// K69, K72, Q75 (F344): an inclusion is moved to a view that had taken Tom out, and then one datum replaces both views. They
+/// are one from then on, so the inclusion was always of this view, and has its first place.
+#[test]
+fn a_moved_inclusion_has_its_first_place_once_the_views_are_one() {
+    let (mut world, _, mission) = two_views();
+    let (crew, tom) = (world.view(None), world.thing(None));
+    let first = world.include(crew, tom);
     world.exclude(mission, tom);
-    let moved = [(v::VIEW, mission), (v::INCLUDES, tom), (v::REPLACES, other)];
-    world.say(Some(main), &moved);
-    assert!(world.sees(mission, tom));
+    world.say(None, &[(v::REPLACES, first), (v::VIEW, mission)]);
+    assert!(world.sees(mission, tom) && !world.sees(crew, tom));
+    let both = world.say(None, &[(v::REPLACES, crew), (v::REPLACES, mission)]);
+    assert!([mission, crew, both].iter().all(|view| !world.sees(*view, tom)));
+}
+
+/// R1208 (F342): one correction replaces two things that were said, of one view or of two. Each keeps its own place.
+#[test]
+fn each_thing_that_a_correction_says_keeps_its_own_place() {
+    for (is_turned, is_one_view) in [(true, true), (true, false), (false, true), (false, false)] {
+        let (mut world, _, mission) = two_views();
+        let crew = if is_one_view { mission } else { world.view(None) };
+        let [tom, ben, reason] = [(); 3].map(|()| world.thing(None));
+        let first = world.include(mission, tom);
+        world.exclude(mission, tom);
+        let second = world.include(crew, ben);
+        let (one, other) = if is_turned { (second, first) } else { (first, second) };
+        let both = [(v::REPLACES, one), (v::REPLACES, other), (v::BECAUSE, reason)];
+        let both = world.say(None, &both);
+        assert!(!world.sees(mission, tom) && world.sees(crew, ben));
+        world.exclude(crew, ben);
+        // And one more correction of that one.
+        world.say(None, &[(v::REPLACES, both)]);
+        assert!(!world.sees(mission, tom) && !world.sees(crew, ben));
+    }
+}
+
+/// R1208 (J5): one correction puts what the mission and the crew said into the mission. Only what the crew said is new there.
+#[test]
+fn of_what_a_correction_brings_together_only_what_was_moved_is_new() {
+    let (mut world, _, mission) = two_views();
+    let crew = world.view(None);
+    let [tom, ann] = [(); 2].map(|()| world.thing(None));
+    let of_crew = world.include(crew, tom);
+    let of_mission = world.include(mission, ann);
+    world.exclude(mission, tom);
+    world.exclude(mission, ann);
+    let both = [(v::REPLACES, of_mission), (v::REPLACES, of_crew), (v::VIEW, mission)];
+    world.say(None, &both);
+    assert!(world.sees(mission, tom) && !world.sees(mission, ann) && !world.sees(crew, tom));
+}
+
+/// R1208: one correction of three. When it says one thing in place of all of them, that has the last place of them.
+#[test]
+fn a_correction_of_three_says_each_at_its_place() {
+    for is_same in [true, false] {
+        let (mut world, _, mission) = two_views();
+        let [tom, ben, ann, eve] = [(); 4].map(|()| world.thing(None));
+        let first = world.include(mission, tom);
+        let second = world.include(mission, ben);
+        for who in [tom, ben, ann, eve] {
+            world.exclude(mission, who);
+        }
+        let third = world.include(mission, ann);
+        let mut all = vec![(v::REPLACES, third), (v::REPLACES, first), (v::REPLACES, second)];
+        all.extend(is_same.then_some((v::INCLUDES, eve)));
+        world.say(None, &all);
+        let seen = [tom, ben, ann, eve].map(|who| world.sees(mission, who));
+        assert_eq!(seen, [false, false, !is_same, is_same]);
+    }
 }
 
 /// R1209: an included saying brings in what it would bring in as an entry of the view.
@@ -882,4 +1018,220 @@ fn each_way_from_an_entry_to_what_stands_in_its_place_counts() {
         world.say(Some(main), &both);
         assert!(world.sees(mission, tom) && world.sees(mission, ben));
     }
+}
+
+/// K68: a view includes the record that removed a message, and it is there for that.
+#[test]
+fn an_included_removal_brings_in_what_it_removed() {
+    for role in [v::REMOVES, v::WITHDRAWS] {
+        let (mut world, main, mission) = two_views();
+        let [message, list, other] = [(); 3].map(|()| world.thing(Some(main)));
+        let gone = world.say(Some(main), &[(role, message)]);
+        world.include(mission, gone);
+        assert!(world.sees(mission, gone) && world.sees(mission, message));
+        // The same for one that is on an included list.
+        let listed = world.say(Some(main), &[(role, other)]);
+        world.include(mission, list);
+        world.say(Some(main), &[(v::SET, list), (v::MEMBER, listed)]);
+        assert!(world.sees(mission, listed) && world.sees(mission, other));
+        // Once it is withdrawn itself, it brings in nothing.
+        world.say(Some(main), &[(v::WITHDRAWS, gone)]);
+        assert!(!world.sees(mission, gone) && !world.sees(mission, message));
+    }
+}
+
+/// K64: what was recorded to clean up a view keeps nothing there, nor in a view that includes that one.
+#[test]
+fn a_clean_up_keeps_nothing_in_a_view_that_includes_the_cleaned_one() {
+    for role in [v::REMOVES, v::WITHDRAWS] {
+        let (mut world, main, mission) = two_views();
+        let over = world.view(Some(main));
+        world.include(over, mission);
+        let [tom, job] = [(); 2].map(|()| world.thing(Some(main)));
+        let fact = world.fact(Some(mission), tom, job);
+        assert!(world.sees(mission, tom) && world.sees(over, tom));
+        let gone = world.say(Some(mission), &[(role, fact)]);
+        for view in [mission, over] {
+            assert!(!world.sees(view, tom) && !world.sees(view, gone));
+        }
+        // Only the view that includes the record itself has it.
+        world.include(over, gone);
+        assert!(world.sees(over, tom) && world.sees(over, gone) && !world.sees(mission, tom));
+    }
+}
+
+/// R1208: a view is one with those that it is merged with, so a correction can name any of them.
+#[test]
+fn a_correction_under_the_name_of_a_merged_view_keeps_its_place() {
+    let (mut world, main, mission) = two_views();
+    let (other, tom) = (world.view(Some(main)), world.thing(Some(main)));
+    world.say(Some(main), &[(v::DUPLICATE, other), (v::OF, mission)]);
+    let inclusion = world.include(mission, tom);
+    world.exclude(mission, tom);
+    let again = [(v::VIEW, other), (v::INCLUDES, tom), (v::REPLACES, inclusion)];
+    world.say(Some(main), &again);
+    assert!(!world.sees(mission, tom) && !world.sees(other, tom));
+}
+
+/// R1208: merged things are one, also for what a correction corrects.
+#[test]
+fn a_correction_that_names_a_merged_thing_keeps_its_place() {
+    let (mut world, main, mission) = two_views();
+    let [tom, thomas] = [(); 2].map(|()| world.thing(Some(main)));
+    let inclusion = world.include(mission, tom);
+    world.exclude(mission, thomas);
+    let again = [(v::VIEW, mission), (v::INCLUDES, thomas), (v::REPLACES, inclusion)];
+    world.say(Some(mission), &again);
+    assert!(!world.sees(mission, thomas), "it was taken out later");
+    world.say(Some(main), &[(v::DUPLICATE, thomas), (v::OF, tom)]);
+    assert!(!world.sees(mission, tom) && !world.sees(mission, thomas));
+}
+
+/// R1208: a correction of several has the last place of them, in whichever order it names them.
+#[test]
+fn a_correction_of_several_has_the_last_place_of_them() {
+    for is_turned in [true, false] {
+        let (mut world, main, mission) = two_views();
+        let ben = world.thing(Some(main));
+        let first = world.include(mission, ben);
+        world.exclude(mission, ben);
+        let second = world.include(mission, ben);
+        let (one, other) = if is_turned { (second, first) } else { (first, second) };
+        let both = [
+            (v::VIEW, mission),
+            (v::INCLUDES, ben),
+            (v::REPLACES, one),
+            (v::REPLACES, other),
+        ];
+        world.say(Some(mission), &both);
+        assert!(world.sees(mission, ben), "{is_turned}");
+    }
+}
+
+/// K64: a removal is corrected, because it named the wrong thing. The same for a confirmation that was recorded in the view.
+#[test]
+fn a_correction_of_a_removal_says_itself_what_it_is_about() {
+    let (mut world, main, mission) = two_views();
+    let [tom, ben, ann, eve] = [(); 4].map(|()| world.thing(Some(main)));
+    for role in [v::REMOVES, v::WITHDRAWS] {
+        let wrong = world.say(Some(main), &[(role, tom)]);
+        world.include(mission, wrong);
+        assert!(world.sees(mission, tom));
+        let right = world.say(Some(main), &[(role, ben), (v::REPLACES, wrong)]);
+        assert!(!world.sees(mission, tom) && world.sees(mission, ben) && world.sees(mission, right));
+        // One that names nothing says the same as before.
+        let again = world.say(Some(main), &[(v::REPLACES, right)]);
+        assert!(!world.sees(mission, tom) && world.sees(mission, ben));
+        world.say(
+            Some(main),
+            &[(v::WITHDRAWS, again), (v::WITHDRAWS, right), (v::WITHDRAWS, wrong)],
+        );
+        assert!(!world.sees(mission, tom) && !world.sees(mission, ben));
+    }
+    let wrong = world.say(Some(mission), &[(v::CONFIRMS, ann)]);
+    world.say(Some(main), &[(v::CONFIRMS, eve), (v::REPLACES, wrong)]);
+    assert!(!world.sees(mission, ann) && world.sees(mission, eve));
+    // Where a note or a fact is replaced, what is withdrawn with it changes nothing.
+    let note = world.thing(Some(mission));
+    world.say(Some(main), &[(v::REPLACES, note), (v::WITHDRAWS, wrong)]);
+    assert!(world.sees(mission, note));
+}
+
+/// K68: an included removal is there for what it removed, also when it is an entry of the view. Taking out a saying ends
+/// what its correction gives.
+#[test]
+fn a_saying_is_included_and_taken_out_with_its_correction() {
+    let (mut world, main, mission) = two_views();
+    let [crew, tom, ben, note] = [(); 4].map(|()| world.thing(Some(main)));
+    let gone = world.say(Some(mission), &[(v::REMOVES, note)]);
+    assert!(!world.sees(mission, note));
+    world.include(mission, gone);
+    assert!(world.sees(mission, note));
+    let wrong = world.say(Some(main), &[(v::SET, crew), (v::MEMBER, tom)]);
+    world.include(mission, wrong);
+    world.say(Some(main), &[(v::SET, crew), (v::MEMBER, ben), (v::REPLACES, wrong)]);
+    assert!(world.sees(mission, ben));
+    world.exclude(mission, wrong);
+    assert!(!world.sees(mission, ben) && !world.sees(mission, tom));
+}
+
+/// K64: Ada rewrites a note of `main` in the mission. Where it is rewritten again, something else is withdrawn or confirmed
+/// along with it, once and once more. The note stays, with its newest text.
+#[test]
+fn a_rewritten_note_stays_when_something_else_is_taken_back_with_it() {
+    for (role, is_with_the_first) in [
+        (v::WITHDRAWS, false),
+        (v::CONFIRMS, false),
+        (v::REMOVES, false),
+        (v::WITHDRAWS, true),
+        (v::CONFIRMS, true),
+    ] {
+        let (mut world, main, mission) = two_views();
+        let [note, one, other, third] = [(); 4].map(|()| world.thing(Some(main)));
+        let mut links = vec![(v::REPLACES, note)];
+        links.extend(is_with_the_first.then_some((role, third)));
+        let mut newest = world.say(Some(mission), &links);
+        assert!(world.sees(mission, note));
+        for along in [one, other] {
+            newest = world.say(Some(main), &[(v::REPLACES, newest), (role, along)]);
+            assert!(world.sees(mission, note) && world.sees(mission, newest));
+            // What is confirmed along with it comes in, and in the next one another takes its place.
+            assert_eq!(world.sees(mission, along), role == v::CONFIRMS);
+            assert!(!world.sees(mission, third));
+        }
+        assert!(!world.sees(mission, one));
+    }
+}
+
+/// K64: a removal is corrected twice, the first time by one that names nothing else, and a view includes that one.
+#[test]
+fn what_a_replaced_removal_removed_goes_when_the_next_one_removes_something_else() {
+    let (mut world, main, mission) = two_views();
+    let [tom, ben] = [(); 2].map(|()| world.thing(Some(main)));
+    let wrong = world.say(Some(main), &[(v::REMOVES, tom)]);
+    let same = world.say(Some(main), &[(v::REPLACES, wrong)]);
+    world.include(mission, same);
+    assert!(world.sees(mission, tom));
+    world.say(Some(main), &[(v::REPLACES, same), (v::REMOVES, ben)]);
+    assert!(!world.sees(mission, tom) && world.sees(mission, ben));
+}
+
+/// K64: a correction says what the one before it said, role by role. So one of another kind, which only a raw capture can
+/// record, says both.
+#[test]
+fn a_correction_of_another_kind_says_what_was_said_before_too() {
+    let (mut world, main, mission) = two_views();
+    let [crew, tom, job, ben, ann, eve] = [(); 6].map(|()| world.thing(Some(main)));
+    let joins = world.say(Some(mission), &[(v::SET, crew), (v::MEMBER, tom)]);
+    world.say(
+        Some(main),
+        &[
+            (v::SUBJECT, ben),
+            (v::FIELD, job),
+            (v::VALUE, eve),
+            (v::REPLACES, joins),
+        ],
+    );
+    assert!(world.sees(mission, ben) && world.sees(mission, tom) && !world.sees(mission, eve));
+    // It is so for what was said before the entry as well.
+    let confirms = world.say(Some(main), &[(v::CONFIRMS, ann)]);
+    world.say(Some(mission), &[(v::REPLACES, confirms), (v::CONFIRMS, eve)]);
+    assert!(!world.sees(mission, ann) && world.sees(mission, eve));
+    // A confirmation goes on where the correction only withdraws something.
+    let confirms = world.say(Some(mission), &[(v::CONFIRMS, ann)]);
+    world.say(Some(main), &[(v::REPLACES, confirms), (v::WITHDRAWS, eve)]);
+    assert!(world.sees(mission, ann));
+}
+
+/// K64: a membership is replaced in the mission, and then both are replaced by one that names nothing. In the mission it
+/// says only what the second one said, because the first was recorded elsewhere.
+#[test]
+fn what_replaces_an_entry_and_what_that_one_replaced_says_the_entry() {
+    let (mut world, main, mission) = two_views();
+    let [crew, tom, ann] = [(); 3].map(|()| world.thing(Some(main)));
+    let first = world.say(Some(main), &[(v::SET, crew), (v::MEMBER, tom)]);
+    let second = world.say(Some(mission), &[(v::SET, crew), (v::MEMBER, ann), (v::REPLACES, first)]);
+    assert!(world.sees(mission, ann) && !world.sees(mission, tom));
+    world.say(Some(main), &[(v::REPLACES, first), (v::REPLACES, second)]);
+    assert!(world.sees(mission, ann) && !world.sees(mission, tom));
 }

@@ -21,7 +21,7 @@ use self::{
     stored::{restored, stored},
 };
 use crate::{
-    ask::{words::caseless, Holder, Is, Linking, Network, Place, Proposed, Refusal, Telling, Toward, Which, Words},
+    ask::{words::caseless, Is, Linking, Network, Place, Proposed, Refusal, Telling, Toward, Which, Words},
     capture::{as_datum, prepare, Capture, CaptureRefusal, Written},
     check::Checked,
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
@@ -383,8 +383,8 @@ impl Sqlite {
             few: 1000,
             bearing: RefCell::default(),
         };
-        if newest >= VIEWS_FORM {
-            store.set_up_lists()?;
+        if form > 0 && form < VIEWS_FORM {
+            store.name_views()?;
         }
         if form < newest {
             store.file.pragma_update(None, "user_version", newest)?;
@@ -510,6 +510,9 @@ impl Sqlite {
                 number(view)
             ])?;
         self.bring(written)?;
+        for datum in &written.datums {
+            self.name_view(datum)?;
+        }
         for alias in written.datums.iter().flat_map(|datum| datum.all(v::ALIAS)) {
             if let Some(Content::Text(text)) = self.find(alias)?.and_then(|datum| datum.content().cloned()) {
                 let mut keep = self.file.prepare_cached("insert or ignore into handle values (?, ?)")?;
@@ -583,6 +586,8 @@ impl Sqlite {
                 self.unindex_text(id, &text, gone)?;
                 self.file
                     .execute("delete from handle where text = ? and datum = ?", params![text, id])?;
+                self.file
+                    .execute("delete from view_name where text = ? and view = ?", params![text, id])?;
             }
             if let Some(was) = self.find(*one)? {
                 self.unplace(&was)?;
@@ -948,6 +953,27 @@ impl Network for Sqlite {
         Ok(found)
     }
 
+    fn go_through_views(&self, is_enough: &mut dyn FnMut(Id) -> Result<bool, Refusal>) -> Result<(), Refusal> {
+        let mut find = self
+            .file
+            .prepare_cached("select datum from attached where target = ? and role = ?")?;
+        // Read one by one, because mostly the first two will do.
+        for entry in find.query_map([stored(v::VIEW), stored(v::TYPE)], |row| number(row, 0))? {
+            let view = self.find(entry?)?.and_then(|datum| datum.one(v::TYPED));
+            if view.map(&mut *is_enough).transpose()? == Some(true) {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    fn view_called(&self, text: &str) -> Result<Option<Id>, Refusal> {
+        let mut find = self
+            .file
+            .prepare_cached("select view from view_name where text = ? order by entry limit 1")?;
+        Ok(find.query_row([text], |row| number(row, 0)).optional()?)
+    }
+
     /// Goes from one role to the next in the index, so a datum that millions connect takes no longer.
     fn roles(&self, to: Id) -> Result<Vec<Id>, Refusal> {
         let mut next = self
@@ -1233,27 +1259,20 @@ impl Network for Sqlite {
         self.find_newest(before, most)
     }
 
-    fn sources(
-        &self,
-        holder: Holder,
-        datum: Id,
-        for_history: bool,
-        before: Id,
-        most: usize,
-    ) -> Result<Vec<Id>, Refusal> {
-        self.find_sources(holder, datum, for_history, before, most)
+    fn sources(&self, view: Id, thing: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.find_sources(view, thing, for_history, before, most)
     }
 
     fn brought_into(&self, thing: Id, most: usize) -> Result<Vec<Id>, Refusal> {
         self.find_views_of(thing, most)
     }
 
-    fn newest_in(&self, holder: Holder, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
-        self.find_newest_in(holder, for_history, before, most)
+    fn newest_in(&self, view: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.find_newest_in(view, for_history, before, most)
     }
 
-    fn sayings_on(&self, list: Id) -> Result<Vec<Id>, Refusal> {
-        self.find_sayings_on(list)
+    fn ever_on(&self, list: Id) -> Result<Vec<(Id, Id)>, Refusal> {
+        self.find_ever_on(list)
     }
 
     fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {

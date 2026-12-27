@@ -1,104 +1,66 @@
-//! What each entry can bring into a view, and what is on each list, worked out from all datums. It goes from each entry of a
-//! view on to what took its place, where the store in a file goes back from a replacement. So the two can be compared.
+//! What each entry can bring into a view, worked out from all datums. The store in a file keeps it instead (D181).
 
 use super::Memory;
 use crate::{
     ask::{
-        inside::{about, Keys},
-        Holder, Refusal,
+        inside::{brought_by, replaced_in, rests, Keys, Said},
+        Refusal,
     },
-    datum::{vocabulary as v, Id},
+    datum::Id,
 };
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 
-/// By holder, then datum, then entry: whether the entry has it there only for history.
+/// By view, then thing, then entry: whether the entry has it there only for history.
 #[derive(Debug, Default)]
-pub(super) struct Held {
-    all: HashMap<Holder, BTreeMap<Id, BTreeMap<Id, bool>>>,
-    /// What names something in a key role.
-    sayings: HashSet<Id>,
-}
+pub(super) struct Held(HashMap<Id, BTreeMap<Id, BTreeMap<Id, bool>>>);
 
 impl Held {
     fn of(memory: &Memory) -> Result<Held, Refusal> {
-        let mut held = Held::default();
         let keys: HashMap<Id, Keys> = memory.datums.iter().map(|(id, datum)| (*id, Keys::of(datum))).collect();
-        held.sayings = keys
-            .iter()
-            .filter(|(_, keys)| keys.is_saying())
-            .map(|(id, _)| *id)
-            .collect();
-        let mut replaced_by: HashMap<Id, Vec<Id>> = HashMap::new();
-        for datum in memory.datums.values() {
-            for old in datum.all(v::REPLACES) {
-                replaced_by.entry(old).or_default().push(datum.id);
-            }
-            for list in datum.all(v::SET) {
-                for member in datum.all(v::MEMBER) {
-                    held.add(Holder::List(list), member, datum.id, false);
+        let mut keys_of = |id: Id| Ok(keys.get(&id).cloned());
+        let (mut said, mut views, mut entries) = (HashMap::<Id, Said>::new(), vec![], vec![]);
+        // What replaces something is recorded after it.
+        for (id, datum) in memory.datums.iter().filter(|(id, _)| !id.is_vocabulary()) {
+            let recording = memory.recordings.range(*id..).next().map(|(_, recording)| recording);
+            let before: Vec<&Said> = replaced_in(&datum.links).filter_map(|old| said.get(&old)).collect();
+            let own = recording.and_then(|recording| recording.view);
+            let says = Said::of(*id, &datum.links, own, &before, &mut |id| rests(id, &mut keys_of))?;
+            // That a recording is in its own view is told by the recording.
+            if recording.is_none_or(|recording| recording.id != *id) {
+                for (view, says) in says.keys() {
+                    views.push(view);
+                    entries.push((*id, says));
                 }
             }
+            said.insert(*id, says);
         }
-        let mut first = Id::FIRST_MINTED;
-        for recording in memory.recordings.values() {
-            let entries = first.until(recording.id);
-            first = recording.id.later(1);
-            let Some(view) = recording.view else { continue };
-            for entry in entries {
-                let (mut open, mut seen) = (vec![(entry, entry)], HashSet::new());
-                while let Some((one, said)) = open.pop() {
-                    if !seen.insert((one, said)) {
-                        continue;
-                    }
-                    let mut keys_of = |id: Id| Ok(keys.get(&id).cloned());
-                    let always = about(said, false, &mut keys_of)?;
-                    for thing in about(said, true, &mut keys_of)? {
-                        held.add(Holder::View(view), thing, one, !always.contains(&thing));
-                    }
-                    for by in replaced_by.get(&one).into_iter().flatten() {
-                        open.push((*by, if keys[by].is_own() { *by } else { said }));
-                    }
-                }
+        let mut held = Held::default();
+        let brought = brought_by(&entries, &mut keys_of)?;
+        for ((view, (entry, _)), things) in views.into_iter().zip(entries).zip(brought) {
+            for (thing, only_for_history) in things.into_iter().filter(|(thing, _)| !thing.is_vocabulary()) {
+                let there = held.0.entry(view).or_default().entry(thing).or_default();
+                there.insert(entry, only_for_history);
             }
         }
         Ok(held)
     }
 
-    fn add(&mut self, holder: Holder, datum: Id, entry: Id, only_for_history: bool) {
-        if !datum.is_vocabulary() {
-            let entries = self.all.entry(holder).or_default().entry(datum).or_default();
-            *entries.entry(entry).or_insert(true) &= only_for_history;
-        }
-    }
-
-    pub fn sources(&self, holder: Holder, datum: Id, for_history: bool, before: Id, most: usize) -> Vec<Id> {
-        let entries = self.all.get(&holder).and_then(|all| all.get(&datum));
+    pub fn sources(&self, view: Id, thing: Id, for_history: bool, before: Id, most: usize) -> Vec<Id> {
+        let entries = self.0.get(&view).and_then(|all| all.get(&thing));
         let entries = entries.into_iter().flat_map(|entries| entries.range(..before).rev());
         let entries = entries.filter(|(_, only_for_history)| for_history || !**only_for_history);
         entries.map(|(entry, _)| *entry).take(most).collect()
     }
 
     pub fn brought_into(&self, thing: Id, most: usize) -> Vec<Id> {
-        let views = self.all.iter().filter_map(|(holder, all)| match holder {
-            Holder::View(view) if all.contains_key(&thing) => Some(*view),
-            _ => None,
-        });
-        views.take(most).collect()
+        let views = self.0.iter().filter(|(_, all)| all.contains_key(&thing));
+        views.map(|(view, _)| *view).take(most).collect()
     }
 
-    pub fn newest_in(&self, holder: Holder, for_history: bool, before: Id, most: usize) -> Vec<Id> {
-        let all = self.all.get(&holder);
-        let all = all.into_iter().flat_map(|all| all.range(..before).rev());
+    pub fn newest_in(&self, view: Id, for_history: bool, before: Id, most: usize) -> Vec<Id> {
+        let all = self.0.get(&view).into_iter().flat_map(|all| all.range(..before).rev());
         let all = all.filter(|(_, entries)| for_history || entries.values().any(|only_for_history| !only_for_history));
-        let things = all.map(|(id, _)| *id).filter(|id| !self.sayings.contains(id));
-        things.take(most).collect()
-    }
-
-    pub fn sayings_on(&self, list: Id) -> Vec<Id> {
-        let all = self.all.get(&Holder::List(list)).into_iter().flatten();
-        let sayings = all.filter(|(member, _)| self.sayings.contains(member));
-        let memberships: BTreeSet<Id> = sayings.flat_map(|(_, entries)| entries.keys().copied()).collect();
-        memberships.into_iter().collect()
+        all.map(|(id, _)| *id).take(most).collect()
     }
 }
 

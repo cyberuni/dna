@@ -278,7 +278,7 @@ pub fn plan_erasure<N: Network + ?Sized>(
     }
     let at = last.map_or(now, |last| now.max(last.at + 1));
     // Asked before anything is erased, so a view that goes here is still one.
-    let view = view_to_record_in(network, request.view)?;
+    let view = view_to_record_in(network, request.view)?.view();
     let recording = Recording {
         id: next.later(1),
         at,

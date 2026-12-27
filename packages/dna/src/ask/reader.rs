@@ -1,12 +1,13 @@
 //! Which datums count, which are corrected, and which hold. Everything else asked is built on these.
 
 use super::{
+    inside::Looked,
     line::{Beside, Lines},
     moment,
     replaced::Taken,
     schema::{Parts, Times},
     state::{FieldState, Left, Other},
-    within::{Inside, Looked},
+    within::{AsOf, Inside},
     Network, Only, RecordedBy, Refusal, Schema, Settings, Whose, WorldTime,
 };
 use crate::datum::{vocabulary as v, Content, Datum, Id, Recording};
@@ -266,9 +267,9 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         }
     }
 
-    /// What a question about this view has to know of the whole store, whoever recorded it (K61). The dates are read at the
-    /// date that is asked about, or after all of them when that is a point of a story. Each scope is read on its own timeline.
-    pub fn inside(&self, at: Looked) -> Result<Inside<'n, N>, Refusal> {
+    /// What a question about this view has to know of the whole store, whoever recorded it (K61). `takes_out` is the role in
+    /// which a view takes something out.
+    pub fn inside(&self, at: Looked, takes_out: Option<Id>) -> Result<Inside<'n, N>, Refusal> {
         let whole = |scope: Option<Id>, world_time: Option<WorldTime>| Reader {
             counts: None,
             itself: None,
@@ -276,10 +277,11 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             world_time,
             ..self.afresh()
         };
+        // Here it is chosen at which date all is read that has no scope. For a point of a story it is after all dates.
         let dates = whole(None, Some(WorldTime::Time(self.at_date()?)));
         let scopes = self.scopes.iter().flatten();
         let scopes = scopes.map(|scope| (*scope, whole(Some(*scope), self.world_time)));
-        Inside::new(dates, scopes.collect(), at)
+        Inside::new(AsOf::new(dates, scopes.collect(), takes_out), at)
     }
 
     /// Comes right after all that can be recorded by the moment.
@@ -303,7 +305,11 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         }
         for said in self.attached(id, v::TYPED)? {
             if self.held(said)?.one(v::TYPE) == Some(v::VIEW) {
-                let judge = Reader::of_view_itself(self.network, id, self.settings.now)?;
+                let judge = match Reader::of_view_itself(self.network, id, self.settings.now) {
+                    // It includes nobody who could say so, so it is judged as any other datum.
+                    Err(Refusal::NotAView(_)) => return Ok(None),
+                    judge => judge?,
+                };
                 let moment = Moment {
                     cut: self.cut,
                     present: self.present,

@@ -392,6 +392,10 @@ On 2026-12-22 the agent named the datum that D36 means, the fact, in the terms o
 
 The specification, "Capturing", and step 3 of state. The last part is not in the specification: by its letter, replacing a replacement would bring the first fact back. It follows from "a replacement stands in the place of what it replaced". Reported as a flaw of the specification.
 
+The rethink of 2026-12-27 on corrections and withdrawals (decisions#D169): how they work together is said once, in K24, for every datum and as it is today. The statements on views lean on it. Updated through the command: text.
+
+A reader who saw only K24 and K61 to K72 answered 28 cases, 2026-12-27. The sentences behind the wrong answers are mended. Updated through the command: text.
+
 ## K25
 
 The specification orders recordings. Datums of one capture share a recording, so they need an order of their own.
@@ -1106,9 +1110,17 @@ Cold judge after the review, 2026-12-27, first round: J2, J4, J6 and J9. Updated
 
 Cold judge after the review, 2026-12-27, second round: J10. Updated through the command: text.
 
-Step 3 of the plan, 2026-12-27: it names R1270 and R1271 too. Updated: text.
+The boundary of a view and what is taken out with a list, 2026-12-27 (decisions#D168). Updated through the command: text.
 
-Updated through the command: text; why.
+Cold judge after the laws, 2026-12-27, first round: what is in a view apart from what is seen, an included thing that was replaced, a removed view, an alias that only goes on. Updated through the command: text.
+
+The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements. Updated through the command: text.
+
+The rethink of 2026-12-27 on corrections and withdrawals (decisions#D169): how they work together is said once, in K24, for every datum and as it is today. The statements on views lean on it. Updated through the command: text.
+
+The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its own links lead to, and says that and what it takes over from the one that it corrects (K64). Each verb is used only so. Updated through the command: text.
+
+A reader who saw only K24 and K61 to K72 answered 28 cases, 2026-12-27. The sentences behind the wrong answers are mended. Updated through the command: text.
 
 ## K62
 
@@ -1116,11 +1128,21 @@ The design of the new views and the plan for them, 2026-12-27 ([dna#161](https:/
 
 Cold judge, 2026-12-27, first round: J6. Updated through the command: text.
 
+The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
+
+Cold judge after the rethink on corrections, 2026-12-27, first round: what a view has by one of two sayings that one correction replaces, and what a correction does not name itself. Updated through the command: text.
+
+The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its own links lead to, and says that and what it takes over from the one that it corrects (K64). Each verb is used only so. Updated through the command: text.
+
+A reader who saw only K24 and K61 to K72 answered 28 cases, 2026-12-27. The sentences behind the wrong answers are mended. Updated through the command: text.
+
 ## K63
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G9 of the plan.
 
 Independent review, 2026-12-27, F273. Updated through the command: text.
+
+The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
 
 ## K64
 
@@ -1133,6 +1155,20 @@ Independent review, 2026-12-27, F270 and F275. Updated through the command: text
 Cold judge after the review, 2026-12-27, first round: J1. Updated through the command: text.
 
 Second independent review, 2026-12-27, F282. Updated through the command: text.
+
+Cold judge after the third review, 2026-12-27: J2. Updated through the command: text.
+
+Fourth independent review, 2026-12-27, F295. One rule in place of the exceptions of F270, of J2 of the judge after the third review, and of F295. Updated through the command: text.
+
+The coordinator after the fourth independent review, 2026-12-27: one plain rule for what a correction says, role by role, in place of the exceptions. Updated through the command: text.
+
+The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
+
+Cold judge after the rethink, 2026-12-27, first round: the first of two corrections is withdrawn, something on an included list is removed, and what is said in the role `replaces`. Updated through the command: text.
+
+The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its own links lead to, and says that and what it takes over from the one that it corrects (K64). Each verb is used only so. Updated through the command: text.
+
+A reader who saw only K24 and K61 to K72 answered 28 cases, 2026-12-27. The sentences behind the wrong answers are mended. Updated through the command: text.
 
 ## K65
 
@@ -1148,6 +1184,26 @@ Second independent review, 2026-12-27, F280 and F281. Updated through the comman
 
 Cold judge after the second review, 2026-12-27: J2 and J3. Updated through the command: text.
 
+Third independent review, 2026-12-27, F285. Updated through the command: text.
+
+Cold judge after the third review, 2026-12-27: J1, J3 and J4. Updated through the command: text.
+
+The boundary of a view and what is taken out with a list, 2026-12-27 (decisions#D168). Updated through the command: text.
+
+Cold judge, 2026-12-27, on 3e394a7e: J1, J2 and J3. Updated through the command: text.
+
+The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
+
+The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
+
+The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): what a view takes out is gone, with everything that came only through it, and a correction always keeps its place. Updated through the command: text.
+
+The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): what a view takes out is gone, with everything that came only through it, and a correction always keeps its place. Updated through the command: text.
+
+Cold judge after the laws, 2026-12-27, first round: what is in a view apart from what is seen, an included thing that was replaced, a removed view, an alias that only goes on. Updated through the command: text.
+
+The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements. Updated through the command: text.
+
 ## K66
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G3 of the plan.
@@ -1156,11 +1212,91 @@ Cold judge, 2026-12-27, first round: J10. Updated through the command: text.
 
 Independent review, 2026-12-27, F273. Updated through the command: text.
 
+The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
+
+The fifth independent review, 2026-12-27, F300. Updated through the command: text.
+
+The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
+
+The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its own links lead to, and says that and what it takes over from the one that it corrects (K64). Each verb is used only so. Updated through the command: text.
+
+A second reader who saw only K24 and K61 to K72 answered the same 28 cases, 2026-12-27. The sentences behind the wrong answers are mended. Updated through the command: text.
+
+## K67
+
+The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
+
+The random worlds, 2026-12-27: an included view is in the view that includes it, as it is in itself, also when a correction made something else of it. Updated through the command: text.
+
+The random worlds, 2026-12-27: what a view includes is in it while it is there, also when a correction made something else of it. So no view needs a link to itself. Updated through the command: text.
+
+A second reader who saw only K24 and K61 to K72 answered the same 28 cases, 2026-12-27. The sentences behind the wrong answers are mended. Updated through the command: text.
+
+## K68
+
+The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
+
+Cold judge after the rethink on corrections, 2026-12-27, first round: what a view has by one of two sayings that one correction replaces, and what a correction does not name itself. Updated through the command: text.
+
+The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its own links lead to, and says that and what it takes over from the one that it corrects (K64). Each verb is used only so. Updated through the command: text.
+
+A reader who saw only K24 and K61 to K72 answered 28 cases, 2026-12-27. The sentences behind the wrong answers are mended. Updated through the command: text.
+
+A second reader who saw only K24 and K61 to K72 answered the same 28 cases, 2026-12-27. The sentences behind the wrong answers are mended. Updated through the command: text.
+
+## K69
+
+The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
+
+Cold judge after the rethink, 2026-12-27, first round: the first of two corrections is withdrawn, something on an included list is removed, and what is said in the role `replaces`. Updated through the command: text.
+
+The rethink of 2026-12-27 on corrections and withdrawals (decisions#D169): how they work together is said once, in K24, for every datum and as it is today. The statements on views lean on it. Updated through the command: text.
+
+The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its own links lead to, and says that and what it takes over from the one that it corrects (K64). Each verb is used only so. Updated through the command: text.
+
+A reader who saw only K24 and K61 to K72 answered 28 cases, 2026-12-27. The sentences behind the wrong answers are mended. Updated through the command: text.
+
+Cold judge after the rethink on two words, 2026-12-27, first round: what is one through another, and two wordings. Updated through the command: text.
+
+## K70
+
+The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
+
+A second reader who saw only K24 and K61 to K72 answered the same 28 cases, 2026-12-27. The sentences behind the wrong answers are mended. Updated through the command: text.
+
+A third reader who saw only K24 and K60 to K72 answered 32 cases, 2026-12-27. R1199 says this, and K70 left it open. Updated through the command: text.
+
+## K71
+
+The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
+
+## K72
+
+The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
+
+The rethink of 2026-12-27 on corrections and withdrawals (decisions#D169): how they work together is said once, in K24, for every datum and as it is today. The statements on views lean on it. Updated through the command: text.
+
+The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its own links lead to, and says that and what it takes over from the one that it corrects (K64). Each verb is used only so. Updated through the command: text.
+
+A reader who saw only K24 and K61 to K72 answered 28 cases, 2026-12-27. The sentences behind the wrong answers are mended. Updated through the command: text.
+
+The review of the laws of the views, 2026-12-27 (F342, decisions#D168): a correction has a place in each view apart. Updated through the command: text.
+
+The review and the judge, 2026-12-27 (F342, J4 and J5, decisions#D168): the place goes with each thing that is said, and not with the correction. Updated through the command: text.
+
+The review and the judge, 2026-12-27 (F342, J4 and J5, decisions#D168): the place goes with each thing that is said, and not with the correction. Updated through the command: text.
+
+A third reader who saw only K24 and K60 to K72 answered 32 cases, 2026-12-27. "Place" was read as where, and not as when. Updated through the command: text.
+
+A new judge after the rethink of the place, 2026-12-27, first round (J1, J2). Updated through the command: text.
+
 ## R1192
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds, with G4 of the plan.
 
 Renumbered through the command from R34 to R1192.
+
+The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
 
 ## R1193
 
@@ -1174,11 +1310,19 @@ Cold judge after the review, 2026-12-27, first round: J3. Updated through the co
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G2 of the plan.
 
+The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its own links lead to, and says that and what it takes over from the one that it corrects (K64). Each verb is used only so. Updated through the command: text.
+
 ## R1195
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G3 of the plan.
 
 Independent review, 2026-12-27, F273. Updated through the command: text.
+
+The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
+
+The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its own links lead to, and says that and what it takes over from the one that it corrects (K64). Each verb is used only so. Updated through the command: text.
+
+Cold judge after the rethink on two words, 2026-12-27, first round: what is one through another, and two wordings. Updated through the command: text.
 
 ## R1196
 
@@ -1188,11 +1332,23 @@ Cold judge, 2026-12-27, first round: J1. What is taken out stays out, as the own
 
 Cold judge, 2026-12-27, second round: J14. The owner agreed to the rule, and the exceptions in it are words of the agent, so the whole is assumed (decisions#D165). Updated through the command: state directed to assumed; removed sdd.decided-by Council 2026-12-27.
 
+The boundary of a view and what is taken out with a list, 2026-12-27 (decisions#D168). Updated through the command: text.
+
+The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
+
+The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): what a view takes out is gone, with everything that came only through it, and a correction always keeps its place. Updated through the command: text.
+
+The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements. Updated through the command: text.
+
+The rethink of 2026-12-27 on corrections and withdrawals (decisions#D169): how they work together is said once, in K24, for every datum and as it is today. The statements on views lean on it. Updated through the command: text.
+
 ## R1197
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner agreed to the first sentence (Q122: "yes"). The second is G6 of the plan.
 
 Cold judge after the review, 2026-12-27, first round: J1. Updated through the command: text.
+
+The boundary of a view and what is taken out with a list, 2026-12-27 (decisions#D168). Updated through the command: text.
 
 ## R1198
 
@@ -1204,6 +1360,14 @@ Second independent review, 2026-12-27, F280. Updated through the command: text.
 
 Cold judge after the second review, 2026-12-27: J1. Updated through the command: text.
 
+Cold judge after the third review, 2026-12-27: J5. Updated through the command: text.
+
+The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
+
+The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): what a view takes out is gone, with everything that came only through it, and a correction always keeps its place. Updated through the command: text.
+
+The rethink of 2026-12-27 on corrections and withdrawals (decisions#D169): how they work together is said once, in K24, for every datum and as it is today. The statements on views lean on it. Updated through the command: text.
+
 ## R1199
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G7 of the plan.
@@ -1211,6 +1375,14 @@ The design of the new views and the plan for them, 2026-12-27 ([dna#161](https:/
 Cold judge, 2026-12-27, second round: J13. Updated through the command: text.
 
 Independent review, 2026-12-27, F272. Updated through the command: text.
+
+The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
+
+The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): what a view takes out is gone, with everything that came only through it, and a correction always keeps its place. Updated through the command: text.
+
+Cold judge after the laws, 2026-12-27, first round: what is in a view apart from what is seen, an included thing that was replaced, a removed view, an alias that only goes on. Updated through the command: text.
+
+The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements. Updated through the command: text.
 
 ## R1200
 
@@ -1234,11 +1406,23 @@ Independent review, 2026-12-27, F270. Updated through the command: text.
 
 Cold judge after the second review, 2026-12-27: J4. Updated through the command: text.
 
+Cold judge after the third review, 2026-12-27: J6. Updated through the command: text.
+
+The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements. Updated through the command: text.
+
+The rethink of 2026-12-27 on corrections and withdrawals (decisions#D169): how they work together is said once, in K24, for every datum and as it is today. The statements on views lean on it. Updated through the command: text.
+
+The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its own links lead to, and says that and what it takes over from the one that it corrects (K64). Each verb is used only so. Updated through the command: text.
+
 ## R1203
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G10 of the plan. K26 says how it is until the switch.
 
 Cold judge after the review, 2026-12-27, first round: J7. Updated through the command: text.
+
+The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
+
+The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
 
 ## R1204
 
@@ -1251,6 +1435,14 @@ Cold judge, 2026-12-27, second round: J14. The owner agreed to the rule, and the
 ## R1205
 
 Independent review, 2026-12-27, F270.
+
+The coordinator after the fourth independent review, 2026-12-27: one plain rule for what a correction says, role by role, in place of the exceptions. Updated through the command: text.
+
+Cold judge after the laws, 2026-12-27, first round: what is in a view apart from what is seen, an included thing that was replaced, a removed view, an alias that only goes on. Updated through the command: text.
+
+The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements. Updated through the command: text.
+
+The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its own links lead to, and says that and what it takes over from the one that it corrects (K64). Each verb is used only so. Updated through the command: text.
 
 ## R1206
 
@@ -1266,31 +1458,65 @@ Independent review, 2026-12-27, F272. The owner on 2026-12-27: "View is a datum,
 
 Second independent review, 2026-12-27, F280.
 
+The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): what a view takes out is gone, with everything that came only through it, and a correction always keeps its place. Updated through the command: text.
+
+The review of the laws of the views, 2026-12-27 (F342, decisions#D168): a correction has a place in each view apart. Updated through the command: text.
+
+The review and the judge, 2026-12-27 (F342, J4 and J5, decisions#D168): the place goes with each thing that is said, and not with the correction. Updated through the command: text.
+
+The review of the laws of the views, 2026-12-27 (F343, decisions#D168): what K72 gives already is taken out, and "or a view", which said the opposite of it. Updated through the command: text.
+
 ## R1209
 
 Second independent review, 2026-12-27, F281.
 
 Cold judge after the second review, 2026-12-27: J4. Updated through the command: text.
 
-## R1270
+Third independent review, 2026-12-27, F285. Updated through the command: text.
 
-Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The goal is that of the other questions, and the bench `views` measures it.
+Cold judge after the third review, 2026-12-27: J1 and J2. Updated through the command: text.
 
-Updated through the command: text; why.
+The coordinator after the fourth independent review, 2026-12-27: one plain rule for what a correction says, role by role, in place of the exceptions. Updated through the command: text.
 
-Updated through the command: text; why.
+Cold judge after the laws, 2026-12-27, first round: what is in a view apart from what is seen, an included thing that was replaced, a removed view, an alias that only goes on. Updated through the command: text.
 
-## R1271
+The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements. Updated through the command: text.
 
-Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). These are the shapes in which the search for what brings a thing in could be long.
+## R1210
 
-Updated through the command: text; why.
+.agents/spec/store/changes.md
 
-Updated through the command: text; why.
+Cold judge, 2026-12-27, on 3e394a7e: J1. Updated through the command: text.
+
+The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
+
+The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
+
+The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): what a view takes out is gone, with everything that came only through it, and a correction always keeps its place. Updated through the command: text.
+
+## R1211
+
+The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
+
+The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements. Updated through the command: text.
+
+Cold judge after the rethink, 2026-12-27, first round: the first of two corrections is withdrawn, something on an included list is removed, and what is said in the role `replaces`. Updated through the command: text.
+
+The rethink of 2026-12-27 on corrections and withdrawals (decisions#D169): how they work together is said once, in K24, for every datum and as it is today. The statements on views lean on it. Updated through the command: text.
+
+The review of the code, 2026-12-27 (F340): as DNA does it with facts today. Updated through the command: text.
+
+The review of the laws of the views, 2026-12-27 (F343): what K69 gives already is taken out. Updated through the command: text.
+
+A new judge after the rethink of the place, 2026-12-27, first round (J1, J2). Updated through the command: text.
 
 ## R1255
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
+
+Independent review, 2026-12-27, F290: a store of 0.1.0 can have a field `recorded in`, so the role is `recorded in view`. Updated: text.
+
+Cold judge, 2026-12-27, after the review of the rows: which alias a field has. Updated: text.
 
 ## R1256
 

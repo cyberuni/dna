@@ -30,7 +30,7 @@ pub use sets::Aliased;
 pub use sets::{Member, Members, MembersPart, Thread};
 pub use state::{FieldState, Other, Others, Reading, Standing};
 pub(crate) use state::{Starts, TakenOver, Taking};
-pub use within::{Inside, Looked, Newest};
+pub use within::{AsOf, Inside, Newest};
 pub use words::Words;
 
 use crate::datum::{vocabulary as v, Content, Datum, Id, Recording};
@@ -128,21 +128,35 @@ pub struct Telling {
     pub plain: Option<(Id, bool)>,
 }
 
-/// What has things in it by the entries of a store.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Holder {
-    /// By each entry that can bring a thing into it (K64).
-    View(Id),
-    /// By each membership that puts a member on it.
-    List(Id),
-}
-
 /// What asking needs from a store. A store only finds datums. It never decides whether one counts.
 pub trait Network {
     /// The datum, also when its content was erased or dropped. `None` means the store never held it.
     fn find(&self, id: Id) -> Result<Option<Datum>, Refusal>;
     /// Each datum that connects `to`, with the role it does so in, by datum and then by role.
     fn attached(&self, to: Id, role: Option<Id>) -> Result<Vec<(Id, Id)>, Refusal>;
+    /// Looks at the views one after the other, in no order, until `is_enough` says so. A view that was typed twice comes twice.
+    fn go_through_views(&self, is_enough: &mut dyn FnMut(Id) -> Result<bool, Refusal>) -> Result<(), Refusal> {
+        for (_, typing) in self.attached(v::VIEW, Some(v::TYPE))? {
+            let view = self.find(typing)?.and_then(|datum| datum.one(v::TYPED));
+            if view.map(&mut *is_enough).transpose()? == Some(true) {
+                break;
+            }
+        }
+        Ok(())
+    }
+    /// The first view whose content is this text, also one that was removed.
+    fn view_called(&self, text: &str) -> Result<Option<Id>, Refusal> {
+        for (_, typing) in self.attached(v::VIEW, Some(v::TYPE))? {
+            let Some(view) = self.find(typing)?.and_then(|datum| datum.one(v::TYPED)) else {
+                continue;
+            };
+            let datum = self.find(view)?;
+            if datum.is_some_and(|datum| matches!(datum.content(), Some(Content::Text(name)) if name == text)) {
+                return Ok(Some(view));
+            }
+        }
+        Ok(None)
+    }
     /// Every role in which some datum connects `to`. It leaves out `recorded`, which the recording itself tells.
     /// Most datums are connected by nothing else, so this one question saves asking for each role.
     fn roles(&self, to: Id) -> Result<Vec<Id>, Refusal> {
@@ -291,25 +305,29 @@ pub trait Network {
     /// The datums that are for themselves by their own words (`newest::is_for_itself`), the newest first, beginning before
     /// one. Gives none only when there are no more.
     fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal>;
-    /// The entries by which a datum can be in a holder, the newest first, before one. One that only withdraws or removes on the
-    /// way to the datum has it there only `for_history` (R1202), so it is given only then. Gives fewer than `most` only when
-    /// there are no more. A word is in every view, so nothing is told of one.
-    fn sources(
-        &self,
-        holder: Holder,
-        datum: Id,
-        for_history: bool,
-        before: Id,
-        most: usize,
-    ) -> Result<Vec<Id>, Refusal>;
+    /// The entries by which a thing can be in a view (K64), the newest first, before one. One that only withdraws or removes on
+    /// the way to the thing has it there only `for_history` (R1202), so it is given only then. Gives fewer than `most` only
+    /// when there are no more. That a recording is in its own view is told by the recording, and a word is in every view, so
+    /// nothing is told of these.
+    fn sources(&self, view: Id, thing: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal>;
     /// The views that some entry can bring a thing into, in any order. Gives fewer than `most` only when there are no more.
     fn brought_into(&self, thing: Id, most: usize) -> Result<Vec<Id>, Refusal>;
-    /// The things that can be in a holder by its entries, each once, the newest thing first, before one. A saying on a list is
-    /// not among them, nor what is there only for history, unless that is asked for. Gives fewer than `most` only when there are
-    /// no more.
-    fn newest_in(&self, holder: Holder, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal>;
-    /// The memberships that put a saying on a list, in recorded order. Mostly there are none.
-    fn sayings_on(&self, list: Id) -> Result<Vec<Id>, Refusal>;
+    /// The things that can be in a view by its entries, each once, the newest thing first, before one, by the same rules.
+    fn newest_in(&self, view: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal>;
+    /// Each member that some membership ever put on a list, with that membership, in recorded order.
+    fn ever_on(&self, list: Id) -> Result<Vec<(Id, Id)>, Refusal> {
+        let mut found = vec![];
+        for (_, membership) in self.attached(list, Some(v::SET))? {
+            let datum = self.find(membership)?;
+            found.extend(
+                datum
+                    .iter()
+                    .flat_map(|datum| datum.all(v::MEMBER))
+                    .map(|member| (member, membership)),
+            );
+        }
+        Ok(found)
+    }
     /// The datums that were dropped, in recorded order, beginning after one.
     fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal>;
 }

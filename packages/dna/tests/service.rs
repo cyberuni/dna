@@ -3006,6 +3006,137 @@ fn an_agent_sets_up_the_view_that_it_was_started_with() {
     agent.end();
 }
 
+/// The name of a view is never given to another one, so it leads to the same view as long as the agent runs. Once that is
+/// removed the agent is told, and does not go on recording where nobody looks (ask#R1147).
+#[test]
+fn an_agent_whose_view_is_removed_while_it_runs_is_told() {
+    let place = Place::new();
+    let me = place.me();
+    place
+        .dna(&["view", "add", "mission", "--by", &me, "--view", "chat"])
+        .unwrap();
+    let mission = place.dna(&["view", "list"]).unwrap()["views"][1]["id"].clone();
+    let mission = mission.as_str().unwrap();
+    let capture = json!({ "datums": [{ "content": "x" }] });
+    let mut by_name = Agent::new(&place, &["--by", &me, "--view", "mission"]);
+    let mut by_identity = Agent::new(&place, &["--by", &me, "--view", mission]);
+    for agent in [&mut by_name, &mut by_identity] {
+        assert_eq!(agent.call("dna_capture", &capture)["isError"], false);
+        assert_eq!(recorded_in(&place), mission);
+    }
+    place
+        .dna(&["view", "remove", "mission", "--by", &me, "--view", "chat"])
+        .unwrap();
+    let before = place.dna(&["store", "show"]).unwrap();
+    assert_eq!(by_name.refusal("dna_capture", &capture).0, "removed-view");
+    assert_eq!(place.dna(&["store", "show"]).unwrap(), before, "nothing was recorded");
+    // Whoever named the identity meant this view, removed or not.
+    assert_eq!(by_identity.call("dna_capture", &capture)["isError"], false);
+    assert_eq!(recorded_in(&place), mission);
+    by_name.end();
+    by_identity.end();
+}
+
+/// A view that is replaced keeps its name, so nobody who uses it is locked out (capture#R1252).
+#[test]
+fn an_agent_whose_view_is_replaced_goes_on() {
+    let place = Place::new();
+    let me = place.me();
+    place
+        .dna(&["view", "add", "mission", "--by", &me, "--view", "chat"])
+        .unwrap();
+    let mission = place.dna(&["view", "list"]).unwrap()["views"][1]["id"].clone();
+    let mission = mission.as_str().unwrap();
+    let capture = json!({ "datums": [{ "content": "x" }] });
+    let mut by_name = Agent::new(&place, &["--by", &me, "--view", "mission"]);
+    let mut by_identity = Agent::new(&place, &["--by", &me, "--view", mission]);
+    assert_eq!(by_name.call("dna_capture", &capture)["isError"], false);
+    let replace = json!({ "datums": [{ "content": "the crew", "connects": { "replaces": mission } }] });
+    let second = by_name.call("dna_capture", &replace)["structuredContent"]["ids"][0].clone();
+    let second = second.as_str().unwrap();
+    for agent in [&mut by_name, &mut by_identity] {
+        assert_eq!(agent.call("dna_capture", &capture)["isError"], false);
+        assert_eq!(recorded_in(&place), mission);
+    }
+    let mut by_the_new_one = Agent::new(&place, &["--view", second]);
+    let as_me = json!({ "datums": [{ "content": "x" }], "by": me });
+    assert_eq!(by_the_new_one.call("dna_capture", &as_me)["isError"], false);
+    assert_eq!(recorded_in(&place), second);
+    // What asks a view to decide is told which one to name.
+    let (cause, message) = by_the_new_one.refusal("dna_recent", &json!({}));
+    assert_eq!(cause, "not-a-view");
+    assert!(message.contains(mission), "{message}");
+    // So is who starts one there with an author, who is looked up in the view.
+    let started = place.command(&["mcp", "--by", &me, "--view", second]).output().unwrap();
+    let told = String::from_utf8_lossy(&[started.stdout, started.stderr].concat()).into_owned();
+    assert!(!started.status.success() && told.contains(mission), "{told}");
+    by_name.end();
+    by_identity.end();
+    by_the_new_one.end();
+}
+
+/// R1257: the text of a view is erased, and another view gets its name.
+#[test]
+fn an_agent_is_told_when_the_name_of_its_view_leads_to_another_one() {
+    let place = Place::new();
+    let me = place.me();
+    let add = ["view", "add", "mission", "--by", &me, "--view", "chat"];
+    place.dna(&add).unwrap();
+    let old = place.dna(&["view", "list"]).unwrap()["views"][1]["id"].clone();
+    let capture = json!({ "datums": [{ "content": "x" }] });
+    let mut used = Agent::new(&place, &["--by", &me, "--view", "mission"]);
+    let mut idle = Agent::new(&place, &["--by", &me, "--view", "mission"]);
+    let mut early = Agent::new(&place, &["--view", "later"]);
+    let as_me = json!({ "datums": [{ "content": "x" }], "by": me });
+    assert_eq!(used.call("dna_capture", &capture)["isError"], false);
+    // It has answered, so it has read its view.
+    idle.ask("ping", &json!({}));
+    assert_eq!(early.refusal("dna_capture", &as_me).0, "not-a-view");
+
+    let erase = json!({ "do": "erase", "datums": [old], "by": me, "view": "chat" });
+    place.dna(&["do", &erase.to_string()]).unwrap();
+    for agent in [&mut used, &mut idle] {
+        let (cause, message) = agent.refusal("dna_capture", &capture);
+        assert_eq!(cause, "not-a-view");
+        assert!(message.contains(old.as_str().unwrap()), "{message}");
+    }
+    place.dna(&add).unwrap();
+    let new = recorded_in(&place);
+    let new = match new == old {
+        true => panic!("the new view is another one"),
+        false => place.dna(&["view", "list"]).unwrap()["views"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()["id"]
+            .clone(),
+    };
+    let before = place.dna(&["store", "show"]).unwrap();
+    for agent in [&mut used, &mut idle] {
+        for (tool, asked) in [("dna_capture", &capture), ("dna_recent", &json!({}))] {
+            let (cause, message) = agent.refusal(tool, asked);
+            assert_eq!(cause, "another-view", "{tool}");
+            assert!(
+                [&old, &new].iter().all(|id| message.contains(id.as_str().unwrap())),
+                "{message}"
+            );
+        }
+    }
+    assert_eq!(place.dna(&["store", "show"]).unwrap(), before, "nothing was recorded");
+    // Whoever says which one goes on.
+    let named = json!({ "datums": [{ "content": "x" }], "view": new });
+    assert_eq!(used.call("dna_capture", &named)["isError"], false);
+    assert_eq!(recorded_in(&place), new);
+    // One that was started before its view was there uses it from then on.
+    place
+        .dna(&["view", "add", "later", "--by", &me, "--view", "chat"])
+        .unwrap();
+    assert_eq!(early.call("dna_capture", &as_me)["isError"], false);
+    for agent in [used, idle, early] {
+        agent.end();
+    }
+}
+
 /// D144.
 #[test]
 fn an_agent_that_uses_an_old_name_is_told_the_new_one() {

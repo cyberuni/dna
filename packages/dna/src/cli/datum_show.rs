@@ -41,7 +41,7 @@ const HELD_BY: [&str; 25] = [
     "of",
     "reads",
     "recorded",
-    "recorded in",
+    "recorded in view",
     "removes",
     "starts at",
     "timeline",

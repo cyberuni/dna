@@ -7,4 +7,4 @@
 
 | Spec | Sections | Judge | Date | Commit | Inputs |
 | --- | --- | --- | --- | --- | --- |
-| README.md | all | claude-sonnet-5-6 | 2026-12-27 | 59ecc00b | README.md@58351d2c8aa2 |
+| README.md | all | claude-sonnet-5-6 | 2026-12-27 | efa849ec | README.md@de92ca0743e4 |

@@ -520,20 +520,25 @@ impl<'a> Names<'a> {
 
     /// The view in use, as the list of views shows it. One that was removed is refused as such, also by its identity.
     pub fn view_entry(&self) -> Result<Value, Stop> {
+        let entry = self.entry()?;
+        if entry["is_removed"] == true {
+            let message = format!("the view {:?} was removed", self.view()?);
+            return Err(json!({ "cause": "removed-view", "message": message, "found": [entry["id"]] }).into());
+        }
+        Ok(entry)
+    }
+
+    /// The same, also when it was removed.
+    fn entry(&self) -> Result<Value, Stop> {
         if let Some(entry) = &*self.entry.borrow() {
             return Ok(entry.clone());
         }
         let named = self.view()?;
         let view = self.ask(&json!({ "do": "view", "view": named }))?;
-        if !view["removed_by"][0].is_null() {
-            let refused = json!({
-                "cause": "removed-view", "message": format!("the view {named:?} was removed"), "found": [view["view"]],
-            });
-            return Err(refused.into());
-        }
         let rows = view["includes"].as_array().into_iter().flatten();
         let includes: Vec<&Value> = rows.map(|row| &row["datum"]).collect();
-        let entry = json!({ "id": view["view"], "name": view["name"], "includes": includes });
+        let is_removed = !view["removed_by"][0].is_null();
+        let entry = json!({ "id": view["view"], "name": view["name"], "includes": includes, "is_removed": is_removed });
         *self.entry.borrow_mut() = Some(entry.clone());
         Ok(entry)
     }
@@ -542,7 +547,13 @@ impl<'a> Names<'a> {
         if self.is_of_all {
             return Ok(vec![]);
         }
-        let entry = self.view_entry()?;
+        self.view_entry()?;
+        self.counted()
+    }
+
+    /// Those whose records the view counts. A removed one still tells, since what is shown by identity goes on.
+    pub fn counted(&self) -> Result<Vec<String>, Stop> {
+        let entry = self.entry()?;
         let includes = entry["includes"].as_array().into_iter().flatten();
         Ok(includes.filter_map(Value::as_str).map(Into::into).collect())
     }

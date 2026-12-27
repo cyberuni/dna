@@ -1019,5 +1019,16 @@ fn nothing_is_recorded_in_a_removed_view() {
         refused(&told, "removed-view");
         assert_eq!(all(), before, "{typed:?}");
     }
-    place.run(&["datum", "show", &milk, "--view", &work]).done();
+    for typed in [
+        &["datum", "show", &milk][..],
+        &["fact", "show", &price],
+        &["fact", "show", &milk, "--history"],
+        &["view", "show", &work],
+    ] {
+        let mut typed = typed.to_vec();
+        if typed[0] != "view" {
+            typed.extend(["--view", &work]);
+        }
+        place.run(&typed).done();
+    }
 }

@@ -844,7 +844,7 @@ fn still_holds(
         return Ok(());
     }
     let by = datum["recording"]["by"].as_str().unwrap_or_default();
-    let counted = names.included()?.iter().any(|one| one == by);
+    let counted = names.counted()?.iter().any(|one| one == by);
     let mut at = state["others"][0].clone();
     if !at.is_null() {
         let is_none = |name: &str| at[name].as_array().is_none_or(Vec::is_empty);

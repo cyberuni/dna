@@ -102,7 +102,7 @@ impl Question {
         let counted = match &asked["only"] {
             Value::String(_) => None,
             Value::Array(only) => Some(only.iter().filter_map(|one| one.as_str().map(Into::into)).collect()),
-            _ => Some(names.included()?.into_iter().collect()),
+            _ => Some(names.counted()?.into_iter().collect()),
         };
         Ok(Question {
             asked: asked.clone(),

@@ -753,7 +753,7 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
 
     /// The things in the view, the newest first, before one. It gives each thing that the view leads to itself. Of several that
     /// were merged it gives the newest of these, so they come once. It leaves out the words of DNA, which are in every view,
-    /// and each recording that is there only because it was recorded there. It looks at no more than so many that could be
+    /// and each recording that is there only because it was recorded there (R1272). It looks at no more than so many that could be
     /// there.
     pub fn newest(&self, before: Option<Id>, most: usize, looking_at: usize) -> Result<Newest, Refusal> {
         let end = self.whole.dates.end();

@@ -1124,6 +1124,8 @@ A reader who saw only K24 and K61 to K72 answered 28 cases, 2026-12-27. The sent
 
 Step 3 of the plan, 2026-12-27: it names R1270 and R1271 too. Updated: text.
 
+Step 3 of the plan, 2026-12-27: it names R1272 too. Updated: text.
+
 ## K62
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds there, with G2 and G4 of the plan.
@@ -1518,9 +1520,15 @@ Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/c
 
 Step 3 of the plan, 2026-12-27, measured on larger stores: each question reads the included lists once, so how long they are is part of the promise. Updated: text.
 
+Step 3 of the plan, 2026-12-27: which things the second question gives, as R1272 has it. Updated: text.
+
 ## R1271
 
 Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). These are the shapes in which the search for what brings a thing in could be long.
+
+## R1272
+
+Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). No statement said whether a list of what is in a view tells the recordings that were made there. The agent that leads the work decided it (decisions#D191). Added.
 
 ## R1255
 

@@ -198,3 +198,32 @@ fn a_long_way_still_leads_to_what_a_short_one_takes_out() {
         assert!(world.sees(mission, kim) && !world.sees(crew, kim));
     });
 }
+
+/// R1272: a capture adds no row of its own to a list of what is in the view. A recording that somebody included is told.
+/// Each view here includes Ada too.
+#[test]
+fn a_recording_is_listed_only_when_something_else_leads_to_it() {
+    in_both_stores(|mut world| {
+        let main = world.view(None);
+        let (mission, crew) = (world.view(Some(main)), world.view(Some(main)));
+        let source = world.thing(Some(main));
+        let made = world.capture(Some(mission), &[entry(&[]), entry(&[(v::DERIVED_FROM, source)])]);
+        let [thing, note, recording] = made[..] else {
+            panic!("{made:?}")
+        };
+        let list = |world: &World, view| world.inside(view, world.now()).newest(None, 30, 30).unwrap().found;
+        let ids = |world: &World, all: &[usize]| -> Vec<Id> { all.iter().map(|at| world.ids[*at]).collect() };
+        let is_in = |world: &World, view| world.inside(view, world.now()).is_in(world.ids[recording]).unwrap();
+        assert_eq!(list(&world, mission), ids(&world, &[note, thing, mission, world.ada]));
+        assert!(is_in(&world, mission) && world.sees(mission, recording) && !is_in(&world, crew));
+        world.include(crew, recording);
+        assert_eq!(list(&world, crew), ids(&world, &[recording, crew, world.ada]));
+        assert!(is_in(&world, crew));
+        world.include(mission, recording);
+        assert_eq!(
+            list(&world, mission),
+            ids(&world, &[recording, note, thing, mission, world.ada])
+        );
+        world.check(world.now(), &[mission, crew], "an included recording");
+    });
+}

@@ -30,8 +30,13 @@ struct Run {
     whole: Vec<(u64, Held)>,
     /// How often a store was opened without what is missing, because it said so.
     told: usize,
-    /// How often a store said that it lacks something, and lacked nothing that is counted. The long texts are not.
+    /// How often a store said that it lacks something, and lacked nothing that was confirmed.
     wrongly: usize,
+    /// Texts that a store was asked to keep, and nobody was told whether it did.
+    unsure: Held,
+    /// A service was killed. When that was in the milliseconds between the note in the file and the change that takes it
+    /// back, the file alone says that it lacks something, and is whole (D158).
+    is_cut: bool,
     /// How often a service was too slow to begin, or to let go of the file, and that was refused. A machine whose drive is
     /// busy can take longer than DNA waits.
     slow: usize,
@@ -55,6 +60,8 @@ impl Run {
             whole: vec![],
             told: 0,
             wrongly: 0,
+            unsure: Held::new(),
+            is_cut: false,
             slow: 0,
             count: 0,
             folders: 0,
@@ -114,8 +121,15 @@ impl Run {
                         self.told += 1;
                         self.wrongly += usize::from(lost.is_empty());
                         if lost.is_empty() {
-                            self.done
-                                .push(format!("{store} said that it lacks something, and does not"));
+                            let unsure: Vec<_> = self.unsure.difference(&held).copied().collect();
+                            self.done.push(format!(
+                                "{store} lacks nothing that was confirmed, and said that it lacks something. Not told of: \
+                                 {unsure:?}. A service was killed: {}",
+                                self.is_cut
+                            ));
+                            if unsure.is_empty() && !self.is_cut {
+                                self.fails(format!("{store} lacks nothing, and nothing explains why it says so"));
+                            }
                         }
                     } else if !lost.is_empty() {
                         self.fails(format!("{store} lacks {lost:?} without a word"));
@@ -202,6 +216,9 @@ impl Run {
                 let known = ["leftovers", "result-not-known", "store-moved", "store-gone"];
                 let is_read = refused["cause"] == "in-use" && self.reader.is_some();
                 let is_slow = is_slow(refused);
+                if refused["cause"] == "result-not-known" {
+                    self.unsure.insert(text);
+                }
                 self.slow += usize::from(is_slow);
                 // A kill while the log was put into the file, and then the file came here alone. Its log is looked for at the end.
                 let is_torn = refused["cause"] == "damaged" && message(refused).contains("Look at its last place");
@@ -214,8 +231,12 @@ impl Run {
     }
 
     fn capture(&mut self, store: &str, many: usize) {
+        self.capture_each(store, many, 0);
+    }
+
+    fn capture_each(&mut self, store: &str, many: usize, longer: usize) {
         for text in self.texts(many) {
-            let told = adds(&self.place, store, text);
+            let told = adds(&self.place, store, text, longer);
             let is_refused = told.is_err();
             self.confirmed(store, text, &told);
             if is_refused {
@@ -232,7 +253,7 @@ impl Run {
             let asked: Vec<_> = stores
                 .iter()
                 .zip(&texts)
-                .map(|(store, text)| scope.spawn(|| adds(place, store, *text)))
+                .map(|(store, text)| scope.spawn(|| adds(place, store, *text, 0)))
                 .collect();
             happens(place);
             asked.into_iter().map(|asked| asked.join().unwrap()).collect()
@@ -305,13 +326,7 @@ impl Run {
             }
             // So long that the log is put into the file meanwhile.
             3 => {
-                let long = "y".repeat(100_000);
-                for _ in 0..12 {
-                    let typed = ["datum", "add", &long, "--by", "Ada"];
-                    if self.place.dna(&store, &typed).is_err() {
-                        break;
-                    }
-                }
+                self.capture_each(&store, 12, 100_000);
                 self.capture(&store, 1);
             }
             4..=6 if is_other => {
@@ -368,15 +383,20 @@ impl Run {
                 fs::hard_link(self.place.at(&store), self.place.at(&to)).unwrap();
             }
             12 => {
+                self.is_cut = true;
                 let asked = vec![store.clone(); 3];
                 self.capture_while(&asked, |place| {
                     thread::sleep(wait);
                     kills(place, &store);
                 });
             }
-            13 => kills(&self.place, &store),
+            13 => {
+                self.is_cut = true;
+                kills(&self.place, &store);
+            }
             // The end of a service, cut short at any moment of it.
             14 => {
+                self.is_cut = true;
                 let place = &self.place;
                 thread::scope(|scope| {
                     let asked = scope.spawn(|| place.dna(&store, &["service", "stop"]));
@@ -391,6 +411,7 @@ impl Run {
             },
             // Several begin at once, by every name that the file has.
             16 => {
+                self.is_cut = true;
                 kills(&self.place, &store);
                 let names: Vec<_> = stores.iter().filter(|one| self.file(one) == Some(file)).collect();
                 let asked: Vec<_> = (0..5).map(|at| names[at % names.len()].clone()).collect();
@@ -410,6 +431,7 @@ impl Run {
             ends_reading(reader);
         }
         let is_killed = self.below(2) == 0;
+        self.is_cut |= is_killed;
         self.done.push(format!("the end, killed: {is_killed}"));
         for store in self.stores() {
             match is_killed {
@@ -445,8 +467,9 @@ fn numbers(held: &Value) -> Held {
     texts.filter_map(|text| text.split_once('.')?.0.parse().ok()).collect()
 }
 
-fn adds(place: &Place, store: &str, text: usize) -> Result<Value, Value> {
-    place.dna(store, &["datum", "add", &format!("text number {text}."), "--by", "Ada"])
+fn adds(place: &Place, store: &str, text: usize, longer: usize) -> Result<Value, Value> {
+    let text = format!("text number {text}.{}", "y".repeat(longer));
+    place.dna(store, &["datum", "add", &text, "--by", "Ada"])
 }
 
 /// The service that the door beside a store leads to, when it is one.
@@ -538,5 +561,5 @@ fn nothing_that_was_confirmed_is_missing_without_a_word() {
         }
     });
     let [runs, confirmed, told, wrongly, slow] = [runs, confirmed, told, wrongly, slow].map(AtomicUsize::into_inner);
-    eprintln!("{runs} runs, {confirmed} captures; {told} stores said that they lack something, {wrongly} wrongly; {slow} times a service was too slow");
+    eprintln!("{runs} runs, {confirmed} captures; {told} stores said that they lack something, {wrongly} of them lack nothing that was confirmed; {slow} times a service was too slow");
 }

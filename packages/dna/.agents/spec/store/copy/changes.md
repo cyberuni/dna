@@ -421,3 +421,5 @@ The judge, 2026-12-26, third round: one more case that the files do not tell, an
 The judge, 2026-12-26, fourth round. Updated: text.
 
 The last review of dna#129, 2026-12-26 (decisions#D158): cases that DNA cannot notice. Updated: text.
+
+The reviewer of the code tried it, 2026-12-27 (decisions#D158): the text said more than DNA does. Updated: text.

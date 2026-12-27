@@ -224,7 +224,7 @@ flowchart TD
   P -->|E559: a service has the file open under another name, or a process that cannot be seen has it open, and does not let go in time| p16[Refused, telling what is known of the process, and the file unchanged]
   P -->|E562: files beside the store were copied, moved, or replaced, or a program that is not DNA has it open, and nothing else refuses the request| p17[Answered with everything that was confirmed]
   P -->|E563: a program that is not DNA still has open what was there before, and a capture could be lost by that| p18[Refused, naming that program]
-  P -->|E551: a service runs, the file of its store was deleted, no other is at its place, and nothing else refuses the request| p13[Refused, told that the file is gone, and the service goes on]
+  P -->|E551: a service runs, the file of its store was deleted, no other is at its place, what tells how to reach that service is still there, and nothing else refuses the request| p13[Refused, told that the file is gone, and the service goes on]
   V([A service that runs])
   V -->|E508: nobody uses it| v1[It stops]
   V -->|E509: nobody uses it, and an erasure is pending| v2[It goes on]
@@ -269,7 +269,7 @@ flowchart TD
   S -->|E537: asks for its state| s1[Told it, and nothing is started or stopped]
   S -->|E546: asks for its state, and it runs and does not answer| s10[Told so]
   S -->|E538: starts or restarts it, none runs, E558 does not hold, and nothing else refuses it| s2[One is started from the current program]
-  S -->|E539: starts it, and one runs| s3[Told so, and it goes on]
+  S -->|E539: starts it, one runs, and nothing else refuses it| s3[Told so, and it goes on]
   S -->|E540: stops it, and one runs that makes no copy| s4[It ends, and none runs]
   S -->|E547: stops or restarts it, by the name it was started for, it is making a copy, and nothing refuses it| s11[Told so, and it goes on until the copy ended, and ends then]
   S -->|E548: stops or restarts it without waiting, by the name it was started for, it is making a copy, and nothing refuses it| s12[The copy ends unfinished, the person is told so, and the service ends]
@@ -278,7 +278,7 @@ flowchart TD
   S -->|E543: starts or restarts it, and a cause other than those of E550 and E561 refuses it, such as that the current program cannot serve the store| s7[Refused, saying why, and one that runs goes on]
   S -->|E544: the service that is to end does not end in time| s8[Told so]
   S -->|E545: the new service does not start| s9[Told so, with the cause where it is known]
-  S -->|E550: restarts it, one runs, and the file of its store was deleted or moved away, and no other is at its place, whatever else holds| s13[Refused, told that the file is gone or that the store was moved, and the service goes on]
+  S -->|E550: restarts it, one runs, and the file of its store was deleted or moved away, no other is at its place, and what tells how to reach that service is still there, whatever else holds| s13[Refused, told that the file is gone or that the store was moved, and the service goes on]
   S -->|E561: starts or restarts it, none runs, and E558 holds| s14[Refused, told that the store was moved, and none is made]
 ```
 
@@ -338,7 +338,7 @@ flowchart TD
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D106 -->
 - **R570** (assumed) A service does not stop for lack of use while it is making a copy (E549).
   <!-- ail sdd.from: UC17, R553 -->
-- **R572** (assumed) When the service of a store runs and the file of that store was deleted and no other is at its place, a request to that store, other than one that controls the service (UC36), is refused. The refusal tells that the file is gone, unless the request is refused for another cause that these specs name. No store is made in its place, and the service goes on until it is unused (R503, R1101), also when it is too old for the program (E551).
+- **R572** (assumed) When the service of a store runs and the file of that store was deleted and no other is at its place, a request to that store, other than one that controls the service (UC36), is refused. The refusal tells that the file is gone, unless the request is refused for another cause that these specs name. No store is made in its place, and the service goes on until it is unused (R503, R1101), also when it is too old for the program. All this holds while the file that tells how to reach that service is still there. When that file was deleted too, the place counts as one where no store was, and a new, empty store can be made there, while the old service goes on until it is unused (Q125). But when the lock beside the store is left, no store is made, a request is refused as not reached, and a request to stop the service as not ended (E551).
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D156 -->
 - **R1103** (assumed) When the file of a store was moved or renamed on its drive, or a folder above it was, while a service had it open, a request to the store at its new place is answered with every change that was confirmed before the move and since. Nobody has to do anything else first. It makes no difference which of the files beside the store went along. This holds unless the request is refused for another cause that these specs name (E557).
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D157 -->
@@ -352,9 +352,9 @@ flowchart TD
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D157 -->
 - **R1118** (assumed) When the folder of a store was copied while its service ran, with every file in it, a request to the store in the copied folder is answered from that store, and a capture that is confirmed there is in it, unless copy#R1126 holds, as when the store changed during the copy. The store that it was copied from does not change by that (E562).
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D158 -->
-- **R1119** (assumed) When the file of a store is at its place, and files beside it were removed, or replaced by older ones or by those of another store, while its service ran, that service ends by itself within 10 seconds, or, when it makes a copy, within 10 seconds after the copy ended. It changes neither the file that is there now nor the log beside it, unless they are its own. Every change that was confirmed before or after that is answered later, or copy#R1126 or R1120 holds (E562, E563).
+- **R1119** (assumed) When the file of a store is at its place, and the file beside it in which programs tell each other what its log holds was replaced while its service ran, or the one that tells how to reach that service was removed or replaced, that service ends by itself within 10 seconds, or, when it makes a copy, within 10 seconds after the copy ended. It changes neither the file that is there now nor the log beside it, unless they are its own. When only another file beside the store was removed or replaced, such as the log, the service goes on. Every change that was confirmed before or after that is answered later, or copy#R1126 or R1120 holds, except in the cases of copy#R1127 (E562, E563).
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D158 -->
-- **R1120** (assumed) A program that is not DNA, that the system names (R1107), and that has the file of a store open keeps no question from being answered, also when the store was moved since. There is one exception. When the store, its log, or a file that the programs share beside it was moved or replaced since that program opened the store, and that program knows less of the log than the log holds now, or knows another log, so that a capture could be lost, each request, other than one that asks for the state of the service or stops it, is refused until that program ends. The refusal names the program and says to end it (E563). What that program does to captures is in copy#R1116 (E562).
+- **R1120** (assumed) A program that is not DNA, that the system names (R1107), and that has the file of a store open keeps no question from being answered, also when the store was moved since. There is one exception. When the store, its log, or a file that the programs share beside it was moved or replaced since that program opened the store, and that program knows less of the log than the log holds now, knows an older size of the store, knows another log, or has another store open and shares with whoever opens this one what it knows of that, so that a capture could be lost, each request, other than one that asks for the state of the service or stops it, is refused until that program ends. The refusal names the program and says to end it (E563). What that program does to captures is in copy#R1116 (E562).
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D158 -->
 
 ### UC18
@@ -705,7 +705,7 @@ flowchart TD
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D110 -->
 - **R1125** (assumed) When a person asks for the state of a service or stops it, only a service that was started for the location they name (R512) counts as the one of that store. A service that has the same file open under another name is neither told of nor stopped. A start or a restart ends that one, as a request does, and is refused when it goes on, as during a copy (R1103, R1104, R1107) (E537, E538, E540, E542, E543).
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D157 -->
-- **R571** (assumed) When the service of a store runs and the file of that store was deleted, or moved away, and no other is at its place, a restart is refused, telling that the file is gone or that the store was moved, and the service goes on until it is unused (R503, R1101), or until R1105 ends it. This also holds when the service is making a copy, and when the person asks to go on without waiting (E550).
+- **R571** (assumed) When the service of a store runs and the file of that store was deleted, or moved away, and no other is at its place, a restart is refused, telling that the file is gone or that the store was moved, and the service goes on until it is unused (R503, R1101), or until R1105 ends it. This also holds when the service is making a copy, and when the person asks to go on without waiting. It holds while the file that tells how to reach that service, or the lock beside the store, is still there. When both were deleted too, the place counts as one where no store was (Q125) (E550).
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D156 -->
 
 ## Open questions
@@ -717,3 +717,4 @@ The other questions about this capability are in the parent, so the owner finds 
 - Q55: (kept open by the Council's choice, 2026-12-26) Is it clear now what is cut after 80 characters, and that `--full` does not change it (R1102, R582)? R1102 was mended after the last round, to say so, and no judge has read the mend.
 - Q62: (kept open by the Council's choice, 2026-12-26) Is it clear now that the limit of 100,000 does not hold for `facts` (R1047)? R1047 was mended after the last round, and no judge has read the mend.
 - Q63: (kept open by the Council's choice, 2026-12-26) Is it clear now what `fact show` says when there are more facts than it shows (R1047)? R1047 was mended after the last round, and no judge has read the mend.
+- Q125: Should DNA tell the person that a store was here a moment ago, when all files of a store were deleted while its service runs (R571, R572)? The old service still has the data for up to 5 minutes, and [dna#152](https://github.com/cyberuni/dna/issues/152) is about getting data back. Now the next request makes a new, empty store there and says nothing of the old one. To whether that is right, the owner said on 2026-12-27: "Probably, but not sure." So it is not decided.

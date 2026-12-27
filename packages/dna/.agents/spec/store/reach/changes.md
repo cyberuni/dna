@@ -642,6 +642,8 @@ A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). 
 
 The third review of dna#129, 2026-12-26 (decisions#D158). A restart told that the file is gone when the store was moved. Updated: text.
 
+Deleting all files of a store, 2026-12-27 (decisions#D156): the statement did not say that it needs the file that tells how to reach the service. What DNA does then is assumed, and Q125 stays open. Updated: text.
+
 ## UC17.12
 
 Cold judge for R571, 2026-12-23. The service refuses such a request already. Whether it may be replaced was open, and a new one would make an empty store in its place.
@@ -663,6 +665,10 @@ Cold judge, 2026-12-26, on dna#127 (decisions#D157): a file that was moved is no
 dna#127, 2026-12-26 (decisions#D157), when the texts of dna#125 and dna#129 came together. A file that was moved is not deleted, and copy#R724 says what holds when another store is at the place, for a restart too. That was the open question Q52, which is removed. Updated: text.
 
 A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It named only one of two statements on when a service is unused. Updated: text.
+
+The reviewer of the code tried it, 2026-12-27 (decisions#D158): the text said more than DNA does. Updated: text.
+
+Deleting all files of a store, 2026-12-27 (decisions#D156): the statement did not say that it needs the file that tells how to reach the service. What DNA does then is assumed, and Q125 stays open. Updated: text.
 
 ## R573
 
@@ -1902,6 +1908,8 @@ The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, 
 
 The judge of the joined text, 2026-12-27: what the statements left out, or said in two ways. Updated: text.
 
+The reviewer of the code tried it, 2026-12-27 (decisions#D158): the text said more than DNA does. Updated: text.
+
 ## R1120
 
 Independent review of dna#129, 2026-12-26 (decisions#D158). Another program kept DNA from a store that main opens. Added.
@@ -1913,6 +1921,8 @@ The judge, 2026-12-26: what the statements left out, or said in two ways. Update
 The judge, 2026-12-26, second round: shorter, because most of the findings were about words that the first round had added. Updated: text.
 
 The judge of the joined text, 2026-12-27: what the statements left out, or said in two ways. Updated: text.
+
+The reviewer of the code tried it, 2026-12-27 (decisions#D158): the text said more than DNA does. Updated: text.
 
 ## R1170
 

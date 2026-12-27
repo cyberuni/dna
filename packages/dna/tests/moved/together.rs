@@ -218,17 +218,28 @@ fn a_copy_that_was_refused_holds_nobody_up() {
 /// copy#R711, copy#R721, copy#R1116
 #[test]
 fn what_is_left_of_a_copy_holds_nobody_up() {
+    use dna::store::Store;
     let (place, mut said) = Place::new();
     place.kill("a/x.dna");
-    let left = Connection::open(place.at("a/x.dna")).unwrap();
-    let on = std::os::unix::fs::MetadataExt::dev(&fs::metadata(place.at("b")).unwrap()) as i64;
-    let copy = "insert into copying (token, place, device) values ('one', ?, ?)";
-    left.execute(copy, rusqlite::params![place.text("b/k.dna"), on])
-        .unwrap();
-    drop(left);
+    let mut store = dna::sqlite::Sqlite::open_alone(&place.at("a/x.dna"), &|| true, false).unwrap();
+    let by = store.changes_before(None, 1).unwrap()[0].recording.by;
+    let request = dna::copy::Request {
+        place: place.at("b/k.dna"),
+        by,
+        why: None,
+    };
+    let begun = store.begin_copy(&request, 0).unwrap();
+    let (token, record) = (begun.token.clone(), begun.record);
+    drop((begun, store));
     // This is what the copy wrote so far.
-    let written = || fs::write(place.at("b/k.dna.copying-one"), "a part").unwrap();
-    let is_left = || place.at("b/k.dna.copying-one").exists();
+    let part = place.at(&format!("b/k.dna.copying-{token}"));
+    let written = || fs::write(&part, "a part").unwrap();
+    let is_left = || part.exists();
+    let is_withdrawn = |store| {
+        let held = place.dna(store, &["change", "list"]).unwrap();
+        // What withdraws the record is a datum that names it.
+        held.to_string().contains(&format!("/{record}\"]"))
+    };
     written();
     let reader = reads(&place, "a/x.dna");
     for _ in 0..3 {
@@ -236,12 +247,12 @@ fn what_is_left_of_a_copy_holds_nobody_up() {
         place.dna("a/x.dna", &["change", "list"]).unwrap();
         assert!(asked.elapsed() < Duration::from_secs(3), "{:?}", asked.elapsed());
     }
-    assert!(is_left());
+    assert!(is_left() && !is_withdrawn("a/x.dna"));
     // A store that a person copied by hand meanwhile has the note of it too.
     place.copies("a/x.dna", "b/x.dna", WITH_LOG);
     drop(reader);
     said.extend(place.say("a/x.dna", "after", 1).unwrap());
-    assert!(!is_left());
+    assert!(!is_left() && is_withdrawn("a/x.dna"));
     place.holds("a/x.dna", &said);
     written();
     place.dna("b/x.dna", &["change", "list"]).unwrap();

@@ -342,6 +342,28 @@ fn a_copy_that_was_finished_stays_when_dna_stops() {
     assert_eq!(copied.last().unwrap(), before, "R721");
 }
 
+/// A person copies the files of the store while DNA makes a copy of it, and opens what they got.
+#[test]
+fn a_store_that_was_copied_by_hand_meanwhile_ends_the_copy() {
+    let folder = tempfile::tempdir().unwrap();
+    let at = |name: &str| folder.path().join(name);
+    let (mut store, me) = new(&at("a.dna"));
+    let begun = begin(&mut store, &at("b.dna"), me).unwrap();
+    let (token, record) = (begun.token.clone(), begun.record);
+    for ending in ["", "-wal"] {
+        fs::copy(at(&format!("a.dna{ending}")), at(&format!("c.dna{ending}"))).unwrap();
+    }
+    let told = begun.write(|| {
+        let mut by_hand = Sqlite::open(&at("c.dna")).unwrap();
+        assert!(!by_hand.settle_copies(&HashSet::new(), NOW).unwrap(), "R721");
+        true
+    });
+    assert!(matches!(told, Err(CopyRefusal::NotFinished(_))), "R721");
+    assert_eq!(store.settle_copy(&token, NOW).unwrap(), Settled::Withdrawn, "R711");
+    assert!(is_withdrawn(&store, record), "R711");
+    assert!(!at("b.dna").exists(), "R711");
+}
+
 #[test]
 fn a_disk_that_is_away_is_cleaned_up_when_it_is_back() {
     let folder = tempfile::tempdir().unwrap();

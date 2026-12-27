@@ -352,6 +352,8 @@ The judge, 2026-12-26: what the statements left out, or said in two ways. Update
 
 The judge, 2026-12-26, second round: shorter, because most of the findings were about words that the first round had added. Updated: text.
 
+The judge, 2026-12-26, third round: one more case that the files do not tell, and clearer words. Updated: text.
+
 ## R1113
 
 dna#127, 2026-12-26 (decisions#D157). Found while dna#125 was tried. Added.
@@ -402,6 +404,10 @@ The judge, 2026-12-26: what the statements left out, or said in two ways. Update
 
 The judge, 2026-12-26, second round: shorter, because most of the findings were about words that the first round had added. Updated: text.
 
+The judge, 2026-12-26, third round: one more case that the files do not tell, and clearer words. Updated: text.
+
 ## R1127
 
 The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). What DNA cannot notice was spread over three statements. Added.
+
+The judge, 2026-12-26, third round: one more case that the files do not tell, and clearer words. Updated: text.

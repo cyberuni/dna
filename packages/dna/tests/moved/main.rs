@@ -704,7 +704,15 @@ fn an_empty_file_instead_of_a_deleted_store_is_a_new_one() {
 /// copy#R1127
 #[test]
 fn some_files_do_not_tell_that_something_is_missing() {
-    let ways: [fn(&Place); 3] = [
+    let ways: [fn(&Place); 4] = [
+        |place| {
+            // The log lost its end just after a change.
+            let length = fs::metadata(place.at("a/x.dna-wal")).unwrap().len();
+            place.say("a/x.dna", "newest", 1).unwrap();
+            place.copies("a/x.dna", "b/x.dna", WITH_LOG);
+            let log = fs::OpenOptions::new().write(true).open(place.at("b/x.dna-wal"));
+            log.unwrap().set_len(length).unwrap();
+        },
         |place| {
             // Another program put a part of the log into the file.
             let reader = rusqlite::Connection::open(place.at("a/x.dna")).unwrap();

@@ -1122,6 +1122,8 @@ The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its 
 
 A reader who saw only K24 and K61 to K72 answered 28 cases, 2026-12-27. The sentences behind the wrong answers are mended. Updated through the command: text.
 
+Step 3 of the plan, 2026-12-27: it names R1270 and R1271 too. Updated: text.
+
 ## K62
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds there, with G2 and G4 of the plan.
@@ -1509,6 +1511,16 @@ The review of the code, 2026-12-27 (F340): as DNA does it with facts today. Upda
 The review of the laws of the views, 2026-12-27 (F343): what K69 gives already is taken out. Updated through the command: text.
 
 A new judge after the rethink of the place, 2026-12-27, first round (J1, J2). Updated through the command: text.
+
+## R1270
+
+Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The goal is that of the other questions, and the bench `views` measures it.
+
+Step 3 of the plan, 2026-12-27, measured on larger stores: each question reads the included lists once, so how long they are is part of the promise. Updated: text.
+
+## R1271
+
+Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). These are the shapes in which the search for what brings a thing in could be long.
 
 ## R1255
 

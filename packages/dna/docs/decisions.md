@@ -1146,13 +1146,36 @@ Four parts are not in the plan:
 - `view_name`, the text of each view. Each command that records names its view, mostly by name, and reading all views for that took 81 ms with 10,000 of them. `dna mcp` keeps both the name that it was started with and the identity that this had. By the identity alone it would go on recording in a view that was removed. By the name alone it would record in another view, once the text of the first is erased and a new view has the name. So it asks where the name leads before each call that uses it, which is one more request, and tells the agent when the two do not agree.
 
 A store from before gets the tables and a column. Its recordings name no view, so only the names of its views are written, and it opens about as fast as before. What its entries bring in by their authors comes with the switch, in the tables `brought_before` and `included_before` of the plan. That will read every datum once, whether or not this step had made a start, so nothing is lost by waiting. No DNA with form 7 alone is to be released.
-Memory keeps no such tables. It has the datums at hand, and works it out when asked.
+Memory keeps no such tables. It has the datums at hand, and works it out when asked (D190).
 Alternatives: to work it out in each question, which reads all that was recorded in a view; and to keep the finished answer for each view, which a correction or a new member would have to mend in every view that includes this one.
 What would change it: a definition in which what an entry says can change after it was recorded.
 
 **D182. The protocol numbers rise to 12.** Agent, on 2026-12-27, assumed. The commands and the client send `view` with each request that records, and a service of 11 refuses a part that it does not know. So a newer program replaces an older service, as with every number before (D107). An older program still works with a newer service. It names no view, so what it records goes to the only view, or to none when there are several.
 Alternative: to leave out the view when the service is older. Then the same command would record it or not, and nobody would be told.
 What would change it: programs of several versions that have to share one service for long.
+
+**D190. A store finds what can be in a view, and one place decides.** Agent, on 2026-12-27, all assumed. It is step 3 of the build that the owner chose on [dna#161](https://github.com/cyberuni/dna/issues/161).
+A store tells by which entries a thing can be in a view, into which views a thing was brought, what was brought into a view from the newest on, and who was ever put on a list. It only finds. What holds is decided in `ask/within.rs`, for both stores. The definition in `ask/inside.rs` stays beside it, and the tests compare the two with a third account of their own.
+
+- Memory works this out from its datums, in another way than the file does, and keeps it until the next capture. So the two can be compared.
+- A list that a view includes is read whole, once for each question. A member can be a saying, or be one with others, and then it brings in more than itself (K68). Which members are so is asked of the store for all of them at once. Reading 10,000 members takes about 15 ms, and a million takes 2 to 3 seconds.
+
+Alternatives: a table of the members of each list, by the member, which was built first and taken out again, because it made each store larger and could not tell which members were replaced later; and to look at the members only when a thing is asked about, which misses what they bring in.
+What would change it: included lists with far more than 10,000 members (R1270). Then the store would have to keep which members bring in more than themselves.
+
+**D191. A view is asked from both sides, and each thing comes once.** Agent, on 2026-12-27, all assumed.
+What a view leads to, through all that it includes, is gathered once for a question. What is taken out is worked out for each thing apart (K70), but only for a view with something taken out, and once for all things that the same views take out. A view with nothing taken out needs only a plain walk. A thing is looked up by the entries that can bring it in. The walk from the newest thing on takes one stream for each view and each list, and merges them.
+
+- Of several things that were merged, the walk gives one: the newest of those that the view leads to itself. K65 says that all of them are in it, and does not say where they come in an order. So a merged thing does not come twice, also when the walk goes on later.
+- The walk leaves out a recording that is in the view only because it was made there. Otherwise there would be one for each capture. K65 says that it is in the view, and a question about the recording itself says so too.
+- The walk can be told how many things to look at, and then says where to go on. Thousands of things that were removed at once lie side by side, and each has to be looked at. The questions of step 5 need such a limit, as search has one today (D127).
+
+Alternatives: to gather all that is in the view first, which reads 100,000 things to show 30; and to start only from the thing, which is slow for what is rare in the view.
+What would change it: a question that needs all the merged things in their own places, or the recordings of a view in the same order as its things.
+
+**D192. Nothing is kept between two questions.** Agent, on 2026-12-27, assumed. Gathering what a view leads to takes about 1.5 ms for a view through 100 others, and 16 ms for one through 1,000. The first is a small part of the goal of 50 ms, and nobody has the second. What was gathered would be wrong as soon as an entry touches a part of a view, a list that is included, a merge, a type, or a correction or removal of one of these, and also when a date passes at which something starts or ends. A question about an earlier moment could not use it.
+Alternative: to keep it in the service, for the question as of now, until one of these happens.
+What would change it: a view through about 1,000 others, or one with a list of far more than 10,000 members, that people really ask.
 
 ## Known tensions
 

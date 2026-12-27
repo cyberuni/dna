@@ -72,7 +72,7 @@ only goes up**. The numbers begin at 1, and none is ever reused, also after a dr
 - **`recording`**: who, when, from where, why and in which view, for a run of datums. The change feed is this table in order (D49).
 - **`brought`**: for each view and each thing, the entries that can bring the thing into the view (D181). A row is written with its entry and never changed.
   Whether the entry still stands is asked when somebody asks. A mark tells a row that holds only for a question about history. **`brought_other`** is the way back
-  from a thing to its views. A replacement has rows in the views of what it replaced too. No answer reads these two yet. They hold no row for a word, and none that says that a recording is in its own view.
+  from a thing to its views. A replacement has rows in the views of what it replaced too. No answer reads these two yet. What will read them is under [What is in a view](#what-is-in-a-view). They hold no row for a word, and none that says that a recording is in its own view.
 - **`view_name`** finds a view by its name. It has one row for each entry that makes something a view.
 - **`alias`** finds a datum by a text, also a recording by its time, **`place`** finds members by their order, **`newest`** finds the sets in which something
   was said by their newest member (D90), **`erasing`** holds
@@ -158,6 +158,42 @@ things, one person who recorded everything, and one field used by 1.3 million fa
 - **Captures:** at this size, 300 a second for 60 seconds were all confirmed in time (R4), from 32 agent endpoints through the service (p50 3.4 ms, p99 8.7 ms), and
   straight to the store with 1, 8 or 32 in each flush. With nothing to wait for, the store
   confirmed 537, 3,525 and 9,664 a second.
+
+## What is in a view
+
+`ask/inside.rs` defines what is in a view. `ask/within.rs` finds the same quickly, for one question. No answer of DNA uses it before the switch (K61).
+
+1. **What the view leads to.** From the view it goes through what each view includes, and gathers the views, the lists, and what each of them takes out. This is done once for a question.
+2. **What is taken out.** For a thing that some of the views take out, each view drops its links to and from what it takes out, and those that no longer hang on it (K70). Views can include each other, so this is repeated until nothing changes. It is done once for all things that the same views take out. When no view takes anything out, it is left out.
+3. **From a thing.** The store gives the entries that can bring it into a view, in growing parts, and which views know it. The first entry that holds ends the search.
+4. **From the view.** The store gives what was brought into each view, the newest first. It goes from one thing to the next in the index, so a thing with 5,000 entries costs one step. The streams are merged, and each thing is then asked as in 3.
+5. **What is seen.** A few steps from a saying to its keys mostly tell it. Only a chain that is longer, or goes in a circle, is worked out as a whole.
+
+A question about a time or a story has one reader for the dates and one for each scope that it names, because a membership of a story holds on the timeline of that story. `Reader::inside` chooses the date at which all is read that has no scope.
+
+Measured on 2026-12-27 with `benches/views.rs`, on the machine of "Speed of questions", with 952,000 datums (106 MB), read ahead. The numbers are p50 / p99 in ms. The load was 6 to 10, with other work running.
+
+| View | Reach | 100 things | Newest 30 | Newest 2,000 | Newest 10,000 | `status=open`, looking at 2,000 | The same, at 10,000 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Main | 0.02 / 0.05 | 0.73 / 0.94 | 0.54 / 0.70 | 11 / 14 | 50 / 55 | 23 / 26 | 170 / 177 |
+| A channel | 0.02 / 0.07 | 0.67 / 0.80 | 0.18 / 0.35 | 0.97 / 1.20 | 0.96 / 1.03 | 3.85 / 4.34 | 3.85 / 4.46 |
+| 5 channels, 4 levels | 0.14 / 0.28 | 0.75 / 0.92 | 0.33 / 0.42 | 6.08 / 6.71 | 6.19 / 6.87 | 22 / 28 | 22 / 25 |
+| 100 channels | 1.48 / 1.60 | 2.22 / 2.38 | 2.02 / 2.83 | 18 / 19 | 66 / 71 | 46 / 50 | 247 / 261 |
+| 100 channels, 21 taken out | 1.72 / 1.80 | 2.34 / 2.70 | 2.32 / 3.25 | 18 / 20 | 69 / 81 | 45 / 67 | 224 / 285 |
+| 1,000 channels | 16 / 18 | 15 / 17 | 17 / 19 | 29 / 31 | 96 / 105 | 50 / 50 | 186 / 198 |
+| A list of 10,000 | 0.02 / 0.02 | 16 / 18 | 15 / 17 | 27 / 33 | 78 / 82 | 51 / 57 | 215 / 373 |
+| 100 views with that list | 3.34 / 3.85 | 17 / 18 | 19 / 20 | 32 / 39 | 90 / 102 | 53 / 57 | 231 / 246 |
+| An earlier point | 1.50 / 1.63 | 2.07 / 2.23 | 2.25 / 2.43 | 38 / 42 | 74 / 81 | 19 / 34 | 101 / 109 |
+| An earlier date | 1.47 / 1.64 | 2.07 / 2.27 | 1.92 / 2.15 | 19 / 20 | 72 / 92 | 51 / 86 | 269 / 418 |
+| A scope | 1.69 / 2.16 | 2.32 / 2.62 | 2.27 / 2.66 | 19 / 26 | 74 / 129 | 49 / 51 | 229 / 259 |
+
+The last three rows are for the view with 100 channels. A search by status looks at each thing in the view, the newest first.
+
+- **The goal of 50 ms is met for the two questions of R1270 and R1271.** The hard shapes take 27 ms at most: a thing that was corrected 5,000 times 13 / 15, one with 5,000 entries that were removed at once 23 / 27, and one known in 1,000 views 1.5 / 1.6 in the view with 100 channels.
+- **It is missed by what looks at many things.** The newest 10,000, and a search that looks at 10,000 things, take 50 to 270 ms. The newest 30 past 20,000 that were removed at once take 146 ms. So a search has to say where it stopped, and go on from there.
+- **A long included list costs each question.** It is read whole. In a copy of a store with 7.3 million datums, a view with a list of a million members took 2 to 3 s, and one with the 49 next lists 0.5 s. All else in that store took 25 ms at most.
+- **An entry costs the same in a view as in none:** 3.0 ms for a thing with three facts, with the flush to disk.
+- **The size:** the two tables of what is brought into a view take 27 of 106 MB here. When all recordings of that store with 7.3 million datums were given a view, it grew from 856 to 1,171 MB.
 
 ## Tests
 

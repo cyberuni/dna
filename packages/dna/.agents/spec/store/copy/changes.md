@@ -412,6 +412,8 @@ The judge, 2026-12-26, third round: one more case that the files do not tell, an
 
 The last review of dna#129, 2026-12-26 (decisions#D158): cases that DNA cannot notice. Updated: text.
 
+The reviewer of the code tried it again, 2026-12-27 (decisions#D158): what is a fault is told as one ([dna#166](https://github.com/cyberuni/dna/issues/166)), and the conditions are those of the program. Updated: text.
+
 ## R1127
 
 The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). What DNA cannot notice was spread over three statements. Added.
@@ -423,3 +425,5 @@ The judge, 2026-12-26, fourth round. Updated: text.
 The last review of dna#129, 2026-12-26 (decisions#D158): cases that DNA cannot notice. Updated: text.
 
 The reviewer of the code tried it, 2026-12-27 (decisions#D158): the text said more than DNA does. Updated: text.
+
+The reviewer of the code tried it again, 2026-12-27 (decisions#D158): what is a fault is told as one ([dna#166](https://github.com/cyberuni/dna/issues/166)), and the conditions are those of the program. Updated: text.

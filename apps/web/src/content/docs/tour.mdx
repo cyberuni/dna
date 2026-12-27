@@ -10,7 +10,6 @@ import Slide from '../../components/Slide.astro'
 import {
 	acrossStores,
 	birthEvent,
-	characterView,
 	factsAboutMara,
 	sourceSets,
 	storyMemory,
@@ -25,7 +24,9 @@ This deck presents DNA in ten slides. Select the deck and use the arrow keys, or
 
 **Everything is a datum, and anything can be attached to a datum by attaching another datum.**
 
-DNA is a database with one building block, the datum. The next nine slides follow it from a story to the world.
+DNA is a database with one building block, the datum. Use it for what people and agents need to record, connect and ask about, now or as it was before.
+
+The next nine slides follow the idea from a story to the world.
 
 </Slide>
 <Slide title="1. It began with a story">
@@ -44,13 +45,16 @@ Read [Datum](/dna/concepts/datum/).
 </Slide>
 <Slide title="2. A datum never changes">
 
-A datum is an identity, some content, and the datums it connects, each in a role. It is fixed when it is written.
+```sh
+dna datum add Mara job=nurse
+dna fact correct Mara job=doctor
+```
 
 Mara's datum is nearly empty. What is known of her is attached, so all of it can be corrected while she stays the same.
 
 <DatumGraph
 	graph={factsAboutMara}
-	caption="The author wrote the wrong job. The fix is a new fact that replaces the first."
+	caption="The wrong job was recorded. The fix is a new fact that replaces the first."
 />
 
 Read [Facts and edits](/dna/concepts/facts-and-edits/).
@@ -68,28 +72,44 @@ An event is a datum that several others take part in, each in a named role. A bi
 Read [Events](/dna/concepts/events/) and [Connections](/dna/concepts/connections/).
 
 </Slide>
-<Slide title="4. Two kinds of time">
+<Slide title="4. Ask about any time">
 
-**World time** is when something holds in the world described. **Author time** is when it was recorded.
+**World time** is when something holds in the world described. **Author time** is when it was recorded. A question can choose a point in each.
+
+```sh
+dna fact show Mara job --at 2026-03-01
+dna fact show Mara job --recorded-by <date>
+```
 
 <DatumGraph
 	graph={twoClocks}
 	caption="Four events in world time. One correction in author time."
 />
 
-Read [Time](/dna/concepts/time/).
+"Who is Mara at chapter 10?" is such a question too. Read [Time](/dna/concepts/time/) and [Asking](/dna/concepts/asking/).
 
 </Slide>
-<Slide title="5. State is a question">
+<Slide title="5. DNA knows what went stale">
 
-"Who is Mara at chapter 10?" is answered from what is attached to her, up to that point. Nothing holds the answer in advance, so a correction reaches every answer.
+A summary names the facts that it was derived from. When one of them changes, DNA says so:
 
-<DatumGraph
-	graph={characterView}
-	caption="Two questions about one character, at two points in the story."
+```sh
+dna fact add Trip summary="Two nights at the Hilton" --derived-from <fact>
+dna fact change Trip hotel=Ritz
+dna datum search --stale
+```
+
+<DatumCard
+	title="What the last command finds"
+	rows={[
+		{ term: 'Name', values: [{ text: 'Trip' }] },
+		{ term: 'Field', values: [{ text: 'summary' }] },
+		{ term: 'Value', values: [{ text: 'Two nights at the Hilton' }] },
+		{ term: 'Stale', values: [{ text: 'hotel was Hilton, now Ritz' }] },
+	]}
 />
 
-Read [Asking](/dna/concepts/asking/).
+Read [Derived texts](/dna/concepts/kept-answers/).
 
 </Slide>
 <Slide title="6. A claim holds in a scope">
@@ -106,7 +126,7 @@ Read [Sets and scope](/dna/concepts/sets-and-scope/).
 </Slide>
 <Slide title="7. A disagreement is an answer">
 
-Two sources give two dates for one bridge. DNA gives both, says that they disagree, and says who recorded each. You choose whose word counts.
+Two sources give two dates for one bridge. DNA gives both, and says who recorded each. You choose whose word counts.
 
 <DatumGraph
 	graph={sourceSets}

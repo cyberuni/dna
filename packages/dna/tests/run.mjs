@@ -2,6 +2,7 @@
 // Each file in `tests/` is a group. Cargo runs them one after another, and most of the time they only wait.
 
 import { spawn } from 'node:child_process'
+import { mkdtempSync, rmSync, statfsSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,9 +12,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const atOnce = Math.max(1, Math.floor(availableParallelism() / 4))
 
 /** Runs a program to its end. What it prints is kept, so that groups do not mix. */
-function run(program, given, errors = 'pipe') {
+function run(program, given, errors = 'pipe', env = process.env) {
 	return new Promise((done) => {
-		const child = spawn(program, given, { cwd: root, stdio: ['ignore', 'pipe', errors] })
+		const child = spawn(program, given, { cwd: root, stdio: ['ignore', 'pipe', errors], env })
 		const printed = []
 		child.stdout.on('data', (some) => printed.push(some))
 		child.stderr?.on('data', (some) => printed.push(some))
@@ -49,11 +50,30 @@ const slow = [
 const rank = ({ name }) => (slow.includes(name) ? slow.indexOf(name) : slow.length)
 const waiting = groups.toSorted((one, other) => rank(one) - rank(other))
 
+// These try what a real disk and its file system do.
+const onDisk = ['lib dna', 'test install', 'test service', 'test copy', 'test crash', 'test moved']
+
+/** A folder that Linux keeps in memory, so that a store does not wait for the disk. None where there is little room. */
+function folderInMemory() {
+	try {
+		const { bavail, bsize } = statfsSync('/dev/shm')
+		return bavail * bsize > 2 ** 30 ? mkdtempSync('/dev/shm/dna-tests-') : undefined
+	} catch {
+		return undefined
+	}
+}
+const inMemory = folderInMemory()
+if (inMemory) {
+	process.on('exit', () => rmSync(inMemory, { recursive: true, force: true }))
+	for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(1))
+}
+const envOf = ({ name }) => (inMemory && !onDisk.includes(name) ? { ...process.env, TMPDIR: inMemory } : process.env)
+
 const failed = []
 async function work() {
 	for (let group = waiting.shift(); group; group = waiting.shift()) {
 		const since = performance.now()
-		const { passed, printed } = await run(group.program, group.given)
+		const { passed, printed } = await run(group.program, group.given, 'pipe', envOf(group))
 		const took = ((performance.now() - since) / 1000).toFixed(1)
 		console.log(`\n${passed ? '✓' : '✗'} ${group.name} (${took} s)`)
 		console.log(printed.trim())

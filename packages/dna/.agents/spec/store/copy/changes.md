@@ -222,6 +222,8 @@ A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). 
 
 The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
 
+The judge, 2026-12-26, fourth round. Updated: text.
+
 ## UC30.4
 
 Written for the capability of copying a store, D70 to D72.
@@ -411,3 +413,5 @@ The judge, 2026-12-26, third round: one more case that the files do not tell, an
 The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). What DNA cannot notice was spread over three statements. Added.
 
 The judge, 2026-12-26, third round: one more case that the files do not tell, and clearer words. Updated: text.
+
+The judge, 2026-12-26, fourth round. Updated: text.

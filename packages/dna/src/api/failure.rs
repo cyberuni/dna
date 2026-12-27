@@ -3,7 +3,7 @@
 use super::names::Names;
 use crate::{
     ask::Refusal,
-    capture::{CaptureRefusal, ChangeRefusal, Lasting, Ref, RemoveRefusal},
+    capture::{CaptureRefusal, ChangeRefusal, Ref, RemoveRefusal},
     copy::CopyRefusal,
     datum::{vocabulary as v, Content, Id},
     derive::FreshRefusal,
@@ -121,13 +121,10 @@ impl Failure {
         )
     }
 
-    /// The view that nobody can remove or erase (capture#R1141).
-    fn stays(Lasting { view, is_first }: Lasting) -> Self {
-        let message = match is_first {
-            true => "{} is the first view of this store, and always stays",
-            false => "{} is the oldest view that is left in this store, and always stays",
-        };
-        Failure::about("view-stays", message, &[view])
+    /// The view that nobody can remove or erase (capture#R1141), and which of the two was asked.
+    fn stays(view: Id, asked: &str) -> Self {
+        let message = format!("{{}} is a built-in view and cannot be {asked}");
+        Failure::about("view-stays", &message, &[view])
     }
 }
 
@@ -266,7 +263,7 @@ impl From<CaptureRefusal> for Failure {
             }
             CaptureRefusal::NobodyLeft => Failure::nobody_left(),
             CaptureRefusal::NameInUse(_) => Failure::new("name-in-use", "another view has this name"),
-            CaptureRefusal::Stays(view) => Failure::stays(view),
+            CaptureRefusal::Stays(view) => Failure::stays(view, "removed"),
             CaptureRefusal::AlreadyThere { question, found } => Failure {
                 about: found,
                 ..Failure::question(ALREADY_THERE, question, "found something")
@@ -378,7 +375,7 @@ impl From<EraseRefusal> for Failure {
         match refusal {
             EraseRefusal::NotAllowed(id) => Failure::about("not-allowed", "this person may not erase {}", &[id]),
             EraseRefusal::NotHeld(id) => Failure::not_held(id),
-            EraseRefusal::Stays(view) => Failure::stays(view),
+            EraseRefusal::Stays(view) => Failure::stays(view, "erased"),
             EraseRefusal::ViewInUse(id) => Failure::about(
                 "view-in-use",
                 "{} is the view in use, so it is not erased. Name another view to erase it from",

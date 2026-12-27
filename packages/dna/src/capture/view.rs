@@ -226,24 +226,16 @@ pub fn would_be_removed<N: Network + ?Sized>(network: &N, view: Id, removes: &[I
 
 /// The view that always stays: the first one of the store, or the oldest that is there when an older DNA let the first
 /// one go (capture#R1141).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Lasting {
-    pub view: Id,
-    pub is_first: bool,
-}
-
-/// That view, when it would be gone if these were removed, whoever says so.
-pub fn lasting_among<N: Network + ?Sized>(network: &N, removes: &[Id]) -> Result<Option<Lasting>, Refusal> {
+///
+/// It is given when it would be gone if these were removed, whoever says so.
+pub fn lasting_among<N: Network + ?Sized>(network: &N, removes: &[Id]) -> Result<Option<Id>, Refusal> {
     if removes.is_empty() {
         return Ok(None);
     }
-    for (at, view) in views(network)?.into_iter().enumerate() {
+    for view in views(network)? {
         if !is_removed_view(network, view)? {
             let goes = removes.contains(&view) || would_be_removed(network, view, removes)?;
-            return Ok(goes.then_some(Lasting {
-                view,
-                is_first: at == 0,
-            }));
+            return Ok(goes.then_some(view));
         }
     }
     Ok(None)

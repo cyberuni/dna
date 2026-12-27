@@ -410,6 +410,8 @@ fn excluding_one_leaves_those_who_were_included_beside_them() {
     assert_eq!(shown["excluded"][0]["datum"], *bo, "{shown}");
 }
 
+const WHICH_VIEW: &str = "say which view to use: set DNA_VIEW, or give --view";
+
 /// R1183, R1179: the second view says how to go on in either, and a command that names none says which there are.
 #[test]
 fn a_second_view_says_how_to_choose_one() {
@@ -417,7 +419,8 @@ fn a_second_view_says_how_to_choose_one() {
     let first = place.run(&["view", "add", "a b", "--by", "Ada"]);
     assert!(!first.out.contains("DNA_VIEW"), "{}", first.out);
     let second = place.run(&["view", "add", "work", "--by", "Ada"]);
-    assert!(second.out.contains("the store has two views now"), "{}", second.out);
+    let note = "note: \"from now on, say which view to use: set DNA_VIEW, or give --view\"";
+    assert!(second.out.contains(note), "{}", second.out);
     let offers = second.help();
     for one in ["export DNA_VIEW=work", "export DNA_VIEW='a b'"] {
         assert!(offers.contains(&one.to_owned()), "{offers:?}");
@@ -435,7 +438,7 @@ fn a_second_view_says_how_to_choose_one() {
 
     let told = place.run(&["datum", "add", "Tea", "price=2", "--by", "Ada"]);
     refused(&told, "no-view");
-    assert!(told.out.contains("the store has 4 views."), "{}", told.out);
+    assert!(told.out.contains(WHICH_VIEW), "{}", told.out);
 }
 
 /// R1183: up to three views are all named, and what is offered can be used as it stands.
@@ -457,7 +460,7 @@ fn two_or_three_views_are_all_named() {
     ] {
         let told = place.run(typed);
         refused(&told, "no-view");
-        assert!(told.out.contains("the store has 2 views"), "{}", told.out);
+        assert!(told.out.contains(WHICH_VIEW), "{}", told.out);
         assert!(told.out.contains(listed), "{}", told.out);
         assert_eq!(told.out.contains("not clear"), typed.contains(&"Zed"), "{}", told.out);
         let offers = told.help();
@@ -504,11 +507,11 @@ fn many_views_are_not_all_named() {
     );
     (5..=50).for_each(add);
     let theirs = ask(&["--by", "ada"]);
-    assert!(theirs.contains("the store has 50 views."), "{theirs}");
+    assert!(theirs.contains(WHICH_VIEW), "{theirs}");
     assert!(theirs.contains("views_count: 50"), "{theirs}");
     assert!(theirs.contains("yours_count: 25\nyours[3]: v49,v47,v45"), "{theirs}");
     let nobody = ask(&["--by", "Zed"]);
-    assert!(nobody.contains("not clear which of them include"), "{nobody}");
+    assert!(nobody.contains("not clear which views include"), "{nobody}");
     assert!(nobody.contains("newest[3]: v50,v49,v48"), "{nobody}");
     let unknown = place.run(&["fact", "show", "Tea"]);
     assert!(unknown.out.contains("newest[3]: v50,v49,v48"), "{}", unknown.out);
@@ -1037,9 +1040,9 @@ fn the_first_view_always_stays() {
     let (main, ada) = (text(&ada["views"][0]["id"]), text(&ada["including"]));
     let erase = json!({ "do": "erase", "datums": [main], "by": ada, "what": "whole" }).to_string();
     let capture = json!({ "do": "capture", "by": ada, "datums": [{ "connects": { "removes": main } }] }).to_string();
-    let check = |told: Told| {
+    let check = |told: Told, asked: &str| {
         refused(&told, "view-stays");
-        let said = format!("main ({main}) is the first view of this store, and always stays");
+        let said = format!("main ({main}) is a built-in view and cannot be {asked}");
         assert!(told.out.contains(&said), "{}", told.out);
         for one in told.help() {
             place.follow(&one, "Ada").done();
@@ -1056,19 +1059,20 @@ fn the_first_view_always_stays() {
             &["do", &erase],
             &["do", &capture],
         ] {
-            check(place.run(typed));
+            let is_erasure = typed.contains(&"erase") || typed.contains(&erase.as_str());
+            check(place.run(typed), if is_erasure { "erased" } else { "removed" });
         }
     };
     stays();
     let work = text(&place.json(&["view", "add", "work", "--by", "Ada"])["view"]);
     stays();
     let remove = ["view", "remove", "main", "--by", "Ada"];
-    check(place.run_in("work", &remove));
-    check(place.run(&[&remove[..], &["--view", "work"]].concat()));
+    check(place.run_in("work", &remove), "removed");
+    check(place.run(&[&remove[..], &["--view", "work"]].concat()), "removed");
     place.run(&["view", "remove", "work", "--by", "Ada"]).done();
     stays();
     // It is so for somebody whom the view does not include too, who could not remove it once included.
-    check(place.run(&["view", "remove", "main", "--by", "Bob"]));
+    check(place.run(&["view", "remove", "main", "--by", "Bob"]), "removed");
     // Nothing is done in a view that was removed, also when it is named by its identity.
     place
         .run(&["view", "add", "side", "--by", "Ada", "--view", "main"])

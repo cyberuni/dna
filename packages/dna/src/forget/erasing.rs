@@ -1,7 +1,7 @@
 use super::record;
 use crate::{
     ask::{person, Made, Network, Refusal, Schema, Toward},
-    capture::{lasting_among, runner, Lasting, Written},
+    capture::{lasting_among, runner, Written},
     datum::{vocabulary as v, Content, Datum, Id, Link, Recording},
 };
 use std::collections::HashSet;
@@ -49,7 +49,7 @@ pub enum EraseRefusal {
     /// The view in use is not erased as a whole (R1166).
     ViewInUse(Id),
     /// This view always stays (capture#R1141).
-    Stays(Lasting),
+    Stays(Id),
     Asking(Refusal),
 }
 

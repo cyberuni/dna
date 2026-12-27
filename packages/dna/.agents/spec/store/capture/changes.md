@@ -500,6 +500,8 @@ the judge of the specs, in the round after the second review of dna#147 (J19) Up
 
 F201 of the third review of dna#147 gave a capture an edge of its own for this Updated through the command: text.
 
+the owner on 2026-12-27, to the coordinating agent, on the words of the refusal: "How about \"main is a built-in view and cannot be removed.\"?" (decisions#D162). The words for an erasure are the coordinating agent's. No behavior changed but the message. Updated through the command: text.
+
 ## UC3.8
 
 F201 of the third review of dna#147, 2026-12-27 (decisions#D162). The words are the agent's. Added.

@@ -4,7 +4,7 @@ use super::{
     facts::{command, with_by},
     links::MOST_OFFERED,
     names::{is_identity, listed, Names},
-    run::{Cli, Stop, Told},
+    run::{Cli, Stop, Told, WHICH_VIEW},
     shown::{who, Shown},
     steps::{called, written, Word, IDENTITY, NAME},
 };
@@ -47,7 +47,7 @@ pub struct Change {
 
 #[derive(Args)]
 pub struct Remove {
-    /// The view to take away, by name or identity. The first view of a store always stays
+    /// The view to take away, by name or identity. `main` is a built-in view and cannot be removed
     name: String,
     /// Who takes it away, whom the view must include
     #[arg(long, env = "DNA_BY")]
@@ -412,12 +412,8 @@ impl Add {
             .first()
             .and_then(called)
             .filter(|_| views.len() == 1 && set.is_none());
-        if let Some(old) = old {
-            let note = "the store has two views now, so say which one to use";
-            told.put(
-                "note",
-                format!("{note}: set DNA_VIEW to {view} or {old}, or give --view"),
-            );
+        if old.is_some() {
+            told.put("note", format!("from now on, {WHICH_VIEW}"));
         }
         // The first view of a store needs no name.
         if !views.is_empty() && set.is_none_or(|set| set != self.name && set != id) {

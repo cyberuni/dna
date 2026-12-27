@@ -742,7 +742,10 @@ fn without_a_view(client: &Client, named: Option<&str>, stop: Stop) -> Stop {
 /// How many views a refusal names, however many the store has.
 const NAMED: usize = 3;
 
-/// Where several views are there and none is named, says how many, names a few, and says how to use one (reach#R1183).
+/// What to do when the store has several views and none is in use.
+pub const WHICH_VIEW: &str = "say which view to use: set DNA_VIEW, or give --view";
+
+/// Where several views are there and none is named, names a few, and says how to use one (reach#R1183).
 fn which_view(client: &Client, words: &[String], by: Option<&str>, stop: Stop) -> Stop {
     match &stop {
         Stop::Refused(refused) if refused["cause"] == "no-view" => {}
@@ -767,11 +770,10 @@ fn which_view(client: &Client, words: &[String], by: Option<&str>, stop: Stop) -
         let views = answer["views"].as_array().into_iter().flatten();
         views.filter_map(called).map(Into::into).collect()
     };
-    let mut message = format!("the store has {count} views");
+    let mut message = WHICH_VIEW.to_owned();
     if let Some(by) = by.filter(|_| !is_theirs) {
-        message.push_str(&format!(", and it is not clear which of them include {by:?}"));
+        message.push_str(&format!(". It is not clear which views include {by:?}"));
     }
-    message.push_str(". Say which one you mean with --view, or set DNA_VIEW");
     let mut refused = json!({ "cause": "no-view", "message": message });
     if count as usize <= NAMED {
         let Ok(all) = ask(json!({ "do": "views", "most": NAMED })) else {

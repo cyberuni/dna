@@ -169,7 +169,7 @@ help[2]:
 
 To bring Ben back, remove the removal: the first `help` line is the command. `linked_by_count` says that one fact links to Ben, which is Ann's `friend`. It stays, and shows `Ben (removed)`.
 
-When another datum took an alias of Ben meanwhile, bringing Ben back lists it under `also_leads_to`. A word of DNA, a field that some fact uses, the view in use, and the first view of a store cannot be removed. See [Removing](/dna/concepts/facts-and-edits/#removing).
+When another datum took an alias of Ben meanwhile, bringing Ben back lists it under `also_leads_to`. A word of DNA, a field that some fact uses, the view in use, and the built-in view `main` cannot be removed. See [Removing](/dna/concepts/facts-and-edits/#removing).
 
 {/* options of dna datum remove */}
 
@@ -206,7 +206,7 @@ With `--yes` it is erased, and only the identity is left. That cannot be undone.
 - **What others recorded stays,** unless you may erase it. A fact about two things stays for the other one, which `also_about` names. It goes when that one is erased too. To erase it before, name the fact itself.
 - **What is recorded between the two commands goes too.** The answer says what was erased.
 - **A [copy](/dna/using/copies/) is a store of its own.** Erase there too.
-- **The first view of a store always stays.** It cannot be erased either.
+- **`main` is a built-in view and cannot be erased.**
 
 {/* options of dna datum erase */}
 

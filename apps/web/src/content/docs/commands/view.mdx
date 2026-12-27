@@ -148,7 +148,7 @@ With `--include` it starts with only those that you name:
 dna view add home --include Ada --include Cleo
 ```
 
-The only view of a store needs no name. From the second one on, say which one you mean with `--view` or `DNA_VIEW`.
+The only view of a store needs no name. From the second one on, say which view to use: set `DNA_VIEW`, or give `--view`.
 
 {/* options of dna view add */}
 
@@ -179,7 +179,7 @@ help[2]:
 
 Nothing that was recorded is deleted. The first `help` line brings the view back. Only somebody whom the view includes can remove it or bring it back. Whom you include or exclude later changes nothing about that.
 
-The first view of a store, which `dna init` calls `main`, always stays. Nobody can remove or erase it, so a store always has a view. The view in use cannot be removed either: name another one with `--view`. A command that names a removed view is refused, and offers to bring it back. A view that was erased is gone for good.
+`main`, which `dna init` makes, is a built-in view and cannot be removed or erased, so a store always has a view. The view in use cannot be removed either: name another one with `--view`. A command that names a removed view is refused, and offers to bring it back. A view that was erased is gone for good.
 
 {/* options of dna view remove */}
 

@@ -9,8 +9,8 @@ pub use edit::{Edit, Edited, Meaning, Start};
 pub use remove::{RemoveRefusal, Removing};
 pub use unless::{Question, Unless};
 pub use view::{
-    is_removed_view, lasting_among, runner, views, views_there, would_be_removed, ChangeRefusal, ChangeView, Lasting,
-    NewView, Who,
+    is_removed_view, lasting_among, runner, views, views_there, would_be_removed, ChangeRefusal, ChangeView, NewView,
+    Who,
 };
 
 use crate::{
@@ -133,7 +133,7 @@ pub enum CaptureRefusal {
     NobodyLeft,
     NameInUse(Id),
     /// This view always stays (capture#R1141).
-    Stays(Lasting),
+    Stays(Id),
     /// This question, which must find nothing, found these, or a total.
     AlreadyThere {
         question: usize,
@@ -247,7 +247,7 @@ pub fn prepare<N: Network + ?Sized>(
 
 /// The view that always stays, when these new datums would take it away: by what they remove, or by a removal that they
 /// correct or withdraw. A correction can say that a removal ended or begins later, so none is taken to go on.
-fn lasting_view_gone<N: Network + ?Sized>(network: &N, datums: &[Datum]) -> Result<Option<Lasting>, Refusal> {
+fn lasting_view_gone<N: Network + ?Sized>(network: &N, datums: &[Datum]) -> Result<Option<Id>, Refusal> {
     let mut changed = vec![];
     for datum in datums {
         for id in datum.all(v::REPLACES).chain(datum.all(v::WITHDRAWS)) {

@@ -533,11 +533,9 @@ fn check_the_first_view_stays(store: Box<dyn Store>, is_older: bool) {
         let before = world.told(&json!({ "do": "recent" }));
         let why = world.change(&ask).expect_err("R1141: refused");
         assert_eq!(why.cause, "view-stays", "{ask}: {why:?}");
-        let said = match is_older {
-            true => format!("main ({main}) is the oldest view that is left"),
-            false => format!("main ({main}) is the first view"),
-        };
-        assert!(why.message.starts_with(&said), "{}", why.message);
+        let asked = if ask["do"] == "erase" { "erased" } else { "removed" };
+        let said = format!("main ({main}) is a built-in view and cannot be {asked}");
+        assert_eq!(why.message, said, "R1141");
         assert_eq!(world.told(&json!({ "do": "recent" })), before, "nothing is recorded");
     };
     let other = world.done(&json!({ "do": "capture", "by": ada, "datums": [{ "content": "other" }] }));

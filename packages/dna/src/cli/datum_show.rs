@@ -411,14 +411,14 @@ impl Show {
     }
 
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let Some(view) = cli.view_in_use(self.asked.view.as_deref())? else {
+        let names = cli.asking(&self.asked);
+        let Ok(view) = names.view_if_needed() else {
             return self.as_captured(cli);
         };
-        let names = cli.names(Some(&view));
         // Whose datums are read says how a name is read, so it comes first.
         let mut asked = self.asked.resolved(&names)?;
         let id = names.datum(&self.thing)?;
-        asked["view"] = view.as_str().into();
+        asked["view"] = view.into();
         let got = names.ask(&json!({
             "do": "get", "ids": [id], "view": view, "takes_over": ["starts at", "claimed in", "derived from"],
         }))?;
@@ -521,7 +521,7 @@ impl Show {
         };
         match cli.out.is_json() {
             true => all.json(&reading),
-            false => self.shown(&reading, &view, all),
+            false => self.shown(&reading, view, all),
         }
     }
 
@@ -647,7 +647,7 @@ impl Show {
         Ok(head)
     }
 
-    fn shown(&self, reading: &Reading<'_, '_>, view: &str, mut all: All) -> Result<(), Stop> {
+    fn shown(&self, reading: &Reading<'_, '_>, view: Option<&str>, mut all: All) -> Result<(), Stop> {
         let (cli, names) = (reading.cli, reading.names);
         let mut merged_count = None;
         if let Some(Value::Array(merged)) = all.head.get_mut("merged_from") {
@@ -753,7 +753,7 @@ impl Show {
         }
         if is_cut && !cli.out.full {
             told.put("more", true);
-            told.steps.again_full(Some(view));
+            told.steps.again_full(view);
         }
         let mut next: Vec<Vec<Word>> = also_in
             .iter()
@@ -791,11 +791,15 @@ impl Show {
             _ if !self.history => next.push(self.typed(&typed, true)),
             _ => {}
         }
+        if view.is_none() {
+            // The others need a view, and none is in use.
+            next.retain(|words| words.contains(&Word::from("--all")));
+        }
         for words in next {
-            told.steps.command(&words, Some(view));
+            told.steps.command(&words, view);
         }
         if told.steps.is_empty() {
-            told.steps.offer(&["datum"], Some(view));
+            told.steps.offer(&["datum"], view);
         }
         cli.out.shown(told);
         Ok(())
@@ -804,11 +808,8 @@ impl Show {
     /// Shows a datum as it was captured, where no view says what counts.
     fn as_captured(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = cli.names(None);
-        let asks_more = self.history
-            || self.at_a_moment()
-            || self.asked.include_all
-            || !self.asked.only.is_empty()
-            || !self.asked.scopes.is_empty();
+        let asks_more =
+            self.history || self.at_a_moment() || !self.asked.only.is_empty() || !self.asked.scopes.is_empty();
         if asks_more || !(is_identity(&self.thing) || names.word(&self.thing)?.is_some()) {
             return Err(no_view());
         }

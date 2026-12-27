@@ -355,7 +355,7 @@ fn a_long_table_stops_at_thirty_and_tells_the_total() {
 #[test]
 fn the_only_view_needs_no_name_and_with_several_a_datum_is_shown_as_captured() {
     let place = Place::new();
-    let me = text(&place.json(&["view", "new", "chat", "--by", "Ada"])["by"]);
+    let me = text(&place.json(&["view", "add", "chat", "--by", "Ada"])["by"]);
     let follow = |told: &Told| {
         for one in told.help() {
             assert_eq!(place.follow(&one, &me).status, 0, "R583: {one}");
@@ -364,7 +364,7 @@ fn the_only_view_needs_no_name_and_with_several_a_datum_is_shown_as_captured() {
     let told = place.run(&["datum", "add", "Ann", "age=30", "--by", "Ada"]);
     follow(&told);
     let ann = text(&place.json(&["datum", "show", "Ann"])["datum"]);
-    place.run(&["view", "new", "other", "--by", &me]).done();
+    place.run(&["view", "add", "other", "--by", &me]).done();
     let told = place.run(&["datum", "show", &ann]);
     assert!(told.out.contains("no view is named"), "R1048: {}", told.out);
     assert!(
@@ -555,7 +555,7 @@ fn what_dna_did_not_look_at_is_said_or_offered() {
     ada.follow_all(&told);
     ada.follow_all(&ada.run(&["datum", "show", &kept]));
     assert!(ada.done(&["datum"]).contains("Ann is well"), "R1039");
-    ada.done(&["view", "new", "second", "--by", &ada.me]);
+    ada.done(&["view", "add", "second", "--by", &ada.me]);
     let told = ada.place.run(&["datum", "add", "Ann", "--by", &ada.me]).done();
     assert!(told.contains("did not look for others"), "R1045: {told}");
 }
@@ -607,7 +607,7 @@ fn a_thing_that_others_use_later_stays_listed() {
     let ada = Ada::new();
     let chapter = ada.add(&["Chapter 1"]);
     let bare = ada.content("a chapter without a name");
-    let zoe = text(&ada.json(&["view", "new", "other", "--by", "Zoe"])["by"]);
+    let zoe = text(&ada.json(&["view", "add", "other", "--by", "Zoe", "--include", "Zoe"])["by"]);
     for id in [&chapter, &bare] {
         let uses = json!({ "by": zoe, "datums": [
             { "content": 300, "connects": { "subject": zoe, "field": id } },
@@ -759,7 +759,7 @@ fn a_long_table_of_what_a_datum_connects_stops_at_thirty_too() {
     assert_eq!(json["connects"].as_array().unwrap().len(), 100, "R1047");
     assert_eq!(json["connects_count"], 150, "R1047");
     // Without a view it is the same.
-    ada.done(&["view", "new", "other", "--by", &ada.me]);
+    ada.done(&["view", "add", "other", "--by", &ada.me]);
     let told = ada.place.run(&["datum", "show", &note]).done();
     assert!(
         told.contains("connects[30]{") && told.contains("connects_count: 150"),

@@ -15,8 +15,10 @@ use std::{
 /// Looks a text up in the store. It records nothing.
 pub struct Names<'a> {
     client: &'a Client,
-    /// The view in use, as the command or the environment named it.
+    /// The view in use, as the command or the environment named it, or the only one of the store.
     view: Option<String>,
+    /// Whether it reads what anybody recorded, where no view is in use (reach#R1182).
+    is_of_all: bool,
     /// How each datum that was looked up was typed, so that the next command says it the same way.
     typed: RefCell<HashMap<String, String>>,
     /// The fields that were named only when letter case is not regarded.
@@ -47,6 +49,7 @@ impl<'a> Names<'a> {
         Names {
             client,
             view: view.map(Into::into),
+            is_of_all: false,
             typed: RefCell::default(),
             folded: RefCell::default(),
             whose: RefCell::default(),
@@ -54,7 +57,18 @@ impl<'a> Names<'a> {
         }
     }
 
+    /// The same, for a question of what anybody recorded, which needs no view.
+    pub fn of_all(self) -> Self {
+        let is_of_all = self.view.is_none();
+        Names { is_of_all, ..self }
+    }
+
     pub fn ask(&self, request: &Value) -> Result<Value, Stop> {
+        if self.is_of_all && request["do"] == "get" {
+            let mut request = request.clone();
+            request["only"] = "every".into();
+            return Ok(self.client.ask(&request, Duration::ZERO)?);
+        }
         Ok(self.client.ask(request, Duration::ZERO)?)
     }
 
@@ -67,8 +81,19 @@ impl<'a> Names<'a> {
         self.view.as_deref()
     }
 
+    /// The view in use, for a question that needs one unless it asks what anybody recorded.
+    pub fn view_if_needed(&self) -> Result<Option<&str>, Stop> {
+        match self.is_of_all {
+            true => Ok(None),
+            false => self.view().map(Some),
+        }
+    }
+
     /// The settings of a question about the present, in the view in use.
     pub fn now(&self) -> Result<Value, Stop> {
+        if self.is_of_all {
+            return Ok(json!({ "only": "every" }));
+        }
         let mut asked = json!({ "view": self.view()? });
         if let (true, Some(whose)) = (self.is_wider.get(), &*self.whose.borrow()) {
             asked["only"] = whose.clone();
@@ -214,7 +239,7 @@ impl<'a> Names<'a> {
     /// Whether something that is removed is called so, or has this alias (reach#R1173).
     fn names_something_removed(&self, text: &str) -> Result<bool, Stop> {
         let request = json!({
-            "do": "search", "words": text, "history_too": true, "most": super::run::SHOWN, "asked": { "view": self.view()? },
+            "do": "search", "words": text, "history_too": true, "most": super::run::SHOWN, "asked": self.now()?,
         });
         let answer = self.ask(&request)?;
         let mut found = answer["answers"][0]["datums"].as_array().into_iter().flatten();
@@ -296,7 +321,8 @@ impl<'a> Names<'a> {
         if typed == id {
             return typed;
         }
-        let now = Names::new(self.client, self.view.as_deref());
+        let mut now = Names::new(self.client, self.view.as_deref());
+        now.is_of_all = self.is_of_all;
         match now.datum(&typed) {
             Ok(found) if found == id => typed,
             _ => id.into(),
@@ -306,7 +332,7 @@ impl<'a> Names<'a> {
     /// The datum that this one was merged into, followed to the end, or itself. The service follows the merges, because
     /// there can be any number of them.
     pub fn merged_into(&self, datum: &str) -> Result<String, Stop> {
-        let got = self.ask(&json!({ "do": "get", "ids": [datum], "view": self.view()? }))?;
+        let got = self.ask(&json!({ "do": "get", "ids": [datum], "view": self.view_if_needed()? }))?;
         Ok(got["datums"][0]["merged_into"].as_str().unwrap_or(datum).to_owned())
     }
 
@@ -500,6 +526,9 @@ impl<'a> Names<'a> {
     }
 
     pub fn included(&self) -> Result<Vec<String>, Stop> {
+        if self.is_of_all {
+            return Ok(vec![]);
+        }
         let entry = self.view_entry()?;
         let includes = entry["includes"].as_array().into_iter().flatten();
         Ok(includes.filter_map(Value::as_str).map(Into::into).collect())
@@ -550,13 +579,31 @@ impl<'a> Names<'a> {
             let mut facts = states.flat_map(|state| state["facts"].as_array().into_iter().flatten());
             let is_named = match facts.next() {
                 Some(first) => is(&first["content"]) || facts.any(|fact| is(&fact["content"])),
-                None => is(&self.ask(&json!({ "do": "get", "ids": [one] }))?["datums"][0]["content"]),
+                None => match self.own_names(one)?.as_slice() {
+                    [] => false,
+                    all => all.iter().any(is),
+                },
             };
             if is_named {
                 named.push(one.clone());
             }
         }
         Ok(named)
+    }
+
+    /// What one that the view includes is called when nobody that counts named them: their content, or else what anybody
+    /// called them (reach#R1102).
+    fn own_names(&self, datum: &str) -> Result<Vec<Value>, Stop> {
+        let content = self.ask(&json!({ "do": "get", "ids": [datum] }))?["datums"][0]["content"].clone();
+        if !content.is_null() {
+            return Ok(vec![content]);
+        }
+        let mut asked = self.now()?;
+        asked["only"] = "every".into();
+        let answer = self.ask(&json!({ "do": "state", "thing": datum, "field": "name", "asked": asked }))?;
+        let states = answer["state"].as_array().into_iter().flatten();
+        let facts = states.flat_map(|state| state["facts"].as_array().into_iter().flatten());
+        Ok(facts.map(|fact| fact["content"].clone()).collect())
     }
 
     pub fn not_a_person(word: &str) -> Stop {
@@ -654,7 +701,7 @@ impl<'a> Names<'a> {
         let facts = states.flat_map(|state| state["facts"].as_array().into_iter().flatten());
         let mut names: Vec<Value> = facts.map(|fact| fact["content"].clone()).collect();
         if names.is_empty() {
-            names.push(self.ask(&json!({ "do": "get", "ids": [datum] }))?["datums"][0]["content"].clone());
+            names = self.own_names(datum)?;
         }
         let mut names = names.iter().filter_map(Value::as_str);
         Ok(names

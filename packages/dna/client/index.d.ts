@@ -80,6 +80,9 @@ export interface Requests {
 	/** Whether the store is whole. It reads everything, which takes a while in a large store. */
 	check: Record<never, never>
 	views: Record<never, never>
+	/** All about one view, by name or identity. */
+	view: { view: string }
+	/** Each text is an identity, or a name. A name that a view has for somebody means that one, and else a new person. */
 	'new-view': {
 		name: string
 		by?: string
@@ -88,7 +91,11 @@ export interface Requests {
 		edits?: Record<Id, 'happened' | 'recorded wrongly'>
 		may_drop?: Id[]
 		may_erase?: string[]
+		/** A name that nobody has exactly is looked for without regard to letter case. */
+		any_case?: boolean
 	}
+	/** Changes whom a view includes, all or nothing. An exclusion counts from now on. */
+	'change-view': { view: string; by: string; include?: string[]; exclude?: string[]; any_case?: boolean }
 	capture: { datums: NewDatum[]; by: Id; unless?: Unless[] } & Why
 	post: {
 		thread: Id
@@ -118,7 +125,7 @@ export interface Requests {
 	 * With `only_names`, it gives nothing of the datums but `names`. With `takes_over`, which needs a `view`, it tells of
 	 * each datum that replaced another what it has from that one in these roles.
 	 */
-	get: { ids: Id[]; view?: string; only_names?: boolean; takes_over?: TakenRole[] }
+	get: { ids: Id[]; view?: string; only?: 'every'; only_names?: boolean; takes_over?: TakenRole[] }
 	/**
 	 * With `others_too`, each field also gives the facts that do not hold, and what became of each. With `scopes_too`, the
 	 * answer names the other scopes in which a fact about the thing holds.
@@ -468,8 +475,42 @@ export interface Answers {
 		/** What a check cannot find. */
 		cannot_find: string
 	} & Named
-	views: { views: { id: Id; name: string | null; includes: Id[]; removed?: Record<Id, Id[]> }[] } & Named
-	'new-view': { view: Id; by: Id; point: Id }
+	views: {
+		views: {
+			id: Id
+			name: string | null
+			includes: Id[]
+			/** What this view calls those that it includes. */
+			names?: Record<Id, string>
+			removed?: Record<Id, Id[]>
+		}[]
+	} & Named
+	view: {
+		view: Id
+		name: string | null
+		recording: Recording | null
+		includes: { datum: Id; since: string; by: Id }[]
+		/** Each time that somebody was included before, and is no longer. */
+		excluded: { datum: Id; since: string; by: Id; until: string; excluded_by: Id }[]
+		reads: Record<Id, Id[]>
+		edits: Record<Id, Id[]>
+		may_drop: Id[]
+		may_erase: Id[]
+		removed_by: Id[]
+	} & Named
+	/** `new` has the persons that it made. */
+	'new-view': { view: Id; by: Id; point: Id; new?: Id[] }
+	'change-view': {
+		view: Id
+		/** Those that it includes now and did not before. The ones that it made are under `new` too. */
+		included: Id[]
+		new: Id[]
+		excluded: Id[]
+		/** All that the view includes now. */
+		includes: Id[]
+		point: Id
+		at: string
+	} & Named
 	capture: { ids: Id[]; keys: Record<string, Id>; point: Id; at: string }
 	post: { message: Id; by: Id; point: Id; at: string }
 	edit: {

@@ -60,12 +60,12 @@ const SWITCHES: [&str; 8] = [
     "--full",
     "--follow",
     "--corrected-too",
-    "--include-all",
+    "--all",
     "--history",
     "--stale",
     "--yes",
 ];
-const VALUED: [&str; 26] = [
+const VALUED: [&str; 27] = [
     "--after",
     "--alias",
     "--at",
@@ -75,6 +75,7 @@ const VALUED: [&str; 26] = [
     "--by",
     "--connect",
     "--derived-from",
+    "--exclude",
     "--fact",
     "--field",
     "--find",
@@ -199,6 +200,13 @@ impl<'a> Steps<'a> {
         }
         all.push(written(&words));
         self.command(&all, Some(view));
+    }
+
+    /// What sets a variable in the shell, for the commands after it.
+    pub fn export(&mut self, name: &str, value: &str) {
+        if can_be_written(value) {
+            self.add(format!("export {name}={}", quoted(value)));
+        }
     }
 
     /// A command on another store.

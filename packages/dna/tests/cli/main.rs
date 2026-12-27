@@ -20,6 +20,7 @@ mod search;
 mod sets;
 mod show;
 mod things;
+mod views;
 mod words;
 
 const DNA: &str = env!("CARGO_BIN_EXE_dna");
@@ -125,7 +126,7 @@ impl Place {
     }
 
     fn chat(&self) -> (String, String) {
-        let new_view = self.json(&["view", "new", "chat", "--by", "me"]);
+        let new_view = self.json(&["view", "add", "chat", "--by", "me"]);
         let me = new_view["by"].as_str().unwrap().to_owned();
         let added = self.json(&["datum", "add", "Launch", "--by", &me]);
         (me, added["ids"][0].as_str().unwrap().to_owned())
@@ -150,7 +151,7 @@ impl Drop for Place {
 
 const GROUPS: [(&str, &[&str]); 9] = [
     ("store", &["show", "check", "copy"]),
-    ("view", &["list", "new", "change"]),
+    ("view", &["list", "add", "change", "remove", "show"]),
     ("datum", &["add", "show", "search", "remove", "erase"]),
     ("alias", &["add", "change", "remove", "show", "list"]),
     ("fact", &["add", "change", "correct", "remove", "show"]),
@@ -220,11 +221,8 @@ fn commands_are_a_group_and_what_to_do_and_help_shows_one_node() {
         let told = place.run(&old);
         assert_eq!(told.status, 2, "R574: {old:?}: {}", told.out);
     }
-    assert_eq!(
-        place.run(&["datum", "add", "x"]).help(),
-        ["dna datum add --help"],
-        "R583"
-    );
+    let told = place.run(&["datum", "add", "x"]).help();
+    assert!(told.last().unwrap().ends_with(" datum add --help"), "R583: {told:?}");
     assert!(!place.store().exists(), "R524");
 }
 
@@ -511,9 +509,12 @@ fn a_group_alone_shows_data_and_its_own_commands() {
     }
     let service = place.run(&["service"]).done();
     assert!(service.contains("running: true"), "R584: {service}");
+    // The only view is used, and several are offered.
+    assert!(place.run(&["thread"]).out.starts_with("threads[1]"), "R585");
+    place.run(&["view", "add", "second", "--by", &me]).done();
     let told = place.run(&["thread"]);
     assert!(
-        told.status == 0 && told.out.starts_with("views[1]"),
+        told.status == 0 && told.out.starts_with("views[2]"),
         "R585: {}",
         told.out
     );
@@ -546,7 +547,7 @@ fn what_somebody_wrote_never_runs_in_an_offered_command() {
     let (me, _) = place.chat();
     let mark = place.folder.path().join("ran");
     let name = format!("<$(touch${{IFS}}{})>", mark.display());
-    let new_view = place.run(&["view", "new", &name, "--by", &me]);
+    let new_view = place.run(&["view", "add", &name, "--by", &me]);
     let listed = place.run(&["view", "list"]);
     for offered in [new_view.help(), listed.help(), place.run(&["thread"]).help()].concat() {
         place.follow(&offered, &me);
@@ -586,9 +587,9 @@ fn what_a_datum_says_is_marked_and_counted_whole() {
     assert!(!recent.contains("(540 characters"), "R582: {recent}");
     // A second included person gives the message another text.
     let added = place.json(&["view", "change", "chat", "--include", "Ben", "--by", &me]);
-    let ben = added["keys"]["who1"].as_str().unwrap().to_owned();
+    let ben = added["new"][0].as_str().unwrap().to_owned();
     place
-        .run(&["view", "new", "both", "--by", &me, "--include", &me, "--include", &ben])
+        .run(&["view", "add", "both", "--by", &me, "--include", &me, "--include", &ben])
         .done();
     let other = format!(
         r##"{{"by":"{ben}","datums":[{{"content":"other","connects":{{"subject":"{message}","field":"text"}}}}]}}"##
@@ -633,7 +634,7 @@ fn every_command_that_is_offered_is_done() {
         &["thread", "--view", "chat"],
         &["store", "show"],
         &["view", "list"],
-        &["view", "new", "second one", "--by", &me],
+        &["view", "add", "second one", "--by", &me],
         &["datum", "add", "y", "--by", &me],
         &["thread", "list", "--view", "chat"],
         &["thread", "post", &thread, "again", "--by", &me],

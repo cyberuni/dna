@@ -8,10 +8,11 @@ Use DNA for what should outlast this session: people, projects, machines, plans,
 dna view list
 ```
 
-A view says whose datums count. With none, set one up, and name the user and yourself:
+A view says whose datums count. With none, make the first, and include yourself:
 
 ```sh
-dna view new work --by <user> --include <user> --include <you>
+dna init --by <user>
+dna view change main --include <you> --by <user>
 ```
 
 With one that does not include you, include yourself, or nobody sees what you say:

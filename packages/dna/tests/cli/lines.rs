@@ -575,11 +575,11 @@ fn an_offered_command_asks_about_the_same_scope_and_people() {
     offers(&["fact", "correct", &said[1], "Bonn"], &[&scope]);
     offers(&["fact", "remove", &said[2]], &[&scope]);
     offers(&["fact", "show", &said[2], "--history"], &[&scope]);
-    let more = ["--scope", &plan, "--only", &ada.me, "--include-all"];
+    let more = ["--scope", &plan, "--only", &ada.me, "--all"];
     for asked in [&more[..4], &[&more[..2], &more[4..]].concat()] {
         let wanted: Vec<String> = match asked.len() {
             4 => vec![scope.clone(), format!("--only {}", ada.me)],
-            _ => vec![scope.clone(), "--include-all".to_owned()],
+            _ => vec![scope.clone(), "--all".to_owned()],
         };
         let wanted: Vec<&str> = wanted.iter().map(String::as_str).collect();
         offers(&[&["fact", "show", &ann, "home"], asked].concat(), &wanted);

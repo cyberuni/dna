@@ -1180,7 +1180,7 @@ fn no_store_keeps_an_install_or_an_update_away() {
 #[test]
 fn an_update_mixes_no_earlier_store_into_a_copy() {
     let (site, home, [a, b]) = installed_with_services(["a.dna", "b.dna"]);
-    let me = home.ask(&a, &["view", "new", "copying", "--by", "me"]).unwrap()["by"].clone();
+    let me = home.ask(&a, &["view", "add", "copying", "--by", "me"]).unwrap()["by"].clone();
     let me = me.as_str().unwrap();
     let copies = ["used", "new"].map(|name| {
         let copy = home.store(name);
@@ -1188,7 +1188,7 @@ fn an_update_mixes_no_earlier_store_into_a_copy() {
             .unwrap();
         copy
     });
-    let new_view = home.ask(&b, &["view", "new", "earlier", "--by", "other"]).unwrap();
+    let new_view = home.ask(&b, &["view", "add", "earlier", "--by", "other"]).unwrap();
     for at in 0..20 {
         let text = format!("{at} {}", "x".repeat(2000));
         home.ask(&copies[0], &["datum", "add", &text, "--by", me]).unwrap();
@@ -1295,7 +1295,7 @@ fn nobody_notices_an_update() {
     let site = Site::with(THIS);
     let home = Home::with(&site);
     let (store, _) = home.serve("a.dna");
-    let new_view = home.ask(&store, &["view", "new", "chat", "--by", "me"]).unwrap();
+    let new_view = home.ask(&store, &["view", "add", "chat", "--by", "me"]).unwrap();
     let me = new_view["by"].as_str().unwrap();
     let is_done = AtomicBool::new(false);
     let confirmed: Vec<String> = thread::scope(|scope| {
@@ -1607,7 +1607,7 @@ fn dna_looks_for_a_version_only_when_it_is_asked_to() {
     };
     for typed in [
         &["store", "show"][..],
-        &["view", "new", "chat", "--by", "me"],
+        &["view", "add", "chat", "--by", "me"],
         &["change", "list"],
         &["store", "check"],
         &["service", "status"],
@@ -1663,7 +1663,7 @@ fn an_update_waits_for_a_copy() {
     let site = Site::with(THIS);
     let home = Home::with(&site);
     let (store, _) = home.serve("a.dna");
-    let me = home.ask(&store, &["view", "new", "chat", "--by", "me"]).unwrap()["by"]
+    let me = home.ask(&store, &["view", "add", "chat", "--by", "me"]).unwrap()["by"]
         .as_str()
         .unwrap()
         .to_owned();
@@ -2348,7 +2348,7 @@ fn no_store_is_removed() {
                     let stores = names.map(|name| home.at(".local/share/dna").join(name));
                     let kept = stores.map(|store| {
                         fs::create_dir_all(store.parent().unwrap()).unwrap();
-                        let me = home.ask(&store, &["view", "new", "chat", "--by", "me"]).unwrap()["by"].clone();
+                        let me = home.ask(&store, &["view", "add", "chat", "--by", "me"]).unwrap()["by"].clone();
                         home.ask(&store, &["datum", "add", "kept", "--by", me.as_str().unwrap()])
                             .unwrap();
                         if !is_served {

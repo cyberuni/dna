@@ -220,7 +220,7 @@ fn skill_prints_the_instructions() {
         "is a datum already. Never add it again",
         "name one that the view includes by name or identity",
         "dna datum search",
-        "dna view new",
+        "dna init",
         "DNA_BY",
         "dna datum show <thing>",
         "dna thread list",

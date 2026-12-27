@@ -1,6 +1,6 @@
 //! What an answer shows as TOON and as text: the few parts of each item, or all of them with `--full`.
 
-use super::steps::{called, Steps, IDENTITY, NAME, TEXT, YOU};
+use super::steps::{called, Steps, IDENTITY, NAME, TEXT};
 use crate::service::has_word;
 use serde_json::{json, Map, Value};
 
@@ -336,17 +336,17 @@ fn views(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
             if how.full {
                 return one.clone();
             }
-            let known = json!({ "names": answer["names"], "removed": one["removed"] });
-            let includes: Vec<_> = each(one, "includes").map(|id| text(&who(&known, id))).collect();
+            // Each view says itself how those that it includes are called.
+            let includes: Vec<_> = each(one, "includes").map(|id| text(&who(one, id))).collect();
             json!({ "id": one["id"], "name": one["name"], "includes": includes.join("; ") })
         })
         .collect();
     match each(answer, "views").next() {
         Some(first) => {
             let name = called(first).unwrap_or_default();
-            shown.steps.offer(&["thread", "list"], Some(name));
+            shown.steps.offer(&["view", "show", name], None);
         }
-        None => shown.steps.offer(&["view", "new", NAME, "--by", YOU], None),
+        None => shown.steps.command(&super::init::command(), None),
     }
     shown.list("views", items, "0 views in this store");
 }
@@ -521,6 +521,10 @@ fn members(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     }
     if let Some(first) = first {
         shown.steps.offer(&["datum", "show", &first], view);
+    }
+    if view.is_none() {
+        // Without a view, what everybody recorded can be read, and nothing said into it.
+        return;
     }
     let set = (how.typed)(&set);
     match how.thread {

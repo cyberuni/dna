@@ -1,17 +1,17 @@
 //! Does what was typed: asks the service, and prints what it answers or why it refused.
 
 use super::{
-    browser, encode, examples, facts,
+    browser, encode, examples, facts, init,
     links::MOST_OFFERED,
     names::{is_identity, Names},
     old_answer,
     shown::{self, who, How, Shown},
-    steps::{self, called, Steps, Word, ALIAS, FILE, IDENTITY, NAME, TEXT, VALUE, YOU},
+    steps::{self, called, Steps, Word, ALIAS, FILE, IDENTITY, NAME, TEXT, VALUE},
     teach, ChangeDo, Control, DatumDo, Format, StoreDo, ThreadDo, Typed, ViewDo, What,
 };
 use crate::{
     agents, install,
-    service::{place, renamed, serve, usual_place, Client, Failure, Program},
+    service::{place, renamed, serve, usual_place, Client, Failure, Program, NO_VIEW_YET},
 };
 use clap::{
     error::{ContextKind, ContextValue, ErrorKind},
@@ -239,9 +239,10 @@ pub fn run() -> ExitCode {
     let path = node(&words);
     let programs = is_for_programs(&path, &words);
     let command = examples::shown(Typed::command());
-    let mut reads_old = false;
+    let (mut reads_old, mut view) = (false, None);
     let parsed = command.clone().try_get_matches().and_then(|matches| {
         reads_old = reads_old_variable(&command, &matches);
+        view = view_typed(&matches);
         Typed::from_arg_matches(&matches)
     });
     let typed = match parsed {
@@ -261,6 +262,23 @@ pub fn run() -> ExitCode {
                 said = now;
             }
             let format = form_of(&path, asked_form(&words));
+            if lacks_who(&error) {
+                let store = typed_store(&words);
+                let message = "say who does this with --by, or set DNA_BY";
+                let stop = match is_new(store.clone().map(PathBuf::from)) {
+                    true => {
+                        let message = format!("{message}. The store has no view yet: `dna init` makes the first one");
+                        let refused = json!({ "cause": "not-understood", "message": message });
+                        let help = path.iter().map(|word| word.clone().into()).chain(["--help".into()]);
+                        Stop::misread(refused, Told::Commands(vec![init::command(), help.collect()], None))
+                    }
+                    false => Stop::NotUnderstood(message.into()),
+                };
+                let named = words
+                    .iter()
+                    .any(|word| word == "--store" || word.starts_with("--store="));
+                return refuse(stop, format, &path, programs, store.as_deref().filter(|_| named));
+            }
             return refuse(Stop::NotUnderstood(said), format, &path, programs, None);
         }
     };
@@ -292,7 +310,7 @@ pub fn run() -> ExitCode {
         ) if !(path.first().is_some_and(|one| one == "change") && *asked == Format::Json) => {
             Err(Stop::NotUnderstood("--format is not understood by this command".into()))
         }
-        _ => act(&typed, &out),
+        _ => act(&typed, &out, view),
     };
     match done {
         Ok(()) => ExitCode::SUCCESS,
@@ -351,8 +369,7 @@ fn reads_old_variable(command: &clap::Command, matches: &ArgMatches) -> bool {
         path.push(name);
         (command, matches) = (next, of_it);
     }
-    // A new view reads an alias in the view that is in use.
-    (takes || path == ["view", "new"]) && !named
+    takes && !named
 }
 
 /// The commands that may help after a refusal, each of which is not refused itself.
@@ -366,6 +383,12 @@ fn after_refusal(refused: &Value, store: Option<&str>) -> Vec<String> {
         "no-view" | "not-a-view" | "not-a-view-yet" | "name-in-use" => steps.offer(&["view", "list"], None),
         "not-held" | "another-store" | "not-an-identity" | "result-not-known" => {
             steps.offer(&["change", "recent"], None)
+        }
+        "removed-view" => {
+            if let Some(view) = refused["found"][0].as_str() {
+                steps.offer(&["view", "show", view], None);
+            }
+            steps.offer(&["view", "list"], None);
         }
         "damaged" => steps.offer(&["store", "check"], None),
         "store-gone" => steps.offer(&["service", "stop"], None),
@@ -572,6 +595,10 @@ fn understood(what: &What) -> Result<Input, Stop> {
         What::Answer { what: Some(what), .. } => return Err(what.told()),
         What::Answer { view, .. } => return Err(old_answer::alone(view.as_ref())),
         What::Fact { what: Some(what) } => what.understood()?,
+        What::View {
+            what: Some(ViewDo::New(old)),
+        } => return Err(old.told()),
+        What::Init(init) => drop(init.understood()?),
         What::Set { what: Some(what) } => {
             what.understood()?;
             if let Some(only) = what.conditions() {
@@ -620,11 +647,108 @@ pub fn is_understood(words: &[String]) -> bool {
 }
 
 /// The only view of a store, when it has one.
-fn only_view(views: &Value) -> Option<String> {
-    match views["views"].as_array().map(Vec::as_slice) {
+fn only_view(client: &Client) -> Result<Option<String>, Stop> {
+    let views = client.ask(&json!({ "do": "views" }), Duration::ZERO)?;
+    Ok(match views["views"].as_array().map(Vec::as_slice) {
         Some([one]) => called(one).map(Into::into),
         _ => None,
+    })
+}
+
+/// The view of the command that was typed: `None` for one that takes none, and an empty one inside when nobody named it.
+/// The commands of `view` say themselves which one they use, and what goes on for long only uses one that is named
+/// (reach#R883).
+fn view_typed(matches: &ArgMatches) -> Option<Option<String>> {
+    let mut at = matches;
+    if ["view", "open"].iter().any(|own| at.subcommand_name() == Some(own)) {
+        return None;
     }
+    while let Some((_, of_it)) = at.subcommand() {
+        at = of_it;
+    }
+    if at.try_get_one::<bool>("follow").ok().flatten() == Some(&true) {
+        return None;
+    }
+    at.try_get_one::<String>("view").ok().map(Option::<&String>::cloned)
+}
+
+/// The same command, as if the environment named this view.
+fn used_in(view: &str) -> Result<Typed, clap::Error> {
+    fn with(command: clap::Command, view: &'static str) -> clap::Command {
+        let command = command.mut_args(|arg| match arg.get_env().and_then(|name| name.to_str()) {
+            Some("DNA_VIEW") => arg.default_value(view),
+            _ => arg,
+        });
+        command.mut_subcommands(|one| with(one, view))
+    }
+    // `clap` keeps the values it is built with for as long as the program runs, which is one command.
+    let view = Box::leak(view.to_owned().into_boxed_str());
+    let matches = with(Typed::command(), view).try_get_matches()?;
+    Typed::from_arg_matches(&matches)
+}
+
+/// In a store without a view, a refusal for want of one says how to make the first (reach#R1178).
+fn without_a_view(client: &Client, named: Option<&str>, stop: Stop) -> Stop {
+    let refused = match &stop {
+        Stop::Refused(refused) | Stop::Offered(refused, _) => refused.clone(),
+        _ => return stop,
+    };
+    if !["no-view", "not-a-view"].iter().any(|cause| refused["cause"] == *cause) {
+        return stop;
+    }
+    let views = client
+        .ask(&json!({ "do": "views" }), Duration::ZERO)
+        .unwrap_or_default();
+    if !views["views"].as_array().is_some_and(Vec::is_empty) {
+        return stop;
+    }
+    let mut commands = vec![init::command()];
+    if let Some(named) = named.filter(|named| !is_identity(named)) {
+        commands.push(vec![
+            "view".into(),
+            "add".into(),
+            steps::written(named),
+            "--by".into(),
+            steps::YOU.into(),
+        ]);
+    }
+    let refused = json!({ "cause": refused["cause"], "message": NO_VIEW_YET });
+    Stop::offered(refused, Told::Commands(commands, None))
+}
+
+/// Whether a store has no view yet. It makes no file, and says no when it cannot tell.
+fn is_new(store: Option<PathBuf>) -> bool {
+    let Some(store) = store.or_else(|| usual_place().ok()) else {
+        return false;
+    };
+    if !store.exists() {
+        return true;
+    }
+    let views = Client::of(&store).and_then(|client| client.ask(&json!({ "do": "views" }), Duration::ZERO));
+    views.is_ok_and(|views| views["views"].as_array().is_some_and(Vec::is_empty))
+}
+
+/// The store that is named in words that were not understood as a whole.
+fn typed_store(words: &[String]) -> Option<String> {
+    let mut words = words.iter().take_while(|word| *word != "--");
+    let mut found = std::env::var("DNA_STORE").ok().filter(|store| !store.is_empty());
+    while let Some(word) = words.next() {
+        match word.strip_prefix("--store") {
+            Some("") => found = words.next().cloned(),
+            Some(value) if value.starts_with('=') => found = Some(value[1..].into()),
+            _ => {}
+        }
+    }
+    found
+}
+
+/// What says who acts, when only that was left out.
+fn lacks_who(error: &clap::Error) -> bool {
+    let missing = match error.get(ContextKind::InvalidArg) {
+        Some(ContextValue::Strings(missing)) if error.kind() == ErrorKind::MissingRequiredArgument => missing,
+        _ => return false,
+    };
+    missing.len() == 1 && missing[0].starts_with("--by ")
 }
 
 /// What a command needs to do its work.
@@ -662,13 +786,13 @@ impl<'a> Cli<'a> {
             .unwrap_or_default()
     }
 
-    /// The view that a command names, or else the only one of the store (reach#R1048).
-    pub fn view_in_use(&self, named: Option<&str>) -> Result<Option<String>, Stop> {
-        if let Some(named) = named {
-            return Ok(Some(named.into()));
+    /// What the texts of a question name. With `--all`, it needs no view.
+    pub(super) fn asking(&self, asked: &super::Asked) -> Names<'a> {
+        let names = self.names(asked.view.as_deref());
+        match asked.all {
+            true => names.of_all(),
+            false => names,
         }
-        let views = self.client.ask(&json!({ "do": "views" }), Duration::ZERO)?;
-        Ok(only_view(&views))
     }
 
     /// Asks one request, and shows the answer.
@@ -686,44 +810,6 @@ impl<'a> Cli<'a> {
             shown.put(name, value.clone());
         }
         self.out.shown(shown);
-    }
-
-    /// Shows a new view, and names all that it includes. A name is read in the view in use, where the text was read. The new
-    /// view gives the name of a new person, and may not include who named another one.
-    pub fn new_view(&self, answer: &Value, used: &Names<'_>, steps: Steps<'_>) -> Result<(), Stop> {
-        if self.out.is_json() {
-            self.out.json(answer);
-            return Ok(());
-        }
-        let names = self.names(answer["view"].as_str());
-        let included: Vec<Value> = names.included()?.into_iter().map(Value::from).collect();
-        let named = |ids: &[Value]| -> Result<Vec<Value>, Stop> {
-            let new = self.named(&names, ids)?;
-            if used.view_if_any().is_none() {
-                return Ok(new);
-            }
-            let held = self.named(used, ids)?;
-            let each = ids.iter().zip(held).zip(new);
-            Ok(each
-                .map(|((id, held), new)| if held == *id { new } else { held })
-                .collect())
-        };
-        let mut shown = Shown::new(steps);
-        for (name, value) in answer.as_object().into_iter().flatten() {
-            if name == "by" {
-                let by = named(std::slice::from_ref(value))?;
-                shown.put(name, by.into_iter().next().unwrap_or_default());
-            } else if name != "new" {
-                shown.put(name, value.clone());
-            }
-        }
-        let includes = named(&included)?;
-        shown.put("includes", Value::Array(includes));
-        if let Some(made) = answer["new"].as_array() {
-            shown.put("new", Value::Array(named(made)?));
-        }
-        self.out.shown(shown);
-        Ok(())
     }
 
     /// Datums with their names, as a list shows them.
@@ -844,8 +930,12 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
         },
         What::View { what: Some(what) } => match what {
             ViewDo::List => plain(json!({ "do": "views" }))?,
-            ViewDo::New(new) => new.run(cli)?,
+            ViewDo::Add(add) => add.run(cli)?,
             ViewDo::Change(change) => change.run(cli)?,
+            ViewDo::Remove(remove) => remove.run(cli)?,
+            ViewDo::Show(show) => show.run(cli)?,
+            // Refused before anything is asked.
+            ViewDo::New(old) => return Err(old.told()),
         },
         What::Datum { what: Some(what), .. } => datum_command(cli, what)?,
         What::Datum {
@@ -934,15 +1024,14 @@ fn datum_command(cli: &Cli<'_>, what: &DatumDo) -> Result<(), Stop> {
 
 /// `dna datum` alone: the things and notes that were recorded last (reach#R1049).
 fn newest_datums(cli: &Cli<'_>, view: Option<&str>, before: Option<&str>) -> Result<(), Stop> {
-    let view = cli.view_in_use(view)?;
-    let names = cli.names(view.as_deref());
+    let names = cli.names(view);
     let before = before.map(|before| names.datum(before)).transpose()?;
     let most = if cli.out.is_json() || cli.out.full {
         LISTED
     } else {
         SHOWN
     };
-    let request = match &view {
+    let request = match view {
         Some(view) => json!({
             "do": "newest", "before": before, "most": most, "fields": ["name", "text"], "asked": { "view": view },
         }),
@@ -964,16 +1053,16 @@ fn newest_datums(cli: &Cli<'_>, view: Option<&str>, before: Option<&str>) -> Res
         }
     }
     if let (true, Some(last)) = (answer["more"] == true, answer["next"].as_str()) {
-        shown.steps.offer(&["datum", "--before", last], view.as_deref());
+        shown.steps.offer(&["datum", "--before", last], view);
     }
     if let Some(first) = first {
-        shown.steps.offer(&["datum", "show", first], view.as_deref());
-        shown
-            .steps
-            .offer(&["datum", "add", NAME, "--by", IDENTITY], view.as_deref());
-    } else {
+        shown.steps.offer(&["datum", "show", first], view);
+        shown.steps.offer(&["datum", "add", NAME, "--by", IDENTITY], view);
+    } else if view.is_some() {
+        shown.steps.offer(&["datum", "add", NAME, "--by", IDENTITY], view);
+    } else if shown.steps.is_empty() {
         // In a new store there is nobody yet who could say something.
-        shown.steps.offer(&["datum", "add", "--help"], None);
+        shown.steps.command(&init::command(), None);
     }
     cli.out.shown(shown);
     Ok(())
@@ -1125,11 +1214,9 @@ fn answer(
         shown.put("aliases", aliases.clone());
     }
     shown::show(&action, &answer, &how, &mut shown);
-    if aliases.is_some() {
+    if let (true, Some(view)) = (aliases.is_some(), request["asked"]["view"].as_str()) {
         let thing = request["thing"].as_str().unwrap_or_default();
-        shown
-            .steps
-            .offer(&["alias", "show", thing], request["asked"]["view"].as_str());
+        shown.steps.offer(&["alias", "show", thing], Some(view));
     }
     out.shown(shown);
     Ok(())
@@ -1202,10 +1289,13 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                 steps.offer(&["store", "copy", FILE, "--by", IDENTITY], None);
             }
         }
-        What::View { .. } => {
-            steps.offer(&["view", "list"], None);
-            steps.offer(&["view", "new", NAME, "--by", YOU], None);
-        }
+        What::View { .. } => match called(&answer["views"][0]) {
+            Some(first) => {
+                steps.offer(&["view", "show", first], None);
+                steps.offer(&["view", "add", NAME, "--by", IDENTITY], None);
+            }
+            None => steps.command(&init::command(), None),
+        },
         What::Change { .. } | What::Fact { .. } | What::Set { .. } => {
             // Facts and members are read in a view, so the next command names one.
             let views = ask(&json!({ "do": "views" }))?;
@@ -1248,10 +1338,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
             };
             match called(&answer["views"][0]) {
                 Some(first) => steps.offer(&[group], Some(first)),
-                None => shown.put(
-                    "note",
-                    "name a view with --view, once one is set up with `dna view new <name> --by <you>`",
-                ),
+                None => steps.command(&init::command(), None),
             }
         }
         What::Alias { .. } => match answer["aliases"][0]["alias"].as_str() {
@@ -1309,11 +1396,13 @@ fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
     let first = &views["views"][0];
     match called(first) {
         Some(first) => steps.offer(&["thread", "list"], Some(first)),
-        None => steps.offer(&["view", "new", NAME, "--by", YOU], None),
+        None => steps.command(&init::command(), None),
     }
     steps.offer(&["change", "recent"], None);
-    if !about["runner"].is_null() {
-        steps.offer(&["datum", "add", NAME, "--by", IDENTITY], None);
+    if called(first).is_some() {
+        // The only view needs no name.
+        let view = views["views"][1].is_object().then(|| called(first)).flatten();
+        steps.offer(&["datum", "add", NAME, "--by", IDENTITY], view);
     }
     steps.offer(&["--help"], None);
     shown.steps = steps;
@@ -1321,7 +1410,7 @@ fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
     Ok(())
 }
 
-fn act(typed: &Typed, out: &Out<'_>) -> Result<(), Stop> {
+fn act(typed: &Typed, out: &Out<'_>, view: Option<Option<String>>) -> Result<(), Stop> {
     // These need no store, and no place for one.
     match &typed.what {
         Some(What::Speaks) => {
@@ -1362,12 +1451,19 @@ fn act(typed: &Typed, out: &Out<'_>) -> Result<(), Stop> {
         }
         Some(What::Mcp { by, view }) => {
             let client = Client::of(&store)?;
+            let mut view = view.clone();
             // Read once, so that what the text leads to later does not change who speaks.
-            let by = by
-                .as_deref()
-                .map(|by| Names::new(&client, view.as_deref()).person(by))
-                .transpose()?;
-            agents::attend(client, agents::Agent { by, view: view.clone() });
+            let by = match by {
+                Some(by) => {
+                    if view.is_none() && !is_identity(by) {
+                        view = only_view(&client)?;
+                    }
+                    let person = Names::new(&client, view.as_deref()).person(by);
+                    Some(person.map_err(|stop| without_a_view(&client, None, stop))?)
+                }
+                None => None,
+            };
+            agents::attend(client, agents::Agent { by, view });
             return Ok(());
         }
         Some(What::Change {
@@ -1382,9 +1478,30 @@ fn act(typed: &Typed, out: &Out<'_>) -> Result<(), Stop> {
         _ => {}
     }
     let client = Client::of(&store)?;
+    let only = match &view {
+        Some(None) => only_view(&client)?,
+        _ => None,
+    };
+    let filled = only.as_deref().map(used_in).transpose();
+    let filled = filled.map_err(|error| Stop::NotUnderstood(error.to_string()))?;
+    let typed = filled.as_ref().unwrap_or(typed);
+    done(typed, out, &client, &store, page, input)
+        .map_err(|stop| without_a_view(&client, view.flatten().as_deref(), stop))
+}
+
+/// Does a command that needs the store.
+fn done(typed: &Typed, out: &Out<'_>, client: &Client, store: &Path, page: &str, input: Input) -> Result<(), Stop> {
+    if let Some(What::Init(init)) = &typed.what {
+        let cli = Cli {
+            client,
+            out,
+            conditions: vec![],
+        };
+        return init.run(&cli, store);
+    }
     if let Some(what) = &typed.what {
         let cli = Cli {
-            client: &client,
+            client,
             out,
             conditions: input.conditions.clone(),
         };
@@ -1393,20 +1510,20 @@ fn act(typed: &Typed, out: &Out<'_>) -> Result<(), Stop> {
         }
     }
     match &typed.what {
-        None => home(&client, &store, out),
-        Some(What::Open { no_browser, .. }) => open(&client, out, page, *no_browser),
+        None => home(client, store, out),
+        Some(What::Open { no_browser, .. }) => open(client, out, page, *no_browser),
         Some(What::Door { speaks, oldest_service }) => {
             let program = Program {
                 speaks: *speaks,
                 oldest_service: *oldest_service,
                 ..Program::default()
             };
-            let door = client.on_behalf_of(program).door()?;
+            let door = client.clone().on_behalf_of(program).door()?;
             say(&serde_json::to_string(&door).unwrap_or_default());
             Ok(())
         }
-        Some(What::Service { what: Some(what) }) => control(&client, &store, out, what),
-        Some(what) => group(&client, &store, out, what),
+        Some(What::Service { what: Some(what) }) => control(client, store, out, what),
+        Some(what) => group(client, store, out, what),
     }
 }
 

@@ -235,7 +235,7 @@ fn a_list_a_view_a_note_and_a_fact_are_removed_too() {
     ada.done(&["datum", "remove", &list]);
     assert!(ada.done(&["datum", "show", "ann"]).contains("Team"), "R1149");
 
-    ada.done(&["view", "new", "side"]);
+    ada.done(&["view", "add", "side"]);
     let (told, view) = world.remove("side");
     ada.follow_all(&ada.run(&["view", "list"]));
     assert!(!ada.done(&["view", "list"]).contains("side"), "R1147");
@@ -303,7 +303,7 @@ fn what_cannot_be_removed_is_refused_with_the_reason() {
 fn a_removal_by_one_whom_the_view_does_not_include_changes_nothing_there() {
     let world = World::new();
     let ada = &world.ada;
-    ada.done(&["view", "new", "wide", "--include", "Zed"]);
+    ada.done(&["view", "add", "wide", "--include", "Zed"]);
     let views = ada.json(&["view", "list"]);
     let wide = views["views"]
         .as_array()

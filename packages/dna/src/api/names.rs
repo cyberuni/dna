@@ -14,18 +14,31 @@ use std::rc::Rc;
 const LONGEST_NAME: usize = 80;
 
 /// What holds for the name of a datum (D56). When several do, all of them.
-fn name_of<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Option<String> {
+fn names_of<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Vec<Content> {
     // An answer can mention thousands, and most of what it mentions is a fact or a recording, which has no name.
-    if !reader.may_be_named(id).ok()? {
-        return None;
+    if !reader.may_be_named(id).unwrap_or(false) {
+        return vec![];
     }
     // A name that cannot be read, such as at a point outside a story, leaves the datum to its own content.
-    let states = reader.field(id, v::NAME).ok()?;
+    let states = reader.field(id, v::NAME).unwrap_or_default();
     let facts = states.iter().flat_map(|state| match &state.reading {
         Reading::Facts(facts) => facts.as_slice(),
         _ => &[],
     });
-    let mut names: Vec<String> = facts.filter_map(|one| as_text(one.fact.content()?)).collect();
+    facts.filter_map(|one| one.fact.content().cloned()).collect()
+}
+
+/// The same for somebody whom the view includes and whom nobody that it counts named: what anybody called them
+/// (reach#R1102).
+fn names_by_anybody<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Result<Vec<Content>, Failure> {
+    match reader.schema().includes.contains(&id) {
+        true => Ok(names_of(&reader.of_everybody()?, id)),
+        false => Ok(vec![]),
+    }
+}
+
+fn joined(names: &[Content]) -> Option<String> {
+    let mut names: Vec<String> = names.iter().filter_map(as_text).collect();
     names.dedup();
     (!names.is_empty()).then(|| names.join(" / "))
 }
@@ -122,10 +135,9 @@ impl<'s> Names<'s> {
             }
             if self.said(id)?.as_deref() == Some(text) {
                 if is_removed_view(self.store, id)? {
-                    return Err(Failure::new(
-                        "removed-view",
-                        format!("the view {text:?} was removed. Its identity is {}", self.text(id)),
-                    ));
+                    let id = self.text(id);
+                    let message = format!("the view {text:?} was removed. Its identity is {id}");
+                    return Err(Failure::found("removed-view", message, vec![id]));
                 }
                 return Ok(Some(id));
             }
@@ -141,20 +153,20 @@ impl<'s> Names<'s> {
         }))
     }
 
-    /// Those that are removed, each with what removed it.
-    pub fn removed<N: Network + ?Sized>(
-        &self,
-        reader: &Reader<'_, N>,
-        ids: &[Id],
-    ) -> Result<Map<String, Value>, Failure> {
-        let mut removed = Map::new();
-        for id in ids {
-            let by = reader.thing_removed_by(*id)?;
-            if !by.is_empty() {
-                removed.insert(self.text(*id), self.texts(&by).into());
-            }
+    /// Every text that is a name of somebody in a view (store#R31).
+    pub fn called<N: Network + ?Sized>(&self, reader: &Reader<'_, N>, id: Id) -> Result<Vec<String>, Failure> {
+        let mut names = names_of(reader, id);
+        if names.is_empty() {
+            names.extend(reader.datum(id)?.and_then(|datum| datum.content().cloned()));
         }
-        Ok(removed)
+        if names.is_empty() {
+            names = names_by_anybody(reader, id)?;
+        }
+        let text = |name| match name {
+            Content::Text(text) => Some(text),
+            _ => None,
+        };
+        Ok(names.into_iter().filter_map(text).collect())
     }
 
     /// Adds the short texts of the datums an answer mentions, so a reader need not ask for each one. In an answer that
@@ -183,15 +195,18 @@ impl<'s> Names<'s> {
                     removed.insert(self.text(id), self.texts(&by).into());
                 }
             }
-            let own = || {
+            let mut name = reader.and_then(|reader| joined(&names_of(reader, id)));
+            if name.is_none() {
                 let known = match reader {
                     Some(reader) => reader.datum(id)?,
                     None => self.store.find(id)?.map(Rc::new),
                 };
-                Ok::<_, Failure>(known.and_then(|datum| as_text(datum.content()?)))
-            };
-            let named = reader.and_then(|reader| name_of(reader, id));
-            if let Some(name) = named.map_or_else(own, |name| Ok(Some(name)))? {
+                name = known.and_then(|datum| as_text(datum.content()?));
+            }
+            if let (None, Some(reader)) = (&name, reader) {
+                name = joined(&names_by_anybody(reader, id)?);
+            }
+            if let Some(name) = name {
                 names.insert(self.text(id), name.into());
             }
         }

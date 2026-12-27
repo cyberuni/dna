@@ -171,7 +171,7 @@ fn tell_stale(names: &Names<'_>, asked: &Value, rows: &mut [Row]) -> Result<(), 
         }
     }
     for part in replaced.chunks(AT_ONCE) {
-        let request = json!({ "do": "get", "ids": part, "view": names.view()?, "takes_over": ["derived from"] });
+        let request = json!({ "do": "get", "ids": part, "view": names.view_if_any(), "takes_over": ["derived from"] });
         let got = names.ask(&request)?;
         for (fact, datum) in part.iter().zip(got["datums"].as_array().into_iter().flatten()) {
             if !datum["takes_over"]["derived from"].is_null() {
@@ -433,8 +433,8 @@ impl Show {
     }
 
     pub(super) fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let names = cli.names(self.asked.view.as_deref());
-        let view = names.view()?.to_owned();
+        let names = cli.asking(&self.asked);
+        let view = names.view_if_needed()?;
         let asked = self.asked.resolved(&names)?;
         let thing = names.datum(&self.words[0])?;
         let field = match self.words.get(1) {
@@ -445,14 +445,14 @@ impl Show {
                     if self.at_a_moment() {
                         return Err(self.only_as_it_is_now(false));
                     }
-                    return self.one(cli, &names, &view, &asked, thing, datum);
+                    return self.one(cli, &names, view, &asked, thing, datum);
                 }
                 None
             }
         };
         match self.history {
-            true => self.past(cli, &names, &view, &asked, &thing, field.as_deref()),
-            false => self.now(cli, &names, &view, &asked, &thing, field.as_deref()),
+            true => self.past(cli, &names, view, &asked, &thing, field.as_deref()),
+            false => self.now(cli, &names, view, &asked, &thing, field.as_deref()),
         }
     }
 
@@ -461,7 +461,7 @@ impl Show {
         &self,
         cli: &Cli<'_>,
         names: &Names<'_>,
-        view: &str,
+        view: Option<&str>,
         asked: &Value,
         thing: &str,
         field: Option<&str>,
@@ -517,12 +517,12 @@ impl Show {
         }
         if count > most {
             listing.put("more", true);
-            listing.steps.again_full(Some(view));
+            listing.steps.again_full(view);
         }
         for words in self.in_scopes(&also_in) {
-            listing.steps.command(&words, Some(view));
+            listing.steps.command(&words, view);
         }
-        listing.steps.command(&self.typed(&self.words, true), Some(view));
+        listing.steps.command(&self.typed(&self.words, true), view);
         cli.out.shown(listing);
         Ok(())
     }
@@ -531,7 +531,7 @@ impl Show {
         &self,
         cli: &Cli<'_>,
         names: &Names<'_>,
-        view: &str,
+        view: Option<&str>,
         asked: &Value,
         thing: &str,
         field: Option<&str>,
@@ -566,7 +566,7 @@ impl Show {
         &self,
         cli: &Cli<'_>,
         names: &Names<'_>,
-        view: &str,
+        view: Option<&str>,
         asked: &Value,
         id: String,
         datum: Value,
@@ -824,8 +824,8 @@ pub fn asked_in(mut all: Vec<Word>, asked: &Asked, scopes: &[String]) -> Vec<Wor
     for one in &asked.only {
         all.extend(command(&["--only", one]));
     }
-    if asked.include_all {
-        all.extend(command(&["--include-all"]));
+    if asked.all {
+        all.extend(command(&["--all"]));
     }
     all
 }
@@ -1211,7 +1211,7 @@ fn items(cli: &Cli<'_>, people: &Value, rows: &[Row], with_field: bool, history:
 }
 
 /// Writes what was asked about the past of a thing, a field, or one fact.
-fn tell(cli: &Cli<'_>, names: &Names<'_>, view: &str, account: Account<'_>) -> Result<(), Stop> {
+fn tell(cli: &Cli<'_>, names: &Names<'_>, view: Option<&str>, account: Account<'_>) -> Result<(), Stop> {
     let Account {
         of,
         rows,
@@ -1260,10 +1260,10 @@ fn tell(cli: &Cli<'_>, names: &Names<'_>, view: &str, account: Account<'_>) -> R
     }
     if rows.len() > shown {
         listing.put("more", true);
-        listing.steps.again_full(Some(view));
+        listing.steps.again_full(view);
     }
     for words in next {
-        listing.steps.command(&words, Some(view));
+        listing.steps.command(&words, view);
     }
     cli.out.shown(listing);
     Ok(())
@@ -1354,7 +1354,8 @@ impl<'n, 'a> Gathered<'n, 'a> {
         let by: BTreeSet<&String> = by.filter(|id| !self.facts.contains_key(&number(id))).collect();
         let by: Vec<&String> = by.into_iter().collect();
         for part in by.chunks(AT_ONCE) {
-            let request = json!({ "do": "get", "ids": part, "view": self.names.view()?, "takes_over": ["starts at"] });
+            let request =
+                json!({ "do": "get", "ids": part, "view": self.names.view_if_any(), "takes_over": ["starts at"] });
             let got = self.names.ask(&request)?;
             let datums = got["datums"].as_array().into_iter().flatten();
             self.others

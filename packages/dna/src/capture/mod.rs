@@ -8,7 +8,7 @@ mod view;
 pub use edit::{Edit, Edited, Meaning, Start};
 pub use remove::{RemoveRefusal, Removing};
 pub use unless::{Question, Unless};
-pub use view::{is_removed_view, runner, views, views_there, NewView, Who};
+pub use view::{is_removed_view, runner, views, views_there, ChangeRefusal, ChangeView, NewView, Who};
 
 use crate::{
     ask::{moment, person, Network, Refusal},

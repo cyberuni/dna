@@ -9,7 +9,7 @@ fn an_old_command_or_option_is_refused_with_its_new_name() {
     let place = Place::new();
     for (typed, old, new) in [
         (&["instance", "list"][..], "instance", "view"),
-        (&["view", "set-up", "chat"], "set-up", "new"),
+        (&["view", "set-up", "chat"], "set-up", "add"),
         (&["datum", "add", "--handle", "x"], "--handle", "--alias"),
         (&["datum", "add", "--handle=x"], "--handle", "--alias"),
         (&["set", "add", "x", "--handle", "y"], "--handle", "--alias"),
@@ -17,10 +17,10 @@ fn an_old_command_or_option_is_refused_with_its_new_name() {
         (&["datum", "show", "x", "--instance", "chat"], "--instance", "--view"),
         (&["datum", "show", "x", "-i", "chat"], "-i", "--view"),
         (&["datum", "show", "x", "--voice", "me"], "--voice", "--only"),
-        (&["datum", "show", "x", "--voice", "every"], "--voice", "--include-all"),
-        (&["datum", "show", "x", "--voice=every"], "--voice", "--include-all"),
+        (&["datum", "show", "x", "--voice", "every"], "--voice", "--all"),
+        (&["datum", "show", "x", "--voice=every"], "--voice", "--all"),
         (
-            &["view", "new", "x", "--by", "me", "--voice", "me"],
+            &["view", "add", "x", "--by", "me", "--voice", "me"],
             "--voice",
             "--include",
         ),
@@ -89,7 +89,7 @@ fn the_old_variable_is_refused_unless_the_new_one_or_the_option_names_the_view()
         &["thread"],
         &["answer"],
         &["change", "recent"],
-        &["view", "new", "other", "--by", "me"],
+        &["view", "add", "other", "--by", "me"],
     ] {
         let told = run(typed, false);
         assert_eq!(told.status, 2, "{typed:?}: {}", told.out);

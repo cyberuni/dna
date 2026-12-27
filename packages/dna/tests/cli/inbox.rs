@@ -63,6 +63,7 @@ fn the_inbox_lists_what_waits_the_longest_first() {
     assert_eq!(ids(ada.json(&["inbox", "--by", &eve])).len(), 1, "R892");
     // One of the offered commands answers the message, so this comes after what counts the inbox.
     ada.follow_all(&ada.run(&["inbox", "--by", &eve]));
+    ada.done(&["view", "add", "second"]);
     let told = ada.place.run(&["inbox", "--by", &ada.me]);
     assert!(
         told.status == 1 && told.out.contains("cause: no-view"),

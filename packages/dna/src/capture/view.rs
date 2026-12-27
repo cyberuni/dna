@@ -2,7 +2,7 @@
 
 use super::{Capture, CaptureRefusal, Meaning, NewDatum, Ref};
 use crate::{
-    ask::{person, Network, Reader, Refusal, Settings},
+    ask::{person, to_exclude, Network, Reader, Refusal, Schema, Settings},
     datum::{vocabulary as v, Content, Id},
 };
 
@@ -86,6 +86,110 @@ impl NewView {
             from: None,
             why: None,
             unless: vec![],
+        })
+    }
+}
+
+/// A change of whom a view includes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChangeView {
+    pub view: Id,
+    pub by: Id,
+    pub include: Vec<Who>,
+    pub exclude: Vec<Id>,
+}
+
+/// Why whom a view includes is not changed. Nothing was captured.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ChangeRefusal {
+    NobodyNamed,
+    /// The view does not include its author, or one that it is to exclude.
+    NotIncluded(Id),
+    Included(Id),
+    Both(Id),
+    /// Nobody would be left.
+    Empty,
+    Capturing(CaptureRefusal),
+}
+
+impl From<Refusal> for ChangeRefusal {
+    fn from(refusal: Refusal) -> Self {
+        ChangeRefusal::Capturing(refusal.into())
+    }
+}
+
+/// What a change of a view captures, and where in it the new ones are.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Changing {
+    pub capture: Capture,
+    /// Those that it includes and that the store holds.
+    pub held: Vec<Id>,
+    pub new: Vec<usize>,
+}
+
+impl ChangeView {
+    pub fn capture<N: Network + ?Sized>(&self, network: &N) -> Result<Changing, ChangeRefusal> {
+        let cut = network.last()?.map_or(self.view, |last| last.id);
+        let includes = Schema::read(network, self.view, cut)?.includes;
+        if self.include.is_empty() && self.exclude.is_empty() {
+            return Err(ChangeRefusal::NobodyNamed);
+        }
+        let (mut held, mut named) = (vec![], vec![]);
+        for who in &self.include {
+            match who {
+                Who::Held(id) if !held.contains(id) => held.push(person(*id)?),
+                Who::Named(name) if !named.contains(name) => named.push(name.clone()),
+                _ => {}
+            }
+        }
+        if let Some(both) = held.iter().find(|one| self.exclude.contains(one)) {
+            return Err(ChangeRefusal::Both(*both));
+        }
+        let mut must_be_there = [self.by].into_iter().chain(self.exclude.iter().copied());
+        if let Some(one) = must_be_there.find(|one| !includes.contains(one)) {
+            return Err(ChangeRefusal::NotIncluded(one));
+        }
+        if let Some(one) = held.iter().find(|one| includes.contains(one)) {
+            return Err(ChangeRefusal::Included(*one));
+        }
+        if held.is_empty() && named.is_empty() && includes.iter().all(|one| self.exclude.contains(one)) {
+            return Err(ChangeRefusal::Empty);
+        }
+        let include = |one: Ref| NewDatum::new().link(v::VIEW, self.view).link(v::INCLUDES, one);
+        let (mut datums, mut new) = (vec![], vec![]);
+        for name in &named {
+            let who = datums.len();
+            new.push(who);
+            datums.push(NewDatum::saying(name.as_str()));
+            datums.push(NewDatum::fact(Ref::New(who), v::NAME).with(name.as_str()));
+            datums.push(include(Ref::New(who)));
+        }
+        datums.extend(held.iter().map(|one| include(Ref::Held(*one))));
+        let mut excluded: Vec<Id> = vec![];
+        let mut stay: Vec<Id> = vec![];
+        for one in &self.exclude {
+            if excluded.contains(one) {
+                continue;
+            }
+            excluded.push(*one);
+            let (goes, stays) = to_exclude(network, self.view, *one)?;
+            let withdraw = |exclusion: NewDatum, part| exclusion.link(v::WITHDRAWS, part);
+            datums.push(goes.into_iter().fold(NewDatum::new(), withdraw));
+            stay.extend(stays);
+        }
+        // One datum can include several, and those that it included beside the excluded one stay.
+        stay.sort_unstable();
+        stay.dedup();
+        stay.retain(|one| !self.exclude.contains(one));
+        datums.extend(stay.into_iter().map(|one| include(Ref::Held(one))));
+        Ok(Changing {
+            capture: Capture {
+                datums,
+                by: Some(Ref::Held(self.by)),
+                ..Capture::default()
+            },
+            held,
+            new,
         })
     }
 }

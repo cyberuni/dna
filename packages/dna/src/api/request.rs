@@ -12,7 +12,13 @@ pub enum Request {
     /// Whether the store is whole.
     Check {},
     Views {},
+    /// All about one view: whom it includes and since when, whom it included, and how it reads.
+    View {
+        view: String,
+    },
     NewView(AskedView),
+    /// Includes and excludes, in one capture or not at all.
+    ChangeView(AskedChange),
     Capture(NewCapture),
     Post(NewPost),
     Edit(AskedEdit),
@@ -23,6 +29,8 @@ pub enum Request {
         ids: Vec<String>,
         /// The view to read names in.
         view: Option<String>,
+        /// Without a view: reads names, and what became of each, as anybody recorded it.
+        only: Option<AskedEvery>,
         /// Gives only the names of the datums.
         #[serde(default)]
         only_names: bool,
@@ -246,10 +254,10 @@ pub enum Request {
 
 impl Request {
     pub fn changes_the_store(&self) -> bool {
-        use Request::{Capture, Copy, Drop, Edit, Erase, NewView, Post, Remove};
+        use Request::{Capture, ChangeView, Copy, Drop, Edit, Erase, NewView, Post, Remove};
         matches!(
             self,
-            NewView(_) | Capture(_) | Post(_) | Edit(_) | Erase(_) | Drop(_) | Copy(_) | Remove(_)
+            NewView(_) | ChangeView(_) | Capture(_) | Post(_) | Edit(_) | Erase(_) | Drop(_) | Copy(_) | Remove(_)
         )
     }
 }
@@ -276,6 +284,12 @@ pub enum AskedKind {
     Held,
     /// Anything else, such as a note.
     Other,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AskedEvery {
+    Every,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -351,6 +365,24 @@ pub struct AskedView {
     pub may_drop: Vec<String>,
     #[serde(default)]
     pub may_erase: Vec<String>,
+    /// A name that nobody has exactly is looked for again without regard to letter case.
+    #[serde(default)]
+    pub any_case: bool,
+}
+
+/// A change of whom a view includes.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedChange {
+    pub view: String,
+    pub by: Option<String>,
+    #[serde(default)]
+    pub include: Vec<String>,
+    #[serde(default)]
+    pub exclude: Vec<String>,
+    /// The same as for a new view.
+    #[serde(default)]
+    pub any_case: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]

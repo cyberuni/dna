@@ -62,6 +62,9 @@ async function everything({ ask }) {
 	await keep({ do: 'about' })
 	await keep({ do: 'check' })
 	await keep({ do: 'views' })
+	await keep({ do: 'view', view: 'x' })
+	await keep({ do: 'change-view', view: 'x', by, include: ['Bo'] })
+	await ask({ do: 'change-view', view: 'x', by: 'me', exclude: ['bo'], any_case: true })
 	await keep({ do: 'post', thread: keys.thread, text: 'hello', by, direction: true })
 	await keep({
 		do: 'edit',

@@ -105,7 +105,7 @@ fn two_of_one_name_are_told_apart_by_an_alias() {
         &["thread", "post", "Ann", "Hello"],
         &["inbox", "--by", "Ann"],
         &["fact", "add", &one, "city=Oslo", "--by", "Ann"],
-        &["view", "new", "other", "--by", "Ann"],
+        &["view", "add", "other", "--by", "Ann"],
     ] {
         let refused = ada.refused(typed, "several-named");
         assert_eq!(refused["found"], json!([one, two]), "{typed:?}");
@@ -182,18 +182,19 @@ fn an_answer_tells_which_datums_a_name_made() {
     let ada = Ada::new();
     let bo = ada.add(&["Bo", "--alias", "who/bo"]);
     let added = ada.json(&["view", "change", "chat", "--include", "who/bo", "--include", "Cy"]);
-    assert_eq!(added["new"], json!([added["keys"]["who1"]]));
+    assert_eq!(added["new"].as_array().unwrap().len(), 1, "{added}");
+    assert_eq!(added["there_before"], json!([bo]));
     let out = ada.done(&["view", "change", "chat", "--include", "Di"]);
     assert!(out.contains("new[1]: Di ("), "{out}");
     let out = ada.done(&["view", "change", "chat", "--include", &ada.add(&["Ed"])]);
     assert!(!out.contains("new["), "{out}");
 
-    let made = ada.json(&["view", "new", "team", "--by", "who/bo", "--include", "Flo"]);
+    let made = ada.json(&["view", "add", "team", "--by", "who/bo", "--include", "Flo"]);
     assert_eq!(made["new"].as_array().unwrap().len(), 1, "{made}");
     assert_ne!(made["new"][0], *bo);
     let out = ada.done(&[
         "view",
-        "new",
+        "add",
         "pair",
         "--by",
         "Gil",
@@ -297,13 +298,13 @@ fn including_a_name_that_a_datum_has_makes_no_second_one() {
     let ada = Ada::new();
     let mia = ada.add(&["Mia"]);
     let added = ada.json(&["view", "change", "chat", "--include", "Mia"]);
-    assert_eq!(added["keys"], json!({}));
+    assert_eq!(added["there_before"], json!([mia]));
     assert!(added["new"].is_null(), "{added}");
     assert_eq!(ada.json(&["datum", "show", "Mia"])["datum"], *mia);
     ada.refused(&["view", "change", "chat", "--include", "Mia"], "already-there");
 
     let lee = ada.add(&["Lee"]);
-    let made = ada.json(&["view", "new", "team", "--by", "Lee", "--include", "Lee"]);
+    let made = ada.json(&["view", "add", "team", "--by", "Lee", "--include", "Lee"]);
     assert_eq!(made["by"], *lee, "{made}");
     assert!(made["new"].is_null(), "{made}");
 
@@ -311,7 +312,7 @@ fn including_a_name_that_a_datum_has_makes_no_second_one() {
     ada.add(&["Kim"]);
     ada.refused(&["view", "change", "chat", "--include", "Kim"], "several-named");
     ada.refused(
-        &["view", "new", "other", "--by", "Ada", "--include", "Kim"],
+        &["view", "add", "other", "--by", "Ada", "--include", "Kim"],
         "several-named",
     );
 }

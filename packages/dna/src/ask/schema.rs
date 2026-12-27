@@ -4,7 +4,7 @@ use super::{reader::attached, Network, Refusal};
 use crate::datum::{vocabulary as v, Datum, Id};
 use std::{
     cell::RefCell,
-    collections::{btree_map::Entry, BTreeMap, BinaryHeap, HashMap, HashSet},
+    collections::{btree_map::Entry, BTreeMap, BTreeSet, BinaryHeap, HashMap, HashSet},
     rc::Rc,
 };
 
@@ -47,6 +47,16 @@ impl Schema {
         }
     }
 
+    /// The fields with a rule of their own, each with all that are given for it. More than one cannot be used (R220).
+    pub fn rules(&self) -> Vec<(Id, Vec<Id>)> {
+        in_order(&self.rules)
+    }
+
+    /// What an edit of a field means, for each field of which the view says it.
+    pub fn edits(&self) -> Vec<(Id, Vec<Id>)> {
+        in_order(&self.edits)
+    }
+
     /// Whether the view sets a rule for a field, also one that cannot be used.
     pub fn sets_rule(&self, field: Id) -> bool {
         self.rules.get(&field).is_some_and(|rules| !rules.is_empty())
@@ -57,6 +67,17 @@ impl Schema {
         let meanings = self.edits.get(&field)?;
         meanings.iter().copied().next().filter(|_| meanings.len() == 1)
     }
+}
+
+fn in_order(all: &HashMap<Id, HashSet<Id>>) -> Vec<(Id, Vec<Id>)> {
+    let sorted = |all: &HashSet<Id>| {
+        let mut all: Vec<Id> = all.iter().copied().collect();
+        all.sort_unstable();
+        all
+    };
+    let mut all: Vec<_> = all.iter().map(|(field, said)| (*field, sorted(said))).collect();
+    all.sort_unstable();
+    all
 }
 
 /// A part of a view, or a correction of one, or a correction of that.
@@ -83,6 +104,25 @@ pub(super) struct Parts {
     known: RefCell<HashMap<usize, Rc<Schema>>>,
 }
 
+/// One time without a gap in which a view included a datum.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Inclusion {
+    pub datum: Id,
+    /// The recording that included it, and the one that no longer did, when there is one.
+    pub since: Id,
+    pub until: Option<Id>,
+}
+
+/// Every time that a view included somebody, in the order in which each began.
+pub fn inclusions<N: Network + ?Sized>(network: &N, view: Id) -> Result<Vec<Inclusion>, Refusal> {
+    Ok(Parts::read(network, view)?.inclusions())
+}
+
+/// What a datum has to withdraw so that the view no longer includes `who`, and whom those parts include beside it.
+pub fn to_exclude<N: Network + ?Sized>(network: &N, view: Id, who: Id) -> Result<(Vec<Id>, Vec<Id>), Refusal> {
+    Ok(Parts::read(network, view)?.to_exclude(who))
+}
+
 /// What has effect of the parts of a view, while one capture after the other is added.
 struct Effect {
     is_in: Vec<bool>,
@@ -94,6 +134,8 @@ struct Effect {
     says: Vec<bool>,
     /// By how many parts each author is included.
     includes: HashMap<Id, usize>,
+    /// The authors whose count changed, until it is looked at.
+    touched: Vec<Id>,
 }
 
 impl Parts {
@@ -175,19 +217,7 @@ impl Parts {
         if let Some(known) = self.known.borrow().get(&until) {
             return Ok(known.clone());
         }
-        let mut effect = Effect::none(self.parts.len());
-        for (recording, by, parts) in &self.captures[..until] {
-            if *recording == self.set_up || effect.includes.get(by).is_some_and(|count| *count > 0) {
-                for at in parts {
-                    effect.is_in[*at] = true;
-                }
-                // The others are settled once, at the end, as they do not say whose later captures have effect.
-                effect.settle(
-                    &self.parts,
-                    parts.iter().copied().filter(|at| self.parts[*at].decides_authors),
-                );
-            }
-        }
+        let mut effect = self.effect(until, |_, _| {});
         if !effect.is_in.contains(&true) {
             return Err(Refusal::NotAView(self.view));
         }
@@ -214,9 +244,81 @@ impl Parts {
         self.known.borrow_mut().insert(until, schema.clone());
         Ok(schema)
     }
+
+    /// What the first captures do, as far as it says whom the view includes. `each` sees it after each one.
+    fn effect(&self, until: usize, mut each: impl FnMut(Id, &mut Effect)) -> Effect {
+        let mut effect = Effect::none(self.parts.len());
+        for (recording, by, parts) in &self.captures[..until] {
+            if *recording == self.set_up || effect.counts(*by) {
+                for at in parts {
+                    effect.is_in[*at] = true;
+                }
+                // The others are settled once, at the end, as they do not say whose later captures have effect.
+                effect.settle(
+                    &self.parts,
+                    parts.iter().copied().filter(|at| self.parts[*at].decides_authors),
+                );
+                each(*recording, &mut effect);
+            }
+        }
+        effect
+    }
+
+    fn inclusions(&self) -> Vec<Inclusion> {
+        let mut found: Vec<Inclusion> = vec![];
+        let mut open: HashMap<Id, usize> = HashMap::new();
+        self.effect(self.captures.len(), |recording, effect| {
+            let mut touched = std::mem::take(&mut effect.touched);
+            touched.sort_unstable();
+            touched.dedup();
+            for datum in touched {
+                match (effect.counts(datum), open.get(&datum)) {
+                    (true, None) => {
+                        open.insert(datum, found.len());
+                        found.push(Inclusion {
+                            datum,
+                            since: recording,
+                            until: None,
+                        });
+                    }
+                    (false, Some(at)) => {
+                        found[*at].until = Some(recording);
+                        open.remove(&datum);
+                    }
+                    _ => {}
+                }
+            }
+        });
+        found
+    }
+
+    fn to_exclude(&self, who: Id) -> (Vec<Id>, Vec<Id>) {
+        let effect = self.effect(self.captures.len(), |_, _| {});
+        let (mut goes, mut stays) = (BTreeSet::new(), BTreeSet::new());
+        let mut open = vec![];
+        for (at, part) in self.parts.iter().enumerate() {
+            if effect.says[at] && part.is_own && part.datum.all(v::INCLUDES).any(|one| one == who) {
+                stays.extend(part.datum.all(v::INCLUDES).filter(|one| *one != who));
+                goes.insert(at);
+                open.push(at);
+            }
+        }
+        // What such a part replaced or withdrew would have effect again without it.
+        while let Some(at) = open.pop() {
+            let part = &self.parts[at];
+            goes.extend(&part.withdraws);
+            open.extend(part.replaces.iter().filter(|of| goes.insert(**of)));
+        }
+        let goes = goes.into_iter().map(|at| self.parts[at].datum.id).collect();
+        (goes, stays.into_iter().collect())
+    }
 }
 
 impl Effect {
+    fn counts(&self, author: Id) -> bool {
+        self.includes.get(&author).is_some_and(|count| *count > 0)
+    }
+
     fn none(parts: usize) -> Effect {
         Effect {
             is_in: vec![false; parts],
@@ -225,6 +327,7 @@ impl Effect {
             upheld: vec![false; parts],
             says: vec![false; parts],
             includes: HashMap::new(),
+            touched: vec![],
         }
     }
 
@@ -240,6 +343,7 @@ impl Effect {
                 for author in part.datum.all(v::INCLUDES).filter(|_| part.is_own) {
                     let count = self.includes.entry(author).or_default();
                     *count = if says { *count + 1 } else { *count - 1 };
+                    self.touched.push(author);
                 }
             }
             let upheld = says || self.replaced[at] > 0;

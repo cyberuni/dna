@@ -3,7 +3,7 @@
 use super::names::Names;
 use crate::{
     ask::Refusal,
-    capture::{CaptureRefusal, Ref, RemoveRefusal},
+    capture::{CaptureRefusal, ChangeRefusal, Ref, RemoveRefusal},
     copy::CopyRefusal,
     datum::{vocabulary as v, Id},
     derive::FreshRefusal,
@@ -220,7 +220,13 @@ impl From<CaptureRefusal> for Failure {
             CaptureRefusal::NothingIncluded => {
                 Failure::new("nothing-included", "a view needs to include at least one datum")
             }
-            CaptureRefusal::NameInUse(_) => Failure::new("name-in-use", "another view has this name"),
+            CaptureRefusal::NameInUse(view) => Failure {
+                about: vec![view],
+                ..Failure::new(
+                    "name-in-use",
+                    "another view has this name, or had it before it was removed",
+                )
+            },
             CaptureRefusal::AlreadyThere { question, found } => Failure {
                 about: found,
                 ..Failure::question(ALREADY_THERE, question, "found something")
@@ -289,6 +295,30 @@ impl From<RemoveRefusal> for Failure {
                 &[id],
             ),
             RemoveRefusal::Capturing(refusal) => refusal.into(),
+        }
+    }
+}
+
+impl From<ChangeRefusal> for Failure {
+    fn from(refusal: ChangeRefusal) -> Self {
+        match refusal {
+            ChangeRefusal::NobodyNamed => Failure::new(
+                "not-understood",
+                "a change of a view names somebody to include or to exclude",
+            ),
+            ChangeRefusal::NotIncluded(id) => Failure::about("not-included", "the view does not include {}", &[id]),
+            ChangeRefusal::Included(id) => Failure {
+                about: vec![id],
+                ..Failure::new(ALREADY_THERE, "the view includes this one already")
+            },
+            ChangeRefusal::Both(id) => {
+                Failure::about("not-understood", "{} is named both to include and to exclude", &[id])
+            }
+            ChangeRefusal::Empty => Failure::new(
+                "nothing-included",
+                "nobody would be left in the view, and then nothing that is recorded would count in it",
+            ),
+            ChangeRefusal::Capturing(refusal) => refusal.into(),
         }
     }
 }

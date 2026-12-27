@@ -31,8 +31,8 @@ pub struct Reader<'n, N: Network + ?Sized> {
     pub(super) network: &'n N,
     pub(super) cut: Id,
     pub(super) schema: Rc<Schema>,
-    /// What was ever said of the view, for the schemas of other moments.
-    parts: Rc<Parts>,
+    /// What was ever said of the view, for the schemas of other moments. Without a view, everything counts.
+    parts: Option<Rc<Parts>>,
     pub(super) scopes: Vec<Option<Id>>,
     settings: Settings,
     /// Captures that count as recorded, though they came after the cut.
@@ -107,7 +107,6 @@ impl Span {
 
 impl<'n, N: Network + ?Sized> Reader<'n, N> {
     pub fn new(network: &'n N, settings: &Settings) -> Result<Self, Refusal> {
-        let view = settings.view.ok_or(Refusal::NoView)?;
         let last = network.last()?;
         let present = last.as_ref().map_or(settings.now, |last| last.at.max(settings.now));
         let newest = last.map_or(Id::BEFORE_MINTED, |last| last.id);
@@ -117,8 +116,15 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             Some(RecordedBy::Time(at)) => network.last_until(at)?.map_or(Id::BEFORE_MINTED, |last| last.id),
             Some(RecordedBy::Datum(id)) => network.recording(id)?.ok_or(Refusal::NotHeld(id))?.id,
         };
-        let parts = Rc::new(Parts::read(network, view)?);
-        let schema = parts.at(cut)?;
+        let parts = match (settings.view, &settings.whose) {
+            (Some(view), _) => Some(Rc::new(Parts::read(network, view)?)),
+            // Each field is then read as a view that sets no rule reads it (R16).
+            (None, Whose::Every) => None,
+            (None, _) => return Err(Refusal::NoView),
+        };
+        let schema = parts
+            .as_ref()
+            .map_or_else(|| Ok(Rc::default()), |parts| parts.at(cut))?;
         let counts = match &settings.whose {
             Whose::Every => None,
             Whose::Only(only) => Some(only.iter().copied().collect()),
@@ -183,9 +189,9 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     /// The same question, with the network as it was at another moment. `also` names later captures that count as well.
     /// The schema is that of the moment, or this one when the view was set up later.
     pub fn at_moment(&self, moment: Moment, also: &[Id], world_time: Option<Id>) -> Result<Self, Refusal> {
-        let schema = match self.parts.at(moment.cut) {
-            Err(Refusal::NotYetAView(_)) => self.schema.clone(),
-            schema => schema?,
+        let schema = match self.parts.as_ref().map(|parts| parts.at(moment.cut)) {
+            None | Some(Err(Refusal::NotYetAView(_))) => self.schema.clone(),
+            Some(schema) => schema?,
         };
         let counts = match &self.settings.whose {
             Whose::Included => Some(schema.includes.clone()),

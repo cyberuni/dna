@@ -22,7 +22,7 @@ pub use newest::{Made, Which};
 pub use reader::{Moment, Reader};
 pub use removed::Removal;
 pub use replaced::TAKEN_OVER;
-pub use schema::Schema;
+pub use schema::{inclusions, to_exclude, Inclusion, Schema};
 pub use search::{Found, FoundIn, Is, Kept, Search, MOST_SCOPES};
 pub use sets::Aliased;
 pub use sets::{Member, Members, MembersPart, Thread};

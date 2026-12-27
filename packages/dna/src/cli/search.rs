@@ -4,7 +4,7 @@
 use super::{
     facts::{command, one_field, pair, show as facts, spaced, unspaced},
     links::{self, Meant, Reads, MOST_OFFERED},
-    names::{no_view, Names},
+    names::Names,
     run::{Cli, Stop, Told, LISTED, SHOWN},
     shown::{self, Shown},
     stale::{self, Report},
@@ -236,12 +236,10 @@ impl Search {
     }
 
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let Some(view) = cli.view_in_use(self.asked.view.as_deref())? else {
-            return Err(no_view());
-        };
-        let names = cli.names(Some(&view));
+        let names = cli.asking(&self.asked);
+        let view = names.view_if_needed()?;
         let mut asked = self.asked.resolved(&names)?;
-        asked["view"] = view.as_str().into();
+        asked["view"] = view.into();
         let from = names.datums(&self.derived_from)?;
         let typed = self.facts();
         links::all_lead(
@@ -290,7 +288,7 @@ impl Search {
     fn read(&self, names: &Names<'_>, typed: &[String]) -> Result<(Vec<Value>, Vec<String>), Stop> {
         if let Some(meant) = unspaced(names, typed)? {
             let meant = links::settled(names, &meant, Reads::Asked)?;
-            return Err(spaced(self.again(&self.with_facts(&meant)), names.view()?));
+            return Err(spaced(self.again(&self.with_facts(&meant)), names.view_if_any()));
         }
         let (mut facts, mut unknown) = (vec![], vec![]);
         for word in typed {
@@ -340,7 +338,7 @@ impl Search {
         found: Answer,
         (note, is_unknown): (Option<String>, bool),
     ) -> Result<(), Stop> {
-        let view = names.view()?.to_owned();
+        let view = names.view_if_any();
         let tells_scope = self.asked.scopes.len() > 1;
         let (mut rows, mut unsure, mut others) = (vec![], vec![], vec![]);
         let mut told = found.told.iter();
@@ -446,24 +444,24 @@ impl Search {
         }
         if is_cut && !cli.out.full {
             told.put("more", true);
-            told.steps.again_full(Some(&view));
+            told.steps.again_full(view);
         }
         if let Some(first) = first.as_ref().and_then(Value::as_str) {
             let show = command(&["datum", "show", first]);
             told.steps
-                .command(&facts::asked_in(show, &self.asked, &self.asked.scopes), Some(&view));
+                .command(&facts::asked_in(show, &self.asked, &self.asked.scopes), view);
         }
         let parts = self.parts();
         for scope in found.also_in.iter().filter_map(Value::as_str) {
             told.steps
-                .command(&self.typed(&parts, self.history, &[scope.to_owned()]), Some(&view));
+                .command(&self.typed(&parts, self.history, &[scope.to_owned()]), view);
         }
         if is_empty {
             // What is in a field that nobody made was never there either.
             let asks_only_state = parts.is_empty() && self.derived_from.is_empty();
             let can_have_been = !asks_only_state && !self.history && !self.at_a_moment() && !is_unknown;
             for words in self.instead(names, &parts, can_have_been)? {
-                told.steps.command(&words, Some(&view));
+                told.steps.command(&words, view);
             }
         }
         cli.out.shown(told);
@@ -701,7 +699,7 @@ fn nothing(names: &Names<'_>, asked: &Value, stale: bool) -> Result<Value, Stop>
 fn became(names: &Names<'_>, item: &Value) -> Result<Option<&'static str>, Stop> {
     let has = |name: &str| item[name].as_array().is_some_and(|all| !all.is_empty());
     Ok(if has("corrected_by") {
-        let got = names.ask(&json!({ "do": "get", "ids": item["corrected_by"], "view": names.view()? }))?;
+        let got = names.ask(&json!({ "do": "get", "ids": item["corrected_by"], "view": names.view_if_any() }))?;
         let withdrawn = each(&got["datums"]).all(|one| !one["connects"]["withdraws"].is_null());
         Some(if withdrawn { "removed" } else { "corrected" })
     } else if has("removed_by") {

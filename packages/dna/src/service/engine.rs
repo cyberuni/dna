@@ -1,12 +1,16 @@
 //! One thread writes and a few read. Captures that wait together are kept together, with one flush.
 
-use super::{location, now, Door};
+use super::{
+    door::{beside, Left},
+    location::{self, typed, Kept},
+    now, Door,
+};
 use crate::{
     api::{self, Failure, Request},
-    ask::Network,
+    ask::{Network, Refusal},
     copy::CopyRefusal,
     datum::{Id, Recording},
-    sqlite::{logs, mark_in, read_ahead, Begun, OpenRefusal, Settled, Sqlite},
+    sqlite::{logs, mark_in, read_ahead, together, Begun, OpenRefusal, Settled, Sqlite, Together, Watched, PATIENCE},
     store::Store,
 };
 use serde_json::Value;
@@ -46,8 +50,8 @@ enum Job {
     Written(Written),
     /// Clears up after copies that were cut short, and tells when that was tried.
     ClearUp(oneshot::Sender<()>),
-    /// The last one. Tells whether nothing is left in the log.
-    End(oneshot::Sender<bool>),
+    /// The last one. Tells whether nothing is left in the log, which is put into the file when it may be.
+    End(oneshot::Sender<bool>, bool),
 }
 
 /// What is known of the copies that are being made.
@@ -70,6 +74,8 @@ const TOGETHER: usize = 256;
 const PREPARED_AT_ONCE: usize = 1_000;
 /// How often an erasure that something held up is tried again.
 const TRY_AGAIN: Duration = Duration::from_secs(5);
+/// How long a question waits for what is left of a copy to be cleared up.
+const SOON: Duration = Duration::from_secs(1);
 
 #[derive(Clone)]
 pub struct Engine {
@@ -80,6 +86,8 @@ pub struct Engine {
     /// An erasure is not finished yet.
     pub erasing: Arc<AtomicBool>,
     pub copying: Copying,
+    /// Once it is lost, nothing is written to the store any more.
+    pub watched: Arc<Watched>,
     place: Arc<Path>,
     /// The store had an earlier form until now.
     pub is_raised: bool,
@@ -117,6 +125,18 @@ fn not_opened(place: &Path, refusal: OpenRefusal) -> Failure {
             place,
             Failure::new("damaged", format!("the store at {store} is damaged: {why}")),
         ),
+        OpenRefusal::OtherLog(log) => {
+            let log = log.display();
+            Failure::new(
+                "leftovers",
+                format!(
+                    "{log} does not fit the store that is at {store} now. It is the log of another store, or of this one at \
+                     another time. Nothing was read from it. Move it away, and keep it, because it can hold captures that \
+                     are nowhere else. Then the store opens with what its file holds, or DNA says what the file lacks"
+                ),
+            )
+        }
+        OpenRefusal::InUse => Failure::new("in-use", format!("another process has the file at {store} open")),
         OpenRefusal::Trouble(why) => Failure::new("trouble", format!("the store at {store} cannot be opened: {why}")),
     }
 }
@@ -137,15 +157,102 @@ fn with_a_way_on(store: &Path, mut failure: Failure) -> Failure {
              again",
             named(&logs)
         );
+    } else if failure.cause == "damaged" {
+        failure.message += &format!(
+            ". If this file was moved or copied after DNA was cut short: it lacks what its log has. Look at its last place for \
+             the file with the same name and `-wal` at the end, and move that to {}",
+            beside(store, "-wal").display()
+        );
     }
     failure
 }
 
-/// Refuses a store beside which a log is left that may be that of an earlier one, and not its own. SQLite would mix the two.
-/// A service that was killed, or could not empty its log, leaves its door, which tells whose log it was.
-pub fn has_its_own_log(store: &Path) -> Result<(), Failure> {
-    let mut left = logs(store);
-    if !left.is_empty() && store.try_exists().is_ok_and(|is_there| !is_there) {
+/// The log here can be a copy from before the last captures, or the store can be a copy that never had those.
+fn two_logs(store: &Path, left: &Path) -> Failure {
+    let own = beside(store, "-wal");
+    let message = format!(
+        "two logs go on from the store at {}: {} beside it, and {}, which holds captures that the first one lacks. If \
+         the store was moved here without its log, move the first one away and keep it, and move the other one to its \
+         place. If the store was copied here together with the first one, that copy is whole. To open it, run: touch {}",
+        store.display(),
+        own.display(),
+        left.display(),
+        typed(&sign(store))
+    );
+    Failure::new("leftovers", message)
+}
+
+/// The file that a person makes beside a store to open it without its log. DNA never leaves one, and an empty log is no
+/// such sign, because DNA and other programs leave those.
+fn sign(store: &Path) -> PathBuf {
+    beside(store, ".without-log")
+}
+
+/// What to say of a store whose newest captures are in a log that is not beside it, and was at `place` last. The file can
+/// be the only one left, so nobody is told to remove it.
+pub fn without_its_log(store: &Path, place: &Path) -> Failure {
+    let (log, own) = (beside(place, "-wal"), beside(store, "-wal"));
+    let is_there = std::fs::metadata(&log).is_ok_and(|log| log.len() > 0);
+    let is_other_file = place.exists() && !super::door::is_open_among(&[place.into()], store);
+    let mark = mark_in(store);
+    let (from, log, own) = (place.display(), log.display(), own.display());
+    let way = if is_other_file && mark.is_some() && mark_in(place) == mark {
+        format!(
+            "It was copied by hand from {from} while that store was in use, and the store there has what is missing here. To \
+             get a whole copy of it, run: dna --store {} store copy <new file>",
+            typed(place)
+        )
+    } else if is_other_file {
+        format!("Its log was {log}, and another store is at {from} now. If you kept that log, put it at {own}")
+    } else if is_there {
+        format!("Its log is {log}. Move that to {own}")
+    } else {
+        format!("Its log was {log}, and is not there. If you find it, put it at {own}")
+    };
+    let message = format!(
+        "the file at {} is only a part of a store, and lacks its newest captures. {way}. To go on with what this file \
+         holds, and without what is missing, run: touch {}",
+        store.display(),
+        typed(&sign(store))
+    );
+    Failure::new("leftovers", message)
+}
+
+pub fn moved_just_now(store: &Path) -> Failure {
+    let message = format!("the store that was at {} was moved away just now", store.display());
+    Failure::new("store-moved", message)
+}
+
+/// How the file of a store is to be opened.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Opens {
+    AsItIs,
+    /// All of it is read first, because nothing tells whether the log beside it is its own.
+    Doubtful,
+    /// Its log is lost, and a person said to go on.
+    WithoutLog,
+}
+
+/// The one place that says what becomes of a file and the log beside it. The lines of the table are those of D158.
+///
+/// | The file | The log | What DNA does |
+/// | --- | --- | --- |
+/// | 1. missing or empty | holds something | refuses, so that SQLite does not remove the log |
+/// | 2. missing, and a door says that it was moved | missing or empty | refuses, so that no new store hides that |
+/// | 3. missing | missing or empty | makes a new store |
+/// | 4. has no note that it needs its log | missing or empty | opens it |
+/// | 5. has the note | missing or empty | refuses, and opens it once a person made the sign |
+/// | 6. any | goes on from this file | opens both |
+/// | 7. any | goes on from another file, or from this one at another time | refuses, and reads nothing from it |
+/// | 8. any | tells nothing | refuses when a door tells that it is of another store; otherwise reads all of both first |
+/// | 9. has the note | goes on from this file, as a longer one does that was left at its last place, with no store | refuses, names both, and opens it once a person made the sign |
+///
+/// The door tells nothing in the lines 4 to 7 and 9, whosever it is. It is needed only where neither file tells anything.
+pub fn opens(store: &Path) -> Result<Opens, Failure> {
+    let left = logs(store);
+    let is_missing = store.try_exists().is_ok_and(|is_there| !is_there);
+    let is_empty = std::fs::metadata(store).is_ok_and(|file| file.len() == 0);
+    if !left.is_empty() && (is_empty || is_missing) {
         let (left, store) = (named(&left), store.display());
         let message = format!(
             "no store is at {store}, but its log is: {left}. The log can hold captures that are nowhere else, so do not \
@@ -153,45 +260,94 @@ pub fn has_its_own_log(store: &Path) -> Result<(), Failure> {
         );
         return Err(Failure::new("leftovers", message));
     }
-    let Some(door) = Door::find(store) else {
-        return Ok(());
-    };
-    let (mark, still) = (mark_in(store), door.still_there(store));
-    // The file of a new store has no mark yet, and a door from before the marks tells none.
-    let has_other_mark = !door.mark.is_empty() && mark.as_ref().is_some_and(|mark| *mark != door.mark);
-    if !has_other_mark && still.as_ref().is_none_or(|still| still.store) {
-        return Ok(());
-    }
-    // Another log than the one of that service came here with the store.
-    if still.is_some_and(|still| !still.log) {
-        left.retain(|log| !log.to_string_lossy().ends_with("-wal"));
-    }
-    // Every log beside a copy that was never opened is refused later.
-    if !left.is_empty() && mark.as_deref() != Some("") {
-        let (left, store) = (named(&left), store.display());
+    let door = Door::find(store);
+    if is_missing {
+        if door.is_none_or(|door| door.left != Left::Moved) {
+            return Ok(Opens::AsItIs);
+        }
         let message = format!(
-            "{left} may belong to an earlier store that was at {store}, and would then be mixed into the one that is there \
-             now. It can hold captures that are nowhere else, so do not delete it. If it is from the earlier store, move \
-             it away and keep it with that store. If it came here together with the store that is there now, leave it, \
-             and remove {store}.door"
+            "the store that was at {} was moved away while it was in use. Give its new place with --store or DNA_STORE. \
+             To make a new store here, run: rm {}",
+            store.display(),
+            typed(&beside(store, ".door"))
         );
-        return Err(Failure::new("leftovers", message));
+        return Err(Failure::new("store-moved", message));
     }
-    // What is written from here on belongs to this store.
-    Door::take_down(store);
-    Ok(())
+    let opens = match together(store) {
+        // A store of another program, or of SQLite before it had such logs, has a journal.
+        Together::Whole if left.is_empty() => Opens::AsItIs,
+        Together::GoesOn => Opens::AsItIs,
+        Together::LacksLog(_) if sign(store).exists() => Opens::WithoutLog,
+        Together::TwoLogs(_) if sign(store).exists() => Opens::AsItIs,
+        Together::TwoLogs(left) => return Err(two_logs(store, &left)),
+        Together::LacksLog(place) => return Err(without_its_log(store, &place)),
+        Together::OtherLog => return Err(not_opened(store, OpenRefusal::OtherLog(beside(store, "-wal")))),
+        Together::Whole | Together::Unsaid => {
+            let still = door.as_ref().and_then(|door| door.still_there(store));
+            // The log came here with the store.
+            let is_new_log = still.as_ref().is_some_and(|still| !still.log);
+            let mark = mark_in(store);
+            // The file of a new store has no mark yet, and a door from before the marks tells none.
+            let is_of_another = door
+                .is_some_and(|door| !door.mark.is_empty() && mark.is_some_and(|mark| mark != door.mark))
+                || still.is_some_and(|still| !still.store);
+            if is_of_another && !is_new_log {
+                return Err(may_be_mixed(store, &left));
+            }
+            match left.contains(&beside(store, "-wal")) {
+                true => Opens::Doubtful,
+                false => Opens::AsItIs,
+            }
+        }
+    };
+    if !store.exists() {
+        return Err(moved_just_now(store));
+    }
+    Ok(opens)
+}
+
+fn may_be_mixed(store: &Path, left: &[PathBuf]) -> Failure {
+    let (left, door, store) = (named(left), typed(&beside(store, ".door")), store.display());
+    let message = format!(
+        "{left} may belong to an earlier store that was at {store}, and would then be mixed into the one that is there \
+         now. It can hold captures that are nowhere else, so do not delete it. If it is from the earlier store, move \
+         it away and keep it with that store. If it came here together with the store that is there now, leave it, \
+         and run: rm {door}"
+    );
+    Failure::new("leftovers", message)
 }
 
 impl Engine {
-    pub fn start(store: &Path) -> Result<Engine, Failure> {
+    /// `file` is the one that the store is opened from. `opens` counts as long as the file `is_as_judged`.
+    pub fn start(
+        store: &Path,
+        file: &Arc<Kept>,
+        opens: Opens,
+        is_as_judged: &dyn Fn() -> bool,
+    ) -> Result<Engine, Failure> {
         let (writes, to_write) = mpsc::channel();
         let (reads, to_read) = mpsc::channel();
         let (count, written) = watch::channel(0);
-        let open = || Sqlite::open(store).map_err(|refusal| not_opened(store, refusal));
-        let mut writer = open()?;
+        // A store that is only made now, or a copy that gets its mark, is written before this is asked, and has no log.
+        let had_log = !logs(store).is_empty();
+        let is_alone = || file.is_alone() && (!had_log || is_as_judged());
+        let mut writer = Sqlite::open_alone(store, &is_alone, opens == Opens::Doubtful)
+            .map_err(|refusal| not_opened(store, refusal))?;
+        if opens == Opens::WithoutLog && !writer.fold(Instant::now() + PATIENCE).map_err(Failure::from)? {
+            return Err(Refusal::Read(0).into());
+        }
+        // It counts once. The next log that is lost is another one.
+        match std::fs::remove_file(sign(store)) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                return Err(location::refused(&sign(store), &error.to_string()));
+            }
+            _ => {}
+        }
+        let watched = writer.watched();
         // Before anything is written. An erasure that another program holds up keeps the file locked for seconds, and a
         // reader that opens it meanwhile would give up.
-        let readers = (0..READERS).map(|_| open()).collect::<Result<Vec<_>, _>>()?;
+        let readers = (0..READERS).map(|_| writer.open_again()).collect::<Result<Vec<_>, _>>();
+        let readers = readers.map_err(|refusal| not_opened(store, refusal))?;
         let is_raised = writer.is_raised;
         let marks = writer.marks().map_err(|refusal| not_opened(store, refusal.into()))?;
         let mark = marks.last().map(|(_, mark)| mark.clone()).unwrap_or_default();
@@ -207,7 +363,8 @@ impl Engine {
         };
         // Before the first request, so that no question has to ask for it, and then wait for a step of preparing.
         work.clear_up(&mut writer);
-        thread::spawn(move || write(&mut writer, &to_write, &count, &pending, &mut work));
+        let by_writer = watched.clone();
+        thread::spawn(move || write(&mut writer, &to_write, &count, &pending, &mut work, &by_writer));
         // Questions can be asked meanwhile. When this fails, they are only slower.
         let place = store.to_owned();
         thread::spawn(move || read_ahead(&place));
@@ -222,6 +379,7 @@ impl Engine {
             written,
             erasing,
             copying,
+            watched,
             place: store.into(),
             is_raised,
             mark,
@@ -229,10 +387,11 @@ impl Engine {
     }
 
     /// Empties the log into the file that is open, whatever is at its place now, and writes nothing after that. A log that
-    /// is left would be taken for that of a copy which is put there. Tells whether it is empty.
-    pub async fn end(&self) -> bool {
+    /// is left would be taken for that of a copy which is put there. Unless `may_fold`, the log stays as it is. Tells whether
+    /// it is empty.
+    pub async fn end(&self, may_fold: bool) -> bool {
         let (done, told) = oneshot::channel();
-        self.writes.send(Job::End(done)).is_ok() && told.await.unwrap_or(false)
+        self.writes.send(Job::End(done, may_fold)).is_ok() && told.await.unwrap_or(false)
     }
 
     /// Whether an erasure is still pending after everything that was asked before.
@@ -253,10 +412,20 @@ impl Engine {
             &self.reads
         };
         let gone = || Failure::new("result-not-known", "DNA stopped before it answered");
-        if !request.changes_the_store() && self.copying.left.load(Ordering::SeqCst) {
+        let is_changed = self.watched.is_changed();
+        if !request.changes_the_store() && (is_changed || self.copying.left.load(Ordering::SeqCst)) {
             let (done, tried) = oneshot::channel();
             self.writes.send(Job::ClearUp(done)).map_err(|_| gone())?;
-            let _ = tried.await;
+            if is_changed {
+                let _ = tried.await;
+            } else {
+                // The one that writes can wait for another program meanwhile, and then what is left stays for longer.
+                let _ = tokio::time::timeout(SOON, tried).await;
+            }
+            // The thread that writes knows whether it was this process.
+            if self.watched.was_lost() {
+                return Err(leaving());
+            }
         }
         to.send(Job::Asked(Asked { request, answer })).map_err(|_| gone())?;
         let told = told.await.map_err(|_| gone())?;
@@ -296,6 +465,9 @@ struct Work {
 impl Work {
     fn clear_up(&mut self, store: &mut Sqlite) {
         if self.copying.left.load(Ordering::SeqCst) {
+            if !self.failed.is_empty() && !store.may_write_now() {
+                return;
+            }
             for token in std::mem::take(&mut self.failed) {
                 self.end(store, token, false);
             }
@@ -361,6 +533,34 @@ impl Work {
         });
     }
 
+    /// Does nothing of it, because the file of the store is not the one it was. Tells whether it was the last job.
+    fn refuse(&self, job: Job) -> bool {
+        match job {
+            Job::Asked(Asked { request, answer }) => {
+                if matches!(request, Request::Copy(_)) {
+                    self.copying.now.fetch_sub(1, Ordering::SeqCst);
+                }
+                let _ = answer.send(Err(leaving()));
+            }
+            Job::Written(written) => {
+                self.copying.now.fetch_sub(1, Ordering::SeqCst);
+                // One that was made is at its place, so to send the request again would only find that taken.
+                let told = if written.made.is_ok() {
+                    written_over()
+                } else {
+                    leaving()
+                };
+                let _ = written.answer.send(Err(told));
+            }
+            Job::ClearUp(done) => drop(done.send(())),
+            Job::End(done, _) => {
+                let _ = done.send(false);
+                return true;
+            }
+        }
+        false
+    }
+
     fn finish(&mut self, store: &mut Sqlite, written: Written) {
         let settled = self.end(store, written.token, written.made.is_ok());
         if !matches!(settled, Some(Settled::Finished | Settled::Withdrawn)) {
@@ -380,7 +580,25 @@ impl Work {
     }
 }
 
-fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, erasing: &AtomicBool, work: &mut Work) {
+fn written_over() -> Failure {
+    Failure::new(
+        "result-not-known",
+        "another program changed the files of the store meanwhile",
+    )
+}
+
+fn leaving() -> Failure {
+    Failure::new("leaving", "another program changed the files of the store")
+}
+
+fn write(
+    store: &mut Sqlite,
+    jobs: &Receiver<Job>,
+    count: &watch::Sender<u64>,
+    erasing: &AtomicBool,
+    work: &mut Work,
+    watched: &Watched,
+) {
     let mut pending = store.finish_erasing().unwrap_or(true);
     let mut tried = Instant::now();
     // A store of an earlier form has datums to make ready. It is done between the requests.
@@ -391,6 +609,10 @@ fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, e
         let first = match jobs.recv_timeout(wait) {
             Ok(job) => job,
             Err(RecvTimeoutError::Disconnected) => return,
+            Err(RecvTimeoutError::Timeout) if watched.is_lost() => {
+                preparing = false;
+                continue;
+            }
             Err(RecvTimeoutError::Timeout) if preparing => {
                 preparing = prepare(store);
                 continue;
@@ -407,6 +629,12 @@ fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, e
         };
         let mut waiting = vec![first];
         waiting.extend(jobs.try_iter().take(TOGETHER - 1));
+        if watched.is_lost() {
+            if waiting.into_iter().any(|job| work.refuse(job)) {
+                return;
+            }
+            continue;
+        }
         let is_only_asked_to_clear_up = waiting.iter().all(|job| matches!(job, Job::ClearUp(_)));
         let mut captures = vec![];
         let before = last(store);
@@ -415,12 +643,21 @@ fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, e
             let job = match job {
                 Job::Asked(job) => job,
                 other => {
-                    capture(store, std::mem::take(&mut captures));
+                    capture(store, std::mem::take(&mut captures), watched);
                     match other {
                         Job::Written(written) => work.finish(store, written),
-                        Job::End(done) => {
+                        // The log can be all that is left.
+                        Job::End(done, false) => {
+                            let _ = done.send(false);
+                            return;
+                        }
+                        Job::End(done, true) => {
                             // While an erasure is pending, this was tried for 5 seconds a moment ago.
-                            let is_empty = if pending { store.fold_at_once() } else { store.fold() };
+                            let patience = if pending { Duration::ZERO } else { PATIENCE };
+                            let is_empty = match store.has_empty_log() {
+                                true => Ok(true),
+                                false => store.fold(Instant::now() + patience),
+                            };
                             let _ = done.send(is_empty.unwrap_or(false));
                             return;
                         }
@@ -436,18 +673,22 @@ fn write(store: &mut Sqlite, jobs: &Receiver<Job>, count: &watch::Sender<u64>, e
                 captures.push(job);
                 continue;
             }
-            capture(store, std::mem::take(&mut captures));
+            capture(store, std::mem::take(&mut captures), watched);
             if matches!(job.request, Request::Copy(_)) {
                 work.begin(store, job);
                 continue;
             }
-            pending |= matches!(job.request, Request::Erase(_) | Request::Drop(_));
+            let erases = matches!(job.request, Request::Erase(_) | Request::Drop(_));
+            pending |= erases;
             // Known before the actor is told, so the service does not stop in between.
             erasing.store(pending, Ordering::SeqCst);
-            let answer = guarded(|| api::run(store, &job.request, now()));
+            let mut answer = guarded(|| api::run(store, &job.request, now()));
+            if watched.is_lost() {
+                answer = Err(written_over());
+            }
             let _ = job.answer.send(answer);
         }
-        capture(store, captures);
+        capture(store, captures, watched);
         // Requests that keep coming do not stop it.
         preparing = preparing && prepare(store);
         // Every change ends with a recording. Those who follow are not woken for nothing.
@@ -467,7 +708,7 @@ fn prepare(store: &mut Sqlite) -> bool {
     matches!(step, Ok(Ok(true)))
 }
 
-fn capture(store: &mut Sqlite, jobs: Vec<Asked>) {
+fn capture(store: &mut Sqlite, jobs: Vec<Asked>, watched: &Watched) {
     let (mut captures, mut ready) = (vec![], vec![]);
     for Asked { request, answer } in jobs {
         let Request::Capture(asked) = request else { continue };
@@ -484,10 +725,12 @@ fn capture(store: &mut Sqlite, jobs: Vec<Asked>) {
     }
     let written = catch_unwind(AssertUnwindSafe(|| store.capture_all(&captures, now())));
     let Ok(written) = written else { return };
+    let is_lost = watched.is_lost();
     for ((asked, answer), written) in ready.into_iter().zip(written) {
         let told = written
             .map_err(|refusal| api::named(store, refusal.into()))
             .and_then(|written| api::captured(store, &asked, &written));
+        let told = if is_lost { Err(written_over()) } else { told };
         let _ = answer.send(told);
     }
 }

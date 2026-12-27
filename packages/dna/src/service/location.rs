@@ -1,6 +1,7 @@
 //! Refuses a place that several processes cannot share safely, before anything is written there (R7).
 
 use crate::api::Failure;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::{
     fs::File,
     mem::ManuallyDrop,
@@ -88,6 +89,11 @@ pub fn refused(place: &Path, why: &str) -> Failure {
     )
 }
 
+/// A path as a person types it in a command, whatever is in it.
+pub fn typed(path: &Path) -> String {
+    format!("'{}'", path.display().to_string().replace('\'', "'\\''"))
+}
+
 /// Resolves the part of a folder that exists, and keeps the rest as it is written.
 fn existing(folder: &Path) -> PathBuf {
     match (folder.canonicalize(), folder.parent(), folder.file_name()) {
@@ -160,6 +166,8 @@ fn as_macos_compares(path: &Path) -> PathBuf {
 pub struct Kept {
     place: PathBuf,
     file: Option<(u64, u64)>,
+    /// It was seen away from its place, wherever it is now.
+    was_moved: AtomicBool,
     /// It is never closed, because closing a file that SQLite has open would let go of its locks.
     open: ManuallyDrop<Option<File>>,
 }
@@ -176,26 +184,70 @@ fn which(_: &Path) -> Option<(u64, u64)> {
     Some((0, 0))
 }
 
+/// What changes when somebody writes into a file: its number, its size and its time.
+pub fn written(place: &Path) -> Option<((u64, u64), u64, std::time::SystemTime)> {
+    let file = std::fs::metadata(place).ok()?;
+    Some((which(place)?, file.len(), file.modified().ok()?))
+}
+
 impl Kept {
     pub fn of(place: &Path) -> Self {
         Kept {
             place: place.into(),
             file: which(place),
+            was_moved: AtomicBool::new(false),
             open: ManuallyDrop::new(File::open(place).ok()),
         }
     }
 
-    /// Whether no name leads to the file any more, so nobody else can ever open it. One that was moved, or that has
-    /// another hard link, has a name. Where the system does not tell, it is taken to have one.
-    pub fn is_deleted(&self) -> bool {
+    /// Of the file that was opened, wherever it is now.
+    pub fn metadata(&self) -> Option<std::fs::Metadata> {
         #[cfg(unix)]
-        {
-            use std::os::unix::fs::MetadataExt;
-            let file = self.open.as_ref().and_then(|file| file.metadata().ok());
-            file.is_some_and(|file| file.nlink() == 0)
-        }
+        return self.open.as_ref()?.metadata().ok();
         #[cfg(not(unix))]
-        false
+        std::fs::metadata(&self.place).ok()
+    }
+
+    /// How many names the file has now. None are left when it was deleted. Where the system does not tell, it is one.
+    fn names(&self) -> u64 {
+        #[cfg(unix)]
+        return self
+            .metadata()
+            .map_or(1, |file| std::os::unix::fs::MetadataExt::nlink(&file));
+        #[cfg(not(unix))]
+        1
+    }
+
+    /// The file has another name now, and not the one it had. What is put into it is found there.
+    pub fn is_moved(&self) -> bool {
+        let is_moved = self.is_still_there() != Some(true) && self.names() > 0;
+        self.was_moved.fetch_or(is_moved, Ordering::SeqCst);
+        is_moved
+    }
+
+    /// Another process found the file under another name. One with two names was not moved.
+    pub fn is_found_elsewhere(&self) {
+        let is_moved = self.is_moved() || self.names() == 1;
+        self.was_moved.fetch_or(is_moved, Ordering::SeqCst);
+    }
+
+    pub fn was_moved(&self) -> bool {
+        self.is_moved() || self.was_moved.load(Ordering::SeqCst)
+    }
+
+    /// Whether no name leads to the file any more, so nobody else can ever open it. One that was moved, or that has
+    /// another hard link, has a name.
+    pub fn is_deleted(&self) -> bool {
+        self.names() == 0
+    }
+
+    /// Whether no other process has the file open with another log than this one.
+    pub fn is_alone(&self) -> bool {
+        #[cfg(unix)]
+        if let Some(file) = &*self.open {
+            return super::elsewhere::is_alone(file, &self.place);
+        }
+        true
     }
 
     /// `None` when no file is there.
@@ -204,6 +256,14 @@ impl Kept {
     }
 
     pub fn gone(&self) -> Failure {
+        if self.is_moved() {
+            let place = self.place.display();
+            let message = format!(
+                "the store that was at {place} was moved away while it was in use, and its service still makes a copy. Give \
+                 its new place with --store or DNA_STORE"
+            );
+            return Failure::new("store-moved", message);
+        }
         Failure::new(
             "store-gone",
             format!("the file of the store at {} is gone", self.place.display()),

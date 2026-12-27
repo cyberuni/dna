@@ -1,6 +1,6 @@
 //! How a process finds the service of a store: a file beside it that only the same user can read.
 
-use super::{location::refused, Program};
+use super::{location::refused, processes, Program};
 use crate::api::Failure;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -89,13 +89,38 @@ impl Which {
 struct Files {
     store: Which,
     log: Which,
+    /// What SQLite shares between the programs that have the store open.
+    #[serde(default)]
+    shared: Option<Which>,
     door: Which,
+}
+
+impl Left {
+    fn is_unsaid(&self) -> bool {
+        *self == Left::Unsaid
+    }
+}
+
+/// Whether one of these files is the one at a place.
+pub fn is_open_among(files: &[PathBuf], place: &Path) -> bool {
+    Which::at(place).is_some_and(|there| files.iter().any(|file| there.is_at(file)))
+}
+
+/// Why a service left its door, when it ended by itself.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Left {
+    #[default]
+    Unsaid,
+    /// The file of the store was moved away. Everything is in it.
+    Moved,
 }
 
 /// Which files of a service that is gone are still at their places.
 pub struct Still {
     pub store: bool,
     pub log: bool,
+    pub shared: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -110,12 +135,14 @@ pub struct Door {
     /// `None` where the system does not tell files apart, and from a DNA that did not write it.
     #[serde(default)]
     files: Option<Files>,
+    #[serde(default, skip_serializing_if = "Left::is_unsaid")]
+    pub left: Left,
     /// What the DNA that serves tells of itself.
     #[serde(flatten)]
     pub program: Program,
 }
 
-fn beside(store: &Path, ending: &str) -> PathBuf {
+pub fn beside(store: &Path, ending: &str) -> PathBuf {
     let mut name = store.as_os_str().to_owned();
     name.push(ending);
     name.into()
@@ -137,17 +164,69 @@ impl Door {
             process: std::process::id(),
             mark,
             files: None,
+            left: Left::Unsaid,
             program: Program::this(),
         }
     }
 
-    /// Only the process that owns the store may do this.
+    /// Removes the door of this process. Another one can be in its place.
     pub fn take_down(store: &Path) {
-        let _ = fs::remove_file(beside(store, ".door"));
+        if Door::is_mine(store) {
+            let _ = fs::remove_file(beside(store, ".door"));
+        }
+    }
+
+    pub fn is_mine(store: &Path) -> bool {
+        Door::find(store).is_some_and(|door| door.process == std::process::id())
+    }
+
+    /// For a service that ends before it has a door, because the store was moved away just now. Without this, the next one
+    /// would make a new store there.
+    pub fn says_moved(store: &Path) {
+        if Door::find(store).is_none() {
+            let _ = Door::new(0, String::new(), String::new()).put_up(store, || false);
+            Door::leave(store, Left::Moved);
+        }
+    }
+
+    /// Notes in the door of this process, when it is still there, why the service ends.
+    pub fn leave(store: &Path, left: Left) {
+        let mine = Door::find(store).filter(|door| door.process == std::process::id());
+        if let Some(mut door) = mine {
+            let (new, place) = (beside(store, ".door.new"), beside(store, ".door"));
+            door.left = left;
+            let write = || {
+                let _ = fs::remove_file(&new);
+                private().open(&new)?.write_all(&serde_json::to_vec(&door)?)?;
+                fs::rename(&new, &place)
+            };
+            let _ = write();
+        }
     }
 
     pub fn find(store: &Path) -> Option<Door> {
         serde_json::from_slice(&fs::read(beside(store, ".door")).ok()?).ok()
+    }
+
+    /// The door of a service that serves this very store. A copy of a folder has a copy of the door too, and that leads to
+    /// the store that was copied (D158).
+    pub fn here(store: &Path) -> Option<Door> {
+        let door = Door::find(store)?;
+        let serves = || match processes::store_of(door.process) {
+            Some(place) if place.is_absolute() => {
+                place == store || Which::at(&place).is_some_and(|which| which.is_at(store))
+            }
+            // Started by hand, or on a system that tells nothing of its processes. An older DNA did not tell its files.
+            _ => door.files.is_none() || is_owned(store).unwrap_or(true),
+        };
+        (door.still_there(store).is_some() || serves()).then_some(door)
+    }
+
+    /// Whether the process still has the store open, and that has a name. For a store that is not at its place any more.
+    pub fn has_its_store_elsewhere(&self) -> bool {
+        let open = processes::files_of(self.process).unwrap_or_default();
+        let store = self.files.as_ref().map(|files| &files.store);
+        store.is_some_and(|store| open.iter().any(|file| store.is_at(file)))
     }
 
     /// A line to the service. One that takes nothing any more may leave its callers waiting, so it ends by `until`.
@@ -164,6 +243,10 @@ impl Door {
         files.door.is_at(&beside(store, ".door")).then(|| Still {
             store: files.store.is_at(store),
             log: files.log.is_at(&beside(store, "-wal")),
+            shared: files
+                .shared
+                .as_ref()
+                .is_some_and(|which| which.is_at(&beside(store, "-shm"))),
         })
     }
 
@@ -178,6 +261,7 @@ impl Door {
                 Some(Files {
                     store: Which::at(store)?,
                     log: Which::at(&beside(store, "-wal"))?,
+                    shared: Which::at(&beside(store, "-shm")),
                     door: Which::of(&door)?,
                 })
             };

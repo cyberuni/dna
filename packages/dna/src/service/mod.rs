@@ -3,6 +3,7 @@
 mod client;
 mod control;
 mod door;
+mod elsewhere;
 mod engine;
 mod listed;
 mod location;

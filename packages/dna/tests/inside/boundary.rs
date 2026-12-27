@@ -270,3 +270,32 @@ fn many_ways_to_the_same_views_are_not_walked_one_by_one() {
         println!("ladder, somebody at the end of it: {:?}", start.elapsed());
     });
 }
+
+/// R1210: the mission includes the night shift itself. Once it is taken out, no way leads on to what that one includes.
+#[test]
+fn a_view_that_was_included_itself_leads_nowhere_when_it_is_taken_out() {
+    let (mut world, main, [mission, night, deep]) = views();
+    let (rex, kim) = (world.thing(Some(main)), world.thing(Some(main)));
+    world.include(night, rex);
+    world.include(night, deep);
+    world.include(deep, kim);
+    world.include(mission, night);
+    sees_all(&world, mission, &[night, rex, deep, kim], &[]);
+    world.exclude(mission, night);
+    sees_all(&world, mission, &[], &[night, rex, deep, kim]);
+}
+
+/// K65: a fact about Tom is on a list, and the mission includes both. Taking out the fact undoes only its own inclusion.
+#[test]
+fn a_saying_that_is_taken_out_can_still_come_through_a_list() {
+    let (mut world, main, [mission]) = views();
+    let [tom, job, notes] = [(); 3].map(|()| world.thing(Some(main)));
+    let fact = world.fact(Some(main), tom, job);
+    world.say(Some(main), &[(v::SET, notes), (v::MEMBER, fact)]);
+    world.include(mission, notes);
+    world.include(mission, fact);
+    world.exclude(mission, fact);
+    sees_all(&world, mission, &[tom, fact], &[]);
+    world.exclude(mission, notes);
+    sees_all(&world, mission, &[], &[tom, fact]);
+}

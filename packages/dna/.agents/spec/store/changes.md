@@ -1164,6 +1164,8 @@ Cold judge after the third review, 2026-12-27: J1, J3 and J4. Updated through th
 
 The boundary of a view and what is taken out with a list, 2026-12-27 (decisions#D168). Updated through the command: text.
 
+Cold judge, 2026-12-27, on 3e394a7e: J1, J2 and J3. Updated through the command: text.
+
 ## K66
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G3 of the plan.
@@ -1315,3 +1317,5 @@ The coordinator after the fourth independent review, 2026-12-27: one plain rule 
 ## R1210
 
 .agents/spec/store/changes.md
+
+Cold judge, 2026-12-27, on 3e394a7e: J1. Updated through the command: text.

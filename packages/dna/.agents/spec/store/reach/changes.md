@@ -646,6 +646,8 @@ Deleting all files of a store, 2026-12-27 (decisions#D156): the statement did no
 
 The reviewer of the code tried it again, 2026-12-27 (decisions#D158): what is a fault is told as one ([dna#166](https://github.com/cyberuni/dna/issues/166)), and the conditions are those of the program. Updated: text.
 
+The judge of the spec of copies, 2026-12-27: with the log left, DNA refuses, and the two specs did not agree. Updated: text.
+
 ## UC17.12
 
 Cold judge for R571, 2026-12-23. The service refuses such a request already. Whether it may be replaced was open, and a new one would make an empty store in its place.
@@ -673,6 +675,8 @@ The reviewer of the code tried it, 2026-12-27 (decisions#D158): the text said mo
 Deleting all files of a store, 2026-12-27 (decisions#D156): the statement did not say that it needs the file that tells how to reach the service. What DNA does then is assumed, and Q125 stays open. Updated: text.
 
 The reviewer of the code tried it again, 2026-12-27 (decisions#D158): what is a fault is told as one ([dna#166](https://github.com/cyberuni/dna/issues/166)), and the conditions are those of the program. Updated: text.
+
+The judge of the spec of copies, 2026-12-27: with the log left, DNA refuses, and the two specs did not agree. Updated: text.
 
 ## R573
 

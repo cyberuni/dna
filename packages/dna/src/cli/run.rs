@@ -10,10 +10,8 @@ use super::{
     teach, ChangeDo, Control, DatumDo, Format, StoreDo, ThreadDo, Typed, ViewDo, What,
 };
 use crate::{
-    agents,
-    api::for_a_reader,
-    install,
-    service::{place, renamed, serve, usual_place, Client, Failure, Program},
+    agents, install,
+    service::{for_a_reader, place, renamed, serve, usual_place, Client, Failure, Program},
 };
 use clap::{
     error::{ContextKind, ContextValue, ErrorKind},

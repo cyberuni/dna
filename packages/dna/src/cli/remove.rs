@@ -7,7 +7,7 @@ use super::{
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
 };
-use crate::api::for_a_reader;
+use crate::service::for_a_reader;
 use clap::Args;
 use serde_json::{json, Value};
 

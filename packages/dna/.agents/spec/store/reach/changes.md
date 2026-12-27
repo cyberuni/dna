@@ -664,6 +664,8 @@ Updated through the command: text.
 
 Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
 
+The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8111888021), 2026-12-26 (decisions#D160). Updated: text.
+
 ## R576
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). A script keeps what it reads today.

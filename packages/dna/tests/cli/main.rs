@@ -324,7 +324,11 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
     let as_json = place.run(&["store", "show", "--format", "json"]).done();
     let as_json: Value = serde_json::from_str(&as_json).unwrap();
     let sent = place.run(&["do", r#"{"do":"about"}"#, "--format", "json"]).done();
-    assert_eq!(as_json, serde_json::from_str::<Value>(&sent).unwrap(), "R576");
+    let mut sent: Value = serde_json::from_str(&sent).unwrap();
+    let last = sent["last"].as_object_mut().unwrap();
+    let at = last.remove("at").unwrap();
+    last.insert("recorded_at".into(), at);
+    assert_eq!(as_json, sent, "R576, R1178");
     assert!(as_json.get("help").is_none(), "R576");
 
     let status = place.run(&["service", "status"]).done();

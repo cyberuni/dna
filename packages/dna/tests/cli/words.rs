@@ -197,6 +197,29 @@ fn the_time_of_a_recording_is_called_recorded_at() {
         }
     }
     assert!(told_in > 20, "R1178: {told_in}");
+    // A removal, and a datum that is shown without a view.
+    let extra = ada.add(&["Extra", "note=x"]);
+    for typed in [&["fact", "remove", &extra, "note"][..], &["datum", "remove", &extra]] {
+        let out = ada.done(typed);
+        assert!(
+            out.contains("\nrecorded_at: ") && !out.contains("\nat: "),
+            "R1178: {typed:?}: {out}"
+        );
+    }
+    ada.done(&["view", "new", "second", "--by", &ada.me]);
+    let mut command = std::process::Command::new(super::DNA);
+    super::Place::set(&mut command, ada.place.folder.path());
+    let bare = command
+        .arg("--store")
+        .arg(ada.place.store())
+        .args(["datum", "show", &ann])
+        .output()
+        .unwrap();
+    let out = String::from_utf8(bare.stdout).unwrap();
+    assert!(
+        out.contains("\nrecorded_at: ") && !out.contains("\nat: "),
+        "R1178, R1048: {out}"
+    );
     // What a program sends for itself is answered as the service answers it.
     let sent = ada.json(&["do", &request]);
     assert!(

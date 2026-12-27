@@ -1,7 +1,7 @@
 //! What an answer shows as TOON and as text: the few parts of each item, or all of them with `--full`.
 
 use super::steps::{called, Steps, IDENTITY, NAME, TEXT, YOU};
-use crate::{api::for_a_reader, service::has_word};
+use crate::service::{for_a_reader, has_word};
 use serde_json::{json, Map, Value};
 
 /// The most of a content that is shown without `--full`.

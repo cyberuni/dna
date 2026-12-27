@@ -8,7 +8,7 @@ use super::{
     shown::{self, Shown},
     Asked, Only, Part,
 };
-use crate::api::for_a_reader;
+use crate::service::for_a_reader;
 use clap::{Args, Subcommand};
 use serde_json::{json, Map, Value};
 use std::{collections::HashSet, num::NonZeroUsize};

@@ -14,7 +14,7 @@ use super::{
     steps::{self, Word, FIELD, IDENTITY, VALUE},
     Asked,
 };
-use crate::api::for_a_reader;
+use crate::service::for_a_reader;
 use clap::Args;
 use serde_json::{json, Map, Value};
 

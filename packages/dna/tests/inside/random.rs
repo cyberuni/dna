@@ -514,6 +514,9 @@ impl Maker {
     }
 }
 
+/// Asks of the views that each corrected datum said, and of those that its correction says.
+type Fits<'f> = dyn Fn(&[BTreeSet<At>], &BTreeSet<At>) -> bool + 'f;
+
 /// What the worlds had in them, so that a test that agrees about nothing is noticed.
 #[derive(Default, Debug)]
 struct Met {
@@ -590,7 +593,7 @@ impl Met {
             views.filter(|views| !views.is_empty()).collect()
         };
         let holding: Vec<At> = (0..maker.world.ids.len()).filter(corrects_words).collect();
-        let some = |fits: &dyn Fn(&[BTreeSet<At>], &BTreeSet<At>) -> bool| {
+        let some = |fits: &Fits| {
             let is_so = |at: &At| fits(&before(*at), &model.views_said(*at));
             usize::from(holding.iter().any(is_so))
         };

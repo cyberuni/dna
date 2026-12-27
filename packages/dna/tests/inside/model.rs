@@ -91,6 +91,9 @@ enum How {
     Included,
 }
 
+/// The datums on a way back from a correction, from the newest on, each with the views that it says on this way.
+type Back = Vec<(At, Vec<At>)>;
+
 /// A link in a view, from something to something.
 type Hangs = ((At, How), (At, How));
 
@@ -197,7 +200,7 @@ impl World {
     }
 
     /// The same, each with the datums on its way back, and the views that each of these says on this way.
-    fn says_on_ways(&self, at: At) -> Vec<(Vec<(At, Vec<At>)>, (At, Role, At))> {
+    fn says_on_ways(&self, at: At) -> Vec<(Back, (At, Role, At))> {
         let is_answer = |role: Role| [Role::Includes, Role::Excludes].contains(&role);
         let pick = |links: &[(Role, At)], fits: &dyn Fn(Role) -> bool| -> Vec<(Role, At)> {
             links.iter().filter(|(role, _)| fits(*role)).copied().collect()
@@ -220,7 +223,7 @@ impl World {
                 let named = way[from..].iter().map(|one| self.named(*one, Role::View));
                 named.into_iter().find(|named| !named.is_empty()).unwrap_or_default()
             };
-            let back: Vec<_> = way.iter().enumerate().map(|(nth, one)| (*one, views(nth))).collect();
+            let back: Back = way.iter().enumerate().map(|(nth, one)| (*one, views(nth))).collect();
             for (_, view) in newest(&|role| role == Role::View) {
                 said.extend(
                     newest(&is_answer)

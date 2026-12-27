@@ -430,14 +430,17 @@ struct Change {
     includes: bool,
 }
 
+/// What is said on one way back: its place, and what it names as the view, to include, and to take out.
+type Word = (Id, [Vec<Id>; 3]);
+
 /// What an entry says that these views, which are one, include or take out, each with its place (K72). As in K64, a
 /// correction says what each that it replaced said, but where it names something itself, that. What it says for one that says
 /// these views too has the place that this has there. All else has the place where it was recorded. To include and to take
 /// out are two answers to one question, so one replaces the other.
 fn changes_by(whole: &impl Whole, entry: Id, views: &BTreeSet<Id>) -> Result<BTreeSet<(Id, Id, bool)>, Refusal> {
-    let is_here = |(_, [of, ..]): &(Id, [Vec<Id>; 3])| of.iter().any(|view| views.contains(view));
+    let is_here = |(_, [of, ..]): &Word| of.iter().any(|view| views.contains(view));
     let roles = [v::VIEW, v::INCLUDES, whole.takes_out()];
-    let mut said: HashMap<Id, BTreeSet<(Id, [Vec<Id>; 3])>> = HashMap::new();
+    let mut said: HashMap<Id, BTreeSet<Word>> = HashMap::new();
     // What replaces something is recorded after it, and has the greater identity.
     for id in reached(entry, |id| replaced(whole, id))? {
         let Some(datum) = whole.find(id)? else { continue };
@@ -452,7 +455,7 @@ fn changes_by(whole: &impl Whole, entry: Id, views: &BTreeSet<Id>) -> Result<BTr
             false => {
                 let [of, includes, out] = &own;
                 let (names_view, answers) = (!of.is_empty(), !includes.is_empty() || !out.is_empty());
-                let new = |way: &(Id, [Vec<Id>; 3])| {
+                let new = |way: &Word| {
                     let (place, before) = (if is_here(way) { way.0 } else { id }, &way.1);
                     let from = |is_own: bool| if is_own { &own } else { before };
                     (

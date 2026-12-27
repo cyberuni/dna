@@ -299,3 +299,70 @@ fn a_saying_that_is_taken_out_can_still_come_through_a_list() {
     world.exclude(mission, notes);
     sees_all(&world, mission, &[], &[tom, fact]);
 }
+
+/// K65: the mission includes the night shift, and so does the crew. The way that starts at the guests goes on through the crew.
+#[test]
+fn a_view_that_is_taken_out_can_still_be_on_a_way_through_another() {
+    let (mut world, main, [mission, crew, night, guests]) = views();
+    let (ann, kim) = (world.thing(Some(main)), world.thing(Some(main)));
+    world.include(mission, night);
+    world.include(mission, crew);
+    world.include(crew, night);
+    world.include(night, ann);
+    world.include(night, guests);
+    world.include(guests, kim);
+    world.exclude(mission, night);
+    sees_all(&world, mission, &[guests, kim], &[night, ann]);
+    world.exclude(crew, night);
+    sees_all(&world, mission, &[], &[night, ann, guests, kim]);
+}
+
+/// K65: somebody is on a list and is in a view, and the mission takes out both.
+#[test]
+fn who_came_on_two_ways_goes_when_both_are_closed() {
+    let (mut world, main, [mission, crew, night]) = views();
+    let (ann, bots) = (world.thing(Some(main)), world.thing(Some(main)));
+    world.say(Some(main), &[(v::SET, bots), (v::MEMBER, ann)]);
+    world.include(night, ann);
+    world.include(crew, night);
+    world.include(mission, crew);
+    world.include(mission, bots);
+    world.exclude(mission, bots);
+    sees_all(&world, mission, &[ann], &[bots]);
+    world.exclude(mission, night);
+    sees_all(&world, mission, &[], &[ann, bots, night]);
+}
+
+/// R1203: merged views are one, in what they have and in what they take out.
+#[test]
+fn merged_views_have_and_take_out_the_same() {
+    let (mut world, main, [mission, trip, above]) = views();
+    let tom = world.thing(Some(trip));
+    world.include(above, trip);
+    sees_all(&world, mission, &[], &[tom]);
+    world.say(Some(main), &[(v::DUPLICATE, trip), (v::OF, mission)]);
+    sees_all(&world, mission, &[tom, trip], &[]);
+    world.exclude(mission, tom);
+    for view in [mission, trip, above] {
+        sees_all(&world, view, &[], &[tom]);
+    }
+    world.include(trip, tom);
+    for view in [mission, trip, above] {
+        sees_all(&world, view, &[tom], &[]);
+    }
+}
+
+/// K65: the crew takes a list out, and the mission has it by itself.
+#[test]
+fn what_an_included_view_takes_out_is_out_only_on_the_ways_through_it() {
+    let (mut world, main, [mission, crew]) = views();
+    let (rex, bots) = (world.thing(Some(main)), world.thing(Some(main)));
+    world.say(Some(main), &[(v::SET, bots), (v::MEMBER, rex)]);
+    world.include(crew, bots);
+    world.include(mission, crew);
+    world.exclude(crew, bots);
+    sees_all(&world, mission, &[], &[bots, rex]);
+    world.include(mission, bots);
+    sees_all(&world, mission, &[bots, rex], &[]);
+    sees_all(&world, crew, &[], &[bots, rex]);
+}

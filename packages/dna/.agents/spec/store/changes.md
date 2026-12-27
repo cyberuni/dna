@@ -1166,6 +1166,10 @@ The boundary of a view and what is taken out with a list, 2026-12-27 (decisions#
 
 Cold judge, 2026-12-27, on 3e394a7e: J1, J2 and J3. Updated through the command: text.
 
+The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
+
+The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
+
 ## K66
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G3 of the plan.
@@ -1177,6 +1181,8 @@ Independent review, 2026-12-27, F273. Updated through the command: text.
 The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
 
 The fifth independent review, 2026-12-27, F300. Updated through the command: text.
+
+The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
 
 ## R1192
 
@@ -1216,6 +1222,8 @@ Cold judge, 2026-12-27, second round: J14. The owner agreed to the rule, and the
 
 The boundary of a view and what is taken out with a list, 2026-12-27 (decisions#D168). Updated through the command: text.
 
+The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
+
 ## R1197
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner agreed to the first sentence (Q122: "yes"). The second is G6 of the plan.
@@ -1236,6 +1244,8 @@ Cold judge after the second review, 2026-12-27: J1. Updated through the command:
 
 Cold judge after the third review, 2026-12-27: J5. Updated through the command: text.
 
+The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
+
 ## R1199
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G7 of the plan.
@@ -1243,6 +1253,8 @@ The design of the new views and the plan for them, 2026-12-27 ([dna#161](https:/
 Cold judge, 2026-12-27, second round: J13. Updated through the command: text.
 
 Independent review, 2026-12-27, F272. Updated through the command: text.
+
+The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
 
 ## R1200
 
@@ -1273,6 +1285,10 @@ Cold judge after the third review, 2026-12-27: J6. Updated through the command: 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G10 of the plan. K26 says how it is until the switch.
 
 Cold judge after the review, 2026-12-27, first round: J7. Updated through the command: text.
+
+The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
+
+The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
 
 ## R1204
 
@@ -1319,3 +1335,7 @@ The coordinator after the fourth independent review, 2026-12-27: one plain rule 
 .agents/spec/store/changes.md
 
 Cold judge, 2026-12-27, on 3e394a7e: J1. Updated through the command: text.
+
+The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
+
+The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.

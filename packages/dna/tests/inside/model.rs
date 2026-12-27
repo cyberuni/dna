@@ -83,7 +83,7 @@ pub struct World {
 /// A place on the timeline of a scope.
 type Placed = (Option<At>, i64);
 
-/// A thing, the list that it is on, and the view that has it by itself.
+/// A thing, the list that it is on, and the view that has it of its own.
 type Held = (At, Option<At>, At);
 
 /// What is in each view and what is seen in it, at one moment.
@@ -685,7 +685,7 @@ impl Answers<'_> {
         all.iter().copied().filter(includes)
     }
 
-    /// K65. What a view has by itself: what is brought in, and what it includes, with who is on the lists among that.
+    /// K65. What a view has of its own: what is brought in, and what it includes, with who is on the lists among that.
     fn held_itself(&self, view: At, all: &[At]) -> BTreeSet<Held> {
         let mut held = BTreeSet::new();
         for at in all {

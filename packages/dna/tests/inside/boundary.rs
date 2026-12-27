@@ -478,3 +478,31 @@ fn a_saying_that_is_taken_out_is_seen_while_what_it_is_about_is_there() {
     world.include(mission, age);
     sees_all(&world, mission, &[tom, age, fact], &[crew]);
 }
+
+/// K68, K70: the crew was replaced by a datum that also withdraws, confirms or removes Tom. So whoever includes the crew has
+/// Tom, by a link from the crew. The crew has that link only through the others, and there the shift drops it.
+#[test]
+fn what_a_view_gives_when_it_is_included_is_no_link_of_its_own() {
+    for role in [v::WITHDRAWS, v::CONFIRMS, v::REMOVES] {
+        let (mut world, main, [crew, shift, night]) = views();
+        let tom = world.thing(Some(main));
+        world.say(Some(main), &[(v::REPLACES, crew), (role, tom)]);
+        world.include(crew, shift);
+        world.include(shift, night);
+        sees_all(&world, crew, &[], &[tom]);
+        world.include(night, crew);
+        for view in [crew, shift, night] {
+            sees_all(&world, view, &[tom], &[]);
+        }
+        let out = world.exclude(shift, crew);
+        sees_all(&world, crew, &[night], &[tom]);
+        sees_all(&world, shift, &[night], &[tom]);
+        sees_all(&world, night, &[tom], &[]);
+        // What was recorded in the crew itself is a link of its own.
+        world.say(Some(crew), &[(v::SUBJECT, tom)]);
+        sees_all(&world, crew, &[tom], &[]);
+        sees_all(&world, shift, &[], &[tom]);
+        world.say(Some(main), &[(v::REMOVES, out)]);
+        sees_all(&world, shift, &[tom], &[]);
+    }
+}

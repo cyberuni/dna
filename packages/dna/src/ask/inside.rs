@@ -221,30 +221,25 @@ pub fn is_in(whole: &impl Whole, at: Looked, thing: Id) -> Result<bool, Refusal>
         return Ok(true);
     }
     let mut views: BTreeMap<Id, Linked> = BTreeMap::new();
-    let (mut has, mut inner_first) = (HashSet::new(), vec![]);
+    let mut inner_first = vec![];
     let mut open = vec![(first.clone(), false)];
     while let Some((view, is_done)) = open.pop() {
         let name = key(&view);
         if is_done {
             inner_first.push(name);
         } else if let Entry::Vacant(place) = views.entry(name) {
-            let linked = place.insert(Linked::of(whole, at, &view, &one, &mut has)?);
+            let linked = place.insert(Linked::of(whole, at, &view, &one)?);
             let inner = linked.inner.iter().map(|inner| (inner.clone(), false));
             open.extend([(view, true)].into_iter().chain(inner));
         }
     }
-    // Mostly nothing is taken out that could lead to something. Then all that the walk came by is there.
-    let leads: HashSet<Id> = views
-        .values()
-        .flat_map(|view| &view.links)
-        .map(|(_, to)| to.0)
-        .collect();
-    if has.is_empty()
-        || views
-            .values()
-            .all(|view| view.out.iter().all(|out| !leads.contains(out)))
-    {
-        return Ok(!has.is_empty());
+    // Mostly nothing is taken out that could lead to something. Then every link that the walk came by is there.
+    let links = || views.values().flat_map(|view| &view.links);
+    let is_led_to = links().any(|(_, to)| to.is_none());
+    let leads: HashSet<Id> = links().filter_map(|(_, to)| to.map(|to| to.0)).collect();
+    let is_cut = |view: &Linked| view.out.iter().any(|out| leads.contains(out));
+    if !is_led_to || !views.values().any(is_cut) {
+        return Ok(is_led_to);
     }
     // Views can include each other. The links only get more, so this ends.
     let mut all: HashMap<Id, BTreeSet<Hold>> = HashMap::new();
@@ -259,8 +254,7 @@ pub fn is_in(whole: &impl Whole, at: Looked, thing: Id) -> Result<bool, Refusal>
             break;
         }
     }
-    let first = (key(&first), true);
-    Ok(has.contains(&first) || all[&first.0].iter().any(|(_, to)| has.contains(to)))
+    Ok(all[&key(&first)].iter().any(|(_, to)| to.is_none()))
 }
 
 /// What leads on to other things (K67, K68): a view, or what one includes, by one of those that it is one with. What is only
@@ -271,8 +265,7 @@ fn key(merged: &BTreeSet<Id>) -> Id {
     *merged.first().expect("a datum is one with itself")
 }
 
-/// The links of a view of its own, for one thing that is asked about: those between what leads on. What leads to the thing
-/// itself is told beside it.
+/// The links of a view of its own, for one thing that is asked about: those between what leads on, and those to that thing.
 #[derive(Default)]
 struct Linked {
     links: BTreeSet<Hold>,
@@ -280,18 +273,11 @@ struct Linked {
     inner: Vec<BTreeSet<Id>>,
 }
 
-/// From what leads on, to what leads on.
-type Hold = (Leads, Leads);
+/// From what leads on, to what leads on, or to the thing that is asked about, which is `None`.
+type Hold = (Leads, Option<Leads>);
 
 impl Linked {
-    /// `has` gets what leads to the thing.
-    fn of(
-        whole: &impl Whole,
-        at: Looked,
-        views: &BTreeSet<Id>,
-        thing: &BTreeSet<Id>,
-        has: &mut HashSet<Leads>,
-    ) -> Result<Linked, Refusal> {
+    fn of(whole: &impl Whole, at: Looked, views: &BTreeSet<Id>, thing: &BTreeSet<Id>) -> Result<Linked, Refusal> {
         let (mut linked, me) = (Linked::default(), (key(views), true));
         let said = said_by(whole, views)?;
         for (parts, _) in said.iter().filter(|(_, includes)| !includes) {
@@ -304,7 +290,7 @@ impl Linked {
         for view in views {
             for entry in whole.recorded_in(*view)? {
                 if !brings_in(whole, &BTreeSet::from([entry]), at.for_history, false)?.is_disjoint(thing) {
-                    has.insert(me);
+                    linked.links.insert((me, None));
                 }
             }
         }
@@ -315,9 +301,9 @@ impl Linked {
         };
         for (parts, _) in said.into_iter().filter(|(_, includes)| *includes) {
             let there = (key(&parts), true);
-            linked.links.insert((me, there));
+            linked.links.insert((me, Some(there)));
             if gives(&parts)? {
-                has.insert(there);
+                linked.links.insert((there, None));
             }
             // A list or a view that is gone leads nowhere.
             if !any(&parts, |part| whole.stands(part))? {
@@ -327,8 +313,8 @@ impl Linked {
                 for member in whole.members(*part)? {
                     let member = as_it_is_now(whole, member)?;
                     if gives(&member)? {
-                        linked.links.insert((there, (key(&member), false)));
-                        has.insert((key(&member), false));
+                        let member = (key(&member), false);
+                        linked.links.extend([(there, Some(member)), (member, None)]);
                     }
                 }
             }
@@ -344,8 +330,9 @@ impl Linked {
     fn joined(&self, me: Id, all: &HashMap<Id, BTreeSet<Hold>>) -> BTreeSet<Hold> {
         let inner = self.inner.iter().filter_map(|view| all.get(&key(view))).flatten();
         let mut links: BTreeSet<Hold> = self.links.iter().chain(inner).copied().collect();
-        links.retain(|(from, to)| !self.out.contains(&from.0) && !self.out.contains(&to.0));
-        let mut leads_to: HashMap<Leads, Vec<Leads>> = HashMap::new();
+        let is_out = |leads: &Leads| self.out.contains(&leads.0);
+        links.retain(|(from, to)| !is_out(from) && !to.as_ref().is_some_and(is_out));
+        let mut leads_to: HashMap<Leads, Vec<Option<Leads>>> = HashMap::new();
         for (from, to) in links {
             leads_to.entry(from).or_default().push(to);
         }
@@ -353,7 +340,7 @@ impl Linked {
         while let Some(from) = open.pop() {
             for to in leads_to.remove(&from).into_iter().flatten() {
                 hanging.insert((from, to));
-                open.push(to);
+                open.extend(to);
             }
         }
         hanging

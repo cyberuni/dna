@@ -448,16 +448,14 @@ impl Maker {
                 3 => links.push((v::INCLUDES, self.some_thing())),
                 4 => links.push((self.world.excludes, self.some_thing())),
                 _ => {
-                    let mut other = self.dice.one(&said);
-                    if self.dice.chance(2) {
-                        // One that another view said.
-                        let model = &self.world.model;
-                        let is_elsewhere = |at: &At| model.views_said(*at).is_disjoint(&model.views_said(old));
-                        let elsewhere: Vec<At> = said.iter().copied().filter(is_elsewhere).collect();
-                        if !elsewhere.is_empty() {
-                            other = self.dice.one(&elsewhere);
-                        }
-                    }
+                    // One that the same view said, or another one.
+                    let is_same = self.dice.chance(2);
+                    let model = &self.world.model;
+                    let views = model.views_said(old);
+                    let fits = |at: &At| *at != old && model.views_said(*at).is_disjoint(&views) != is_same;
+                    let mut others: Vec<At> = said.iter().copied().filter(fits).collect();
+                    others.push(old);
+                    let other = self.dice.one(&others);
                     let third = self.dice.one(&said);
                     if other != old && self.are_few(old, other) {
                         links.push((v::REPLACES, To::There(other)));
@@ -481,8 +479,45 @@ impl Maker {
         }
     }
 
+    /// Three views include each other in a circle. One of them was often replaced by a datum that also withdraws, confirms or
+    /// removes something, and one often takes out another.
+    fn three_in_a_circle(&mut self) {
+        let say = |maker: &mut Self, links: &[(Id, At)]| {
+            let made = maker.world.try_capture(None, maker.world.ada, &[entry(links)]);
+            maker.said.push(format!("None {made:?} {links:?}"));
+            made.map(|made| made[0])
+        };
+        let first = self.dice.roll(self.views.len());
+        let three = [0, 1, 2].map(|nth| self.views[(first + nth) % self.views.len()]);
+        if !self.dice.chance(3) {
+            let role = self.dice.one(&[v::WITHDRAWS, v::CONFIRMS, v::REMOVES]);
+            let To::There(other) = self.some_thing() else { return };
+            let old = self.dice.one(&three);
+            // Today the views say who may take back what is theirs.
+            if !self.is_of_a_view(other) && self.ways_back(old) <= 2 {
+                let made = say(self, &[(v::REPLACES, old), (role, other)]);
+                if self.views.len() < 7 {
+                    self.views.extend(made);
+                }
+            }
+        }
+        for nth in 0..3 {
+            say(self, &[(v::VIEW, three[nth]), (v::INCLUDES, three[(nth + 1) % 3])]);
+        }
+        if !self.dice.chance(3) {
+            let nth = self.dice.roll(3);
+            // Mostly not the one that it includes itself, because that ends the circle.
+            let other = if self.dice.chance(4) { 1 } else { 2 };
+            say(
+                self,
+                &[(v::VIEW, three[nth]), (self.world.excludes, three[(nth + other) % 3])],
+            );
+        }
+    }
+
     pub fn step(&mut self) {
-        match self.dice.roll(24) {
+        match self.dice.roll(25) {
+            24 => return self.three_in_a_circle(),
             7 | 8 => return self.corrected_in_part(),
             4..=6 => return self.changed_after_it_was_spoken_of(),
             2 | 3 => return self.rewritten_with_another(),
@@ -542,6 +577,11 @@ struct Met {
     of_three: usize,
     moved: usize,
     put_together: usize,
+    /// Worlds with three views that include each other in a circle, of which one takes out another, those with a view that was
+    /// replaced by a datum that also withdraws, confirms or removes something, and those where such a view is in such a circle.
+    of_circles_cut: usize,
+    of_views_that_give: usize,
+    of_both: usize,
     changed: BTreeMap<&'static str, BTreeMap<&'static str, usize>>,
 }
 
@@ -605,6 +645,34 @@ impl Met {
             let moved = before.iter().filter(|one| one.is_disjoint(now)).count();
             now.len() == 1 && moved > 0 && moved < before.len()
         });
+        let views: Vec<At> = maker.views.iter().copied().filter(|at| answers.is_there[*at]).collect();
+        let takes_back = [Role::Withdraws, Role::Confirms, Role::Removes];
+        let giving = |at: &At| {
+            answers.stands(*at)
+                && maker
+                    .has(*at, Role::Replaces)
+                    .iter()
+                    .any(|old| answers.is_view_now[*old])
+                && takes_back.iter().any(|role| !maker.has(*at, *role).is_empty())
+        };
+        let giving: Vec<At> = (0..maker.world.ids.len()).filter(giving).collect();
+        let gives = |view: At| giving.iter().any(|at| answers.are_one_now(*at, view));
+        let includes = |one: At, other: At| !answers.are_one_now(one, other) && answers.is_included(one, other);
+        let (mut is_cut, mut is_both) = (false, false);
+        for one in &views {
+            for other in views.iter().filter(|other| includes(*one, **other)) {
+                let last = |last: &&At| includes(*other, **last) && includes(**last, *one);
+                for last in views.iter().filter(last) {
+                    let three = [*one, *other, *last];
+                    let is_out = three.iter().any(|by| three.iter().any(|out| answers.is_out(*by, *out)));
+                    is_cut |= is_out;
+                    is_both |= is_out && three.iter().any(|view| gives(*view));
+                }
+            }
+        }
+        self.of_circles_cut += usize::from(is_cut);
+        self.of_views_that_give += usize::from(!giving.is_empty());
+        self.of_both += usize::from(is_both);
         self.worlds += usize::from(!met.is_empty());
         for (name, how) in met {
             *self.changed.entry(name).or_default().entry(how).or_default() += 1;
@@ -698,14 +766,17 @@ fn the_functions_and_the_model_agree_on_random_worlds() {
         met.in_part,
     ];
     assert!(each.iter().all(|count| *count as u64 > most / 4), "{met:?}");
-    let corrections = [
+    let rare = [
         met.of_one_view,
         met.of_two_views,
         met.of_three,
         met.moved,
         met.put_together,
+        met.of_circles_cut,
+        met.of_views_that_give,
+        met.of_both,
     ];
-    assert!(corrections.iter().all(|count| *count as u64 > most / 20), "{met:?}");
+    assert!(rare.iter().all(|count| *count as u64 > most / 20), "{met:?}");
     let ways: usize = met.changed.values().map(|how| how.len()).sum();
     assert_eq!(
         ways, 10,

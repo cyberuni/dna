@@ -368,18 +368,20 @@ Later work, with no criteria here. Each becomes a child spec of its own before i
 <!-- ail sdd.from: dna-spec; sdd.serves: A5.1, A10.1 -->
 
 - **Trigger:** an application or a person starts to use DNA in a new way.
-- **Entry node:** `I` to set one up, and `U` to use it.
+- **Entry node:** `I` to set one up, `W` to change whom it includes, and `U` to use it.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
 - **Inputs:** a name, the author, what the view includes at first, each a datum that the store holds or a new one by name, and any of these: the reading rule of a field, whether an ordinary edit of a field
   means that something happened or that something was recorded wrongly, the fields whose replaced facts may be dropped,
   and who else may erase, named in the same way as what it includes.
-- **Success:** a question, an edit, a drop, or an erasure that names the view uses its schema. The schema is changed later by capturing and correcting
-  its datums (UC3, UC4).
+- **Success:** a question, an edit, a drop, or an erasure that names the view uses its schema. Whom it includes can be changed
+  later (R30), and every part of the schema by capturing and correcting its datums (UC3, UC4).
 - **Extensions:**
   - **UC2.1** (assumed) The schema includes nothing, the request names no author, or an author, a datum to include, or who else may erase is an identity that the store does not hold or a word of the starting vocabulary: refused (E7).
     <!-- ail -->
   - **UC2.2** (assumed) The store already has a view of that name: refused (E8).
     <!-- ail -->
+  - **UC2.4** (assumed) The view is to include somebody else too, or somebody no longer, and the change cannot be made: refused, and nothing changed (E13).
+    <!-- ail sdd.from: UC2; sdd.decided-by: decisions#D162 -->
   - **UC2.3** (assumed) A request names no view where it needs one, or one the store does not hold: refused (E10).
     <!-- ail -->
 
@@ -398,6 +400,9 @@ flowchart TD
   I -->|E6: a new name, an author, and at least one datum to include| made[The view can be used]
   I -->|E7: nothing included, no author, or a person that R25 or R27 refuses| nothingincluded[Refused]
   I -->|E8: a name in use| taken[Refused, and the view that has it unchanged]
+  W([Change whom a view includes])
+  W -->|E12: the view includes the author, and somebody stays| changed[It counts so from now on]
+  W -->|E13: R31 or R32 refuses it| unchanged[Refused, and the view unchanged]
   U([A request that needs or names a view])
   U -->|E9: the store holds the view| by[Its schema is used]
   U -->|E10: the store holds no such view, or none is named| unk[Refused, naming what is missing]
@@ -446,8 +451,8 @@ flowchart TD
   <!-- ail sdd.from: UC2; sdd.decided-by: decisions#D35 -->
 - **R15** (assumed) Setting up a view under a name the store already uses is refused, and the view that has the name keeps its schema (E8).
   <!-- ail sdd.from: UC2 -->
-- **R16** (assumed) A question, an edit, or a drop that names no view is refused, and so is any request that names a view the store does not hold, naming what is missing. A view fixed for the way into DNA (R24) counts as named (E10).
-  <!-- ail sdd.from: UC2 -->
+- **R16** (assumed) A question, an edit, or a drop that names no view is refused, and so is any request that names a view the store does not hold, naming what is missing. A view fixed for the way into DNA (R24) counts as named. A question that names no view and counts what everyone recorded is answered all the same, and reads each field as a view that sets no rule for it does. In a store that has no view yet, the refusal says so, and names the command that makes the first one (E10).
+  <!-- ail sdd.from: UC2; sdd.decided-by: decisions#D163 -->
 - **R17** (induced) A field, a role, or a type that no schema mentions can be captured and asked about (E9).
   <!-- ail sdd.from: UC2, dna-spec -->
 - **R18** (induced) A capture or a correction that changes the schema of a view is kept whoever its author is, and has an effect only when that view includes its author at the time it is recorded (E9).
@@ -456,8 +461,16 @@ flowchart TD
   <!-- ail sdd.from: UC2, dna-spec; sdd.decided-by: decisions#D23 -->
 - **R20** (assumed) The author that set up the first view in a store is the runner of that store, and stays so when others set up more (E6).
   <!-- ail sdd.from: UC2, K20 -->
-- **R25** (assumed) In setting up a view, the author, a datum to include, and who else may erase are each a datum that the store holds or a new one by name. A name used more than once in the request is one datum. A text that is empty or holds only white space is never a name, and neither is one that has the form of an identity, nor a word of the starting vocabulary (R27). An identity that the store does not hold is refused, and so is such a text, naming it (E6, E7).
-  <!-- ail sdd.from: UC2 -->
+- **R25** (assumed) In setting up a view, the author, a datum to include, and who else may erase are each a datum that the store holds, by its identity, or a name. A name stands for the one who has it among those whom any view of the store includes (R31), and when none of them has it, for a new datum with that name. A name used more than once in the request is one datum. A text that is empty or holds only white space is never a name, and neither is one that has the form of an identity, nor a word of the starting vocabulary (R27). An identity that the store does not hold is refused, and so is such a text, naming it (E6, E7).
+  <!-- ail sdd.from: UC2; sdd.decided-by: decisions#D162 -->
+- **R30** (assumed) A request can change whom a view includes: any number of datums to include and to exclude, said by one author, in one capture or not at all. Each to include is named as in setting up a view (R25). The author, and each to exclude, is an identity, or a name of one whom this view includes. What an excluded one recorded counts no longer from then on, in answers about any time in the world, and still counts in a question that is recorded by an earlier moment (ask#R286). Nothing that it recorded is changed, and it can be included again (E12).
+  <!-- ail sdd.from: UC2; sdd.decided-by: decisions#D162 -->
+- **R31** (assumed) A name is looked for in every view of the store, removed ones too, among those whom that view includes. There one has as names what holds for its field `name` in that view, or else its own content, or else the names that reach#R1102 gives it. One that is removed in that view (ask#R1147) has none there, and for one that was merged in it stands the one that it was merged into. The text is compared exactly, letter case included. A request can ask that a name that nobody has exactly be looked for again without regard to letter case (ask#R1003). A name that leads to several is refused, with the identity of each and the views that include it, and nothing is recorded. DNA merges none of them (E7, E13).
+  <!-- ail sdd.from: UC2; sdd.decided-by: decisions#D162 -->
+- **R32** (assumed) A change of whom a view includes is refused, and nothing of it is recorded, when the view does not include its author, when it is to include one that the view includes already, when it is to exclude one that the view does not include, when it names one datum to include and to exclude, when it names nobody, or when the view would then include nobody. The author can exclude itself, when somebody else stays (E13).
+  <!-- ail sdd.from: UC2; sdd.decided-by: decisions#D162 -->
+- **R33** (assumed) A request for one view, by name or by identity, tells who set it up and when; for each datum that it includes, since when, without a gap up to now, and who included it; for each time that a datum was included before and is no longer, since when and by whom, and who excluded it and when; the rules by which it reads fields and what an edit of each means; which replaced facts may be dropped, and who else may erase; and, for a removed view, what removed it. It tells only what had effect in the view (R18) (E9).
+  <!-- ail sdd.from: UC2; sdd.decided-by: decisions#D162 -->
 
 ### UC*: every entry point
 

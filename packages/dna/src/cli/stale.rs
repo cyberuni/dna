@@ -266,11 +266,60 @@ impl<'n, 'a> Known<'n, 'a> {
         all
     }
 
-    /// Whether a datum was recorded by a time.
-    fn is_recorded_by(&self, id: &str, until: Option<&str>) -> bool {
-        // DNA writes each time in the same form, so the texts are in the order of the times.
-        let at = self.datums.get(id).and_then(|one| one["recording"]["at"].as_str());
-        at.is_some_and(|at| until.is_some_and(|until| at <= until))
+    /// The facts of a field that held when the sources of a text were read.
+    fn held_then(&self, text: &str, field: &Field) -> Result<HashSet<String>, Stop> {
+        let Some((recorded_by, at)) = self.read_at(text)? else {
+            return Ok(HashSet::new());
+        };
+        let mut asked = self.asked.clone();
+        asked["scopes"] = json!([(!field.2.is_empty()).then_some(&field.2)]);
+        asked["recorded_by"] = json!(recorded_by);
+        let mut request = json!({ "do": "state", "thing": field.0, "field": field.1, "asked": asked });
+        request["asked"]["at"] = json!(at);
+        // A scope with its own timeline has no place for a date. Without one, its last point counts.
+        let answer = self.names.ask(&request).or_else(|_| {
+            request["asked"]["at"] = Value::Null;
+            self.names.ask(&request)
+        });
+        // It only tells old values from new ones, so what cannot be asked is left out.
+        let answer = answer.unwrap_or_default();
+        let ids = each(&answer["state"][0]["facts"]).filter_map(|one| one["id"].as_str());
+        Ok(ids.map(str::to_owned).collect())
+    }
+
+    /// When the sources of a text were read: the last recording that was read, and the time. A text that took the place of
+    /// another without sources of its own has those of the other, as of then (R815).
+    fn read_at(&self, text: &str) -> Result<Option<(String, String)>, Stop> {
+        let got = |id: &str| -> Result<Value, Stop> {
+            let mut got = self
+                .names
+                .ask(&json!({ "do": "get", "ids": [id], "view": self.asked["view"] }))?;
+            Ok(got["datums"][0].take())
+        };
+        let (mut at, mut seen) = (text.to_owned(), HashSet::new());
+        while seen.insert(at.clone()) {
+            let one = got(&at)?;
+            let connects = |role: &str| one["connects"][role][0].as_str().map(str::to_owned);
+            if connects("derived from").is_none() {
+                match connects("replaces") {
+                    Some(replaced) => at = replaced,
+                    None => return Ok(None),
+                }
+                continue;
+            }
+            let time = |one: &Value| one["recording"]["at"].as_str().map(str::to_owned);
+            let Some(named) = connects("seen at") else {
+                return Ok(time(&one).map(|time| (at, time)));
+            };
+            // What is named is a recording, or a time in words.
+            let point = got(&named)?;
+            let is_recording = point["recording"]["id"] == *named;
+            return Ok(match point["content"].as_str().filter(|_| !is_recording) {
+                Some(words) => Some((words.to_owned(), words.to_owned())),
+                None => time(&point).map(|time| (named, time)),
+            });
+        }
+        Ok(None)
     }
 
     /// The values that hold now in a field and that are not among `new`: they held before as well.
@@ -310,10 +359,8 @@ impl<'n, 'a> Known<'n, 'a> {
         let is_unknown = report.state == "unknown";
         // What the text itself is about needs no name, as the text stands beside it.
         let own = self.connects(&report.id, "subject").unwrap_or(&report.id).to_owned();
-        let until = self.datums.get(&report.id).map(|one| &one["recording"]["at"]);
-        let until = until.and_then(Value::as_str).map(str::to_owned);
         for reason in each(&report.because) {
-            all.extend(self.reason(reason, is_unknown, &own, until.clone())?);
+            all.extend(self.reason(reason, is_unknown, &own, &report.id)?);
         }
         // Of a thing that was erased as a whole, nothing else needs to be told.
         let erased = each(&report.because).filter(|reason| reason["cause"] == "erased");
@@ -342,13 +389,7 @@ impl<'n, 'a> Known<'n, 'a> {
         Ok(lines)
     }
 
-    fn reason(
-        &mut self,
-        reason: &Value,
-        is_unknown: bool,
-        own: &str,
-        until: Option<String>,
-    ) -> Result<Vec<Line>, Stop> {
+    fn reason(&mut self, reason: &Value, is_unknown: bool, own: &str, text: &str) -> Result<Vec<Line>, Stop> {
         let source = reason["source"].as_str().unwrap_or_default();
         // A fact, or a reading, is about another datum than itself.
         let about = self.connects(source, "subject").or_else(|| self.connects(source, "of"));
@@ -414,13 +455,7 @@ impl<'n, 'a> Known<'n, 'a> {
             }
             cause => {
                 let sides = (&was[..], &now[..]);
-                self.differs(
-                    source,
-                    &about,
-                    (cause == "corrected", until.as_deref()),
-                    sides,
-                    &reason["totals"],
-                )?
+                self.differs(source, &about, (cause == "corrected", text), sides, &reason["totals"])?
             }
         })
     }
@@ -458,7 +493,7 @@ impl<'n, 'a> Known<'n, 'a> {
         &mut self,
         source: &str,
         about: &str,
-        (is_corrected, until): (bool, Option<&str>),
+        (is_corrected, text): (bool, &str),
         (was, now): (&[&str], &[&str]),
         totals: &Value,
     ) -> Result<Vec<Line>, Stop> {
@@ -494,11 +529,11 @@ impl<'n, 'a> Known<'n, 'a> {
                 continue;
             }
             // What held then and holds now is in neither list. Only where the source is a fact that gave way, all that holds
-            // now is listed, so what was recorded before the text is no news.
+            // now is listed, so what held already is no news.
             let (beside, now) = match was.contains(&source) {
                 true => {
-                    let (before, now): (Vec<&str>, Vec<&str>) =
-                        now.into_iter().partition(|one| self.is_recorded_by(one, until));
+                    let held = self.held_then(text, &field)?;
+                    let (before, now): (Vec<&str>, Vec<&str>) = now.into_iter().partition(|one| held.contains(*one));
                     (self.values(&before), now)
                 }
                 false => (self.beside(&field, &now)?, now),

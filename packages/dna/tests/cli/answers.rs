@@ -508,20 +508,26 @@ fn a_changed_fact_counts_only_what_came_in_its_place() {
     for change in ["correct", "change"] {
         let ada = Ada::new();
         ada.add(&["Eel"]);
-        let facts: Vec<String> = (1..6)
-            .map(|at| {
-                let made = ada.json(&["fact", "add", "Eel", &format!("note=v{at}")]);
-                made["fact"].as_str().or(made["ids"][0].as_str()).unwrap().to_owned()
-            })
-            .collect();
         let few = ada.add(&["Few"]);
-        let one = ada.json(&["fact", "add", "Few", "note=v1"]);
+        for at in 1..6 {
+            ada.done(&["fact", "add", "Eel", &format!("note=v{at}")]);
+        }
+        ada.done(&["fact", "add", "Few", "note=v1"]);
         ada.done(&["fact", "add", &few, "note=v2"]);
-        let one = one["fact"].as_str().or(one["ids"][0].as_str()).unwrap().to_owned();
+        let fact = |thing: &str, value: &str| {
+            let shown = ada.json(&["fact", "show", thing, "note"]);
+            let facts = shown["facts"].as_array().unwrap();
+            let one = facts.iter().find(|one| one["value"] == value);
+            one.unwrap_or_else(|| panic!("{shown}"))["fact"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        let (second, one) = (fact("Eel", "v2"), fact("Few", "v1"));
         // A fact named by its identity is what the text rests on, and not its thing.
-        let of_many = ada.add(&["Of many", "--derived-from", &facts[1]]);
+        let of_many = ada.add(&["Of many", "--derived-from", &second]);
         let of_few = ada.add(&["Of few", "--derived-from", &one]);
-        ada.done(&["fact", change, &facts[1], "w2"]);
+        ada.done(&["fact", change, &second, "w2"]);
         ada.done(&["fact", change, &one, "w1"]);
         assert_eq!(
             stale(&ada, &of_many, "name"),
@@ -572,6 +578,50 @@ fn a_value_that_one_of_two_took_back_was_not_said_again() {
     assert_eq!(
         stale(&ada, &text, "name"),
         "Eel: note is x still, and a fact that said so is gone",
+        "R1081"
+    );
+}
+
+/// R1081: what was recorded before a text, and held only later, was not there when the text was made.
+#[test]
+fn a_planned_value_that_came_to_hold_is_new() {
+    let ada = Ada::new();
+    ada.add(&["Trip"]);
+    ada.done(&["fact", "add", "Trip", "note=a"]);
+    let shown = ada.json(&["fact", "show", "Trip", "note"]);
+    let one = shown["facts"][0]["fact"].as_str().unwrap().to_owned();
+    ada.done(&["fact", "add", "Trip", "note=z"]);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap();
+    let soon = dna::ask::moment::format((now + std::time::Duration::from_secs(4)).as_micros() as i64);
+    ada.done(&["fact", "add", "Trip", "note=b", "--since", &soon]);
+    let text = ada.add(&["Plan", "--derived-from", &one]);
+    // It keeps the sources, as of when they were read (derive#R815).
+    ada.done(&["fact", "add", "Trip", "note=c"]);
+    ada.done(&["fact", "correct", &text, "name=The plan"]);
+    std::thread::sleep(std::time::Duration::from_secs(5));
+    ada.done(&["fact", "remove", &one]);
+    let told = stale(&ada, &text, "name");
+    assert_eq!(told, "Trip: note was z / a, now z / b / c", "R1081");
+}
+
+/// R1081: how many said the same and took it back.
+#[test]
+fn a_value_that_two_of_three_took_back_counts_them() {
+    let ada = Ada::new();
+    ada.done(&["view", "change", "chat", "--include", "Bot", "--include", "Cat"]);
+    ada.add(&["Eel", "note=x"]);
+    ada.done(&["fact", "add", "Eel", "note=x", "--by", "Bot"]);
+    ada.done(&["fact", "add", "Eel", "note=x", "--by", "Cat"]);
+    let text = ada.add(&["A note", "--derived-from", "Eel"]);
+    let shown = ada.json(&["fact", "show", "Eel", "note"]);
+    for at in [0, 1] {
+        ada.done(&["fact", "remove", shown["facts"][at]["fact"].as_str().unwrap()]);
+    }
+    assert_eq!(
+        stale(&ada, &text, "name"),
+        "Eel: note is x still, and 2 facts that said so are gone",
         "R1081"
     );
 }
